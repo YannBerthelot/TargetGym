@@ -1,6 +1,6 @@
 # Building HVAC: the task card
 
-A v1 candidate, not frozen yet; its development stamp is hvac-v6.
+Frozen as `TargetGym/hvac-v1` on 2026-11-28 at commit `a060e1ff91` (hvac-v6).
 
 ## The job
 
@@ -56,3 +56,12 @@ The room, the best line's saving over the expert, is an upper bound on what a de
 - cooling
 - a second zone
 - a cross-check against BOPTEST's bestest_hydronic_heat_pump
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/hvac-v1")
+```
