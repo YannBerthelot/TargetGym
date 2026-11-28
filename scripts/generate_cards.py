@@ -28,8 +28,9 @@ weights it, for the expert and one other recorded line. The card shows each
 term's share of the saving and refuses a column that does not sum to its line's
 recorded J, so the figures cannot drift from the record. The rest
 comes from the tree: the scenarios, their weights and the scoring definition
-(``target_gym.v1.manifest``), the baselines (the task's v1 record,
-``scripts/record_v1.py``), each price's value in the scored configuration, and
+(``target_gym.v1.manifest``), the baselines, each line's saving blended and on
+each scenario (the task's v1 record, ``scripts/record_v1.py``), each price's
+value in the scored configuration, and
 the Gymnasium ID once the task is frozen.
 """
 
@@ -98,29 +99,46 @@ def _scoring_text(scoring: dict, unit: str) -> str:
     )
 
 
-def _baselines(rec: dict | None, unit: str) -> list[str]:
+def _baselines(task: str, rec: dict | None, unit: str, names: list) -> list[str]:
     if rec is None:
         return [
             "Not recorded yet: `scripts/record_v1.py` records them.",
         ]
+    # Each line's saving on each scenario, the row's in tg.score's table. The card
+    # computes none of its own: a line recorded without them is recorded again.
+    per = {
+        line: {
+            r.get("scenario"): r["saving"] for r in got["scenarios"] if "saving" in r
+        }
+        for line, got in rec["lines"].items()
+    }
+    gaps = {line: [s for s in names if s not in by] for line, by in per.items()}
+    said = "; ".join(f"{line} on {', '.join(g)}" for line, g in gaps.items() if g)
+    if said:
+        raise SystemExit(
+            f"{task}: the record holds no saving for {said}: record it again (--again)"
+        )
+    heads = "".join(f" `{s}` |" for s in names)
     out = [
         f"Recorded on the scoring seeds at commit `{(rec.get('commit') or '?')[:10]}` "
         f"({rec['stamp']}). The interval is 95 %, over seeds, and over runs too for "
-        "the learned agents.",
+        "the learned agents. A scenario's column is the line's saving on that "
+        "scenario alone.",
         "",
-        f"| Baseline | J ({unit} a step) | Saving | Interval | Trips |",
-        "|---|---|---|---|---|",
+        f"| Baseline | J ({unit} a step) | Saving | Interval |{heads} Trips |",
+        "|---|---|---|---|" + "---|" * (len(names) + 1),
     ]
     for line in v1.LINES:
         got = rec["lines"].get(line)
         if got is None:
-            out.append(f"| {NAMES[line]} | not recorded | | | |")
+            out.append(f"| {NAMES[line]} | not recorded |" + " |" * (len(names) + 3))
             continue
         lo, hi = got["saving_ci"]
         trips = sum(_total(row["policy_trips"]) for row in got["scenarios"])
+        cells = "".join(f" {_pct(per[line][s])} |" for s in names)
         out.append(
             f"| {NAMES[line]} | {got['J']:.4g} | {_pct(got['saving'])} | "
-            f"[{_pct(lo)}, {_pct(hi)}] | {trips} |"
+            f"[{_pct(lo)}, {_pct(hi)}] |{cells} {trips} |"
         )
     trained = [rec["lines"][x]["training"] for x in ("ppo", "sac") if x in rec["lines"]]
     for run in trained:
@@ -243,7 +261,7 @@ def card(task: str, inputs: dict, records=v1.RECORDS, manifests=v1.MANIFESTS) ->
         lines.append(f"| `{name}` | {part['weight']:.3f} | {suite[name].description} |")
     lines += ["", "## Baselines", "", _expert(task), ""]
     rec = v1.record(task, records)
-    lines += _baselines(rec, inputs["unit"])
+    lines += _baselines(task, rec, inputs["unit"], list(scoring["scenarios"]))
     if "breakdown" in inputs:
         lines += ["", *_breakdown(task, inputs["breakdown"], rec, inputs["unit"])]
     lines += ["", ROOM, "", "## Prices", ""]
