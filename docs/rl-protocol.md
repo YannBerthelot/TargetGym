@@ -95,7 +95,7 @@ outside review's short PPO runs the interquartile mean of per-seed ratios and
 the ratio of means gave opposite signs on pH's bad day. The reference is the
 ladder's kept rung on the scoring seeds, the charter record's anchor line
 (`charter.load(task)["anchor"]`), not the shipped expert, which costs 2 to
-47 % more on four of the five scored tasks.
+47 % more on four of the five tasks the review measured.
 
 **An agent is its training runs.** Train 30 runs, agent seeds 10 to 39 (section
 9). Choose each run's checkpoint on the validation seeds, then score every run
