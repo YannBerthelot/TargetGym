@@ -26,7 +26,7 @@ cooling_loss 0.05. No edge charge, no burn-in.
 | Item | Status | Evidence |
 |---|---|---|
 | 1 | pass | `cstr/PHYSICS.md`, section 6; [S13, p. 436] |
-| 2 | open | One unit, so no price trades two goals, but two figures set the trade-off and are ours: the 1 K band (four searches, no tolerance found; an open owner item) and the trip's 4 h restart (no restart time found). The episode's end pays a late feed push (below). |
+| 2 | restart sourced; band bracketed, no tolerance found | One unit, so no price trades two goals, but two figures set the trade-off. The trip's 4 h restart is inside the published 3 to 4.5 h. The 1 K band has no published tolerance; the closest figures bracket it, 0.3 to 5 K. The late feed push is accepted and noted on the card (owner, 2026-11-28). Below, "Item 2's sources". |
 | 3 | provisional | The ladder (`scripts/reference_ladder.py --freeze --tasks cstr`, bob, 7 min) keeps the **pi** rung: a PI from the temperature to the water (Kc -0.119 raw/K, Ti 27.5 min), the feed held where the reset left it, placed 0.7 K above the setpoint; median J 0.3331, against 0.3374 for valve position and 0.3437 for the override. Frozen in a scratch copy only, since item 2's figures come first. The shipped `make_expert` is the valve position controller, which is not this reference. |
 | 4 | fail | Nothing recorded on version 8. |
 | 5 | pass (probe) | The observation-only MPC saves 13.9 % [10.1 %, 17.5 %] over the frozen reference on the scoring seeds, through `tg.score` (below). To be recorded by `record_v1.py`. |
@@ -206,6 +206,49 @@ implementation of a recipe-tuned controller failing the same way.
 
 **Cost.** About 7 min per episode on one core, so the MPC line of
 `record_v1.py`, 50 episodes in one process, takes about 6 h.
+
+## Item 2's sources (2026-11-28)
+
+A fifth search, from new angles: vendor notes, process patents, restart
+records. Every value below was read twice, the second time by another reader
+from the source itself.
+
+**The trip's restart: 4 h, inside the published range.**
+
+- Ansari, Moonis and Sheikh, "Applying Process Safety Experiences and Lessons
+  Learnt to Achieve Improvements In Plant Up-Time and Stability of Production",
+  IChemE Hazards 31, Symposium Series 168 (2021), Tables 3 and 4: "Total time
+  taken for plant back to Normal operation", 3 hours after a trip without
+  depressurisation (ESD-2) and 5 hours with it. These are the consultants'
+  representative times for a hydrocarbon facility, not measurements.
+  https://www.icheme.org/media/27724/hazards-31-paper-28-ansari.pdf
+- Covestro, US 11,136,285 B2, Example 1 (comparative), a continuous nitrobenzene
+  plant: "The startup took 4.5 hours" after a shutdown. Example 3 (comparative)
+  lost "450 tonnes of nitrobenzene production" at a 50 t/h load: 9 h of
+  production with the 2.5 h shutdown and 1.5 h repair.
+  https://patents.google.com/patent/US11136285B2/en
+
+The interlock here cuts the feed without depressurising, the second case, so the
+sources give 3 to 4.5 h and the 4 h stays. No trip occurs on any line of the
+probe, so the figure does not move the result. A trip never pays at 3 h either:
+it then costs 720 steps, more than the 960-step window's lost production on any
+line measured.
+
+**The band: no tolerance found; the closest figures bracket 1 K.**
+
+- Akzo Nobel, US 7,173,095 B2, suspension PVC: "conventional controller systems
+  led to unacceptable temperature variations of up to 2° C.", and the invention
+  keeps the reaction "within 0.3° C." of its temperature. In its Comparative
+  Example B, held within 2 C, "the K-value of the product ... is higher than the
+  desired K-value of 67.0". https://patents.google.com/patent/US7173095B2/en
+- Emerson, a resin manufacturer's batch reactors (2014): "The objective was to
+  keep the reactor temperature with 5°C of the setpoint", and the new controls
+  "could keep the temperature within 0.5-1°C deviation from the setpoint".
+  https://www.emersonautomationexperts.com/?p=46093
+
+So a product held to 0.3 K and a plant's 5 K objective bracket the 1 K band.
+Neither is this reactor's tolerance. What moving the band changes is measured
+below.
 
 ## Owner decisions this needs
 
