@@ -41,13 +41,31 @@ INPUTS = {
 }
 
 
-def _line(saving, lo, hi, trips=0):
+def _line(saving, lo, hi, per, trips=0):
+    """A line as ``scripts/record_v1.py`` writes it: ``per`` is each scenario's
+    own saving, the ``saving`` of its row in ``tg.score``'s table."""
+    rows = [
+        {"scenario": s, "J_policy": 3.0 * (1 - x), "J_reference": 3.0, "saving": x}
+        for s, x in per.items()
+    ]
+    for row, n in zip(rows, [trips, 0, 0]):
+        row["policy_trips"] = n
     return {
         "J": 3.0 * (1 - saving),
         "saving": saving,
         "saving_ci": [lo, hi],
-        "scenarios": [{"policy_trips": trips}],
+        "scenarios": rows,
     }
+
+
+#: Each line's saving on each of the task's scenarios. The MPC's rows are written
+#: in the reverse of the task's order, so a card that read them by position would
+#: put each figure under another scenario's name.
+PER = {
+    "nothing": {"normal": -30.0, "slow_approach": -45.0, "fast_approach": -60.0},
+    "expert": {"normal": 0.0, "slow_approach": 0.0, "fast_approach": 0.0},
+    "mpc": {"fast_approach": -0.2, "slow_approach": 0.04, "normal": 0.15},
+}
 
 
 @pytest.fixture
@@ -58,9 +76,9 @@ def recorded(tmp_path):
         "commit": "0123456789abcdef",
         "parts": v1.manifest(TASK)["parts"],
         "lines": {
-            "nothing": _line(-36.0, -40.0, -32.0),
-            "expert": _line(0.0, 0.0, 0.0),
-            "mpc": _line(0.123, 0.05, 0.2, trips=1),
+            "nothing": _line(-36.0, -40.0, -32.0, PER["nothing"]),
+            "expert": _line(0.0, 0.0, 0.0, PER["expert"]),
+            "mpc": _line(0.123, 0.05, 0.2, PER["mpc"], trips=1),
         },
     }
     (tmp_path / f"{TASK}.json").write_text(json.dumps(rec))
@@ -73,9 +91,11 @@ def test_a_card_says_the_job_the_score_and_the_baselines(recorded, tmp_path):
     for name, weight in v1.scenario_names(TASK).items():
         assert f"| `{name}` | {weight:.3f} |" in text
     assert "seeds 200 to 209" in text
-    # The MPC's saving of 0.123 within [0.05, 0.2], one trip, as percentages.
+    # The MPC's saving of 0.123 within [0.05, 0.2], then its own on each scenario
+    # in the task's order (0.15, 0.04, -0.2), and one trip, as percentages.
     assert (
-        "| MPC on the observation | 2.631 | +12.3 % | [+5.0 %, +20.0 %] | 1 |" in text
+        "| MPC on the observation | 2.631 | +12.3 % | [+5.0 %, +20.0 %] "
+        "| +15.0 % | +4.0 % | -20.0 % | 1 |" in text
     )
     assert "| PPO, 30 runs | not recorded |" in text
     assert "upper bound" in text
@@ -105,6 +125,33 @@ def test_the_gymnasium_id_appears_once_frozen(recorded, tmp_path):
     after = cards.card(TASK, INPUTS, records=recorded, manifests=manifests)
     assert "Frozen as `TargetGym/compressor_surge-v1` on 2026-12-01" in after
     assert 'gymnasium.make("TargetGym/compressor_surge-v1")' in after
+
+
+def test_the_baselines_give_each_scenario_a_column(recorded, tmp_path):
+    """The task's scenarios in its order, beside the saving and its interval; a
+    line not recorded leaves every cell empty."""
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert (
+        "| Baseline | J (kJ a step) | Saving | Interval | `normal` | `slow_approach` "
+        "| `fast_approach` | Trips |\n|---|---|---|---|---|---|---|---|\n" in text
+    )
+    assert "| PPO, 30 runs | not recorded | | | | | | |\n" in text
+
+
+@pytest.mark.parametrize(
+    "drop",
+    [lambda rows: rows[1].pop("saving"), lambda rows: rows.pop(1)],
+    ids=["a row without its saving", "a scenario without its row"],
+)
+def test_a_line_lacking_a_scenarios_saving_is_refused(recorded, tmp_path, drop):
+    """The card shows the saving the record holds and computes none itself,
+    though the row's costs would give it."""
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    drop(rec["lines"]["mpc"]["scenarios"])  # the MPC's slow_approach row
+    path.write_text(json.dumps(rec))
+    with pytest.raises(SystemExit, match="mpc on slow_approach"):
+        cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
 
 
 #: The fixture's record has the expert at J = 3 and the MPC at 3 (1 - 0.123) =
