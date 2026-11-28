@@ -31,6 +31,8 @@ Its horizon is the protocol's on the current column
 its limits carry no K11 back-off (``data/oracle_widths/distillation.json``).
 """
 
+import dataclasses
+
 import jax.numpy as jnp
 from jax.tree_util import Partial as partial
 
@@ -51,12 +53,20 @@ def feed_in_force(s, p):
     return jnp.stack([F, zF])
 
 
-def distillation_model(env, p) -> TaskModel:
+def distillation_model(env, p, backoff=None) -> TaskModel:
+    """The planner problem. ``backoff()``, if given, is read at each solve: how
+    far inside its spec each product's limit lies, ``[top, bottom]`` in mole
+    fraction (the observation-only MPC's hedge on its belief); none by default,
+    the full-state oracle's limits on the specs themselves."""
     # T1: no clip on D, so none on the bottoms either; the guards check both.
     free = p.replace(D_min=-jnp.inf, D_max=jnp.inf)
 
+    def data(s):
+        inside = jnp.zeros(2) if backoff is None else jnp.asarray(backoff())
+        return jnp.concatenate([feed_in_force(s, p), inside.astype(s.x.dtype)])
+
     def step(d, x, u, t):
-        F, zF = d["task"]
+        F, zF, top, bottom = d["task"]
         L = p.L_min + 0.5 * (u[0] + 1.0) * (p.L_max - p.L_min)
         V = p.V_min + 0.5 * (u[1] + 1.0) * (p.V_max - p.V_min)
         x1, _ = integrate_dynamics(
@@ -71,7 +81,7 @@ def distillation_model(env, p) -> TaskModel:
         cost = (
             p.boilup_price * V + p.recovery_price * B * xB
         ) * p.delta_t  # fmt: skip
-        y = jnp.stack([yD / p.e_floor_top, xB / p.e_floor_bottom, D])
+        y = jnp.stack([(yD - top) / p.e_floor_top, (xB + bottom) / p.e_floor_bottom, D])
         comps = x1[:N_STAGES]
         guards = jnp.concatenate([comps, 1.0 - comps])
         return x1, cost, y, jnp.stack([yD, xB]), guards
@@ -86,7 +96,7 @@ def distillation_model(env, p) -> TaskModel:
     return TaskModel(
         nx=2 * N_STAGES - 2, nu=2, step=step,
         state_x=lambda s: jnp.concatenate([s.x, s.liquid]),
-        data=lambda s: feed_in_force(s, p),
+        data=data,
         hold=lambda s: jnp.stack(
             [raw_of(s.L, p.L_min, p.L_max), raw_of(s.V, p.V_min, p.V_max)]
         ),
@@ -124,3 +134,135 @@ def ceiling_margins(state, p):
     top = (state.x[-1] - p.yD_spec) / p.e_floor_top
     bottom = (p.xB_spec - state.x[0]) / p.e_floor_bottom
     return jnp.stack([top, bottom]) - 0.01, p.reprocess_price * p.delta_t
+
+
+# -- The MPC on the observation (v1 item 5) ------------------------------------
+
+#: What the observation-only MPC's estimator tracks: the column's memory (all 41
+#: compositions and the 39 tray flows, of which the analysers and the tray
+#: thermocouple see three), the analysers' late readings, and the feed
+#: composition, which no analyser reads (PHYSICS.md, observation table).
+OBSERVED_FIELDS = ("x", "liquid", "sensor_history", "zF_size")
+#: The two product analysers and the stage-15 tray temperature (``get_obs``).
+OBSERVED_CHANNELS = (0, 1, 6)
+#: How far inside its spec the MPC holds each product: rule 22's two standard
+#: deviations, the reference's own back-off for a zone (owner, 2026-11-24:
+#: "2 sigma is kept for give-away zones"), on the belief's stated spread of that
+#: product in place of its analyser's scatter.
+BACKOFF_SIGMAS = 2.0
+
+
+def _feed_as_seen(state):
+    """``state`` with its feed's schedule replaced by the feed in force now, on
+    for good: the rate at ``feed_size`` over the nominal, the composition at
+    ``zF_size`` over it, which the filter estimates. The episode's own steps,
+    their minutes and signs, are what no controller knows."""
+    now = jnp.asarray(-1, jnp.asarray(state.feed_step_at).dtype)
+    never = jnp.asarray(2**30, jnp.asarray(state.feed_until).dtype)
+
+    def zero(v):
+        return jnp.zeros_like(jnp.asarray(v, jnp.float32))
+
+    def one(v):
+        return jnp.ones_like(jnp.asarray(v, jnp.float32))
+
+    return state.replace(
+        feed_step_at=now, feed_until=never, feed_sign=one(state.feed_sign),
+        feed_size=zero(state.feed_size), zF_step_at=now, zF_until=never,
+        zF_sign=one(state.zF_sign), zF_size=zero(state.zF_size),
+    )  # fmt: skip
+
+
+def _column_as_seen(env):
+    """The column as its estimator models it (``_feed_as_seen``): its reset is
+    the plant's, the design point at rest on the design feed, with the feed's
+    schedule replaced; its step, observation and instruments are the plant's."""
+
+    class ColumnAsSeen(type(env)):
+        # The same instruments, each stage counted from the reboiler: the
+        # estimator names a reading's element by a non-negative index.
+        readings = tuple(
+            (
+                dataclasses.replace(r, index=r.index % N_STAGES)
+                if getattr(r, "index", None) is not None
+                else r
+            )
+            for r in type(env).readings
+        )
+
+        def reset_env(self, key, params=None):
+            obs, state = super().reset_env(key, params)
+            return obs, _feed_as_seen(state)
+
+    seen = ColumnAsSeen.__new__(ColumnAsSeen)
+    seen.__dict__.update(vars(env))
+    return seen
+
+
+def _known(params):
+    """What the controller reads exactly, written into the belief before each
+    correction: the feed rate, metered (FC 1 [D4, p. 5], obs 7)."""
+    F0 = float(params.F)
+
+    def known(state, obs):
+        size = jnp.asarray(obs[7] / F0 - 1.0, jnp.asarray(state.feed_size).dtype)
+        return state.replace(feed_size=size)
+
+    return known
+
+
+def composition_walk(params) -> float:
+    """The feed composition's random walk, per step, that the filter allows: the
+    sourced step [D1, Fig. 18], ``DistillationParams.zF_step``, once in an
+    episode, spread over its steps. The same in every scenario, since no
+    controller is told which one it runs in."""
+    step = float(type(params)().zF_step)
+    return step / float(params.max_steps_in_episode) ** 0.5
+
+
+class Hedged:
+    """The observation-only MPC: ``ObservationOnly`` on the column's planner,
+    with each product's limit ``BACKOFF_SIGMAS`` of the belief's stated spread
+    of it inside the spec, read at every solve."""
+
+    def __init__(self, env, params, plan):
+        from target_gym.estimation import Estimator, ObservationOnly
+
+        self.estimator = Estimator(
+            _column_as_seen(env), params, OBSERVED_FIELDS,
+            channels=OBSERVED_CHANNELS, known=_known(params), model=plan,
+            random_walk={"zF_size": composition_walk(params)},
+        )  # fmt: skip
+        self.oracle = Oracle(
+            env, plan, "distillation",
+            lambda e, p: distillation_model(e, p, backoff=self.backoff),
+        )  # fmt: skip
+        self._policy = ObservationOnly(self.oracle, self.estimator)
+
+    @property
+    def belief(self):
+        return self._policy.belief
+
+    def backoff(self):
+        """``[top, bottom]``: how far inside its spec each product's limit lies."""
+        std = self.estimator.std(self.belief)["x"]
+        return BACKOFF_SIGMAS * jnp.stack([std[-1], std[0]])
+
+    def reset(self):
+        self._policy.reset()
+
+    def __call__(self, obs):
+        return self._policy(obs)
+
+
+def observation_only_mpc(env, params, plan):
+    """The MPC on the true model that reads the observation only (v1 item 5),
+    the line ``scripts/record_v1.py`` records: the column's planner fed the
+    shared estimator's belief (``estimation.ObservationOnly``), each product
+    held two of its stated spreads inside its spec (``Hedged``). The feed rate
+    is the meter's; the feed composition is estimated from the tray temperature
+    and the analysers. ``params`` is the scenario's configuration, noise
+    included, whose noise the estimator reads; ``plan`` the planner's (its
+    noise zeroed, ``plan_params``), on which it plans and the estimator
+    predicts. A host policy: ``policy.reset()``, then ``policy(obs)``."""
+    return Hedged(env, params, plan)

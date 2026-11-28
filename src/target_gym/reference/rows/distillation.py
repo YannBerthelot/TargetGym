@@ -182,12 +182,17 @@ def row() -> Row:
 
     design = np.asarray(raw(L0, V0), np.float32)
 
-    # The build fills ``placed`` with the distillate loop's setpoint; the feedforward
-    # reads it when its rung is traced, after the build has placed it.
+    # The distillate the feedforward holds. A setpoint placed by the exit rule is
+    # bound into ``placed`` while its rung steps, in the ladder and on a rung rebuilt
+    # from its law alike (``frozen.bound``), and the feedforward reads it. A two-sigma
+    # placement is not, so it holds rule 22's setpoint on the analyser's stated
+    # scatter, as the bottoms' schedule does: the same flows built and rebuilt.
     placed: dict = {}
+    two_sigma = float(p.yD_spec) + K_BACKOFF * float(p.e_floor_top)
 
     def held() -> float:
-        return float(placed["yD on L"][1]) if "yD on L" in placed else DESIGN_YD
+        sigma, setpoint = placed.get("yD on L", (0.0, None))
+        return float(setpoint) if sigma is None else two_sigma
 
     # Feedforward from the metered feed (obs 7, FC 1 [D4, p. 5]): the flows the
     # tray balances need for the held products at the nominal feed composition,
