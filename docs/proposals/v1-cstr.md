@@ -247,8 +247,23 @@ line measured.
   https://www.emersonautomationexperts.com/?p=46093
 
 So a product held to 0.3 K and a plant's 5 K objective bracket the 1 K band.
-Neither is this reactor's tolerance. What moving the band changes is measured
-below.
+Neither is this reactor's tolerance.
+
+**What moving the band changes.** The plant's `T_band` at 0.5 K and 2 K, the
+range `ours.json` already gives it, each with the reference frozen again by the
+ladder on it and the same MPC scored by `tg.score` on seeds 200 to 209
+(smithers, 2026-11-28; scratch copies only):
+
+| band | kept rung | MPC saving | normal | setpoint | catalyst | feed | cooling |
+|---|---|---|---|---|---|---|---|
+| 0.5 K | valve position | +15.4 % [12.2 %, 18.5 %] | -2.8 % | +28.3 % | +49.6 % | +23.9 % | +41.0 % |
+| 1 K (shipped) | pi | +13.9 % [10.1 %, 17.5 %] | +0.5 % | +7.6 % | +48.8 % | +28.2 % | +27.1 % |
+| 2 K | valve position | +28.4 % [14.0 %, 38.9 %] | +24.4 % | +8.5 % | +49.2 % | +22.4 % | +43.8 % |
+
+The room holds over the whole bracket, no trips anywhere. At 2 K the ladder's
+valve position rung, placed at the band's top, costs more on the normal day than
+the pi does at 1 K (0.315 against 0.277), which is where most of the larger
+saving comes from.
 
 ## Owner decisions this needs
 
