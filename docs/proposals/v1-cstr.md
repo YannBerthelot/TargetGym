@@ -29,9 +29,9 @@ cooling_loss 0.05. No edge charge, no burn-in.
 | 2 | open | One unit, so no price trades two goals, but two figures set the trade-off and are ours: the 1 K band (four searches, no tolerance found; an open owner item) and the trip's 4 h restart (no restart time found). The episode's end pays a late feed push (below). |
 | 3 | provisional | The ladder (`scripts/reference_ladder.py --freeze --tasks cstr`, bob, 7 min) keeps the **pi** rung: a PI from the temperature to the water (Kc -0.119 raw/K, Ti 27.5 min), the feed held where the reset left it, placed 0.7 K above the setpoint; median J 0.3331, against 0.3374 for valve position and 0.3437 for the override. Frozen in a scratch copy only, since item 2's figures come first. The shipped `make_expert` is the valve position controller, which is not this reference. |
 | 4 | fail | Nothing recorded on version 8. |
-| 5 | probe below | |
+| 5 | pass (probe) | The observation-only MPC saves 13.9 % [10.1 %, 17.5 %] over the frozen reference on the scoring seeds, through `tg.score` (below). To be recorded by `record_v1.py`. |
 | 6 | pass overall, a tie on one scenario | Figure: `tests/pc_gym/cstr/test_cstr_reality.py`, the design point and T2 [S1, Fig. 3]. Trips: a trip costs 960 steps of nameplate, and no step costs more than one, so a trip never pays. Expert over doing nothing (`record_v1`'s hold, `tg.score`, seeds 200 to 209): doing nothing costs 52 % more [29 %, 76 %]; per scenario it costs 77 % more on the normal day, 65 % on the setpoint move, 6.8 % on the catalyst loss and 6.2 % on the cooling loss, and 0.13 % **less** on the feed build-up (0.6426 against 0.6434), the scenario the owner exempted from J2 on 2026-11-27. Determinism, `jit`, `vmap`: the conformance tests. |
-| 7 | n.m. | |
+| 7 | pass | `target_gym.benchmark_speed`, batch 256, one core on bob: 1.22 M steps/s, so 0.8 ms per 960-step episode. |
 | 8 | fail | No card. `scripts/record_v1.py` takes only `charter.FLAGSHIP` tasks, and `tg.score` refuses an unscored one, so cstr needs the owner's word to rejoin the scored set before it can be recorded. |
 | 9 | fail | |
 
@@ -71,8 +71,9 @@ a scored window that ends before the plant does and charges its exits.
   ceiling's margin charge: the band's two edges and the interlock, each backed
   off the probe's 0.1 K resolution, as the ceiling's are. It runs L-BFGS-B in
   the moves' box on the env's own `step_env`, re-solved each step and warm
-  started on the last plan. The plan's model has no scheduled event and holds
-  the feed's temperature still.
+  started on the last plan. The plan's later moves keep the water valve's
+  reserve (below). The plan's model has no scheduled event and holds the feed's
+  temperature still.
 - **Filter** (`estimation.Estimator`, JAX linearisation): it estimates the
   reactant, the two temperatures with their instruments' history, the activity
   lost, the feed's rise and the feed's temperature (through its day's phase).
@@ -135,6 +136,74 @@ from that state every cut the planner can make peaks 1.6 to 3.7 K higher within
 nothing better (converged in 3 iterations). A stiffer margin charge (100 times)
 keeps the band but loses production (0.317 against the reference's 0.263).
 
-### Scored, second build (water held to its 95 % set point in the plan)
+### Scored, second build (the plan's later moves keep the valve's reserve)
 
-TODO.
+The fix is constraint tightening. The move applied now may open the water
+fully, and the plan's later moves stop at the valve's 95 % set point
+(`valve_rest`, [S13, p. 438]). So the plan settles where the water has room, and
+spends the reserve only to correct. A cap on every move, tried first, only moved
+the corner to 95 % and did worse. Nothing else changed. Same seeds and command
+(smithers, 2026-11-28):
+
+| scenario | weight | MPC | reference | saving | seeds won |
+|---|---|---|---|---|---|
+| normal | 0.70 | 0.2759 | 0.2771 | +0.5 % | 4 of 10 |
+| setpoint_move | 0.10 | 0.2485 | 0.2688 | +7.6 % | 7 of 10 |
+| catalyst_loss | 0.10 | 0.2937 | 0.5732 | +48.8 % | 10 of 10 |
+| feed_buildup | 0.05 | 0.4617 | 0.6434 | +28.2 % | 10 of 10 |
+| cooling_loss | 0.05 | 0.3615 | 0.4958 | +27.1 % | 10 of 10 |
+| **saving** | | | | **+13.9 % [10.1 %, 17.5 %]** | `beats_reference` |
+
+No trips on either line, and none of the 48,000 solves hit its cap (2 % end on a
+flat line search).
+
+**Where the saving comes from.** Of the weighted saving (0.0466 of the
+reference's J of 0.3348), the catalyst loss gives 60 %, the feed build-up 20 %,
+the cooling loss 14 %, the setpoint move 4 % and the normal day 2 %. It is
+off-spec product avoided. On seed 100, per scenario:
+
+- **catalyst_loss:** the reference's PI shuts the water to its floor too late,
+  the reaction dies down, and the reactor runs 5 K cold, off-spec for its last
+  two hours. The MPC lowers the water as the activity goes, keeps the reaction
+  lit and stays in the band.
+- **feed_buildup:** the reference runs away to +8 K with the water at its top.
+  The MPC cuts the feed from 6.5 to about 4.6 L/min and is back in the band
+  within about 80 min.
+- **cooling_loss:** both leave the band during the 5 min failure. The reference
+  overshoots again later; the MPC settles.
+- **normal day:** a tie. The reference holds the feed where the reset put it
+  and spends its valve's reserve on the warming days; the MPC keeps that
+  reserve and wins the cooling days instead.
+
+The reference holds none of the three upsets (owner, 2026-11-24: reported
+unheld). It is a PI on the water with the feed held, the ladder's kept rung;
+the ladder's feed loops did worse. The room is what a controller that moves the
+feed on a model makes of them.
+
+**Cost.** About 7 min per episode on one core, so the MPC line of
+`record_v1.py`, 50 episodes in one process, takes about 6 h.
+
+## Owner decisions this needs
+
+1. **Rejoin the scored set.** cstr is "registered, not scored" (owner,
+   2026-11-27). `tg.score` and `record_v1.py` refuse it until it is in
+   `charter.FLAGSHIP`. The probe ran on a scratch copy with it added.
+2. **Item 2's two figures.** The 1 K band and the trip's 4 h restart are ours.
+   A source search is the next step; the band is already an open owner item.
+3. **The end move.** A late feed push is worth about 0.9 % of J to a policy
+   that knows the time. The observation has no clock. Accept and report it on
+   the card, or add an edge charge (a scoring change).
+4. **Item 6 on feed_buildup.** Doing nothing ties the reference there (0.13 %
+   cheaper). The weighted check passes by a wide margin.
+
+## What I ran
+
+- Reference: `scripts/reference_ladder.py --freeze --tasks cstr` on bob, in
+  `~/scratch/2026-11-28-v1-cstr/code` (no git there, so the file's commit is
+  empty; it is not committed).
+- Probes: `~/scratch/2026-11-28-v1-cstr/` on bob (probes 5 and 6, the grid, the
+  diagnoses) and on smithers (the cap and tightening tests, probe 8). Scripts:
+  `score_seed.py` (one seed through `tg.score`), `combine.py`
+  (`scoring.headline` over the seeds), `obs_probe2.py` (one episode, the
+  benchmark's keys, cost terms and filter error), `end_probe.py`, `diag3.py`
+  (one stuck solve opened up).
