@@ -180,6 +180,30 @@ unheld). It is a PI on the water with the feed held, the ladder's kept rung;
 the ladder's feed loops did worse. The room is what a controller that moves the
 feed on a model makes of them.
 
+**Is the reference's failure the recipe's, or our bug?** The recipe's, by four
+checks (2026-11-28):
+
+- **Tuning.** The ladder's bump test at its most sensitive point fits k = -14.2 K
+  per raw, tau = 27.5 min and theta = 7.9 min (plus a 0.23 min filter). SIMC with
+  tau_c = theta gives Kc = (1/k) tau / (tau_c + theta) = -0.0704 x 1.70 = -0.1195
+  and Ti = min(tau, 4 (tau_c + theta)) = 27.5 min: the frozen law.
+- **Sign.** `experts/ladder.py` takes the error as setpoint less reading, with a
+  negative Kc, so a hotter reactor opens the water, as the runs show.
+- **Anti-windup and start.** The integral holds while the valve is clipped, and
+  the loop takes over bumplessly from the reset's valves. No cascade or override
+  is in the kept rung; the override rung exists and cost more.
+- **Saturation.** On the catalyst loss the reactor leaves the band at about
+  minute 125, while the water is still at 85 % of its span. It reaches its floor
+  only near minute 190. The loop is slow, not saturated. A steady state in range
+  exists, as the MPC holds the same feed at the same activity with the water at
+  3,500 g/min, so the reference falls to the extinguished branch by its
+  dynamics. On the feed build-up the water is at its top and the rung does not
+  move the feed, by design.
+
+The shipped valve position expert, tuned by `tune_cstr`, also leaves the band
+in all three upsets (the v8 review, 2026-11-25), which is a second
+implementation of a recipe-tuned controller failing the same way.
+
 **Cost.** About 7 min per episode on one core, so the MPC line of
 `record_v1.py`, 50 episodes in one process, takes about 6 h.
 
