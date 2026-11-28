@@ -39,7 +39,9 @@ On 2026-11-24 the owner also decided: `boiler_drum` goes to Extra as solved, and
 `cstr` production prototype replaces the tracking task. Neither is done in the code yet.
 On 2026-11-27 the owner took `cstr` out of the scored suite for 0.8.0: it ships
 registered, not scored, and the suite is `reactor`, `hvac`, `compressor_surge` and
-`ph_neutralization`.
+`ph_neutralization`. On 2026-11-28 the owner put it back ("Score it again"), once its
+observation-only MPC showed room under the v1 task protocol
+(`docs/proposals/v1-cstr.md`).
 
 Not done for any task: the charter record on the plant as it now stands, and for
 `plane`, the 3D hold and `wake_surf`, an oracle.
