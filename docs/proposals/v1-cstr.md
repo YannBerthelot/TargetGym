@@ -60,4 +60,81 @@ a scored window that ends before the plant does and charges its exits.
 
 ## The item-5 probe
 
-TODO: filled in from the runs.
+### The MPC
+
+`observation_only_mpc(env, params, plan)` in `pc_gym/cstr/oracle.py`, as
+`scripts/record_v1.py` builds it:
+
+- **Planner** (`ProductionMPC`): the ceiling's problem without its foresight.
+  Over 272 steps (twice 0.99 residence times, the ladder row's window), moves
+  held 4 steps each, it minimises the lost production plus 100 times the
+  ceiling's margin charge: the band's two edges and the interlock, each backed
+  off the probe's 0.1 K resolution, as the ceiling's are. It runs L-BFGS-B in
+  the moves' box on the env's own `step_env`, re-solved each step and warm
+  started on the last plan. The plan's model has no scheduled event and holds
+  the feed's temperature still.
+- **Filter** (`estimation.Estimator`, JAX linearisation): it estimates the
+  reactant, the two temperatures with their instruments' history, the activity
+  lost, the feed's rise and the feed's temperature (through its day's phase).
+  Its random walks are each disturbance's mean rate: S1's 40 % over 90 min,
+  10 % over a residence time, and a turn of the phase a day. It reads the
+  setpoint, both flows and a cooling failure (the flow meter at no flow)
+  exactly.
+- **Same constraints and draws.** Both lines are scored by `tg.score` on the
+  same seeds, scenario configurations and band; neither is charged anything the
+  other is not. The MPC knows no more of the scenario than the reference does.
+
+### Is the filter honest?
+
+`tests/pc_gym/cstr/test_cstr_observing_mpc.py` holds it to two stated spreads.
+
+- **Held valves:** the reactant on the normal day, and the activity and reactant
+  at the end of S1's loss, are within the spread. Without the feed's temperature
+  in the filter, the loss read 48 % against 40 %, eight spreads off. That is why
+  the feed's temperature is in it.
+- **Under the MPC, normal day and setpoint move:** the reactant's error is 0.3
+  to 0.4 of its stated spread (RMS), the temperature's 0.9 to 1.9.
+- **Under the MPC, catalyst loss:** overconfident. With the feed held at its
+  top, a 40 % activity loss and a 14 % leaner feed explain the temperatures
+  almost alike, and the filter reads the leaner feed: the reactant 0.33 against
+  0.51 mol/L at the end, 18 spreads off. Both readings give nearly the same
+  production, so the plan stays sound and holds the band, but the stated error
+  is not honest here. The reason is the walk: sized to the upset's mean rate, a
+  Gaussian walk cannot reach a 40 % jump (19 of its spreads over 90 min). Sizing
+  it to reach the jump (0.4 over the square root of the steps) makes the filter
+  honest in the upset and noisy on the normal day, where the MPC then left the
+  band on 5 steps of seed 100. A filter for rare jumps (an interacting multiple
+  model) would serve both; it is not built.
+
+### Scored, first build (water free to its top)
+
+`tg.score` against the frozen pi reference, scoring seeds 200 to 209, one process
+a seed, combined by `scoring.headline` (bob, 2026-11-28):
+
+| scenario | weight | MPC | reference | saving | seeds won |
+|---|---|---|---|---|---|
+| normal | 0.70 | 0.3487 | 0.2771 | -25.8 % | 3 of 10 |
+| setpoint_move | 0.10 | 0.2439 | 0.2688 | +9.3 % | 7 of 10 |
+| catalyst_loss | 0.10 | 0.2935 | 0.5732 | +48.8 % | 10 of 10 |
+| feed_buildup | 0.05 | 0.5526 | 0.6434 | +14.1 % | 10 of 10 |
+| cooling_loss | 0.05 | 0.3762 | 0.4958 | +24.1 % | 10 of 10 |
+| **saving** | | | | **-2.7 % [-22.2 %, +16.7 %]** | |
+
+No trips, no capped solve. The filter without the feed's temperature scored
+-17 % [-46 %, +13 %], with the same pattern.
+
+**Why the normal day loses.** On the seeds it loses, the MPC makes less lost
+production than the reference (0.236 against 0.249 on seed 201) but leaves the
+band for 177 to 410 steps. The filter is not the cause: its temperature is
+right to 0.01 to 0.04 K, and the MPC on the true state does worse (752 steps
+out on seed 205). The plan runs the water to its top with the reactor at the
+band's margin. The feed's day then warms it, which the plan holds still, and
+with the water spent only the feed is left. A feed cut heats the reactor first:
+from that state every cut the planner can make peaks 1.6 to 3.7 K higher within
+15 min. So no plan returns to the band, and the solver, correctly, finds
+nothing better (converged in 3 iterations). A stiffer margin charge (100 times)
+keeps the band but loses production (0.317 against the reference's 0.263).
+
+### Scored, second build (water held to its 95 % set point in the plan)
+
+TODO.

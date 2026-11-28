@@ -103,11 +103,22 @@ class ProductionMPC:
     (``CEILING_TERMS``) plus ``rho`` times the ceiling's margins' charge
     (``ceiling_margins``: the band's edges and the interlock, backed off the
     probe's resolution), by L-BFGS-B in the moves' box, warm started on the last
-    plan. ``step(obs, state)`` plans from ``state`` and returns the first move."""
+    plan. ``step(obs, state)`` plans from ``state`` and returns the first move.
+
+    ``water_top`` is the highest water the plan's later moves open the valve to,
+    raw: by default the valve's set point, ``valve_rest`` [S13, p. 438]. The move
+    it applies now may open it fully, so the plan settles where the valve keeps
+    the rest in reserve, as valve position control does, and spends it only to
+    correct (constraint tightening). With the water at its limit only the feed is
+    left, and a feed cut heats the reactor first: on the normal day of seed 205 a
+    plan at the limit drifted out of the band with the feed's warming day and
+    found no move back for hours. A cap on every move put it in the same corner
+    at 95 %."""
 
     def __init__(
-        self, env, plan, horizon=None, block=4, rho=100.0, maxiter=200, backoff=None
-    ):
+        self, env, plan, horizon=None, block=4, rho=100.0, maxiter=200, backoff=None,
+        water_top=None,
+    ):  # fmt: skip
         import jax
 
         p = plan.replace(continuing=False)
@@ -115,7 +126,10 @@ class ProductionMPC:
             window = math.ceil(2 * 0.99 * float(p.V) / float(p.q) / float(p.delta_t))
             horizon = block * math.ceil(window / block)
         self.env, self.plan, self.block = env, p, block
+        top = 2.0 * float(p.valve_rest) - 1.0 if water_top is None else water_top
         self.knots, self.maxiter = horizon // block, maxiter
+        later = [(-1.0, float(top)), (-1.0, 1.0)]
+        self.bounds = [(-1.0, 1.0), (-1.0, 1.0)] + later * (self.knots - 1)
         key = jax.random.PRNGKey(0)  # the plan's params draw no noise
         back = float(p.e_floor) if backoff is None else float(backoff)
 
@@ -152,7 +166,8 @@ class ProductionMPC:
 
         if self.z is None:  # the valves where the observation shows them
             held = np.array([obs[2] / 50.0 - 1.0, obs[3] / 50.0 - 1.0], float)
-            self.z = np.tile(np.clip(held, -1.0, 1.0), (self.knots, 1))
+            low, high = np.reshape(self.bounds, (self.knots, 2, 2)).transpose(2, 0, 1)
+            self.z = np.clip(np.tile(held, (self.knots, 1)), low, high)
         shape = self.z.shape
         scale = max(float(self._value_and_grad(jnp.asarray(self.z, jnp.float32),
                                                state)[0]), 1.0)  # fmt: skip
@@ -165,14 +180,16 @@ class ProductionMPC:
 
         res = minimize(
             fun, self.z.ravel(), jac=True, method="L-BFGS-B",
-            bounds=[(-1.0, 1.0)] * self.z.size,
+            bounds=self.bounds,
             options=dict(maxiter=self.maxiter, ftol=1e-10, gtol=1e-8, maxcor=30),
         )  # fmt: skip
         z = res.x.reshape(shape)
         self.solves.append((int(res.status), int(res.nit)))
         # The next solve starts on this plan one step on.
         steps = np.repeat(z, self.block, axis=0)
-        self.z = np.concatenate([steps[1:], steps[-1:]])[:: self.block]
+        low, high = np.reshape(self.bounds, (self.knots, 2, 2)).transpose(2, 0, 1)
+        shifted = np.concatenate([steps[1:], steps[-1:]])[:: self.block]
+        self.z = np.clip(shifted, low, high)
         return z[0]
 
 
