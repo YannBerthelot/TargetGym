@@ -22,15 +22,15 @@ The cost is in EUR, averaged over steps 288 to 960 of each episode, charged once
 
 The expert is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
 
-Recorded on the scoring seeds at commit `847ed54820` (hvac-v6). The interval is 95 %, over seeds, and over runs too for the learned agents.
+Recorded on the scoring seeds at commit `847ed54820` (hvac-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
 
-| Baseline | J (EUR a step) | Saving | Interval | Trips |
-|---|---|---|---|---|
-| Doing nothing (actuators held) | 0.009073 | -34.2 % | [-69.4 %, +2.3 %] | 0 |
-| Expert (the frozen reference) | 0.006759 | +0.0 % | [+0.0 %, +0.0 %] | 0 |
-| MPC on the observation | 0.005374 | +20.5 % | [+16.5 %, +24.4 %] | 0 |
-| PPO, 30 runs | 2.299 | -33913.7 % | [-50824.2 %, -19299.1 %] | 0 |
-| SAC, 30 runs | 0.08043 | -1089.9 % | [-2244.7 %, -396.9 %] | 0 |
+| Baseline | J (EUR a step) | Saving | Interval | `normal` | `shoulder_season` | `cold_snap` | Trips |
+|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 0.009073 | -34.2 % | [-69.4 %, +2.3 %] | -37.3 % | -38.3 % | -23.7 % | 0 |
+| Expert (the frozen reference) | 0.006759 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 0.005374 | +20.5 % | [+16.5 %, +24.4 %] | +18.8 % | +47.8 % | +9.7 % | 0 |
+| PPO, 30 runs | 2.299 | -33913.7 % | [-50824.2 %, -19299.1 %] | -4856.8 % | -204280.9 % | -17007.1 % | 0 |
+| SAC, 30 runs | 0.08043 | -1089.9 % | [-2244.7 %, -396.9 %] | -18.7 % | -6615.6 % | -889.6 % | 0 |
 
 PPO trained 30 runs of 204,800 steps in 188 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
