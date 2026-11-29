@@ -141,10 +141,15 @@ def _form(policy, jit: bool):
     """How ``policy`` runs: compiled (the experts' ``reset``/``step`` form, or a
     pure callable), or on the host, one episode at a time (a ``FullState``, a
     callable that keeps its own memory, or ``jit=False``)."""
-    from target_gym.api import FullState
+    from target_gym.api import Expert, FullState
+    from target_gym.experts.pid import HostController
 
     if isinstance(policy, FullState):
         return "host", policy
+    if isinstance(policy, HostController):
+        # A PID holding its own memory (``make_pid``): its ``reset()`` and
+        # ``step(obs)`` are not the experts' form, so compile its law as one.
+        return ("compiled", Expert(policy.controller)) if jit else ("host", policy)
     if callable(getattr(policy, "step", None)) and callable(
         getattr(policy, "reset", None)
     ):
