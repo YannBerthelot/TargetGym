@@ -8,7 +8,8 @@ Nothing is anchored on an earlier version of the task (rule 11).
 
 2026-11-23, after the task review (owner's choices of that day): the rotor sees the
 hub's turbulence through its spatial filter, the converter holds electrical power at
-the set point, the anemometer reads the hub's point wind, rotor speed stays free up to
+the set point, the anemometer reads the hub's point wind (as it reaches the rotor, since
+2026-11-29), rotor speed stays free up to
 the trip, the tower's fatigue is the rainflow count of its base moment, the design rates
 are measured again on the plant as rebuilt, and the expert's gains are fitted with the
 wake frozen.
@@ -207,10 +208,18 @@ rated over the six scenarios (seeds 100 to 103), so the edge less 2 sigma is 1.0
 Observation (rule 16): `[omega_rpm, pitch_deg, torque_pct, P_MW, rating_P_MW, a_fa,
 v_nacelle]`: S1's controller readings, the current rating's power [S9 Ex. 29], the
 nacelle accelerometer [S3, S5] (noise not found, none) and the nacelle anemometer [S6].
-The anemometer stands at the hub, so it reads the hub's point wind (`v_hub`: the mean,
-the hub's own turbulence and any gust), not the wind the rotor averages over its disc
-(owner, 2026-11-23). A controller that wants the rotor's wind has to infer it.
-No delays (not found). A curtailment shows in channel 4 when it starts: advance notice
+The anemometer stands on the nacelle behind the hub [S6, PDF page 3], so it reads the
+hub's point wind (`v_hub`: the mean, the hub's own turbulence and any gust), not the wind
+the rotor averages over its disc (owner, 2026-11-23). A controller that wants the rotor's
+wind has to infer it. Being behind the rotor, it reads that wind once the rotor has seen
+it (owner, 2026-11-29). The spatial filter is causal, so the rotor's wind trails the
+hub's turbulence by the filter's group delay at zero frequency, share T_fast + (1 -
+share) T_slow (5.3 s at 18 m/s, `anemometer_lag`). The anemometer therefore reads the
+hub's turbulence that delay earlier, from the last 64 steps the plant keeps
+(`hub_past`, 16 s, the delay at 6 m/s). Before this it read the hub's turbulence now,
+which led the rotor's wind by 1.5 s at the cross-correlation's peak: a preview no
+nacelle anemometer gives.
+No other sensor delays (not found). A curtailment shows in channel 4 when it starts: advance notice
 of a TSO set point is not sourced.
 
 Episode (rule 17): a 10 min window of established operation; the reset balances the
@@ -447,7 +456,7 @@ changes: a scored window is bit-identical to what it was.
 
 | environment | steps | step (s) | episode | action | obs | float state |
 | --- | --- | --- | --- | --- | --- | --- |
-| `wind_turbine` | 2400 | 0.25 | 10 min | 2 in [-1, 1] | 7 | 48 |
+| `wind_turbine` | 2400 | 0.25 | 10 min | 2 in [-1, 1] | 7 | 112 |
 
 `float state` counts the scalar and array float fields the state carries,
 `time` excluded; the gap between it and `obs` is what the controller cannot

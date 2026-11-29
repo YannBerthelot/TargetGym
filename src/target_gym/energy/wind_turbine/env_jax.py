@@ -16,6 +16,7 @@ from target_gym.energy.wind_turbine.env import (
     RAINFLOW_DEPTH,
     WindTurbineParams,
     WindTurbineState,
+    anemometer_lag,
     balance_pitch,
     check_is_terminal,
     compute_next_state,
@@ -27,6 +28,7 @@ from target_gym.energy.wind_turbine.env import (
     gust_magnitude,
     induction,
     omega_rated,
+    past_turbulence,
     rotor_blend,
     rotor_thrust,
     tower_base_moment,
@@ -70,6 +72,7 @@ class WindTurbine(
         "v_lag_fast",
         "v_lag_slow",
         "v_hub",
+        "hub_past",
     )
     #: Runs as a continuing plant (``target_gym.stream``): its gust and its
     #: curtailment start through ``start_event`` and carry their size, the
@@ -186,6 +189,10 @@ class WindTurbine(
         )
         v_rotor = rotor_blend(lag_fast, lag_slow, v_turb, v_mean, params)
         v_wind = jnp.maximum(v_mean + v_rotor, 0.1)
+        # The hub's turbulence before now, for the anemometer behind the rotor.
+        hub_past = past_turbulence(
+            jax.random.fold_in(turb_key, 2), v_turb, v_mean, params
+        )
         target_power = params.rating * params.P_rated
         w0 = jnp.asarray(omega_rated(params))
         torque0 = jnp.clip(
@@ -231,7 +238,8 @@ class WindTurbine(
             v_turb=v_turb,
             v_lag_fast=lag_fast,
             v_lag_slow=lag_slow,
-            v_hub=jnp.maximum(v_mean + v_turb, 0.1),
+            v_hub=jnp.maximum(v_mean + hub_past[anemometer_lag(v_mean, params)], 0.1),
+            hub_past=hub_past,
             feathered=jnp.zeros_like(x0),
             gust_t0=gust_t0,
             derate_t0=derate_t0,

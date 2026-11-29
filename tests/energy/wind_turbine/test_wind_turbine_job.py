@@ -25,9 +25,11 @@ Contract:
     reset callout [S21]: $1,600.
 - Observation (rule 16): the controller's readings plus the nacelle
   accelerometer [S3, S5] and the nacelle anemometer [S6]; the rating, a
-  schedule known ahead, is read. The anemometer stands at the hub, so it reads
-  the hub's point wind, the mean plus the hub's own turbulence and any gust,
-  not the wind the rotor averages over its disc (owner, 2026-11-23).
+  schedule known ahead, is read. The anemometer stands on the nacelle behind
+  the hub [S6], so it reads the hub's point wind, the mean plus the hub's own
+  turbulence and any gust, not the wind the rotor averages over its disc
+  (owner, 2026-11-23), and reads it as it reaches the rotor, with no preview
+  of the rotor's wind (owner, 2026-11-29).
 - Episode (rule 17): established above-rated operation, 10 min [S7, S2], at a
   mean wind between 13 and 25 m/s [S2 Table 2], starting at rated speed and
   power with the tower at its static deflection under the rotor's thrust.
@@ -219,31 +221,83 @@ def test_the_observation_carries_the_rating_accelerometer_and_anemometer(env):
     obs = np.asarray(env.get_obs(state, PARAMS))
     assert obs.shape == (7,)
     assert obs[4] == pytest.approx(5.0)
-    # The hub's point wind: the mean plus the hub's turbulence (no gust on a
-    # normal day), from the plant's definition of it.
-    assert obs[6] == pytest.approx(float(state.v_mean + state.v_turb), rel=1e-6)
+    # The anemometer's field: the hub's point wind as it reaches the rotor.
+    assert obs[6] == pytest.approx(float(state.v_hub), rel=1e-6)
 
 
-def test_the_anemometer_reads_the_hub_not_the_rotor(env):
-    """Through a minute of turbulence the channel follows the hub's point wind
-    step by step, which the rotor's averaged wind does not: at 18 m/s the two
-    differ by about 1 m/s (standard deviation), 0.2 m/s at the very least."""
-    p = PARAMS.replace(v_mean_range=(18.0, 18.0), overspeed_factor=1e9)
-    state = _reset(env, seed=2, params=p)
+def _filter_delay_steps(v_mean, p):
+    """The rotor's spatial filter, share / (1 + T_fast s) + (1 - share) / (1 +
+    T_slow s), delays the hub's turbulence by its group delay at zero frequency,
+    share T_fast + (1 - share) T_slow (each lag's own time constant, weighted):
+    5.3 s at 18 m/s. In whole control steps."""
+    t_fast, t_slow, share = (float(x) for x in W.rotor_filter(v_mean, p))
+    return int(round((share * t_fast + (1.0 - share) * t_slow) / float(p.delta_t)))
+
+
+def _held_run(env, p, seed, steps):
+    """(the anemometer's reading, the hub's point wind, the rotor's wind) over
+    ``steps`` steps with the action held, from seed ``seed``."""
+    state = _reset(env, seed=seed, params=p)
     held = env.initial_action(state, p)
 
     def body(s, k):
         obs, s1, *_ = env.step_env(k, s, held, p)
         return s1, (obs[6], s1.v_mean + s1.v_turb, s1.v_wind)
 
-    read, hub, rotor = (
-        np.asarray(x, float)
-        for x in jax.lax.scan(
-            body, state, jax.random.split(jax.random.PRNGKey(2), 240)
-        )[1]
-    )
-    np.testing.assert_allclose(read, hub, rtol=1e-6)
+    keys = jax.random.split(jax.random.PRNGKey(seed), steps)
+    return (np.asarray(x, float) for x in jax.lax.scan(body, state, keys)[1])
+
+
+def test_the_anemometer_reads_the_hubs_wind_as_it_reaches_the_rotor(env):
+    """A nacelle anemometer stands behind the rotor [S6], so it reads the hub's
+    point wind once the rotor has seen it (owner, 2026-11-29: no preview). The
+    rotor sees the hub's turbulence through its spatial filter [S24 Eq. 5.7],
+    which delays it by the filter's group delay, so the channel reads the hub's
+    point wind that much earlier: 21 steps at 18 m/s. It still reads the hub's
+    own turbulence, which the rotor's averaged wind smooths: the two differ by
+    about 1 m/s (standard deviation), 0.2 m/s at the very least."""
+    p = PARAMS.replace(v_mean_range=(18.0, 18.0), overspeed_factor=1e9)
+    k = _filter_delay_steps(18.0, p)
+    assert k == 21
+    read, hub, rotor = _held_run(env, p, seed=2, steps=240)
+    np.testing.assert_allclose(read[k:], hub[:-k], rtol=1e-6)
     assert np.std(read - rotor) > 0.2
+
+
+def test_the_anemometer_never_leads_the_rotors_wind(env):
+    """Over a 10 min window at 18 m/s, the anemometer's turbulence correlates
+    best with the rotor's at a lag where the anemometer trails or keeps level,
+    never where it leads: it carries no preview of the wind the rotor is about
+    to see. Lags of up to 10 s either way."""
+    p = PARAMS.replace(v_mean_range=(18.0, 18.0), overspeed_factor=1e9)
+    read, _, rotor = _held_run(env, p, seed=5, steps=2400)
+    a, r = read - read.mean(), rotor - rotor.mean()
+
+    def corr(lead):  # the anemometer leading by ``lead`` steps: r[t] ~ a[t - lead]
+        if lead >= 0:
+            return np.dot(a[: len(a) - lead], r[lead:])
+        return np.dot(a[-lead:], r[: len(r) + lead])
+
+    assert max(range(-40, 41), key=corr) <= 0
+
+
+def test_a_reset_reads_the_hubs_wind_from_before_it(env):
+    """At the reset the channel reads the hub's turbulence the filter's delay
+    earlier, so over many seeds it has the hub's stationary spread (IEC's
+    sigma) and correlates with the hub's turbulence now as the hub's AR(1) does
+    over that delay, d^k with d = exp(-dt / T), T the Kaimal integral time.
+    4000 seeds: the spread to 5 % (its standard error is 1.1 %), the
+    correlation to 0.05 (its standard error is under 0.016)."""
+    p = PARAMS.replace(v_mean_range=(18.0, 18.0))
+    k = _filter_delay_steps(18.0, p)
+    keys = jax.random.split(jax.random.PRNGKey(11), 4000)
+    obs, states = jax.vmap(lambda key: env.reset_env(key, p))(keys)
+    then = np.asarray(obs[:, 6] - states.v_mean, float)
+    now = np.asarray(states.v_turb, float)
+    sigma = float(W.turbulence_sigma(18.0, p))
+    d = np.exp(-float(p.delta_t) / float(W.turbulence_time_constant(18.0, p)))
+    assert np.std(then) == pytest.approx(sigma, rel=0.05)
+    assert np.corrcoef(then, now)[0, 1] == pytest.approx(d**k, abs=0.05)
 
 
 def test_the_anemometer_sees_the_gust(env):

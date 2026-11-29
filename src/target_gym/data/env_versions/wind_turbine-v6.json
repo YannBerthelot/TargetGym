@@ -1,5 +1,5 @@
 {
-  "fingerprint": "489bd37faa560bf7",
-  "note": "Re-stamped in place, unreleased v6 (owner's choices of 2026-11-23, wind_turbine review): the rotor sees the hub's turbulence through its spatial filter (Petru 2001, Eq. 5.7), the converter holds electrical power at the set point, the anemometer channel reads the hub's point wind, and the tower's fatigue is the rainflow count of its base moment (ASTM E1049), with the design rates measured again on the rebuilt plant. Merged on 2026-11-29 with int/amendment3, whose engine batch of 2026-11-24 (exp_N, ou_decay, tables.py) changes no step, reward or observation of this task. No release carries v6, so it keeps its number (owner, 2026-11-14), and its records are superseded.",
-  "stamped": "2026-11-29T10:32:23+00:00"
+  "fingerprint": "1e850ecb2d2b5fdc",
+  "note": "Re-stamped in place, unreleased v6 (owner's choices of 2026-11-23, wind_turbine review): the rotor sees the hub's turbulence through its spatial filter (Petru 2001, Eq. 5.7), the converter holds electrical power at the set point, and the tower's fatigue is the rainflow count of its base moment (ASTM E1049), with the design rates measured again on the rebuilt plant. The anemometer channel reads the hub's point wind as it reaches the rotor, the hub's turbulence the filter's group delay earlier, so it gives no preview of the rotor's wind (owner, 2026-11-29). Merged on 2026-11-29 with int/amendment3, whose engine batch of 2026-11-24 changes no step, reward or observation of this task. No release carries v6, so it keeps its number (owner, 2026-11-14), and its records are superseded.",
+  "stamped": "2026-11-29T11:01:36+00:00"
 }
