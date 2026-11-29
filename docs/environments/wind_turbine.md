@@ -65,7 +65,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Starting state
 
-`reset` samples the initial condition and the target; state has 36 fields.
+`reset` samples the initial condition and the target; state has 37 fields.
 
 ## Episode end
 
@@ -134,8 +134,8 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `design_life_years` | 20 | years |
 | `tower_height` | 87.6 | m |
 | `fatigue_exponent` | 4 | - |
-| `tower_damage_design` | 212600 | (MN m)^m per step |
-| `pitch_travel_design` | 0.1754 | deg per step |
+| `tower_damage_design` | 1041 | (MN m)^m per step |
+| `pitch_travel_design` | 0.06644 | deg per step |
 | `restart_steps` | 28800 | steps |
 | `reset_callout` | 1000 | $ |
 | `failure_cost` | 0.0555556 | $ per step |
