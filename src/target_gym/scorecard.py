@@ -163,8 +163,10 @@ def _form(policy, jit: bool):
 
 def host_episode(spec, params, policy, seed) -> dict:
     """One episode of a host ``policy`` on ``params`` and ``seed``, reset first:
-    its ``cost`` as the charter reads it, its ``trip`` (1 if it tripped), and
-    its actuators' ``travel`` and ``reversals``."""
+    its ``cost`` as the charter reads it, its ``trip`` (1 if it tripped), its
+    actuators' ``travel`` and ``reversals``, and its cost by ``terms``: each
+    reward term's mean a step over the scored window, and the edge charge where
+    the task has one, which add up to the cost."""
     from target_gym import eval as E
     from target_gym.api import as_policy
 
@@ -172,11 +174,22 @@ def host_episode(spec, params, policy, seed) -> dict:
     if callable(getattr(own, "reset", None)):
         own.reset()
     e = E.run_episode(spec, params, own, seed=int(seed))
+    cost = evaluation.episode_cost(spec, e)
+    window = evaluation.scored_window(spec, len(e.cost))
+    edge = evaluation.of(spec).edge_charge
+    terms = {
+        k: float(np.mean(np.asarray(v, float)[window]))
+        for k, v in e.terms.items()
+        if k != edge
+    }
+    if edge is not None:
+        terms["edge_charge"] = cost - evaluation.scored_cost(spec, e.cost)
     return {
-        "cost": evaluation.episode_cost(spec, e),
+        "cost": cost,
         "trip": int(np.any(e.failed)),
         "travel": E.travel(e.actions),
         "reversals": E.reversals(e.actions),
+        "terms": terms,
     }
 
 
