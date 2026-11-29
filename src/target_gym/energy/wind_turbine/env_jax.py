@@ -16,7 +16,6 @@ from target_gym.energy.wind_turbine.env import (
     RAINFLOW_DEPTH,
     WindTurbineParams,
     WindTurbineState,
-    anemometer_lag,
     balance_pitch,
     check_is_terminal,
     compute_next_state,
@@ -28,7 +27,6 @@ from target_gym.energy.wind_turbine.env import (
     gust_magnitude,
     induction,
     omega_rated,
-    past_turbulence,
     rotor_blend,
     rotor_thrust,
     tower_base_moment,
@@ -72,7 +70,9 @@ class WindTurbine(
         "v_lag_fast",
         "v_lag_slow",
         "v_hub",
-        "hub_past",
+        "v_point",
+        "v_point_fast",
+        "v_point_slow",
     )
     #: Runs as a continuing plant (``target_gym.stream``): its gust and its
     #: curtailment start through ``start_event`` and carry their size, the
@@ -189,10 +189,15 @@ class WindTurbine(
         )
         v_rotor = rotor_blend(lag_fast, lag_slow, v_turb, v_mean, params)
         v_wind = jnp.maximum(v_mean + v_rotor, 0.1)
-        # The hub's turbulence before now, for the anemometer behind the rotor.
-        hub_past = past_turbulence(
-            jax.random.fold_in(turb_key, 2), v_turb, v_mean, params
+        # The anemometer's independent point turbulence and its filter, in the
+        # same long-run law, each from its own key.
+        v_point = turbulence_sigma(v_mean, params) * jax.random.normal(
+            jax.random.fold_in(turb_key, 2)
         )
+        point_fast, point_slow = established_lags(
+            jax.random.fold_in(turb_key, 3), v_point, v_mean, params
+        )
+        point_seen = rotor_blend(point_fast, point_slow, v_point, v_mean, params)
         target_power = params.rating * params.P_rated
         w0 = jnp.asarray(omega_rated(params))
         torque0 = jnp.clip(
@@ -238,8 +243,10 @@ class WindTurbine(
             v_turb=v_turb,
             v_lag_fast=lag_fast,
             v_lag_slow=lag_slow,
-            v_hub=jnp.maximum(v_mean + hub_past[anemometer_lag(v_mean, params)], 0.1),
-            hub_past=hub_past,
+            v_hub=jnp.maximum(v_mean + v_rotor + v_point - point_seen, 0.1),
+            v_point=v_point,
+            v_point_fast=point_fast,
+            v_point_slow=point_slow,
             feathered=jnp.zeros_like(x0),
             gust_t0=gust_t0,
             derate_t0=derate_t0,

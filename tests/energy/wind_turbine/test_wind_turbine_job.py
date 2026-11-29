@@ -28,8 +28,8 @@ Contract:
   schedule known ahead, is read. The anemometer stands on the nacelle behind
   the hub [S6], so it reads the hub's point wind, the mean plus the hub's own
   turbulence and any gust, not the wind the rotor averages over its disc
-  (owner, 2026-11-23), and reads it as it reaches the rotor, with no preview
-  of the rotor's wind (owner, 2026-11-29).
+  (owner, 2026-11-23), and reads it as the rotor sees it, with no preview of
+  the rotor's wind and no lag (owner, 2026-11-29).
 - Episode (rule 17): established above-rated operation, 10 min [S7, S2], at a
   mean wind between 13 and 25 m/s [S2 Table 2], starting at rated speed and
   power with the tower at its static deflection under the rotor's thrust.
@@ -225,79 +225,88 @@ def test_the_observation_carries_the_rating_accelerometer_and_anemometer(env):
     assert obs[6] == pytest.approx(float(state.v_hub), rel=1e-6)
 
 
-def _filter_delay_steps(v_mean, p):
-    """The rotor's spatial filter, share / (1 + T_fast s) + (1 - share) / (1 +
-    T_slow s), delays the hub's turbulence by its group delay at zero frequency,
-    share T_fast + (1 - share) T_slow (each lag's own time constant, weighted):
-    5.3 s at 18 m/s. In whole control steps."""
-    t_fast, t_slow, share = (float(x) for x in W.rotor_filter(v_mean, p))
-    return int(round((share * t_fast + (1.0 - share) * t_slow) / float(p.delta_t)))
-
-
-def _held_run(env, p, seed, steps):
-    """(the anemometer's reading, the hub's point wind, the rotor's wind) over
-    ``steps`` steps with the action held, from seed ``seed``."""
-    state = _reset(env, seed=seed, params=p)
-    held = env.initial_action(state, p)
-
-    def body(s, k):
-        obs, s1, *_ = env.step_env(k, s, held, p)
-        return s1, (obs[6], s1.v_mean + s1.v_turb, s1.v_wind)
-
-    keys = jax.random.split(jax.random.PRNGKey(seed), steps)
-    return (np.asarray(x, float) for x in jax.lax.scan(body, state, keys)[1])
-
-
-def test_the_anemometer_reads_the_hubs_wind_as_it_reaches_the_rotor(env):
-    """A nacelle anemometer stands behind the rotor [S6], so it reads the hub's
-    point wind once the rotor has seen it (owner, 2026-11-29: no preview). The
-    rotor sees the hub's turbulence through its spatial filter [S24 Eq. 5.7],
-    which delays it by the filter's group delay, so the channel reads the hub's
-    point wind that much earlier: 21 steps at 18 m/s. It still reads the hub's
-    own turbulence, which the rotor's averaged wind smooths: the two differ by
-    about 1 m/s (standard deviation), 0.2 m/s at the very least."""
+@pytest.fixture(scope="module")
+def held_at_18(env):
+    """(the anemometer's reading, the rotor's wind), each (64, 2400): 64 windows
+    of 10 min at 18 m/s with the action held from each seed's reset."""
     p = PARAMS.replace(v_mean_range=(18.0, 18.0), overspeed_factor=1e9)
-    k = _filter_delay_steps(18.0, p)
-    assert k == 21
-    read, hub, rotor = _held_run(env, p, seed=2, steps=240)
-    np.testing.assert_allclose(read[k:], hub[:-k], rtol=1e-6)
-    assert np.std(read - rotor) > 0.2
+
+    def one(seed):
+        state = env.reset_env(jax.random.PRNGKey(seed), p)[1]
+        held = env.initial_action(state, p)
+
+        def body(s, k):
+            obs, s1, *_ = env.step_env(k, s, held, p)
+            return s1, (obs[6], s1.v_wind)
+
+        keys = jax.random.split(jax.random.PRNGKey(seed), 2400)
+        return jax.lax.scan(body, state, keys)[1]
+
+    read, rotor = jax.vmap(one)(jnp.arange(64))
+    return np.asarray(read, float), np.asarray(rotor, float)
 
 
-def test_the_anemometer_never_leads_the_rotors_wind(env):
-    """Over a 10 min window at 18 m/s, the anemometer's turbulence correlates
-    best with the rotor's at a lag where the anemometer trails or keeps level,
-    never where it leads: it carries no preview of the wind the rotor is about
-    to see. Lags of up to 10 s either way."""
-    p = PARAMS.replace(v_mean_range=(18.0, 18.0), overspeed_factor=1e9)
-    read, _, rotor = _held_run(env, p, seed=5, steps=2400)
-    a, r = read - read.mean(), rotor - rotor.mean()
+def _centred(x):
+    return x - x.mean(axis=1, keepdims=True)
+
+
+def test_the_anemometer_reads_the_rotors_wind_and_what_the_disc_averages_away(
+    held_at_18,
+):
+    """A nacelle anemometer stands a few metres behind the rotor [S6]: it reads
+    the wind the rotor sees as the rotor sees it (owner, 2026-11-29: no preview,
+    and no lag the instrument does not have), plus the hub's own small-scale
+    turbulence, which the disc averages away. That remainder is independent of
+    the rotor's wind: over the 64 windows it correlates with the rotor's wind
+    now and up to 10 s ahead by under 0.1 (its standard error is about 0.01),
+    and it is still about 1 m/s (standard deviation), 0.2 m/s at the least."""
+    read, rotor = held_at_18
+    rest, wind = _centred(read - rotor), _centred(rotor)
+    assert rest.std() > 0.2
+    for k in range(0, 41, 4):
+        a, b = rest[:, : rest.shape[1] - k], wind[:, k:]
+        assert abs(np.sum(a * b) / np.sqrt(np.sum(a**2) * np.sum(b**2))) < 0.1, k
+
+
+def test_the_anemometer_lines_up_with_the_rotors_wind(held_at_18):
+    """Its turbulence correlates best with the rotor's at no lag: the anemometer
+    neither leads the rotor's wind (a preview no nacelle anemometer gives) nor
+    trails it by seconds (the rotor is a few metres ahead of it). The 64
+    windows, lags of up to 10 s either way."""
+    read, rotor = held_at_18
+    a, r = _centred(read), _centred(rotor)
 
     def corr(lead):  # the anemometer leading by ``lead`` steps: r[t] ~ a[t - lead]
         if lead >= 0:
-            return np.dot(a[: len(a) - lead], r[lead:])
-        return np.dot(a[-lead:], r[: len(r) + lead])
+            return np.sum(a[:, : a.shape[1] - lead] * r[:, lead:])
+        return np.sum(a[:, -lead:] * r[:, : r.shape[1] + lead])
 
-    assert max(range(-40, 41), key=corr) <= 0
+    assert max(range(-40, 41), key=corr) == 0
 
 
-def test_a_reset_reads_the_hubs_wind_from_before_it(env):
-    """At the reset the channel reads the hub's turbulence the filter's delay
-    earlier, so over many seeds it has the hub's stationary spread (IEC's
-    sigma) and correlates with the hub's turbulence now as the hub's AR(1) does
-    over that delay, d^k with d = exp(-dt / T), T the Kaimal integral time.
-    4000 seeds: the spread to 5 % (its standard error is 1.1 %), the
-    correlation to 0.05 (its standard error is under 0.016)."""
+def test_a_reset_reads_the_rotors_wind_and_an_independent_remainder(env):
+    """At the reset the reading is the rotor's wind plus the remainder of a
+    point's turbulence, drawn independently of it. Over 4000 resets at 18 m/s
+    the remainder correlates with the rotor's turbulence by under 0.05 (its
+    standard error is 0.016), and the reading has a point's spread, sigma
+    sqrt(int S (|F|^2 + |1 - F|^2) / int S), to 5 % (the estimate's standard
+    error is 1.1 %): S the hub's OU spectrum at its Kaimal time, F the rotor's
+    spatial filter, both from their definitions, summed up to the step's
+    Nyquist frequency."""
     p = PARAMS.replace(v_mean_range=(18.0, 18.0))
-    k = _filter_delay_steps(18.0, p)
     keys = jax.random.split(jax.random.PRNGKey(11), 4000)
     obs, states = jax.vmap(lambda key: env.reset_env(key, p))(keys)
-    then = np.asarray(obs[:, 6] - states.v_mean, float)
-    now = np.asarray(states.v_turb, float)
+    read = np.asarray(obs[:, 6] - states.v_mean, float)
+    rotor = np.asarray(states.v_wind - states.v_mean, float)
+    assert abs(np.corrcoef(read - rotor, rotor)[0, 1]) < 0.05
+    t_fast, t_slow, share = (float(x) for x in W.rotor_filter(18.0, p))
+    T = float(W.turbulence_time_constant(18.0, p))
+    w = np.linspace(0.0, np.pi / float(p.delta_t), 200_001)  # rad/s
+    S = 1.0 / (1.0 + (w * T) ** 2)
+    F = share / (1.0 + 1j * w * t_fast) + (1.0 - share) / (1.0 + 1j * w * t_slow)
+    ratio = np.sum(S * (np.abs(F) ** 2 + np.abs(1.0 - F) ** 2)) / np.sum(S)
     sigma = float(W.turbulence_sigma(18.0, p))
-    d = np.exp(-float(p.delta_t) / float(W.turbulence_time_constant(18.0, p)))
-    assert np.std(then) == pytest.approx(sigma, rel=0.05)
-    assert np.corrcoef(then, now)[0, 1] == pytest.approx(d**k, abs=0.05)
+    assert np.std(read) == pytest.approx(sigma * np.sqrt(ratio), rel=0.05)
 
 
 def test_the_anemometer_sees_the_gust(env):

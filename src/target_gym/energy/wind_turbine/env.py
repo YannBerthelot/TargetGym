@@ -59,13 +59,12 @@ RPM_PER_RAD_S = 60.0 / (2.0 * jnp.pi)
 EOG_SECONDS = 10.5
 #: Salt for the mean wind's draw, apart from the turbulence's ``fold_in(key, t)``.
 _MEAN_WIND = 0x4D45414E
+#: Salt for the anemometer's point turbulence, apart from the hub's own draw.
+_POINT = 0x504F494E
 #: Open turning points the tower's rainflow count keeps (ours: a ring-down at the
 #: tower's 5 to 8 % damping nests one range a half cycle, and the 16th is under a
 #: tenth of the first).
 RAINFLOW_DEPTH = 16
-#: Steps of the hub's turbulence the plant keeps for the anemometer, which reads
-#: it at the rotor filter's delay (``anemometer_lag``): 16 s, the delay at 6 m/s.
-HUB_PAST = 64
 
 
 @struct.dataclass
@@ -296,12 +295,16 @@ class WindTurbineState(EnvState):
     #: (``rotor_turbulence``).
     v_lag_fast: float = 0.0
     v_lag_slow: float = 0.0
-    #: The hub's point wind as it reaches the rotor (m/s): the mean, the hub's
-    #: turbulence the rotor filter's delay ago (``anemometer_lag``) and the gust.
-    #: The nacelle anemometer stands behind the rotor and reads it [S6].
+    #: The hub's point wind as the rotor sees it (m/s): the mean, the rotor's
+    #: turbulence, the part of a point's turbulence the disc averages away
+    #: (``v_point`` less its rotor-filtered value) and the gust. The nacelle
+    #: anemometer stands a few metres behind the rotor and reads it [S6].
     v_hub: float = 0.0
-    #: The hub's turbulence over the last ``HUB_PAST`` steps, newest first (m/s).
-    hub_past: jax.Array = struct.field(default_factory=lambda: jnp.zeros(HUB_PAST))
+    #: A second draw of the hub's turbulence process, independent of
+    #: ``v_turb`` (m/s), and the spatial filter's two lags of it.
+    v_point: float = 0.0
+    v_point_fast: float = 0.0
+    v_point_slow: float = 0.0
     #: 1 once the safety system has fed the blades to feather (a trip).
     feathered: float = 0.0
     #: When this episode's gust and curtailment start, s (-1 for none).
@@ -497,39 +500,6 @@ def rotor_turbulence(lag_fast, lag_slow, v_turb, v_mean, params: WindTurbinePara
     lag_fast = keep_fast * lag_fast + (1.0 - keep_fast) * v_turb
     lag_slow = keep_slow * lag_slow + (1.0 - keep_slow) * v_turb
     return lag_fast, lag_slow, rotor_blend(lag_fast, lag_slow, v_turb, v_mean, params)
-
-
-def anemometer_lag(v_mean, params: WindTurbineParams):
-    """The steps by which the rotor's spatial filter delays the hub's
-    turbulence: its group delay at zero frequency, share T_fast + (1 - share)
-    T_slow (5.3 s at 18 m/s). The filter is causal, so the rotor's wind trails
-    the hub's point wind by that much; a nacelle anemometer stands behind the
-    rotor and gives no preview of it, so it reads the hub's wind that much
-    earlier (owner, 2026-11-29). 0 with ``rotor_averaging`` off; at most
-    ``HUB_PAST`` - 1 steps (15.75 s, the delay at 6 m/s)."""
-    t_fast, t_slow, share = rotor_filter(v_mean, params)
-    delay = jnp.where(
-        params.rotor_averaging > 0.5, share * t_fast + (1.0 - share) * t_slow, 0.0
-    )
-    return jnp.clip(jnp.round(delay / params.delta_t), 0, HUB_PAST - 1).astype(
-        jnp.int32
-    )
-
-
-def past_turbulence(key, v_turb, v_mean, params: WindTurbineParams):
-    """The hub's turbulence over the ``HUB_PAST`` steps up to ``v_turb`` now,
-    newest first, drawn given it. A stationary Gaussian AR(1) has the same law
-    run backward, so each step back decays by d and adds an innovation."""
-    decay = jnp.exp(-params.delta_t / turbulence_time_constant(v_mean, params))
-    spread = turbulence_sigma(v_mean, params) * jnp.sqrt(1.0 - decay**2)
-
-    def back(u, n):
-        u = decay * u + spread * n
-        return u, u
-
-    noise = jax.random.normal(key, (HUB_PAST - 1,))
-    earlier = jax.lax.scan(back, jnp.asarray(v_turb, noise.dtype), noise)[1]
-    return jnp.concatenate([jnp.atleast_1d(v_turb).astype(noise.dtype), earlier])
 
 
 def established_lags(key, v_turb, v_mean, params: WindTurbineParams):
@@ -768,10 +738,19 @@ def compute_next_state(
     gust_now = gust(t_gust, state.v_mean, state.gust_t0, p, state.gust_size)
     # 0.1 m/s: a numerical floor, never reached
     v_wind = jnp.maximum(state.v_mean + v_rotor + gust_now, 0.1)
-    # The anemometer, behind the rotor, reads the hub's wind as it reaches it.
-    hub_past = jnp.concatenate([jnp.atleast_1d(v_turb), state.hub_past[:-1]])
-    seen = hub_past[anemometer_lag(state.v_mean, p)]
-    v_hub = jnp.maximum(state.v_mean + seen + gust_now, 0.1)
+    # The anemometer, a few metres behind the rotor, reads the wind the rotor
+    # sees as it sees it, and the small-scale turbulence the disc averages away:
+    # a point's turbulence less what the rotor's filter makes of it, from a draw
+    # independent of the rotor's, so it neither leads nor trails the rotor's wind
+    # (owner, 2026-11-29).
+    point_noise = jax.random.normal(
+        jax.random.fold_in(jax.random.fold_in(key, _POINT), state.time)
+    )
+    v_point = state.v_point * decay + sigma * jnp.sqrt(1.0 - decay**2) * point_noise
+    point_fast, point_slow, point_seen = rotor_turbulence(
+        state.v_point_fast, state.v_point_slow, v_point, state.v_mean, p
+    )
+    v_hub = jnp.maximum(state.v_mean + v_rotor + (v_point - point_seen) + gust_now, 0.1)
 
     rates = (
         _ramp(pitch_cmd, state.pitch, p.pitch_rate_max, p.delta_t),
@@ -827,7 +806,9 @@ def compute_next_state(
             a_tower=accel,
             v_wind=v_wind,
             v_hub=v_hub,
-            hub_past=hub_past,
+            v_point=v_point,
+            v_point_fast=point_fast,
+            v_point_slow=point_slow,
             v_turb=v_turb,
             v_lag_fast=lag_fast,
             v_lag_slow=lag_slow,
@@ -858,9 +839,9 @@ def get_obs(state: WindTurbineState, params: WindTurbineParams):
     The turbine controller's readings: rotor speed, pitch, generator torque and
     power [S1 Sec. 7]; the rating's power, a set point known ahead [S9 Ex. 29];
     the nacelle accelerometer's fore-aft reading, m/s^2 [S3, S5]; the nacelle
-    anemometer, m/s [S6], which stands behind the rotor and reads the hub's
-    point wind as it reaches the rotor, not the wind the rotor averages over
-    its disc.
+    anemometer, m/s [S6], which stands a few metres behind the rotor and reads
+    the hub's point wind as the rotor sees it: the rotor's wind and the
+    small-scale turbulence the disc averages away.
     """
     p = params
     return jnp.array(
