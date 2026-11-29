@@ -66,7 +66,7 @@ from jax.tree_util import Partial as partial
 from target_gym import reward as R
 from target_gym.base import EnvParams, EnvState, actuator_field
 from target_gym.integration import integrate_dynamics
-from target_gym.utils import log_scaled_reward
+from target_gym.utils import log_scaled_reward, ou_decay, stationary_innovation
 
 # ---------------------------------------------------------------------------
 # Standard 6-group U-235 thermal delayed-neutron data (Keepin 1965).
@@ -111,7 +111,11 @@ _BURN = _SIGMA_X * _PHI_FULL * math.pi / 4.0  # 1/s, cosine flux on cosine xenon
 @struct.dataclass
 class ReactorParams(EnvParams):
     # ---- Kinetics ----
-    Lambda_gen: float = 1e-4  # s — effective mean neutron generation time
+    # The mean neutron generation time: ours, a thermal reactor's order. A PWR's
+    # is reported in tens of microseconds (Nuclear Technology, NT13-120), so this
+    # is a few times longer. The prompt jump it sets (Lambda / beta, about 15 ms)
+    # settles inside one 5 s sub-step either way.
+    Lambda_gen: float = 1e-4  # s
 
     # Thermal feedback coefficients (1/K). Both negative (stabilising).
     alpha_fuel: float = -3.0e-5  # Doppler (prompt, on fuel temperature)
@@ -146,8 +150,12 @@ class ReactorParams(EnvParams):
     boration_flow: float = 3.0  # kg/s, OAPS section 2.1
     boric_acid_ppm: float = 7800.0  # ppm, ours: a recycling unit's concentrate
     primary_mass: float = 2.5e5  # kg, ours, the same water as C_coolant + C_cold
-    # 5 to 15 min, OAPS section 2.1, in 30 s control steps, drawn at reset.
-    boron_delay_range: Tuple[int, int] = (10, 30)
+    #: Control steps from the boron command to the core. The line's 5 to 15 min
+    #: (OAPS section 2.1) are set by the plant's piping and the flow its operator
+    #: runs, so the delay is the family member's, the same every day; the family
+    #: sweep draws it per member (ours.json). The shipped member sits in the middle
+    #: (owner, 2026-11-25; until then it was drawn at every reset).
+    boron_delay: int = 20
 
     # ---- The core's point in its fuel cycle (owner, 2026-11-15) ----
     #: Where a day's core sits, as the fraction of its cycle burnt, drawn evenly at
@@ -257,17 +265,17 @@ class ReactorParams(EnvParams):
 
     # ---- Reward shaping ----
     rod_motion_weight: float = 0.02
-    # Error scale for the MPC's tracking term, not read by ``compute_reward``.
-    # See "Why the MPC does not minimise the reward" in docs/baselines.md. The reward
-    # has not been a Gaussian for some time; this is the planner's scale.
-    reward_band: float = 0.03  # relative flux (3% = tight)
 
     # ---- Load: a daily 100-50-100, plus a small frequency-control wobble ----
     # Ramps at 2 %/min, the top of OAPS's 1 to 2 %/min for Mode A early in a
     # cycle, with the ramp and the hold drawn at reset inside the URD's 2 to 10 h.
     load_min: float = 0.5
     load_ramp_rate: float = 0.02 / 60.0  # 1/s
-    ramp_down_range: Tuple[float, float] = (1800.0, 7200.0)  # s
+    #: When a window's ramp down starts, s after the reset, drawn at reset. The
+    #: default is the baseload day, the heaviest scenario, whose ramp never comes
+    #: (owner, 2026-11-27, the RL research review's H1); a load-follow scenario
+    #: starts it 0.5 to 2 h in (``scenarios.WINDOW_DAY``).
+    ramp_down_range: Tuple[float, float] = (1.0e6, 1.0e6)  # s
     #: How far ahead the dispatch announces a load-follow day in a stream, where
     #: each day is an event (``Reactor.start_event``): the window's own notice. A
     #: stream sets ``ramp_down_range`` to the past, so it starts with no day.
@@ -278,11 +286,10 @@ class ReactorParams(EnvParams):
     demand_theta: float = 1.0 / 300.0
     demand_sigma: float = 4.08e-4
 
-    # ---- Revenue model (visualisation only — not in reward) ----
-    # 1 GWe plant at spot price. Imbalance penalty = factor × spot.
+    # ---- The plant's output and its price ----
+    # 1 GWe at spot, the prices the cost's terms are read in.
     P_electric_GW: float = 1.0
     spot_price_per_MWh: float = 80.0
-    imbalance_factor: float = 3.0
 
     # ---- Initial state ----
     #: Recent power level the xenon inventory is in equilibrium with at reset:
@@ -325,20 +332,23 @@ class ReactorParams(EnvParams):
 
     # ---- Reward (docs/reward-shaping.md; version 2), in dollars per 30 s step ----
     # Tracking: Tavg against its program, and delta I outside its band. Off program, steam conditions cost
-    # output: ``imbalance_multiple`` is 1.25 x spot x 0.23 %/K, the Carnot slope at
-    # 547 K steam and 305 K condenser, so $100/MWh on 0.23 % of 1 GWe per K is
-    # $230/h per K, linear (p = 1): $1.917 per K over a 30 s step, and
-    # ``rho_floor_tracking`` over a step at the floor. Rod wear: the steps the rods
-    # actually moved at ``rod_step_price``. A trip is charged the restart time at
-    # twice the dearest surviving step.
+    # output: ``imbalance_multiple`` is spot x 0.23 %/K, the Carnot slope at 547 K
+    # steam and 305 K condenser, so $80/MWh on 0.23 % of 1 GWe per K is $184/h per
+    # K, linear (p = 1): $1.533 per K over a 30 s step. It was 1.25 x spot, an
+    # imbalance price of ours; at spot it is priced as every other lost output is
+    # (owner, 2026-11-28; PJM's real-time prices ran 1.01 to 1.06 of its day-ahead
+    # in 2022). Rod wear: the steps the rods actually moved at ``rod_step_price``,
+    # $0 in the task: no published price for a rod step was found (owner,
+    # 2026-11-28), and the card reports their travel. A trip is charged the restart
+    # time at twice the dearest surviving step.
     reward_version: int = 2
     e_floor: float = 0.05  # K, the RTD reading's resolution
     # The black rods' dead band: EDF's rods move only past 1.6 C off program (IAEA
     # NP-T-3.23, annex II-5.1), so Tavg costs nothing inside it.
     e_tol: float = 1.6
     tracking_exponent: float = 1.0
-    imbalance_multiple: float = 1.25 * 0.0023  # of spot, per K
-    rod_step_price: float = 1.0  # $ per rod step, ours
+    imbalance_multiple: float = 0.0023  # of spot, per K
+    rod_step_price: float = 0.0  # $ per rod step: none published (owner, 2026-11-28)
     # The offset's limits, as the standard specification states them for constant
     # axial offset control (NUREG-1431 Rev. 3.0, Bases B 3.2.3A and its figure;
     # REALITY.md section 4; owner, 2026-11-15). The flux difference is delta I, a
@@ -375,20 +385,36 @@ class ReactorParams(EnvParams):
     ao_limit_low: float = 0.31
     ao_limit_allowed: float = 1800.0  # s
     # The rod insertion limit, the family's shape: a straight line in power, 22 %
-    # of the stroke in at full power to 78 % at half (KAIST's lead), 2 h to restore
-    # (STS 3.1.6), then hot standby.
+    # of the stroke in at full power to 78 % at half (KAIST's lead). The rods are the
+    # lead bank, so STS LCO 3.1.6 Condition B applies (NUREG-1431 Rev. 5.0,
+    # ML21259A155, pages 3.1.6-1 and 3.1.6-2): 2 h to restore (``ril_restore``),
+    # then Condition D, MODE 2 with keff < 1.0 within 6 h: the turbine unloads along
+    # a straight line to no load, and the plant goes to hot standby at
+    # ``ril_allowed`` (owner, 2026-11-25; hot standby at 2 h until then).
     ril_full: float = 0.22
     ril_half: float = 0.78
-    ril_allowed: float = 7200.0  # s
-    # Tavg's upper limit, the DNB parameter of STS LCO 3.4.1: at or below the COLR's
-    # value, restored within 2 h, else MODE 2 within 6 h (hot standby here).
+    ril_restore: float = 7200.0  # s, Condition B
+    ril_allowed: float = 7200.0 + 6.0 * 3600.0  # s, Condition D's end
+    # Tavg's upper limit, the DNB parameter of STS LCO 3.4.1 (NUREG-1431 Rev. 5.0):
+    # at or below the COLR's value, restored within 2 h (Condition A), else MODE 2
+    # within 6 h (Condition B), and a parameter restored before then ends the
+    # required action (LCO 3.0.2). The plant flies Condition B: past ``dnb_restore``
+    # its turbine unloads along a straight line to MODE 2's ``mode_2_load`` (Table
+    # 1.1-1: at most 5 % of rated power) at ``dnb_allowed``, where it goes to hot
+    # standby (owner, 2026-11-25, from the document, ML21259A155, page 3.4.1-1; it
+    # went to hot standby at 2 h until then).
     # Braidwood's COLR: nominal Tavg at rated power 588.0 F, limit 593.1 F, so 5.1 F
     # above the full-power program at every power (from a search summary; nrc.gov
     # blocks automated reads). The only plant found with both numbers.
     dnb_margin: float = 5.1 / 1.8  # K above the full-power program
-    dnb_allowed: float = 7200.0  # s
+    dnb_restore: float = 7200.0  # s, Condition A
+    dnb_allowed: float = 7200.0 + 6.0 * 3600.0  # s, Condition B's end
+    mode_2_load: float = 0.05
     # Effluent: every kg injected displaces a kg to treat. Boiling it off is 2.26
-    # MJ/kg, 0.628 kWh, at $100/MWh, ours.
+    # MJ/kg, 0.628 kWh, at $100/MWh: $0.0628, inside what US plants paid to process
+    # liquid radwaste in 2005, $0.15 a gallon at one station's contract to $0.60 for
+    # a filter and demineralizer system, typically under $0.25 all included (EPRI
+    # 1011728, pp. 3-4 and 3-15): $0.040 to $0.159 per kg.
     effluent_price: float = 0.0628  # $/kg
     # A trip is lost production: 1 GWe at spot ($80/MWh, inside the family's $80 to
     # $100) over the restart, $666.67 per 30 s step down.
@@ -416,8 +442,8 @@ class ReactorParams(EnvParams):
     reload_fast_rate: float = 0.15 / 3600.0  # 1/s
     reload_rate: float = 0.03 / 3600.0  # 1/s
     #: Tracking cost per step at the floor, in the reward's units.
-    rho_floor_tracking: float = 100.0 * 1000.0 * 0.0023 / 3600.0 * 0.05 * 30.0
-    rho_floor: float = 100.0 * 1000.0 * 0.0023 / 3600.0 * 0.05 * 30.0
+    rho_floor_tracking: float = 80.0 * 1000.0 * 0.0023 / 3600.0 * 0.05 * 30.0
+    rho_floor: float = 80.0 * 1000.0 * 0.0023 / 3600.0 * 0.05 * 30.0
     #: True where e_floor is a resolution, not a measured or certified floor.
     floor_is_documented_minimum: bool = True
 
@@ -446,6 +472,7 @@ PARAM_UNITS = {
     "boration_flow": "kg/s",
     "boric_acid_ppm": "ppm",
     "primary_mass": "kg",
+    "boron_delay": "30 s steps",
     "sigma_x": "cm^2",
     "D_diffusion": "cm",
     "alpha_power": "cm^2 s",
@@ -470,9 +497,12 @@ PARAM_UNITS = {
     "derate_price_per_MWh": "$/MWh",
     "ril_full": "",
     "ril_half": "",
+    "ril_restore": "s",
     "ril_allowed": "s",
     "dnb_margin": "K",
+    "dnb_restore": "s",
     "dnb_allowed": "s",
+    "mode_2_load": "-",
     "effluent_price": "$/kg",
     "P_thermal_ref": "W",
     "C_fuel": "J/K",
@@ -495,7 +525,6 @@ PARAM_UNITS = {
     "T_coolant_max": "K",
     "T_avg_min": "K",
     "rod_motion_weight": "-",
-    "reward_band": "-",
     "load_min": "-",
     "load_ramp_rate": "1/s",
     "demand_theta": "1/s",
@@ -506,7 +535,6 @@ PARAM_UNITS = {
     "demand_sigma": "1/s^0.5",
     "P_electric_GW": "GW",
     "spot_price_per_MWh": "$/MWh",
-    "imbalance_factor": "-",
     "reward_version": "-",
     "e_floor": "K",
     "e_tol": "K",
@@ -564,6 +592,9 @@ class ReactorState(EnvState):
     Xe_tilt: float = 0.0  # Xe-135, top half against the mean
     rod_in: float = 3.0 / 228.0  # how far in the rods are, a fraction of the stroke
     boron: float = 1690.0  # ppm in the core
+    #: What rounding has given ``boron`` beyond the exact sum of its changes, ppm:
+    #: taken off the next change, so a trickle is not lost or doubled.
+    boron_carry: float = 0.0
     delta_I: float = 0.0  # power difference, top minus bottom, a fraction of rated
     #: Boron flow commands on their way to the core, newest first.
     boron_queue: jax.Array = struct.field(
@@ -1123,8 +1154,13 @@ def compute_next_state(
         arriving < 0, -arriving * p.dilution_flow, arriving * p.boration_flow
     )
     feed = jnp.where(arriving < 0, 0.0, p.boric_acid_ppm)
-    closes = 1.0 - jnp.exp(-flow / p.primary_mass * p.delta_t)
-    boron = state.boron + (feed - state.boron) * closes
+    closes = -jnp.expm1(-flow / p.primary_mass * p.delta_t)
+    # A trickle changes the boron by less over a sub-step than a single-precision
+    # number near 1690 ppm can hold (1.2e-4 ppm), so the sum carries its rounding
+    # (Kahan): without it 72 kg of water diluted as 130 kg and 36 kg as none.
+    change = (feed - state.boron) * closes - state.boron_carry
+    boron = state.boron + change
+    boron_carry = (boron - state.boron) - change
 
     # Critical boron where the core stood at reset or its last refuelling, and the
     # burnup since, as the boron it is worth (D9).
@@ -1192,11 +1228,11 @@ def compute_next_state(
     # ── The load: the day's schedule, plus the OU wobble on top ──
     key_t = jax.random.fold_in(state.demand_key, new_physics_time)
     noise = jax.random.normal(key_t, dtype=jnp.float32)
-    wobble = (
-        state.load_wobble
-        - p.demand_theta * state.load_wobble * p.delta_t
-        + p.demand_sigma * jnp.sqrt(p.delta_t) * noise
-    )
+    # The innovation that keeps the wobble at its stated spread,
+    # ``demand_sigma / sqrt(2 demand_theta)`` (0.5 % of load).
+    decay = ou_decay(p.demand_theta, p.delta_t)
+    spread = p.demand_sigma / jnp.sqrt(2.0 * p.demand_theta)
+    wobble = decay * state.load_wobble + stationary_innovation(spread, decay) * noise
     day = planned_load(plan_seconds(new_physics_time, state, p), state)
     # The turbine's load moves at the rate the third action asks for, from the
     # plan's load if it was on its plan. After a trip's restart it loads no faster
@@ -1217,6 +1253,20 @@ def compute_next_state(
     rate = jnp.clip(action[2] * p.turbine_rate, -p.turbine_rate, most)
     pickup = jnp.maximum(held + rate * p.delta_t, jnp.minimum(held, p.restart_load))
     pickup = jnp.minimum(pickup, turbine_capacity(state.T_sg, p))
+
+    # LCO 3.4.1 Condition B: past its 2 h to restore Tavg the unit shuts down to
+    # MODE 2 within 6 h, along a straight line (``ReactorParams.dnb_restore``);
+    # LCO 3.1.6 Condition D likewise past the rods' 2 h, to no load (keff < 1).
+    def shutdown(clock, restore, allowed, floor):
+        into = (clock - restore) / (allowed - restore)
+        return into > 0.0, 1.0 - (1.0 - floor) * jnp.clip(into, 0.0, 1.0)
+
+    dnb_on, dnb = shutdown(state.above_dnb, p.dnb_restore, p.dnb_allowed, p.mode_2_load)
+    ril_on, ril = shutdown(state.ril_outside, p.ril_restore, p.ril_allowed, 0.0)
+    line = jnp.minimum(jnp.where(dnb_on, dnb, 1e9), jnp.where(ril_on, ril, 1e9))
+    pickup = jnp.where(
+        dnb_on | ril_on, jnp.minimum(jnp.minimum(day, pickup), line), pickup
+    )
     meets = pickup >= day - ON_PLAN
     pickup = jnp.where(meets, NOT_RELOADING, pickup)
     conditioning = jnp.where(meets, 0.0, state.conditioning)
@@ -1245,6 +1295,7 @@ def compute_next_state(
             Xe_tilt=Xe_tilt,
             delta_I=delta_I,
             boron=boron,
+            boron_carry=boron_carry,
             target_n=new_load,
             T_ref=tavg_program(new_load, p),
             load_wobble=wobble,
@@ -1291,7 +1342,7 @@ def get_obs(state: ReactorState, params: ReactorParams):
     to_up, xenon's power, ramp rate, minimum load, cycle point, plan's load,
     penalty time]``, the rod position in [-1, 1] with +1 fully out, as the demand
     is. ``to_down`` and ``to_up`` are the hours until the planned ramps start, 0
-    once they have, and the day's ramp rate (% of rated load a minute) and minimum
+    once they have and 24 at most (``DISPATCH_AHEAD``), and the day's ramp rate (% of rated load a minute) and minimum
     load are its program's: the dispatch an operator gets in advance (OAPS,
     section 1), so boron can lead its delay. The cycle point is the fraction of the
     cycle the core has burnt, which the operator's curve book is indexed by; the
@@ -1313,8 +1364,8 @@ def get_obs(state: ReactorState, params: ReactorParams):
             state.T_ref,
             state.delta_I,
             state.boron_meter[-1],
-            jnp.maximum(state.ramp_down_at - now, 0.0) / 3600.0,
-            jnp.maximum(state.ramp_up_at - now, 0.0) / 3600.0,
+            _hours_ahead(state.ramp_down_at, now),
+            _hours_ahead(state.ramp_up_at, now),
             state.xenon_power,
             state.plan_rate * 6000.0,
             1.0 - state.plan_depth,
@@ -1323,6 +1374,17 @@ def get_obs(state: ReactorState, params: ReactorParams):
             state.ao_outside / 3600.0,
         ]
     )
+
+
+#: How far ahead the dispatch reads its ramps, s: a day, as day-ahead dispatch
+#: plans them (owner, 2026-11-29, "Cap at 24 h in the plant"). A ramp further off
+#: reads this far; the baseload day's, 1e6 s off, read 278 h before.
+DISPATCH_AHEAD = 24.0 * 3600.0
+
+
+def _hours_ahead(at, now):
+    """The hours until ``at``: 0 once it has passed, a day at most."""
+    return jnp.clip(at - now, 0.0, DISPATCH_AHEAD) / 3600.0
 
 
 def timed_out(state: ReactorState, params: ReactorParams):
@@ -1403,6 +1465,46 @@ def compute_reward_terms(
     return R.with_trip(terms, tripped, restart * p.failure_cost, xp)
 
 
+def owed_dilution(state, params: ReactorParams, period: int, xp=jnp):
+    """The boron the core owes, ppm: what a dilution must take out of it to bring
+    Tavg back on its program with the rods at their park, at the core's own
+    coefficients where it stands in its cycle (``core_at``), both of them, since at
+    a held power the fuel's temperature moves with the coolant's. Tavg under its
+    program holds reactivity on loan, which a dilution must later supply; rods in
+    below their park hold a reserve, which a withdrawal supplies in place of a
+    dilution, so it counts against the debt. The line counts too: the flows paid for
+    at their injection that have not reached the core, ``boron_delay - 1`` commands
+    of a control step (``period`` sub-steps) each, move the boron they will move.
+    Xenon is left out: the day's plan sets it."""
+    p = core_at(cycle_point(state, params), params)
+    T_avg = 0.5 * (state.T_coolant + state.T_cold)
+    loan = (p.alpha_fuel + p.alpha_coolant) * (T_avg - state.T_ref)
+    loan = loan + rod_worth(state.rod_in, p) - rod_worth(p.rod_park, p)
+    # The line, newest first: the command at index i arrives i + 1 steps from now
+    # while i < boron_delay - 1; the one at boron_delay - 1 arrived this step.
+    c, B = state.boron_queue, state.boron
+    held = period * p.delta_t / p.primary_mass  # a step's flow, per kg/s, of the mass
+    dilute = B * xp.expm1(xp.where(c < 0, c * p.dilution_flow, 0.0) * held)
+    borate = (p.boric_acid_ppm - B) * -xp.expm1(
+        -xp.maximum(c, 0.0) * p.boration_flow * held
+    )
+    ahead = xp.arange(c.shape[0]) < state.boron_delay - 1
+    return loan / -p.boron_worth + xp.sum(xp.where(ahead, dilute + borate, 0.0))
+
+
+def stored_value(state, params: ReactorParams, period: int, xp=jnp):
+    """The core's stock in dollars: minus the effluent its owed dilution takes, feed
+    and bleed of pure water through the primary's mass, ``primary_mass`` ln(B / (B -
+    owed)) kg, at ``effluent_price``; a reserve is worth what it spares. A scored run
+    is charged what its core lost from the reset to its last step and credited what
+    it gained (``scoring_runs``; owner, 2026-11-28). The reward carries no such
+    charge."""
+    owed = owed_dilution(state, params, period, xp)
+    # ln(B / (B - owed)), as -log1p(-owed / B): a ratio near 1 keeps its digits.
+    water = -params.primary_mass * xp.log1p(-owed / state.boron)
+    return -params.effluent_price * water
+
+
 def compute_reward_v1(state: ReactorState, params: ReactorParams, xp=jnp):
     """Flux tracking minus a small rod-motion penalty.
 
@@ -1410,7 +1512,7 @@ def compute_reward_v1(state: ReactorState, params: ReactorParams, xp=jnp):
     error is worth the same increment, from the plant's operating envelope down
     to ``precision_floor``, the finest error an ex-core detector can resolve.
 
-    This replaced a Gaussian on ``reward_band``, which was effectively zero --
+    This replaced a Gaussian on a 3 % flux band, which was effectively zero --
     no gradient at all -- beyond about 10% error, and which stopped
     discriminating just where a good controller operates. See
     docs/reward-shaping.md.
@@ -1452,27 +1554,3 @@ def compute_reward(state: ReactorState, params: ReactorParams, xp=jnp):
         R.total(compute_reward_terms(state, params, xp), xp),
         xp,
     )
-
-
-def compute_revenue_rate(state: ReactorState, params: ReactorParams):
-    """
-    Instantaneous revenue rate in k$/hour (for visualisation only).
-
-    revenue  = delivered_power × spot_price
-    penalty  = |deviation| × imbalance_price
-    net_rate = revenue - penalty
-
-    At perfect tracking with n=target=1.0 and 1 GWe @ $80/MWh:
-    revenue = $80k/h.  A 5% error costs an extra $12k/h in imbalance fees.
-    """
-    P_MW = params.P_electric_GW * 1000.0 * state.n
-    revenue = P_MW * params.spot_price_per_MWh  # $/h
-    imbalance_price = params.spot_price_per_MWh * params.imbalance_factor
-    penalty = (
-        jnp.abs(state.n - state.target_n)
-        * params.P_electric_GW
-        * 1000.0
-        * imbalance_price
-    )
-    net = revenue - penalty
-    return net / 1000.0  # k$/h

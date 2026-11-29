@@ -186,7 +186,9 @@ def _ceiling(capped=0):
         "ceiling_trips": 0,  # noqa: E731
         "solver": {"status": [0, 2], "capped": capped, "fell_back": 0},
     }
-    return {"scenarios": {"normal": sc([1.0, 2.0]), "storm": sc([2.0, 2.0])}}  # fmt: skip
+    # the starts agree: the shared rule's agreement test (2026-11-27) is recorded
+    stop = {"stop_rule": {"converged": True}}
+    return {"scenarios": {"normal": sc([1.0, 2.0]), "storm": sc([2.0, 2.0])}} | stop  # fmt: skip
 
 
 def test_a_stored_ceiling_reads_as_a_line_and_says_if_it_converged():
@@ -199,6 +201,28 @@ def test_a_ceiling_missing_a_scenario_is_not_measured():
     stored = _ceiling()
     del stored["scenarios"]["storm"]
     assert charter.ceiling_line(stored, W) == NM
+
+
+def test_each_lines_seeds_are_the_evaluation_seeds_and_any_extra_the_ceiling_ran():
+    # The seed rule (evaluation.line_seeds) is decided where the ceiling is solved, and
+    # the ceilings file records the seeds solved: the other J3 lines run on the same
+    # ones, so every line is paired with the ceiling seed by seed.
+    import dataclasses
+
+    from target_gym import evaluation
+    from target_gym.registry import REGISTRY
+
+    base, extra = tuple(range(100, 105)), tuple(range(105, 110))
+    spec = dataclasses.replace(
+        REGISTRY["first_order"],
+        evaluation=lambda: evaluation.Evaluation(seeds=base, extra_seeds=extra),
+    )
+    weights = {"normal": 1.0}
+    assert charter.line_seeds(spec, weights, None) == {"normal": base}
+    solved = {"scenarios": {"normal": {"seeds": list(base + extra)}}}
+    assert charter.line_seeds(spec, weights, solved) == {"normal": base + extra}
+    solved = {"scenarios": {"normal": {"seeds": list(base)}}}
+    assert charter.line_seeds(spec, weights, solved) == {"normal": base}
 
 
 # --- schema -------------------------------------------------------------------
@@ -251,6 +275,16 @@ def test_a_moved_fingerprint_stales_that_part_alone():
 
 def test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_reactor(tmp_path):
     for stem in ("cstr", "first_order", "_shared"):
+        (tmp_path / f"{stem}.py").write_text("")
+    assert charter.charter_tasks(tmp_path) == ["cstr", "reactor"]
+
+
+def test_charter_tasks_leave_out_extra_tasks(tmp_path):
+    """Owner's decision, 2026-11-15: an Extra task (EnvSpec.extra) is never
+    scored, so its record is kept but no longer held current. four_tank,
+    battery, unstable_cstr and, since 2026-11-24, boiler_drum are Extra and
+    have ladder rows."""
+    for stem in ("cstr", "four_tank", "battery", "unstable_cstr", "boiler_drum"):
         (tmp_path / f"{stem}.py").write_text("")
     assert charter.charter_tasks(tmp_path) == ["cstr", "reactor"]
 
@@ -329,3 +363,63 @@ def test_a_sweep_that_holds_on_every_draw_lets_j2_judge():
 def test_one_draw_that_fails_fails_the_sweep():
     sweep = charter.sweep_result([{"holds": True}] * 7 + [{"holds": False}])
     assert charter.verdict(30, 0, {"hold": 3}, sweep)["reasons"] == ["sweep fails"]
+
+
+def _draw(kept: dict, null: dict) -> dict:
+    """A ladder draw as ``family_sweep.ladder`` prints it: medians per scenario
+    for the kept rung ``"pi"`` and one null, and B7's own unexcepted verdict."""
+    beats = all(kept[s] < null[s] for s in kept)
+    return {
+        "kept": "pi",
+        "rungs": {"pi": kept | {"trips": 0}},
+        "nulls": {"hold": null},
+        "holds": beats,
+    }
+
+
+_CSTR_KEPT = {"normal": 0.27, "feed_buildup": 0.709, "cooling_loss": 0.488}
+
+
+def test_cstrs_sweep_holds_on_its_0_6_percent_feed_buildup_edge_by_the_margin():
+    """The shared null margin (2026-11-27) in place of cstr's own exception: hold
+    reset's 0.6 % edge on feed_buildup (0.705 against 0.709) is under 1 %, so the
+    sweep holds with feed_buildup not held, and J2 accepts, for any task."""
+    null = {"normal": 0.568, "feed_buildup": 0.705, "cooling_loss": 0.543}
+    draws = [_draw(_CSTR_KEPT, null)] * 8
+    assert charter.verdict(30, 0, {"hold": 3}, charter.sweep_result(draws)) == {
+        "accepted": True,
+        "reasons": [],
+    }
+    assert charter.sweep_not_held(draws) == ["feed_buildup"]
+
+
+def test_a_null_beating_the_reference_by_1_percent_or_more_still_fails_the_sweep():
+    null = {"normal": 0.568, "feed_buildup": 0.705, "cooling_loss": 0.40}
+    assert charter.sweep_result([_draw(_CSTR_KEPT, null)]) is False
+
+
+def test_a_draw_still_needs_a_kept_rung_and_a_null():
+    null = {"normal": 0.568, "feed_buildup": 0.705, "cooling_loss": 0.543}
+    unkept = _draw(_CSTR_KEPT, null) | {"kept": None}
+    no_null = _draw(_CSTR_KEPT, null) | {"nulls": {}}
+    assert charter.sweep_result([unkept]) is False
+    assert charter.sweep_result([no_null]) is False
+
+
+def test_no_task_keeps_a_j2_exception_of_its_own():
+    assert not hasattr(charter, "J2_EXCEPTIONS")
+
+
+def test_charter_tasks_say_so_where_there_is_no_checkout(tmp_path):
+    """The ladder rows ship in the package (``target_gym.reference.rows``, the
+    outside review's C1), so an install has them. Asked where they are absent,
+    the list is not silently the expert-reference tasks alone."""
+    with pytest.raises(FileNotFoundError, match="absent"):
+        charter.charter_tasks(tmp_path / "absent")
+
+
+def test_the_distillation_oracle_is_not_measured_until_its_rebuild_lands():
+    """Owner's decision, 2026-11-13: the distillation oracle is rebuilt in its
+    own PR, so its MPC line stays out of the record until then, with the reason
+    J3 prints."""
+    assert "rebuil" in charter.MPC_NOT_MEASURED.get("distillation", "")
