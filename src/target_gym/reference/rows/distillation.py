@@ -214,6 +214,10 @@ def row() -> Row:
     du_L = move / abs(EQ_31[0][0]) * per_L
     du_V = move / max(abs(EQ_31[0][1]), abs(EQ_31[1][1])) * per_V
     window = math.ceil(3 * 219.5 / float(p.delta_t))
+    # The distillate's zone is priced, off spec sold a grade down [D9], so its
+    # setpoint is placed by the exit rule: the first of the zone's grid that
+    # never leaves (``exit_terms``), as cstr's. The bottoms' charge is a term of
+    # its own, ``reprocess``, so their exits are not counted as the distillate's.
     yD = Cv(
         "yD on L",
         0,
@@ -223,6 +227,7 @@ def row() -> Row:
         du_L,
         window,
         zone=(float(p.yD_spec), 1.0, "low"),
+        exit_terms=("off_spec",),
     )
     xB = Cv(
         "xB on V",

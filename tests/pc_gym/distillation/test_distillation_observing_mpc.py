@@ -15,9 +15,9 @@ Contract, written before the code:
   error is left, its product estimates after the step stay within a tenth of
   their stated spread of the same run's without the step;
 - its planner charges each product's off spec as the score does, the whole flow
-  at the off-spec price, on its belief (the expected charge): with a belief
-  too wide to place a product either side of its spec, half of each flow; with
-  a sharp belief well inside both specs, nothing;
+  at that product's off-spec price, on its belief (the expected charge): with a
+  belief too wide to place a product either side of its spec, half of each
+  flow; with a sharp belief well inside both specs, nothing;
 - the feed composition, which no analyser reads (PHYSICS.md, observation table),
   is learned from the tray temperature and the two analysers: an hour after a
   sourced step of 0.1 [D1, Fig. 18] the belief holds it within a fifth of the
@@ -133,10 +133,16 @@ def test_the_plan_charges_off_spec_as_the_score_does_on_its_belief():
         return float(hinge_costs(model.hinges, y))
 
     # Too wide to tell either side: each product is off spec with probability
-    # one half, so the charge is half of D + B = F at the off-spec price, which
-    # on this score is the second pass for both products.
+    # one half, so the charge is half of each flow at its off-spec price, the
+    # distillate's downgrade and the bottoms' second pass. The flows are the
+    # balance's on the reset's reflux and boilup: D = V - L, B = F - D.
     F = float(_feed_now(state, plan)[0])
-    half = 0.5 * float(plan.reprocess_price) * F * float(plan.delta_t)
+    D = float(state.V - state.L)
+    half = (
+        0.5
+        * float(plan.delta_t)
+        * (D * float(plan.downgrade_price) + (F - D) * float(plan.reprocess_price))
+    )
     assert charged([1e3, 1e3]) == pytest.approx(half, rel=1e-5)
     # The design point holds both products inside their specs, by far more
     # than a spread of 1e-9: no charge.

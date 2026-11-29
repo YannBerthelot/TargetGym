@@ -11,16 +11,18 @@ run by ``target_gym.oracles.controller.Oracle``:
   state's schedule has them in force at the solve, held over the plan
   (certainty equivalence, as the four-tank holds its outlet): a feed step
   not yet come, or its return, is not in the plan;
-- objective: the reward's two smooth terms on the state reached, the boilup
-  and the light key lost to the bottoms, in kmol of boilup (T2);
+- objective: the reward's smooth terms on the state reached, the boilup, the
+  light key lost to the bottoms and the distillate's give-away (the purity
+  over its spec, smooth through it), in kmol of boilup (T2);
 - limits: each product inside its zone, ``yD >= yD_spec`` and ``xB <=
   xB_spec``, on every visited state, in the analysers' resolution, elastic at
-  the reprocessing of one kmol a step (T3), as the ceiling's margins
-  (``ceiling_margins``). Inside them ``off_spec`` charges nothing, so the
-  plan pays only boilup and light key; K8's replay charges the rest if a plan
-  leaves. And the distillate inside the range ``flows`` clips it to, D_min <=
-  V - L <= D_max (T3, not a dropped guard): unclipped, a plan drew D = 1.39
-  kmol/min, a negative bottoms that the light-key term counted as a gain.
+  one kmol a step of that product off spec, the distillate at its downgrade
+  and the bottoms at their second pass (T3). Inside them ``off_spec`` and
+  ``reprocess`` charge nothing, so the plan pays only the smooth terms; K8's
+  replay charges the rest if a plan leaves. And the distillate inside the
+  range ``flows`` clips it to, D_min <= V - L <= D_max (T3, not a dropped
+  guard): unclipped, a plan drew D = 1.39 kmol/min, a negative bottoms that
+  the light-key term counted as a gain.
   Elastic at a step's worst cost per kmol/min, which no breach recovers;
 - dropped guard (T4): the compositions' clip to [0, 1], which guards the
   integrator only; the bottoms' clip follows D's range.
@@ -65,8 +67,9 @@ def distillation_model(env, p, spread=None) -> TaskModel:
     full-state oracle, which knows the state, on its limits alone."""
     # T1: no clip on D, so none on the bottoms either; the guards check both.
     free = p.replace(D_min=-jnp.inf, D_max=jnp.inf)
-    # kmol of boilup per kmol off spec: on this score the second pass for both.
-    top_price, bottom_price = p.reprocess_price, p.reprocess_price
+    # kmol of boilup per kmol off spec: the distillate sold a grade down, the
+    # bottoms run through again (DistillationParams, "Score").
+    top_price, bottom_price = p.downgrade_price, p.reprocess_price
 
     def data(s):
         sd = jnp.ones(2) if spread is None else jnp.asarray(spread())
@@ -87,6 +90,7 @@ def distillation_model(env, p, spread=None) -> TaskModel:
         xB, yD = x1[0], x1[N_STAGES - 1]
         cost = (
             p.boilup_price * V + p.recovery_price * B * xB
+            + p.recovery_price * D * (yD - p.yD_spec) / p.yD_spec
         ) * p.delta_t  # fmt: skip
         y = jnp.stack([yD / p.e_floor_top, xB / p.e_floor_bottom, D])
         if spread is not None:
@@ -104,7 +108,8 @@ def distillation_model(env, p, spread=None) -> TaskModel:
     # both off spec and lost as light key. No breach of D's range gains more.
     F_max = p.F * (1.0 + p.feed_step)
     worst = (
-        p.boilup_price * p.V_max + (p.reprocess_price + p.recovery_price) * F_max
+        p.boilup_price * p.V_max
+        + (p.downgrade_price + p.reprocess_price + p.recovery_price) * F_max
     ) * p.delta_t
     return TaskModel(
         nx=2 * N_STAGES - 2, nu=2, step=step,
@@ -141,9 +146,10 @@ def make_distillation_mpc(env, params) -> Oracle:
     return Oracle(env, params, "distillation", distillation_model)
 
 
-#: The reward terms the ceiling's solver keeps (``pc_gym.foresight``):
-#: the boilup and the light key lost; ``off_spec`` is the margins.
-CEILING_TERMS = ("boilup", "light_lost")
+#: The reward terms the ceiling's solver keeps (``pc_gym.foresight``): the
+#: boilup, the light key lost and the distillate's give-away; ``off_spec`` and
+#: ``reprocess`` are the margins.
+CEILING_TERMS = ("boilup", "light_lost", "give_away")
 
 
 def ceiling_margins(state, p):
@@ -151,7 +157,10 @@ def ceiling_margins(state, p):
     zone, where ``off_spec`` charges nothing (``yD >= yD_spec``, ``xB <=
     xB_spec``), in the analyser's resolution (``e_floor_top``,
     ``e_floor_bottom``), backed off a hundredth of it; the price is the
-    reprocessing of one kmol."""
+    reprocessing of one kmol, which only weights the solver's penalty (the
+    replayed cost is the env's): at the distillate's dearer downgrade the
+    wall is too stiff for the float32 line search, which then stalls at its
+    start."""
     top = (state.x[-1] - p.yD_spec) / p.e_floor_top
     bottom = (p.xB_spec - state.x[0]) / p.e_floor_bottom
     return jnp.stack([top, bottom]) - 0.01, p.reprocess_price * p.delta_t
