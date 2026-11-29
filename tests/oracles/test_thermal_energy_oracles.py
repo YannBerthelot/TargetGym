@@ -693,8 +693,12 @@ def test_wind_pitch_window_is_the_rate_limits_time_to_take_back_a_2_sigma_gust()
 
 
 def _hold_backoff(spec, p, grid, window):
-    """K11h's term from the float64 env, by central differences on the mean wind:
-    the worst over the grid and j <= window of 2 s_j |d omega_j / d v|."""
+    """K11h's term from the float64 env, by backward differences on the mean
+    wind: the worst over the grid and j <= window of 2 s_j |d omega_j / d v|.
+    The converter holds power at the set point the reset sits on: a fall in the
+    wind leaves its clip idle, where the plan's model and the plant share their
+    dynamics, and a rise meets it within 1e-3 m/s at 25 m/s, so a central
+    difference would straddle the kink."""
     worst, h = 0.0, 1e-3
     with enable_x64():
         for v in grid:
@@ -708,7 +712,7 @@ def _hold_backoff(spec, p, grid, window):
                     out.append(float(s.omega))
                 return np.array(out)
 
-            gain = np.abs(omegas(h) - omegas(-h)) / (2.0 * h)
+            gain = np.abs(omegas(0.0) - omegas(-h)) / h
             sigma = float(p.turbulence_iref) * (0.75 * v + 5.6)
             T = float(p.kaimal_factor) * float(p.turbulence_lambda1) / v
             a = np.exp(-float(p.delta_t) / T)
@@ -724,8 +728,9 @@ def test_wind_oracle_backs_the_overspeed_level_off_by_a_held_gust_over_the_windo
     """The planned overspeed bound (the limit less the solver's back-off) is the
     overspeed level less K11's smoothing gap and K11h's term, from the params the
     oracle is built on: the registered task, and gusty_class_a's Iref of 0.16,
-    which backs it off further. Central differences against the exact derivative:
-    1e-3 relative."""
+    which backs it off further. Backward differences of 1e-3 m/s, on the side
+    where the converter's clip is idle, against the exact derivative: 1e-3
+    relative."""
     from target_gym.api import make_oracle
     from target_gym.energy.wind_turbine.env import omega_rated
     from target_gym.oracles.controller import widths_row
@@ -764,10 +769,16 @@ def test_wind_receding_plan_sees_the_extreme_gust_the_env_applies():
     scenario's turbulence gives at the mean wind, env.py ``gust``). The
     planner's copy of the params has no turbulence (``plan_params``), which gave
     the plan a gust of size 0. Gust from 1 s; each step, the plan's departure
-    from its mean path is the env's gust departure, v_wind - v_mean - v_turb,
-    to float64 rounding."""
+    from its mean path (the hub's turbulence decaying through the rotor's
+    filter) is the env's gust departure, the rotor's wind less the mean and the
+    turbulence the rotor sees, to float64 rounding."""
     from target_gym.api import make_oracle
-    from target_gym.energy.wind_turbine.oracle import wind_step
+    from target_gym.energy.wind_turbine.env import rotor_blend
+    from target_gym.energy.wind_turbine.oracle import (
+        filter_lags,
+        rotor_ahead,
+        wind_step,
+    )
 
     spec = REGISTRY["wind_turbine"]
     env = spec.make_env()
@@ -779,17 +790,17 @@ def test_wind_receding_plan_sees_the_extreme_gust_the_env_applies():
         p64 = float64(run)
         st = float64(env.reset_env(resets[0], run)[1])
         task, x, s = m.data(st), m.state_x(st), st
-        decay = jnp.exp(
-            -p64.delta_t / (p64.kaimal_factor * p64.turbulence_lambda1 / st.v_mean)
-        )
+        lags = filter_lags(st)
         planned, applied = [], []
         for t in range(40):
             v_plan = wind_step(
                 env, oracle.params, x[:6], jnp.zeros(2), t, task, jnp.zeros(5)
             )[1]
-            planned.append(float(v_plan - st.v_mean - st.v_turb * decay ** (t + 1)))
+            mean_path = rotor_ahead(st.v_turb, lags, t + 1, st.v_mean, p64)
+            planned.append(float(v_plan - st.v_mean - mean_path))
             s = env.step_env(steps[t, 0], s, env.initial_action(s, p64), p64)[1]
-            applied.append(float(s.v_wind - s.v_mean - s.v_turb))
+            seen = rotor_blend(s.v_lag_fast, s.v_lag_slow, s.v_turb, s.v_mean, p64)
+            applied.append(float(s.v_wind - s.v_mean - seen))
     assert max(abs(a) for a in applied) > 1.0  # the gust is on, metres a second
     np.testing.assert_allclose(planned, applied, atol=1e-9)
 
