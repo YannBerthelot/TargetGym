@@ -29,7 +29,11 @@ from jax.tree_util import Partial as partial
 from target_gym import reward as R
 from target_gym.base import EnvParams, EnvState, actuator_field
 from target_gym.integration import integrate_dynamics
-from target_gym.utils import convert_raw_action_to_range
+from target_gym.utils import (
+    convert_raw_action_to_range,
+    ou_decay,
+    stationary_innovation,
+)
 
 SECONDS_PER_DAY = 86_400.0
 SECONDS_PER_HOUR = 3_600.0
@@ -47,14 +51,21 @@ class HVACParams(EnvParams):
     # ---- Zone geometry (ISO 13790 simple hourly method) ----
     A_floor: float = 150.0  # m^2 conditioned floor area
     lambda_at: float = 4.5  # A_tot / A_floor (standard value)
-    f_class: float = 2.5  # A_m / A_floor, "medium" construction class
-    cm_per_area: float = 165_000.0  # J/(K.m^2), "medium" class
+    # The TABS slab is a node of its own (below), so the 5R1C mass is what is
+    # left beside it: ISO 13790's "light" class, whose figure does not count
+    # massive floors, not the "medium" class (165 kJ), which does (owner,
+    # 2026-11-25, review finding 5).
+    f_class: float = 2.5  # A_m / A_floor, "light" construction class
+    cm_per_area: float = 110_000.0  # J/(K.m^2), "light" class
     h_is: float = 3.45  # W/(m^2.K) air <-> surface film
     h_ms: float = 9.1  # W/(m^2.K) surface <-> mass
 
     # ---- Envelope (U-values x areas) ----
     A_wall: float = 120.0
     U_wall: float = 0.28  # W/(m^2.K), modern insulated wall
+    # A top storey, with its roof: the middle storey (no roof) failed the slab
+    # time constant [10] and the setback recovery [15] reality tests at the
+    # light mass, the roof restores both (owner, 2026-11-26, review finding 5).
     A_roof: float = 150.0
     U_roof: float = 0.18
     A_window: float = 25.0
@@ -93,6 +104,9 @@ class HVACParams(EnvParams):
     T_supply_min: float = 15.0  # C
 
     # ---- The heat source: a brine-to-water heat pump [13, 14] ----
+    #: Its size per m^2 of floor, W/m^2: Muenster's reversible heat pumps give
+    #: 530 kW of heat for 14 000 m^2 [13]. The slab takes no more than this.
+    source_capacity: float = 38.0
     #: COP = eta T_supply / (T_supply - T_brine), in kelvin. Ours, family range
     #: 0.50 to 0.57: datasheet COPs of 4.4 to 5.0 at B0/W35 and 2.7 to 3.2 at
     #: B0/W55 (EN 14511; Dimplex SI 90TU 5.00 / 3.80 / 3.10 at W35 / W45 / W55;
@@ -137,36 +151,58 @@ class HVACParams(EnvParams):
 
     # ---- Time discretization ----
     delta_t: float = 900.0  # s (15 min)
-    #: Two weeks: a heating curve change is judged over two weeks [11, p. 1].
-    max_steps_in_episode: int = 1344
+    #: Twelve days (owner, 2026-11-24): three burned in, seven scored of the two
+    #: weeks a heating curve is judged over [11, p. 1], and the ceiling's two-day
+    #: tail (``scenarios.hvac_evaluation``).
+    max_steps_in_episode: int = 1152
 
     # ---- Score (rule 15, Amendment 3), euros per step ----
     # Energy: the heat pump's electricity at a three-period tariff, so night
     # charging of the slab pays, as Madrid charges its floors on the night
     # tariff [14, p. 14]. Comfort: lost office work while occupied, per
-    # kelvin-hour outside the band or of floor above 29 C.
-    reward_version: int = 4
+    # kelvin-hour outside the band or of floor above 29 C. v5 (owner,
+    # 2026-11-25): the reward's terms are v4's. The heat the mass and the slab
+    # are short at the scored window's end against its start is charged once by
+    # the evaluation, at the dearest price heat can cost (``stored_value``,
+    # ``evaluation.Evaluation.edge_charge``; owner, 2026-11-27).
+    reward_version: int = 5
     #: Spanish 2.0TD energy prices, EUR/kWh, one retailer's offer (REALITY.md
     #: [19]): valle 00:00 to 08:00, llano 08:00 to 10:00, 14:00 to 18:00 and
     #: 22:00 to 24:00, punta 10:00 to 14:00 and 18:00 to 22:00.
     price_valle: float = 0.139
     price_llano: float = 0.184
     price_punta: float = 0.263
-    #: Work lost per kelvin outside the band: 2 % per K above 25 C (Seppanen
-    #: and Fisk 2005, REALITY.md [20]); performance peaks near 21.7 C and falls
-    #: on both sides [20]. Ours below the band, where no per-K figure was read.
+    #: The floor surface's price, the share of an hour's work charged per
+    #: kelvin-hour of floor above its limit: 2 %, as the room lost per K above
+    #: 25 C (Seppanen and Fisk 2005, REALITY.md [20]). Ours for the floor, which
+    #: no controller comes near, so it only has to make crossing it never pay
+    #: (owner, 2026-11-28). The room is priced by the published curve
+    #: (``work_lost``).
     productivity_per_K: float = 0.02
-    #: Office occupants per m^2. Ours, family range 0.07 to 0.12 (8 to 15
-    #: m^2 a person).
+    #: Office occupants per m^2: 10 m^2 a person, a single office's default in
+    #: prEN 16798-1 (Olesen, REHVA Journal 01/2015, Table 5; REALITY.md [23]); a
+    #: landscaped office's 15 m^2 gives 0.067.
     occupants_per_m2: float = 0.10
     #: EU hourly labour cost, 2023 (Eurostat, REALITY.md [21]).
     labour_cost: float = 31.8  # EUR per person-hour
-    #: Euros per occupied kelvin-hour: productivity_per_K x occupants x labour
-    #: cost, 0.02 x 15 x 31.8.
-    comfort_price: float = 0.02 * 0.10 * 150.0 * 31.8  # EUR per K h
     #: No limit trips this plant (``check_is_terminal``), so a trip costs 0.
     restart_steps: int = 0
     failure_cost: float = 0.0
+
+    @property
+    def work_price(self):
+        """Euros an occupied hour of the occupants' work: occupants_per_m2 x
+        A_floor x labour_cost (15 people x 31.8 = 477 for the member), derived
+        so it follows each of the three. The room loses the share of it the
+        published curve gives outside the band (``work_lost``)."""
+        return self.occupants_per_m2 * self.A_floor * self.labour_cost
+
+    @property
+    def comfort_price(self):
+        """Euros per occupied kelvin-hour of floor above its limit:
+        productivity_per_K of an hour's work (0.02 x 477 = 9.54 for the member),
+        the project's own price (owner, 2026-11-28)."""
+        return self.productivity_per_K * self.work_price
 
 
 #: Units of the HVACParams fields, for the generated environment pages.
@@ -197,6 +233,7 @@ PARAM_UNITS = {
     "h_floor": "W/(m^2 K)",
     "h_ceiling": "W/(m^2 K)",
     "c_water": "J/(kg K)",
+    "source_capacity": "W/m^2",
     "T_supply_max": "degC",
     "T_supply_min": "degC",
     "frost_on": "degC",
@@ -225,6 +262,7 @@ PARAM_UNITS = {
     "occupants_per_m2": "1/m^2",
     "labour_cost": "EUR/h",
     "comfort_price": "EUR/(K h)",
+    "work_price": "EUR/h",
     "restart_steps": "steps",
     "failure_cost": "EUR per step",
 }
@@ -387,7 +425,7 @@ def outdoor_forecast(time, weather_dev, params: HVACParams, level=None):
     outdoor mean on its way to the regime's, as a forecast sees a front coming.
     Its error is the weather's own unforecast innovation."""
     ahead = jnp.arange(1, DAY_STEPS + 1)
-    decay = (1.0 - WEATHER_OU_THETA * params.delta_t) ** ahead
+    decay = ou_decay(WEATHER_OU_THETA, params.delta_t * ahead)
     mean = None if level is None else outdoor_mean_ahead(level, ahead, params)
     return jnp.mean(
         outdoor_temperature(time + ahead, weather_dev * decay, params, mean)
@@ -409,8 +447,9 @@ def slab_conductances(params: HVACParams):
     ``H_water``: supply water to core over the covered area, ``1 / R_t`` [9].
     ``H_slab``: core to room through the floor face (half the slab, the
     carpet, the floor's coefficient) and the ceiling face (half the slab, the
-    ceiling's coefficient): the zone is one storey of a stack, so both faces
-    of a TABS slab heat it, as in [9]'s simulated room.
+    ceiling's coefficient): both faces of a TABS slab heat the zone, as in
+    [9]'s simulated mid-floor room, kept on the top storey (owner,
+    2026-11-26, the review's finding 5).
     ``m_c``: the water flow's heat capacity rate.
     """
     p = params
@@ -454,19 +493,34 @@ def solve_air_and_surface(T_mass, T_core, T_out, phi_st, phi_ia, params: HVACPar
     return T_air, T_surface
 
 
+def source_size(params: HVACParams):
+    """The heat source's capacity for the zone, W [13]."""
+    return params.source_capacity * params.A_floor
+
+
 def slab_heat(T_supply, T_core, params: HVACParams):
     """Heat from the water into the core, W. Heating only: water below the
     core gives none, since the plant has no chiller, and the valve's lowest
-    setting is off (PHYSICS.md)."""
+    setting is off (PHYSICS.md). No more than the source's size [13]."""
     H_water = slab_conductances(params)["H_water"]
     on = T_supply > params.T_supply_min
-    return jnp.where(on, H_water * jnp.maximum(T_supply - T_core, 0.0), 0.0)
+    asked = H_water * jnp.maximum(T_supply - T_core, 0.0)
+    return jnp.where(on, jnp.minimum(asked, source_size(params)), 0.0)
+
+
+def supply_made(T_supply, T_core, params: HVACParams):
+    """The supply water the plant gives for the valve's ``T_supply``: the same,
+    until the slab would take more than the source's size; then the water that
+    carries that size into the core, cooler than asked."""
+    H_water = slab_conductances(params)["H_water"]
+    return jnp.minimum(T_supply, T_core + source_size(params) / H_water)
 
 
 def return_temperature(T_supply, T_core, params: HVACParams):
     """Return water, from the heat the flow gave up [12, p. 12]."""
     s = slab_conductances(params)
-    return T_supply - slab_heat(T_supply, T_core, params) / s["m_c"]
+    made = supply_made(T_supply, T_core, params)
+    return made - slab_heat(T_supply, T_core, params) / s["m_c"]
 
 
 def floor_surface_temperature(T_core, T_air, params: HVACParams):
@@ -475,24 +529,57 @@ def floor_surface_temperature(T_core, T_air, params: HVACParams):
     return T_air + (T_core - T_air) * s["floor_share"]
 
 
+def node_rates(T_mass, T_core, T_supply, T_out, phi_int, phi_sol, params: HVACParams):
+    """d/dt of the mass and the slab core, K/s, for the weather and gains given."""
+    p = params
+    c = zone_conductances(p)
+    s = slab_conductances(p)
+    phi_ia, phi_st, phi_m = split_gains(phi_int, phi_sol, p)
+    T_air, T_surface = solve_air_and_surface(T_mass, T_core, T_out, phi_st, phi_ia, p)
+    dT_mass = (
+        c["H_tr_ms"] * (T_surface - T_mass) + c["H_tr_em"] * (T_out - T_mass) + phi_m
+    ) / c["C_m"]
+    dT_core = (slab_heat(T_supply, T_core, p) + s["H_slab"] * (T_air - T_core)) / s[
+        "C_slab"
+    ]
+    return jnp.array([dT_mass, dT_core])
+
+
+def drift_over(rate, jacobian, seconds):
+    """The change of ``[T_mass, T_core]`` over ``seconds`` at constant supply,
+    weather and gains, from their ``rate`` now (K/s) and its ``jacobian`` in the
+    two nodes. The balances are linear, so this is their exact solution,
+    ``A^-1 (exp(A t) - I) v``, written on the two real modes of the 2 by 2 ``A``
+    (an RC network's are real and decaying)."""
+    A = jacobian
+    trace, det = A[0, 0] + A[1, 1], A[0, 0] * A[1, 1] - A[0, 1] * A[1, 0]
+    gap = jnp.sqrt(jnp.maximum(trace * trace - 4.0 * det, 1e-30))
+    fast, slow = 0.5 * (trace - gap), 0.5 * (trace + gap)
+    eye = jnp.eye(2, dtype=A.dtype)
+
+    def grown(mode):  # (exp(mode t) - 1) / mode
+        return jnp.expm1(mode * seconds) / mode
+
+    on_slow, on_fast = (A - fast * eye) / gap, (slow * eye - A) / gap
+    return (grown(slow) * on_slow + grown(fast) * on_fast) @ rate
+
+
 def compute_velocity(
     position, action, time, weather_dev, params: HVACParams, level=None
 ):
     """RHS for ``[T_mass, T_core]``. ``action`` is the supply water temperature."""
     p = params
-    T_mass, T_core = position[0], position[1]
-    c = zone_conductances(p)
-    s = slab_conductances(p)
     T_out = outdoor_temperature(time, weather_dev, p, level)
-    phi_ia, phi_st, phi_m = split_gains(internal_gain(time, p), solar_gain(time, p), p)
-    T_air, T_surface = solve_air_and_surface(T_mass, T_core, T_out, phi_st, phi_ia, p)
-    dT_mass = (
-        c["H_tr_ms"] * (T_surface - T_mass) + c["H_tr_em"] * (T_out - T_mass) + phi_m
-    ) / c["C_m"]
-    dT_core = (slab_heat(action, T_core, p) + s["H_slab"] * (T_air - T_core)) / s[
-        "C_slab"
-    ]
-    return jnp.array([dT_mass, dT_core]), None
+    rates = node_rates(
+        position[0],
+        position[1],
+        action,
+        T_out,
+        internal_gain(time, p),
+        solar_gain(time, p),
+        p,
+    )
+    return rates, None
 
 
 @partial(jax.jit, static_argnames=["integration_method"])
@@ -501,10 +588,17 @@ def compute_next_state(
     state: "HVACState",
     params: HVACParams,
     key: jax.Array,
-    integration_method: str = "rk4_2",
+    integration_method: str = "exp_1",
 ):
     """``action_raw`` in [-1, 1] maps to supply water in [T_supply_min,
-    T_supply_max]. Frost protection overrides it with full supply [1]."""
+    T_supply_max]. Frost protection overrides it with full supply [1]. The
+    source's size bounds the heat, and the supply kept is the water it made.
+
+    The two nodes are a linear network over a step, the supply, the weather
+    and the gains being held, so the default ``exp_1`` is their exact solution
+    (``drift_over``) whatever the step's length, while the slab's heat stays in
+    one regime: off, in proportion, or at the source's size. ``rk4_N`` and
+    ``euler_N`` remain."""
     p = params
     commanded = convert_raw_action_to_range(
         action_raw, min_action=p.T_supply_min, max_action=p.T_supply_max
@@ -512,12 +606,10 @@ def compute_next_state(
     T_supply = jnp.where(state.frost > 0.5, p.T_supply_max, commanded)
 
     noise = jax.random.normal(jax.random.fold_in(key, state.time))
-    sigma = p.T_out_noise_std * jnp.sqrt(2.0 * WEATHER_OU_THETA * p.delta_t)
-    weather_dev = (
-        state.weather_dev
-        - WEATHER_OU_THETA * state.weather_dev * p.delta_t
-        + sigma * noise
-    )
+    # The innovation that keeps the deviation's spread at ``T_out_noise_std``.
+    decay = ou_decay(WEATHER_OU_THETA, p.delta_t)
+    sigma = stationary_innovation(p.T_out_noise_std, decay)
+    weather_dev = decay * state.weather_dev + sigma * noise
     level = outdoor_mean_ahead(state.T_out_level, 1, p)
     _compute_velocity = partial(
         compute_velocity,
@@ -532,6 +624,7 @@ def compute_next_state(
         delta_t=p.delta_t,
         compute_velocity=_compute_velocity,
         method=integration_method,
+        drift=drift_over,
     )
     T_mass, T_core = new_positions[0], new_positions[1]
 
@@ -555,7 +648,7 @@ def compute_next_state(
             T_out_hist=history,
             weather_dev=weather_dev,
             T_out_level=level,
-            T_supply=T_supply,
+            T_supply=supply_made(T_supply, T_core, p),
             Q_slab=slab_heat(T_supply, T_core, p),
             T_return=return_temperature(T_supply, T_core, p),
             T_floor=floor_surface_temperature(T_core, T_air, p),
@@ -608,17 +701,45 @@ def check_is_terminal(state: "HVACState", params: HVACParams, xp=jnp):
     return terminated, truncated
 
 
-def comfort_kelvin_hours(state: "HVACState", params: HVACParams, xp=jnp):
-    """Occupied kelvin-hours outside the band and of floor above its limit,
-    one step. Out of hours no work is lost."""
+#: Relative performance at office work against room temperature T in C:
+#: P(T) = c1 T + c2 T^2 + c3 T^3 + c0, the curve fitted with composite weights
+#: across 24 studies, peaking near 21.75 C (Seppanen, Fisk and Lei 2006,
+#: LBNL-60946, p. 8, Fig. 2; REALITY.md [22]); the coefficients as printed.
+PERFORMANCE_CURVE = (0.1647524, -0.0058274, 0.0000623, -0.4685328)
+#: The ends of the curve's data, C (LBNL-60946, Figs. 1 and 2): it is read
+#: between them and held at its value beyond.
+PERFORMANCE_SPAN = (15.0, 35.0)
+
+
+def performance(T_air, xp=jnp):
+    """The share of its best the occupants' work reaches at ``T_air``, by the
+    published curve (``PERFORMANCE_CURVE``), between the ends of its data."""
+    c1, c2, c3, c0 = PERFORMANCE_CURVE
+    T = xp.clip(T_air, *PERFORMANCE_SPAN)
+    return c1 * T + c2 * T * T + c3 * T * T * T + c0
+
+
+def work_lost(T_air, params: HVACParams, xp=jnp):
+    """The share of an hour's work the room loses at ``T_air``: nothing inside
+    the band, and outside it the curve's fall from the band's nearest edge,
+    ``P(edge) - P(T)`` (owner, 2026-11-28, "Published curve")."""
+    p = params
+    below = performance(p.band_low, xp) - performance(xp.minimum(T_air, p.band_low), xp)
+    above = performance(p.band_high, xp) - performance(
+        xp.maximum(T_air, p.band_high), xp
+    )
+    return below + above
+
+
+def comfort_cost(state: "HVACState", params: HVACParams, xp=jnp):
+    """Euros of lost work, one step: the room's share by the curve at an hour's
+    work, and the floor's kelvin-hours above its limit at ``comfort_price``.
+    Out of hours no work is lost."""
     p = params
     hours = p.delta_t / 3600.0
-    outside = xp.maximum(p.band_low - state.T_air, 0.0) + xp.maximum(
-        state.T_air - p.band_high, 0.0
-    )
     floor = xp.maximum(state.T_floor - p.floor_surface_max, 0.0)
-    occupied = is_occupied(state.time, p)
-    return xp.where(occupied, outside + floor, 0.0) * hours
+    lost = p.work_price * work_lost(state.T_air, p, xp) + p.comfort_price * floor
+    return xp.where(is_occupied(state.time, p), lost, 0.0) * hours
 
 
 def electricity_kwh(state: "HVACState", params: HVACParams):
@@ -634,7 +755,7 @@ def compute_reward_terms(state: "HVACState", params: HVACParams, xp=jnp, tripped
     if tripped is None:
         tripped, _ = check_is_terminal(state, p, xp)
     terms = {
-        "comfort": p.comfort_price * comfort_kelvin_hours(state, p, xp),
+        "comfort": comfort_cost(state, p, xp),
         "electricity": electricity_price(state.time - 1, p) * electricity_kwh(state, p),
     }
     return R.with_trip(terms, tripped, R.trip_cost(p), xp)
@@ -690,6 +811,34 @@ def steady_state(params: HVACParams, T_out, T_air, phi_int=None, phi_sol=0.0):
     return T_m, T_c, T_s, T_sup
 
 
+def stored_heat(T_mass, T_core, params: HVACParams):
+    """The heat held in the 5R1C mass and the slab, J above 0 C."""
+    C_m = zone_conductances(params)["C_m"]
+    return C_m * T_mass + slab_conductances(params)["C_slab"] * T_core
+
+
+def shortfall_price(params: HVACParams):
+    """Euros per J of heat: the dearest heat can cost the plant, the highest
+    tariff over the lowest COP its heat pump reaches in the valve's supply range.
+    The COP rises with the supply up to 5 K over the brine and falls after, so
+    its lowest is at an end of the range: at ``T_supply_max`` here. No heat the
+    plant buys costs more, so a store left short at this price never pays (owner,
+    2026-11-27, the RL research review's H2; PHYSICS.md section 5)."""
+    p = params
+    dearest = jnp.maximum(jnp.maximum(p.price_valle, p.price_llano), p.price_punta)
+    cop = jnp.minimum(
+        heat_pump_cop(p.T_supply_min, p), heat_pump_cop(p.T_supply_max, p)
+    )
+    return dearest / cop / 3.6e6
+
+
+def stored_value(state, params: HVACParams):
+    """The store's value in euros: its heat above 0 C at ``shortfall_price``. An
+    evaluation charges what it is short at the scored window's end against the
+    window's start, and nothing for a fuller store (owner, 2026-11-27)."""
+    return shortfall_price(params) * stored_heat(state.T_mass, state.T_core, params)
+
+
 @struct.dataclass
 class HVACState(EnvState):
     T_mass: float  # building mass node, hidden
@@ -702,7 +851,7 @@ class HVACState(EnvState):
     #: The outdoor mean where it stands, hidden: the regime's ``T_out_mean`` in a
     #: window, on its way to a new regime's after a stream's switch.
     T_out_level: float
-    T_supply: float  # supply water the valve gave, C
+    T_supply: float  # supply water the plant gave, C
     Q_slab: float  # heat into the slab from the water, W
     T_return: float  # return water, measured [12]
     T_floor: float  # floor surface, C

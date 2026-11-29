@@ -1,0 +1,16 @@
+{
+ "commit": "299275c41196fe3783b75aa545f7846b1c909c9d",
+ "dirty": false,
+ "env": "reactor-v10",
+ "expert": "55a842ec684936f9",
+ "fingerprint": "eb94466742ea88bb",
+ "format": 1,
+ "generated": "2026-11-29T09:23:34+00:00",
+ "kind": "expert",
+ "params": {
+  "sensor_noise_scale": 1.0
+ },
+ "rung": "expert",
+ "stamp": "a3c690f04c8a7e7d",
+ "task": "reactor"
+}
