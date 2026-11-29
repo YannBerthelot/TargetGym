@@ -15,6 +15,7 @@ say what only the task's session knows, and the session writes them:
          "unit": "kJ/s", "source": "[C3], p. 4"}
       ],
       "not_modelled": ["what the task leaves out, one item each"],
+      "unsourced_accepted": "owner, 2026-11-29",
       "breakdown": {
         "source": "what produced the figures: the script, its commit, the machine",
         "terms": {"Plan not taken": {"expert": 1.234, "mpc": 0.456}}
@@ -22,7 +23,9 @@ say what only the task's session knows, and the session writes them:
     }
 
 A price is a parameter that trades one goal against another; its ``source`` is
-where it is published, or null where the price is the project's own. The
+where it is published, or null where the price is the project's own. A task
+waits until every price has a source, unless the owner lets the rest stay
+unsourced: ``unsourced_accepted`` then says who decided and when. The
 breakdown is optional: each cost term's mean a step, each scenario weighted as J
 weights it, for the expert and one other recorded line. The card shows each
 term's share of the saving and refuses a column that does not sum to its line's
@@ -231,7 +234,9 @@ def _prices(inputs: dict, task: str) -> list[str]:
         )
     sourced = sum(1 for p in prices if p.get("source"))
     out += ["", f"{sourced} of {len(prices)} prices have a published source."]
-    if sourced < len(prices):
+    if sourced < len(prices) and inputs.get("unsourced_accepted"):
+        out.append(f"The rest stay unsourced ({inputs['unsourced_accepted']}).")
+    elif sourced < len(prices):
         out.append(
             "A task waits until every one does (items 2 and 3, the owner's reading "
             "of 2026-11-28)."
