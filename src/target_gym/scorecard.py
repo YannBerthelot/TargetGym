@@ -161,9 +161,31 @@ def _form(policy, jit: bool):
     return "compiled", _Pure(policy)
 
 
-def _scenario_run(name, spec, scenario, params, form, policy, seeds, protocol):
+def host_episode(spec, params, policy, seed) -> dict:
+    """One episode of a host ``policy`` on ``params`` and ``seed``, reset first:
+    its ``cost`` as the charter reads it, its ``trip`` (1 if it tripped), and
+    its actuators' ``travel`` and ``reversals``."""
+    from target_gym import eval as E
+    from target_gym.api import as_policy
+
+    own = as_policy(policy)
+    if callable(getattr(own, "reset", None)):
+        own.reset()
+    e = E.run_episode(spec, params, own, seed=int(seed))
+    return {
+        "cost": evaluation.episode_cost(spec, e),
+        "trip": int(np.any(e.failed)),
+        "travel": E.travel(e.actions),
+        "reversals": E.reversals(e.actions),
+    }
+
+
+def _scenario_run(
+    name, spec, scenario, params, form, policy, seeds, protocol, episodes=None
+):
     """``{"costs", "trips", "travel", "reversals"}`` per seed of ``policy`` in one
-    scenario, each cost as the charter reads it."""
+    scenario, each cost as the charter reads it. ``episodes``, for a host policy,
+    keeps them: ``get(scenario, seed)``, None if not kept, and ``put``."""
     from target_gym import eval as E
     from target_gym import scoring_runs
 
@@ -201,19 +223,19 @@ def _scenario_run(name, spec, scenario, params, form, policy, seeds, protocol):
             "travel": [E.travel(a) for a in actions],
             "reversals": [E.reversals(a) for a in actions],
         }
-    from target_gym.api import as_policy
-
-    episodes = []
+    runs = []
     for seed in seeds:
-        own = as_policy(policy)
-        if callable(getattr(own, "reset", None)):
-            own.reset()
-        episodes.append(E.run_episode(spec, params, own, seed=int(seed)))
+        kept = None if episodes is None else episodes.get(scenario, int(seed))
+        if kept is None:
+            kept = host_episode(spec, params, policy, seed)
+            if episodes is not None:
+                episodes.put(scenario, int(seed), kept)
+        runs.append(kept)
     return {
-        "costs": [evaluation.episode_cost(spec, e) for e in episodes],
-        "trips": [int(np.any(e.failed)) for e in episodes],
-        "travel": [E.travel(e.actions) for e in episodes],
-        "reversals": [E.reversals(e.actions) for e in episodes],
+        "costs": [r["cost"] for r in runs],
+        "trips": [r["trip"] for r in runs],
+        "travel": [r["travel"] for r in runs],
+        "reversals": [r["reversals"] for r in runs],
     }
 
 
@@ -278,7 +300,7 @@ def _by_scenario(policy, weights) -> dict[str, list]:
     return out
 
 
-def score(name: str, policy, seeds=None, jit: bool = True) -> dict:
+def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dict:
     """The charter's comparison of ``policy`` with scored task ``name``'s
     reference (charter J4): ``scoring.headline`` over every scenario, weighted by
     its share of operating time, on the scoring seeds, each episode read over the
@@ -296,7 +318,9 @@ def score(name: str, policy, seeds=None, jit: bool = True) -> dict:
 
     ``seeds`` defaults to the scoring seeds (``charter.ANCHOR_SEEDS``), read
     once for a final result; choose checkpoints and settings on
-    ``charter.VALIDATION_SEEDS`` instead.
+    ``charter.VALIDATION_SEEDS`` instead. ``episodes`` keeps a host policy's
+    episodes apart, one by one (``scripts/record_v1.py``'s ``Episodes``), for a
+    single policy on a task not scored on runs.
 
     Returns the headline's keys, then ``scenarios``, one row per scenario
     (its weight, both ``J``, the saving, the trips and the room), ``lines``
@@ -321,13 +345,19 @@ def score(name: str, policy, seeds=None, jit: bool = True) -> dict:
     protocol = name in scoring_runs.PROTOCOLS
     weights = scoring_runs.weights(name) if protocol else scenarios.weights(spec)
     by_scenario = _by_scenario(policy, weights)
+    if episodes is not None and (
+        protocol or any(len(runs) != 1 for runs in by_scenario.values())
+    ):
+        raise ValueError("episodes are kept for one policy on a task not run on runs")
     costs, table = {}, []
     for s in weights:
         runs = by_scenario[s]
         params = None if protocol else ref.params(s)
         theirs = _scenario_run(name, spec, s, params, "compiled", ref, seeds, protocol)
         ours = [
-            _scenario_run(name, spec, s, params, *_form(p, jit), seeds, protocol)
+            _scenario_run(
+                name, spec, s, params, *_form(p, jit), seeds, protocol, episodes
+            )
             for p in runs
         ]
         one = len(runs) == 1
