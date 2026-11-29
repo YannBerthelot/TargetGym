@@ -30,6 +30,17 @@ BLOB = "https://github.com/YannBerthelot/TargetGym/blob/main"
 # went stale the moment the nineteenth environment was registered, in a file
 # whose entire purpose is not to go stale.
 _WORDS = {
+    1: "One",
+    2: "Two",
+    3: "Three",
+    4: "Four",
+    5: "Five",
+    6: "Six",
+    7: "Seven",
+    8: "Eight",
+    9: "Nine",
+    10: "Ten",
+    11: "Eleven",
     12: "Twelve",
     16: "Sixteen",
     18: "Eighteen",
@@ -55,7 +66,6 @@ STATUS_LABELS = {
     charter.EXTRA: "Extra, never scored",
     charter.FIXTURE: "Test fixture, never scored",
 }
-_SMALL = ("Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven")
 
 
 def status_label(name: str) -> str:
@@ -63,10 +73,10 @@ def status_label(name: str) -> str:
 
 
 def _scored() -> str:
-    """The flagship in prose: "Five of them are scored: `a`, ... and `e`."."""
+    """The flagship in prose: "Three of them are scored: `a`, `b` and `c`."."""
     names = [f"`{n}`" for n in charter.FLAGSHIP]
-    count = _SMALL[len(names) - 5] if 5 <= len(names) < 12 else str(len(names))
-    return f"{count} of them are scored: {', '.join(names[:-1])} and {names[-1]}."
+    listed = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+    return f"{_count(len(names))} of them are scored: {listed}."
 
 
 HEADER = f"""# Environment reference

@@ -60,7 +60,7 @@ are the observation and action lengths, and the episode is the scored one.
 | [CSTR](environments/cstr.md) | `cstr` | Scored | Run a jacketed exothermic reactor for what it makes, with two moves: the cooling water and the feed. | 5 | 2 | 960 steps, 4 h |
 | [First order](environments/first_order.md) | `first_order` | Test fixture, never scored | Drive a single first-order lag to a target drawn at reset. | 2 | 1 | 150 steps, 7.5 s |
 | [Four-tank](environments/four_tank.md) | `four_tank` | Extra, never scored | Hold the levels of the two lower tanks of a four-tank rig at their setpoints with two pump voltages. | 6 | 2 | 3300 steps, 55 min |
-| [pH neutralisation](environments/ph_neutralization.md) | `ph_neutralization` | Scored | Keep the discharge of a two-stage acid neutralisation inside its permit, pH 6 to 9, with a reagent valve on stage 1 and a trim valve on stage 2, without overdosing. | 8 | 2 | 1440 steps, 2 h |
+| [pH neutralisation](environments/ph_neutralization.md) | `ph_neutralization` | Under review, not scored | Keep the discharge of a two-stage acid neutralisation inside its permit, pH 6 to 9, with a reagent valve on stage 1 and a trim valve on stage 2, without overdosing. | 8 | 2 | 1440 steps, 2 h |
 | [Distillation](environments/distillation.md) | `distillation` | Under review, not scored | Keep both products of a 40-tray binary column on spec with the reflux and the boilup, using as little boilup as possible. | 8 | 2 | 400 steps, 6.67 h |
 | [Unstable CSTR](environments/unstable_cstr.md) | `unstable_cstr` | Extra, never scored | Hold the temperature of an LDPE autoclave at its setpoint with the initiator feed, at an operating point that is unstable without control. | 3 | 1 | 1800 steps, 30 min |
 
@@ -73,7 +73,7 @@ are the observation and action lengths, and the episode is the scored one.
 | [Building HVAC](environments/hvac.md) | `hvac` | Scored | Heat an office through a concrete slab by choosing the supply water temperature, so the room stays in its 21 to 26 C comfort band during occupied hours at the least electricity cost. | 12 | 1 | 1152 steps, 12 days |
 | [Cement Kiln](environments/cement_kiln.md) | `cement_kiln` | Under review, not scored | Hold the free lime in the clinker leaving a 3000 t/day rotary kiln with fuel and kiln speed. | 8 | 2 | 700 steps, 5.83 h |
 | [Boiler Drum](environments/boiler_drum.md) | `boiler_drum` | Extra, never scored | Keep a boiler's drum water level between its low and high trip levels while the load moves, using the feedwater and the firing, and deliver the steam the load plan asks for. | 12 | 2 | 1800 steps, 60 min |
-| [Compressor Surge](environments/compressor_surge.md) | `compressor_surge` | Scored | Hold the header pressure of a variable-speed compressor inside its zone about a constant setpoint while the consumers' demand ramps between levels, with the drive speed and an anti-surge recycle valve, at the least recycle energy. | 8 | 2 | 1200 steps, 2 min |
+| [Compressor Surge](environments/compressor_surge.md) | `compressor_surge` | Under review, not scored | Hold the header pressure of a variable-speed compressor inside its zone about a constant setpoint while the consumers' demand ramps between levels, with the drive speed and an anti-surge recycle valve, at the least recycle energy. | 8 | 2 | 1200 steps, 2 min |
 
 ### Renewable Energy
 

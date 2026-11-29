@@ -1,16 +1,15 @@
 # Comparing an agent with the reference
 
-Four tasks are scored, `tg.FLAGSHIP`: `reactor`, `hvac`, `compressor_surge` and
-`ph_neutralization`. On each, a result is a saving over the task's **reference**,
+Three tasks are scored, `tg.FLAGSHIP`: `reactor`, `hvac` and `cstr`. On each, a
+result is a saving over the task's **reference**,
 `1 - J_agent / J_reference`, where `J` is the cost per step over every scenario of
 the task, each weighted by its share of operating time. `tg.score` computes it the
 way the charter does, so two results from one release compare.
 
 Each scored task's page gives its lines and its room as last recorded:
 [reactor](environments/reactor.md#reference-and-ceiling),
-[hvac](environments/hvac.md#reference-and-ceiling),
-[compressor_surge](environments/compressor_surge.md#reference-and-ceiling) and
-[ph_neutralization](environments/ph_neutralization.md#reference-and-ceiling).
+[hvac](environments/hvac.md#reference-and-ceiling) and
+[cstr](environments/cstr.md#reference-and-ceiling).
 
 ## The reference
 
@@ -30,7 +29,7 @@ print(ref.rung)                     # the rung the charter kept
 memory = ref.reset()                # stepped as tg.make_expert's expert is
 ```
 
-On hvac, compressor_surge and ph_neutralization the shipped expert,
+On hvac and cstr the shipped expert,
 `tg.make_expert(name)`, is a different controller from the reference, so beating
 it is not the charter's claim.
 
@@ -43,8 +42,8 @@ operating time, which `tg.list_scenarios(name)` gives:
 ```python
 import target_gym as tg
 
-print(tg.list_scenarios("ph_neutralization"))   # {'normal': 0.8, 'bad_day': 0.15, ...}
-env, params = tg.make("ph_neutralization", scenario="bad_day")
+print(tg.list_scenarios("cstr"))   # {'normal': 0.7, ...}, the shares of operating time
+env, params = tg.make("cstr", scenario="catalyst_loss")
 ```
 
 To train on the weighted mix, step `tg.make_stream(name)`, which rotates the
@@ -63,12 +62,12 @@ import target_gym as tg
 from target_gym import charter
 
 
-def policy(obs):  # any pure policy(obs) -> action; both valves at mid-stroke here
+def policy(obs):  # any pure policy(obs) -> action; both moves at mid-range here
     return jnp.zeros(2)
 
 
-check = tg.score("ph_neutralization", policy, seeds=charter.VALIDATION_SEEDS[:2])
-m = tg.score("ph_neutralization", policy, seeds=charter.ANCHOR_SEEDS[:2])  # all 10
+check = tg.score("cstr", policy, seeds=charter.VALIDATION_SEEDS[:2])
+m = tg.score("cstr", policy, seeds=charter.ANCHOR_SEEDS[:2])  # all 10
 print(f"saving {m['saving']:+.1%}, 95 % interval {m['saving_ci']}")
 for row in m["scenarios"]:
     print(f"{row['scenario']:12s} weight {row['weight']:.2f} saving {row['saving']:+.1%}")

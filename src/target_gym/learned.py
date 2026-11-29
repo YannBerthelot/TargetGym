@@ -8,8 +8,8 @@ reward (docs/rl-protocol.md, section 2). No setting is tuned and no checkpoint
 chosen: each run's last policy is scored as it ended, so no evaluation seed is
 spent. The numbers are reported whatever they are; they are not a pass mark.
 
-    policies, run = train("ph_neutralization", "PPO")
-    result = tg.score("ph_neutralization", policies)   # the interval covers runs
+    policies, run = train("cstr", "PPO")
+    result = tg.score("cstr", policies)   # the interval covers runs
 
 Ajax is the opt-in ``learning`` group (Python 3.14), imported only when a run
 starts, so installing TargetGym never brings in an RL library.

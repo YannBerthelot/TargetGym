@@ -136,11 +136,11 @@ def test_the_scenario_table_adds_up_to_the_headline(expert_on_hvac):
 @pytest.mark.medium
 @pytest.mark.records
 def test_a_pure_policy_costs_the_same_compiled_and_on_the_host():
-    def hold(obs):  # both of pH's valves at mid-stroke
+    def hold(obs):  # both of cstr's moves at mid-range
         return jnp.zeros(2, jnp.float32)
 
-    compiled = tg.score("ph_neutralization", hold, seeds=(200,))
-    host = tg.score("ph_neutralization", hold, seeds=(200,), jit=False)
+    compiled = tg.score("cstr", hold, seeds=(200,))
+    host = tg.score("cstr", hold, seeds=(200,), jit=False)
     for a, b in zip(compiled["scenarios"], host["scenarios"]):
         assert a["J_policy"] == pytest.approx(b["J_policy"], rel=1e-5), a["scenario"]
 
@@ -149,7 +149,7 @@ def test_a_pure_policy_costs_the_same_compiled_and_on_the_host():
 @pytest.mark.records
 def test_a_full_state_policy_is_scored_and_said_to_read_the_state():
     probe = tg.FullState(lambda obs, state: np.zeros(2))
-    out = tg.score("ph_neutralization", probe, seeds=(200,))
+    out = tg.score("cstr", probe, seeds=(200,))
     assert out["read_state"] is True
 
 

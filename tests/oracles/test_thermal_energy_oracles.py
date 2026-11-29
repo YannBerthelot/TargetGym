@@ -198,8 +198,12 @@ def test_hvac_plan_inside_the_window_needs_the_windows_start():
 
 def test_hvac_receding_oracle_reads_the_store_as_it_passes_the_windows_start():
     """The receding oracle, run on a six-step episode windowed on steps 2 and 3:
-    past the window's start it plans against the store's value there, and every
-    solve converges, its replay on the env matching its plan."""
+    past the window's start it plans against the store's value there, every solve
+    converges, and no replay trips. Its replay does not match its plan to
+    rounding: the slab heat is smoothed at its measured width (0.38 K since
+    9d311189), and K8 reports that gap without bounding it, so it is not asserted
+    here (owner, picker 2026-11-29, "Drop the 1e-6 line"). The exact replay, at
+    width 0, is ``test_the_exact_rewrites_replay_on_the_env[hvac-False]``."""
     from target_gym.experts.mpc import plan_params
     from target_gym.hvac.oracle import WindowOracle
 
@@ -219,7 +223,7 @@ def test_hvac_receding_oracle_reads_the_store_as_it_passes_the_windows_start():
     assert float(planned_from[2]) == pytest.approx(float(at_start), rel=1e-12)
     report = oracle.solver_report()
     assert report["solver_failures"] == 0 and report["solver_capped"] == 0
-    assert report["solver_max_replay_gap"] <= 1e-6
+    assert report["solver_replay_trips"] == 0
 
 
 def test_hvac_oracles_plan_on_the_tasks_scored_window():
@@ -237,17 +241,42 @@ def test_hvac_oracles_plan_on_the_tasks_scored_window():
     assert float(hinge_costs(tm.hinges, jnp.asarray(y))) == 0.0
 
 
+#: An occupied 15-minute step of the member's work, EUR: 0.25 h x 0.10 people/m^2
+#: x 150 m^2 x EUR 31.8 an hour = 119.25.
+STEP_WORK = 0.25 * 0.10 * 150.0 * 31.8
+#: The room's lost work past each band edge, as shares of an hour's work per
+#: kelvin to the k, from the curve's printed coefficients (Seppanen, Fisk and Lei
+#: 2006, Fig. 2: P = 0.1647524 T - 0.0058274 T^2 + 0.0000623 T^3 - 0.4685328),
+#: expanded by hand in the distance d past the edge.
+#: Below 21 C, P(21) - P(21 - d) = P'(21) d - P''(21)/2 d^2 + c3 d^3:
+#:   P'(21) = 0.1647524 - 0.2447508 + 0.0824229 = 0.0024245,
+#:   -P''(21)/2 = 0.0058274 - 3 x 0.0000623 x 21 = 0.0019025, c3 = 0.0000623.
+#: Above 26 C, P(26) - P(26 + d) = -P'(26) d - P''(26)/2 d^2 - c3 d^3:
+#:   -P'(26) = -(0.1647524 - 0.3030248 + 0.1263444) = 0.011928,
+#:   -P''(26)/2 = 0.0058274 - 3 x 0.0000623 x 26 = 0.000968; the cubic's -c3 is
+#:   negative and a hinge cannot carry it (PR 333), so the rows stop at d^2.
+BELOW_EDGE = (0.0024245, 0.0019025, 0.0000623)
+ABOVE_EDGE = (0.011928, 0.000968)
+
+
 def test_hvac_comfort_hinges_are_priced_at_the_work_loss():
-    """The three comfort rows at the work-loss price, then the store's shortfall,
-    in euros at one euro each, which the env never charges (a surrogate)."""
+    """The owner's published curve (2026-11-28, PR 333): the room's lost work past
+    each band edge as the curve's terms in the distance past it, three below and
+    two above, at an occupied step's work; the floor's kelvin-hours at 2 % of it
+    (``comfort_price``, EUR 2.385 a step); then the store's shortfall, in euros at
+    one euro each, which the env never charges (a surrogate)."""
     from target_gym.hvac.oracle import hvac_model
 
     spec = REGISTRY["hvac"]
     hinges = hvac_model(spec.make_env(), spec.make_test_params()).hinges
+    shares = BELOW_EDGE + ABOVE_EDGE
+    floor = 0.25 * 0.02 * 0.10 * 150.0 * 31.8
+    # Decimal products in float64: a few ulps apart at most.
     assert [h.weight for h in hinges] == pytest.approx(
-        [0.25 * 0.02 * 0.10 * 150.0 * 31.8] * 3 + [1.0]
+        [STEP_WORK * w for w in shares] + [floor, 1.0], rel=1e-9
     )
-    assert [h.surrogate for h in hinges] == [False, False, False, True]
+    assert [h.power for h in hinges] == [1, 2, 3, 1, 2, 1, 1]
+    assert [h.surrogate for h in hinges] == [False] * 6 + [True]
 
 
 def test_wind_plan_costs_what_the_env_charges_bar_the_tower():

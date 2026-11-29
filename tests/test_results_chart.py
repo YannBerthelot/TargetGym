@@ -122,13 +122,13 @@ def test_both_images_are_standalone_svg(gen, dark):
 
 
 def test_the_capability_image_draws_the_recorded_profiles(gen):
-    """Worked by hand: on a scored task (pH; one outside the suite moves no
+    """Worked by hand: on a scored task (hvac; one outside the suite moves no
     spoke, owner, 2026-11-24) the expert holds at 100 and the oracle at 10
     against a ceiling of 1, half the two decades, so on each of the task's
     capabilities the oracle sits at radius 0.75 on Hold and the expert on its
     0.5 ring; the oracle's moves cost a quarter of the expert's, so it is the
     best known (radius 1) on Reach."""
-    task = "ph_neutralization"
+    task = "hvac"
     row = _row(task, expert=100.0, oracle=10.0, ceiling=1.0)
     row["pid"]["move_cost"], row["mpc"]["move_cost"] = 400.0, 100.0
     svg = gen.capability_svg({task: row})
