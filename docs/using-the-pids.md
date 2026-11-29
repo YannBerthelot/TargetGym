@@ -143,16 +143,19 @@ expert on the same seeds:
 ```python
 import target_gym as tg
 
-policy = tg.make_expert("cstr")      # swap in your own: policy(obs) -> action
-m = tg.score_policy("cstr", policy, seeds=3)   # 10 for a result
+policy = tg.make_expert("plane")     # swap in your own: policy(obs) -> action
+m = tg.score_policy("plane", policy, seeds=3)  # 10 for a result
 print(f"{m['ratio']:.3g}x cheaper than the expert on {m['win_rate']:.0%} of seeds")
 print(f"score {m['score']:.2f}, room {m['headroom']:.2f} decades")
 ```
 
-With the expert itself in the slot, the ratio comes out at 1 and the score at
-0. A score of `nan` means there is no tracked error to hold: the task is charged
-in money, as cstr's production is, so only the ratio compares. On a scored task
-(`tg.FLAGSHIP`) `score_policy` gives the charter's comparison instead, as
+With the expert itself in the slot, the ratio comes out at 1. The score is 0,
+or `nan` where no tracked error is left to score: on plane the expert already
+holds its altitude within the instrument's resolution, so the room is 0 too, and
+a task charged in production or money, as cstr is, has no tracked error at all,
+so only the ratio compares. On a scored
+task (`tg.FLAGSHIP`, cstr among them) `score_policy` gives the charter's
+comparison instead, as
 `tg.score` does: the saving over the reference, with its interval, one row per
 scenario.
 
