@@ -1,0 +1,32 @@
+{
+  "job": "An operator runs a binary splitter, Skogestad's Column A with its drums, for what it sells: both products inside their quality zones, the distillate drawn as close to its spec as the analysers allow, at the least reboiler duty, against steps in the feed's rate and composition.",
+  "decision": "Every minute the agent sets the reflux, 1.85 to 3.11 kmol/min, and the boilup, 2.18 to 3.83 kmol/min. It reads the two product analysers, the stage-15 tray temperature, its own reflux and boilup, both specs and the metered feed rate; never the column's 39 inner compositions or the feed's composition, which no analyser reads.",
+  "unit": "kmol of boilup a minute",
+  "prices": [
+    {
+      "field": "recovery_price",
+      "trades": "a kmol sold at the bottoms' price instead of the distillate's, the light key the bottoms carry away and the distillate's give-away past its spec, against the boilup that buys it back",
+      "unit": "kmol of boilup a kmol",
+      "source": "Column A at distillate 2 $/mol, bottoms 1 $/mol and boilup about 0.01 $/mol for hydrocarbons: (2 - 1) / 0.01 (Jacobsen and Skogestad, Ind. Eng. Chem. Res. 51, 2012, Table 1, p. 2965; give-away as White, CEP March 2012, pp. 36-37)"
+    },
+    {
+      "field": "downgrade_price",
+      "trades": "a kmol of distillate under its spec, sold a grade down, against the purity that keeps it on spec",
+      "unit": "kmol of boilup a kmol",
+      "source": "US contract propylene, polymer grade 35.50 and chemical grade 34.00 cents/lb in August and September 2025 (Argus Propylene, 3 October 2025, p. 2): 1.5 / 35.5 of the distillate's 2 $/mol, at 0.01 $/mol of boilup"
+    },
+    {
+      "field": "reprocess_price",
+      "trades": "a kmol of bottoms over their spec, run through the column again at the nominal V/F: a binding product spec (Skogestad's Column A, Table 1) that no baseline leaves, so it trades nothing against another goal",
+      "unit": "kmol of boilup a kmol",
+      "source": null
+    }
+  ],
+  "not_modelled": [
+    "A price for off-spec bottoms. The bottoms' spec is held as a product spec, charged a second pass at the nominal V/F; no baseline goes off spec on the bottoms, so the charge never trades one goal against another (owner, picker 2026-11-29).",
+    "A charge at the window's end. With the state known, the plan draws about 1.4 kmol of purity down in the last 50 min, about 0.1 % of the score; the observation has no clock.",
+    "Flooding, the column's hydraulic limit, which has no sourced kind; the feed's enthalpy, its pressure and the drums' level loops, held at their design.",
+    "The shared estimator's two faults, worked around in this task's oracle until the reactor's record is frozen: it names no stage by a negative index, and it steps each minute on the minute before's metered feed, which biased the belief about 1e-4 for 100 min after a rate step."
+  ],
+  "unsourced_accepted": "owner, picker 2026-11-29: the bottoms' second pass kept as a binding product spec"
+}
