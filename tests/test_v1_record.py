@@ -19,6 +19,7 @@ scored suite (owner, 2026-11-29).
 """
 
 import importlib
+import json
 import pathlib
 import sys
 
@@ -137,3 +138,65 @@ def test_a_task_its_record_does_not_show_ready_is_not_frozen(
 ):
     with pytest.raises(v1.NotReady, match="no v1 record"):
         v1.freeze("cstr", root=tmp_path, records=tmp_path / "none")
+
+
+# Episodes saved apart (contract, 2026-11-29): an MPC whose episode takes hours
+# is recorded in parallel, one episode per process. ``--episodes`` runs only the
+# named episodes of a line run on the host and saves each, stamped with the
+# task's parts and the line's own code, at <root>/<task>/<line>/<scenario>_<seed>.json
+# with its cost at ["episode"]["cost"]; a record of the line then reads them and
+# runs only those missing. A saved episode of other parts or code is refused.
+
+JOBS = [(s, seed) for s in ("normal", "setpoint_move") for seed in SEEDS]
+
+
+@pytest.mark.medium
+def test_a_line_from_saved_episodes_is_the_line_scored_in_one_run(
+    stand_in_reference, tmp_path
+):
+    whole = record_v1.record("cstr", ["nothing"], seeds=SEEDS, root=tmp_path / "a")
+    saved = tmp_path / "episodes"
+    record_v1.run_episodes("cstr", "nothing", JOBS, root=saved)  # some, not all
+    pieced = record_v1.record(
+        "cstr", ["nothing"], seeds=SEEDS, root=tmp_path / "b", episodes=saved
+    )
+    a, b = whole["lines"]["nothing"], pieced["lines"]["nothing"]
+    assert b["J"] == pytest.approx(a["J"], rel=1e-9)
+    assert b["saving_ci"] == pytest.approx(a["saving_ci"], rel=1e-9)
+
+
+@pytest.mark.medium
+def test_a_record_reads_the_saved_episodes_instead_of_running_them(
+    stand_in_reference, tmp_path
+):
+    saved = tmp_path / "episodes"
+    record_v1.run_episodes("cstr", "nothing", JOBS, root=saved)
+    before = record_v1.record(
+        "cstr", ["nothing"], seeds=SEEDS, root=tmp_path / "a", episodes=saved
+    )["lines"]["nothing"]
+    # One saved episode made dearer by 1 a step: if the record read it, the
+    # scenario's mean moves by 1 / 2 seeds, and J by its weight times that.
+    path = saved / "cstr" / "nothing" / "normal_200.json"
+    episode = json.loads(path.read_text())
+    episode["episode"]["cost"] += 1.0
+    path.write_text(json.dumps(episode))
+    after = record_v1.record(
+        "cstr", ["nothing"], seeds=SEEDS, root=tmp_path / "b", episodes=saved
+    )["lines"]["nothing"]
+    weight = {r["scenario"]: r["weight"] for r in before["scenarios"]}["normal"]
+    assert after["J"] - before["J"] == pytest.approx(weight / len(SEEDS), rel=1e-6)
+
+
+@pytest.mark.medium
+def test_a_saved_episode_of_other_parts_is_refused(
+    stand_in_reference, tmp_path, monkeypatch
+):
+    saved = tmp_path / "episodes"
+    record_v1.run_episodes("cstr", "nothing", JOBS[:1], root=saved)
+    now = v1.manifest("cstr")
+    moved = {**now, "parts": {**now["parts"], "plant": "another plant"}}
+    monkeypatch.setattr(v1, "manifest", lambda task: moved)
+    with pytest.raises(ValueError, match="other parts or code"):
+        record_v1.record(
+            "cstr", ["nothing"], seeds=SEEDS, root=tmp_path / "a", episodes=saved
+        )
