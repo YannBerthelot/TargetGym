@@ -191,10 +191,10 @@ def _control_step_tracking(env, state, params) -> float:
 
 def test_a_reactor_step_sums_its_sub_steps_at_the_ceilings_price():
     """Hand-worked, independent of ``scoring``: 0.05 K off program for one 30 s
-    step, at 1.25 x $80/MWh x 0.23 %/K of 1000 MW, is 2.3 $/(K h) x 1000 x 0.05
-    K x 30 / 3600 h = $0.0958."""
+    step, at spot (owner, 2026-11-28), $80/MWh x 0.23 %/K of 1000 MW, is 1.84 $/(K h)
+    x 1000 x 0.05 K x 30 / 3600 h = $0.0767."""
     params = REGISTRY["reactor"].make_test_params()
-    assert scoring.ceiling("reactor", params) == pytest.approx(0.09583, rel=1e-3)
+    assert scoring.ceiling("reactor", params) == pytest.approx(0.07667, rel=1e-3)
 
 
 @pytest.mark.parametrize("name", _VIA_TRACKING_COST)
@@ -346,18 +346,29 @@ def test_score_policy_runs_the_expert_on_the_same_seeds():
 def test_score_policy_takes_the_policy_itself_and_resets_it_each_seed():
     """The scored expert passed as one object is the expert again on every
     seed, which holds only if its memory is cleared between episodes: the
-    cstr PID's integral is far from zero at an episode's end."""
-    m = scoring.score_policy("cstr", REGISTRY["cstr"].make_pid(), seeds=2)
+    cstr PID's integral is far from zero at an episode's end. cstr is scored, so
+    this is the older protocol, asked for by its ``params`` (the outside review's
+    M1)."""
+    params = REGISTRY["cstr"].make_test_params()
+    m = scoring.score_policy(
+        "cstr", REGISTRY["cstr"].make_pid(), seeds=2, params=params
+    )
     assert m["ratio"] == pytest.approx(1.0)
 
 
 def test_score_policy_takes_the_expert_itself_with_fresh_memory_each_seed():
-    """One expert object across seeds scores as a new one per seed does."""
+    """One expert object across seeds scores as a new one per seed does, on the
+    older protocol, which cstr, a scored task, gives with its ``params``."""
     import target_gym as tg
 
-    reused = scoring.score_policy("cstr", tg.make_expert("cstr"), seeds=2)
+    params = REGISTRY["cstr"].make_test_params()
+    reused = scoring.score_policy(
+        "cstr", tg.make_expert("cstr"), seeds=2, params=params
+    )
     with pytest.warns(DeprecationWarning):
-        fresh = scoring.score_policy("cstr", lambda: tg.make_expert("cstr"), seeds=2)
+        fresh = scoring.score_policy(
+            "cstr", lambda: tg.make_expert("cstr"), seeds=2, params=params
+        )
     assert reused["ratio"] == fresh["ratio"]
     assert reused["win_rate"] == fresh["win_rate"]
 
@@ -705,7 +716,8 @@ def test_every_task_states_a_band_per_tracked_output_or_none(name):
         # owner's choice of airframe (2026-11-10), patrol/PHYSICS.md
         ("patrol", [10.0 * 0.3048]),
         ("formation", [20.0, 10.0 * 0.3048, 10.0 * 0.3048]),  # lead, then wingmen
-        ("ph_neutralization", [1.0]),  # the permit range pH 7 +-1 [P7]
+        # the permit, 6 to 9 about its centre (the outside review's M7)
+        ("ph_neutralization", [1.5]),
     ],
 )
 def test_a_published_tolerance_is_the_band(name, band):
@@ -871,11 +883,13 @@ def test_two_sides_that_cost_nothing_are_level():
 def test_score_policy_scores_a_job_scored_task():
     """hvac has no tracked setpoint (``JOB_SCORED``). Its expert against itself
     on the same seed costs the same, so the ratio is 1 and it does not beat
-    itself; the tracking score is unknown."""
+    itself; the tracking score is unknown. hvac is scored, so this is the older
+    protocol, asked for by its ``params`` (the outside review's M1)."""
     import target_gym as tg
 
     assert "hvac" in scoring.JOB_SCORED
-    m = scoring.score_policy("hvac", tg.make_expert("hvac"), seeds=1)
+    params = tg.make("hvac")[1]
+    m = scoring.score_policy("hvac", tg.make_expert("hvac"), seeds=1, params=params)
     assert m["ratio"] == pytest.approx(1.0)
     assert not m["beats_expert"]
     assert np.isnan(m["score"]) and np.isnan(m["s_max"])

@@ -27,8 +27,16 @@ from target_gym.hvac.env import (
 )
 from target_gym.hvac.env_jax import BuildingHVAC
 
-# Published targets for a well-insulated heavyweight dwelling (PHYSICS.md §2).
-TAU_RANGE_H = (30.0, 100.0)
+# The 5R1C mass beside the separate TABS slab is ISO 13790's "light" class
+# (owner, 2026-11-25 and 2026-11-26, the hvac review's finding 5). ISO
+# 13790:2008 Table 12 sets the class capacities per floor area: very light 80,
+# light 110, medium 165 kJ/(m^2 K). On this zone's 150 m^2 and the hand-derived
+# 159.4 W/K (test_hvac_storey_and_storage.py), the light mass's time constant
+# lies strictly between its two neighbours': 80e3 * 150 / 159.4 / 3600 = 20.9 h
+# and 165e3 * 150 / 159.4 / 3600 = 43.1 h, rounded inward so neither neighbour
+# passes. The slab carries the building's heavy store, and test_hvac_reality.py
+# checks its own time constant.
+TAU_RANGE_H = (21.0, 43.0)
 DESIGN_LOAD_RANGE_W_PER_M2 = (25.0, 55.0)
 HEATER_MARGIN_RANGE = (1.3, 2.0)
 
@@ -212,8 +220,9 @@ def test_outdoor_temperature_is_coldest_before_dawn(params):
 # ---------------------------------------------------------------------------
 
 
-def test_building_time_constant_matches_a_heavyweight_dwelling(params):
-    """tau = C_m / H should be tens of hours. This is what makes the task slow."""
+def test_the_mass_beside_the_slab_has_a_light_class_time_constant(params):
+    """tau = C_m / H lies between the very light and the medium classes' at
+    this envelope (ISO 13790 Table 12): the light class, tens of hours."""
     c = zone_conductances(params)
     tau_h = c["C_m"] / total_heat_loss_coefficient(params) / 3600.0
     assert TAU_RANGE_H[0] < tau_h < TAU_RANGE_H[1], f"tau = {tau_h:.1f} h"
@@ -273,8 +282,87 @@ def test_observation_hides_the_thermal_mass(params):
 
 
 def test_action_maps_to_the_heating_range(params):
+    # With a source large enough to follow the valve: since 2026-11-23 the source
+    # has a size, and at +1 the plant's own gives cooler water than the valve asks
+    # (tests/hvac/test_hvac_job.py).
+    params = params.replace(source_capacity=1000.0)
     env = BuildingHVAC()
     _, state = env.reset_env(jax.random.PRNGKey(0), params)
     for raw, expected in ((-1.0, params.T_supply_min), (1.0, params.T_supply_max)):
         new_state, _ = compute_next_state(raw, state, params, jax.random.PRNGKey(0))
         assert float(new_state.T_supply) == pytest.approx(expected, abs=1e-3)
+
+
+# ── The step is exact on the linear network ─────────────────────────────────
+#
+# Contract (owner, 2026-11-24, "Exact step for linear parts"): the two slow
+# nodes are a linear network while the supply, the weather and the gains are
+# held and the slab's heat stays in one regime, so the plant's step lands on
+# that network's exact solution whatever its length. The oracle is SciPy's
+# LSODA on the plant's own field (``compute_velocity``) in float64, which
+# shares nothing with the plant's integrator.
+
+
+@pytest.mark.parametrize("hours", [0.25, 6.0])
+def test_a_step_lands_on_the_networks_exact_solution_whatever_its_length(hours):
+    import numpy as np
+    from scipy.integrate import solve_ivp
+
+    from target_gym.hvac.env import (
+        compute_velocity,
+        outdoor_mean_ahead,
+        slab_heat,
+        source_size,
+    )
+
+    try:
+        from jax import enable_x64
+    except ImportError:  # JAX 0.6
+        from jax.experimental import enable_x64
+
+    with enable_x64():
+        p = HVACParams(delta_t=3600.0 * hours, T_out_noise_std=0.0)
+        env = BuildingHVAC()
+        _, state = env.reset_env(jax.random.PRNGKey(0), p)
+        state = jax.tree_util.tree_map(
+            lambda leaf: (
+                leaf.astype(jnp.float64)
+                if jnp.issubdtype(leaf.dtype, jnp.floating)
+                else leaf
+            ),
+            state.replace(weather_dev=jnp.zeros(()), frost=jnp.zeros(())),
+        )
+        # Water at 24 C, a little above the slab: heat in proportion to the gap.
+        T_supply = 24.0
+        raw = (
+            2.0 * (T_supply - p.T_supply_min) / (p.T_supply_max - p.T_supply_min) - 1.0
+        )
+        new, _ = compute_next_state(
+            raw, state, p, jax.random.PRNGKey(1), env.integration_method
+        )
+
+        def rate(t, x):
+            return np.asarray(
+                compute_velocity(
+                    jnp.asarray(x),
+                    T_supply,
+                    state.time,
+                    0.0,
+                    p,
+                    outdoor_mean_ahead(state.T_out_level, 1, p),
+                )[0]
+            )
+
+        solved = solve_ivp(
+            rate,
+            (0.0, p.delta_t),
+            [float(state.T_mass), float(state.T_core)],
+            method="LSODA",
+            rtol=1e-12,
+            atol=1e-12,
+        ).y[:, -1]
+        # One regime throughout: the slab takes heat, below the source's size.
+        for core in (state.T_core, new.T_core):
+            assert 0.0 < float(slab_heat(T_supply, core, p)) < float(source_size(p))
+    # Kelvin, on values of about 20: LSODA's 1e-12 relative and float64 rounding.
+    np.testing.assert_allclose([new.T_mass, new.T_core], solved, rtol=0, atol=1e-9)

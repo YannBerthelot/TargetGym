@@ -28,6 +28,22 @@ def log_scaled_reward(error, floor, envelope, xp=jnp):
     return xp.clip(1.0 - xp.log1p(error / floor) / xp.log1p(envelope / floor), 0.0, 1.0)
 
 
+def ou_decay(theta, dt, xp=jnp):
+    """What a deviation decaying at rate ``theta`` keeps over ``dt``:
+    ``exp(-theta dt)``, the solution of ``dx/dt = -theta x``. An Euler step's
+    ``1 - theta dt`` decays ``theta dt / 2`` faster than stated, changes with
+    the step, and turns negative past ``theta dt = 1``."""
+    return xp.exp(-theta * dt)
+
+
+def stationary_innovation(std, decay, xp=jnp):
+    """The innovation's spread ``s`` for which ``x' = decay * x + s * xi``, with
+    ``xi ~ N(0, 1)``, keeps the stationary standard deviation ``std``:
+    ``std * sqrt(1 - decay**2)``. An Euler step's ``std * sqrt(2 theta dt)``
+    leaves the process ``1 / sqrt(1 - theta dt / 2)`` wider than stated."""
+    return std * xp.sqrt(1.0 - decay**2)
+
+
 def convert_raw_action_to_range(raw_action, min_action, max_action):
     """
     Assuming the action is roughly in (-1,1), we rescale to it (min_action,max_action).

@@ -5,7 +5,7 @@ See ``PHYSICS.md`` in this directory for the sources, the limits and the
 score, and ``REALITY.md`` for the plant record they come from.
 
 The job (charter Amendments 2 and 3): keep the discharge of a two-stage
-neutralization inside its permit, pH 6 to 8, at the least reagent. An
+neutralization inside its permit, pH 6 to 9, at the least reagent. An
 excursion past 60 min is a violation; effluent below pH 5 is diverted into a
 finite basin and pumped back, and an overrun basin is a violation too.
 
@@ -54,7 +54,12 @@ from jax.tree_util import Partial as partial
 from target_gym import reward as R
 from target_gym.base import EnvParams, EnvState, actuator_field
 from target_gym.integration import integrate_dynamics
-from target_gym.utils import convert_raw_action_to_range, log_scaled_reward
+from target_gym.utils import (
+    convert_raw_action_to_range,
+    log_scaled_reward,
+    ou_decay,
+    stationary_innovation,
+)
 
 # Bisection steps for the pH root-find. The bracket is [0, 14], so 20 halvings
 # resolve to ~1.3e-5 pH units -- three orders of magnitude finer than a pH
@@ -116,14 +121,17 @@ class PHParams(EnvParams):
 
     # ---- Influent upsets (REALITY.md, "A normal day and a bad day") ----
     # Large unknown changes in the influent's strong acid concentration from
-    # production units [P3, p. 4]: two an episode, within +-20 % of nominal,
-    # ramped over 10 min (ours, the "calm to rocking and reeling during one
-    # lunch break" of [P3, p. 8]).
-    acid_upset_size: float = 0.2  # fraction of Wa1
+    # production units [P3, p. 4]: two an episode, within +-acid_upset_size of
+    # nominal, ramped over 10 min. The bad day sets them to +-20 % (ours, the
+    # "calm to rocking and reeling during one lunch break" of [P3, p. 8]); the
+    # default is the normal day, the heaviest scenario, with none (owner,
+    # 2026-11-27, the RL research review's H1).
+    acid_upset_size: float = 0.0  # fraction of Wa1
     acid_upset_ramp: float = 600.0  # s
     # Influent flow swings (Amendment 3), metered [P3, Figure 2]: two an
-    # episode, within +-flow_swing of nominal, ramped like the acid. Ours.
-    flow_swing: float = 0.2  # fraction of q1
+    # episode, within +-flow_swing of nominal, ramped like the acid; +-20 % on
+    # the bad day (ours), none on the normal day.
+    flow_swing: float = 0.0  # fraction of q1
     #: The window's own upsets: 1 runs them as drawn at reset; 0, which only a
     #: stream sets (scenarios.py), leaves the influent at nominal, and the
     #: stream starts its upsets through ``start_event``.
@@ -133,10 +141,11 @@ class PHParams(EnvParams):
     event_hold: float = 1.0e9  # s
 
     # ---- Limits (REALITY.md, "Limits"; charter rule 14) ----
-    # Zone: the permit range, which the guideline sets [P8]. Ours, from the one
-    # range a source prints: the example spec pH 7 +- 1 [P7, p. 2].
+    # Zone: the permit range, which the applicable guideline sets [P8]. Cited:
+    # secondary treatment's "within the limits of 6.0 to 9.0" [P11] (owner,
+    # 2026-11-25, in place of [P7]'s example product spec, pH 7 +- 1).
     permit_low: float = 6.0  # pH
-    permit_high: float = 8.0  # pH
+    permit_high: float = 9.0  # pH
     # Timed: no single excursion outside the range over 60 min [P8], diverted
     # or not (Amendment 3). Past it is a permit violation, the task's trip.
     excursion_limit: float = 3600.0  # s
@@ -157,11 +166,18 @@ class PHParams(EnvParams):
 
     # ---- Episode (charter rules 17 and 20) ----
     # Established operation: both tanks on the steady state at the operator's
-    # set point, pH 7, the centre of the permit range. The set point is the
-    # operator's choice [P3, p. 4] and is not scored. 2 h at 5 s: longer than
-    # the 60 min excursion the permit counts [P8], with room for the upsets.
-    # Ours. The scenario suite (scenarios.py) sets which upsets run.
-    setpoint_pH: float = 7.0
+    # set point. The set point is the operator's choice [P3, p. 4] and is not
+    # scored; reagent is saved by holding it nearer the permit's low limit while
+    # the discharge stays comfortably above it [P3, pp. 4-5]. Ours: 6.45, where
+    # the reference's rule places it, the lowest step of the permit's grid (6.0
+    # to the centre 7.5 in tenths of the way) at which the reference leaves the
+    # permit on none of its seeds (charter J1, owner, 2026-11-23 and 2026-11-25;
+    # scripts/ladder_rows/ph_neutralization.py, PHYSICS.md section 10). An agent
+    # and the reference start the same episodes.
+    # 2 h at 5 s: longer than the 60 min excursion the permit counts [P8], with
+    # room for the upsets. Ours. The scenario suite (scenarios.py) sets which
+    # upsets run.
+    setpoint_pH: float = 6.45
     delta_t: float = 5.0
     max_steps_in_episode: int = 1440
 
@@ -174,18 +190,22 @@ class PHParams(EnvParams):
     # - diversion_price: a diverted litre is pumped back and treated again,
     #   priced above reagent (Amendment 3): 2 L per L, the reagent it takes
     #   again (about 1 L per L with this dilute base) and the pumping;
-    # - a violation is charged as another hour at the worst surviving step's
-    #   cost, so tripping on purpose never pays.
+    # - a violation is charged as another hour at 13 L a step, 9360 L, above
+    #   the worst episode the plant survives (8879 L on its normal day under
+    #   random actions, tests/test_failure_cost_bound.py), so tripping on
+    #   purpose never pays (owner, 2026-11-27: 9 L a step held only above the
+    #   worst surviving step, and below that episode).
     reward_version: int = 4
     reagent_price: float = 1.0  # per L of reagent
     excursion_price: float = 100.0 / 60.0  # L per s outside the permit
     diversion_price: float = 2.0  # L per L diverted
-    failure_cost: float = 9.0  # L per step, above any surviving step
+    failure_cost: float = 13.0  # L per step, the lump above any surviving episode
     #: A violation is charged as another hour (720 steps of 5 s).
     restart_steps: int = 720
     # Read by the benchmark's time-in-band KPI, not by the reward: the permit's
-    # half-width around the set point, so "in band" means inside the permit.
-    e_floor: float = 1.0  # pH
+    # half-width around the target the observation shows, the permit's centre,
+    # so "in band" means inside the permit.
+    e_floor: float = 1.5  # pH
 
 
 #: Units of the PHParams fields, for the generated environment pages.
@@ -242,7 +262,10 @@ class PHState(EnvState):
 
     pH: float  # discharge pH, stage 2's probe
     q3: float  # stage-1 reagent valve, mL/s
-    target_pH: float  # the operator's set point, informational, not scored
+    # The permit's centre, which the observation shows as the target. The
+    # operator's set point (``setpoint_pH``) is the expert's own and never scored,
+    # so the observation does not carry it (owner, 2026-11-25).
+    target_pH: float
 
     # Influent acid strength and flow, as multiples of nominal (acid HIDDEN,
     # flow metered): each ramps from ``levels[i]`` to ``levels[i + 1]`` from
@@ -417,12 +440,10 @@ def compute_next_state(
     # OU buffer-flow disturbance, keyed on ``state.time`` so a constant key
     # still gives a genuine zero-mean process.
     noise = jax.random.normal(jax.random.fold_in(key, state.time))
-    sigma = p.q2_noise_std * jnp.sqrt(2.0 * BUFFER_OU_THETA * p.delta_t)
-    q2 = (
-        state.q2
-        + BUFFER_OU_THETA * (p.q2_nominal - state.q2) * p.delta_t
-        + sigma * noise
-    )
+    # The innovation that keeps the flow's spread at ``q2_noise_std``.
+    decay = ou_decay(BUFFER_OU_THETA, p.delta_t)
+    sigma = stationary_innovation(p.q2_noise_std, decay)
+    q2 = p.q2_nominal + decay * (state.q2 - p.q2_nominal) + sigma * noise
     q2 = jnp.clip(q2, p.q2_min, p.q2_max)
 
     q1 = influent_flow(state, p)
@@ -483,9 +504,9 @@ def compute_next_state(
 # Deliberately not jitted (see the other process tasks): callers that want it
 # fused jit ``step_env``, which traces this inline.
 def get_obs(state: PHState, params: PHParams):
-    """``[pH, q3_pct, setpoint_pH, excursion_min, pH_s1, trim_pct, q1,
+    """``[pH, q3_pct, permit_centre, excursion_min, pH_s1, trim_pct, q1,
     basin_pct]``: the discharge probe on stage 2 [P5, p. 1; P6], the stage-1
-    valve, the set point, the minutes outside the permit in this excursion,
+    valve, the permit's centre, the minutes outside the permit in this excursion,
     which the monitor records [P5, p. 2; P8], the stage-1 probe [P3, pp. 4-5],
     the trim valve, the metered influent flow [P3, Figure 2], and the basin's
     level, which the operator reads (ours).
@@ -565,6 +586,34 @@ def compute_reward(state: PHState, params: PHParams, xp=jnp):
         R.total(compute_reward_terms(state, params, xp), xp),
         xp,
     )
+
+
+def stored_capacity(state: PHState, params: PHParams, pH=None):
+    """The base the two stages hold above ``pH`` (the permit's low edge by
+    default), in litres of the base stream: what a policy can spend before the
+    tanks fall to that pH. Negative where they sit below it.
+
+    At a fixed pH the charge balance is affine in the invariants, and the
+    invariants mix by volume, so a stage of volume V whose content has residual
+    ``g`` there holds ``V g / g3`` of base beyond what its water needs, ``g3``
+    the base stream's residual."""
+    p = params
+    ref = p.permit_low if pH is None else pH
+    g3 = titration_residual(ref, p.Wa3, p.Wb3, p)
+    g1 = titration_residual(ref, state.Wa_s1, state.Wb_s1, p)
+    g2 = titration_residual(ref, state.Wa, state.Wb, p)
+    return (p.V_s1 * g1 + p.V * g2) / g3 / 1000.0
+
+
+def stored_value(state: PHState, params: PHParams):
+    """The capacity the tanks hold above the pH an episode starts at
+    (``setpoint_pH``), at the reagent's price: what the evaluation charges for the
+    capacity a scored window lost and credits for what it gained
+    (``evaluation.Evaluation.edge_charge``; owner, 2026-11-28, v1 task pages, item
+    2). Near that pH the content leaves in the outflow with no base above it, so
+    restoring a litre of capacity takes a litre of reagent, and filling one cost a
+    litre: the price is both."""
+    return params.reagent_price * stored_capacity(state, params, params.setpoint_pH)
 
 
 def steady_state_invariants(q3, q2, params: PHParams):
