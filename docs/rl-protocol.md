@@ -265,8 +265,11 @@ A driver takes `T` from this table and computes `gamma` from it:
 | reactor | 30 s | not measured | 1250 | open | open |
 | hvac | 900 s | 69 | 96 | 96 | 0.99896 |
 | cstr | 15 s | not measured | none | open | open |
-| compressor_surge | 0.1 s | 1599 | none | 1599 | 0.99994 |
-| ph_neutralization | 5 s | 197 | none | 197 | 0.99949 |
+
+The two tasks that left the scored suite on 2026-11-29 had their rows measured
+the same way: on `compressor_surge` (0.1 s steps) `T` is its slow mode of 1599
+steps, gamma 0.99994, and on `ph_neutralization` (5 s steps) 197 steps, gamma
+0.99949. Neither observation announces anything ahead.
 
 Two slow modes are not measured. After a 5 % excursion for a fifth of a
 window, the pairs of cstr (over ten windows) and of the reactor (over six)

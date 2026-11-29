@@ -9,6 +9,29 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### Three scored tasks, and frozen tasks checked on their v1 record (2026-11-29)
+
+The owner's picks of 2026-11-29 on the integration branch's CI triage.
+
+- The scored suite is `reactor`, `hvac` and `cstr` (`tg.FLAGSHIP`).
+  `compressor_surge` and `ph_neutralization`, parked since 2026-11-28, ship
+  registered and under review, and `tg.score` refuses them as it refuses any
+  task outside the suite.
+- A task frozen as `TargetGym/<task>-v1` is checked against its v1 record: the
+  record was taken on the parts the task froze with, and it shows the task
+  ready. Its charter record, baseline rows and protocol row stay in the package
+  and are no longer held current, and the recorders leave them alone
+  (`charter.charter_recorded`).
+- `compressor_surge`'s expert is tuned again by its recipe, on the demand range
+  that has been the default since 2026-11-27 (0.7 to 0.95, the normal day). The
+  ladder now passes at the 10 % control line, where it passed at 15 %, and the
+  speed loop's gain falls from 0.289 to 0.094. The gains are stored at all three
+  noise levels; the task's recorded rows are stale.
+
+Upgrade notes: code that loops over `tg.FLAGSHIP` now gets three tasks. To
+compare a policy on `compressor_surge` or `ph_neutralization`, use
+`tg.score_policy`, which runs a task outside the suite against its expert.
+
 ### The reactor's score: an end charge, and every trade-off price sourced (2026-11-28)
 
 The owner's three picks of 2026-11-28 (v1 task protocol, items 2 and 3).
