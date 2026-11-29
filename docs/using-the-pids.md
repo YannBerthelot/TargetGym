@@ -153,11 +153,9 @@ With the expert itself in the slot, the ratio comes out at 1. The score is 0,
 or `nan` where no tracked error is left to score: on plane the expert already
 holds its altitude within the instrument's resolution, so the room is 0 too, and
 a task charged in production or money, as cstr is, has no tracked error at all,
-so only the ratio compares. On a scored
-task (`tg.FLAGSHIP`, cstr among them) `score_policy` gives the charter's
-comparison instead, as
-`tg.score` does: the saving over the reference, with its interval, one row per
-scenario.
+so only the ratio compares. On a scored task (`tg.FLAGSHIP`, cstr among them)
+`score_policy` gives the charter's comparison instead, as `tg.score` does: the
+saving over the reference, with its interval, one row per scenario.
 
 ## Using it in learning
 
