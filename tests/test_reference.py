@@ -59,7 +59,7 @@ def test_a_reference_frozen_on_another_plant_is_refused(name, tmp_path):
 
 
 @pytest.mark.records
-@pytest.mark.parametrize("name", charter.FLAGSHIP)
+@pytest.mark.parametrize("name", charter.charter_recorded())
 def test_each_frozen_reference_is_current_and_keeps_the_records_rung(name):
     frozen = reference.load(name)
     now = charter.current(name)

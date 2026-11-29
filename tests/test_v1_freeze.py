@@ -16,7 +16,10 @@ folder: it is the cheapest task, and the real manifests are never touched.
 """
 
 import dataclasses
+import importlib
 import json
+import pathlib
+import sys
 
 import gymnasium
 import numpy as np
@@ -37,6 +40,83 @@ def test_a_frozen_task_still_matches_its_manifest(task):
         f"frozen task never changes: put the change in {task}-v2 beside it "
         "(docs/task-protocol.md, item 9)."
     )
+
+
+@pytest.mark.records
+@pytest.mark.parametrize("task", sorted(FROZEN))
+def test_a_frozen_tasks_v1_record_was_taken_on_its_frozen_parts(task):
+    """A frozen task is checked against its v1 record, which replaces its charter
+    record, baseline rows and protocol row (owner, picker 2026-11-29, "v1 records
+    replace them"): the record was taken on the plant, scoring and reference the
+    task froze with, and it shows what freezing it needed, every line recorded
+    and a room line whose interval is above zero (items 4 and 5)."""
+    rec = v1.record(task)
+    assert rec is not None, f"{task} is frozen with no v1 record in {v1.RECORDS}"
+    assert rec["parts"] == FROZEN[task]["parts"]
+    assert v1.ready(rec, FROZEN[task]["parts"]) == []
+
+
+#: How far a frozen line's per-scenario cost may sit from its v1 record when it is
+#: scored again on another machine. Measured on 2026-11-29 on bob (AMD Zen 4, the
+#: Python 3.13 lock venv) against cstr's record, made on smithers (Intel
+#: Broadwell), and hvac's, made on bob under the Python 3.14 learning venv:
+#: - where a cost is smooth in the trajectory, the gap is float32 rounding carried
+#:   through an episode: 4.3e-8 at most for cstr's reference across the two CPUs
+#:   and 2.9e-6 across hvac's two stacks. SMOOTH_RTOL leaves ten times the worst,
+#:   and the test fails on a scored window shifted by one step (hvac's scenarios
+#:   move by 2e-5 to 2.6e-4) and on the reference's integral 1 % faster (hvac's by
+#:   3.7e-4 to 3.0e-3, cstr's by 9e-6 to 1.4e-4, three of five over the bound);
+#: - cstr charges a step's product as off-spec when T is outside its band, a step
+#:   function, and doing nothing crosses it on catalyst_loss: a seed's crossing
+#:   that moves by one step moves the scenario's mean by about 1 / (10 seeds x 960
+#:   steps) = 1.0e-4 of it (1.2e-4 measured). STEP_RTOL allows about ten such
+#:   flips. A line measured to flip one (``FLIPS``), and every line of a task not
+#:   measured yet, is held to it; the reference's column of every line stays smooth.
+SMOOTH_RTOL = 3e-5
+STEP_RTOL = 1e-3
+MEASURED = {"hvac", "cstr"}
+FLIPS = {("cstr", "nothing")}
+
+
+def _rescore_rtol(task: str, line: str, key: str) -> float:
+    if task not in MEASURED:
+        return STEP_RTOL
+    if key == "J_policy" and (task, line) in FLIPS:
+        return STEP_RTOL
+    return SMOOTH_RTOL
+
+
+#: 22 to 77 s a case on one bob core, compilation included: medium.
+@pytest.mark.records
+@pytest.mark.medium
+@pytest.mark.parametrize("line", ["nothing", "expert"])
+@pytest.mark.parametrize("task", sorted(FROZEN))
+def test_a_frozen_tasks_lines_score_as_its_v1_record_says(task, line):
+    """A frozen task never changes (item 9), and its manifest fingerprints the
+    scoring as data only. So doing nothing and the reference (``expert``), scored
+    again through ``tg.score`` on the record's seeds by the record command's own
+    line builder, cost per scenario what the v1 record says, with the same trips:
+    a change to the evaluation's code, the rollout or the reference's stepping
+    shows here. A change inside the MPC alone does not (owner, picker 2026-11-29,
+    "Re-aim it at v1 tasks")."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
+    record_v1 = importlib.import_module("record_v1")
+    rec = v1.record(task)
+    want = {row["scenario"]: row for row in rec["lines"][line]["scenarios"]}
+    got = record_v1.record_line(task, line, seeds=rec["seeds"])
+    for row in got["scenarios"]:
+        was = want[row["scenario"]]
+        for key in ("J_policy", "J_reference"):
+            rtol = _rescore_rtol(task, line, key)
+            assert row[key] == pytest.approx(was[key], rel=rtol), (
+                row["scenario"],
+                key,
+            )
+        assert (row["policy_trips"], row["reference_trips"]) == (
+            was["policy_trips"],
+            was["reference_trips"],
+        ), row["scenario"]
+    assert set(want) == {row["scenario"] for row in got["scenarios"]}
 
 
 @pytest.mark.parametrize("task", sorted(FROZEN))

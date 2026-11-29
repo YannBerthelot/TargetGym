@@ -38,7 +38,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from target_gym import records  # noqa: E402
-from target_gym.charter import FLAGSHIP  # noqa: E402
+from target_gym.charter import charter_recorded  # noqa: E402
 from target_gym.eval import evaluate_controller, fixed_settle  # noqa: E402
 from target_gym.provenance import fingerprints  # noqa: E402
 from target_gym.registry import REGISTRY  # noqa: E402
@@ -108,8 +108,9 @@ def table(rows: dict) -> str:
 
 def default_envs() -> list[str]:
     """What a run without ``--envs`` scores: the scored suite's tasks with a
-    PID. A task outside the suite is scored only when named."""
-    return [n for n in FLAGSHIP if REGISTRY[n].has_pid]
+    PID whose rows are held current, those not frozen as v1
+    (``charter.charter_recorded``). Any other task is scored only when named."""
+    return [n for n in charter_recorded() if REGISTRY[n].has_pid]
 
 
 def main() -> int:

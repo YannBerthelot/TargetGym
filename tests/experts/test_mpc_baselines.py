@@ -19,14 +19,15 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from target_gym.charter import FLAGSHIP
+from target_gym.charter import charter_recorded
 from target_gym.provenance import fingerprints, load_recorded_baselines
 from target_gym.registry import REGISTRY, specs_in_group
 
 MPC_ENVS = [name for name, spec in REGISTRY.items() if spec.has_mpc]
 #: The tasks whose recorded rows are held current: the scored suite (owner,
-#: 2026-11-24). A row outside it is kept in the repository and not checked.
-SCORED_MPC_ENVS = [name for name in MPC_ENVS if name in FLAGSHIP]
+#: 2026-11-24) less the tasks frozen as v1, whose v1 record replaces them (owner,
+#: 2026-11-29). A row outside them is kept in the repository and not checked.
+SCORED_MPC_ENVS = [name for name in MPC_ENVS if name in charter_recorded()]
 CLOSED_LOOP_STEPS = 3
 
 #: Planners too heavy to compile in the fast job even at the smallest size.

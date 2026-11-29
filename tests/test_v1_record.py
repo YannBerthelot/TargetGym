@@ -12,9 +12,10 @@ Contract, from the protocol and the brief of 2026-11-28:
 - the record command scores each line with ``tg.score`` on the scoring seeds,
   and the expert beats doing nothing (item 6).
 
-The end-to-end tests run on pH against a stand-in reference, the shipped expert
-frozen on today's plant into a temporary folder, because the references on the
-integration branch were frozen before PR 306 re-stamped the plants.
+The end-to-end tests run on cstr, a scored task, against a stand-in reference,
+the shipped expert frozen on today's plant into a temporary folder, so they do not
+depend on the frozen reference being current. They ran on pH until pH left the
+scored suite (owner, 2026-11-29).
 """
 
 import importlib
@@ -77,10 +78,10 @@ def test_a_task_with_no_record_is_not_ready():
 
 @pytest.fixture
 def stand_in_reference(tmp_path, monkeypatch):
-    """pH's shipped expert as its reference, frozen on today's plant."""
-    spec = REGISTRY["ph_neutralization"]
+    """cstr's shipped expert as its reference, frozen on today's plant."""
+    spec = REGISTRY["cstr"]
     frozen = {
-        "task": "ph_neutralization",
+        "task": "cstr",
         "kind": "expert",
         "rung": "expert",
         "params": {},
@@ -89,7 +90,7 @@ def stand_in_reference(tmp_path, monkeypatch):
         "format": 1,
     }
     folder = tmp_path / "reference"  # apart from any manifest a test writes
-    reference.write("ph_neutralization", frozen, folder)
+    reference.write("cstr", frozen, folder)
     build, load = reference.build, reference.load
     monkeypatch.setattr(reference, "build", lambda task, root=folder: build(task, root))
     monkeypatch.setattr(reference, "load", lambda task, root=folder: load(task, root))
@@ -101,31 +102,31 @@ SEEDS = (200, 201)
 
 @pytest.mark.medium
 def test_one_policy_per_scenario_is_the_same_comparison(stand_in_reference):
-    ref = tg.make_reference("ph_neutralization")
-    one = tg.score("ph_neutralization", ref, seeds=SEEDS)
+    ref = tg.make_reference("cstr")
+    one = tg.score("cstr", ref, seeds=SEEDS)
     each = tg.score(
-        "ph_neutralization",
-        {s: ref for s in tg.list_scenarios("ph_neutralization")},
+        "cstr",
+        {s: ref for s in tg.list_scenarios("cstr")},
         seeds=SEEDS,
     )
     assert each["scenarios"] == one["scenarios"]
     with pytest.raises(ValueError, match="policies for"):
-        tg.score("ph_neutralization", {"normal": ref}, seeds=SEEDS)
+        tg.score("cstr", {"normal": ref}, seeds=SEEDS)
 
 
 @pytest.mark.medium
 def test_the_record_scores_doing_nothing_and_the_expert(stand_in_reference, tmp_path):
     rec = record_v1.record(
-        "ph_neutralization", ["nothing", "expert"], seeds=SEEDS, root=tmp_path / "rec"
+        "cstr", ["nothing", "expert"], seeds=SEEDS, root=tmp_path / "rec"
     )
     nothing, expert = rec["lines"]["nothing"], rec["lines"]["expert"]
     assert expert["saving"] == 0.0 and expert["J"] == pytest.approx(
         expert["J_reference"]
     )
     assert nothing["read_state"] and nothing["J"] > expert["J"]  # item 6
-    assert rec["parts"] == v1.manifest("ph_neutralization")["parts"]
+    assert rec["parts"] == v1.manifest("cstr")["parts"]
     assert expert["commit"] == (record_v1._git("rev-parse", "HEAD") or None)
-    again = v1.record("ph_neutralization", tmp_path / "rec")
+    again = v1.record("cstr", tmp_path / "rec")
     assert again["lines"].keys() == {"nothing", "expert"}
     assert "mpc not recorded" in v1.ready(again, rec["parts"])
 
@@ -135,4 +136,4 @@ def test_a_task_its_record_does_not_show_ready_is_not_frozen(
     stand_in_reference, tmp_path
 ):
     with pytest.raises(v1.NotReady, match="no v1 record"):
-        v1.freeze("ph_neutralization", root=tmp_path, records=tmp_path / "none")
+        v1.freeze("cstr", root=tmp_path, records=tmp_path / "none")

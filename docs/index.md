@@ -18,10 +18,10 @@ hide:
 **25 environments**: 11 aircraft, 6 process control, 6 industrial / energy, 2 renewable energy. Every one of them is in the
 [gallery](environments.md) with its own page and clip.
 
-**Five of them are scored:** `reactor`, `hvac`, `cstr`, `compressor_surge` and
-`ph_neutralization`. Each has a measured reference to beat and a ceiling, and
-their numbers are in [Baseline results](baseline-results.md). The other twenty
-run the same way and are not scored yet: each one's page says where it stands.
+**Three of them are scored:** `reactor`, `hvac` and `cstr`. Each has a measured
+reference to beat and a ceiling, and their numbers are in
+[Baseline results](baseline-results.md). The other twenty-two run the same way
+and are not scored yet: each one's page says where it stands.
 
 ---
 

@@ -3,7 +3,10 @@ present, schema-valid and current. The scored tasks are the flagship
 (``target_gym.charter.FLAGSHIP``). The record of a task outside it, Extra or
 under review, is kept but not held current (owner's decisions, 2026-11-15 for
 Extra and 2026-11-24 for the rest: boiler_drum, distillation, glass_furnace
-and wind_turbine left this check that day).
+and wind_turbine left this check that day). A scored task frozen as v1 is
+checked against its v1 record instead (``charter.charter_recorded``;
+``tests/test_v1_freeze.py``; owner, picker 2026-11-29, "v1 records replace
+them").
 
 Marked ``records``: a stale record fails here alone, and
 ``scripts/record_charter.py --tasks T`` refreshes it.
@@ -17,7 +20,7 @@ from target_gym import charter
 
 
 @pytest.mark.records
-@pytest.mark.parametrize("task", charter.FLAGSHIP)
+@pytest.mark.parametrize("task", charter.charter_recorded())
 def test_each_charter_task_has_a_current_valid_record(task):
     record = charter.load(task)
     assert record is not None, f"{task}: no record in {charter.DATA}"
@@ -26,7 +29,7 @@ def test_each_charter_task_has_a_current_valid_record(task):
 
 
 @pytest.mark.records
-@pytest.mark.parametrize("task", charter.FLAGSHIP)
+@pytest.mark.parametrize("task", charter.charter_recorded())
 def test_a_scored_task_has_its_lines_measured_and_is_accepted(task):
     """The bar a task passes to be scored (owner, 2026-11-24): its best null
     policy, its reference and its ceiling are measured, so its room is, and it
@@ -60,7 +63,7 @@ RTOL, ATOL = 1e-5, 1e-9
 
 
 @pytest.mark.records
-@pytest.mark.parametrize("task", charter.FLAGSHIP)
+@pytest.mark.parametrize("task", charter.charter_recorded())
 def test_the_ceiling_never_costs_more_than_the_oracle_on_the_same_seed(task):
     """Charter Words "Ceiling" (owner, 2026-11-13): the ceiling plans with the true
     model, the true state and the whole future, which is all the receding-horizon

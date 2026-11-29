@@ -55,7 +55,7 @@ import jax
 import numpy as np
 
 from target_gym import records
-from target_gym.charter import FLAGSHIP
+from target_gym.charter import charter_recorded
 from target_gym.provenance import expert_fingerprint, oracle_fingerprint
 from target_gym.registry import REGISTRY
 from target_gym.runners.runners import (
@@ -517,8 +517,10 @@ def _run_pids(names: list[str], write: bool) -> int:
 
 def default_envs() -> list[str]:
     """What a run without ``--envs`` records: the scored suite's tasks with
-    both controllers. A task outside the suite is recorded only when named."""
-    return [n for n in FLAGSHIP if REGISTRY[n].has_pid and REGISTRY[n].has_mpc]
+    both controllers whose rows are held current, those not frozen as v1
+    (``charter.charter_recorded``). Any other task is recorded only when named."""
+    held = charter_recorded()
+    return [n for n in held if REGISTRY[n].has_pid and REGISTRY[n].has_mpc]
 
 
 def main(argv: list[str] | None = None) -> int:

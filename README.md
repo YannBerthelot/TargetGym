@@ -28,14 +28,14 @@ disturbances, rather than to reach a goal state once. The environments model
 real plants, including an A320-like aircraft, a glass furnace, a nuclear
 reactor, a cement kiln, a grid battery and a wind turbine.
 
-**0.8.0 is a beta.** Five tasks are scored, each against a reference
+**0.8.0 is a beta.** Three tasks are scored, each against a reference
 controller frozen in the package. To compare an agent with it, start with
 [Comparing an agent with the reference](docs/comparing.md).
 
-- **Five scored tasks.** `reactor`, `hvac`, `cstr`, `compressor_surge` and
-  `ph_neutralization` are scored: each has a measured reference to beat and a
-  ceiling. The other twenty run the same way and are not scored yet, so no
-  result is published for them. See [Environments](#environments).
+- **Three scored tasks.** `reactor`, `hvac` and `cstr` are scored: each has a
+  measured reference to beat and a ceiling. The other twenty-two run the same
+  way and are not scored yet, so no result is published for them. See
+  [Environments](#environments).
 - **Baselines included.** Every environment ships a tuned PID, and all but six
   an MPC with full state access: a line for context, which can lose to the
   reference, not a bound. For the scored tasks both are recorded in
@@ -149,16 +149,16 @@ import jax.numpy as jnp
 import target_gym as tg
 
 
-def policy(obs):  # your policy(obs) -> action; here both valves at mid-stroke
+def policy(obs):  # your policy(obs) -> action; here both moves at mid-range
     return jnp.zeros(2)
 
 
-m = tg.score("ph_neutralization", policy, seeds=(200,))  # all 10 seeds for a result
+m = tg.score("cstr", policy, seeds=(200,))  # all 10 seeds for a result
 print(f"saving {m['saving']:+.1%} over the reference, interval {m['saving_ci']}")
 ```
 
 `tg.make_reference(name)` is that reference, stepped as the expert is. On the
-reactor it is the shipped expert; on the other three the shipped expert,
+reactor it is the shipped expert; on the other two the shipped expert,
 `tg.make_expert(name)`, is a different controller, so beating it is not the
 charter's claim. Outside the scored suite, `tg.score_policy` runs a task
 against its expert.
@@ -179,23 +179,21 @@ are covered in [docs/getting-started.md](docs/getting-started.md).
 
 ## Environments
 
-25 tasks are registered, and every one of them runs through `tg.make`. Five
-are scored. Of the other twenty, ten are under review, nine are kept as Extra
-and one is a test fixture.
+25 tasks are registered, and every one of them runs through `tg.make`. Three
+are scored. Of the other twenty-two, twelve are under review, nine are kept as
+Extra and one is a test fixture.
 
 ### The scored suite
 
 A scored task has a measured reference to beat, a ceiling and the room between
 them on its page, and its numbers are kept current with the code. Results are
-published for these five only.
+published for these three only.
 
 | Task | Family | Plant |
 |---|---|---|
 | [`reactor`](docs/environments/reactor.md) | Industrial / Energy | A pressurised water reactor following a day's load plan |
 | [`hvac`](docs/environments/hvac.md) | Industrial / Energy | An office heated through a concrete slab |
 | [`cstr`](docs/environments/cstr.md) | Process Control | A jacketed exothermic reactor |
-| [`compressor_surge`](docs/environments/compressor_surge.md) | Industrial / Energy | A variable-speed compressor held off its surge line |
-| [`ph_neutralization`](docs/environments/ph_neutralization.md) | Process Control | A two-stage acid neutralisation kept inside its discharge permit |
 
 ### Registered, not scored
 
@@ -207,8 +205,8 @@ page, and `first_order` is a test fixture.
 | Family | Tasks |
 |---|---|
 | **Aircraft** | `plane`, `plane_energy`, `plane_sine`, `plane3d_heading`, `plane3d_circle`, `plane3d_racetrack`, `plane3d_figure8`, `patrol`, `patrol_range_bearing`, `wake_surf`, `formation` |
-| **Process Control** | `first_order`, `four_tank`, `distillation`, `unstable_cstr` |
-| **Industrial / Energy** | `glass_furnace`, `cement_kiln`, `boiler_drum` |
+| **Process Control** | `first_order`, `four_tank`, `distillation`, `unstable_cstr`, `ph_neutralization` |
+| **Industrial / Energy** | `glass_furnace`, `cement_kiln`, `boiler_drum`, `compressor_surge` |
 | **Renewable Energy** | `wind_turbine`, `battery` |
 
 **[Full environment reference →](docs/environments.md)** with each task's

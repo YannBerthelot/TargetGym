@@ -29,23 +29,23 @@ def test_a_learner_trains_on_the_measured_reward():
 
 @pytest.mark.learning
 def test_trained_runs_are_scored_as_a_list(monkeypatch, tmp_path):
-    """Two PPO runs of two iterations each, scored against pH's shipped expert
+    """Two PPO runs of two iterations each, scored against cstr's shipped expert
     frozen on today's plant: one saving per run, and the training's wall-clock."""
     pytest.importorskip("ajax")
     from target_gym import provenance, reference
     from target_gym.registry import REGISTRY
 
-    spec = REGISTRY["ph_neutralization"]
-    stand_in = {"task": "ph_neutralization", "kind": "expert", "rung": "expert"}
+    spec = REGISTRY["cstr"]
+    stand_in = {"task": "cstr", "kind": "expert", "rung": "expert"}
     stand_in |= {"params": {}, "format": 1}
     stand_in["stamp"] = provenance.environment_fingerprint(spec)
     stand_in["expert"] = provenance.expert_fingerprint(spec)
-    reference.write("ph_neutralization", stand_in, tmp_path)
+    reference.write("cstr", stand_in, tmp_path)
     build, load = reference.build, reference.load
     monkeypatch.setattr(reference, "build", lambda t, root=tmp_path: build(t, root))
     monkeypatch.setattr(reference, "load", lambda t, root=tmp_path: load(t, root))
 
-    policies, run = learned.train("ph_neutralization", "PPO", runs=2, steps=2048)
-    result = tg.score("ph_neutralization", policies, seeds=(200, 201))
+    policies, run = learned.train("cstr", "PPO", runs=2, steps=2048)
+    result = tg.score("cstr", policies, seeds=(200, 201))
     assert len(result["run_savings"]) == 2 and np.isfinite(result["saving"])
     assert run["runs"] == 2 and run["training_seconds"] > 0
