@@ -110,7 +110,9 @@ def assemble(row, law: dict, spec=None) -> Controller:
     """Rung ``law`` of ``row`` as a pure controller. ``spec`` is the task's
     registry entry, which a published rung is built from."""
     if law.get("published"):
-        return row.published(spec)
+        published = row.published(spec)
+        # A row with several published candidates names each by its rung.
+        return published[law["rung"]] if isinstance(published, dict) else published
     if "schedule" in law:
         return row.schedules[law["rung"]](law["schedule"])
 
