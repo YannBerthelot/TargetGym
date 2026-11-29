@@ -40,7 +40,7 @@ import numpy as np
 import pytest
 from scipy.optimize import brentq
 
-from target_gym import evaluation
+from target_gym import charter, evaluation
 from target_gym.eval import Episode
 from target_gym.pc_gym.ph_neutralization.env import PHParams
 from target_gym.registry import REGISTRY
@@ -235,6 +235,14 @@ def end_cuts() -> dict:
 
 @pytest.mark.medium
 @pytest.mark.records
+@pytest.mark.skipif(
+    charter.status("ph_neutralization") != charter.SCORED,
+    reason=(
+        "ph_neutralization is parked outside the scored suite (owner, picker "
+        "2026-11-29, 'Skip while pH is parked'): tg.score refuses it, so this "
+        "runs again, unchanged, once it rejoins charter.FLAGSHIP"
+    ),
+)
 @pytest.mark.parametrize("steps", CUTS)
 def test_draining_the_tanks_at_the_episodes_end_never_pays(end_cuts, steps):
     assert end_cuts[steps] <= 0.0

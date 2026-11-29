@@ -136,11 +136,11 @@ def test_the_scenario_table_adds_up_to_the_headline(expert_on_hvac):
 @pytest.mark.medium
 @pytest.mark.records
 def test_a_pure_policy_costs_the_same_compiled_and_on_the_host():
-    def hold(obs):  # both of pH's valves at mid-stroke
+    def hold(obs):  # both of cstr's moves at mid-range
         return jnp.zeros(2, jnp.float32)
 
-    compiled = tg.score("ph_neutralization", hold, seeds=(200,))
-    host = tg.score("ph_neutralization", hold, seeds=(200,), jit=False)
+    compiled = tg.score("cstr", hold, seeds=(200,))
+    host = tg.score("cstr", hold, seeds=(200,), jit=False)
     for a, b in zip(compiled["scenarios"], host["scenarios"]):
         assert a["J_policy"] == pytest.approx(b["J_policy"], rel=1e-5), a["scenario"]
 
@@ -149,7 +149,7 @@ def test_a_pure_policy_costs_the_same_compiled_and_on_the_host():
 @pytest.mark.records
 def test_a_full_state_policy_is_scored_and_said_to_read_the_state():
     probe = tg.FullState(lambda obs, state: np.zeros(2))
-    out = tg.score("ph_neutralization", probe, seeds=(200,))
+    out = tg.score("cstr", probe, seeds=(200,))
     assert out["read_state"] is True
 
 
@@ -188,3 +188,29 @@ def test_the_reactor_reads_its_baseload_and_load_following_days_apart():
     assert {r["scenario"] for r in out["scenarios"]} == set(
         scoring_runs.weights("reactor")
     )
+
+
+@pytest.mark.medium
+def test_the_shipped_pid_as_make_pid_returns_it_scores_as_it_does_on_the_host():
+    """Contract (``tg.score``'s docstring): an object in the experts' form,
+    ``reset(n)`` and ``step(memory, obs)``, is compiled; a policy that keeps its
+    own Python memory runs on the host. ``make_pid`` returns the PID holding its
+    memory (``reset()``, then ``pid(obs)``), and it scores as the same PID run
+    on the host. Tolerance: the host runs the loop in float64, the compiled form
+    in float32, and a step that crosses cstr's band edge moves J by at most one
+    step's product in 960, 0.1 %; a few such crossings stay inside 0.5 %."""
+    from target_gym import charter
+
+    pid = REGISTRY["cstr"].make_pid()
+
+    class OnTheHost:
+        def reset(self):
+            pid.reset()
+
+        def __call__(self, obs):
+            return pid(obs)
+
+    seeds = charter.ANCHOR_SEEDS[:1]
+    host = tg.score("cstr", OnTheHost(), seeds=seeds)
+    given = tg.score("cstr", REGISTRY["cstr"].make_pid(), seeds=seeds)
+    assert given["saving"] == pytest.approx(host["saving"], abs=5e-3)

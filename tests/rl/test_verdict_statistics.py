@@ -260,7 +260,7 @@ def test_phs_off_spec_band_is_its_permit(low, high, band):
 
 
 @pytest.mark.records
-@pytest.mark.parametrize("task", charter.FLAGSHIP)
+@pytest.mark.parametrize("task", charter.charter_recorded())
 def test_a_noise_floor_describes_the_plant_and_expert_as_they_are(task):
     # Measured on another plant or with other gains, the floor is stale:
     # re-measure with ``scripts/record_charter.py --tasks <task> --noise-floor``.

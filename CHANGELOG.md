@@ -9,6 +9,29 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### Three scored tasks, and frozen tasks checked on their v1 record (2026-11-29)
+
+The owner's picks of 2026-11-29 on the integration branch's CI triage.
+
+- The scored suite is `reactor`, `hvac` and `cstr` (`tg.FLAGSHIP`).
+  `compressor_surge` and `ph_neutralization`, parked since 2026-11-28, ship
+  registered and under review, and `tg.score` refuses them as it refuses any
+  task outside the suite.
+- A task frozen as `TargetGym/<task>-v1` is checked against its v1 record: the
+  record was taken on the parts the task froze with, and it shows the task
+  ready. Its charter record, baseline rows and protocol row stay in the package
+  and are no longer held current, and the recorders leave them alone
+  (`charter.charter_recorded`).
+- `compressor_surge`'s expert is tuned again by its recipe, on the demand range
+  that has been the default since 2026-11-27 (0.7 to 0.95, the normal day). The
+  ladder now passes at the 10 % control line, where it passed at 15 %, and the
+  speed loop's gain falls from 0.289 to 0.094. The gains are stored at all three
+  noise levels; the task's recorded rows are stale.
+
+Upgrade notes: code that loops over `tg.FLAGSHIP` now gets three tasks. To
+compare a policy on `compressor_surge` or `ph_neutralization`, use
+`tg.score_policy`, which runs a task outside the suite against its expert.
+
 ### The reactor's score: an end charge, and every trade-off price sourced (2026-11-28)
 
 The owner's three picks of 2026-11-28 (v1 task protocol, items 2 and 3).
@@ -350,10 +373,10 @@ The next release is 0.8.0, because these changes break code written for
   - `runners.baseline_policy(spec, "mpc")` returns a `FullState`; the private
     `runners._wants_state` is gone (`runners.reads_state` says the same, by the
     wrapper alone).
-- **Four tasks are scored, and the other twenty-one ship registered, not
-  scored.** `tg.FLAGSHIP` names the scored suite: `reactor`, `hvac`,
-  `compressor_surge` and `ph_neutralization`. `cstr` left it for 0.8.0 (owner,
-  2026-11-27) and ships registered, not scored. Upgrade notes:
+- **Five tasks are scored, and the other twenty ship registered, not scored.**
+  `tg.FLAGSHIP` names the scored suite: `reactor`, `hvac`, `cstr`,
+  `compressor_surge` and `ph_neutralization`. `cstr` left it on 2026-11-27 and
+  rejoined it on 2026-11-28 (owner). Upgrade notes:
   - Every task still runs through `tg.make`, and `tg.list_envs()` still gives
     all 25 names.
   - Results are published for the scored suite only. The page of a task

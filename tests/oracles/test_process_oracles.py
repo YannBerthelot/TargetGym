@@ -107,6 +107,26 @@ def _oracle(name, **overrides):
     return spec.make_env(), params, spec.make_mpc(spec.make_env(), params)
 
 
+def _inside_hvacs_window(env, params, st):
+    """hvac's registered planner (``hvac_model`` on the scored window) for a plan
+    from ``st``. A plan from inside the window needs the store's value at the
+    window's start (owner, 2026-11-27, H2), which the receding oracle reads as the
+    run passes it (``start_store``); one built at ``st`` is given ``st``'s own
+    value. The replay compares the reward's cost alone, and that value enters only
+    the shortfall, a surrogate, so any finite value replays alike."""
+    from target_gym.hvac.oracle import hvac_model, scored_window
+    from target_gym.oracles.controller import Oracle
+
+    value = float(env.stored_value(st, float64(params)))
+    window = scored_window()
+    return Oracle(
+        env,
+        params,
+        "hvac",
+        lambda e, p: hvac_model(e, p, window=window, start_store=lambda: value),
+    )
+
+
 @pytest.mark.medium
 def test_the_kiln_solves_seed_zeros_reset():
     """Seed 0's first solve never succeeded on the explicit step, whose hot
@@ -199,7 +219,10 @@ def test_the_exact_rewrites_replay_on_the_env(name, in_force):
         state = state.replace(
             **{k: jnp.asarray(v, getattr(state, k).dtype) for k, v in fields.items()}
         )
-        st, m = float64(state), oracle.model
+        st = float64(state)
+        if name == "hvac":  # START puts it inside its scored window
+            oracle = _inside_hvacs_window(env, params, st)
+        m = oracle.model
         hold = jnp.where(jnp.abs(m.hold(st)) < 1.0, m.hold(st), 0.0)
         wave = 0.05 * jnp.sin(0.7 * jnp.arange(oracle.P))[:, None]
         moves = jnp.clip(hold + wave, -1.0, 1.0)
@@ -222,13 +245,13 @@ def test_hvacs_replay_charges_what_the_evaluation_charges(start):
     value it drew down inside the window, nothing outside. Ten stages from 283
     straddle the window's start, from 300 lie inside it, from 955 straddle its
     end; the plan and the replay then differ only by float64 rounding."""
-    env, params, oracle = _oracle("hvac")
+    spec = REGISTRY["hvac"]
+    env, params = spec.make_env(), plan_params(spec, spec.make_test_params())
     with enable_x64():
         _, state = env.reset_env(jax.random.PRNGKey(100), params)
-        st, m = (
-            float64(state.replace(time=jnp.asarray(start, state.time.dtype))),
-            oracle.model,
-        )
+        st = float64(state.replace(time=jnp.asarray(start, state.time.dtype)))
+        oracle = _inside_hvacs_window(env, params, st)
+        m = oracle.model
         hold = jnp.where(jnp.abs(m.hold(st)) < 1.0, m.hold(st), 0.0)
         wave = 0.05 * jnp.sin(0.7 * jnp.arange(oracle.P))[:, None]
         moves = jnp.clip(hold + wave, -1.0, 1.0)

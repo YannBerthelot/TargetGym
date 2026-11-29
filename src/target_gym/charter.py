@@ -85,8 +85,12 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: owner set the same day: a review score of 8 or more, a room whose interval
 #: is above 1 from a converged ceiling, J2 and the sweep (B7) passed, and its
 #: plant, reference and tests merged. cstr left it for 0.8.0 (owner, picker
-#: 2026-11-27, "Registered, not scored").
-FLAGSHIP = ("reactor", "hvac", "compressor_surge", "ph_neutralization")
+#: 2026-11-27, "Registered, not scored") and rejoined it once its observation-only
+#: MPC showed room under the v1 task protocol (owner, picker 2026-11-28, "Score it
+#: again"; docs/proposals/v1-cstr.md). compressor_surge and ph_neutralization,
+#: parked since 2026-11-28, left it when the v1 records replaced the charter's
+#: (owner, picker 2026-11-29, "v1 records replace them").
+FLAGSHIP = ("reactor", "hvac", "cstr")
 
 #: What each scored task's ceiling reads that its policy does not observe (owner,
 #: picker 2026-11-25, "Report foresight, name it plainly"): the ceiling stays the
@@ -109,18 +113,13 @@ CEILING_READS = {
     # hvac/env.py: weather_dev, an OU draw per step; the policy reads the
     # outdoor temperature now and its next-24 h mean.
     "hvac": ("the outdoor temperature ahead, hour by hour, past its 24 h mean",),
-    # compressor_surge/env.py: line_shift (the machine's surge line off the map),
-    # demand_levels drawn per block, demand_dev an OU draw per step.
-    "compressor_surge": (
-        "the machine's true surge line, up to 5 % off its map",
-        "the consumers' demand levels ahead and their random part",
-    ),
-    # ph_neutralization/env.py: q2, an OU draw per step; acid_scale and the
-    # influent upsets drawn by start_upset (the flow now is metered, obs 6).
-    "ph_neutralization": (
-        "the acid strength",
-        "the buffer flow",
-        "when the influent's acid and flow upsets come and how large",
+    # cstr/env_jax.py: C_a, T_feed on a drawn phase, event_at drawn in its window,
+    # the scenario's event sizes.
+    "cstr": (
+        "the composition in the reactor",
+        "the feed's temperature",
+        "when the scenario's event comes (the setpoint move, the catalyst's loss, "
+        "the richer feed or the cooling water's failure)",
     ),
 }
 
@@ -140,6 +139,18 @@ def status(name: str) -> str:
     if spec.extra is not None:
         return EXTRA
     return FIXTURE if name in FIXTURES else UNDER_REVIEW
+
+
+def charter_recorded() -> tuple[str, ...]:
+    """The scored tasks whose records are the charter's and are held current:
+    those not yet frozen. A frozen task is checked against its v1 record
+    (``v1.record``), and its charter rows, baseline rows and protocol row are
+    kept but not held current (owner, picker 2026-11-29, "v1 records replace
+    them")."""
+    from target_gym import v1
+
+    frozen = v1.frozen()
+    return tuple(t for t in FLAGSHIP if t not in frozen)
 
 
 def charter_tasks(rows_dir: pathlib.Path = ROWS_DIR) -> list[str]:
@@ -700,9 +711,11 @@ def current(task: str) -> dict:
     return out
 
 
-def stale_report(tasks=FLAGSHIP) -> dict:
-    """``{task: stale parts}`` over the flagship, whose records are the ones
-    held current, or over ``tasks``; the current ones are left out."""
+def stale_report(tasks=None) -> dict:
+    """``{task: stale parts}`` over the tasks whose charter records are held
+    current (``charter_recorded``), or over ``tasks``; the current ones are left
+    out."""
+    tasks = charter_recorded() if tasks is None else tasks
     report = {t: stale_parts(load(t), current(t)) for t in tasks}
     return {t: parts for t, parts in report.items() if parts}
 

@@ -45,8 +45,8 @@ actuator range inside the environment.
 | 5 | `T_ref` (K) |
 | 6 | `delta_I`, top minus bottom, a fraction of rated |
 | 7 | boron in the core (ppm), as the boronmeter read it 20 min ago |
-| 8 | hours until the planned ramp down starts, 0 once it has |
-| 9 | hours until the planned ramp up starts, 0 once it has |
+| 8 | hours until the planned ramp down starts, 0 once it has, 24 at most (the dispatch is day-ahead) |
+| 9 | hours until the planned ramp up starts, 0 once it has, 24 at most |
 | 10 | the recent power the starting xenon is balanced with (rule 16: operators know their power history); after a trip's restart, the power whose balance is the restart's xenon, 1 when it is above full power's |
 | 11 | the day's ramp rate, % of rated load a minute, as the dispatch gives it (owner, 2026-11-12) |
 | 12 | the day's minimum load, a fraction of rated, as the dispatch gives it |

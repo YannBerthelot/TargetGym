@@ -91,8 +91,9 @@ product, orders of magnitude apart between tasks. For training, the optional
 `ScaledEnv` maps each observation's documented range to [-1, 1] and divides
 the reward by one fixed constant per task: one step of the task's main loss
 at its own price. It is a gymnax wrapper, so it jits and vmaps like the env.
-It covers the four scored tasks and `cstr`; `scaled.SCALES` gives each range and
-constant, with its source.
+It covers the three scored tasks and the two parked ones, `compressor_surge`
+and `ph_neutralization`; `scaled.SCALES` gives each range and constant, with
+its source.
 
 ```python
 import jax
