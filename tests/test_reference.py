@@ -49,6 +49,30 @@ def test_an_unregistered_task_is_refused():
         tg.make_reference("plnae")
 
 
+@pytest.mark.parametrize("rung", ["published", "published_shaved"])
+def test_a_rung_frozen_from_several_published_candidates_is_that_candidate(rung):
+    """A ladder row may offer several published controllers by rung name
+    (wind_turbine: S1's baseline, and S1's with ROSCO's peak shaving; charter
+    J1 keeps the cheaper one). A frozen rung that names one of them builds that
+    controller: from the same memory and observation it acts as the row's
+    candidate does, over a few steps of the plant."""
+    from target_gym.reference.frozen import assemble
+    from target_gym.registry import REGISTRY
+
+    spec = REGISTRY["wind_turbine"]
+    row = importlib.import_module("target_gym.reference.rows.wind_turbine").row()
+    built = assemble(row, {"rung": rung, "published": True}, spec)
+    candidate = row.published(spec)[rung]
+    env, p = spec.make_env(), spec.make_test_params()
+    obs, state = env.reset_env(jax.random.PRNGKey(0), p)
+    m_built, m_cand = built.init_state, candidate.init_state
+    for t in range(5):
+        a_built, m_built = built.step(built.params, m_built, obs, jnp)
+        a_cand, m_cand = candidate.step(candidate.params, m_cand, obs, jnp)
+        np.testing.assert_array_equal(np.asarray(a_built), np.asarray(a_cand))
+        obs, state, *_ = env.step_env(jax.random.PRNGKey(t), state, a_cand, p)
+
+
 @pytest.mark.parametrize("name", ["hvac", "reactor"])
 def test_a_reference_frozen_on_another_plant_is_refused(name, tmp_path):
     frozen = reference.load(name)
