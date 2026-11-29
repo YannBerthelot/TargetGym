@@ -24,6 +24,7 @@ import numpy as np
 import pytest
 
 from target_gym.energy.wind_turbine import env as W
+from target_gym.oracles.controller import enable_x64
 from target_gym.registry import REGISTRY
 
 M = 4.0
@@ -180,7 +181,7 @@ def test_the_plans_tower_rows_say_what_the_plant_will_charge(kind, seed):
     stack[0] = past[0] * MN
     depth, moment, direction = 1, past[0] * MN, 0.0
     for new in past[1:] * MN:  # the plant's own count over the past, in float64
-        with jax.experimental.enable_x64():
+        with enable_x64():  # jax's or, before JAX 0.10, jax.experimental's
             out = W.rainflow_step(
                 jnp.asarray(stack), jnp.asarray(depth), jnp.asarray(moment),
                 jnp.asarray(direction), jnp.asarray(new), M,
