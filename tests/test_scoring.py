@@ -346,18 +346,29 @@ def test_score_policy_runs_the_expert_on_the_same_seeds():
 def test_score_policy_takes_the_policy_itself_and_resets_it_each_seed():
     """The scored expert passed as one object is the expert again on every
     seed, which holds only if its memory is cleared between episodes: the
-    cstr PID's integral is far from zero at an episode's end."""
-    m = scoring.score_policy("cstr", REGISTRY["cstr"].make_pid(), seeds=2)
+    cstr PID's integral is far from zero at an episode's end. cstr is scored, so
+    this is the older protocol, asked for by its ``params`` (the outside review's
+    M1)."""
+    params = REGISTRY["cstr"].make_test_params()
+    m = scoring.score_policy(
+        "cstr", REGISTRY["cstr"].make_pid(), seeds=2, params=params
+    )
     assert m["ratio"] == pytest.approx(1.0)
 
 
 def test_score_policy_takes_the_expert_itself_with_fresh_memory_each_seed():
-    """One expert object across seeds scores as a new one per seed does."""
+    """One expert object across seeds scores as a new one per seed does, on the
+    older protocol, which cstr, a scored task, gives with its ``params``."""
     import target_gym as tg
 
-    reused = scoring.score_policy("cstr", tg.make_expert("cstr"), seeds=2)
+    params = REGISTRY["cstr"].make_test_params()
+    reused = scoring.score_policy(
+        "cstr", tg.make_expert("cstr"), seeds=2, params=params
+    )
     with pytest.warns(DeprecationWarning):
-        fresh = scoring.score_policy("cstr", lambda: tg.make_expert("cstr"), seeds=2)
+        fresh = scoring.score_policy(
+            "cstr", lambda: tg.make_expert("cstr"), seeds=2, params=params
+        )
     assert reused["ratio"] == fresh["ratio"]
     assert reused["win_rate"] == fresh["win_rate"]
 
