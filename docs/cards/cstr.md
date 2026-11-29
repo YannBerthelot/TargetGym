@@ -48,11 +48,11 @@ The room, the best line's saving over the expert, is an upper bound on what a de
 | `restart_steps` | 960 | 15 s steps | an interlock trip's restart, each 15 s step at a step of nameplate production (failure_cost): 4 h | inside the published 3 to 4.5 h: a trip without depressurisation back to normal operation in 3 h (Ansari, Moonis and Sheikh, IChemE Hazards 31, Symposium Series 168, 2021, Table 4); a continuous nitrobenzene plant's startup in 4.5 h (US 11,136,285 B2, Example 1) |
 
 1 of 2 prices have a published source.
-A task waits until every one does (items 2 and 3, the owner's reading of 2026-11-28).
+The rest stay unsourced (owner, 2026-11-29: frozen with the band noted).
 
 ## What it does not model
 
-- A published tolerance on the reactor's temperature. The 1 K band is the project's own: five searches found none. Published figures bracket it: a suspension PVC process held within 0.3 C, where variations of up to 2 C were unacceptable (US 7,173,095 B2), and a resin plant's objective of 5 C from the setpoint (Emerson, 2014).
+- A published tolerance on the reactor's temperature. The 1 K band is the project's own: five searches found none. Published figures bracket it: a suspension PVC process held within 0.3 C, where variations of up to 2 C were unacceptable (US 7,173,095 B2), and a resin plant's objective of 5 C from the setpoint (Emerson, 2014). The owner froze the task with the band unsourced (2026-11-29).
 - A charge at the window's end. A policy that counts its steps gains about 0.9 % of J by pushing the feed to its top for the last 15 min, since the reactor overheats only after the window; the same push mid-window costs up to 27 %. The observation has no clock. The score is left as it is (owner, 2026-11-28).
 - An expert that holds the upsets. The frozen reference, a PI on the water with the feed held, holds none of the three (owner, 2026-11-24): on the feed build-up doing nothing is 0.13 % cheaper than it on the scoring seeds. Item 6's check is on the weighted score, where doing nothing costs 52 % more.
 - A filter built for rare jumps. The MPC's shared estimator walks each upset at its mean rate. Under the MPC on the catalyst loss, with the feed at its top, it reads the 40 % activity loss as a 14 % leaner feed and ends its reactant estimate 18 of its stated spreads off; the band holds on every scoring seed, since production is nearly the same either way.

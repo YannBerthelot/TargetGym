@@ -115,6 +115,16 @@ def test_a_card_says_which_prices_are_sourced(recorded, tmp_path):
     assert "A task waits until every one does" in text
 
 
+def test_a_card_names_the_owner_who_let_a_price_stay_unsourced(recorded, tmp_path):
+    """Contract: the owner may let a task freeze with a price unsourced; its card
+    then says who decided and when, in place of saying the task waits."""
+    inputs = {**INPUTS, "unsourced_accepted": "owner, 2026-11-29"}
+    text = cards.card(TASK, inputs, records=recorded, manifests=tmp_path / "none")
+    assert "1 of 2 prices have a published source." in text
+    assert "The rest stay unsourced (owner, 2026-11-29)." in text
+    assert "A task waits until every one does" not in text
+
+
 def test_the_gymnasium_id_appears_once_frozen(recorded, tmp_path):
     before = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
     assert "TargetGym/compressor_surge-v1" not in before
