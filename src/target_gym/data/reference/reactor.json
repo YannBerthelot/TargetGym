@@ -1,16 +1,16 @@
 {
- "commit": "db86f64cb8e10a8ae440afa620b6ee0dbc145744",
+ "commit": "299275c41196fe3783b75aa545f7846b1c909c9d",
  "dirty": false,
  "env": "reactor-v10",
- "expert": "7b2f7638d67efd07",
- "fingerprint": "d7cd0f9c6457a7eb",
+ "expert": "55a842ec684936f9",
+ "fingerprint": "eb94466742ea88bb",
  "format": 1,
- "generated": "2026-11-28T00:56:05+00:00",
+ "generated": "2026-11-29T09:23:34+00:00",
  "kind": "expert",
  "params": {
   "sensor_noise_scale": 1.0
  },
  "rung": "expert",
- "stamp": "8b10ddad14ad510f",
+ "stamp": "a3c690f04c8a7e7d",
  "task": "reactor"
 }
