@@ -58,6 +58,7 @@ import target_gym as tg  # noqa: E402
 from target_gym import (  # noqa: E402
     charter,
     provenance,
+    reference,
     registry,
     scorecard,
     scoring_runs,
@@ -134,16 +135,25 @@ class Episodes:
     """A host line's episodes, kept one per file at
     ``<root>/<task>/<line>/<scenario>_<seed>.json``: ``{"stamp", "episode",
     "commit"}``, the episode as ``scorecard.host_episode`` returns it, its cost
-    at ``["episode"]["cost"]``. The stamp is what made it, the task's parts and
-    the line's own code (the MPC's oracle fingerprint); an episode of another
+    at ``["episode"]["cost"]``. The stamp is what made it: the task's plant and
+    scoring parts, the reference's own params, on which each scenario runs
+    (``scenario_params``), and the line's own code (the MPC's oracle
+    fingerprint). Not the reference's law, which only the reference's side of
+    the comparison reads, run when the line is assembled. An episode of another
     stamp is refused, never read."""
 
     def __init__(self, task: str, line: str, root=EPISODES):
         self.folder = pathlib.Path(root) / task / line
+        parts = v1.manifest(task)["parts"]
         code = (
             provenance.oracle_fingerprint(registry.get(task)) if line == "mpc" else None
         )
-        self.stamp = {"parts": v1.manifest(task)["parts"], "code": code}
+        self.stamp = {
+            "plant": parts["plant"],
+            "scoring": parts["scoring"],
+            "params": (reference.load(task) or {}).get("params", {}),
+            "code": code,
+        }
 
     def _path(self, scenario: str, seed: int) -> pathlib.Path:
         return self.folder / f"{scenario}_{int(seed)}.json"
