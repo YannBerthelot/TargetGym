@@ -65,7 +65,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Starting state
 
-`reset` samples the initial condition and the target; state has 33 fields.
+`reset` samples the initial condition and the target; state has 36 fields.
 
 ## Episode end
 
@@ -96,6 +96,9 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `dynamic_inflow` | 1 | - |
 | `oye_k1` | 1.1 | - |
 | `oye_k2` | 1.3 | - |
+| `rotor_averaging` | 1 | - |
+| `rotor_decay` | 1.3 | - |
+| `rotor_filter_a` | 0.55 | - |
 | `J_rotor` | 3.87592e+07 | kg m^2 |
 | `J_gen` | 534.116 | kg m^2 |
 | `N_gear` | 97 | - |

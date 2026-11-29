@@ -12,11 +12,13 @@ section 5.4), run by ``target_gym.oracles.controller.Oracle``:
   clip never binds and the move rows keep the command in its range (T1r);
   ROSCO's Cp and Ct tables read through K2's clip, cell by cell, which is their
   bilinear lookup at width 0 (``table_weights``); the wind after every step:
-  on its noise-free mean path in the registry's receding slot, and on the
-  episode's own path for the ceiling (``ceiling_data``), which knows the
-  turbulence ahead as a ceiling may; the gust and the de-rate as the episode
-  carries them (their own clocks, the gust's size, the de-rate's level and
-  end), not the params' (owner, 2026-11-23);
+  on its noise-free mean path in the registry's receding slot, the hub's
+  turbulence decaying and the rotor's spatial filter following it
+  (``rotor_ahead``), and on the episode's own path for the ceiling
+  (``ceiling_data``), which knows the turbulence ahead as a ceiling may; the
+  gust and the de-rate as the episode carries them (their own clocks, the
+  gust's size, the de-rate's level and end), not the params' (owner,
+  2026-11-23);
 - objective: the score's lost production against the available power (the
   rating, timed curtailment included, or the wind at peak Cp), a one-sided
   epigraph row, and the pitch system's wear, an absolute row on the pitch's
@@ -33,6 +35,12 @@ section 5.4), run by ``target_gym.oracles.controller.Oracle``:
   (G12); the ceiling plans the score alone;
 - limit: the rotor speed under the safety system's overspeed level on every
   visited state, elastic at the trip cost per unit (T3);
+- the converter's power limit: the env loads the rotor with no more torque than
+  delivers the set point (``env.compute_velocity``). The model keeps its torque
+  free and pays for power above the set point at ten times the energy price, a
+  surrogate (the env charges nothing there: it never delivers it), so a plan
+  stays where the model and the env agree. Ten times is ours: an exact penalty
+  only has to exceed what shedding power can buy;
 - dropped guards (T4): the speed and wind floors, and the pitch and torque
   clips after the step, since a ramp toward an in-range command stays in range.
 
@@ -62,6 +70,8 @@ from target_gym.energy.wind_turbine.env import (
     omega_rated,
     pitch_system_cost,
     rotor_area,
+    rotor_blend,
+    rotor_filter,
     tower_base_moment,
     tower_cost,
     tower_damping,
@@ -181,11 +191,29 @@ def velocity(position, action, v_wind, widths, p):
     ]), None  # fmt: skip
 
 
+def rotor_ahead(hub, lags, steps, v_mean, p):
+    """The turbulence the rotor sees ``steps`` steps on, with no draw to come,
+    from the hub's turbulence ``hub`` and the filter's (fast, slow) ``lags`` now.
+    The hub's decays by d a step, and each lag's recursion ``lag' = e lag + (1 -
+    e) u'`` sums in closed form, ``e^k lag + (1 - e) u d (e^k - d^k) / (e - d)``."""
+    lag_fast, lag_slow = lags[0], lags[1]
+    t_fast, t_slow, _ = rotor_filter(v_mean, p)
+    d = jnp.exp(-p.delta_t / turbulence_time_constant(v_mean, p))
+
+    def ahead(lag, t_lag):
+        e = jnp.exp(-p.delta_t / t_lag)
+        return e**steps * lag + (1.0 - e) * hub * d * (e**steps - d**steps) / (e - d)
+
+    return rotor_blend(
+        ahead(lag_fast, t_fast), ahead(lag_slow, t_slow), hub * d**steps, v_mean, p
+    )
+
+
 def wind_step(env, p, x, v, t, task, widths):
     """One env step from ``x`` = (omega, pitch, torque, x_tower, v_tower,
     w_induced) at the rates ``v`` (fractions of the limits): (x_next, the
     step's wind, the rating's power)."""
-    v_mean, v_turb, now, (gust_t0, gust_c0, size), derate, path = task[1:7]
+    v_mean, v_turb, now, (gust_t0, gust_c0, size), derate, lags, path = task[1:8]
     if path is None:
         # Each event as the episode carries it (env.py, ``step_env``): its own
         # clock, the gust's size and the de-rate's level and end, so the plan
@@ -193,10 +221,8 @@ def wind_step(env, p, x, v, t, task, widths):
         derate_t0, derate_c0, level, until = derate
         t_gust = (now + t + 1 - gust_c0) * p.delta_t
         t_derate = (now + t + 1 - derate_c0) * p.delta_t
-        decay = jnp.exp(-p.delta_t / turbulence_time_constant(v_mean, p))
-        v_wind = (
-            v_mean + v_turb * decay ** (t + 1) + gust(t_gust, v_mean, gust_t0, p, size)
-        )
+        seen = rotor_ahead(v_turb, lags, t + 1, v_mean, p)
+        v_wind = v_mean + seen + gust(t_gust, v_mean, gust_t0, p, size)
         derated = (derate_t0 >= 0.0) & (t_derate >= derate_t0) & (t_derate < until)
         rating = jnp.where(derated, level, p.rating) * p.P_rated
     else:  # the episode's own wind and rating, t + 1 steps after the start
@@ -210,6 +236,14 @@ def wind_step(env, p, x, v, t, task, widths):
         ),
     )  # fmt: skip
     return x1, v_wind, rating
+
+
+def filter_lags(state):
+    """The rotor's spatial filter as it stands, for the plan's data: (its fast
+    lag, its slow lag) of the hub's turbulence. Kept apart from the turbulence
+    itself, the deviation the noise drives (``measure_oracle_widths``, K11), and
+    ahead of the wind path, which stays the data's last entry."""
+    return jnp.stack([state.v_lag_fast, state.v_lag_slow])
 
 
 def turning_points(m0, turn0, dir0, moments):
@@ -255,6 +289,9 @@ def wind_model(
     per_deg = float(pitch_system_cost(p) / (p.pitch_travel_design * life_steps(p)))
     # $ per (MN m)^m of a half-cycle's range (``compute_reward_terms``).
     per_range = float(0.5 * tower_cost(p) / (p.tower_damage_design * life_steps(p)))
+    # $ per W above the set point for a step: the plan's price for power the
+    # converter will not deliver.
+    per_excess = 10.0 * per_W * float(p.energy_price)
 
     def step(d, x, u, t):
         task = d["task"]
@@ -262,8 +299,8 @@ def wind_model(
         power = electrical_power(x1[0], x1[2], p)
         available = jnp.minimum(rating, wind_power(v_wind, p))
         moment = tower_base_moment(x1[3], p)
-        if len(task) > 7:  # turning points frozen by the outer loop
-            mask, z0 = task[7]
+        if len(task) > 8:  # turning points frozen by the outer loop
+            mask, z0 = task[8]
             mask = jnp.asarray(mask)
             z = jnp.where(t == 0, jnp.asarray(z0, x.dtype), x[6])
             hit = mask[jnp.minimum(t, mask.shape[0] - 1)]
@@ -271,7 +308,7 @@ def wind_model(
             z1 = jnp.where(hit, moment, z)
         else:
             half, z1 = jnp.zeros((), x.dtype), x[6]
-        y = jnp.stack([available - power, x1[1] - x[1], half, x1[0]])
+        y = jnp.stack([available - power, x1[1] - x[1], half, power - rating, x1[0]])
         x1 = jnp.concatenate([x1, z1[None]])
         return x1, jnp.zeros((), x.dtype), y, power[None], ()
 
@@ -284,7 +321,8 @@ def wind_model(
         data=lambda s: (
             s.target_power, s.v_mean, s.v_turb, s.time,
             (s.gust_t0, s.gust_c0, gust_size(s)),
-            (s.derate_t0, s.derate_c0, s.derate_level, s.derate_until), None,
+            (s.derate_t0, s.derate_c0, s.derate_level, s.derate_until),
+            filter_lags(s), None,
         ),  # fmt: skip
         hold=lambda s: jnp.zeros(2, s.omega.dtype),
         action=lambda s, v: raw_command(p, jnp.stack([s.pitch, s.torque]), v),
@@ -296,6 +334,7 @@ def wind_model(
             Hinge(
                 weight=per_range, absolute=True, power=int(p.fatigue_exponent)
             ),
+            Hinge(weight=per_excess, surrogate=True),
         ),
         limits=(
             Limit(hi=p.overspeed_factor * rated - hold, price=float(trip_cost(p))),
@@ -344,7 +383,7 @@ def ceiling_data(env, p, state, step_keys, run_as=scored_run):
         state.target_power, state.v_mean, state.v_turb, state.time,
         (state.gust_t0, state.gust_c0, state.gust_size),
         (state.derate_t0, state.derate_c0, state.derate_level, state.derate_until),
-        path,
+        filter_lags(state), path,
     )  # fmt: skip
 
 

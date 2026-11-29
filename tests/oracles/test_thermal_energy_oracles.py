@@ -328,13 +328,59 @@ def test_wind_receding_plan_charges_the_episodes_own_curtailment():
     np.testing.assert_allclose(planned, replayed, rtol=1e-9)
 
 
+def test_wind_plan_pays_for_power_the_converter_will_not_deliver():
+    """The converter holds power at the set point (owner, 2026-11-23), so the
+    env charges nothing above it: it is never delivered. The model keeps its
+    torque free and pays for power above the set point instead, a surrogate
+    priced at ten times the energy price (ours: an exact penalty needs only to
+    exceed what shedding power can buy, and at one times it the review's
+    ceiling stayed within 0.04 % of the set point), so that a plan stays where
+    model and env agree. Three steps of full torque rise from the reset, which
+    sits on the set point: the env's power stays on it, the model's passes it,
+    and the plan pays 10 x 60 $/MWh for every MWh of the excess."""
+    from target_gym.energy.wind_turbine.env import electrical_power
+    from target_gym.energy.wind_turbine.oracle import ceiling_data, wind_model
+
+    spec = REGISTRY["wind_turbine"]
+    env, p = spec.make_env(), spec.make_test_params()
+    moves = [[0.0, 1.0]] * 3
+    resets, steps = episode_keys(jax.random.PRNGKey(100), 1, len(moves))
+    keys = steps[:, 0]
+    with enable_x64():
+        p64 = float64(p)
+        st = float64(env.reset_env(resets[0], p)[1])
+        tm = wind_model(env, p64)
+        d = {"task": float64(ceiling_data(env, p64, st, keys, run_as=as_called)),
+             "widths": jnp.zeros(5)}  # fmt: skip
+        x, s_env, excess, paid = tm.state_x(st), st, 0.0, 0.0
+        for t, u in enumerate(moves):
+            u = jnp.asarray(u, jnp.float64)
+            x, c, y, power = tm.step(d, x, u, t)[:4]
+            with_it = float(hinge_costs(tm.hinges, jnp.asarray(y)))
+            without = float(hinge_costs(tm.hinges, jnp.asarray(y), surrogates=False))
+            paid += with_it - without
+            _, s_env, _, _, _ = env.step_env(keys[t], s_env, tm.action(s_env, u), p64)
+            set_point = float(s_env.target_power)
+            excess += max(float(power[0]) - set_point, 0.0)
+            delivered = float(electrical_power(s_env.omega, s_env.torque, p64))
+            assert delivered <= set_point * (1.0 + 1e-9)
+    assert excess > 1.0e5  # W: the model's torque did pass the limit
+    mwh = excess * float(p.delta_t) / 3600.0 / 1.0e6
+    assert paid == pytest.approx(10.0 * 60.0 * mwh, rel=1e-9)
+
+
 def test_wind_plan_on_its_own_turning_points_costs_what_the_env_charges():
     """The outer loop's contract (Loew and Bottasso 2022, online rainflow): with
     the tower's turning points frozen at the plan's own, the planned fatigue is
     the env's half-cycle count, so the whole score, tower included, is what the
     env charges. The env closes a half-cycle at each turning point of the base
     moment, 0.5 (range / 1 MN m)^m at the tower's price per unit of design
-    damage (env.compute_reward_terms)."""
+    damage (env.compute_reward_terms).
+
+    Since the converter holds power at the set point (owner, 2026-11-23), the
+    model and the env agree only under that limit, so the moves start with the
+    torque 20 % under it and move it a fifth as fast as the pitch; the run
+    checks that it stays under."""
     from target_gym.energy.wind_turbine.env import tower_base_moment
     from target_gym.energy.wind_turbine.oracle import (
         ceiling_data,
@@ -342,21 +388,27 @@ def test_wind_plan_on_its_own_turning_points_costs_what_the_env_charges():
         wind_model,
     )
 
-    moves = np.random.default_rng(0).uniform(-1.0, 1.0, (40, 2))
+    moves = np.random.default_rng(0).uniform(-1.0, 1.0, (40, 2)) * [1.0, 0.2]
+
+    def start(s):
+        return s.replace(torque=0.8 * s.torque)
+
     spec = REGISTRY["wind_turbine"]
     env = spec.make_env()
     p = spec.make_test_params()
     resets, steps = episode_keys(jax.random.PRNGKey(100), 1, len(moves))
     with enable_x64():
         p64 = float64(p)
-        st = float64(env.reset_env(resets[0], p)[1])
+        st = start(float64(env.reset_env(resets[0], p)[1]))
         tm = wind_model(env, p64)
         task = float64(ceiling_data(env, p64, st, steps[:, 0], run_as=as_called))
         d = {"task": task, "widths": jnp.zeros(5)}
-        x, moments = tm.state_x(st), []
+        x, moments, above = tm.state_x(st), [], []
         for t, u in enumerate(moves):
-            x = tm.step(d, x, jnp.asarray(u), t)[0]
+            x, _, y = tm.step(d, x, jnp.asarray(u), t)[:3]
             moments.append(float(tower_base_moment(x[3], p64)))
+            above.append(float(y[3]))  # W over the set point
+    assert max(above) < 0.0  # under the converter's limit throughout
     frozen = turning_points(
         float(st.moment), float(st.moment_turn), float(st.moment_dir), moments
     )
@@ -366,7 +418,7 @@ def test_wind_plan_on_its_own_turning_points_costs_what_the_env_charges():
         return (*ceiling_data(env, p, st, keys, run_as=as_called), frozen)
 
     planned, replayed, terms = plan_and_replay(
-        "wind_turbine", wind_model, data_of, moves.tolist()
+        "wind_turbine", wind_model, data_of, moves.tolist(), start=start
     )
     assert terms["tower"] > 0.0 and terms["lost"] > 0.0
     np.testing.assert_allclose(planned, replayed, rtol=1e-9)
@@ -556,8 +608,12 @@ def test_wind_pitch_window_is_the_rate_limits_time_to_take_back_a_2_sigma_gust()
 
 
 def _hold_backoff(spec, p, grid, window):
-    """K11h's term from the float64 env, by central differences on the mean wind:
-    the worst over the grid and j <= window of 2 s_j |d omega_j / d v|."""
+    """K11h's term from the float64 env, by backward differences on the mean
+    wind: the worst over the grid and j <= window of 2 s_j |d omega_j / d v|.
+    The converter holds power at the set point the reset sits on: a fall in the
+    wind leaves its clip idle, where the plan's model and the plant share their
+    dynamics, and a rise meets it within 1e-3 m/s at 25 m/s, so a central
+    difference would straddle the kink."""
     worst, h = 0.0, 1e-3
     with enable_x64():
         for v in grid:
@@ -571,7 +627,7 @@ def _hold_backoff(spec, p, grid, window):
                     out.append(float(s.omega))
                 return np.array(out)
 
-            gain = np.abs(omegas(h) - omegas(-h)) / (2.0 * h)
+            gain = np.abs(omegas(0.0) - omegas(-h)) / h
             sigma = float(p.turbulence_iref) * (0.75 * v + 5.6)
             T = float(p.kaimal_factor) * float(p.turbulence_lambda1) / v
             a = np.exp(-float(p.delta_t) / T)
@@ -587,8 +643,9 @@ def test_wind_oracle_backs_the_overspeed_level_off_by_a_held_gust_over_the_windo
     """The planned overspeed bound (the limit less the solver's back-off) is the
     overspeed level less K11's smoothing gap and K11h's term, from the params the
     oracle is built on: the registered task, and gusty_class_a's Iref of 0.16,
-    which backs it off further. Central differences against the exact derivative:
-    1e-3 relative."""
+    which backs it off further. Backward differences of 1e-3 m/s, on the side
+    where the converter's clip is idle, against the exact derivative: 1e-3
+    relative."""
     from target_gym.api import make_oracle
     from target_gym.energy.wind_turbine.env import omega_rated
     from target_gym.oracles.controller import widths_row
@@ -627,10 +684,16 @@ def test_wind_receding_plan_sees_the_extreme_gust_the_env_applies():
     scenario's turbulence gives at the mean wind, env.py ``gust``). The
     planner's copy of the params has no turbulence (``plan_params``), which gave
     the plan a gust of size 0. Gust from 1 s; each step, the plan's departure
-    from its mean path is the env's gust departure, v_wind - v_mean - v_turb,
-    to float64 rounding."""
+    from its mean path (the hub's turbulence decaying through the rotor's
+    filter) is the env's gust departure, the rotor's wind less the mean and the
+    turbulence the rotor sees, to float64 rounding."""
     from target_gym.api import make_oracle
-    from target_gym.energy.wind_turbine.oracle import wind_step
+    from target_gym.energy.wind_turbine.env import rotor_blend
+    from target_gym.energy.wind_turbine.oracle import (
+        filter_lags,
+        rotor_ahead,
+        wind_step,
+    )
 
     spec = REGISTRY["wind_turbine"]
     env = spec.make_env()
@@ -642,17 +705,17 @@ def test_wind_receding_plan_sees_the_extreme_gust_the_env_applies():
         p64 = float64(run)
         st = float64(env.reset_env(resets[0], run)[1])
         task, x, s = m.data(st), m.state_x(st), st
-        decay = jnp.exp(
-            -p64.delta_t / (p64.kaimal_factor * p64.turbulence_lambda1 / st.v_mean)
-        )
+        lags = filter_lags(st)
         planned, applied = [], []
         for t in range(40):
             v_plan = wind_step(
                 env, oracle.params, x[:6], jnp.zeros(2), t, task, jnp.zeros(5)
             )[1]
-            planned.append(float(v_plan - st.v_mean - st.v_turb * decay ** (t + 1)))
+            mean_path = rotor_ahead(st.v_turb, lags, t + 1, st.v_mean, p64)
+            planned.append(float(v_plan - st.v_mean - mean_path))
             s = env.step_env(steps[t, 0], s, env.initial_action(s, p64), p64)[1]
-            applied.append(float(s.v_wind - s.v_mean - s.v_turb))
+            seen = rotor_blend(s.v_lag_fast, s.v_lag_slow, s.v_turb, s.v_mean, p64)
+            applied.append(float(s.v_wind - s.v_mean - seen))
     assert max(abs(a) for a in applied) > 1.0  # the gust is on, metres a second
     np.testing.assert_allclose(planned, applied, atol=1e-9)
 
