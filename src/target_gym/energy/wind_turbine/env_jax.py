@@ -102,7 +102,7 @@ class WindTurbine(
         FieldReading("v_hub", sigma=0.36),
     )
 
-    def __init__(self, integration_method: str = "rk4_2"):
+    def __init__(self, integration_method: str = "rk4_4"):
         self.obs_shape = (7,)
         self.integration_method = integration_method
 

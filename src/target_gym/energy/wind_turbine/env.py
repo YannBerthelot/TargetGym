@@ -695,7 +695,7 @@ def compute_next_state(
     state: WindTurbineState,
     params: WindTurbineParams,
     key: jax.Array,
-    integration_method: str = "rk4_2",
+    integration_method: str = "rk4_4",
 ):
     """``action_raw`` is ``[pitch_raw, torque_raw]`` in [-1, 1]."""
     p = params
