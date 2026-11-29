@@ -264,13 +264,18 @@ def build(name: str, row: Row, spec=None) -> dict:
     rungs = {}
     row.placements, row.starts, row.frozen = {}, {}, {}  # this build's own, per rung
     if row.published:
-        # One published controller, or several by rung name (charter J1: the
-        # cheapest published candidate that trips on no seed is kept).
-        published = row.published(spec)
-        names = list(published) if isinstance(published, dict) else ["published"]
-        for rung_name in names:
-            row.frozen[rung_name] = {"rung": rung_name, "published": True}
-            rungs[rung_name] = assemble(row, row.frozen[rung_name], spec)
+        # One published controller, or several by rung name, offered as
+        # ``row.published.candidates`` (charter J1: the cheapest published
+        # candidate that trips on no seed is kept). The frozen reference builds
+        # ``row.published`` itself, the row's kept one (``freeze`` checks).
+        many = getattr(row.published, "candidates", None)
+        if many is None:
+            row.frozen["published"] = {"rung": "published", "published": True}
+            rungs["published"] = assemble(row, row.frozen["published"], spec)
+        else:
+            for rung_name, controller in many(spec).items():
+                row.frozen[rung_name] = {"rung": rung_name, "published": True}
+                rungs[rung_name] = controller
     if not row.loops:
         return rungs
 
@@ -1019,6 +1024,12 @@ def freeze(name: str, root=None, make_row=None) -> pathlib.Path:
     row, rungs, _, kept = _climb(name, (make_row or shipped)())
     if kept is None:
         raise SystemExit(f"{name}: every rung trips, so there is no reference")
+    builds = getattr(row.published, "kept", "published")
+    if row.frozen[kept].get("published") and kept != builds:
+        raise SystemExit(
+            f"{name}: the ladder keeps {kept}, but the row's published builds "
+            f"{builds}: set the row's KEPT to {kept!r} first"
+        )
     frozen = _provenance(name, "ladder", kept)
     frozen["params"] = frozen_params(row, kept)
     frozen["law"] = row.frozen[kept]

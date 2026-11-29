@@ -49,20 +49,23 @@ def test_an_unregistered_task_is_refused():
         tg.make_reference("plnae")
 
 
-@pytest.mark.parametrize("rung", ["published", "published_shaved"])
-def test_a_rung_frozen_from_several_published_candidates_is_that_candidate(rung):
+def test_a_frozen_published_rung_builds_the_rows_kept_candidate():
     """A ladder row may offer several published controllers by rung name
-    (wind_turbine: S1's baseline, and S1's with ROSCO's peak shaving; charter
-    J1 keeps the cheaper one). A frozen rung that names one of them builds that
-    controller: from the same memory and observation it acts as the row's
-    candidate does, over a few steps of the plant."""
+    (wind_turbine: S1's baseline, and S1's with ROSCO's peak shaving), as
+    ``row.published.candidates``; charter J1 keeps the cheaper. The frozen
+    reference builds one controller, the row's ``published``, which is its kept
+    candidate (``row.published.kept``): from the same memory and observation it
+    acts as that candidate does, over a few steps of the plant."""
     from target_gym.reference.frozen import assemble
     from target_gym.registry import REGISTRY
 
     spec = REGISTRY["wind_turbine"]
     row = importlib.import_module("target_gym.reference.rows.wind_turbine").row()
-    built = assemble(row, {"rung": rung, "published": True}, spec)
-    candidate = row.published(spec)[rung]
+    candidates = row.published.candidates(spec)
+    assert set(candidates) == {"published", "published_shaved"}
+    kept = row.published.kept
+    built = assemble(row, {"rung": kept, "published": True}, spec)
+    candidate = candidates[kept]
     env, p = spec.make_env(), spec.make_test_params()
     obs, state = env.reset_env(jax.random.PRNGKey(0), p)
     m_built, m_cand = built.init_state, candidate.init_state
