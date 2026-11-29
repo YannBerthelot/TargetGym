@@ -8,7 +8,8 @@ Nothing is anchored on an earlier version of the task (rule 11).
 
 2026-11-23, after the task review (owner's choices of that day): the rotor sees the
 hub's turbulence through its spatial filter, the converter holds electrical power at
-the set point, the anemometer reads the hub's point wind, rotor speed stays free up to
+the set point, the anemometer reads the hub's point wind (as the rotor sees it, since
+2026-11-29), rotor speed stays free up to
 the trip, the tower's fatigue is the rainflow count of its base moment, the design rates
 are measured again on the plant as rebuilt, and the expert's gains are fitted with the
 wake frozen.
@@ -207,10 +208,25 @@ rated over the six scenarios (seeds 100 to 103), so the edge less 2 sigma is 1.0
 Observation (rule 16): `[omega_rpm, pitch_deg, torque_pct, P_MW, rating_P_MW, a_fa,
 v_nacelle]`: S1's controller readings, the current rating's power [S9 Ex. 29], the
 nacelle accelerometer [S3, S5] (noise not found, none) and the nacelle anemometer [S6].
-The anemometer stands at the hub, so it reads the hub's point wind (`v_hub`: the mean,
-the hub's own turbulence and any gust), not the wind the rotor averages over its disc
-(owner, 2026-11-23). A controller that wants the rotor's wind has to infer it.
-No delays (not found). A curtailment shows in channel 4 when it starts: advance notice
+The anemometer stands on the nacelle behind the hub [S6, PDF page 3], so it reads the
+hub's point wind (`v_hub`: the mean, the hub's own turbulence and any gust), not the wind
+the rotor averages over its disc (owner, 2026-11-23). A controller that wants the rotor's
+wind has to infer it. Since 2026-11-29 (owner: no preview) the anemometer reads that
+wind as the rotor sees it. It stands a few metres behind the rotor, so it sees the
+rotor's wind within a fraction of a second; no source gives the distance, and at 0.25 s
+steps the transport is not modelled. The spatial filter [S24] is a magnitude model of
+the rotor-effective wind: its phase is that of a causal rational fit, not a delay the
+rotor has, and it makes the rotor's wind trail the hub's turbulence by up to the
+filter's group delay (5.3 s at 18 m/s). So the hub's turbulence as drawn leads the
+rotor's wind (1.5 to 2.75 s at the cross-correlation's peak), and no single delay of it
+lines up at every frequency (a 5.3 s delay trailed by 2.25 s). The anemometer therefore
+reads the rotor's own turbulence plus the part of a point's turbulence the disc averages
+away: a second, independent draw of the hub's process less what the rotor's filter
+makes of it (`v_point`). The reading lines up with the rotor's wind at every frequency,
+its coherence with it is the filter's |F|^2, and its spread is a point's, sigma
+sqrt(int S (|F|^2 + |1 - F|^2) / int S), 1 % under the hub's sigma at every mean
+wind; the part the disc averages away is 0.45 sigma (1.2 m/s at 18 m/s).
+No other sensor delays (not found). A curtailment shows in channel 4 when it starts: advance notice
 of a TSO set point is not sourced.
 
 Episode (rule 17): a 10 min window of established operation; the reset balances the
@@ -447,7 +463,7 @@ changes: a scored window is bit-identical to what it was.
 
 | environment | steps | step (s) | episode | action | obs | float state |
 | --- | --- | --- | --- | --- | --- | --- |
-| `wind_turbine` | 2400 | 0.25 | 10 min | 2 in [-1, 1] | 7 | 48 |
+| `wind_turbine` | 2400 | 0.25 | 10 min | 2 in [-1, 1] | 7 | 51 |
 
 `float state` counts the scalar and array float fields the state carries,
 `time` excluded; the gap between it and `obs` is what the controller cannot
