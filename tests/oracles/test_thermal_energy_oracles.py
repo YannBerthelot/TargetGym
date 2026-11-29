@@ -198,8 +198,12 @@ def test_hvac_plan_inside_the_window_needs_the_windows_start():
 
 def test_hvac_receding_oracle_reads_the_store_as_it_passes_the_windows_start():
     """The receding oracle, run on a six-step episode windowed on steps 2 and 3:
-    past the window's start it plans against the store's value there, and every
-    solve converges, its replay on the env matching its plan."""
+    past the window's start it plans against the store's value there, every solve
+    converges, and no replay trips. Its replay does not match its plan to
+    rounding: the slab heat is smoothed at its measured width (0.38 K since
+    9d311189), and K8 reports that gap without bounding it, so it is not asserted
+    here (owner, picker 2026-11-29, "Drop the 1e-6 line"). The exact replay, at
+    width 0, is ``test_the_exact_rewrites_replay_on_the_env[hvac-False]``."""
     from target_gym.experts.mpc import plan_params
     from target_gym.hvac.oracle import WindowOracle
 
@@ -219,7 +223,7 @@ def test_hvac_receding_oracle_reads_the_store_as_it_passes_the_windows_start():
     assert float(planned_from[2]) == pytest.approx(float(at_start), rel=1e-12)
     report = oracle.solver_report()
     assert report["solver_failures"] == 0 and report["solver_capped"] == 0
-    assert report["solver_max_replay_gap"] <= 1e-6
+    assert report["solver_replay_trips"] == 0
 
 
 def test_hvac_oracles_plan_on_the_tasks_scored_window():
