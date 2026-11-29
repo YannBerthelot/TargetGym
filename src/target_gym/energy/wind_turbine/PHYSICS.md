@@ -109,7 +109,9 @@ and no sub-stepping of its own: 0.25 s is 12 steps per tower period, and RK4 at 
 0.0625 s sub-step has omega h = 0.13 on the mode. Measured with `benchmark_speed`'s
 `benchmark_env` (batch 256, CPU, 400 steps, best of 3, on a loaded machine), the
 step runs at 0.052 of `cstr`'s rate against 0.057 for version 3, about 1.1 times the
-old cost. The reset's balancing pitch is two short scans (0.1 deg, then 0.01 deg),
+old cost. Four sub-steps instead of two cost 10 % more a step: 0.105 of `cstr`'s
+rate against 0.117 (bob, 8 cores, 2026-11-29). The planner's model integrates as the
+plant does, and there it costs 1.85 times as much a solver iteration. The reset's balancing pitch is two short scans (0.1 deg, then 0.01 deg),
 since every step's restart branch runs it; a single 0.01 deg scan made the step 8
 times slower.
 
