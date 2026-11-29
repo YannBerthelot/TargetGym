@@ -1,6 +1,6 @@
 # CSTR: the task card
 
-A v1 candidate, not frozen yet; its development stamp is cstr-v8.
+Frozen as `TargetGym/cstr-v1` on 2026-11-29 at commit `4130b2f425` (cstr-v8).
 
 ## The job
 
@@ -57,3 +57,12 @@ The rest stay unsourced (owner, 2026-11-29: frozen with the band noted).
 - An expert that holds the upsets. The frozen reference, a PI on the water with the feed held, holds none of the three (owner, 2026-11-24): on the feed build-up doing nothing is 0.13 % cheaper than it on the scoring seeds. Item 6's check is on the weighted score, where doing nothing costs 52 % more.
 - A filter built for rare jumps. The MPC's shared estimator walks each upset at its mean rate. Under the MPC on the catalyst loss, with the feed at its top, it reads the 40 % activity loss as a 14 % leaner feed and ends its reactant estimate 18 of its stated spreads off; the band holds on every scoring seed, since production is nearly the same either way.
 - Fouling, which acts over weeks and has no measured rate; the feed's turndown below 40 g/s; a price for the product, which a generic A to B reaction has none of.
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/cstr-v1")
+```
