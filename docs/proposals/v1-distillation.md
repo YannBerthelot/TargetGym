@@ -42,11 +42,19 @@ part of that margin a model and the tray temperature buy back.
 
 **Cheapest path.**
 1. Item 5 first: `observation_only_mpc` in `oracle.py`, the shared planner fed the
-   shared estimator, with each product held two of its stated spreads inside the
-   spec, the reference's own rule on the belief's spread. Probe it paired against
-   a working freeze of the reference on the scoring seeds, on int's score and on
-   PR 228's.
-2. On go: the owner's word on PR 228 and the bottoms' off-spec price (source it,
-   or drop the term, since the light-key price already charges what leaves in
-   the bottoms); the reference frozen on the final tree; `record_v1.py`; the
+   shared estimator. Probe it paired against a working freeze of the reference on
+   the scoring seeds, on int's score and on PR 228's. The first probe (2026-11-29)
+   held each product two of its stated spreads inside the spec, the reference's
+   own rule on the belief's spread. That beat the reference on boilup and light
+   key in every episode, but lost 7 to 29 off-spec minutes an episode: the score
+   charges the whole flow for a breach of any size, and a 2-sigma hedge leaves
+   the belief's ordinary excursions outside. The MPC now pays each product's off
+   spec at the score's price times the belief's chance of it, and its filter
+   steps each minute on the feed the meter reports for that minute (the first
+   probe's filter used the minute before's, which biased it about 1e-4 for 100
+   min after a rate step).
+2. On go: the owner's word on PR 228 and the bottoms' off-spec price. Dropping the
+   bottoms' term is not free: the MPC holds the bottoms on its spec (xB 0.0142
+   against 0.0143), so without a charge the spec stops binding and the job
+   changes. Then the reference frozen on the final tree; `record_v1.py`; the
    card; item 7 timed; distillation into the scored suite; `freeze_v1.py`.

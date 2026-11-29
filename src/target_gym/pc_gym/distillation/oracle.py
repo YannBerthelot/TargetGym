@@ -34,11 +34,12 @@ its limits carry no K11 back-off (``data/oracle_widths/distillation.json``).
 import dataclasses
 
 import jax.numpy as jnp
+from jax.scipy.special import ndtr
 from jax.tree_util import Partial as partial
 
 from target_gym.integration import integrate_dynamics
 from target_gym.oracles.controller import Oracle, TaskModel, raw_of
-from target_gym.oracles.shooting import Limit
+from target_gym.oracles.shooting import Hinge, Limit
 from target_gym.pc_gym.distillation.env import N_STAGES, compute_velocity
 
 
@@ -53,20 +54,26 @@ def feed_in_force(s, p):
     return jnp.stack([F, zF])
 
 
-def distillation_model(env, p, backoff=None) -> TaskModel:
-    """The planner problem. ``backoff()``, if given, is read at each solve: how
-    far inside its spec each product's limit lies, ``[top, bottom]`` in mole
-    fraction (the observation-only MPC's hedge on its belief); none by default,
-    the full-state oracle's limits on the specs themselves."""
+def distillation_model(env, p, spread=None) -> TaskModel:
+    """The planner problem. ``spread()``, if given, is read at each solve: the
+    belief's standard deviation of each product, ``[top, bottom]`` in mole
+    fraction, for the MPC that reads the observation only. Its plan then pays
+    each product's off spec as the score charges it, the whole flow at the
+    off-spec price, times the belief's chance that the product is off spec
+    there (a surrogate hinge: the env charges a breach of any size, which has
+    no gradient, and K8's replay leaves it out). None by default: the
+    full-state oracle, which knows the state, on its limits alone."""
     # T1: no clip on D, so none on the bottoms either; the guards check both.
     free = p.replace(D_min=-jnp.inf, D_max=jnp.inf)
+    # kmol of boilup per kmol off spec: on this score the second pass for both.
+    top_price, bottom_price = p.reprocess_price, p.reprocess_price
 
     def data(s):
-        inside = jnp.zeros(2) if backoff is None else jnp.asarray(backoff())
-        return jnp.concatenate([feed_in_force(s, p), inside.astype(s.x.dtype)])
+        sd = jnp.ones(2) if spread is None else jnp.asarray(spread())
+        return jnp.concatenate([feed_in_force(s, p), sd.astype(s.x.dtype)])
 
     def step(d, x, u, t):
-        F, zF, top, bottom = d["task"]
+        F, zF, sd_top, sd_bottom = d["task"]
         L = p.L_min + 0.5 * (u[0] + 1.0) * (p.L_max - p.L_min)
         V = p.V_min + 0.5 * (u[1] + 1.0) * (p.V_max - p.V_min)
         x1, _ = integrate_dynamics(
@@ -81,12 +88,18 @@ def distillation_model(env, p, backoff=None) -> TaskModel:
         cost = (
             p.boilup_price * V + p.recovery_price * B * xB
         ) * p.delta_t  # fmt: skip
-        y = jnp.stack([(yD - top) / p.e_floor_top, (xB + bottom) / p.e_floor_bottom, D])
+        y = jnp.stack([yD / p.e_floor_top, xB / p.e_floor_bottom, D])
+        if spread is not None:
+            chance = jnp.stack(
+                [D * ndtr((p.yD_spec - yD) / sd_top),
+                 B * ndtr((xB - p.xB_spec) / sd_bottom)]
+            )  # fmt: skip
+            y = jnp.concatenate([chance, y])
         comps = x1[:N_STAGES]
         guards = jnp.concatenate([comps, 1.0 - comps])
         return x1, cost, y, jnp.stack([yD, xB]), guards
 
-    price = float(p.reprocess_price * p.delta_t)
+    price = float(bottom_price * p.delta_t)
     # A step's worst cost: full boilup, and the whole feed at its highest rate
     # both off spec and lost as light key. No breach of D's range gains more.
     F_max = p.F * (1.0 + p.feed_step)
@@ -102,8 +115,16 @@ def distillation_model(env, p, backoff=None) -> TaskModel:
         ),
         tracked=lambda s: jnp.stack([s.x[-1], s.x[0]]),
         resolution=(float(p.e_floor_top), float(p.e_floor_bottom)),
+        hinges=(
+            ()
+            if spread is None
+            else (
+                Hinge(float(top_price * p.delta_t), surrogate=True),
+                Hinge(float(bottom_price * p.delta_t), surrogate=True),
+            )
+        ),
         limits=(
-            Limit(float(p.yD_spec / p.e_floor_top), jnp.inf, price),
+            Limit(float(p.yD_spec / p.e_floor_top), jnp.inf, float(top_price * p.delta_t)),
             Limit(-jnp.inf, float(p.xB_spec / p.e_floor_bottom), price),
             Limit(float(p.D_min), float(p.D_max), float(worst)),
         ),
@@ -145,11 +166,6 @@ def ceiling_margins(state, p):
 OBSERVED_FIELDS = ("x", "liquid", "sensor_history", "zF_size")
 #: The two product analysers and the stage-15 tray temperature (``get_obs``).
 OBSERVED_CHANNELS = (0, 1, 6)
-#: How far inside its spec the MPC holds each product: rule 22's two standard
-#: deviations, the reference's own back-off for a zone (owner, 2026-11-24:
-#: "2 sigma is kept for give-away zones"), on the belief's stated spread of that
-#: product in place of its analyser's scatter.
-BACKOFF_SIGMAS = 2.0
 
 
 def _feed_as_seen(state):
@@ -200,8 +216,8 @@ def _column_as_seen(env):
 
 
 def _known(params):
-    """What the controller reads exactly, written into the belief before each
-    correction: the feed rate, metered (FC 1 [D4, p. 5], obs 7)."""
+    """What the controller reads exactly: the feed rate, metered (FC 1 [D4, p.
+    5], obs 7), each minute's with that minute's readings."""
     F0 = float(params.F)
 
     def known(state, obs):
@@ -220,22 +236,36 @@ def composition_walk(params) -> float:
     return step / float(params.max_steps_in_episode) ** 0.5
 
 
+def _metered(Estimator, known):
+    """The shared filter, stepping each minute on the feed the meter reports
+    for it. The meter's reading comes with the minute's analyser readings, so
+    the filter's model runs the minute on it, as the plant did, rather than on
+    the minute before's: a feed-rate step then costs the belief nothing."""
+
+    class Metered(Estimator):
+        def update(self, belief, action, obs):
+            seen = type(belief)(known(belief.state, obs), belief.cov)
+            return super().update(seen, action, obs)
+
+    return Metered
+
+
 class Hedged:
     """The observation-only MPC: ``ObservationOnly`` on the column's planner,
-    with each product's limit ``BACKOFF_SIGMAS`` of the belief's stated spread
-    of it inside the spec, read at every solve."""
+    which pays each product's off spec on the belief's stated spread of it,
+    read at every solve (``distillation_model``)."""
 
     def __init__(self, env, params, plan):
         from target_gym.estimation import Estimator, ObservationOnly
 
-        self.estimator = Estimator(
+        self.estimator = _metered(Estimator, _known(params))(
             _column_as_seen(env), params, OBSERVED_FIELDS,
             channels=OBSERVED_CHANNELS, known=_known(params), model=plan,
             random_walk={"zF_size": composition_walk(params)},
         )  # fmt: skip
         self.oracle = Oracle(
             env, plan, "distillation",
-            lambda e, p: distillation_model(e, p, backoff=self.backoff),
+            lambda e, p: distillation_model(e, p, spread=self.spread),
         )  # fmt: skip
         self._policy = ObservationOnly(self.oracle, self.estimator)
 
@@ -243,10 +273,10 @@ class Hedged:
     def belief(self):
         return self._policy.belief
 
-    def backoff(self):
-        """``[top, bottom]``: how far inside its spec each product's limit lies."""
+    def spread(self):
+        """``[top, bottom]``: the belief's standard deviation of each product."""
         std = self.estimator.std(self.belief)["x"]
-        return BACKOFF_SIGMAS * jnp.stack([std[-1], std[0]])
+        return jnp.stack([std[-1], std[0]])
 
     def reset(self):
         self._policy.reset()
@@ -258,10 +288,10 @@ class Hedged:
 def observation_only_mpc(env, params, plan):
     """The MPC on the true model that reads the observation only (v1 item 5),
     the line ``scripts/record_v1.py`` records: the column's planner fed the
-    shared estimator's belief (``estimation.ObservationOnly``), each product
-    held two of its stated spreads inside its spec (``Hedged``). The feed rate
-    is the meter's; the feed composition is estimated from the tray temperature
-    and the analysers. ``params`` is the scenario's configuration, noise
+    shared estimator's belief (``estimation.ObservationOnly``), paying each
+    product's off spec at the score's price times the belief's chance of it
+    (``Hedged``). The feed rate is the meter's; the feed composition is
+    estimated from the tray temperature and the analysers. ``params`` is the scenario's configuration, noise
     included, whose noise the estimator reads; ``plan`` the planner's (its
     noise zeroed, ``plan_params``), on which it plans and the estimator
     predicts. A host policy: ``policy.reset()``, then ``policy(obs)``."""

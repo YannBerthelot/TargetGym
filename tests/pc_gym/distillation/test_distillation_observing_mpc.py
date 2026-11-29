@@ -9,8 +9,15 @@ Contract, written before the code:
 - it is the column's planner fed the shared estimator's belief in place of the true
   state (``estimation.ObservationOnly``);
 - the belief runs on the feed the plant meters (FC 1 [D4, p. 5], obs 7): after a
-  feed-rate step its feed in force is the meter's, within the minute the meter
-  reports it late;
+  feed-rate step its feed in force is the meter's, and the step costs it
+  nothing, since the meter reports each minute's feed with that minute's
+  readings: on a column whose analysers read true, so that only the model's
+  error is left, its product estimates after the step stay within a tenth of
+  their stated spread of the same run's without the step;
+- its planner charges each product's off spec as the score does, the whole flow
+  at the off-spec price, on its belief (the expected charge): with a belief
+  too wide to place a product either side of its spec, half of each flow; with
+  a sharp belief well inside both specs, nothing;
 - the feed composition, which no analyser reads (PHYSICS.md, observation table),
   is learned from the tray temperature and the two analysers: an hour after a
   sourced step of 0.1 [D1, Fig. 18] the belief holds it within a fifth of the
@@ -71,6 +78,70 @@ def test_the_belief_runs_on_the_metered_feed():
     assert _feed_now(belief.state, policy.estimator.model)[0] == pytest.approx(
         true_F, abs=1e-6
     )
+
+
+def _estimate_errors(scenario, steps, step_at, key):
+    """Each minute, the belief's error on the two products and its stated
+    spread of them, ``[yD error, xB error, yD spread, xB spread]``, on a column
+    whose analysers read true; the filter still allows for their scatter."""
+    env, params, policy = _built(scenario, steps, step_at)
+    est = policy.estimator
+    plant = params.replace(sensor_noise_scale=0.0)
+    obs, state = env.reset_env(key, plant)
+    hold = env.initial_action(state, plant)
+    belief = est.reset(obs)
+    step, rows = jax.jit(env.step_env), []
+    for t in range(steps):
+        obs, state, _, _, _ = step(jax.random.fold_in(key, t), state, hold, plant)
+        belief = est.update(belief, hold, obs)
+        spread = est.std(belief)["x"]
+        rows.append(
+            [belief.state.x[-1] - state.x[-1], belief.state.x[0] - state.x[0],
+             spread[-1], spread[0]]
+        )  # fmt: skip
+    return np.asarray(rows, float)
+
+
+@pytest.mark.medium
+def test_a_metered_feed_rate_step_costs_the_belief_nothing():
+    # The step comes once the belief has settled (its spread is then under
+    # 2e-5 on each product), so that a minute of feed missed would show.
+    at, steps, key = 120, 180, jax.random.PRNGKey(6)
+    stepped = _estimate_errors("feed_rate_step", steps, at, key)
+    steady = _estimate_errors("normal", steps, at, key)
+    # Before the step the two are the same run: the same readings.
+    np.testing.assert_allclose(stepped[:at, :2], steady[:at, :2], atol=1e-9)
+    after = slice(at, steps)
+    tenth = 0.1 * steady[after, 2:]
+    assert np.all(np.abs(stepped[after, 0] - steady[after, 0]) < tenth[:, 0])
+    assert np.all(np.abs(stepped[after, 1] - steady[after, 1]) < tenth[:, 1])
+
+
+def test_the_plan_charges_off_spec_as_the_score_does_on_its_belief():
+    from target_gym.oracles.controller import hinge_costs
+    from target_gym.pc_gym.distillation.oracle import distillation_model
+
+    spec = REGISTRY["distillation"]
+    env, params = tg.make("distillation")
+    plan = plan_params(spec, params)
+    _, state = env.reset_env(jax.random.PRNGKey(0), plan)
+
+    def charged(spread):
+        model = distillation_model(env, plan, spread=lambda: jnp.asarray(spread))
+        d = {"task": model.data(state), "widths": None, "end": 1}
+        _, _, y, _, _ = model.step(d, model.state_x(state), model.hold(state), 0)
+        return float(hinge_costs(model.hinges, y))
+
+    # Too wide to tell either side: each product is off spec with probability
+    # one half, so the charge is half of D + B = F at the off-spec price, which
+    # on this score is the second pass for both products.
+    F = float(_feed_now(state, plan)[0])
+    half = 0.5 * float(plan.reprocess_price) * F * float(plan.delta_t)
+    assert charged([1e3, 1e3]) == pytest.approx(half, rel=1e-5)
+    # The design point holds both products inside their specs, by far more
+    # than a spread of 1e-9: no charge.
+    assert state.x[-1] > plan.yD_spec and state.x[0] < plan.xB_spec
+    assert charged([1e-9, 1e-9]) == pytest.approx(0.0, abs=1e-12)
 
 
 @pytest.mark.medium
