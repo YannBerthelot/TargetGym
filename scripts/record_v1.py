@@ -21,7 +21,18 @@ scoring seeds 200 to 209 of every scenario, and read with its statistic
 
 The record is ``src/target_gym/data/v1_records/<task>.json``, written after each
 line, so a stopped run resumes with the lines it lacks; ``--again`` records
-the named lines again. It is stamped with the task's parts
+the named lines again.
+
+A line run on the host (``nothing``, ``mpc``) can be recorded in parallel, for
+an MPC whose episode takes hours. ``--episodes normal:200,normal:201 --lines
+mpc`` runs only those episodes, each through the path ``tg.score`` takes, saves
+each in ``.v1_episodes/`` (``Saving``) and writes no record: one process per
+batch, on as many machines as there is room. Copy each machine's
+``.v1_episodes/`` into the checkout that records, then ``--lines mpc
+--assemble`` records the line from them alone (``Saved``): it refuses an
+episode missing or saved twice and a result of other parts or code, and the
+line lists the hosts, since results are bit-identical only on one CPU. A plain
+run saves and reads nothing. It is stamped with the task's parts
 (``target_gym.v1.manifest``); a record of other parts is started afresh. At the
 end it says what keeps the task from freezing (``target_gym.v1.ready``) and
 writes the task's card (``scripts/generate_cards.py``). Run it on bob or
@@ -47,8 +58,18 @@ sys.path.insert(0, str(ROOT / "src"))
 import numpy as np  # noqa: E402
 
 import target_gym as tg  # noqa: E402
-from target_gym import charter, registry, scoring_runs, v1  # noqa: E402
+from target_gym import (  # noqa: E402
+    charter,
+    provenance,
+    registry,
+    scorecard,
+    scoring_runs,
+    v1,
+)
 from target_gym.api import FullState  # noqa: E402
+
+#: Where ``--episodes`` saves a host line's episodes and ``--assemble`` reads them.
+EPISODES = ROOT / ".v1_episodes"
 
 #: What a line's summary keeps of ``tg.score``'s result.
 KEPT = ("saving", "saving_ci", "probability_of_improvement", "ties", "worst")
@@ -112,6 +133,120 @@ def mpc(task: str):
     return out
 
 
+def host() -> dict:
+    """The machine a result ran on: results are bit-identical only on one CPU."""
+    import platform
+    import socket
+
+    cpu = platform.processor() or platform.machine()
+    info = pathlib.Path("/proc/cpuinfo")
+    if info.is_file():
+        for row in info.read_text().splitlines():
+            if row.startswith("model name"):
+                cpu = row.split(":", 1)[1].strip()
+                break
+    return {"name": socket.gethostname(), "cpu": cpu}
+
+
+def _stamp(task: str, line: str) -> dict:
+    """What a host line's episode depends on in the tree: the task's parts and
+    the line's own code (the MPC's oracle fingerprint, which the parts leave out)."""
+    spec = registry.get(task)
+    code = provenance.oracle_fingerprint(spec) if line == "mpc" else None
+    return {"parts": v1.manifest(task)["parts"], "code": code}
+
+
+class Saving:
+    """``scorecard.score``'s ``episodes`` for a run that saves each episode it
+    runs, one file per episode at ``<root>/<task>/<line>/<scenario>_<seed>_<host>
+    .json``: its task, line, scenario, seed, the tree's parts and the line's
+    code, the commit, the host, and the episode as ``scorecard.host_episode``
+    gives it, its cost at ``["episode"]["cost"]``. It reads none back."""
+
+    def __init__(self, task: str, line: str, root=EPISODES):
+        self.task, self.line = task, line
+        self.folder = pathlib.Path(root) / task / line
+        self.stamp, self.host = _stamp(task, line), host()
+
+    def get(self, scenario: str, seed: int) -> None:
+        return None
+
+    def put(self, scenario: str, seed: int, episode: dict) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        result = {
+            "task": self.task,
+            "line": self.line,
+            "scenario": scenario,
+            "seed": int(seed),
+            **self.stamp,
+            "commit": _git("rev-parse", "HEAD") or None,
+            "host": self.host,
+            "episode": episode,
+        }
+        name = f"{scenario}_{int(seed)}_{self.host['name']}.json"
+        (self.folder / name).write_text(json.dumps(result, default=_plain) + "\n")
+
+
+class Saved:
+    """``scorecard.score``'s ``episodes`` for a line assembled from saved
+    results (``Saving``'s files under ``<root>/<task>/<line>``), which runs no
+    episode. Every result must be of the tree's parts and the line's code, and
+    each episode saved once; an episode asked for and not saved is refused."""
+
+    def __init__(self, task: str, line: str, root=EPISODES):
+        folder = pathlib.Path(root) / task / line
+        stamp, self.results, self.hosts = _stamp(task, line), {}, {}
+        for path in sorted(folder.rglob("*.json")):
+            result = json.loads(path.read_text())
+            if (result["task"], result["line"]) != (task, line):
+                continue
+            if result["parts"]["scoring"] != stamp["parts"]["scoring"]:
+                raise ValueError(f"{path} was scored on another scoring")
+            if (result["parts"], result["code"]) != (stamp["parts"], stamp["code"]):
+                raise ValueError(
+                    f"{path} ran on other parts or code ({result['parts']}, "
+                    f"{result['code']}); the tree has {stamp}"
+                )
+            key = (result["scenario"], int(result["seed"]))
+            if key in self.results:
+                raise ValueError(f"{key[0]}:{key[1]} is saved twice, again in {path}")
+            self.results[key] = result
+
+    def get(self, scenario: str, seed: int) -> dict:
+        result = self.results.get((scenario, int(seed)))
+        if result is None:
+            raise ValueError(f"{scenario}:{seed} is missing from the saved episodes")
+        name = f"{result['host']['name']} ({result['host']['cpu']})"
+        self.hosts[name] = self.hosts.get(name, 0) + 1
+        return result["episode"]
+
+    def put(self, scenario: str, seed: int, episode: dict) -> None:
+        raise RuntimeError("an assembled line runs no episode")
+
+
+HOST_LINES = {"nothing": nothing, "mpc": mpc}
+
+
+def run_episodes(task: str, line: str, jobs, root=EPISODES) -> Saving:
+    """Run the episodes ``jobs``, ``(scenario, seed)`` pairs, of host ``line`` of
+    ``task``, each through the path ``tg.score`` takes
+    (``scorecard._scenario_run``), and save each (``Saving``)."""
+    if line not in HOST_LINES:
+        raise ValueError(f"{line} is not run on the host: {sorted(HOST_LINES)} are")
+    if task in scoring_runs.PROTOCOLS:
+        raise ValueError(f"{task} is scored on runs: its episodes are not saved apart")
+    saving, spec = Saving(task, line, root), registry.get(task)
+    policies = HOST_LINES[line](task)
+    for scenario, seed in jobs:
+        form, policy = scorecard._form(policies[scenario], True)
+        params = scenario_params(task, scenario)
+        out = scorecard._scenario_run(
+            task, spec, scenario, params, form, policy, [int(seed)], False, saving
+        )
+        print(f"{line} {scenario}:{seed}: cost {out['costs'][0]:.6g}", flush=True)
+    return saving
+
+
 def summary(result: dict, seconds: float) -> dict:
     """What a line keeps of ``tg.score``'s result, with both ``J``: the cost a
     step, each scenario's mean weighted by its share of operating time."""
@@ -129,8 +264,12 @@ def _plain(value):
     return value.item() if hasattr(value, "item") else str(value)
 
 
-def record_line(task: str, line: str, seeds=None, runs=None, steps=None) -> dict:
-    """One line of ``task``'s record: its policy built, scored and summed up."""
+def record_line(
+    task: str, line: str, seeds=None, runs=None, steps=None, assemble=None
+) -> dict:
+    """One line of ``task``'s record: its policy built, scored and summed up. A
+    host line is assembled from the episodes saved under ``assemble``, when
+    given (``Saved``), and lists the hosts they ran on."""
     training = None
     if line in ("ppo", "sac"):
         from target_gym import learned
@@ -139,10 +278,17 @@ def record_line(task: str, line: str, seeds=None, runs=None, steps=None) -> dict
             task, line.upper(), runs or learned.RUNS, steps or learned.BUDGET
         )
     else:
-        policy = {"nothing": nothing, "mpc": mpc}.get(line, tg.make_reference)(task)
+        policy = HOST_LINES.get(line, tg.make_reference)(task)
+    saved = None
+    if assemble is not None:
+        if line not in HOST_LINES:
+            raise ValueError(f"{line} is not run on the host, so not assembled")
+        saved = Saved(task, line, assemble)
     start = time.perf_counter()
-    result = tg.score(task, policy, seeds=seeds)
+    result = scorecard.score(task, policy, seeds=seeds, episodes=saved)
     out = summary(result, time.perf_counter() - start)
+    if saved is not None:
+        out["episodes"] = {"hosts": saved.hosts, "one_host": len(saved.hosts) == 1}
     if training is not None:
         out["training"] = training
     return out
@@ -154,9 +300,17 @@ def _git(*args: str) -> str:
 
 
 def record(
-    task: str, lines, again=False, seeds=None, runs=None, steps=None, root=v1.RECORDS
+    task: str,
+    lines,
+    again=False,
+    seeds=None,
+    runs=None,
+    steps=None,
+    root=v1.RECORDS,
+    assemble=None,
 ):
-    """Record ``lines`` of ``task`` into ``root``; returns the record."""
+    """Record ``lines`` of ``task`` into ``root``; returns the record. With
+    ``assemble``, host lines are assembled from the episodes saved there."""
     entry = v1.manifest(task)
     rec = v1.record(task, root)
     if rec is None or rec["parts"] != entry["parts"]:
@@ -174,7 +328,7 @@ def record(
             print(f"{line}: recorded, kept")
             continue
         try:
-            rec["lines"][line] = record_line(task, line, seeds, runs, steps)
+            rec["lines"][line] = record_line(task, line, seeds, runs, steps, assemble)
         except LookupError as missing:  # an MPC the task does not ship yet
             print(f"{line}: {missing}")
             continue
@@ -197,12 +351,37 @@ def main(argv=None) -> int:
     parser.add_argument("task", choices=sorted(charter.FLAGSHIP))
     parser.add_argument("--lines", default=",".join(v1.LINES))
     parser.add_argument("--again", action="store_true", help="record the lines again")
+    parser.add_argument(
+        "--episodes",
+        help="scenario:seed,...: run only these episodes of the one host line "
+        "--lines names, save them in .v1_episodes/ and write no record",
+    )
+    parser.add_argument(
+        "--assemble",
+        action="store_true",
+        help="record the host lines --lines names from .v1_episodes/ alone",
+    )
     args = parser.parse_args(argv)
     lines = [x for x in args.lines.split(",") if x]
     unknown = sorted(set(lines) - set(v1.LINES))
     if unknown:
         parser.error(f"no such lines {unknown}; the lines are {list(v1.LINES)}")
-    rec = record(args.task, lines, args.again)
+    if args.episodes:
+        if len(lines) != 1 or lines[0] not in HOST_LINES:
+            parser.error(
+                f"--episodes runs one host line: --lines {'|'.join(HOST_LINES)}"
+            )
+        jobs = [
+            (s, int(seed))
+            for s, seed in (j.split(":") for j in args.episodes.split(","))
+        ]
+        run_episodes(args.task, lines[0], jobs)
+        return 0
+    if args.assemble and not set(lines) <= set(HOST_LINES):
+        parser.error(f"--assemble records host lines only: {'|'.join(HOST_LINES)}")
+    rec = record(
+        args.task, lines, args.again, assemble=EPISODES if args.assemble else None
+    )
     missing = v1.ready(rec, v1.manifest(args.task)["parts"])
     print("ready to freeze" if not missing else "not ready: " + "; ".join(missing))
     import generate_cards
