@@ -261,3 +261,14 @@ def test_a_line_run_on_two_hosts_says_so(saved, tmp_path):
     line = _assembled(saved, tmp_path)
     assert not line["episodes"]["one_host"]
     assert len(line["episodes"]["hosts"]) == 2
+
+
+def test_a_saved_episode_carries_its_cost_by_term(saved_once):
+    # Each reward term's mean a step over the scored window, with the edge
+    # charge where the task has one, adds up to the episode's cost: the figures
+    # a card's breakdown reads.
+    for path in _results(saved_once):
+        episode = json.loads(path.read_text())["episode"]
+        assert sum(episode["terms"].values()) == pytest.approx(
+            episode["cost"], rel=1e-9, abs=1e-12
+        )
