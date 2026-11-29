@@ -18,6 +18,13 @@ from target_gym.reference.row import (
 )
 from target_gym.registry import REGISTRY
 
+#: The published candidate charter J1 keeps at the task's prices: S1's with
+#: peak shaving (with the anemometer lined up with the rotor, 0.001488 $ a step
+#: on the ladder's seeds against S1's 0.001748, 2026-11-29). On the sourced
+#: prices of docs/proposals/v1-wind-turbine.md S1 is cheaper: change this with
+#: them (``reference_ladder.py --freeze`` refuses a mismatch).
+KEPT = "published_shaved"
+
 
 def row() -> Row:
     from target_gym.energy.wind_turbine.env import (
@@ -115,9 +122,27 @@ def row() -> Row:
         valve=False,
     )
 
+    def candidates(s):
+        # The family's published controllers (experts.py) by rung name: S1's
+        # baseline, and S1's with S2's peak shaving at ROSCO's default. The
+        # ladder weighs both and keeps the cheaper one that trips on no seed
+        # (charter J1).
+        from target_gym.energy.wind_turbine.experts import (
+            make_wind_turbine_shaved_controller,
+        )
+
+        return {
+            "published": s.make_pid_controller(),
+            "published_shaved": make_wind_turbine_shaved_controller(),
+        }
+
     def published(s):
-        # S1's baseline controller, the family's published one (experts.py).
-        return s.make_pid_controller()
+        # The one the frozen reference builds (reference/frozen.py takes one
+        # controller): the kept rung, ``KEPT``. The ladder refuses to freeze
+        # the other.
+        return candidates(s)[KEPT]
+
+    published.candidates, published.kept = candidates, KEPT
 
     return Row(
         480,
