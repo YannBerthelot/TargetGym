@@ -1342,7 +1342,7 @@ def get_obs(state: ReactorState, params: ReactorParams):
     to_up, xenon's power, ramp rate, minimum load, cycle point, plan's load,
     penalty time]``, the rod position in [-1, 1] with +1 fully out, as the demand
     is. ``to_down`` and ``to_up`` are the hours until the planned ramps start, 0
-    once they have, and the day's ramp rate (% of rated load a minute) and minimum
+    once they have and 24 at most (``DISPATCH_AHEAD``), and the day's ramp rate (% of rated load a minute) and minimum
     load are its program's: the dispatch an operator gets in advance (OAPS,
     section 1), so boron can lead its delay. The cycle point is the fraction of the
     cycle the core has burnt, which the operator's curve book is indexed by; the
@@ -1364,8 +1364,8 @@ def get_obs(state: ReactorState, params: ReactorParams):
             state.T_ref,
             state.delta_I,
             state.boron_meter[-1],
-            jnp.maximum(state.ramp_down_at - now, 0.0) / 3600.0,
-            jnp.maximum(state.ramp_up_at - now, 0.0) / 3600.0,
+            _hours_ahead(state.ramp_down_at, now),
+            _hours_ahead(state.ramp_up_at, now),
             state.xenon_power,
             state.plan_rate * 6000.0,
             1.0 - state.plan_depth,
@@ -1374,6 +1374,17 @@ def get_obs(state: ReactorState, params: ReactorParams):
             state.ao_outside / 3600.0,
         ]
     )
+
+
+#: How far ahead the dispatch reads its ramps, s: a day, as day-ahead dispatch
+#: plans them (owner, 2026-11-29, "Cap at 24 h in the plant"). A ramp further off
+#: reads this far; the baseload day's, 1e6 s off, read 278 h before.
+DISPATCH_AHEAD = 24.0 * 3600.0
+
+
+def _hours_ahead(at, now):
+    """The hours until ``at``: 0 once it has passed, a day at most."""
+    return jnp.clip(at - now, 0.0, DISPATCH_AHEAD) / 3600.0
 
 
 def timed_out(state: ReactorState, params: ReactorParams):
