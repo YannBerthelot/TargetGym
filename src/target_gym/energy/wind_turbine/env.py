@@ -695,7 +695,7 @@ def compute_next_state(
     state: WindTurbineState,
     params: WindTurbineParams,
     key: jax.Array,
-    integration_method: str = "rk4_2",
+    integration_method: str = "rk4_4",
 ):
     """``action_raw`` is ``[pitch_raw, torque_raw]`` in [-1, 1]."""
     p = params
@@ -778,8 +778,15 @@ def compute_next_state(
         method=integration_method,
     )
     omega = jnp.maximum(new[0], 1e-3)  # numerical floor: tau_aero = P / omega
-    pitch = jnp.clip(new[1], p.pitch_min, p.pitch_max)
-    torque = jnp.clip(new[2], 0.0, p.torque_max)
+    # An actuator whose command is within reach ends the step on it (``_ramp``):
+    # the sub-steps add up its rate's pieces, which in float32 can stop an ulp
+    # short (89.9999924 deg for a feather to 90 at four sub-steps).
+    reached = (
+        jnp.abs(pitch_cmd - state.pitch) <= p.pitch_rate_max * p.delta_t,
+        jnp.abs(torque_cmd - state.torque) <= p.torque_rate_max * p.delta_t,
+    )
+    pitch = jnp.clip(jnp.where(reached[0], pitch_cmd, new[1]), p.pitch_min, p.pitch_max)
+    torque = jnp.clip(jnp.where(reached[1], torque_cmd, new[2]), 0.0, p.torque_max)
     torque = jnp.minimum(torque, power_limit_torque(omega, set_point, p))
     position = jnp.stack([omega, pitch, torque, new[3], new[4], new[5]])
     accel = compute_velocity(position, (0.0, 0.0), v_wind, p)[0][4]

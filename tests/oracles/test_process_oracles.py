@@ -36,6 +36,7 @@ from target_gym import records
 from target_gym.benchmark import episode_keys
 from target_gym.cement_kiln.oracle import soft_max
 from target_gym.compressor_surge.env import live_target
+from target_gym.energy.wind_turbine.env import omega_rated, power_limit_torque
 from target_gym.experts.mpc import plan_params
 from target_gym.oracles.controller import enable_x64, float64
 from target_gym.registry import REGISTRY
@@ -66,6 +67,17 @@ QUIET = {
 #: its scored window, steps 288 to 960, so ten stages from the reset's step 0
 #: would cost both sides nothing: they start inside it (owner, 2026-11-26).
 START = {"hvac": {"time": 300}}
+# The turbine's reset delivers its rating, on the converter's limit, which the
+# planner leaves to a price on power over the set point (a surrogate, the
+# oracle's docstring), so a plan from there that raises the torque does not
+# meet the constraints: at the reset the replay is 7.4e-4 apart, the env's
+# torque on the limit 4 of the 10 steps. 5 % under it the ten stages stay 3.6 %
+# under, and 3 % under they replay to 1.5e-16 (2026-11-29).
+_WIND = REGISTRY["wind_turbine"].make_test_params()
+_WIND_UNDER = float(
+    power_limit_torque(omega_rated(_WIND), 0.95 * _WIND.rating * _WIND.P_rated, _WIND)
+)
+START["wind_turbine"] = {"torque": _WIND_UNDER, "torque_cmd": _WIND_UNDER}
 
 IN_FORCE = {
     "four_tank": ({}, {"leak_start": -5, "leak_tank": 1}),

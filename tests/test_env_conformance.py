@@ -1255,6 +1255,11 @@ KNOWN_SEAMS = {
     # which the jump ratio reads as 1.0 (2026-11-24 diagnosis).
     "compressor_surge": "line_shift -> m_c at the established point, the end of "
     "the map's fade: float32 noise, not a join",
+    # v_mean -> x_tower, jump 1.00 at a mean wind of 4.58 m/s from the reset's
+    # 13.1, the rotor still at rated speed and pitched for 13 m/s: the effective
+    # tip-speed ratio passes 14.5, where ROSCO's tables end (owner, 2026-11-29).
+    "wind_turbine": "Cp/Ct table held flat past tip-speed ratio 14.5, unreachable "
+    "above rated",
 }
 SEAM_LIMIT = 0.5
 

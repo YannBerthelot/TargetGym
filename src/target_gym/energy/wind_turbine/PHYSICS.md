@@ -78,7 +78,10 @@ its last 5 deg and Ct falls linearly to 0 (ours, D3), so a feathered rotor brake
 The relative wind is what gives the tower its aerodynamic damping and couples pitch
 to tower motion. Pitch and torque move toward their commands at their rate limits
 and stop on them (S1's pitch actuator was set at 30 Hz "to be negligible" [S1 Sec. 7.4];
-CART's torque loop is 500 rad/s [S3]). Integration: RK4, two sub-steps per 0.25 s step.
+CART's torque loop is 500 rad/s [S3]). Integration: RK4, four sub-steps per 0.25 s step.
+With two, the tower mode's phase error (omega h = 0.25) put the fatigue count 0.14 %
+over LSODA's at 1e-10 on `tests/test_reference_solve.py`'s square wave, past its
+0.1 %; with four it is 0.005 % over (2026-11-29).
 
 Wind at the hub: an Ornstein-Uhlenbeck deviation about the episode's mean with IEC's
 sigma1 = Iref (0.75 V + 5.6) [S13] and the Kaimal integral time scale L_u / V, L_u =
@@ -102,11 +105,13 @@ S26]; with the filter it holds 1.5 to 2.3 % and peaks at +7 to +10 % (+17 % in t
 extreme gust).
 
 Cost (rule 7): the tower adds two states and a second table lookup per evaluation,
-and no sub-stepping: 0.25 s is 12 steps per tower period, and RK4 at a 0.125 s
-sub-step has omega h = 0.25 on the mode. Measured with `benchmark_speed`'s
+and no sub-stepping of its own: 0.25 s is 12 steps per tower period, and RK4 at a
+0.0625 s sub-step has omega h = 0.13 on the mode. Measured with `benchmark_speed`'s
 `benchmark_env` (batch 256, CPU, 400 steps, best of 3, on a loaded machine), the
 step runs at 0.052 of `cstr`'s rate against 0.057 for version 3, about 1.1 times the
-old cost. The reset's balancing pitch is two short scans (0.1 deg, then 0.01 deg),
+old cost. Four sub-steps instead of two cost 10 % more a step: 0.105 of `cstr`'s
+rate against 0.117 (bob, 8 cores, 2026-11-29). The planner's model integrates as the
+plant does, and there it costs 1.85 times as much a solver iteration. The reset's balancing pitch is two short scans (0.1 deg, then 0.01 deg),
 since every step's restart branch runs it; a single 0.01 deg scan made the step 8
 times slower.
 
