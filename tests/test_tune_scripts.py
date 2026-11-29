@@ -125,12 +125,17 @@ ACROSS_STACKS = 1e-3
 
 
 #: On the recorded stack a recipe gives its entry to the 6 decimals ``write``
-#: keeps (1.5e-6 covers the rounding). The column's float32 sums move with the
-#: runner's CPU: on push run 45696120007 (2026-11-25) one GitHub runner gave
-#: Kp_T 0.140781 against the stored 0.140777, and a rerun of the same commit
-#: passed. 1e-5 covers that spread; a change to the recipe moves the gains by far
-#: more (owner, picker, 2026-11-26).
-ON_STACK_ABS = {"distillation": 1e-5}
+#: keeps (1.5e-6 covers the rounding). The column's gains also move with the
+#: runner's CPU, by a share of each gain: its fits stop at least_squares' default
+#: tolerance, and numpy's AVX-512 paths and OpenBLAS's kernel round them
+#: differently. An AVX2-only runner (EPYC 7763) gave Kp_T 0.140781 on push run
+#: 45696120007 (2026-11-25) and Ti_T 23.166453688 on run 46257884970 and every
+#: push after it (2026-11-29), against the stored 0.140777 and 23.167039; bob
+#: gives both bit for bit with numpy's AVX-512 paths off and OpenBLAS on its Zen
+#: kernel. Over the numerics a runner can have, the gains move by at most 2.7e-5
+#: of their value (bob, 2026-11-29). 1e-4 covers that; a change to the recipe
+#: moves them by more: fits run to convergence move Kp_D by 4.2e-4.
+ON_STACK_REL = {"distillation": 1e-4}
 
 
 def _on_recorded_stack() -> bool:
@@ -164,7 +169,7 @@ def test_a_recipe_reproduces_what_is_stored(name):
         if not isinstance(value, dict):
             if _on_recorded_stack():
                 assert float(value) == pytest.approx(
-                    stored[key], abs=ON_STACK_ABS.get(name, 1.5e-6)
+                    stored[key], rel=ON_STACK_REL.get(name, 0.0), abs=1.5e-6
                 ), key
             else:
                 assert float(value) == pytest.approx(
