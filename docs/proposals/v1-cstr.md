@@ -27,13 +27,13 @@ cooling_loss 0.05. No edge charge, no burn-in.
 |---|---|---|
 | 1 | pass | `cstr/PHYSICS.md`, section 6; [S13, p. 436] |
 | 2 | restart sourced; band bracketed, no tolerance found | One unit, so no price trades two goals, but two figures set the trade-off. The trip's 4 h restart is inside the published 3 to 4.5 h. The 1 K band has no published tolerance; the closest figures bracket it, 0.3 to 5 K. The late feed push is accepted and noted on the card (owner, 2026-11-28). Below, "Item 2's sources". |
-| 3 | provisional | The ladder (`scripts/reference_ladder.py --freeze --tasks cstr`, bob, 7 min) keeps the **pi** rung: a PI from the temperature to the water (Kc -0.119 raw/K, Ti 27.5 min), the feed held where the reset left it, placed 0.7 K above the setpoint; median J 0.3331, against 0.3374 for valve position and 0.3437 for the override. Frozen in a scratch copy only, since item 2's figures come first. The shipped `make_expert` is the valve position controller, which is not this reference. |
-| 4 | fail | Nothing recorded on version 8. |
-| 5 | pass (probe) | The observation-only MPC saves 13.9 % [10.1 %, 17.5 %] over the frozen reference on the scoring seeds, through `tg.score` (below). To be recorded by `record_v1.py`. |
+| 3 | pass | The ladder (`scripts/reference_ladder.py --freeze --tasks cstr`, 7 min) keeps the **pi** rung: a PI from the temperature to the water (Kc -0.119 raw/K, Ti 27.5 min), the feed held where the reset left it, placed 0.7 K above the setpoint; median J 0.3331, against 0.3374 for valve position and 0.3437 for the override. Frozen on a clean clone at 00b2b6d8 (smithers, 2026-11-28), `data/reference/cstr.json`, committed in f754ba69. The shipped `make_expert` is the valve position controller, which is not this reference. |
+| 4 | pass | `scripts/record_v1.py cstr` at f754ba69 (smithers, 2026-11-28 to 29), all five lines on the scoring seeds, `data/v1_records/cstr.json`: doing nothing -51.7 % [-76.4 %, -29.5 %], the MPC +14.1 % [10.2 %, 17.7 %], PPO -142.5 % (15 trips), SAC -99.7 % (31 trips), 30 runs each. The record ran as two clean clones at the same commit, one for the CPU lines and one for the learned agents, merged by line once their parts, seeds and weights matched. |
+| 5 | pass | Recorded: the observation-only MPC saves 14.1 % [10.2 %, 17.7 %] over the frozen reference, no trips. The probe below gave 13.9 % [10.1 %, 17.5 %] against the scratch freeze. |
 | 6 | pass overall, a tie on one scenario | Figure: `tests/pc_gym/cstr/test_cstr_reality.py`, the design point and T2 [S1, Fig. 3]. Trips: a trip costs 960 steps of nameplate, and no step costs more than one, so a trip never pays. Expert over doing nothing (`record_v1`'s hold, `tg.score`, seeds 200 to 209): doing nothing costs 52 % more [29 %, 76 %]; per scenario it costs 77 % more on the normal day, 65 % on the setpoint move, 6.8 % on the catalyst loss and 6.2 % on the cooling loss, and 0.13 % **less** on the feed build-up (0.6426 against 0.6434), the scenario the owner exempted from J2 on 2026-11-27. Determinism, `jit`, `vmap`: the conformance tests. |
 | 7 | pass | `target_gym.benchmark_speed`, batch 256, one core on bob: 1.22 M steps/s, so 0.8 ms per 960-step episode. |
-| 8 | fail | No card. `scripts/record_v1.py` takes only `charter.FLAGSHIP` tasks, and `tg.score` refuses an unscored one, so cstr needs the owner's word to rejoin the scored set before it can be recorded. |
-| 9 | fail | |
+| 8 | pass, one price unsourced | `docs/cards/cstr.md` from `docs/cards/cstr.json`. One of its two prices has a published source: the 1 K band has none, only the bracket below. |
+| 9 | waits | `scripts/freeze_v1.py cstr` finds the record ready. Not run: the card's rule holds a task until every price has a source. |
 
 ## What the episode's end pays (item 2)
 
@@ -267,16 +267,15 @@ saving comes from.
 
 ## Owner decisions this needs
 
-1. **Rejoin the scored set.** cstr is "registered, not scored" (owner,
-   2026-11-27). `tg.score` and `record_v1.py` refuse it until it is in
-   `charter.FLAGSHIP`. The probe ran on a scratch copy with it added.
-2. **Item 2's two figures.** The 1 K band and the trip's 4 h restart are ours.
-   A source search is the next step; the band is already an open owner item.
-3. **The end move.** A late feed push is worth about 0.9 % of J to a policy
-   that knows the time. The observation has no clock. Accept and report it on
-   the card, or add an edge charge (a scoring change).
+1. **Rejoin the scored set.** Answered 2026-11-28, "Score it again": cstr is
+   back in `charter.FLAGSHIP` (PR 339).
+2. **Item 2's two figures.** The restart is sourced. The band has no published
+   tolerance; the bracket and the band sensitivity above are what there is.
+   Open: freeze with the band unsourced and noted, or wait.
+3. **The end move.** Answered 2026-11-28, "Accept and note it": the score is
+   unchanged and the card states the 0.9 %.
 4. **Item 6 on feed_buildup.** Doing nothing ties the reference there (0.13 %
-   cheaper). The weighted check passes by a wide margin.
+   cheaper). Reported on the card; the weighted check passes by a wide margin.
 
 ## What I ran
 

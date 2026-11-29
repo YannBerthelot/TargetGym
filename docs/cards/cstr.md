@@ -1,0 +1,59 @@
+# CSTR: the task card
+
+A v1 candidate, not frozen yet; its development stamp is cstr-v8.
+
+## The job
+
+A production operator runs a jacketed exothermic reactor for what it makes: the reactor's temperature held within 1 K of its setpoint by the cooling water, and the feed carried as far as the cooling allows, cut when the cooling saturates.
+
+**The decision.** Every 15 s the agent sets the fresh cooling water, 40 to 136 g/s, and the feed, 40 to 110 g/s. It reads the reactor's temperature through its thermowell, the jacket outlet's 2 min late, both flows and the setpoint; never the reactant's concentration, the catalyst's activity, the feed's strength or its temperature.
+
+## The score
+
+The cost is in shares of a step's nameplate production, averaged over each whole episode. The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
+
+| Scenario | Weight | What it is |
+|---|---|---|
+| `normal` | 0.700 | the setpoint held; the feed at 23 to 25 C by the day |
+| `setpoint_move` | 0.100 | the reactor's setpoint moved up 2 K over an hour |
+| `catalyst_loss` | 0.100 | S1's 40 % loss of activity as a decay over 90 min (rate ours: the slowest that ends inside the episode) |
+| `feed_buildup` | 0.050 | the feed's reactant rises 10 % (size ours) |
+| `cooling_loss` | 0.050 | the cooling water fails for 5 min (length ours) |
+
+## Baselines
+
+The expert is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
+
+Recorded on the scoring seeds at commit `f754ba6973` (cstr-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+
+| Baseline | J (shares of a step's nameplate production a step) | Saving | Interval | `normal` | `setpoint_move` | `catalyst_loss` | `feed_buildup` | `cooling_loss` | Trips |
+|---|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 0.5083 | -51.7 % | [-76.4 %, -29.5 %] | -77.4 % | -65.2 % | -6.8 % | +0.1 % | -6.2 % | 0 |
+| Expert (the frozen reference) | 0.3352 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 0.2878 | +14.1 % | [+10.2 %, +17.7 %] | +0.7 % | +7.8 % | +48.9 % | +28.4 % | +27.2 % | 0 |
+| PPO, 30 runs | 0.8127 | -142.5 % | [-158.5 %, -129.0 %] | -188.6 % | -199.9 % | -49.3 % | -38.1 % | -70.3 % | 15 |
+| SAC, 30 runs | 0.6693 | -99.7 % | [-124.8 %, -72.5 %] | -134.1 % | -109.5 % | -30.3 % | -46.2 % | -49.3 % | 31 |
+
+PPO trained 30 runs of 204,800 steps in 95.4 s on 48 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 21934.4 s on 48 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The room, the best line's saving over the expert, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+## Prices
+
+| Price | Value | Unit | Trades | Source |
+|---|---|---|---|---|
+| `T_band` | 1 | K | product made more than this far from the setpoint, which counts for nothing: on-spec product against the conversion a hotter reactor gives | ours, not sourced |
+| `restart_steps` | 960 | 15 s steps | an interlock trip's restart, each 15 s step at a step of nameplate production (failure_cost): 4 h | inside the published 3 to 4.5 h: a trip without depressurisation back to normal operation in 3 h (Ansari, Moonis and Sheikh, IChemE Hazards 31, Symposium Series 168, 2021, Table 4); a continuous nitrobenzene plant's startup in 4.5 h (US 11,136,285 B2, Example 1) |
+
+1 of 2 prices have a published source.
+A task waits until every one does (items 2 and 3, the owner's reading of 2026-11-28).
+
+## What it does not model
+
+- A published tolerance on the reactor's temperature. The 1 K band is the project's own: five searches found none. Published figures bracket it: a suspension PVC process held within 0.3 C, where variations of up to 2 C were unacceptable (US 7,173,095 B2), and a resin plant's objective of 5 C from the setpoint (Emerson, 2014).
+- A charge at the window's end. A policy that counts its steps gains about 0.9 % of J by pushing the feed to its top for the last 15 min, since the reactor overheats only after the window; the same push mid-window costs up to 27 %. The observation has no clock. The score is left as it is (owner, 2026-11-28).
+- An expert that holds the upsets. The frozen reference, a PI on the water with the feed held, holds none of the three (owner, 2026-11-24): on the feed build-up doing nothing is 0.13 % cheaper than it on the scoring seeds. Item 6's check is on the weighted score, where doing nothing costs 52 % more.
+- A filter built for rare jumps. The MPC's shared estimator walks each upset at its mean rate. Under the MPC on the catalyst loss, with the feed at its top, it reads the 40 % activity loss as a 14 % leaner feed and ends its reactant estimate 18 of its stated spreads off; the band holds on every scoring seed, since production is nearly the same either way.
+- Fouling, which acts over weeks and has no measured rate; the feed's turndown below 40 g/s; a price for the product, which a generic A to B reaction has none of.
