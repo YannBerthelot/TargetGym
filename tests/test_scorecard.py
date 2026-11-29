@@ -188,3 +188,29 @@ def test_the_reactor_reads_its_baseload_and_load_following_days_apart():
     assert {r["scenario"] for r in out["scenarios"]} == set(
         scoring_runs.weights("reactor")
     )
+
+
+@pytest.mark.medium
+def test_the_shipped_pid_as_make_pid_returns_it_scores_as_it_does_on_the_host():
+    """Contract (``tg.score``'s docstring): an object in the experts' form,
+    ``reset(n)`` and ``step(memory, obs)``, is compiled; a policy that keeps its
+    own Python memory runs on the host. ``make_pid`` returns the PID holding its
+    memory (``reset()``, then ``pid(obs)``), and it scores as the same PID run
+    on the host. Tolerance: the host runs the loop in float64, the compiled form
+    in float32, and a step that crosses cstr's band edge moves J by at most one
+    step's product in 960, 0.1 %; a few such crossings stay inside 0.5 %."""
+    from target_gym import charter
+
+    pid = REGISTRY["cstr"].make_pid()
+
+    class OnTheHost:
+        def reset(self):
+            pid.reset()
+
+        def __call__(self, obs):
+            return pid(obs)
+
+    seeds = charter.ANCHOR_SEEDS[:1]
+    host = tg.score("cstr", OnTheHost(), seeds=seeds)
+    given = tg.score("cstr", REGISTRY["cstr"].make_pid(), seeds=seeds)
+    assert given["saving"] == pytest.approx(host["saving"], abs=5e-3)
