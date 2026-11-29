@@ -6,9 +6,12 @@ on the readings has.
 
 ``ceiling``: the oracle's plan with the week foreseen, from the design valve and again
 from that plan, each replayed on the env's own step; the cheaper one that keeps its
-marks stands. ``planner``: the oracle without a seed, stepped on the true state.
+marks stands. ``third``: a third start on a ceiling already run, flat at its kept
+plan's mean valve; the cheapest of the three that keeps its marks stands, and the
+spread of those that keep them is its uncertainty (the owner's ruling, 2026-11-24).
+``planner``: the oracle without a seed, stepped on the true state.
 
-Run: PYTHONPATH=src python scripts/glass_room/family_line.py ceiling|planner BAND SEED
+Run: PYTHONPATH=src python scripts/glass_room/family_line.py ceiling|third|planner BAND SEED
          FAMILY_DIR OUT_DIR [MAX_ITER]
 """
 
@@ -85,6 +88,24 @@ def main():
             plans=[{f: getattr(q, f) for f in FIELDS} for q in (first, again)],
             knots=np.asarray((first, again)[kept].knots).tolist(),
         )  # fmt: skip
+    elif kind == "third":  # a third start, flat at the kept plan's mean valve
+        path = out / f"ceiling_{band:+g}_{seed}.json"
+        row = json.loads(path.read_text())
+        runs, plans = row["starts"][:2], row["plans"][:2]
+        q = O.solve(L.ENV, pp, st, keys, KNOT, start=np.full(len(row["knots"]), np.mean(row["knots"])))  # fmt: skip
+        runs.append(read(*replay(jnp.asarray(q.valve))))
+        plans.append({f: getattr(q, f) for f in FIELDS})
+        names = ("first", "restart", "flat")
+        kept = min(range(3), key=lambda i: (runs[i]["under"] > 0, runs[i]["cost"]))
+        whole = [r["cost"] for r in runs if r["under"] == 0]
+        row |= runs[kept] | dict(
+            kept=names[kept], starts=runs, plans=plans, spread=max(whole) - min(whole),
+            knots=(row["knots"] if kept < 2 else np.asarray(q.knots).tolist()),
+        )  # fmt: skip
+        row["seconds_third"] = time.time() - t0
+        path.write_text(json.dumps(row, indent=1))
+        print(json.dumps({k: v for k, v in row.items() if k not in ("plans", "starts", "knots")}), flush=True)  # fmt: skip
+        return
     else:
         mpc, state, trace = O.GlassOracle(L.ENV, pp), st, []
         for t in range(n):

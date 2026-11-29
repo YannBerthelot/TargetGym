@@ -1156,9 +1156,61 @@ mark. From the registered design state (0.03 over) it does not. So the reference
 tuned is safe near its setpoint only: a large change of where it should sit, as a
 product change would be, needs a ramp or a limit on that integral.
 
-Still running: the ceiling and the library's planner on the members at -20, 0 and
-+20 K, three seeds each, from the same start (`family_line.py`; 18 runs, about 40
-core-hours).
+**The room on the family.** The ceiling (the week foreseen, two starts, the cheaper
+one that keeps its marks) and the library's planner (no foresight, the true state and
+the member's numbers) on the members at -20, 0 and +20 K, seeds 100 to 102, from the
+same start (`family_line.py`, 18 runs, bob). Cost over the scored week:
+
+| Member | Table, 20 K over | Planner | Ceiling | Table over ceiling |
+|---|---|---|---|---|
+| Band -20 K | 63.34 | 45.43 | 44.68 | 1.418 |
+| Band 0 | 51.91 | 48.17 | 46.91 | 1.106 |
+| Band +20 K | 52.84 | 50.75 | 49.57 | 1.066 |
+| Three members | 56.03 | 48.12 | 47.05 | |
+
+- **Room 1.191 (1.148 to 1.233)**, paired per seed, Student t on 2 df. Every run
+  keeps both marks. The registered task's room on the same footing is 1.048.
+- **The planner takes 88 % of the gap**, room 1.164 (1.127 to 1.202). It is told the
+  member and the state, so it bounds what an agent on the readings can reach from
+  above; it is not that agent.
+- **Most of the room is the margin, not the planning.** On band 0 the member's own
+  best table already sits at 1.042 over the ceiling; the family's table adds the rest.
+  On band -20 K the table pays 42 %.
+- **Convergence is not shown.** Every ceiling run ends with its fining at the mark
+  (lowest 0.5002), and on five of nine the restart beat the first start, so a third
+  start could lower it further and raise the room. Three seeds and three of five
+  members only: the interval is wide for that reason.
+
+**All five members, the ceiling from three starts (2026-11-29).** The owner's rulings
+of 2026-11-24: the family is the task (band drawn per episode, plus or minus 20 K,
+equal weights, the table with the safety rule), the ceiling is the best of three
+starts with their spread as its uncertainty, and the blocks' release numbers stay,
+flagged as ours. The third start is flat at the kept plan's mean valve. The members at
+-10 and +10 K were added, seeds 100 to 102:
+
+| Member | Table, 20 K over | Planner | Ceiling, best of three | Table over ceiling |
+|---|---|---|---|---|
+| Band -20 K | 63.34 | 45.43 | 44.68 | 1.418 |
+| Band -10 K | 55.01 | 46.54 | 45.47 | 1.210 |
+| Band 0 | 51.91 | 48.17 | 46.91 | 1.106 |
+| Band +10 K | 51.67 | 49.56 | 48.36 | 1.068 |
+| Band +20 K | 52.84 | 50.75 | 49.50 | 1.068 |
+| Family | 54.95 | 48.09 | 46.99 | |
+
+- **Room 1.170 (1.132 to 1.207)**, paired per seed, Student t on 2 df. Every run of
+  every start keeps both marks. The planner reaches 1.143 (1.112 to 1.173), 86 % of
+  the gap.
+- **The spread across starts.** On 13 of 15 member-seeds the three starts agree within
+  0.016 EUR a step. On two, the first start stalled far above the others (by 5.2 and
+  12.4); there the best two starts differ by 2.27 (+10 K, seed 100) and 0.20 (+20 K,
+  seed 101), and on +20 K seed 100 the restart beat the other two by 1.0. As the owner
+  ruled, the ceiling is reported as the best of three, with that spread beside it.
+- **The third start moved the family ceiling by 0.17 EUR a step**, from 47.15 to
+  46.99. On two starts the room would read 1.166, so the measured room barely depends
+  on the third start.
+- **Still ours:** the five members' spacing and weights, the safety rule's 5 K grid
+  and ten seeds, the blocks' release rate and temperature (the room across the rate
+  sweep is 1.011 to 1.116 on the registered member).
 
 ## What else the furnace lacks
 
