@@ -1,8 +1,5 @@
 # Distillation
 
-!!! note "Under review"
-    Distillation is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
-
 <p align="center"><img src="../../videos/distillation/pid_output.gif" width="480px"/></p>
 
 Keep both products of a 40-tray binary column on spec with the reflux and the boilup, using as little boilup as possible. The policy reads the two product analysers, one tray temperature, its own two flows, the specs and the feed flow. The feed composition and the column's interior profile are hidden. Each step is charged, in kmol of boilup, the boilup itself, any product outside its spec, and the light component leaving in the bottoms. Nothing trips.
@@ -20,7 +17,7 @@ env, params = tg.make("distillation")
 | Tracked variable(s) | yD (mole fraction), xB (mole fraction) |
 | Episode length | 400 steps of 60 s (6.67 h) |
 | Cite as | `distillation-v9` |
-| Status | Under review, not scored |
+| Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/distillation/PHYSICS.md) |
 
 ## Action space
@@ -56,7 +53,7 @@ Every environment in this suite scores on one contract. The reward is
 minus the sum of non-negative costs: a tracking cost where the task
 holds a target, a running cost for what the plant consumes or fails to
 deliver, and a failure cost for trips out of the operating envelope.
-This task's terms are `boilup`, `off_spec`, `light_lost`, `failure`, reported
+This task's terms are `boilup`, `off_spec`, `reprocess`, `light_lost`, `give_away`, `failure`, reported
 each step in `info["reward_terms"]`.
 The reward is never positive, and its scale differs
 by orders of magnitude between plants. Some plants are
@@ -74,9 +71,24 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 400 steps.
 
+## Reference and ceiling
+
+What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
+
+| Line | What it is | Cost per step | Trips |
+|---|---|---|---|
+| Best null policy | the cheapest of the simple policies | not current | |
+| Reference | the controller to beat | not current | |
+| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
+| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
+
+Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
+
+The ceiling reads what the policy does not observe: the composition on every stage of the column; the feed's composition; when the feed's rate and composition steps come, and their sizes. Part of the room may be out of reach of a policy that reads only the observations.
+
 ## Baselines
 
-Not measured. A PID and an MPC ship and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
+The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
 
 ## Arguments
 
@@ -118,6 +130,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `reward_version` | 3 | - |
 | `boilup_price` | 1 | kmol |
 | `reprocess_price` | 3.206 | kmol/kmol |
+| `downgrade_price` | 8.4507 | kmol/kmol |
 | `recovery_price` | 100 | kmol/kmol |
 | `failure_cost` | 0 | kmol |
 | `restart_steps` | 1 | steps |
