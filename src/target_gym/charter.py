@@ -89,8 +89,10 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: MPC showed room under the v1 task protocol (owner, picker 2026-11-28, "Score it
 #: again"; docs/proposals/v1-cstr.md). compressor_surge and ph_neutralization,
 #: parked since 2026-11-28, left it when the v1 records replaced the charter's
-#: (owner, picker 2026-11-29, "v1 records replace them").
-FLAGSHIP = ("reactor", "hvac", "cstr")
+#: (owner, picker 2026-11-29, "v1 records replace them"). distillation joined it
+#: once its observation-only MPC beat the frozen cascade with an interval above
+#: zero on PR 228's score (owner, picker 2026-11-29; +6.6 % on 2026-11-30).
+FLAGSHIP = ("reactor", "hvac", "cstr", "distillation")
 
 #: What each scored task's ceiling reads that its policy does not observe (owner,
 #: picker 2026-11-25, "Report foresight, name it plainly"): the ceiling stays the
@@ -120,6 +122,14 @@ CEILING_READS = {
         "the feed's temperature",
         "when the scenario's event comes (the setpoint move, the catalyst's loss, "
         "the richer feed or the cooling water's failure)",
+    ),
+    # pc_gym/distillation/env.py: x on all 41 stages (the policy reads the two
+    # products and stage 15's temperature), z_F with no feed analyser, and the
+    # scenario's feed steps drawn on the seed's keys.
+    "distillation": (
+        "the composition on every stage of the column",
+        "the feed's composition",
+        "when the feed's rate and composition steps come, and their sizes",
     ),
 }
 

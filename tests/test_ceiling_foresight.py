@@ -30,6 +30,7 @@ NAMED = {
     "hvac": ("outdoor temperature", "ahead"),
     "reactor": ("load", "ahead"),
     "cstr": ("composition",),
+    "distillation": ("every stage", "feed's composition"),
 }
 
 

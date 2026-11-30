@@ -97,6 +97,17 @@ SCALES = {
         + (24.0, 24.0, 1.0, 5.0, 1.0, 1.0, 1.0, 24.0),
         reward=666.667,
     ),
+    # The products and both specs as mole fractions, 0 to 1; reflux and boilup
+    # as fractions of their ranges, 0 to 1; stage 15's temperature from the
+    # light component's boiling point, T_BOIL_LIGHT 341.9 K, to the heavy one's,
+    # T_BOIL_HEAVY 355.4 K; the metered feed from 0.8 to 1.2 kmol/min, F's
+    # sourced 20 % step either side of 1.0. Reward: one minute of Column A's
+    # nominal boilup, 3.206 kmol (L 2.706 plus D 0.5), the score's unit.
+    "distillation": Scale(
+        low=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 341.9, 0.8),
+        high=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 355.4, 1.2),
+        reward=3.206,
+    ),
 }
 
 
