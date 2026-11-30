@@ -139,9 +139,10 @@ class DistillationParams(EnvParams):
     # and each kmol of off-spec product.
     reward_version: int = 3
     boilup_price: float = 1.0  # per kmol of boilup
-    # The bottoms' spec is a product spec [D4, Table 1], held binding: no
-    # baseline ever leaves it, so its charge trades nothing against another
-    # goal and needs no price source (owner, picker 2026-11-29). Off-spec
+    # The bottoms' spec is a product spec [D4, Table 1], held binding: the
+    # recorded expert never leaves it and the MPC only briefly (0.00002 kmol of
+    # boilup a step), so its charge trades almost nothing against another goal
+    # and needs no price source (owner, picker 2026-11-29). Off-spec
     # bottoms are run through the column again at the nominal V/F = 3.206 kmol
     # of boilup per kmol, the cheapest way to recover them.
     reprocess_price: float = 3.206  # kmol of boilup per kmol of bottoms off spec

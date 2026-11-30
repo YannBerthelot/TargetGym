@@ -220,8 +220,9 @@ prices an off-spec top product a third lower [D10, Table 1]; those are assumed
 prices of a debutanizer, and the splitter's own grades are kept.
 
 The bottoms' spec is a product spec [D4, Table 1], held binding (owner, picker
-2026-11-29): no baseline ever leaves it, so its charge trades nothing against
-another goal and needs no price source. Off-spec bottoms are charged the
+2026-11-29): the recorded expert never leaves it and the MPC only briefly,
+charged 0.00002 kmol of boilup a step, so its charge trades almost nothing
+against another goal and needs no price source. Off-spec bottoms are charged the
 second pass's boilup, in a term of their own, `reprocess`, so that the
 reference's placement rule, which reads a whole term, counts the distillate's
 exits alone (`reference/rows/distillation.py`).
