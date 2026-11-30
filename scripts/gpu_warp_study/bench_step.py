@@ -144,6 +144,16 @@ def profiler_api():
     found = glob.glob(
         f"{sys.prefix}/lib/python*/site-packages/nvidia/cuda_runtime/lib/libcudart.so*"
     )
+    if not found:  # a CPU-only venv: nothing to mark
+
+        class Off:
+            def cudaProfilerStart(self):
+                pass
+
+            def cudaProfilerStop(self):
+                pass
+
+        return Off()
     return ctypes.CDLL(found[0])
 
 

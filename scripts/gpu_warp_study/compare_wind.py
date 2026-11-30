@@ -230,6 +230,7 @@ def rate(name, batch, steps, min_seconds=1.0):
 
         def advance(c, a, keys):
             return REF(a, c, keys), c.power
+
     else:
         m, step = impl(name)
         _, s = jax.vmap(ENV.reset, in_axes=(0, None))(
