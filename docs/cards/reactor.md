@@ -1,6 +1,6 @@
 # Reactor: the task card
 
-A v1 candidate, not frozen yet; its development stamp is reactor-v10.
+Frozen as `TargetGym/reactor-v1` on 2026-11-30 at commit `710a6ea73e` (reactor-v10).
 
 ## The job
 
@@ -72,3 +72,12 @@ The room, the best line's saving over the expert, is an upper bound on what a de
 - Load-follow days drawn from real units' output: each day is its source's standard shape.
 - Xenon in the end charge: the stock a run ends with counts Tavg's place in its band, the rods and the boron line.
 - The rule against entering a limit's Condition on purpose: Tavg may sit above its DNB limit for its 2 h to restore (STS LCO 3.4.1, Condition A) at no charge past its band price, where the 2 h is time to find and correct an off-normal condition (NUREG-1431 Rev. 5.0, Vol. 2, B 3.4.1, Required Action A.1) and an action statement is not entered for operational convenience (NRC OpESS 2012/02 Rev. 1, section 03.02). The MPC on the observation enters it on a fast drop, for about 40 min, and pays the band price; its planner holds the limit as hard, so the 2 h buys it nothing.
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/reactor-v1")
+```
