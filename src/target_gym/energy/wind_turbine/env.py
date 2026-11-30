@@ -67,6 +67,14 @@ _POINT = 0x504F494E
 RAINFLOW_DEPTH = 16
 
 
+#: The scored prices that ``failure_cost`` is derived from (WindTurbineParams).
+ENERGY_PRICE = 39.0  # $/MWh [S27 slide 62]
+RESET_CALLOUT = 1000.0  # $, ours
+RESTART_STEPS = 28800  # 2 h of 0.25 s steps [S28 Table 1]
+#: 20 years of 0.25 s steps, the design life the rates are spread over.
+LIFE_STEPS = 20.0 * 365.25 * 24.0 * 3600.0 / 0.25
+
+
 @struct.dataclass
 class WindTurbineParams(EnvParams):
     # ---- Rotor [S1 Table 1-1] ----
@@ -171,19 +179,21 @@ class WindTurbineParams(EnvParams):
     max_steps_in_episode: int = 2400
 
     # ---- Score (rule 15), in dollars: lost production, tower and pitch wear ----
+    # Every price sourced but the callout (owner, 2026-11-29, "Published load,
+    # source all"; 2026-11-30, the brackets' picks).
     reward_version: int = 4
-    #: Value of lost production, $/MWh: ours, inside the family's LCOE range,
-    #: 60 to 140 $/MWh for new onshore plants [S20 Table 1].
-    energy_price: float = 60.0
-    #: Installed cost, $/kW: ours, inside 1,300 to 2,200 [S20 Table 1].
+    #: Value of lost production, $/MWh: NREL's land-based LCOE for 2022 [S27
+    #: slide 62], the review the costs below come from. Bracketed by wind's 2023
+    #: market value across regions, 13 to 60 $/MWh (PHYSICS.md sec. 3).
+    energy_price: float = ENERGY_PRICE
+    #: Installed cost, $/kW [S27 slide 60].
     capex_per_kw: float = 1750.0
-    #: The turbine's share of it: ours, inside 65 to 84 % [S20 Table 4.1].
-    turbine_share: float = 0.75
-    #: The tower's and the pitch system's shares of the turbine [S20, REpower
-    #: MM92 breakdown]: 26.3 % and 2.66 %.
-    tower_share: float = 0.263
-    pitch_share: float = 0.0266
-    #: Design life, years [S20, the LCOE's 20 year lifetime].
+    #: The turbine's share of it, and the tower's and the pitch system's shares
+    #: of the turbine: 969, 245 and 12 $/kW of the 1750 [S27 slide 60].
+    turbine_share: float = 969.0 / 1750.0
+    tower_share: float = 245.0 / 969.0
+    pitch_share: float = 12.0 / 969.0
+    #: Design life, years [S20, the LCOE's 20 year lifetime; S25's DEL basis].
     design_life_years: float = 20.0
     #: Tower top height, m [S1 Table 6-2], the lever of the base moment.
     tower_height: float = 87.6
@@ -191,20 +201,28 @@ class WindTurbineParams(EnvParams):
     #: tower curve's two slopes, 3 and 5 (DNV-RP-C203 type E) [S23].
     fatigue_exponent: float = 4.0
     #: The design rates, (MN m)^m of rainflow damage and deg per step: 20 years
-    #: at these use the tower and the pitch system up exactly. Ours, measured
-    #: from S1's controller on seeds 100 to 107 of the normal scenario
-    #: (PHYSICS.md; test_wind_turbine_reality.py pins the recipe).
-    tower_damage_design: float = 1041.0
-    pitch_travel_design: float = 0.06644
-    #: A trip's restart: an overspeed trip needs a manual reset [S21]; ours,
-    #: 2 h, between ROSCO's automatic 400 s start-up [S9 Ex. 32] and a site
-    #: visit. At 0.25 s steps.
-    restart_steps: int = 28800
-    #: The manual reset's callout, $ (ours: no family figure found).
-    reset_callout: float = 1000.0
+    #: at these use the tower and the pitch system up exactly. The tower's is a
+    #: published 20-year load: a DEL of 86 MN m over 2e6 cycles at slope 4, the
+    #: NREL 5 MW under ROSCO's feedback, class 1A, the fourth-power mean over
+    #: the 12 to 24 m/s bins at neutral stability [S25 Fig. 13]. The pitch's is
+    #: the top of ROSCO's accumulated travel there, 0.41 to 0.77 deg/s [S25
+    #: Figs. 13 and 14, read off the figures]; no design travel is published.
+    tower_damage_design: float = 2.0e6 * 86.0**4 / LIFE_STEPS
+    pitch_travel_design: float = 0.19
+    #: A trip's restart: an overspeed trip needs a manual reset [S21]; 2 h,
+    #: inside a fleet's 1.3 to 2.5 h mean downtime per event [S28 Table 1]. At
+    #: 0.25 s steps.
+    restart_steps: int = RESTART_STEPS
+    #: The manual reset's callout, $: ours, no figure found (owner, 2026-11-30,
+    #: accepted unsourced).
+    reset_callout: float = RESET_CALLOUT
     #: Per step of a restart, $: rated production lost at ``energy_price``,
-    #: plus the callout spread over the restart.
-    failure_cost: float = 5.0 * 0.25 / 3600.0 * 60.0 + 1000.0 / 28800.0
+    #: plus the callout spread over the restart. Derived from the same numbers
+    #: as those fields, so the scored prices agree; a caller who changes one of
+    #: them changes this too.
+    failure_cost: float = (
+        5.0 * 0.25 / 3600.0 * ENERGY_PRICE + RESET_CALLOUT / RESTART_STEPS
+    )
     # Kept for the time-in-band KPI tables (benchmark._OUTPUT_FLOORS) and the
     # oracle's resolution; the score does not read them.
     e_floor: float = 1680.0  # W

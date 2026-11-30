@@ -11,18 +11,23 @@ Contract:
   torque [Table 7-2], so whatever torque is asked, no step ends above the set
   point, the step a curtailment starts included, and asked for more the turbine
   delivers the set point itself.
-- Score (rules 15 and 23, Amendment 3), in dollars per step:
+- Score (rules 15 and 23, Amendment 3), in dollars per step, every price
+  sourced but the callout (owner, 2026-11-29 and 2026-11-30):
   * production short of what the wind makes available, min(rating, the wind's
-    power at peak Cp), at 60 $/MWh; over-production is free;
-  * the tower's fatigue: its cost, 1750 $/kW x 5000 kW x 0.75 x 0.263 =
-    $1,726,031 [S20], spread so that 20 years [S20] at the design damage rate
-    cost exactly that; damage is the rainflow count of the base moment (owner,
+    power at peak Cp), at 39 $/MWh, NREL's land-based LCOE [S27 slide 62];
+    over-production is free;
+  * the tower's fatigue: its cost, 245 $/kW x 5000 kW = $1,225,000 [S27 slide
+    60], spread so that 20 years [S20, S25] at the design damage rate cost
+    exactly that; damage is the rainflow count of the base moment (owner,
     2026-11-23; ASTM E1049, test_wind_turbine_fatigue.py), (range / 1 MN m)^4 a
-    cycle and half that a half cycle;
-  * the pitch system's wear: 1750 x 5000 x 0.75 x 0.0266 = $174,563 [S20], the
-    same way over its design travel;
-  * a trip: 2 h of rated production at 60 $/MWh, $600, plus a $1,000 manual
-    reset callout [S21]: $1,600.
+    cycle and half that a half cycle; the design rate is a published 20-year
+    load, a damage-equivalent load of 86 MN m over 2e6 cycles at slope 4 [S25
+    Fig. 13]: 2e6 x 86^4 (MN m)^4 over the 20 years' 0.25 s steps;
+  * the pitch system's wear: 12 $/kW x 5000 kW = $60,000 [S27 slide 60], the
+    same way over its design travel, 0.19 deg a step, the top of ROSCO's travel
+    on the NREL 5 MW [S25 Figs. 13 and 14];
+  * a trip: 2 h of rated production [S28 Table 1] at 39 $/MWh, $390, plus a
+    $1,000 manual reset callout [S21], ours: $1,390.
 - Observation (rule 16): the controller's readings plus the nacelle
   accelerometer [S3, S5] and the nacelle anemometer [S6]; the rating, a
   schedule known ahead, is read. The anemometer stands on the nacelle behind
@@ -162,7 +167,19 @@ def test_a_slow_rotor_is_not_a_trip(env):
 def test_a_trip_costs_two_hours_of_production_and_a_reset(env):
     state = _reset(env).replace(omega=jnp.asarray(1.3 * RATED))
     reward = float(W.compute_reward(_step(state), PARAMS))
-    assert reward == pytest.approx(-1600.0, rel=1e-3)
+    assert reward == pytest.approx(-1390.0, rel=1e-3)
+
+
+def test_a_restart_step_is_rated_production_at_the_energy_price_and_the_callout():
+    """5 MW x 0.25 s / 3600 s/h x 39 $/MWh plus $1,000 over the 28,800 steps
+    of 2 h: 0.0135417 + 0.0347222 = $0.0482639 a step."""
+    p = W.WindTurbineParams()
+    assert float(p.failure_cost) == pytest.approx(0.0482639, rel=1e-6)
+    assert float(p.failure_cost) == pytest.approx(
+        float(p.P_rated) / 1e6 * float(p.delta_t) / 3600.0 * float(p.energy_price)
+        + float(p.reset_callout) / float(p.restart_steps),
+        rel=1e-12,
+    )
 
 
 def _producing(env, MW, wind=18.0):
@@ -176,16 +193,16 @@ def test_production_short_of_the_rating_is_priced_and_over_production_is_free(
     env, MW, short_MW
 ):
     """In 18 m/s the wind offers more than the rating. 1 MW short for 0.25 s is
-    1 x 0.25 / 3600 MWh, at 60 $/MWh $0.004167."""
+    1 x 0.25 / 3600 MWh, at 39 $/MWh $0.0027083."""
     terms = env.reward_terms(_producing(env, MW), PARAMS)
-    assert float(terms["lost"]) == pytest.approx(short_MW * 0.25 / 3600.0 * 60.0)
+    assert float(terms["lost"]) == pytest.approx(short_MW * 0.0027083, rel=1e-4)
 
 
 def test_in_a_lull_only_what_the_wind_offers_is_owed(env):
     """At 10 m/s the wind carries 0.944 x 0.5 x 1.225 x pi 63^2 x 1000 x
-    0.465861 = 3.3587 MW at peak Cp, so 3 MW is 0.3587 MW short: $0.001494."""
+    0.465861 = 3.3587 MW at peak Cp, so 3 MW is 0.3587 MW short: $0.0009714."""
     terms = env.reward_terms(_producing(env, 3.0, wind=10.0), PARAMS)
-    assert float(terms["lost"]) == pytest.approx(0.3587 * 0.25 / 3600 * 60, rel=2e-3)
+    assert float(terms["lost"]) == pytest.approx(0.0009714, rel=2e-3)
 
 
 def test_twenty_years_at_the_design_rates_cost_the_tower_and_the_pitch_system(env):
@@ -195,8 +212,18 @@ def test_twenty_years_at_the_design_rates_cost_the_tower_and_the_pitch_system(en
         pitch_travel=jnp.asarray(PARAMS.pitch_travel_design),
     )
     terms = env.reward_terms(state, PARAMS)
-    assert float(terms["tower"]) * life == pytest.approx(1_726_031.25, rel=1e-4)
-    assert float(terms["pitch"]) * life == pytest.approx(174_562.5, rel=1e-4)
+    assert float(terms["tower"]) * life == pytest.approx(1_225_000.0, rel=1e-4)
+    assert float(terms["pitch"]) * life == pytest.approx(60_000.0, rel=1e-4)
+
+
+def test_the_towers_design_rate_is_a_published_twenty_year_load():
+    """[S25 Fig. 13]: 86 MN m as a damage-equivalent load over 2e6 cycles at
+    slope 4 in 20 years, so 20 years at the design rate count 2e6 x 86^4
+    (MN m)^4: 43,334.1 a step over the 2,524,608,000 steps of 0.25 s."""
+    p = W.WindTurbineParams()
+    assert float(p.fatigue_exponent) == 4.0
+    assert float(p.tower_damage_design) == pytest.approx(43_334.1065, rel=1e-6)
+    assert float(p.pitch_travel_design) == 0.19
 
 
 def test_a_sine_moment_closes_two_half_cycles_of_its_range_per_period(env):

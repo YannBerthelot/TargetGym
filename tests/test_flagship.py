@@ -3,13 +3,14 @@ Words and J5).
 
 Contract, from the owner's decisions of 2026-11-24 and not from the code:
 
-- the scored suite is reactor, hvac, cstr and distillation, stated in one
-  place (``charter.FLAGSHIP``, also ``tg.FLAGSHIP``): the first suite of
+- the scored suite is reactor, hvac, cstr, wind_turbine and distillation,
+  stated in one place (``charter.FLAGSHIP``, also ``tg.FLAGSHIP``): the first suite of
   2026-11-24 less compressor_surge and ph_neutralization, parked on 2026-11-28,
   which left it when the v1 records replaced the charter's (owner, picker
-  2026-11-29, "v1 records replace them"), and with distillation, which joined
-  once its observation-only MPC beat the frozen cascade with an interval above
-  zero (owner, picker 2026-11-29);
+  2026-11-29, "v1 records replace them"), with wind_turbine, which joined under
+  the v1 task protocol (owner, picker 2026-11-30), and with distillation, which
+  joined once its observation-only MPC beat the frozen cascade with an interval
+  above zero (owner, picker 2026-11-29);
 - every other task ships registered, not scored: it runs through ``tg.make``,
   its page says it is under review and its charter lines are not measured, it
   is out of the results and moves no radar spoke, and its records are not held
@@ -49,9 +50,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 
 #: The owner's choice of 2026-11-24, less the two tasks parked on 2026-11-28
-#: (owner, 2026-11-29), with distillation once its room cleared zero (owner,
-#: 2026-11-29).
-SCORED = {"reactor", "hvac", "cstr", "distillation"}
+#: (owner, 2026-11-29), wind_turbine, which joined under the v1 task
+#: protocol (owner, 2026-11-30), and distillation once its room cleared zero
+#: (owner, 2026-11-29).
+SCORED = {"reactor", "hvac", "cstr", "wind_turbine", "distillation"}
 OTHERS = set(registry.REGISTRY) - SCORED
 #: The scored tasks whose records are held current: those not frozen as v1.
 HELD = SCORED - set(v1.frozen())
@@ -75,7 +77,7 @@ def _names(text: str) -> list[str]:
 
 
 def test_the_flagship_is_the_tasks_of_the_owners_decisions():
-    assert len(charter.FLAGSHIP) == 4
+    assert len(charter.FLAGSHIP) == 5
     assert set(charter.FLAGSHIP) == SCORED
     assert tg.FLAGSHIP == charter.FLAGSHIP
 
@@ -402,7 +404,10 @@ def test_the_records_job_covers_the_scored_tasks_and_only_them():
     )
     cases: dict[str, set[str]] = {}
     for test, task in re.findall(r"::(\w+)\[([\w-]+)\]", out.stdout):
-        cases.setdefault(test, set()).add(task)
+        # A test parametrized over no task collects as one skipped case, NOTSET:
+        # it has no task, as when every scored task is frozen.
+        if task != "NOTSET":
+            cases.setdefault(test, set()).add(task)
     assert out.returncode in (0, 5), out.stdout[-2000:] + out.stderr[-2000:]
     for test, tasks in cases.items():
         assert tasks <= SCORED, test

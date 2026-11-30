@@ -97,6 +97,18 @@ SCALES = {
         + (24.0, 24.0, 1.0, 5.0, 1.0, 1.0, 1.0, 24.0),
         reward=666.667,
     ),
+    # Rotor speed 0 to the overspeed trip, 1.2 x 12.1 rpm; pitch pitch_min 0 to
+    # pitch_max 90 deg; torque 0 to 100 % of torque_max; power and the rating 0
+    # to 5.5 MW, the 5 MW rating and S1's 10 % torque margin (Table 7-2); the
+    # fore-aft acceleration within 2 m/s^2 either side, the tower's first mode
+    # at 0.324 Hz, (2 pi f)^2 = 4.1 s^-2, on a 0.5 m swing; the anemometer 0 to
+    # v_ref 50 m/s. Reward: a step that makes nothing, 5 MW for 0.25 s at the
+    # energy price, 39 $/MWh.
+    "wind_turbine": Scale(
+        low=(0.0, 0.0, 0.0, 0.0, 0.0, -2.0, 0.0),
+        high=(14.52, 90.0, 100.0, 5.5, 5.5, 2.0, 50.0),
+        reward=0.013542,
+    ),
     # The products and both specs as mole fractions, 0 to 1; reflux and boilup
     # as fractions of their ranges, 0 to 1; stage 15's temperature from the
     # light component's boiling point, T_BOIL_LIGHT 341.9 K, to the heavy one's,

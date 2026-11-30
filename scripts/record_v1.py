@@ -55,6 +55,7 @@ warnings.filterwarnings("ignore")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+import jax.numpy as jnp  # noqa: E402
 import numpy as np  # noqa: E402
 
 import target_gym as tg  # noqa: E402
@@ -87,14 +88,26 @@ def scenario_params(task: str, scenario: str):
 class Hold:
     """Doing nothing: the actuators held where the reset left them. It reads
     the state once, at an episode's first step, for where they are, as an
-    operator reads the valve positions; a run's stream wraps the plant."""
+    operator reads the valve positions; a run's stream wraps the plant. On the
+    host it is ``policy(obs, state)``; in the experts' form with ``start`` it runs
+    compiled where a run cannot be split into episodes (``scorecard.score``)."""
 
     def __init__(self, env, params):
         self.env, self.params = env, params
         self.reset()
 
-    def reset(self):
+    def reset(self, n_envs=None):
         self.held = None
+        n_act = self.env.action_space(self.params).shape[0]
+        return jnp.zeros((n_act,) if n_envs is None else (n_envs, n_act))
+
+    def start(self, memory, state):
+        plant = getattr(state, "env", state)
+        held = self.env.initial_action(plant, self.params)
+        return jnp.reshape(jnp.asarray(held, memory.dtype), memory.shape)
+
+    def step(self, memory, obs):
+        return memory, memory
 
     def __call__(self, obs, state):
         if self.held is None:
@@ -146,6 +159,16 @@ def host() -> dict:
                 cpu = row.split(":", 1)[1].strip()
                 break
     return {"name": socket.gethostname(), "cpu": cpu}
+
+
+def stack() -> dict:
+    """The Python and the JAX this process runs on, which a line's numbers depend
+    on (owner, 2026-11-30)."""
+    import platform
+
+    import jax
+
+    return {"python": platform.python_version(), "jax": jax.__version__}
 
 
 def _stamp(task: str, line: str) -> dict:
@@ -267,9 +290,11 @@ def _plain(value):
 def record_line(
     task: str, line: str, seeds=None, runs=None, steps=None, assemble=None
 ) -> dict:
-    """One line of ``task``'s record: its policy built, scored and summed up. A
-    host line is assembled from the episodes saved under ``assemble``, when
-    given (``Saved``), and lists the hosts they ran on."""
+    """One line of ``task``'s record: its policy built, scored and summed up, with
+    the stack that scored it (:func:`stack`). A host line is assembled from the
+    episodes saved under ``assemble``, when given (``Saved``), and lists the hosts
+    they ran on; its stack is then the assembling process's, which the record
+    command runs on the episodes' environment."""
     training = None
     if line in ("ppo", "sac"):
         from target_gym import learned
@@ -287,6 +312,7 @@ def record_line(
     start = time.perf_counter()
     result = scorecard.score(task, policy, seeds=seeds, episodes=saved)
     out = summary(result, time.perf_counter() - start)
+    out["stack"] = stack()
     if saved is not None:
         out["episodes"] = {"hosts": saved.hosts, "one_host": len(saved.hosts) == 1}
     if training is not None:

@@ -9,6 +9,33 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### wind_turbine joins the scored suite, on sourced prices (2026-11-30)
+
+The owner's picks of 2026-11-29 ("Published load, source all") and 2026-11-30
+("Wind, on its session's picks"), under the v1 task protocol.
+
+- `wind_turbine` is the fourth scored task (`tg.FLAGSHIP`). Its reference is
+  S1's baseline controller with its published gains (`published`), frozen in
+  the package; peak shaving no longer pays at the sourced prices.
+- Its score is priced on published figures. Lost production is valued at 39
+  $/MWh, NREL's land-based LCOE for 2022, and the tower and the pitch system
+  cost $1,225,000 and $60,000, from NREL's cost review of the same year. The
+  tower's design rate is a published 20-year load, a damage-equivalent load of
+  86 MN m (Guo, Schlipf and Cheng 2023), where it was S1's own damage. The
+  pitch's design travel is 0.19 deg a step, the top of ROSCO's travel on the same
+  turbine, where it was S1's own. A trip costs $1,390: 2 h of production at the
+  energy price and the $1,000 callout, which stays unsourced (owner, 2026-11-30).
+- The trip's `failure_cost` is derived from the same constants as the energy
+  price, so the two agree. It was fixed at 60 $/MWh.
+- `wind_turbine.oracle.observation_only_mpc`, the MPC on the observation that
+  `scripts/record_v1.py` records: the receding oracle with the tower's rainflow
+  rows counted online, fed the shared estimator, on a 30 s horizon.
+
+Upgrade notes: `wind_turbine`'s rewards change at every step that loses
+production, moves the tower or moves the pitch, and its earlier records are
+superseded. Code that loops over `tg.FLAGSHIP` now gets four tasks. A caller
+who replaces `energy_price` on `WindTurbineParams` replaces `failure_cost` too.
+
 ### Three scored tasks, and frozen tasks checked on their v1 record (2026-11-29)
 
 The owner's picks of 2026-11-29 on the integration branch's CI triage.

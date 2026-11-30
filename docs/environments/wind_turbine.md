@@ -1,8 +1,5 @@
 # Wind Turbine
 
-!!! note "Under review"
-    Wind Turbine is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
-
 <p align="center"><img src="../../videos/wind_turbine/pid_output.gif" width="480px"/></p>
 
 Run a 5 MW wind turbine above rated wind with blade pitch and generator torque: deliver the power the wind makes available, up to the rating, while sparing the tower and the pitch system. Pitching to hold speed changes the thrust, which swings the tower. The policy reads rotor speed, pitch, torque, power, the current rating, the nacelle's fore-aft acceleration and the nacelle wind speed. Each step is charged, in dollars, the production lost against the available power, the tower's fatigue damage and the pitch travel. Overspeed at 1.20 times rated speed trips the turbine, which is charged as a restart.
@@ -20,7 +17,7 @@ env, params = tg.make("wind_turbine")
 | Tracked variable(s) | electrical power (MW) |
 | Episode length | 2400 steps of 0.25 s (10 min) |
 | Cite as | `wind_turbine-v6` |
-| Status | Under review, not scored |
+| Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/energy/wind_turbine/PHYSICS.md) |
 
 ## Action space
@@ -73,9 +70,24 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 2400 steps.
 
+## Reference and ceiling
+
+What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
+
+| Line | What it is | Cost per step | Trips |
+|---|---|---|---|
+| Best null policy | the cheapest of the simple policies | not current | |
+| Reference | the controller to beat | not current | |
+| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
+| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
+
+Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
+
+The ceiling reads what the policy does not observe: the wind the rotor will see, step by step, from the episode's draws; when the gust comes and how strong it is; when a curtailment starts and the level it holds; the window's mean wind and the turbulence in the rotor's filter now. Part of the room may be out of reach of a policy that reads only the observations.
+
 ## Baselines
 
-Not measured. A PID and an MPC ship and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
+The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
 
 ## Arguments
 
@@ -126,19 +138,19 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `derate_to` | 1 | - |
 | `derate_hold` | 1e+09 | s |
 | `reward_version` | 4 | - |
-| `energy_price` | 60 | $/MWh |
+| `energy_price` | 39 | $/MWh |
 | `capex_per_kw` | 1750 | $/kW |
-| `turbine_share` | 0.75 | - |
-| `tower_share` | 0.263 | - |
-| `pitch_share` | 0.0266 | - |
+| `turbine_share` | 0.553714 | - |
+| `tower_share` | 0.252838 | - |
+| `pitch_share` | 0.0123839 | - |
 | `design_life_years` | 20 | years |
 | `tower_height` | 87.6 | m |
 | `fatigue_exponent` | 4 | - |
-| `tower_damage_design` | 1041 | (MN m)^m per step |
-| `pitch_travel_design` | 0.06644 | deg per step |
+| `tower_damage_design` | 43334.1 | (MN m)^m per step |
+| `pitch_travel_design` | 0.19 | deg per step |
 | `restart_steps` | 28800 | steps |
 | `reset_callout` | 1000 | $ |
-| `failure_cost` | 0.0555556 | $ per step |
+| `failure_cost` | 0.0482639 | $ per step |
 | `e_floor` | 1680 | W |
 | `precision_floor` | 1700 | W |
 

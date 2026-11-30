@@ -145,54 +145,55 @@ times slower.
 | `delta_t` | 0.25 s | ours, family range 80 Hz [S1] to 100 Hz [S3] for controllers; 12 steps per tower period |
 | `max_steps_in_episode` | 2400 | 10 min: a SCADA interval [S7], a load case [S2] |
 | `reward_version` | 4 | the v5 score in dollars |
-| `energy_price` | 60 $/MWh | ours, family LCOE range 60 to 140 $/MWh [S20 Table 1] (NREL's 39 to 42 $/MWh not read, [S20] note) |
-| `capex_per_kw` | 1750 $/kW | ours, family range 1,300 to 2,200 $/kW [S20 Table 1] |
-| `turbine_share` | 0.75 | ours, family range 0.65 to 0.84 [S20 Table 4.1] |
-| `tower_share` | 0.263 | [S20], REpower MM92 |
-| `pitch_share` | 0.0266 | [S20], REpower MM92 |
-| `design_life_years` | 20 | [S20] |
+| `energy_price` | 39 $/MWh | [S27 slide 62], NREL's land-based LCOE for 2022; inside wind's 2023 market value, 13 to 60 $/MWh across regions (REALITY.md [S27]) (owner, 2026-11-30) |
+| `capex_per_kw` | 1750 $/kW | [S27 slide 60] |
+| `turbine_share` | 969/1750 = 0.5537 | [S27 slide 60] |
+| `tower_share` | 245/969 = 0.2528 | [S27 slide 60]: the tower costs $1,225,000 |
+| `pitch_share` | 12/969 = 0.01238 | [S27 slide 60]: the pitch system costs $60,000 |
+| `design_life_years` | 20 | [S20]; [S25]'s DEL basis |
 | `dynamic_inflow` | 1 | 1 the lag on, 0 the quasi-steady tables |
 | `oye_k1`, `oye_k2` | 1.1, 1.3 | [S22], Oye's tau1 |
 | `rotor_decay`, `rotor_filter_a` | 1.3, 0.55 | [S24 Eq. 5.7]: the decay factor over the disc and the filter's constant |
 | `rotor_averaging` | 1 | 1 the spatial filter on, 0 the hub's wind over the whole rotor |
 | `fatigue_exponent` | 4 | cited: the average slope of the two regimes, 3 and 5, of the DNV-RP-C203 type E curve (Eurocode 3 detail category 80) for welded tower joints, FLOAT's default [S23, sec. 3.5.1, 3.7.1]. The bilinear curve itself can't be used: the DEL is on the tower-top deflection's base moment, not on stress, so there is no stress level to place its knee at 1e7 cycles |
-| `tower_damage_design` | 1041 (MN m)^4 per step | ours: measured once, S1's controller, published gains, seeds 100 to 107 of the normal scenario |
-| `pitch_travel_design` | 0.06644 deg per step | ours: the same runs |
-| `restart_steps` | 28800 | ours, 2 h: an overspeed trip waits for a manual reset [S21]; family range from ROSCO's automatic 400 s [S9 Ex. 32] to a site visit (not found) |
-| `reset_callout` | 1000 $ | ours: no family figure found |
-| `failure_cost` | 0.05556 $ per step | rated production at `energy_price`, 0.02083, plus `reset_callout` over `restart_steps`, 0.03472 |
+| `tower_damage_design` | 43,334 (MN m)^4 per step | [S25 Fig. 13]: a DEL of 86 MN m over 2e6 cycles at slope 4 in 20 years, 2e6 x 86^4 over the 20 years' steps (owner, 2026-11-29, "Published load, source all") |
+| `pitch_travel_design` | 0.19 deg per step | [S25 Figs. 13 and 14]: the top of ROSCO's accumulated travel, 0.41 to 0.77 deg/s, read off the figures; no design travel is published (owner, 2026-11-30) |
+| `restart_steps` | 28800 | 2 h: an overspeed trip waits for a manual reset [S21]; inside a fleet's 1.3 to 2.5 h mean downtime per event [S28 Table 1] |
+| `reset_callout` | 1000 $ | ours: no figure found; accepted unsourced (owner, 2026-11-30) |
+| `failure_cost` | 0.04826 $ per step | rated production at `energy_price`, 0.01354, plus `reset_callout` over `restart_steps`, 0.03472, derived from the same constants in `env.py` |
 | `e_floor`, `precision_floor` | 1680 W, 1700 W | not read by the score |
 | sensor sigmas | 5.2e-4 rad/s, 0.2 deg, 90 N m, 1 kW | ours, the Odgaard benchmark's inputs (not in REALITY.md) |
 | anemometer sigma | 0.36 m/s | [S6] |
 
-Design rates: reproduced by running S1's
-baseline controller (`experts.nrel_baseline_step` with Kp 0.01882681, Ki 0.008068634,
-theta_K 6.302336) through `compute_next_state` for 2400 steps on seeds 100 to 107 and
-averaging `damage` and `pitch_travel` (`test_wind_turbine_reality.py` pins the recipe).
-Choosing them picks the family member whose tower and pitch system last exactly 20
-years at that duty.
+Design rates: priced on published figures since 2026-11-30 (owner, 2026-11-29,
+"Published load, source all", and the brackets' picks of 2026-11-30). The tower's is a
+20-year load [S25 Fig. 13]: a DEL of 86 MN m over 2e6 cycles at slope 4, 2e6 x 86^4
+(MN m)^4 over the 20 years' 0.25 s steps, 43,334 a step. The pitch system's is the top
+of ROSCO's accumulated travel on the same turbine, 0.19 deg a step [S25 Figs. 13 and
+14]; no design travel is published, and the bracket's bottom, 0.10, would double the
+pitch's price. 20 years at each rate cost the tower and the pitch system exactly.
 
-Measured again on 2026-11-23, on the plant as rebuilt and with the rainflow count; the
-values before were 2.126e5 and 0.1754, from the point wind and the half-cycle count,
-and had gone stale when the inflow lag went in. What the rates are worth:
+S1's own duty on this plant, the design rates until then: running S1's baseline
+controller (`experts.nrel_baseline_step` with Kp 0.01882681, Ki 0.008068634, theta_K
+6.302336) through `compute_next_state` for 2400 steps on seeds 100 to 107 and averaging
+`damage` and `pitch_travel` gives 1041 (MN m)^4 and 0.06644 deg a step
+(`test_wind_turbine_reality.py` pins the recipe). What these are worth:
 - The damage rate is an 8-seed mean of a fourth power: seeds run from 545 to 2,138. On
   seed 101 S1's region switch falls the other way on an x86 server than on the ARM
   machine the rate was measured on, one swing of about 40 MN m is counted or not, and
-  the mean is 965 there. So the price of tower damage is good to about 10 %.
-- They count 20 years of continuous steps, and only the normal scenario. Over the
-  weighted suite, at sensor noise 1 on seeds 100 to 129, the expert's damage rate is
-  2.4 times the design rate, so the reference uses up 2.4 towers in 20 years of
-  continuous above-rated running, or one in 20 years of the 3,640 h a year the
-  scenarios cover.
-- As a 20-year, 2e6-cycle load the design rate is 34 MN m, under the 70 to 125 MN m
-  published [S25] (D4): the price is set on this plant's own reference, not on a real
-  tower's design load, so a controller that shakes the tower pays for it steeply.
+  the mean is 965 there.
+- As a 20-year, 2e6-cycle load S1's rate is 34 MN m, under the published 86 (D4), so on
+  the published load S1 uses up 2.4 % of its tower and 35 % of its pitch system in 20
+  years of normal running.
+- Repriced on scoring seeds 200 to 202 (2026-11-30), S1's weighted cost is 52 %
+  lost production, 35 % tower and 13 % pitch. On its own damage as the price the tower
+  was about nine tenths.
 
 ## 4. Limits (rule 14) and zones (rule 22)
 
 | Limit | Kind | Model | Source |
 |---|---|---|---|
-| Overspeed, 1.20 x rated | Trip (safety system) | feather at 8 deg/s whatever the agent sends; restart priced at `restart_steps` x `failure_cost` = $1,600 | [S4], [S17], [S21] |
+| Overspeed, 1.20 x rated | Trip (safety system) | feather at 8 deg/s whatever the agent sends; restart priced at `restart_steps` x `failure_cost` = $1,390 | [S4], [S17], [S21] |
 | Pitch, torque and their rates | Protected (actuator) | saturation, no cost | [S1 Table 7-2] |
 | Electrical power above the set point (the rating, or a curtailment's level) | Protected (converter) | the converter loads the rotor with no more torque than delivers the set point at the speed it is at, whatever torque is asked; no cost (owner, 2026-11-23) | [S1 Sec. 7.2, Table 7-2] |
 | Rated power | regulated set point | shortfall against what the wind makes available is lost production | [S1 p. 19] |
@@ -253,7 +254,7 @@ Score (rule 15), dollars per step, each term >= 0:
   table's peak Cp), at `energy_price`. Nothing is charged above the set point, and
   nothing is delivered there: the converter holds it (section 4). The wind's own lulls
   cost nothing a controller could save.
-- `tower`: the tower's cost (1750 $/kW x 5000 kW x 0.75 x 0.263 = $1,726,031) times
+- `tower`: the tower's cost (245 $/kW x 5000 kW = $1,225,000 [S27]) times
   the step's damage over the design damage of 20 years. Damage is the rainflow count of
   the tower-base moment, `k x H` (owner, 2026-11-23; ASTM E1049's three-point rule):
   (range / 1 MN m)^4 a cycle, half that a half cycle. Each step is charged the increase
@@ -261,11 +262,11 @@ Score (rule 15), dollars per step, each term >= 0:
   as its last point (`env.rainflow_step`). That count never falls, so no step is
   charged less than 0, and the charges add up to the ASTM count of the whole record
   whenever it is read, with no window clock.
-- `pitch`: the pitch system's cost ($174,563) times the step's travel over the design
-  travel of 20 years.
-- `failure`: a trip, $1,600.
+- `pitch`: the pitch system's cost (12 $/kW x 5000 kW = $60,000 [S27]) times the
+  step's travel over the design travel of 20 years.
+- `failure`: a trip, $1,390: 2 h of rated production at 39 $/MWh and the $1,000 callout.
 
-The expert at sensor noise 1 on seeds 100 to 109, per 10 min as scenario means: lost
+At the prices of 2026-11-23, the expert at sensor noise 1 on seeds 100 to 109, per 10 min as scenario means: lost
 $0.09 to $0.24, tower $3.0 to $6.3, pitch $0.14 to $0.21, and no trip in the 60 windows
 (none in 180 on seeds 100 to 129). The extreme gust's window alone costs $205 of tower.
 So the tower is the largest cost in every scenario, about nine tenths of it, by the
@@ -331,16 +332,11 @@ ASTM count written from the standard.
   (D2). Effect on the score: the tower's load is under the published one, about 30 to
   45 MN m as a 20-year, 2e6-cycle, m = 4 figure against 70 to 125 MN m [S25, class A],
   and it is slow thrust swings, as on the M5000, where suppressing the tower's first
-  mode took 2.1 % off the tower-bottom load [S5]. The tower's price follows the
-  reference's own damage and so does not depend on the load's level (owner,
-  2026-11-23, who was shown the other choice, a price on the published 70 to 125 MN m,
-  under which the tower would be about 1 % of the reference's cost): 20 years at the
-  design rate, 1041 (MN m)^4 a step, cost the tower exactly, and that rate is what S1's
-  controller with its published gains does on seeds 100 to 107 of the normal scenario
-  (section 3; `test_the_design_rates_are_what_s1s_controller_does_on_the_normal_scenario`
-  pins the recipe). So the tower is about nine tenths of the reference's cost, and a
-  controller that shakes the tower pays for it steeply: a unit of damage costs about 200
-  times what it did at the rate measured on the point wind.
+  mode took 2.1 % off the tower-bottom load [S5]. The tower is priced on
+  the published load, 86 MN m (owner, 2026-11-29, "Published load, source all"; until
+  then on the reference's own damage, 1041 (MN m)^4 a step, as chosen on 2026-11-23).
+  So a real tower's life is what the score spends, and this plant's lighter loads make
+  the tower a third of the reference's cost, not nine tenths (section 3).
 - D5. The rainflow count keeps 16 open turning points. A 17th closes the innermost
   pair as a cycle: after a ring-down at the tower's 5 to 8 % damping that pair's range
   is under a tenth of the outer one, a ten-thousandth of its damage. A trip's restart
@@ -378,10 +374,10 @@ ASTM count written from the standard.
   nothing above the rating, so the ceiling ran the 5 MW turbine at 5.3 MW on average
   and 6.6 MW at its peak.
 - D10. One violent tower half cycle (about 130 MN m under random bang-bang pitch)
-  costs $94 at the price of 2026-11-23 ($0.46 before it), far more than a step of trip
-  downtime ($0.056). The owner restated the
+  costs about $1.60 at the sourced prices ($94 at the price of 2026-11-23), against a
+  step of trip downtime's $0.048. The owner restated the
   trip bound per episode on 2026-11-08 (`tests/test_failure_cost_bound.py`): an
-  episode with a trip costs at least the $1,600 restart, more than the worst
+  episode with a trip costs at least the $1,390 restart, more than the worst
   surviving 10 min, so tripping on purpose never pays. It passes.
 
 **Cost (charter J6).** The lag adds one state. On bob, batch 256, 8 cores, in one
