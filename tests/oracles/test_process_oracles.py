@@ -681,8 +681,8 @@ def test_the_compressors_plan_backs_its_zone_edge_off_the_band():
     + [(name, 0.25) for name in ("boiler_drum", "cement_kiln")]
     + [
         # In the score's dollars: half the 1.7 kW resolution for one 0.25 s
-        # step at 60 $/MWh.
-        ("wind_turbine", 850.0e-6 * 0.25 / 3600.0 * 60.0),
+        # step at the energy price, 39 $/MWh (owner, 2026-11-30).
+        ("wind_turbine", 850.0e-6 * 0.25 / 3600.0 * 39.0),
         # In euros: the work an occupied 0.25 h step loses with the room half
         # the 0.1 K resolution below the band's low edge, 21 C, where the heated
         # room sits. The hour's work is 15 people x EUR 31.8 = EUR 477, and the

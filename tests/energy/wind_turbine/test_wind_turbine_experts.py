@@ -44,8 +44,8 @@ def test_the_resting_target_spends_the_tie_budget_over_an_episode_at_the_edge():
     env, p = SPEC.make_env(), plan_params(SPEC, SPEC.make_test_params())
     mpc = SPEC.make_mpc(env, p)
     # The tie's, in the score's dollars: half the 1.7 kW resolution, 850 W, for
-    # one 0.25 s step at 60 $/MWh.
-    budget = 850.0e-6 * 0.25 / 3600.0 * 60.0
+    # one 0.25 s step at the energy price, 39 $/MWh (owner, 2026-11-30).
+    budget = 850.0e-6 * 0.25 / 3600.0 * 39.0
     with enable_x64():
         st = float64(env.reset_env(jax.random.PRNGKey(0), p)[1])
         m = mpc.model

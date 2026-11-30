@@ -682,23 +682,27 @@ def observation_only_mpc(env, params, plan):
     ``params`` is the run's own configuration, noise included, which the filter
     reads its noise and its prior from. A host policy: ``policy.reset()``, then
     ``policy(obs)``."""
-    from target_gym import records
     from target_gym.estimation import Estimator, ObservationOnly
+    from target_gym.oracles import controller
 
     estimator = Estimator(
         env, params, FILTERED, model=plan, known=_known_events(float(params.P_rated))
     )
-    load = records.load_row
+    # The shared Oracle reads its horizon from the horizon file as it is built:
+    # it is built here with the observing horizon in place of the file's P,
+    # and the file and the Oracle are left as they are.
+    rows = controller.records
+    load = rows.load_row
 
-    def shorter(kind, name, _load=load):  # the Oracle reads P from the file
+    def shorter(kind, name, _load=load):
         row = _load(kind, name)
         if kind == "oracle_horizons":
             return {**row, "P": OBSERVING_HORIZON}
         return row
 
-    records.load_row = shorter
+    rows.load_row = shorter
     try:
         oracle = make_wind_turbine_mpc(env, plan, disturbances=params)
     finally:
-        records.load_row = load
+        rows.load_row = load
     return ObservationOnly(OnlineRainflow(oracle), estimator)

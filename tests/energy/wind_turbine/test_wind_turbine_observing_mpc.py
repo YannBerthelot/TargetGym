@@ -7,6 +7,8 @@ docs/proposals/v1-wind-turbine.md):
   ``params`` the run's own configuration, noise included, ``plan`` the planner's;
   it returns a policy with ``reset()`` and ``__call__(obs)`` that is handed the
   observation and nothing else (``scripts/record_v1.py``);
+- it plans 30 s ahead, the probe's horizon, and leaves the horizon file's 66.5 s
+  to every other reader;
 - its filter reads the hidden plant honestly: under S1's controller with its
   published gains on the normal scenario, once the filter has settled, the error
   on the rotor's speed and on the tower top's position, each in units of the
@@ -62,6 +64,17 @@ def test_it_reads_the_observation_only():
     _, _, policy = _built("normal")
     assert not reads_state(policy)
     assert callable(policy.reset)
+
+
+@pytest.mark.medium
+def test_it_plans_30_s_ahead_and_leaves_the_horizon_file_as_it_was():
+    """The probe's horizon, 120 steps of 0.25 s, in place of the horizon
+    file's 266, which every other reader still gets."""
+    from target_gym import records
+
+    _, _, policy = _built("normal")
+    assert policy.policy.P == 120
+    assert records.load_row("oracle_horizons", "wind_turbine")["P"] == 266
 
 
 @pytest.mark.medium
