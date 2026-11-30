@@ -560,3 +560,145 @@ def make_wind_turbine_mpc(env, params, disturbances=None) -> Oracle:
     hold = hold_backoff(env, run) - float(noise)
     build = functools.partial(wind_model, hold=hold, disturbances=run)
     return Oracle(env, params, "wind_turbine", build)
+
+
+# ---- The MPC on the observation (v1 item 5) ---------------------------------
+
+#: What the filter estimates: the rotor, the actuators, the tower's mode, Oye's
+#: lag, the hub's turbulence and the rotor filter's two lags of it, and the
+#: window's mean wind (drawn at the reset from the scenario's range).
+FILTERED = (
+    "omega",
+    "pitch",
+    "torque",
+    "x_tower",
+    "v_tower",
+    "w_induced",
+    "v_turb",
+    "v_lag_fast",
+    "v_lag_slow",
+    "v_mean",
+)
+
+#: The observing MPC's horizon, 0.25 s steps: 30 s, the horizon the item-5 probe
+#: measured the room at (docs/proposals/v1-wind-turbine.md), in place of the
+#: horizon file's 66.5 s. A solve's cost grows with the horizon, and at 30 s a
+#: window already takes about 6.5 h on bob (2026-11-29).
+OBSERVING_HORIZON = 120
+
+
+class OnlineRainflow:
+    """``oracle`` (an ``Oracle`` on ``wind_model``) with the tower's fatigue
+    planned as the ceiling plans it, by rainflow rows (:func:`rainflow_rows`),
+    counted online (Loew and Bottasso, WES 7, 1605, 2022): before each solve, on
+    the last plan shifted one step and rerun from the state now, from the
+    state's open turning points. Without rows the receding oracle plans no
+    tower at all. ``step(obs, state)`` as the oracle's."""
+
+    def __init__(self, oracle):
+        self.o = oracle
+        self.P = int(oracle.P)
+        base = oracle.model.data
+        self._zero = (np.zeros((self.P, 2)), np.zeros((self.P, 2)), 0.0)
+        self.rows = self._zero
+        oracle.model = oracle.model._replace(data=lambda s: (*base(s), self.rows))
+        step = oracle.model.step
+        p = oracle.params
+        self._p = p
+
+        def moments(d, x0, us):
+            def f(x, inp):
+                u, t = inp
+                x1 = step(d, x, u, t)[0]
+                return x1, tower_base_moment(x1[3], p)
+
+            return jax.lax.scan(f, x0, (us, jnp.arange(us.shape[0])))[1]
+
+        self._moments = jax.jit(moments)
+
+    @property
+    def certificates(self):
+        return self.o.certificates
+
+    def reset(self):
+        self.o.reset()
+        self.rows = self._zero
+
+    def _count(self, state):
+        """The rows on the plan the next solve warm starts from."""
+        prev = self.o._plan
+        if prev is None:
+            us = np.zeros((self.P, 2))
+        else:
+            mv = np.asarray(self.o.shooting.moves(prev), float)
+            us = np.concatenate([mv[1:], mv[-1:] * 0.0], axis=0)
+        with enable_x64():
+            st = float64(state)
+            m = self.o.model
+            task = (*m.data(st)[:8], self._zero)
+            d = {"task": task, "widths": jnp.asarray(self.o.widths)}
+            moments = np.asarray(self._moments(d, m.state_x(st), jnp.asarray(us)))
+        return rainflow_rows(
+            np.asarray(state.moment_stack),
+            int(state.moment_depth),
+            float(state.moment),
+            moments,
+            float(self._p.fatigue_exponent),
+        )
+
+    def step(self, obs, state):
+        self.rows = self._count(state)
+        return self.o.step(obs, state)
+
+
+def _known_events(p_rated):
+    """What the controller knows of the events: the rating it reads (obs[4],
+    MW, exact), held from now on, and no gust ahead. The filter's own start
+    would carry its template reset's draws of both."""
+
+    def known(state, obs):
+        rating = obs[4] * 1.0e6
+        z = jnp.zeros_like(state.gust_c0)
+        return state.replace(
+            target_power=rating.astype(state.target_power.dtype),
+            gust_t0=jnp.asarray(-1.0, state.gust_t0.dtype),
+            derate_t0=jnp.asarray(0.0, state.derate_t0.dtype),
+            derate_c0=z,
+            derate_level=(rating / p_rated).astype(state.derate_level.dtype),
+            derate_until=jnp.asarray(1.0e9, state.derate_until.dtype),
+        )
+
+    return known
+
+
+def observation_only_mpc(env, params, plan):
+    """The MPC on the observation (v1 item 5), the line ``scripts/record_v1.py``
+    records: the receding oracle on ``plan``, the planner's params, with the
+    tower's rainflow rows counted online (:class:`OnlineRainflow`), backed off
+    by ``params``' turbulence and planning :data:`OBSERVING_HORIZON` steps, fed
+    the shared estimator's belief in place of the true state
+    (``estimation.ObservationOnly``). The filter reads the rating off the
+    observation and foresees no gust or curtailment (``_known_events``).
+    ``params`` is the run's own configuration, noise included, which the filter
+    reads its noise and its prior from. A host policy: ``policy.reset()``, then
+    ``policy(obs)``."""
+    from target_gym import records
+    from target_gym.estimation import Estimator, ObservationOnly
+
+    estimator = Estimator(
+        env, params, FILTERED, model=plan, known=_known_events(float(params.P_rated))
+    )
+    load = records.load_row
+
+    def shorter(kind, name, _load=load):  # the Oracle reads P from the file
+        row = _load(kind, name)
+        if kind == "oracle_horizons":
+            return {**row, "P": OBSERVING_HORIZON}
+        return row
+
+    records.load_row = shorter
+    try:
+        oracle = make_wind_turbine_mpc(env, plan, disturbances=params)
+    finally:
+        records.load_row = load
+    return ObservationOnly(OnlineRainflow(oracle), estimator)
