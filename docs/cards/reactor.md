@@ -23,7 +23,31 @@ The cost is in USD, averaged over a 7-day run of 20160 steps, charged once for w
 
 The expert is the task's shipped controller, frozen as its reference.
 
-Not recorded yet: `scripts/record_v1.py` records them.
+Recorded on the scoring seeds at commit `c8289a8bbd` (reactor-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+
+| Baseline | J (USD a step) | Saving | Interval | `baseload` | `edf_daily` | `krsko_slow` | `fast_return` | Trips |
+|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 43.22 | -9333.6 % | [-36086.6 %, -3907.3 %] | -21043.9 % | -5717.9 % | -45262.1 % | -4503.5 % | 30 |
+| Expert (the frozen reference) | 0.4582 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 0.1438 | +68.6 % | [+53.2 %, +71.7 %] | +5.3 % | +75.8 % | +36.1 % | +77.3 % | 0 |
+| PPO, 30 runs | 1.274e+05 | -27814126.5 % | [-88024491.7 %, -6959900.9 %] | -373622395.7 % | -2219638.1 % | -16990727.6 % | -2345280.8 % | 1198 |
+| SAC, 30 runs | 9416 | -2055199.6 % | [-6575449.6 %, -804485.1 %] | -26832868.5 % | -209802.8 % | -1674846.6 % | -159109.8 % | 1173 |
+
+PPO trained 30 runs of 204,800 steps in 179 s on 24 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 16936.3 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Where the saving comes from: each cost term's mean a step, in USD, each scenario weighted as J weights it (each cost term of the env's reward summed over the recorded runs, the reference compiled and the MPC on the host as tg.score runs them, seeds 200 to 209, at commit e2b451b6 on the machine that recorded the MPC line, pinned to the same 90 cores). Each column sums to its line's recorded J, to within 0.5 %.
+
+| Term | Expert (the frozen reference) | MPC on the observation | Share of the saving |
+|---|---|---|---|
+| Plan not taken | 0.3024 | 0.01597 | +91.1 % |
+| Derate | 0.00082 | 0 | +0.3 % |
+| Tavg off program | 0.00303 | 0.01611 | -4.2 % |
+| Effluent | 0.1486 | 0.1107 | +12.1 % |
+| Trips | 0 | 0 | +0.0 % |
+| End charge | 0.0033 | 0.00105 | +0.7 % |
+| Total | 0.4582 | 0.1438 | +100.0 % |
 
 The room, the best line's saving over the expert, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
@@ -47,3 +71,4 @@ The room, the best line's saving over the expert, is an upper bound on what a de
 - The xenon peak after a scram: 1,419 pcm, under the 1,800 to 3,200 pcm test band.
 - Load-follow days drawn from real units' output: each day is its source's standard shape.
 - Xenon in the end charge: the stock a run ends with counts Tavg's place in its band, the rods and the boron line.
+- The rule against entering a limit's Condition on purpose: Tavg may sit above its DNB limit for its 2 h to restore (STS LCO 3.4.1, Condition A) at no charge past its band price, where the 2 h is time to find and correct an off-normal condition (NUREG-1431 Rev. 5.0, Vol. 2, B 3.4.1, Required Action A.1) and an action statement is not entered for operational convenience (NRC OpESS 2012/02 Rev. 1, section 03.02). The MPC on the observation enters it on a fast drop, for about 40 min, and pays the band price; its planner holds the limit as hard, so the 2 h buys it nothing.
