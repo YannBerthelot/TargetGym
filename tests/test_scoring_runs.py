@@ -157,6 +157,30 @@ def test_the_compiled_runner_scores_the_same_runs_as_the_policy_runner():
     assert fast["costs"] == pytest.approx(slow["costs"], rel=1e-4, abs=3e-4)
 
 
+@pytest.mark.medium
+def test_the_compiled_runner_reads_the_state_once_at_the_reset_where_asked():
+    """``run_functional``'s ``start(memory, state) -> memory`` reads each run's
+    state once, at its reset, as a policy that reads where the plant starts does:
+    doing nothing written that way, the reset's own move held, scores the runs the
+    policy runner's ``null`` does, on 40 steps of two seeds, to the tolerance of
+    the reference's test above."""
+    import jax.numpy as jnp
+
+    from target_gym.registry import REGISTRY
+
+    env = REGISTRY["reactor"].make_env()
+    params = S.run_params("reactor", "edf_daily", steps=40)
+    n_act = env.action_space(params).shape[0]
+    held = lambda m, state: env.initial_action(state.env, params)  # noqa: E731
+    hold = lambda m, o: (m, m)  # noqa: E731
+    fast = S.run_functional(
+        "reactor", "edf_daily", hold, jnp.zeros(n_act), [5, 6], steps=40, start=held
+    )
+    slow = S.run("reactor", "edf_daily", "null", [5, 6], steps=40)
+    assert fast["seeds"] == slow["seeds"] and fast["trips"] == slow["trips"]
+    assert fast["costs"] == pytest.approx(slow["costs"], rel=1e-4, abs=3e-4)
+
+
 def test_a_runs_core_never_reaches_the_end_of_its_range():
     """The owner's cut (2026-11-25): a 7-day run's core starts at most what 7 days
     burn short of the range's end, at the core's own rate; at the range's fastest

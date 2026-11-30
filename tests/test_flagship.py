@@ -400,7 +400,10 @@ def test_the_records_job_covers_the_scored_tasks_and_only_them():
     )
     cases: dict[str, set[str]] = {}
     for test, task in re.findall(r"::(\w+)\[([\w-]+)\]", out.stdout):
-        cases.setdefault(test, set()).add(task)
+        # A test parametrized over no task collects as one skipped case, NOTSET:
+        # it has no task, as when every scored task is frozen.
+        if task != "NOTSET":
+            cases.setdefault(test, set()).add(task)
     assert out.returncode in (0, 5), out.stdout[-2000:] + out.stderr[-2000:]
     for test, tasks in cases.items():
         assert tasks <= SCORED, test

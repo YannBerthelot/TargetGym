@@ -55,6 +55,7 @@ warnings.filterwarnings("ignore")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+import jax.numpy as jnp  # noqa: E402
 import numpy as np  # noqa: E402
 
 import target_gym as tg  # noqa: E402
@@ -87,14 +88,26 @@ def scenario_params(task: str, scenario: str):
 class Hold:
     """Doing nothing: the actuators held where the reset left them. It reads
     the state once, at an episode's first step, for where they are, as an
-    operator reads the valve positions; a run's stream wraps the plant."""
+    operator reads the valve positions; a run's stream wraps the plant. On the
+    host it is ``policy(obs, state)``; in the experts' form with ``start`` it runs
+    compiled where a run cannot be split into episodes (``scorecard.score``)."""
 
     def __init__(self, env, params):
         self.env, self.params = env, params
         self.reset()
 
-    def reset(self):
+    def reset(self, n_envs=None):
         self.held = None
+        n_act = self.env.action_space(self.params).shape[0]
+        return jnp.zeros((n_act,) if n_envs is None else (n_envs, n_act))
+
+    def start(self, memory, state):
+        plant = getattr(state, "env", state)
+        held = self.env.initial_action(plant, self.params)
+        return jnp.reshape(jnp.asarray(held, memory.dtype), memory.shape)
+
+    def step(self, memory, obs):
+        return memory, memory
 
     def __call__(self, obs, state):
         if self.held is None:
