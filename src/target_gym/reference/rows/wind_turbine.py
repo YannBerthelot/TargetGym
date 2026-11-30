@@ -18,12 +18,13 @@ from target_gym.reference.row import (
 )
 from target_gym.registry import REGISTRY
 
-#: The published candidate charter J1 keeps at the task's prices: S1's with
-#: peak shaving (with the anemometer lined up with the rotor, 0.001488 $ a step
-#: on the ladder's seeds against S1's 0.001748, 2026-11-29). On the sourced
-#: prices of docs/proposals/v1-wind-turbine.md S1 is cheaper: change this with
-#: them (``reference_ladder.py --freeze`` refuses a mismatch).
-KEPT = "published_shaved"
+#: The published candidate charter J1 keeps at the task's prices: S1's own. On
+#: S1's own damage as the tower's price, peak shaving was cheaper (0.001488 $ a
+#: step on the ladder's seeds against S1's 0.001748, 2026-11-29); on the sourced
+#: prices (docs/proposals/v1-wind-turbine.md) it buys tower life with production
+#: near rated, which no longer pays (``reference_ladder.py --freeze`` refuses a
+#: mismatch).
+KEPT = "published"
 
 
 def row() -> Row:

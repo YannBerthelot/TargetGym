@@ -208,19 +208,25 @@ def test_the_wake_frozen_sensitivity_lies_on_the_published_line():
         assert seen == pytest.approx(published, rel=0.25), (v, theta)
 
 
-# The design rates (PHYSICS.md sec. 3): the tower's and the pitch system's prices
-# are set so that 20 years at these rates use each up exactly, and the rates are
-# what S1's controller with its published gains does on the normal scenario:
-# the mean rainflow damage and the mean pitch travel per step over 2400 steps of
-# seeds 100 to 107, the plant stepped without sensor noise. The travel is stored
-# to four digits, 1e-3. The damage is a fourth power, and S1's torque law
+# S1's duty (PHYSICS.md sec. 3): what S1's controller with its published gains
+# does on the normal scenario, the mean rainflow damage and the mean pitch travel
+# per step over 2400 steps of seeds 100 to 107, the plant stepped without sensor
+# noise. These were the design rates until the owner priced the tower on a
+# published load and the pitch on ROSCO's travel (2026-11-29, "Published load,
+# source all"; 2026-11-30): this plant's loads sit under the published ones (D4),
+# so S1 uses up neither in 20 years. The travel is stored to four digits, 1e-3.
+# The damage is a fourth power, and S1's torque law
 # switches regions on a comparison: on seed 101 that switch falls the other way
 # on an x86 server than on the ARM machine the rate was measured on, one swing of
 # about 40 MN m is counted or not, and the eight-seed mean moves 7 % (1041 against
 # 965). Tolerance 20 %: three times that, and under half of the 43 % by which the
 # stored rate was stale after the inflow lag went in.
+S1_DAMAGE_RATE = 1041.0  # (MN m)^4 a step
+S1_PITCH_TRAVEL = 0.06644  # deg a step
+
+
 @pytest.mark.medium
-def test_the_design_rates_are_what_s1s_controller_does_on_the_normal_scenario():
+def test_s1s_duty_on_the_normal_scenario_sits_under_the_design_rates():
     p = _params()
     cp = _published(p)
     from target_gym.energy.wind_turbine.env_jax import WindTurbine
@@ -240,8 +246,10 @@ def test_the_design_rates_are_what_s1s_controller_does_on_the_normal_scenario():
         return jax.lax.scan(body, (s0, NRELBaselineState()), None, length=2400)[1]
 
     damage, travel = jax.jit(jax.vmap(one))(jnp.arange(100, 108))
-    assert float(damage.mean()) == pytest.approx(p.tower_damage_design, rel=0.20)
-    assert float(travel.mean()) == pytest.approx(p.pitch_travel_design, rel=1e-3)
+    assert float(damage.mean()) == pytest.approx(S1_DAMAGE_RATE, rel=0.20)
+    assert float(travel.mean()) == pytest.approx(S1_PITCH_TRAVEL, rel=1e-3)
+    assert S1_DAMAGE_RATE < float(p.tower_damage_design)
+    assert S1_PITCH_TRAVEL < float(p.pitch_travel_design)
 
 
 # 6. Actuator limits are hard saturations. S1 Table 7-2: pitch rate 8 deg/s,
