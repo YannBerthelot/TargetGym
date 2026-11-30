@@ -40,6 +40,36 @@
     "Axial damping that changes through the cycle.",
     "The xenon peak after a scram: 1,419 pcm, under the 1,800 to 3,200 pcm test band.",
     "Load-follow days drawn from real units' output: each day is its source's standard shape.",
-    "Xenon in the end charge: the stock a run ends with counts Tavg's place in its band, the rods and the boron line."
-  ]
+    "Xenon in the end charge: the stock a run ends with counts Tavg's place in its band, the rods and the boron line.",
+    "The rule against entering a limit's Condition on purpose: Tavg may sit above its DNB limit for its 2 h to restore (STS LCO 3.4.1, Condition A) at no charge past its band price, where the 2 h is time to find and correct an off-normal condition (NUREG-1431 Rev. 5.0, Vol. 2, B 3.4.1, Required Action A.1) and an action statement is not entered for operational convenience (NRC OpESS 2012/02 Rev. 1, section 03.02). The MPC on the observation enters it on a fast drop, for about 40 min, and pays the band price; its planner holds the limit as hard, so the 2 h buys it nothing."
+  ],
+  "breakdown": {
+    "source": "each cost term of the env's reward summed over the recorded runs, the reference compiled and the MPC on the host as tg.score runs them, seeds 200 to 209, at commit e2b451b6 on the machine that recorded the MPC line, pinned to the same 90 cores",
+    "terms": {
+      "Plan not taken": {
+        "expert": 0.30239,
+        "mpc": 0.01597
+      },
+      "Derate": {
+        "expert": 0.00082,
+        "mpc": 0.0
+      },
+      "Tavg off program": {
+        "expert": 0.00303,
+        "mpc": 0.01611
+      },
+      "Effluent": {
+        "expert": 0.14861,
+        "mpc": 0.11067
+      },
+      "Trips": {
+        "expert": 0.0,
+        "mpc": 0.0
+      },
+      "End charge": {
+        "expert": 0.0033,
+        "mpc": 0.00105
+      }
+    }
+  }
 }
