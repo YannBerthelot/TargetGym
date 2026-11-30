@@ -158,6 +158,7 @@ scenario (`scripts/record_charter.py --tasks <task> --noise-floor`, stored in
 | reactor | 1.1e-3 | 6e-7 |
 | hvac | 1.1e-6 | 6e-8 |
 | cstr | 2.0e-3 | 3e-8 |
+| wind_turbine | 3.2e-5 | 2e-5 |
 | compressor_surge | 0.19 | 0.02 |
 | ph_neutralization | 2.2e-7 | 4e-8 |
 
@@ -265,6 +266,7 @@ A driver takes `T` from this table and computes `gamma` from it:
 | reactor | 30 s | not measured | 1250 | open | open |
 | hvac | 900 s | 69 | 96 | 96 | 0.99896 |
 | cstr | 15 s | not measured | none | open | open |
+| wind_turbine | 0.25 s | not measured | none | open | open |
 
 The two tasks that left the scored suite on 2026-11-29 had their rows measured
 the same way: on `compressor_surge` (0.1 s steps) `T` is its slow mode of 1599
@@ -279,7 +281,9 @@ and flows, the reactor's boron line. Their `T` and `gamma` stay open until the
 rule is extended to such a plant, and a result on them states the `gamma` it
 used; the reactor's `T` is at least its 1250-step preview. compressor_surge's
 cost forgets its start after 1599 steps while its state never reconverges, as
-its noise floor suggests.
+its noise floor suggests. wind_turbine's slow mode is not measured either: it
+joined the scored suite on 2026-11-30, and `scripts/slow_modes.py` has not been
+run on it.
 
 `t_s` here was measured on 2026-11-27, on the plants of `int/amendment3` at
 `dceb2537`, with `scripts/slow_modes.py --bias --offset 0.05 --pre 0.2`; a task

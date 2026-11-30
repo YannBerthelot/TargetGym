@@ -89,8 +89,10 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: MPC showed room under the v1 task protocol (owner, picker 2026-11-28, "Score it
 #: again"; docs/proposals/v1-cstr.md). compressor_surge and ph_neutralization,
 #: parked since 2026-11-28, left it when the v1 records replaced the charter's
-#: (owner, picker 2026-11-29, "v1 records replace them").
-FLAGSHIP = ("reactor", "hvac", "cstr")
+#: (owner, picker 2026-11-29, "v1 records replace them"). wind_turbine joined
+#: under the v1 task protocol as 0.8.0's fifth task, on its prices' picks (owner,
+#: picker 2026-11-30, "Wind, on its session's picks"; docs/proposals/v1-wind-turbine.md).
+FLAGSHIP = ("reactor", "hvac", "cstr", "wind_turbine")
 
 #: What each scored task's ceiling reads that its policy does not observe (owner,
 #: picker 2026-11-25, "Report foresight, name it plainly"): the ceiling stays the
@@ -120,6 +122,16 @@ CEILING_READS = {
         "the feed's temperature",
         "when the scenario's event comes (the setpoint move, the catalyst's loss, "
         "the richer feed or the cooling water's failure)",
+    ),
+    # wind_turbine/oracle.py ``ceiling_data``: the wind and the rating after every
+    # step, read off a run on the episode's keys; the state's mean wind,
+    # turbulence and the rotor filter's lags; the gust's and the curtailment's
+    # draws. The policy reads the anemometer and the rating now.
+    "wind_turbine": (
+        "the wind the rotor will see, step by step, from the episode's draws",
+        "when the gust comes and how strong it is",
+        "when a curtailment starts and the level it holds",
+        "the window's mean wind and the turbulence in the rotor's filter now",
     ),
 }
 
