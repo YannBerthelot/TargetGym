@@ -153,7 +153,31 @@ def _baselines(task: str, rec: dict | None, unit: str, names: list) -> list[str]
             f"({machine['backend']}, JAX {machine['jax']}, {run['library']} "
             f"{run['version']})."
         )
+    said = _stack_text(rec["lines"])
+    if said:
+        out += ["", said]
     return out
+
+
+def _stack_text(lines: dict) -> str:
+    """The Python and the JAX the record's lines ran on, where it says (owner,
+    2026-11-30): one sentence if they share one, else the most common with the
+    others named."""
+
+    def words(s):
+        return f"Python {s['python']} and JAX {s['jax']}"
+
+    stacks = {x: lines[x]["stack"] for x in NAMES if "stack" in lines.get(x, {})}
+    if not stacks:
+        return ""
+    said = [words(s) for s in stacks.values()]
+    common = max(said, key=said.count)
+    if said.count(common) == len(said):
+        return f"Every line was recorded on {common}."
+    others = [
+        f"{NAMES[x]}: {words(s)}" for x, s in stacks.items() if words(s) != common
+    ]
+    return f"The lines were recorded on {common} ({'; '.join(others)})."
 
 
 #: How far a breakdown's column may sum from its line's recorded J. The terms are

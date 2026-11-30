@@ -161,6 +161,16 @@ def host() -> dict:
     return {"name": socket.gethostname(), "cpu": cpu}
 
 
+def stack() -> dict:
+    """The Python and the JAX this process runs on, which a line's numbers depend
+    on (owner, 2026-11-30)."""
+    import platform
+
+    import jax
+
+    return {"python": platform.python_version(), "jax": jax.__version__}
+
+
 def _stamp(task: str, line: str) -> dict:
     """What a host line's episode depends on in the tree: the task's parts and
     the line's own code (the MPC's oracle fingerprint, which the parts leave out)."""
@@ -280,9 +290,11 @@ def _plain(value):
 def record_line(
     task: str, line: str, seeds=None, runs=None, steps=None, assemble=None
 ) -> dict:
-    """One line of ``task``'s record: its policy built, scored and summed up. A
-    host line is assembled from the episodes saved under ``assemble``, when
-    given (``Saved``), and lists the hosts they ran on."""
+    """One line of ``task``'s record: its policy built, scored and summed up, with
+    the stack that scored it (:func:`stack`). A host line is assembled from the
+    episodes saved under ``assemble``, when given (``Saved``), and lists the hosts
+    they ran on; its stack is then the assembling process's, which the record
+    command runs on the episodes' environment."""
     training = None
     if line in ("ppo", "sac"):
         from target_gym import learned
@@ -300,6 +312,7 @@ def record_line(
     start = time.perf_counter()
     result = scorecard.score(task, policy, seeds=seeds, episodes=saved)
     out = summary(result, time.perf_counter() - start)
+    out["stack"] = stack()
     if saved is not None:
         out["episodes"] = {"hosts": saved.hosts, "one_host": len(saved.hosts) == 1}
     if training is not None:

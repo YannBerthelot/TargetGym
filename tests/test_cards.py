@@ -125,6 +125,24 @@ def test_a_card_names_the_owner_who_let_a_price_stay_unsourced(recorded, tmp_pat
     assert "A task waits until every one does" not in text
 
 
+def test_a_card_names_the_stack_its_lines_were_recorded_on(recorded, tmp_path):
+    """Contract (owner, 2026-11-30): a record and its card name the Python and the
+    JAX its lines ran on; a record that does not say gives no such sentence."""
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "recorded on Python" not in text
+    rec = json.loads((recorded / f"{TASK}.json").read_text())
+    for line in rec["lines"].values():
+        line["stack"] = {"python": "3.14.10", "jax": "0.11.2"}
+    (recorded / f"{TASK}.json").write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "Every line was recorded on Python 3.14.10 and JAX 0.11.2." in text
+    rec["lines"]["mpc"]["stack"] = {"python": "3.13.18", "jax": "0.6.2"}
+    (recorded / f"{TASK}.json").write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "The lines were recorded on Python 3.14.10 and JAX 0.11.2 (" in text
+    assert "MPC on the observation: Python 3.13.18 and JAX 0.6.2" in text
+
+
 def test_the_gymnasium_id_appears_once_frozen(recorded, tmp_path):
     before = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
     assert "TargetGym/compressor_surge-v1" not in before
