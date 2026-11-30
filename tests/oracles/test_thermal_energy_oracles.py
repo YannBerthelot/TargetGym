@@ -337,7 +337,8 @@ def test_wind_plan_pays_for_power_the_converter_will_not_deliver():
     ceiling stayed within 0.04 % of the set point), so that a plan stays where
     model and env agree. Three steps of full torque rise from the reset, which
     sits on the set point: the env's power stays on it, the model's passes it,
-    and the plan pays 10 x 60 $/MWh for every MWh of the excess."""
+    and the plan pays 10 x 39 $/MWh, ten times the energy price (owner's pick,
+    2026-11-30), for every MWh of the excess."""
     from target_gym.energy.wind_turbine.env import electrical_power
     from target_gym.energy.wind_turbine.oracle import ceiling_data, wind_model
 
@@ -366,7 +367,7 @@ def test_wind_plan_pays_for_power_the_converter_will_not_deliver():
             assert delivered <= set_point * (1.0 + 1e-9)
     assert excess > 1.0e5  # W: the model's torque did pass the limit
     mwh = excess * float(p.delta_t) / 3600.0 / 1.0e6
-    assert paid == pytest.approx(10.0 * 60.0 * mwh, rel=1e-9)
+    assert paid == pytest.approx(10.0 * 39.0 * mwh, rel=1e-9)
 
 
 def _wind_plant_run(env, p, state, keys, moves):

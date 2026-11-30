@@ -25,7 +25,9 @@ def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
     """``policy``'s episodes on ``seeds`` of ``spec`` at ``params``, every seed at
     once in one compiled program. ``policy`` has the experts' form:
     ``memory = policy.reset(n)``, then ``action, memory = policy.step(memory,
-    obs)`` for one episode, pure, so it is vmapped over the seeds.
+    obs)`` for one episode, pure, so it is vmapped over the seeds. A policy
+    with ``start(memory, state) -> memory`` reads each episode's state once, at
+    its reset, as doing nothing reads where the reset left the actuators.
 
     Episode ``i`` is the one ``benchmark.run_policy`` runs on ``seeds[i]``: its
     reset and step keys, its parameters (``benchmark.seed_params``), and its plant
@@ -44,9 +46,12 @@ def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
     step_keys = jnp.concatenate([k for _, k in pairs], axis=1)
     stored = getattr(env, "stored_value", None)
     n_act = env.action_space(params).shape[0]
+    at_reset = getattr(policy, "start", None)
 
     def run(reset_keys, step_keys, p, memory):
         obs, state = jax.vmap(env.reset_env, in_axes=(0, pa))(reset_keys, p)
+        if callable(at_reset):
+            memory = jax.vmap(at_reset)(memory, state)
         step = jax.vmap(env.step_env, in_axes=(0, 0, 0, pa))
         act = jax.vmap(policy.step)
 
@@ -201,10 +206,9 @@ def _scenario_run(
     keeps them: ``get(scenario, seed)``, None if not kept, and ``put``."""
     from target_gym import eval as E
     from target_gym import scoring_runs
+    from target_gym.api import FullState
 
     if protocol:
-        from target_gym.api import FullState
-
         # A FullState that reads the state only at the reset (the experts' form
         # with ``start``) runs compiled: a run's episodes are not kept apart, and
         # on the host one is a week of steps.
@@ -239,6 +243,13 @@ def _scenario_run(
             costs += out["costs"]
             trips += out["trips"]
         return {"costs": costs, "trips": trips}
+    if episodes is None and isinstance(policy, FullState):
+        # A FullState that reads the state only at the reset (the experts' form
+        # with ``start``) runs compiled where its episodes are not kept: on the
+        # host, doing nothing on wind_turbine's 60 windows takes 12 min.
+        inner = policy.policy
+        if all(callable(getattr(inner, m, None)) for m in ("reset", "step", "start")):
+            form, policy = "compiled", inner
     if form == "compiled":
         out = rollouts(spec, params, policy, seeds)
         actions = [out["actions"][i, :L] for i, L in enumerate(out["length"])]
