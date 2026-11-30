@@ -15,7 +15,9 @@ randomisation compile for ages? Sections 5 to 7 answer those.
 **In short:** no Warp. The MPC's biggest waste is a restoration rollout it runs
 on every iteration; running it only when needed makes a GPU iteration 2.0x
 faster (1.1x on CPU, bit for bit), and the per-stage KKT linear algebra is the
-next target. Derivative kernels work in Pallas but buy at most about 1.3x after
+next target. On the record path at its real 120-stage horizon, 8 episodes
+batched on GPU with that fix run 16x faster per episode-step than a 4-core
+CPU process (PR 347's figures were taken at a 12-stage horizon). Derivative kernels work in Pallas but buy at most about 1.3x after
 that. MPPI is not as good, by two to three orders of magnitude. Domain
 randomisation compiles once, and the persistent cache removes 89 to 94 % of
 an env rollout's compile (about 60 % of the solver's).
@@ -264,7 +266,8 @@ them the gradient check's kernel), 1313 for all of it (`bench_step.py` 225,
 38 % over. The overrun is the gradient check, the bench's extra modes and the
 Pallas comparison. The follow-up's probes (sections 5 to 7: `mpc_probe.py`,
 `hlo_attrib.py`, `pallas_ad.py`, `mppi_probe.py`, `compile_probe.py`,
-`hybrid_step.py`) add 1003 lines, with no budget set before writing them.
+`hybrid_step.py`) add 1003 lines, with no budget set before writing them;
+`record_path_probe.py` came in at 146 lines against a budget of 150.
 
 ### Agreement
 
@@ -472,6 +475,44 @@ not changed). Result, GPU 2:
 
 `ipm.py` is in no plant fingerprint and no v1 manifest (`provenance.py`,
 `v1.py`), so the change restamps no task.
+
+### The record path on GPU, at the record's horizon
+
+PR 347 timed wind's record path (`observation_only_mpc` with its filter,
+through `run_policy`) on bob, but cut each episode to 12 steps by setting
+`max_steps_in_episode` to 12. The Oracle never plans past the episode
+(`self.P = min(P, n_ep)`, H12), so those runs planned 12 stages shrinking to 1,
+not the record's 120, and its per-step times and record-cost table are 7 to
+12 times lower than at 120 stages (0.56 s against 6.66 s on CPU, 0.29 s
+against 2.11 s on GPU). `record_path_probe.py` reruns its harness (PR 347's
+`lockstep.Batch`) with the episode left at 2400 steps, so the Oracle plans 120
+stages, cut at 12 steps by `run_policy`. Fix 1 is applied as in the probe
+above; under `lockstep`'s `vmap` its predicate is summed over the lanes with a
+named axis, so it stays a `lax.cond` and the restoration runs for every lane
+when any lane needs it. bob, 4 pinned cores each, under the wind record's
+load, seed 200 on (seeds 200 to 207 when batched):
+
+| run | s per episode-step | against the CPU today | peak memory of the process |
+| --- | --- | --- | --- |
+| CPU, as today | 6.66 | 1.0x | 3.9 GB |
+| CPU, fix 1 | 6.18 | 1.08x | 3.9 GB |
+| GPU 2, one episode | 2.11 | 3.2x | 3.7 GB |
+| GPU 2, one episode, fix 1 | 1.21 | 5.5x | 3.7 GB |
+| GPU 2, 4 episodes in lockstep, fix 1 | 0.65 | 10x | 4.0 GB |
+| GPU 2, 8 episodes in lockstep, fix 1 | 0.41 | 16x | 4.2 GB |
+
+- **Results:** on CPU, fix 1 left every action and iteration count unchanged.
+  On GPU the batched lanes matched the one-episode solve with fix 1 bit for
+  bit (seed 200: the same 216 iterations and reward). Across program variants
+  the GPU moves: the 12-step reward was -2.0803e-4 on CPU, -2.0846e-4 on GPU
+  (0.2 % off) and -2.1096e-4 on GPU with fix 1 (1.2 % off the GPU without it).
+- **Batching without fix 1** at 120 stages was not measured: the run was
+  skipped when the account reached 330 GB, as the wind record grew.
+- **A wind record** is 144 000 episode-steps (PR 347's count): about 266
+  process-hours of 4 cores at 3.9 GB each on CPU as today, or about 16
+  GPU-hours in one 4.2 GB process at 8 episodes with fix 1. These pinned
+  runs are an upper bound on the CPU's rate; the live record's 54 unpinned
+  processes contend for cores.
 
 ### Fix 2: the KKT recursion, which is what is left
 
@@ -700,10 +741,12 @@ dependency, and it can carry forward-mode derivatives, which Warp cannot.
    cuSOLVER and cuBLAS calls on small blocks. Write the stage factor and solve
    as fused `jnp` code, or solve the recursion in parallel in time. Not yet
    built; it needs its own prototype and a test against today's solver.
-3. **Solve on GPU, batched, if the records may leave one CPU.** After fix 1 an
-   iteration takes 63 ms on the L40S against 685 ms on 8 CPU cores, and PR 347
-   measured 2.2 to 2.6x more from batching episodes. But a GPU solve's path
-   changes with every compiled program, and the records are deterministic on
+3. **Solve on GPU, batched, if the records may leave one CPU.** At the
+   record's 120-stage horizon, 8 episodes in lockstep on GPU 2 with fix 1 take
+   0.41 s an episode-step against 6.66 s for a 4-core CPU process today (16x),
+   in 4.2 GB for all 8 against 3.9 GB each: a wind record in about 16
+   GPU-hours. But a GPU solve's path changes with every compiled program (the
+   12-step reward moved 0.2 to 1.2 %), and the records are deterministic on
    one CPU only today. That is the owner's call.
 4. **Share a persistent compile cache across record processes:** each one now
    compiles the solver for about 4 minutes (three programs) before its first
@@ -777,8 +820,8 @@ the `reactor` (1.15 to 1.4x).
    `ipm.py` with a test that the CPU records do not move, or wait for the
    freezes. It touches no fingerprint.
 2. **Records on GPU:** keep them on CPU (deterministic on one CPU), or move
-   them to GPU batches after fix 1 (about 11x per iteration, plus batching) and
-   re-record with GPU values.
+   them to GPU batches after fix 1 (16x per episode-step at 8 episodes, in a
+   seventh of the memory) and re-record with GPU values.
 3. **Fix 2 (the KKT recursion):** prototype the fused or parallel-in-time
    version next, or stop at fix 1.
 4. **Warp:** not adopted (recommended), or adopted for named tasks with the
@@ -801,6 +844,7 @@ On bob in `~/scratch/2026-11-30-warp-study/out/`: env stepping (`gpu.jsonl`,
 `grad_check.jsonl`, `hybrid.jsonl`), the solver (`mpc_time.jsonl`,
 `mpc_runs.jsonl`, `mpc/`, `hlo_plain/`, `hlo_cond/`), derivative kernels
 (`pallas_ad.jsonl`, `pallas_ad_time.jsonl`), MPPI (`mppi.jsonl`, the first
-version; `mppi2.jsonl`), compile (`compile.jsonl`). On smithers in
+version; `mppi2.jsonl`), compile (`compile.jsonl`), the record path
+(`record_path.jsonl`). On smithers in
 `~/scratch/2026-11-30-warp-study/out/` (`cpu.jsonl`, `mpc_cpu.jsonl`). All kept
 until 2026-12-15.
