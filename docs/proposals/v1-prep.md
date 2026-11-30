@@ -387,4 +387,18 @@ A test fixture. Unchanged.
 
 ## 6. The owner's decisions
 
-To be filled from the picker.
+Given by picker on 2026-11-30.
+
+| Question | Answer |
+|---|---|
+| (a) cstr or hvac | "Keep both frozen": hvac-v1 and cstr-v1 stand. Only the reserved heading is added |
+| (b) Which branches land | "distillation/v1": push it now, land it after its record. Nothing else lands |
+| (c) glass's quality proxy | "Keep int's cold-end reading": the fining share and defects per plate, 1080 s late |
+| The reactor's freeze | "Land reactor-v1 as is": auto-merge back on for PR 348 |
+| Glass crown (C5) | "Price wear, search sources": search for a wear law first; the crown limit changes only if one is found, the override stays meanwhile |
+| Distillation hydraulics (C7) | "Keep them in the design model" |
+| pH and boiler_drum (C2) | "Out of v1 for now" |
+| Dead code (C3, C9) | "Defer to the first v2 batch": nothing removed now |
+
+So the v1 design-model set is distillation and glass_furnace, with hvac-v1 and cstr-v1
+frozen as they are and reactor-v1 landing; wind_turbine stays optional and on hold.
