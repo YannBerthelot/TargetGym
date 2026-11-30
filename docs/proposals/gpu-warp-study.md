@@ -498,16 +498,23 @@ load, seed 200 on (seeds 200 to 207 when batched):
 | CPU, fix 1 | 6.18 | 1.08x | 3.9 GB |
 | GPU 2, one episode | 2.11 | 3.2x | 3.7 GB |
 | GPU 2, one episode, fix 1 | 1.21 | 5.5x | 3.7 GB |
+| GPU 2, 8 episodes in lockstep (PR 347 as is) | 0.635 | 10.5x | 4.2 GB |
 | GPU 2, 4 episodes in lockstep, fix 1 | 0.65 | 10x | 4.0 GB |
 | GPU 2, 8 episodes in lockstep, fix 1 | 0.41 | 16x | 4.2 GB |
 
+- **Batching alone** (PR 347 as is) gives 3.3x over one GPU episode at 120
+  stages (2.11 s to 0.635 s), and fix 1, kept under the `vmap`, 1.55x more
+  (0.41 s).
 - **Results:** on CPU, fix 1 left every action and iteration count unchanged.
-  On GPU the batched lanes matched the one-episode solve with fix 1 bit for
-  bit (seed 200: the same 216 iterations and reward). Across program variants
-  the GPU moves: the 12-step reward was -2.0803e-4 on CPU, -2.0846e-4 on GPU
-  (0.2 % off) and -2.1096e-4 on GPU with fix 1 (1.2 % off the GPU without it).
-- **Batching without fix 1** at 120 stages was not measured: the run was
-  skipped when the account reached 330 GB, as the wind record grew.
+  On GPU, batched lanes matched the one-episode solve of the same program bit
+  for bit (seed 200, with and without fix 1). Across programs the GPU moves:
+  seed 200's 12-step reward was -2.0803e-4 on CPU, -2.0846e-4 on GPU (0.2 %
+  off) and -2.1096e-4 on GPU with fix 1 (1.2 % off). Over the 8 seeds, fix 1
+  moved the 12-step reward by under 3 % on six and by about 33 % on two
+  (seed 201: -1.586e-4 against -1.194e-4; seed 206: -0.972e-4 against
+  -1.487e-4), with different iteration counts: the solves stop at other points
+  within tolerance and the episodes part. Whether that washes out over 2400
+  steps was not measured.
 - **A wind record** is 144 000 episode-steps (PR 347's count): about 266
   process-hours of 4 cores at 3.9 GB each on CPU as today, or about 16
   GPU-hours in one 4.2 GB process at 8 episodes with fix 1. These pinned
@@ -745,7 +752,7 @@ dependency, and it can carry forward-mode derivatives, which Warp cannot.
    record's 120-stage horizon, 8 episodes in lockstep on GPU 2 with fix 1 take
    0.41 s an episode-step against 6.66 s for a 4-core CPU process today (16x),
    in 4.2 GB for all 8 against 3.9 GB each: a wind record in about 16
-   GPU-hours. But a GPU solve's path changes with every compiled program (the
+   GPU-hours (batching alone, PR 347 as is: 10.5x). But a GPU solve's path changes with every compiled program (the
    12-step reward moved 0.2 to 1.2 %), and the records are deterministic on
    one CPU only today. That is the owner's call.
 4. **Share a persistent compile cache across record processes:** each one now
