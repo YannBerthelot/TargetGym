@@ -203,10 +203,22 @@ def _scenario_run(
     from target_gym import scoring_runs
 
     if protocol:
+        from target_gym.api import FullState
+
+        # A FullState that reads the state only at the reset (the experts' form
+        # with ``start``) runs compiled: a run's episodes are not kept apart, and
+        # on the host one is a week of steps.
+        inner = policy.policy if isinstance(policy, FullState) else None
+        if all(callable(getattr(inner, m, None)) for m in ("reset", "step", "start")):
+            form, policy = "compiled", inner
         if form == "compiled":
-            act = policy.step
             out = scoring_runs.run_functional(
-                name, scenario, act, policy.reset(), seeds
+                name,
+                scenario,
+                policy.step,
+                policy.reset(),
+                seeds,
+                start=getattr(policy, "start", None),
             )
             return {"costs": out["costs"], "trips": out["trips"]}
         from target_gym.benchmark import CallablePolicy
@@ -324,7 +336,9 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
     the experts' form (``reset``, ``step(memory, obs)``), compiled too. A policy
     that keeps its own Python memory (it has ``reset`` but no ``step``), one that
     cannot be compiled (``jit=False``) or a ``FullState`` runs on the host, one
-    episode at a time. A list of policies is one per training run; the interval
+    episode at a time; on the reactor's runs, a ``FullState`` whose policy is in
+    the experts' form with ``start(memory, state) -> memory``, reading the state
+    once at the reset, runs compiled. A list of policies is one per training run; the interval
     then covers the runs too. A mapping gives each scenario its own policy, or
     its own list, for a controller built on each scenario's model such as an
     MPC; it names every scenario, with the same number of runs in each.
