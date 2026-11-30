@@ -4,7 +4,7 @@ Twenty-five environments, every one a *target MDP*: the objective is
 to reach and hold a subset of the state space against disturbances, not to reach
 a goal and stop.
 
-Three of them are scored: `reactor`, `hvac` and `cstr`. A scored task has a measured reference and ceiling on its page,
+Four of them are scored: `reactor`, `hvac`, `cstr` and `wind_turbine`. A scored task has a measured reference and ceiling on its page,
 and its results are on [Baseline results](baseline-results.md). The others run
 the same way but have no published result: the **Status** column says whether
 a task is under review, Extra (kept with its reason, never scored) or a test
@@ -109,5 +109,5 @@ To pick one by what you want to test, see
 
 | Environment | Cite as | Status | Observation | Action | Tracked | PID | MPC | Physics |
 |---|---|---|---|---|---|---|---|---|
-| `wind_turbine` | `wind_turbine-v6` | Under review, not scored | (7,) | (2,) | electrical power (MW) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/energy/wind_turbine/PHYSICS.md) |
+| `wind_turbine` | `wind_turbine-v6` | Scored | (7,) | (2,) | electrical power (MW) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/energy/wind_turbine/PHYSICS.md) |
 | `battery` | `battery-v6` | Extra, never scored | (17,) | (1,) | delivered power (MW) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/energy/battery/PHYSICS.md) |

@@ -28,12 +28,12 @@ disturbances, rather than to reach a goal state once. The environments model
 real plants, including an A320-like aircraft, a glass furnace, a nuclear
 reactor, a cement kiln, a grid battery and a wind turbine.
 
-**0.8.0 is a beta.** Three tasks are scored, each against a reference
+**0.8.0 is a beta.** Four tasks are scored, each against a reference
 controller frozen in the package. To compare an agent with it, start with
 [Comparing an agent with the reference](docs/comparing.md).
 
-- **Three scored tasks.** `reactor`, `hvac` and `cstr` are scored: each has a
-  measured reference to beat and a ceiling. The other twenty-two run the same
+- **Four scored tasks.** `reactor`, `hvac`, `cstr` and `wind_turbine` are scored:
+  each has a measured reference to beat and a ceiling. The other twenty-one run the same
   way and are not scored yet, so no result is published for them. See
   [Environments](#environments).
 - **Baselines included.** Every environment ships a tuned PID, and all but six
@@ -106,7 +106,7 @@ baselines are scored on, as `gymnax.make` does, and `reset` and `step` follow
 the [gymnax](https://github.com/RobertTLange/gymnax) API. Keyword arguments
 change single fields, as in `tg.make("hvac", max_steps_in_episode=500)`, and
 `tg.make("hvac", scenario="cold_snap")` gives one of the task's scenarios.
-`tg.list_envs()` gives the 25 names, and `tg.FLAGSHIP` the five that are scored.
+`tg.list_envs()` gives the 25 names, and `tg.FLAGSHIP` the four that are scored.
 
 The expert's memory is its PID's integral and last error. You carry it as
 you carry `state`, so the same `expert.step` also runs under `jit`, `vmap`
@@ -179,21 +179,22 @@ are covered in [docs/getting-started.md](docs/getting-started.md).
 
 ## Environments
 
-25 tasks are registered, and every one of them runs through `tg.make`. Three
-are scored. Of the other twenty-two, twelve are under review, nine are kept as
+25 tasks are registered, and every one of them runs through `tg.make`. Four
+are scored. Of the other twenty-one, eleven are under review, nine are kept as
 Extra and one is a test fixture.
 
 ### The scored suite
 
 A scored task has a measured reference to beat, a ceiling and the room between
 them on its page, and its numbers are kept current with the code. Results are
-published for these three only.
+published for these four only.
 
 | Task | Family | Plant |
 |---|---|---|
 | [`reactor`](docs/environments/reactor.md) | Industrial / Energy | A pressurised water reactor following a day's load plan |
 | [`hvac`](docs/environments/hvac.md) | Industrial / Energy | An office heated through a concrete slab |
 | [`cstr`](docs/environments/cstr.md) | Process Control | A jacketed exothermic reactor |
+| [`wind_turbine`](docs/environments/wind_turbine.md) | Renewable Energy | A 5 MW turbine above rated wind, sparing its tower and pitch system |
 
 ### Registered, not scored
 
@@ -207,7 +208,7 @@ page, and `first_order` is a test fixture.
 | **Aircraft** | `plane`, `plane_energy`, `plane_sine`, `plane3d_heading`, `plane3d_circle`, `plane3d_racetrack`, `plane3d_figure8`, `patrol`, `patrol_range_bearing`, `wake_surf`, `formation` |
 | **Process Control** | `first_order`, `four_tank`, `distillation`, `unstable_cstr`, `ph_neutralization` |
 | **Industrial / Energy** | `glass_furnace`, `cement_kiln`, `boiler_drum`, `compressor_surge` |
-| **Renewable Energy** | `wind_turbine`, `battery` |
+| **Renewable Energy** | `battery` |
 
 **[Full environment reference →](docs/environments.md)** with each task's
 status, observation and action shapes, tracked variables and physics contract.
