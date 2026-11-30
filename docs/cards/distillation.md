@@ -1,6 +1,6 @@
 # Distillation: the task card
 
-A v1 candidate, not frozen yet; its development stamp is distillation-v9.
+Frozen as `TargetGym/distillation-v1` on 2026-11-30 at commit `4d68723529` (distillation-v9).
 
 ## The job
 
@@ -67,3 +67,12 @@ The rest stay unsourced (owner, picker 2026-11-29: the bottoms' second pass kept
 - A charge at the window's end. With the state known, the plan draws about 1.4 kmol of purity down in the last 50 min, about 0.1 % of the score; the observation has no clock.
 - Flooding, the column's hydraulic limit, which has no sourced kind; the feed's enthalpy, its pressure and the drums' level loops, held at their design.
 - The shared estimator's two faults, worked around in this task's oracle until the reactor's record is frozen: it names no stage by a negative index, and it steps each minute on the minute before's metered feed, which biased the belief about 1e-4 for 100 min after a rate step.
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/distillation-v1")
+```
