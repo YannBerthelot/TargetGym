@@ -22,6 +22,12 @@ for at the same time runs as one ``jax.vmap`` of it.
   reaches it as arguments. They share the first one's estimator, which keeps no
   state of its own (``estimation.Estimator``).
 
+Where it pays (measured on bob, 2026-11-30): on a GPU, time and memory (wind
+2.3x to 2.6x faster an episode at B 4 to 16); on a CPU, memory only. There the
+solve is compute-bound, a call of B lanes costs about B serial ones, and the
+lanes wait for the slowest, so an episode runs as fast as alone or slower, in
+2.5 to 7 times less memory.
+
 What it does not keep: bit-identity with the serial path. A vmapped kernel may
 round otherwise than the unbatched one, so a solve can stop at another point
 within the solver's tolerance. A result is reproducible on one CPU at one batch
