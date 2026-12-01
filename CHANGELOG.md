@@ -20,7 +20,7 @@ them.
 
 Every one of the 25 tasks changed since 0.7.0, so no number recorded on 0.7.0
 describes a task of 0.8.0. What a scored number can and cannot tell you is on
-[Known limits](docs/known-limits.md).
+[Known limits](https://yannberthelot.github.io/TargetGym/latest/known-limits/).
 
 ### The scored suite
 
@@ -28,9 +28,9 @@ describes a task of 0.8.0. What a scored number can and cannot tell you is on
 
 | Task | Gymnasium ID | Card | Room: the MPC on the observation, against the reference |
 |---|---|---|---|
-| `hvac` | `TargetGym/hvac-v1` | [hvac](docs/cards/hvac.md) | +20.5 % [+16.5, +24.4] |
-| `cstr` | `TargetGym/cstr-v1` | [cstr](docs/cards/cstr.md) | +14.1 % [+10.2, +17.7] |
-| `reactor` | `TargetGym/reactor-v1` | [reactor](docs/cards/reactor.md) | +68.6 % [+53.2, +71.7] |
+| `hvac` | `TargetGym/hvac-v1` | [hvac](https://yannberthelot.github.io/TargetGym/latest/cards/hvac/) | +20.5 % [+16.5, +24.4] |
+| `cstr` | `TargetGym/cstr-v1` | [cstr](https://yannberthelot.github.io/TargetGym/latest/cards/cstr/) | +14.1 % [+10.2, +17.7] |
+| `reactor` | `TargetGym/reactor-v1` | [reactor](https://yannberthelot.github.io/TargetGym/latest/cards/reactor/) | +68.6 % [+53.2, +71.7] |
 
 The room is the saving over the frozen reference of an MPC that reads only the
 observation, on the scoring seeds 200 to 209, with a 95 % interval. It is an
@@ -264,7 +264,7 @@ The largest single changes, by task:
 - `tg.make(name, scenario=...)` and `tg.list_scenarios(name)`.
 - `tg.make_stream(name)`, the task as a continuing plant for average-reward
   methods, also as `tg.make_gymnasium(name, stream=True)`
-  ([Continuing tasks](docs/continuing-tasks.md)).
+  ([Continuing tasks](https://yannberthelot.github.io/TargetGym/latest/continuing-tasks/)).
 - `target_gym.scaled.ScaledEnv`, an optional training wrapper that maps each
   observation's documented range to [-1, 1] and divides the reward by a fixed
   constant per scored task; `scaled.raw_policy` scores a policy trained on it.
@@ -292,9 +292,9 @@ The largest single changes, by task:
   rows.
 - `wake_surf`, an A320 surfing an A320's wake 3 km in trail.
 - A `py.typed` marker, so type checkers read TargetGym's annotations.
-- Docs: [Comparing an agent with the reference](docs/comparing.md),
-  [Known limits](docs/known-limits.md), [Vision](docs/vision.md) and the
-  [Task protocol](docs/task-protocol.md) a task meets before it is frozen.
+- Docs: [Comparing an agent with the reference](https://yannberthelot.github.io/TargetGym/latest/comparing/),
+  [Known limits](https://yannberthelot.github.io/TargetGym/latest/known-limits/), [Vision](https://yannberthelot.github.io/TargetGym/latest/vision/) and the
+  [Task protocol](https://yannberthelot.github.io/TargetGym/latest/task-protocol/) a task meets before it is frozen.
 - Each release gets a GitHub Release, with its CHANGELOG entry as notes and the
   files PyPI received.
 
@@ -306,9 +306,9 @@ The largest single changes, by task:
   both are achieved costs, and the MPC can lose to the reference.
 - **The throughput benchmark** times gymnax's `step` with its auto-reset on the
   scored configuration, with a key per step, random actions and every output
-  kept. [Throughput](docs/performance.md) is measured again on one named
+  kept. [Throughput](https://yannberthelot.github.io/TargetGym/latest/performance/) is measured again on one named
   machine; the old method overstated the rate 1.6 to 19 times.
-- **[The RL protocol](docs/rl-protocol.md) follows the scored suite:** train on
+- **[The RL protocol](https://yannberthelot.github.io/TargetGym/latest/rl-protocol/) follows the scored suite:** train on
   `info["measured_reward"]`, 30 runs, choose on the validation seeds, and
   `gamma = 1 - 1/(10 T)` with each task's `T`.
 - **The learning check reports and no longer gates.** It trains PPO through
