@@ -2,6 +2,7 @@
   "job": "An operator runs a binary splitter, Skogestad's Column A with its drums, for what it sells: both products inside their quality zones, the distillate drawn as close to its spec as the analysers allow, at the least reboiler duty, against steps in the feed's rate and composition.",
   "decision": "Every minute the agent sets the reflux, 1.85 to 3.11 kmol/min, and the boilup, 2.18 to 3.83 kmol/min. It reads the two product analysers, the stage-15 tray temperature, its own reflux and boilup, both specs and the metered feed rate; never the column's 39 inner compositions or the feed's composition, which no analyser reads.",
   "unit": "kmol of boilup",
+  "history": "distillation-v1 was first frozen on 2026-11-30 on the default tie, 0.001. No release shipped that version, so on 2026-12-01 it was frozen again in place on the task's measured noise floor, 0.00227, and every line was recorded again (owner, 2026-12-01).",
   "prices": [
     {
       "field": "recovery_price",
