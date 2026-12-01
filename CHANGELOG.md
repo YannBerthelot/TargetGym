@@ -9,6 +9,26 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### wind_turbine frozen as `TargetGym/wind_turbine-v1` (2026-12-01)
+
+The fourth frozen task, under the v1 task protocol.
+
+- Its v1 record holds five lines on the scoring seeds, all on Python 3.14.10 and
+  JAX 0.11.2. The observation-only MPC saves 68.8 % [60.0 %, 74.4 %] over the
+  frozen reference, with no trip. Doing nothing trips on 53 of the 60 windows,
+  PPO 159 times and SAC 30 times; all three cost far more than the reference.
+- The card (`docs/cards/wind_turbine.md`) breaks the saving down by term. It
+  reports how fast each line runs the rotor near rated, which no price charges,
+  and an end effect: torque at its top over the window's last 5 s gains 0.33
+  points of the reference's J on near_rated. The owner accepted both
+  unpriced (2026-11-30).
+- `tg.score` runs doing nothing compiled, one episode at a time, whether its
+  episodes are saved or not, so a line assembled from saved episodes is the
+  line run in one process.
+
+Upgrade notes: `gymnasium.make("TargetGym/wind_turbine-v1")` gives the episode
+its score runs. A change to the task now becomes `wind_turbine-v2` beside it.
+
 ### wind_turbine joins the scored suite, on sourced prices (2026-11-30)
 
 The owner's picks of 2026-11-29 ("Published load, source all") and 2026-11-30

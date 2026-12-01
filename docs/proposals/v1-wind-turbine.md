@@ -51,7 +51,7 @@ window leaves no fatigue uncounted.
 | 6 | pass | Figure: `tests/energy/wind_turbine/test_wind_turbine_reality.py`, for example the rated generator torque, 43,093.55 N m [S1, p. 20], and the tower's first fore-aft frequency. Trips: `tests/test_failure_cost_bound.py::test_an_episode_with_a_trip_costs_more_than_any_without[wind_turbine]`. A trip costs 28,800 steps of rated production plus the callout, and the bound test shows that no window without one costs as much. Expert over doing nothing: doing nothing costs 20.81 $ a step against the expert's 6.71e-5, and it trips on 53 of the 60 windows. Determinism, `jit` and `vmap`: `tests/test_env_conformance.py`. All on int at b46a8485 (bob, 2026-11-30): 54 passed and 4 skipped by design. The skips are a disturbance declared and checked elsewhere, no attitude rate, not claimed unreachable, and the Cp/Ct table's known seam past tip-speed ratio 14.5. |
 | 7 | pass | `target_gym.benchmark_speed`, batch 256, one core on bob (2026-11-30): 0.0744 M steps/s, so a 2400-step window's share of the batch is 32 ms. |
 | 8 | pass | `docs/cards/wind_turbine.md` from `docs/cards/wind_turbine.json`, and the Gymnasium ID `TargetGym/wind_turbine-v1`. |
-| 9 | pass | `scripts/freeze_v1.py wind_turbine`, `data/v1/wind_turbine.json`. The callout is unsourced and the end effect noted (owner, 2026-11-30). |
+| 9 | pass | `scripts/freeze_v1.py wind_turbine` on the clean commit 95941147 (2026-12-01), `data/v1/wind_turbine.json`: `TargetGym/wind_turbine-v1`. The callout is unsourced and the end effect noted (owner, 2026-11-30). |
 
 **The stack (owner's conditions, 2026-11-30).** The record and the card name
 the Python and the JAX each line ran on (PR 352). The frozen-line canary was

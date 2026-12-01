@@ -1,6 +1,6 @@
 # Wind Turbine: the task card
 
-A v1 candidate, not frozen yet; its development stamp is wind_turbine-v6.
+Frozen as `TargetGym/wind_turbine-v1` on 2026-12-01 at commit `9594114783` (wind_turbine-v6).
 
 ## The job
 
@@ -78,3 +78,12 @@ The rest stay unsourced (owner, 2026-11-30: the callout, frozen with the bracket
 - A charge at the window's end. A policy that counts its steps gains 0.33 points of the reference's J beyond what the same move earns mid-window, by holding the torque command at its top for the last 5 s: the converter caps power at the set point, so below it the rotor's speed is drawn into power, and the slower rotor is left after the window. All of it is on near_rated (1.1 % there, against 0.06 % mid-window). The observation has no clock. The score is left as it is (owner, 2026-11-30).
 - Loads from rotational sampling, wind shear and tower shadow, and blade and drivetrain fatigue: the plant's tower loads sit under the published ones, so on the published design load the tower is about a third of the reference's cost.
 - Operation below rated wind (Regions 1.5 and 2) outside the near-rated transition, and a lidar's preview of the wind ahead.
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/wind_turbine-v1")
+```
