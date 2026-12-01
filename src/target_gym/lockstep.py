@@ -105,10 +105,10 @@ class Lockstep:
         return out
 
     def _execute(self, group):
-        key, fn, _, tree = self._waiting[group[0]]
+        key, fn, first, tree = self._waiting[group[0]]
         size = next(s for s in self.sizes if s >= len(group))
         rows = [self._waiting[i][2] for i in group]
-        rows += [rows[0]] * (size - len(group))
+        rows += [first] * (size - len(group))
         stacked = [jnp.stack(column) for column in zip(*rows)]
         if (key, size) not in self._batched:
             self._batched[key, size] = jax.jit(
