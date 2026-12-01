@@ -111,8 +111,8 @@ def gains(RL, test=None):
     row = RL.ROWS["cstr"]()
     row.test = {**row.test, **(test or {})}
     kept, build = {}, RL.ladder_controller
-    RL.ladder_controller = lambda rung, *a: kept.update({rung.name: rung}) or build(
-        rung, *a
+    RL.ladder_controller = lambda rung, *a: (
+        kept.update({rung.name: rung}) or build(rung, *a)
     )
     try:
         RL.build("cstr", row)

@@ -24,8 +24,7 @@ def cement_kiln_scenarios() -> tuple[dict, ...]:
             name="normal",
             overrides={},
             source="PHYSICS.md, section 4",
-            description="the kiln held on its free-lime target as the raw meal "
-            "swings",
+            description="the kiln held on its free-lime target as the raw meal swings",
             weight=1.0,
             events_per_h=1.0 / _SHIFT_H,
         ),

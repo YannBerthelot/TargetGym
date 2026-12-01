@@ -44,7 +44,7 @@ for label, loop in loops.items():
     res[label] = r
     print(
         f"{label:40s} blocks rise {r['travel']:.1f} K (end zones {r['end']:.1f}), crown span {r['crown_span']:.0f} K, fuel {r['fuel']:.2f}, "
-        f"marks lost {r['marks_h']:.1f} h, X min {r['X_min']:.3f}, glass lost at q10 1 % {100*r['lost']:.2f} %, total {r['total']:.2f}",
+        f"marks lost {r['marks_h']:.1f} h, X min {r['X_min']:.3f}, glass lost at q10 1 % {100 * r['lost']:.2f} %, total {r['total']:.2f}",
         flush=True,
     )
 json.dump(res, open(sys.argv[2], "w"), indent=1)

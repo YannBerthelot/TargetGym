@@ -53,8 +53,9 @@ def report(label, infos):
         r["travel"] = float(info["rise"][BURN:].sum())
         r["travel_end"] = float(info["rise_end"][BURN:].sum())
         r["crown_span"] = float(hot.max() - hot.min())
-        r["X_mean"], r["X_min"] = float(info["X"][BURN:].mean()), float(
-            info["X"][BURN:].min()
+        r["X_mean"], r["X_min"] = (
+            float(info["X"][BURN:].mean()),
+            float(info["X"][BURN:].min()),
         )
         rows.append(r)
     m = lambda f: float(np.mean([f(r) for r in rows]))  # noqa: E731
@@ -76,8 +77,8 @@ def report(label, infos):
         f"{label:34s} fuel {line['fuel']:.2f} | marks lost {line['marks_h']:.1f} h | blocks rise {line['travel']:.1f} K "
         f"(end zones {line['travel_end']:.1f}) | crown span {line['crown_span']:.0f} K | X {line['X_mean']:.3f} min {line['X_min']:.3f} | "
         + "total at q10 "
-        + ", ".join(f"{100*q:g}%: {line['total'][str(q)]:.2f}" for q in Q10)
-        + f" | glass lost at 1%: {100*line['contact_share']['0.01']:.2f}% | reboil share {100*line['reboil_share']:.2f}%",
+        + ", ".join(f"{100 * q:g}%: {line['total'][str(q)]:.2f}" for q in Q10)
+        + f" | glass lost at 1%: {100 * line['contact_share']['0.01']:.2f}% | reboil share {100 * line['reboil_share']:.2f}%",
         flush=True,
     )
     return line
