@@ -80,20 +80,44 @@ Three commands, which the task's session runs in this order (added
 
 ## Recording on GPU
 
-A task's MPC line is recorded on a GPU, starting with the first record after
-wind_turbine and distillation freeze (owner, 2026-12-01). Doing nothing, the
-expert, PPO, SAC and the tests stay on CPU, and the MPC lines frozen before
-then stay as they were recorded, on CPU.
+An MPC line may be recorded on a GPU, starting with the first record after
+wind_turbine and distillation freeze. Doing nothing, the expert, PPO, SAC and
+the tests stay on CPU, and the MPC lines frozen before then stay as they were
+recorded, on CPU.
 
-- **Where.** On the GPU the owner assigns for the record, since bob's cards
-  change hands. Check `nvidia-smi` first. A GPU that other jobs share runs a
-  solve far slower, because each of its many small kernels waits its turn. On
-  a shared card, also set `XLA_PYTHON_CLIENT_PREALLOCATE=false`. All of a
-  line's episodes run on one GPU model.
+- **Which device, task by task** (owner, 2026-12-01). Before a new MPC
+  record, time a few of its steps on CPU and on whatever GPU is free, and
+  record on the faster. The record names its device. Time whole-horizon
+  steps: cut the episode's loop short, never `max_steps`, since a shorter
+  episode plans a shorter horizon. A GPU pays when a plan is short and its
+  stages are heavy. It loses when a plan is long and its stages are light,
+  because it runs the stages one after another, each as a string of small
+  kernels.
+
+  Seconds an episode-step, the GPU's with 8 episodes in lockstep:
+
+  | Task | Plan | CPU | GPU | Records on |
+  |---|---|---|---|---|
+  | wind_turbine | 120 stages | 6.66 (bob, 4 cores) | 0.41 (L40S), 0.94 (GTX 1080 Ti) | GPU |
+  | hvac | 930 stages | 0.38 (bob, its frozen line) | about 90 (GTX 1080 Ti) | CPU |
+  | reactor | | | not eligible: scored on runs, which `--episodes` refuses | CPU |
+  | cstr | | | not eligible: its MPC is SciPy on the host | CPU |
+
+  The wind CPU and L40S figures are from the GPU study,
+  [PR 353](https://github.com/YannBerthelot/TargetGym/pull/353). hvac's CPU
+  figure is its frozen line's scoring time over its 34,560 steps, in one
+  process. The GTX 1080 Ti figures were measured on 2026-12-01 with the
+  deterministic flag on.
+- **Where.** On a free GPU: check `nvidia-smi` first. A GPU that other jobs
+  share runs a solve far slower, because each of its many small kernels waits
+  its turn. On a shared card, also set `XLA_PYTHON_CLIENT_PREALLOCATE=false`.
+  All of a line's episodes run on one GPU model.
 - **The environment.** A CUDA venv from the lock on Python 3.14, which gives
   the JAX the records name (0.11.2), plus the CUDA plugin of that same JAX. The
   second command only adds packages. Run with `.venv/bin/python` after it, not
-  `uv run`, whose sync would take them out again.
+  `uv run`, whose sync would take them out again. Unset `LD_LIBRARY_PATH` if
+  it names a system CUDA: the wheels bring their own libraries, and an older
+  system one makes JAX fall back to the CPU.
 
   ```bash
   uv sync --frozen --python 3.14
@@ -104,11 +128,11 @@ then stay as they were recorded, on CPU.
   batched (`--batch 8`), with XLA's deterministic GPU ops on, so that a rerun
   repeats bit for bit. Each scenario's seeds 200 to 207 fill one batch; its
   seeds 208 and 209 go in a second run, which then builds two lanes, not eight.
-  `GPU` is the assigned card's index.
+  `GPU` is the card's index.
 
   ```bash
   export CUDA_VISIBLE_DEVICES=$GPU XLA_FLAGS=--xla_gpu_deterministic_ops=true
-  .venv/bin/python scripts/record_v1.py hvac --lines mpc --batch 8 --episodes normal:200,normal:201,normal:202,normal:203,normal:204,normal:205,normal:206,normal:207
+  .venv/bin/python scripts/record_v1.py wind_turbine --lines mpc --batch 8 --episodes normal:200,normal:201,normal:202,normal:203,normal:204,normal:205,normal:206,normal:207
   ```
 
 - **The line.** Copy each run's `.v1_episodes/` into the checkout that records
