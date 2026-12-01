@@ -253,9 +253,9 @@ def test_a_price_that_is_no_parameter_is_refused(recorded, tmp_path):
 @pytest.mark.parametrize("source", sorted(cards.CARDS.glob("*.json")), ids=str)
 def test_every_card_is_current(source):
     text = cards.card(source.stem, json.loads(source.read_text()))
-    assert (
-        source.with_suffix(".md").read_text() == text
-    ), "run scripts/generate_cards.py"
+    assert source.with_suffix(".md").read_text() == text, (
+        "run scripts/generate_cards.py"
+    )
 
 
 @pytest.mark.parametrize(

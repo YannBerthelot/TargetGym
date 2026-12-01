@@ -285,7 +285,7 @@ def _draw_vessel(ax, state, params):
         ax,
         0.50,
         -0.10,
-        f"BORON {boron:.0f} ppm ●  ·  meter {meter:.0f} (late)" f"{drift}",
+        f"BORON {boron:.0f} ppm ●  ·  meter {meter:.0f} (late){drift}",
         color=_CYAN,
         size=7,
     )

@@ -950,6 +950,8 @@ The next release is 0.8.0, because these changes break code written for
   `action_noise`, default 0, as fractions of the action's span, in a shared
   stage (`base.actuate`) on He et al.'s two-band stiction model.
 - `experts.pid.filtered_derivative`, for a task's own derivative loop.
+- **A `py.typed` marker** (PEP 561), so mypy and pyright check calls into
+  TargetGym against its annotations.
 - **What an owner asks, beside the ratio.** `score_policy` and `compare` now
   report `beats_expert`, `expert_trips` and `policy_trips`, and each side's
   actuator `travel` and `reversals`. `score_policy` also reports each side's
