@@ -74,9 +74,9 @@ def test_every_rung_or_point_a_task_lacks_has_a_reason(ladder):
             "points": bool(row.points) or not row.loops,
         }
         missing = {rung for rung, there in present.items() if not there}
-        assert missing <= set(
-            row.why
-        ), f"{name}: no reason for {missing - set(row.why)}"
+        assert missing <= set(row.why), (
+            f"{name}: no reason for {missing - set(row.why)}"
+        )
 
 
 def test_bump_test_reads_the_first_order_datasheet(ladder):

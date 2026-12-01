@@ -21,18 +21,32 @@ from target_gym.benchmark import _per_seed, episode_keys
 __all__ = ["BASELOAD", "episode_costs", "rollouts", "score"]
 
 
-def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
+def rollouts(
+    spec,
+    params,
+    policy,
+    seeds,
+    n_steps: int | None = None,
+    apart: bool = False,
+    terms: bool = False,
+) -> dict:
     """``policy``'s episodes on ``seeds`` of ``spec`` at ``params``, every seed at
-    once in one compiled program. ``policy`` has the experts' form:
+    once in one compiled program; ``apart``, one seed at a time through one
+    compiled program for a single episode, so that an episode gives the same
+    numbers whichever seeds are run beside it. ``policy`` has the experts' form:
     ``memory = policy.reset(n)``, then ``action, memory = policy.step(memory,
-    obs)`` for one episode, pure, so it is vmapped over the seeds.
+    obs)`` for one episode, pure, so it is vmapped over the seeds. A policy
+    with ``start(memory, state) -> memory`` reads each episode's state once, at
+    its reset, as doing nothing reads where the reset left the actuators.
 
     Episode ``i`` is the one ``benchmark.run_policy`` runs on ``seeds[i]``: its
     reset and step keys, its parameters (``benchmark.seed_params``), and its plant
     frozen once it terminates. Returns per-episode, per-step ``reward``,
     ``tripped`` and, for a plant that stores what it buys, ``stored_value``, each
     ``(n, T)``; ``actions``, what the actuators did as fractions of their span,
-    ``(n, T, n_act)``; and each episode's ``length``."""
+    ``(n, T, n_act)``; and each episode's ``length``. With ``terms``, each
+    reward term ``k`` at ``"term:k"``, ``(n, T)``, as ``benchmark.run_policy``
+    records it."""
     env = spec.make_env()
     n = len(seeds)
     T = int(params.max_steps_in_episode) if n_steps is None else int(n_steps)
@@ -44,16 +58,21 @@ def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
     step_keys = jnp.concatenate([k for _, k in pairs], axis=1)
     stored = getattr(env, "stored_value", None)
     n_act = env.action_space(params).shape[0]
+    at_reset = getattr(policy, "start", None)
+    terms_fn = getattr(env, "reward_terms", None) if terms else None
+    m = 1 if apart else n  # the episodes one call of the program runs
 
     def run(reset_keys, step_keys, p, memory):
         obs, state = jax.vmap(env.reset_env, in_axes=(0, pa))(reset_keys, p)
+        if callable(at_reset):
+            memory = jax.vmap(at_reset)(memory, state)
         step = jax.vmap(env.step_env, in_axes=(0, 0, 0, pa))
         act = jax.vmap(policy.step)
 
         def body(carry, keys):
             obs, state, memory, done = carry
             action, memory = act(memory, obs)
-            action = jnp.reshape(jnp.asarray(action, jnp.float32), (n, n_act))
+            action = jnp.reshape(jnp.asarray(action, jnp.float32), (m, n_act))
             obs_n, state_n, r, term, info = step(keys, state, action, p)
             live = ~done
 
@@ -64,9 +83,9 @@ def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
             obs_n = freeze(obs_n, obs)
             state_n = jax.tree.map(freeze, state_n, state)
             tripped = info.get("tripped") if isinstance(info, dict) else None
-            tripped = jnp.zeros(n, bool) if tripped is None else tripped.astype(bool)
+            tripped = jnp.zeros(m, bool) if tripped is None else tripped.astype(bool)
             applied = info.get("applied_action") if isinstance(info, dict) else None
-            applied = action if applied is None else jnp.reshape(applied, (n, n_act))
+            applied = action if applied is None else jnp.reshape(applied, (m, n_act))
             out = {
                 "reward": jnp.where(done, 0.0, r),
                 "tripped": tripped & live,
@@ -75,13 +94,33 @@ def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
             }
             if stored is not None:
                 out["stored_value"] = jax.vmap(stored, in_axes=(0, pa))(state_n, p)
+            if terms:
+                step_terms = (
+                    info.get("reward_terms") if isinstance(info, dict) else None
+                )
+                if step_terms is None and terms_fn is not None:
+                    step_terms = jax.vmap(terms_fn, in_axes=(0, pa))(state_n, p)
+                out |= {f"term:{k}": v for k, v in (step_terms or {}).items()}
             return (obs_n, state_n, memory, done | term), out
 
-        start = (obs, state, memory, jnp.zeros(n, bool))
+        start = (obs, state, memory, jnp.zeros(m, bool))
         _, out = jax.lax.scan(body, start, step_keys)
         return out
 
-    out = jax.jit(run)(reset_keys, step_keys, p, policy.reset(n))
+    program = jax.jit(run)
+    if apart:
+        parts = [
+            program(
+                reset_keys[i : i + 1],
+                step_keys[:, i : i + 1],
+                jax.tree.map(lambda x: x[i : i + 1], p) if per_seed else p,
+                policy.reset(1),
+            )
+            for i in range(n)
+        ]
+        out = {k: jnp.concatenate([o[k] for o in parts], axis=1) for k in parts[0]}
+    else:
+        out = program(reset_keys, step_keys, p, policy.reset(n))
     out = {k: np.swapaxes(np.asarray(v), 0, 1) for k, v in out.items()}
     space = env.action_space(params)
     low = np.broadcast_to(np.asarray(space.low, float), (n_act,))
@@ -94,27 +133,31 @@ def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
     return out
 
 
-def episode_costs(spec, out: dict) -> np.ndarray:
-    """Each episode of :func:`rollouts` as ``evaluation.episode_cost`` reads it:
-    its mean cost per step over the scored window, with the edge charge."""
+def _episodes(out: dict) -> list:
+    """Each episode of :func:`rollouts` as an ``eval.Episode``, cut at its
+    length, its terms the reward terms and the store's value it recorded."""
     from target_gym.eval import Episode
 
-    costs = []
-    for i, L in enumerate(np.asarray(out["length"], int)):
-        terms = (
-            {"stored_value": out["stored_value"][i, :L]}
-            if "stored_value" in out
-            else {}
-        )
-        episode = Episode(
+    named = {k.removeprefix("term:"): k for k in out if k.startswith("term:")}
+    if "stored_value" in out:
+        named["stored_value"] = "stored_value"
+    return [
+        Episode(
             cost=-out["reward"][i, :L],
             in_band=np.zeros(L, bool),
             target_change=np.zeros(L, bool),
             failed=out["tripped"][i, :L],
-            terms=terms,
+            terms={k: np.asarray(out[v][i, :L], float) for k, v in named.items()},
+            actions=out["actions"][i, :L],
         )
-        costs.append(evaluation.episode_cost(spec, episode))
-    return np.asarray(costs, float)
+        for i, L in enumerate(np.asarray(out["length"], int))
+    ]
+
+
+def episode_costs(spec, out: dict) -> np.ndarray:
+    """Each episode of :func:`rollouts` as ``evaluation.episode_cost`` reads it:
+    its mean cost per step over the scored window, with the edge charge."""
+    return np.asarray([evaluation.episode_cost(spec, e) for e in _episodes(out)], float)
 
 
 # --- the charter's comparison -------------------------------------------------
@@ -173,7 +216,13 @@ def host_episode(spec, params, policy, seed) -> dict:
     own = as_policy(policy)
     if callable(getattr(own, "reset", None)):
         own.reset()
-    e = E.run_episode(spec, params, own, seed=int(seed))
+    return _episode_record(spec, E.run_episode(spec, params, own, seed=int(seed)))
+
+
+def _episode_record(spec, e) -> dict:
+    """``host_episode``'s record of the episode ``e`` (an ``eval.Episode``)."""
+    from target_gym import eval as E
+
     cost = evaluation.episode_cost(spec, e)
     window = evaluation.scored_window(spec, len(e.cost))
     edge = evaluation.of(spec).edge_charge
@@ -193,18 +242,42 @@ def host_episode(spec, params, policy, seed) -> dict:
     }
 
 
+def _kept(spec, scenario, params, policy, seeds, episodes) -> dict:
+    """``_scenario_run`` for a policy in the experts' form with ``start``: each
+    seed's episode as kept in ``episodes``, the others run compiled and apart,
+    then kept, each as ``host_episode`` records it."""
+    kept = {
+        int(s): None if episodes is None else episodes.get(scenario, int(s))
+        for s in seeds
+    }
+    todo = [s for s, e in kept.items() if e is None]
+    if todo:
+        out = rollouts(spec, params, policy, todo, apart=True, terms=True)
+        for seed, e in zip(todo, _episodes(out)):
+            kept[seed] = _episode_record(spec, e)
+            if episodes is not None:
+                episodes.put(scenario, seed, kept[seed])
+    runs = [kept[int(s)] for s in seeds]
+    return {
+        "costs": [r["cost"] for r in runs],
+        "trips": [r["trip"] for r in runs],
+        "travel": [r["travel"] for r in runs],
+        "reversals": [r["reversals"] for r in runs],
+    }
+
+
 def _scenario_run(
     name, spec, scenario, params, form, policy, seeds, protocol, episodes=None
 ):
     """``{"costs", "trips", "travel", "reversals"}`` per seed of ``policy`` in one
-    scenario, each cost as the charter reads it. ``episodes``, for a host policy,
-    keeps them: ``get(scenario, seed)``, None if not kept, and ``put``."""
+    scenario, each cost as the charter reads it. ``episodes``, for a host policy
+    or one that reads the state only at the reset, keeps them: ``get(scenario,
+    seed)``, None if not kept, and ``put``."""
     from target_gym import eval as E
     from target_gym import scoring_runs
+    from target_gym.api import FullState
 
     if protocol:
-        from target_gym.api import FullState
-
         # A FullState that reads the state only at the reset (the experts' form
         # with ``start``) runs compiled: a run's episodes are not kept apart, and
         # on the host one is a week of steps.
@@ -239,6 +312,14 @@ def _scenario_run(
             costs += out["costs"]
             trips += out["trips"]
         return {"costs": costs, "trips": trips}
+    if isinstance(policy, FullState):
+        # A FullState that reads the state only at the reset (the experts' form
+        # with ``start``) runs compiled, as on the host doing nothing on
+        # wind_turbine's 60 windows takes 12 min. Its episodes run apart, so one
+        # kept and assembled is the one a whole run gives.
+        inner = policy.policy
+        if all(callable(getattr(inner, m, None)) for m in ("reset", "step", "start")):
+            return _kept(spec, scenario, params, inner, seeds, episodes)
     if form == "compiled":
         out = rollouts(spec, params, policy, seeds)
         actions = [out["actions"][i, :L] for i, L in enumerate(out["length"])]
