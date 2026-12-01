@@ -64,8 +64,7 @@ def unstable_cstr_scenarios() -> tuple[dict, ...]:
         _row(
             "grade_change",
             {"setpoint_step": _GRADE_STEP},
-            source="[L1, p. 3: zones at 513 to 537 K]; [L2, section 3.2]; "
-            "[ST4]; [ST5]",
+            source="[L1, p. 3: zones at 513 to 537 K]; [L2, section 3.2]; [ST4]; [ST5]",
             description="a grade change moves the zone's setpoint up 24 K; in a "
             "stream, to the other grade, held until the next change",
             weight=_GRADE_SHARE,

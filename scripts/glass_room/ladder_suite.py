@@ -45,9 +45,7 @@ def cascade(table, outer=True):
         "cascade", loops, np.ones((1, 1)), (Cascade(lambda o, xp: o[0], rest, inner),)
     )
     read = lambda o, xp: xp.stack([o[4]])  # noqa: E731
-    target = lambda o, xp: xp.stack(
-        [xp.asarray(L.PLACED, dtype=xp.float32)]
-    )  # noqa: E731
+    target = lambda o, xp: xp.stack([xp.asarray(L.PLACED, dtype=xp.float32)])  # noqa: E731
     return ladder_controller(rung, read, target, ROW.balance, DT)
 
 
@@ -87,7 +85,7 @@ for label, c in POLICIES.items():
     r = res[label]
     print(
         f"{label}: J median {r['J_median']:.2f}, mean {r['J_mean']:.2f} | fuel {r['fuel']:.2f} | glass lost "
-        f"{100*r['lost']:.2f} % | hours under a mark: "
+        f"{100 * r['lost']:.2f} % | hours under a mark: "
         + ", ".join(f"{n} {h:.1f}" for n, h in r["mark_h"].items()),
         flush=True,
     )

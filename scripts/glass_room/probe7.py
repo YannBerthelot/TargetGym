@@ -37,9 +37,7 @@ def controller(sp, boost, valve_ff=False, table=True):
     loops = (Pi(0, L.OUTER["kc"], L.OUTER["ti"], L._alpha(L.OUTER["tf"])),)
     inner = Pi(0, L.INNER["kc"], L.INNER["ti"], L._alpha(L.INNER["tf"]))
     if table:
-        rest = lambda o, xp: CROWN_DESIGN + G_TABLE * (
-            o[8] / PULL_DESIGN - 1.0
-        )  # noqa: E731
+        rest = lambda o, xp: CROWN_DESIGN + G_TABLE * (o[8] / PULL_DESIGN - 1.0)  # noqa: E731
     else:
         rest = lambda o, xp: CROWN_DESIGN  # noqa: E731
     cas = Cascade(lambda o, xp: o[0], rest, inner)

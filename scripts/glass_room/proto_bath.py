@@ -150,7 +150,7 @@ def main():
             )().items()
         }
     )
-    for name in (() if only3 else ("bath", "floor3", "floor_end", "X")):
+    for name in () if only3 else ("bath", "floor3", "floor_end", "X"):
         y = t[name][24 * H :] - t[name][24 * H - 1]
         final = y[-1]
         theta = float(np.argmax(np.abs(y) > 0.05 * abs(final)) * DT)
@@ -162,8 +162,8 @@ def main():
             peak=float(y[np.argmax(np.abs(y))] / 5.0),
         )
         print(
-            f"2. crown setpoint +5 K: {name:9s} gain {final/5.0:+.4f} per K, first 5 % at {theta/3600:.1f} h, "
-            f"lag {(t63-theta)/3600:.1f} h, largest {fits[name]['peak']:+.4f} per K",
+            f"2. crown setpoint +5 K: {name:9s} gain {final / 5.0:+.4f} per K, first 5 % at {theta / 3600:.1f} h, "
+            f"lag {(t63 - theta) / 3600:.1f} h, largest {fits[name]['peak']:+.4f} per K",
             flush=True,
         )
     res["step"] = fits
@@ -185,9 +185,9 @@ def main():
             label = f"loop on {'the true bath mean' if which == 'bath' else 'the floor couple under bay 3'}, gain x{scale:g}"
             res[label] = dict(r, kc=kc * scale, ti_h=ti / 3600.0)
             print(
-                f"3. {label:48s} Kc {kc*scale:.2f} K/K, Ti {ti/3600:.1f} h | blocks rise {r['travel']:.1f} K (end zones {r['end']:.1f}), "
+                f"3. {label:48s} Kc {kc * scale:.2f} K/K, Ti {ti / 3600:.1f} h | blocks rise {r['travel']:.1f} K (end zones {r['end']:.1f}), "
                 f"bath sd {r['bath_sd']:.2f} K, crown span {r['crown_span']:.0f} K, fuel {r['fuel']:.2f}, marks lost {r['marks_h']:.1f} h, "
-                f"X min {r['X_min']:.3f}, glass lost at q10 1 % {100*r['lost']:.2f} %, total {r['total']:.2f}",
+                f"X min {r['X_min']:.3f}, glass lost at q10 1 % {100 * r['lost']:.2f} %, total {r['total']:.2f}",
                 flush=True,
             )
     f = jax.jit(lambda seed: run(p, seed, N))
@@ -195,7 +195,7 @@ def main():
     res["crown held"] = r
     print(
         f"3. crown held, no second loop: blocks rise {r['travel']:.1f} K, bath sd {r['bath_sd']:.2f} K, fuel {r['fuel']:.2f}, "
-        f"glass lost at q10 1 % {100*r['lost']:.2f} %, total {r['total']:.2f}",
+        f"glass lost at q10 1 % {100 * r['lost']:.2f} %, total {r['total']:.2f}",
         flush=True,
     )
     json.dump(res, open(sys.argv[1], "w"), indent=1)
