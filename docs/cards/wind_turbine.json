@@ -1,6 +1,6 @@
 {
   "job": "A wind farm's turbine controller runs a 5 MW turbine above rated wind: it delivers the power the wind makes available, up to the rating or a curtailment's level, and spends as little as it can of the tower's fatigue life and the pitch system's wear doing so.",
-  "decision": "Every 0.25 s the agent sets the blade pitch rate and the generator torque rate. It reads the rotor speed, the pitch, the generator torque, the electrical power, the rating, the nacelle's fore-aft acceleration and the nacelle anemometer; never the wind the rotor sees, the tower's deflection or the window's mean wind.",
+  "decision": "Every 0.25 s the agent commands the blade pitch and the generator torque, which the actuators follow at up to 8 deg/s and 15 kN m/s. It reads the rotor speed, the pitch, the generator torque, the electrical power, the rating, the nacelle's fore-aft acceleration and the nacelle anemometer; never the wind the rotor sees, the tower's deflection or the window's mean wind.",
   "unit": "USD",
   "prices": [
     {
@@ -71,5 +71,26 @@
     "Loads from rotational sampling, wind shear and tower shadow, and blade and drivetrain fatigue: the plant's tower loads sit under the published ones, so on the published design load the tower is about a third of the reference's cost.",
     "Operation below rated wind (Regions 1.5 and 2) outside the near-rated transition, and a lidar's preview of the wind ahead."
   ],
-  "unsourced_accepted": "owner, 2026-11-30: the callout, frozen with the bracketed prices picked"
+  "unsourced_accepted": "owner, 2026-11-30: the callout, frozen with the bracketed prices picked",
+  "breakdown": {
+    "source": "each cost term of the env's reward, its mean a step over the window, the reference on the host (scorecard.host_episode) and the MPC's 60 saved windows, seeds 200 to 209, at commit b46a8485 on bob, the machine that recorded the MPC line",
+    "terms": {
+      "Production lost": {
+        "expert": 3.16026e-05,
+        "mpc": 6.5431e-06
+      },
+      "Tower fatigue": {
+        "expert": 2.09995e-05,
+        "mpc": 4.514e-06
+      },
+      "Pitch wear": {
+        "expert": 9.1178e-06,
+        "mpc": 9.8822e-06
+      },
+      "Trips": {
+        "expert": 5.4095e-06,
+        "mpc": 0.0
+      }
+    }
+  }
 }

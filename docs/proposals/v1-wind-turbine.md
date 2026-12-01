@@ -46,8 +46,8 @@ window leaves no fatigue uncounted.
 | 1 | pass | The job above. `docs/cards/wind_turbine.md`. |
 | 2 | pass, one price unsourced and one end effect, both by the owner | Every price that trades one goal against another has a published source except the callout ("Prices", below). The owner froze the task with the callout unsourced (2026-11-30); it is under 1 % of the reference's cost. The end probe found a 0.33-point gain on the reference's J from the torque at its top over the window's last 5 s, beyond what the same move earns mid-window, all of it on near_rated. The owner accepted it, noted on the card (2026-11-30). See "What the window's end pays", below. |
 | 3 | pass | The ladder keeps `published`: S1's baseline controller (Jonkman 2009, ch. 7) with gains from its recipe. At the published design load, peak shaving buys tower life with production that no longer pays. Frozen by `scripts/reference_ladder.py --freeze` on the clean commit 55f8d88d (PR 350), `data/reference/wind_turbine.json`. On the scoring seeds it costs 6.713e-5 $ a step and trips once, on the extreme gust. |
-| 4 | pass | `scripts/record_v1.py wind_turbine` on bob, on Python 3.14.10 and JAX 0.11.2 (the lock's environment; owner, 2026-11-30), `data/v1_records/wind_turbine.json`. Doing nothing, the expert, PPO and SAC ran at b46a8485. The MPC's 60 windows ran as `--episodes` lanes on a clean clone at 681649b6, which has the same plant, scoring and reference parts, and were assembled at b46a8485. Doing nothing: -309,955 % [-628,370 %, -62,542 %], 53 of 60 windows tripped. The MPC: MPC_SAVING. PPO: -84,550 % [-213,483 %, -15,891 %], 159 trips. SAC: -936 % [-2,661 %, -229 %], 30 trips. PPO and SAC ran 30 runs each. |
-| 5 | MPC_ITEM5_STATUS | MPC_ITEM5_EVIDENCE |
+| 4 | pass | `scripts/record_v1.py wind_turbine` on bob, on Python 3.14.10 and JAX 0.11.2 (the lock's environment; owner, 2026-11-30), `data/v1_records/wind_turbine.json`. Doing nothing, the expert, PPO and SAC ran at b46a8485. The MPC's 60 windows ran as `--episodes` lanes on a clean clone at 681649b6, which has the same plant, scoring and reference parts, and were assembled at b46a8485. The savings over the reference, with their 95 % intervals: doing nothing -3.10e7 % [-6.28e7 %, -6.25e6 %], 53 of 60 windows tripped (it costs 310,000 times the reference); the MPC +68.8 % [+60.0 %, +74.4 %], no trip, all 60 windows on bob; PPO -8.45e6 % [-2.13e7 %, -1.59e6 %], 159 trips; SAC -93,577 % [-266,148 %, -22,908 %], 30 trips. PPO and SAC ran 30 runs each. |
+| 5 | pass | Recorded: the observation-only MPC saves 68.8 % [60.0 %, 74.4 %] over the frozen reference, with no trip: 62 % to 75 % on each scenario but the extreme gust, where the reference trips once and the MPC saves 100 %. By term (the card's breakdown): 54 % of the saving is production the reference leaves, 36 % the tower's fatigue and 12 % the reference's one trip, and the MPC spends 8 % more pitch travel. Part of it comes from running the rotor fast, which nothing short of the trip prices ("The rotor's speed band", below). The probe below gave 69.5 % [49.5 %, 78.5 %] at the same prices. |
 | 6 | pass | Figure: `tests/energy/wind_turbine/test_wind_turbine_reality.py`, for example the rated generator torque, 43,093.55 N m [S1, p. 20], and the tower's first fore-aft frequency. Trips: `tests/test_failure_cost_bound.py::test_an_episode_with_a_trip_costs_more_than_any_without[wind_turbine]`. A trip costs 28,800 steps of rated production plus the callout, and the bound test shows that no window without one costs as much. Expert over doing nothing: doing nothing costs 20.81 $ a step against the expert's 6.71e-5, and it trips on 53 of the 60 windows. Determinism, `jit` and `vmap`: `tests/test_env_conformance.py`. All on int at b46a8485 (bob, 2026-11-30): 54 passed and 4 skipped by design. The skips are a disturbance declared and checked elsewhere, no attitude rate, not claimed unreachable, and the Cp/Ct table's known seam past tip-speed ratio 14.5. |
 | 7 | pass | `target_gym.benchmark_speed`, batch 256, one core on bob (2026-11-30): 0.0744 M steps/s, so a 2400-step window's share of the batch is 32 ms. |
 | 8 | pass | `docs/cards/wind_turbine.md` from `docs/cards/wind_turbine.json`, and the Gymnasium ID `TargetGym/wind_turbine-v1`. |
@@ -60,7 +60,8 @@ checked on the stack CI's records job uses, `uv sync --frozen` under
 `test_v1_freeze`'s re-score of doing nothing and the expert against this record
 gives a worst relative gap of 2.5e-6 against its 1e-3, with the same trips on
 every scenario. Doing nothing, stepped on the host, took 705 s on one bob core,
-past what the records job's 15 min allows. PR 357 runs it compiled: 168 s.
+past what the records job's 15 min allows. PRs 357 and 358 run it compiled, one
+window at a time: 90 to 182 s on bob, depending on its load, with the same gap.
 
 ## Prices (item 2)
 
@@ -167,8 +168,8 @@ with its 95 % interval:
 
 At the high corner the MPC still planned at the low corner's prices, so that
 column is a lower bound. At the picked prices (39 $/MWh, 0.19 deg a step) the
-probe gave 69.5 % (49.5 to 78.5), also a lower bound. The record above plans
-at the picked prices.
+probe gave 69.5 % (49.5 to 78.5), also a lower bound. The record plans at the
+picked prices and saves 68.8 % (60.0 to 74.4) on all ten seeds.
 
 S5's tower damper [S5, Eq. 6], added around the expert, saves 13 % (against
 S5's published 8 % of tower damage). Its gain was tuned by hand on one scoring
