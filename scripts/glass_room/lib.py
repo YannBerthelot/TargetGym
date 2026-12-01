@@ -62,9 +62,7 @@ def cascade(setpoint=PLACED, outer=True, bias=None, crown_rest=CROWN_REST):
     cas = Cascade(lambda o, xp: o[0], lambda o, xp: crown_rest, inner)
     rung = Rung("cascade", loops, np.ones((1, 1)), (cas,))
     read = lambda o, xp: xp.stack([o[4]])  # noqa: E731
-    target = lambda o, xp: xp.stack(
-        [xp.asarray(setpoint, dtype=xp.float32)]
-    )  # noqa: E731
+    target = lambda o, xp: xp.stack([xp.asarray(setpoint, dtype=xp.float32)])  # noqa: E731
     return ladder_controller(rung, read, target, bias, DT)
 
 
