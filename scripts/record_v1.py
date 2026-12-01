@@ -89,8 +89,9 @@ class Hold:
     """Doing nothing: the actuators held where the reset left them. It reads
     the state once, at an episode's first step, for where they are, as an
     operator reads the valve positions; a run's stream wraps the plant. On the
-    host it is ``policy(obs, state)``; in the experts' form with ``start`` it runs
-    compiled where a run cannot be split into episodes (``scorecard.score``)."""
+    host it is ``policy(obs, state)``; in the experts' form with ``start``
+    ``scorecard.score`` runs it compiled, one episode at a time, so an episode
+    saved by ``--episodes`` is the one a whole run gives."""
 
     def __init__(self, env, params):
         self.env, self.params = env, params
