@@ -359,9 +359,7 @@ def _gpu(**change):
     ],
     ids=["gpu-among-cpu", "other-jax"],
 )
-def test_the_assembler_refuses_episodes_run_on_different_stacks(
-    saved, tmp_path, other
-):
+def test_the_assembler_refuses_episodes_run_on_different_stacks(saved, tmp_path, other):
     _edit(_results(saved)[0], lambda r: r.update(stack=other))
     with pytest.raises(ValueError, match="different stacks"):
         _assembled(saved, tmp_path)
@@ -378,12 +376,37 @@ def test_the_assembler_refuses_episodes_run_on_different_stacks(
     ],
     ids=["model", "cuda", "driver", "deterministic"],
 )
-def test_the_assembler_refuses_gpu_episodes_of_different_gpus(
-    saved, tmp_path, other
-):
+def test_the_assembler_refuses_gpu_episodes_of_different_gpus(saved, tmp_path, other):
     paths = _results(saved)
     for path in paths:
         _edit(path, lambda r: r.update(stack=GPU_STACK))
     _edit(paths[-1], lambda r: r.update(stack=other))
     with pytest.raises(ValueError, match="different stacks"):
         _assembled(saved, tmp_path)
+
+
+def test_a_gpu_is_named_by_model_cuda_driver_and_the_deterministic_flag():
+    # JAX's GPU backend gives CUDA's version as "cuda <major * 1000 + minor * 10>"
+    # (12.9 as "cuda 12090", as on bob's L40S, JAX 0.11.2, 2026-12-01).
+    named = record_v1.gpu(
+        "NVIDIA L40S",
+        "cuda 12090",
+        "580.178.04",
+        "--xla_force_host_platform_device_count=1 --xla_gpu_deterministic_ops=true",
+    )
+    assert named == GPU_STACK["gpu"]
+
+
+@pytest.mark.parametrize(
+    "flags, on",
+    [
+        ("", False),
+        ("--xla_gpu_deterministic_ops=true", True),
+        ("--xla_gpu_deterministic_ops", True),  # a bare boolean flag is on
+        ("--xla_gpu_deterministic_ops=false", False),
+        ("--xla_gpu_deterministic_ops=true --xla_gpu_deterministic_ops=false", False),
+        ("--xla_gpu_deterministic_ops_extra=true", False),  # another flag
+    ],
+)
+def test_the_deterministic_flag_is_read_from_xla_flags(flags, on):
+    assert record_v1.gpu("m", "cuda 12090", None, flags)["deterministic"] is on

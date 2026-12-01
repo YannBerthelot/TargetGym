@@ -158,7 +158,7 @@ def test_a_card_says_which_line_was_recorded_on_a_gpu(recorded, tmp_path):
     assert "The lines were recorded on Python 3.14.10 and JAX 0.11.2 (" in text
     assert (
         "MPC on the observation: Python 3.14.10 and JAX 0.11.2 on a GPU, "
-        "an NVIDIA L40S with CUDA 12.9" in text
+        "NVIDIA L40S, CUDA 12.9)" in text
     )
     for line in rec["lines"].values():
         line["stack"] = {**cpu, "gpu": {**gpu, "deterministic": True}}
@@ -166,8 +166,9 @@ def test_a_card_says_which_line_was_recorded_on_a_gpu(recorded, tmp_path):
     text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
     assert (
         "Every line was recorded on Python 3.14.10 and JAX 0.11.2 on a GPU, "
-        "an NVIDIA L40S with CUDA 12.9." in text
+        "NVIDIA L40S, CUDA 12.9." in text
     )
+
 
 def test_the_gymnasium_id_appears_once_frozen(recorded, tmp_path):
     before = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
