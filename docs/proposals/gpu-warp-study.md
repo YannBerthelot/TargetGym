@@ -17,8 +17,11 @@ on every iteration; running it only when needed makes a GPU iteration 2.0x
 faster (1.1x on CPU, bit for bit), and the per-stage KKT linear algebra is the
 next target. On the record path at its real 120-stage horizon, 8 episodes
 batched on GPU with that fix run 16x faster per episode-step than a 4-core
-CPU process (PR 347's figures were taken at a 12-stage horizon). Derivative kernels work in Pallas but buy at most about 1.3x after
-that. MPPI is not as good, by two to three orders of magnitude. Domain
+CPU process (PR 347's figures were taken at a 12-stage horizon). With XLA's
+deterministic flag (2 % slower) the GPU results repeat bit for bit, and with
+or without the fix; whole wind episodes then cost within -2.9 to +4.2 % of the
+CPU record's, so a GPU record would be a new record, not the CPU's values.
+Derivative kernels work in Pallas but buy at most about 1.3x after that. MPPI is not as good, by two to three orders of magnitude. Domain
 randomisation compiles once, and the persistent cache removes 89 to 94 % of
 an env rollout's compile (about 60 % of the solver's).
 
@@ -267,7 +270,8 @@ them the gradient check's kernel), 1313 for all of it (`bench_step.py` 225,
 Pallas comparison. The follow-up's probes (sections 5 to 7: `mpc_probe.py`,
 `hlo_attrib.py`, `pallas_ad.py`, `mppi_probe.py`, `compile_probe.py`,
 `hybrid_step.py`) add 1003 lines, with no budget set before writing them;
-`record_path_probe.py` came in at 146 lines against a budget of 150.
+`record_path_probe.py` came in at 146 lines against a budget of 150, and
+`full_episode_probe.py` at 76, with no budget set before writing it.
 
 ### Agreement
 
@@ -461,9 +465,9 @@ not changed). Result, GPU 2:
   and 15 with them. With them, the plain, unrolled and conditional solvers gave
   the same 20-step reward to every digit. Without them, the conditional
   solver's 12-step reward differs from the plain one's by 3e-4 relative. So the
-  fix changes no more than recompiling already does, but on GPU it is not bit
-  for bit, and GPU records would need re-recording or a check that they stay
-  within their stated precision.
+  fix changes no more than recompiling already does. With XLA's deterministic
+  flag it is bit for bit on GPU too (below, "Reproducible GPU results"): the
+  default GPU kernels' summation order is what moves the path.
 - **CPU** (smithers, 8 cores of a Xeon E5-2687W v4; the records run on
   CPU): 1.1x, and bit for bit. Re-solves of 26 iterations take 16.2 s
   against 17.8 s (622 against 685 ms an iteration), with the same iteration
@@ -513,13 +517,70 @@ load, seed 200 on (seeds 200 to 207 when batched):
   moved the 12-step reward by under 3 % on six and by about 33 % on two
   (seed 201: -1.586e-4 against -1.194e-4; seed 206: -0.972e-4 against
   -1.487e-4), with different iteration counts: the solves stop at other points
-  within tolerance and the episodes part. Whether that washes out over 2400
-  steps was not measured.
+  within tolerance and the episodes part. The next subsection traces that to
+  the default GPU kernels and follows it over whole episodes.
 - **A wind record** is 144 000 episode-steps (PR 347's count): about 266
   process-hours of 4 cores at 3.9 GB each on CPU as today, or about 16
   GPU-hours in one 4.2 GB process at 8 episodes with fix 1. These pinned
   runs are an upper bound on the CPU's rate; the live record's 54 unpinned
   processes contend for cores.
+
+### Reproducible GPU results
+
+XLA has a switch for this: `XLA_FLAGS=--xla_gpu_deterministic_ops=true`. It
+makes XLA use deterministic kernels only, with no floating-point atomics in
+scatters and reductions (the solver's scatter-adds among them). The promise is
+the same bits from the same program on the same GPU model, JAX and CUDA, run
+after run. It does not make two different programs agree. A code change such
+as fix 1, another GPU model or another JAX version still rounds differently, as
+two CPU programs do: the CPU records are bit for bit only for one program on
+one CPU (`record_v1.host()`). The 12-step probe, 8 lanes with fix 1, on bob's
+GPU 1:
+
+- **Without the flag, not quite reproducible.** The same program run twice (on
+  GPU 2, then GPU 1) gave the same bits on 7 lanes of 8. On seed 204 the IPM's
+  iteration counts parted from the fifth solve and one action at step 9, by one
+  float32 step (6e-8). The 12-step reward agreed to 10 digits.
+- **With the flag, a different program.** Against the default, the 12-step
+  reward moved 0.2 to 22 % (seed 201 22 %, seed 206 13 %), as with fix 1. It
+  cost 2 % (3.46 s a lockstep step against 3.40 s).
+- **With the flag, reproducible.** A second run, compiled afresh in its own
+  process on the same GPU while two other jobs shared it, gave the same bits
+  as the first on all 8 lanes: every action and every iteration count.
+
+Whole episodes then tested whether the parting at 12 steps lasts.
+`full_episode_probe.py` runs the record's own line (`observation_only_mpc` on
+`scenario_params`, each episode through `scorecard.host_episode`, as the
+record saves it) for normal seeds 203, 206 and 207, all 2400 steps, in
+lockstep on GPU 1 with the flag. The code was the record's commit (681649b6)
+plus PR 347's `lockstep.py`, and the CPU record's saved episodes were the
+reference (bob's EPYC 9454):
+
+| seed | CPU record | GPU, fix 1 | GPU, no fix | GPU against CPU |
+| --- | --- | --- | --- | --- |
+| 203 | 1.2130e-5 | 1.1775e-5 | 1.1775e-5 | -2.9 % |
+| 206 | 1.2625e-5 | 1.3158e-5 | 1.3158e-5 | +4.2 % |
+| 207 | 1.5316e-5 | 1.5385e-5 | 1.5385e-5 | +0.4 % |
+
+- **Fix 1 changes nothing on GPU with the flag.** With and without it, the
+  three episodes agree bit for bit: cost, travel, reversals and every term.
+  So the 12-step gaps between the two (up to 33 %, earlier in this section)
+  did not come from fix 1's arithmetic. They came from the default kernels,
+  whose summation order shifts with the program around them.
+- **GPU against CPU: the gap shrinks but does not vanish.** The 12-step
+  rewards differed by up to 33 %. The episode costs differ by -2.9 to +4.2 %
+  (+0.6 % on the mean of the three), and neither tripped. The paths stay
+  apart: the terms differ by up to 18 % (seed 206's tower load) and the
+  reversals by 2 to 19 of about 180. Seed to seed, the CPU record's 10 normal
+  episodes spread with a standard deviation of 19.5 % of their mean (6.2 % on
+  the mean of 10). A per-seed gap of about 4 % would move that mean by about
+  1 %, well inside its own sampling error. So a GPU record would agree with
+  the CPU record statistically, but not bit for bit. It would be a separate
+  record, run whole on GPU, never mixed seed by seed with CPU episodes. Three
+  seeds of one scenario are a small sample.
+- **Pinning a GPU record** takes the same commit, GPU model, JAX, jaxlib and
+  CUDA versions, and the flag. `record_v1.host()` saves the host's name and
+  CPU today, so it would add the GPU model, the versions and `XLA_FLAGS`.
 
 ### Fix 2: the KKT recursion, which is what is left
 
@@ -742,8 +803,8 @@ dependency, and it can carry forward-mode derivatives, which Warp cannot.
 1. **Run the restoration only when it is needed** (fix 1, section 5): one line
    of `ipm.py`, `jax.lax.cond(resto, restore, lambda q: q, z)`. Each IPM
    iteration gets 2.0x faster on GPU and 1.1x on CPU, bit for bit on CPU. It
-   restamps no task. On GPU it moves the iteration paths as any recompile does,
-   so GPU records would need re-recording; CPU records keep their values.
+   restamps no task. On GPU it is bit for bit too with XLA's deterministic
+   flag (three whole wind episodes); without the flag no GPU result is.
 2. **Then the KKT recursion** (fix 2), now 72 % of a GPU iteration: per-stage
    cuSOLVER and cuBLAS calls on small blocks. Write the stage factor and solve
    as fused `jnp` code, or solve the recursion in parallel in time. Not yet
@@ -752,9 +813,12 @@ dependency, and it can carry forward-mode derivatives, which Warp cannot.
    record's 120-stage horizon, 8 episodes in lockstep on GPU 2 with fix 1 take
    0.41 s an episode-step against 6.66 s for a 4-core CPU process today (16x),
    in 4.2 GB for all 8 against 3.9 GB each: a wind record in about 16
-   GPU-hours (batching alone, PR 347 as is: 10.5x). But a GPU solve's path changes with every compiled program (the
-   12-step reward moved 0.2 to 1.2 %), and the records are deterministic on
-   one CPU only today. That is the owner's call.
+   GPU-hours (batching alone, PR 347 as is: 10.5x). Run with
+   `XLA_FLAGS=--xla_gpu_deterministic_ops=true` (2 % slower): GPU results are
+   then reproducible run to run, as the CPU's are on one CPU. They still differ
+   from the CPU's per episode (-2.9 to +4.2 % in cost on three wind seeds, a
+   fifth of the seed-to-seed spread), so a GPU record is a new record, run
+   whole on GPU. That is the owner's call.
 4. **Share a persistent compile cache across record processes:** each one now
    compiles the solver for about 4 minutes (three programs) before its first
    solve. On bob first, given the cache crash seen on smithers.
@@ -828,7 +892,8 @@ the `reactor` (1.15 to 1.4x).
    freezes. It touches no fingerprint.
 2. **Records on GPU:** keep them on CPU (deterministic on one CPU), or move
    them to GPU batches after fix 1 (16x per episode-step at 8 episodes, in a
-   seventh of the memory) and re-record with GPU values.
+   seventh of the memory), with the deterministic flag, and re-record each
+   task whole with GPU values (within a few % of the CPU's per episode).
 3. **Fix 2 (the KKT recursion):** prototype the fused or parallel-in-time
    version next, or stop at fix 1.
 4. **Warp:** not adopted (recommended), or adopted for named tasks with the
@@ -852,6 +917,7 @@ On bob in `~/scratch/2026-11-30-warp-study/out/`: env stepping (`gpu.jsonl`,
 `mpc_runs.jsonl`, `mpc/`, `hlo_plain/`, `hlo_cond/`), derivative kernels
 (`pallas_ad.jsonl`, `pallas_ad_time.jsonl`), MPPI (`mppi.jsonl`, the first
 version; `mppi2.jsonl`), compile (`compile.jsonl`), the record path
-(`record_path.jsonl`). On smithers in
+(`record_path.jsonl`, its `setting` field naming the deterministic runs),
+whole episodes (`full_episode.jsonl`). On smithers in
 `~/scratch/2026-11-30-warp-study/out/` (`cpu.jsonl`, `mpc_cpu.jsonl`). All kept
 until 2026-12-15.
