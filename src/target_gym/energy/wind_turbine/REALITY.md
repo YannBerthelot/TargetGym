@@ -320,6 +320,25 @@ All were fetched twice and the cited phrases found both times, except where mark
   moment mean about 30 to 50 MN m above rated, per-run range about 0 to 85 MN m.
   Fetched once.
 
+### Added for the v1 prices (fetched twice, 2026-11-29)
+
+- [S25] again, for the design load: Fig. 13 (Mann turbulence, neutral stability)
+  gives the tower-base fore-aft DEL at 71 to 101 MN m over the 12 to 24 m/s bins;
+  their fourth-power mean is about 86 MN m, on the task's own basis (rainflow, 2e6
+  cycles, 20 years, slope 4). Figs. 13 and 14 give ROSCO's pitch activity as 0.41
+  to 0.77 deg/s, read as accumulated travel: 0.10 to 0.19 deg a 0.25 s step. No
+  published design travel was found.
+- [S27] NREL, Cost of Wind Energy Review: 2022 Edition, NREL/TP-5000-88335. Slide
+  60, the land-based reference project in 2022 dollars: capital cost 1,750 $/kW, of
+  which the turbine 969, its tower 245 and its pitch system 12 $/kW. Slide 62: LCOE
+  39 $/MWh. The 2024 Edition gives 1,968 $/kW and 42 $/MWh; LBNL's Land-Based Wind
+  Market Report 2024 gives wind's 2023 market value as 13 to 60 $/MWh across regions
+  (p. 6) and an LCOE of 49 (p. 5).
+- [S28] V. Hines, A. Ogilvie, C. Bond, Continuous Reliability Enhancement for Wind
+  (CREW) Database: Wind Plant Reliability Benchmark, Sandia, SAND2013-7288, 2013.
+  Table 1: a fleet's mean downtime per event, 1.3 h (2013) and 2.5 h (2011). Nothing
+  specific to an overspeed trip was found.
+
 ## How often each window occurs
 
 Added 2026-11-08 for the frequency-weighted headline. The extreme operating

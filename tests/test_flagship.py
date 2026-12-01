@@ -47,8 +47,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 
 #: The owner's choice of 2026-11-24, less the two tasks parked on 2026-11-28
-#: (owner, 2026-11-29).
-SCORED = {"reactor", "hvac", "cstr"}
+#: (owner, 2026-11-29), and wind_turbine, which joined under the v1 task
+#: protocol (owner, 2026-11-30).
+SCORED = {"reactor", "hvac", "cstr", "wind_turbine"}
 OTHERS = set(registry.REGISTRY) - SCORED
 #: The scored tasks whose records are held current: those not frozen as v1.
 HELD = SCORED - set(v1.frozen())
@@ -72,7 +73,7 @@ def _names(text: str) -> list[str]:
 
 
 def test_the_flagship_is_the_tasks_of_the_owners_decisions():
-    assert len(charter.FLAGSHIP) == 3
+    assert len(charter.FLAGSHIP) == 4
     assert set(charter.FLAGSHIP) == SCORED
     assert tg.FLAGSHIP == charter.FLAGSHIP
 
@@ -399,7 +400,10 @@ def test_the_records_job_covers_the_scored_tasks_and_only_them():
     )
     cases: dict[str, set[str]] = {}
     for test, task in re.findall(r"::(\w+)\[([\w-]+)\]", out.stdout):
-        cases.setdefault(test, set()).add(task)
+        # A test parametrized over no task collects as one skipped case, NOTSET:
+        # it has no task, as when every scored task is frozen.
+        if task != "NOTSET":
+            cases.setdefault(test, set()).add(task)
     assert out.returncode in (0, 5), out.stdout[-2000:] + out.stderr[-2000:]
     for test, tasks in cases.items():
         assert tasks <= SCORED, test

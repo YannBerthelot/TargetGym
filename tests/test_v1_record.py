@@ -10,7 +10,8 @@ Contract, from the protocol and the brief of 2026-11-28:
 - ``tg.score`` takes one policy per scenario, for an MPC built on each
   scenario's model, and that is the same comparison as one policy everywhere;
 - the record command scores each line with ``tg.score`` on the scoring seeds,
-  and the expert beats doing nothing (item 6).
+  and the expert beats doing nothing (item 6);
+- each line names the Python and the JAX it ran on (owner, 2026-11-30).
 
 The end-to-end tests run on cstr, a scored task, against a stand-in reference,
 the shipped expert frozen on today's plant into a temporary folder, so they do not
@@ -134,6 +135,13 @@ def test_the_record_scores_doing_nothing_and_the_expert(stand_in_reference, tmp_
     assert nothing["read_state"] and nothing["J"] > expert["J"]  # item 6
     assert rec["parts"] == v1.manifest("cstr")["parts"]
     assert expert["commit"] == (record_v1._git("rev-parse", "HEAD") or None)
+    # Each line names the stack it ran on (owner, 2026-11-30).
+    import platform
+
+    import jax
+
+    stack = {"python": platform.python_version(), "jax": jax.__version__}
+    assert nothing["stack"] == expert["stack"] == stack
     again = v1.record("cstr", tmp_path / "rec")
     assert again["lines"].keys() == {"nothing", "expert"}
     assert "mpc not recorded" in v1.ready(again, rec["parts"])

@@ -153,6 +153,55 @@ def test_a_full_state_policy_is_scored_and_said_to_read_the_state():
     assert out["read_state"] is True
 
 
+class _HoldsTheReset:
+    """Doing nothing: the reset's own move held. In the experts' form with
+    ``start(memory, state) -> memory``, which reads the state once, at the reset;
+    on the host, ``policy(obs, state)``, which reads it at the first step."""
+
+    def __init__(self, env, params):
+        self.env, self.params = env, params
+        self.n_act = env.action_space(params).shape[0]
+        self.held = None
+
+    def reset(self, n_envs=None):
+        self.held = None
+        return jnp.zeros((self.n_act,) if n_envs is None else (n_envs, self.n_act))
+
+    def start(self, memory, state):
+        held = jnp.asarray(self.env.initial_action(state, self.params), memory.dtype)
+        return jnp.reshape(held, memory.shape)
+
+    def step(self, memory, obs):
+        return memory, memory
+
+    def __call__(self, obs, state):
+        if self.held is None:
+            self.held = np.asarray(self.env.initial_action(state, self.params))
+        return self.held
+
+
+def test_a_policy_that_reads_the_reset_state_runs_compiled_as_on_the_host():
+    """``rollouts`` hands a policy with ``start`` each episode's state once, at
+    its reset, so doing nothing (the reset's move held, as ``record_v1`` writes
+    it) runs compiled the episodes it runs on the host. cstr's reset leaves its
+    moves off mid-range, so a held mid-range move would part from it."""
+    from target_gym import eval as E
+
+    spec = REGISTRY["cstr"]
+    env = spec.make_env()
+    params = spec.make_test_params(max_steps_in_episode=40)
+    seeds = (200, 201)
+    got = scorecard.rollouts(spec, params, _HoldsTheReset(env, params), seeds)
+    want = [
+        evaluation.episode_cost(
+            spec,
+            E.run_episode(spec, params, tg.FullState(_HoldsTheReset(env, params)), s),
+        )
+        for s in seeds
+    ]
+    np.testing.assert_allclose(scorecard.episode_costs(spec, got), want, rtol=1e-5)
+
+
 def test_a_task_outside_the_scored_suite_is_refused():
     with pytest.raises(ValueError, match="not scored"):
         tg.score("plane", lambda obs: obs[:1])

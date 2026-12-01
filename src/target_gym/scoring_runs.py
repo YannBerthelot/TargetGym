@@ -269,10 +269,14 @@ def _reset_values(stream, params, seeds, value) -> np.ndarray:
     return np.asarray(at(keys), float)
 
 
-def run_functional(name, scenario, act, memory, seeds, steps=None, params=None) -> dict:
+def run_functional(
+    name, scenario, act, memory, seeds, steps=None, params=None, start=None
+) -> dict:
     """:func:`run` for a policy written as ``act(memory, obs) -> (action, memory)``
     in JAX (a ``Controller``'s step), compiled once and run on every seed at once:
-    the same seeds, worlds and costs as :func:`run`, much faster."""
+    the same seeds, worlds and costs as :func:`run`, much faster. ``start(memory,
+    state) -> memory``, where given, reads each run's state once, at its reset, for
+    a policy that reads where the plant starts, such as doing nothing."""
     import jax
     import jax.numpy as jnp
 
@@ -289,6 +293,7 @@ def run_functional(name, scenario, act, memory, seeds, steps=None, params=None) 
     def one(key):
         obs, state = s.reset_env(key, params)
         before = jnp.float32(0.0) if value is None else value(state, params)
+        m = memory if start is None else start(memory, state)
 
         def step(carry, _):
             obs, state, m = carry
@@ -297,7 +302,7 @@ def run_functional(name, scenario, act, memory, seeds, steps=None, params=None) 
             return (obs, state, m), (-r, info["tripped"])
 
         (_, last, _), (cost, tripped) = jax.lax.scan(
-            step, (obs, state, memory), None, length=T
+            step, (obs, state, m), None, length=T
         )
         after = jnp.float32(0.0) if value is None else value(last, params)
         return cost.mean(), tripped.any(), before, after
