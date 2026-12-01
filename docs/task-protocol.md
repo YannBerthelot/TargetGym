@@ -85,9 +85,11 @@ wind_turbine and distillation freeze (owner, 2026-12-01). Doing nothing, the
 expert, PPO, SAC and the tests stay on CPU, and the MPC lines frozen before
 then stay as they were recorded, on CPU.
 
-- **Where.** bob's GPU 1 or 2, never GPU 0, and not GPU 3, which runs about
-  three times slower. Check `nvidia-smi` first: a GPU someone is timing on is
-  not free, and on a shared one set `XLA_PYTHON_CLIENT_PREALLOCATE=false`.
+- **Where.** On the GPU the owner assigns for the record, since bob's cards
+  change hands. Check `nvidia-smi` first. A GPU that other jobs share runs a
+  solve far slower, because each of its many small kernels waits its turn. On
+  a shared card, also set `XLA_PYTHON_CLIENT_PREALLOCATE=false`. All of a
+  line's episodes run on one GPU model.
 - **The environment.** A CUDA venv from the lock on Python 3.14, which gives
   the JAX the records name (0.11.2), plus the CUDA plugin of that same JAX. The
   second command only adds packages. Run with `.venv/bin/python` after it, not
@@ -102,9 +104,10 @@ then stay as they were recorded, on CPU.
   batched (`--batch 8`), with XLA's deterministic GPU ops on, so that a rerun
   repeats bit for bit. Each scenario's seeds 200 to 207 fill one batch; its
   seeds 208 and 209 go in a second run, which then builds two lanes, not eight.
+  `GPU` is the assigned card's index.
 
   ```bash
-  export CUDA_VISIBLE_DEVICES=2 XLA_FLAGS=--xla_gpu_deterministic_ops=true
+  export CUDA_VISIBLE_DEVICES=$GPU XLA_FLAGS=--xla_gpu_deterministic_ops=true
   .venv/bin/python scripts/record_v1.py hvac --lines mpc --batch 8 --episodes normal:200,normal:201,normal:202,normal:203,normal:204,normal:205,normal:206,normal:207
   ```
 
@@ -118,5 +121,5 @@ then stay as they were recorded, on CPU.
 - **What to expect.** A GPU episode is not its CPU episode bit for bit: on
   wind_turbine it landed 2.9 % below to 4.2 % above, within seed noise (the
   GPU study, [PR 353](https://github.com/YannBerthelot/TargetGym/pull/353)). A
-  GPU line is a new set of numbers, so
-  re-record it whole, never only some of its episodes.
+  GPU line is a new set of numbers, so re-record it whole, never only some of
+  its episodes.
