@@ -21,9 +21,13 @@ from target_gym.benchmark import _per_seed, episode_keys
 __all__ = ["BASELOAD", "episode_costs", "rollouts", "score"]
 
 
-def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
+def rollouts(
+    spec, params, policy, seeds, n_steps: int | None = None, apart: bool = False
+) -> dict:
     """``policy``'s episodes on ``seeds`` of ``spec`` at ``params``, every seed at
-    once in one compiled program. ``policy`` has the experts' form:
+    once in one compiled program; ``apart``, one seed at a time through one
+    compiled program for a single episode, so that an episode gives the same
+    numbers whichever seeds are run beside it. ``policy`` has the experts' form:
     ``memory = policy.reset(n)``, then ``action, memory = policy.step(memory,
     obs)`` for one episode, pure, so it is vmapped over the seeds. A policy
     with ``start(memory, state) -> memory`` reads each episode's state once, at
@@ -47,6 +51,7 @@ def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
     stored = getattr(env, "stored_value", None)
     n_act = env.action_space(params).shape[0]
     at_reset = getattr(policy, "start", None)
+    m = 1 if apart else n  # the episodes one call of the program runs
 
     def run(reset_keys, step_keys, p, memory):
         obs, state = jax.vmap(env.reset_env, in_axes=(0, pa))(reset_keys, p)
@@ -58,7 +63,7 @@ def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
         def body(carry, keys):
             obs, state, memory, done = carry
             action, memory = act(memory, obs)
-            action = jnp.reshape(jnp.asarray(action, jnp.float32), (n, n_act))
+            action = jnp.reshape(jnp.asarray(action, jnp.float32), (m, n_act))
             obs_n, state_n, r, term, info = step(keys, state, action, p)
             live = ~done
 
@@ -69,9 +74,9 @@ def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
             obs_n = freeze(obs_n, obs)
             state_n = jax.tree.map(freeze, state_n, state)
             tripped = info.get("tripped") if isinstance(info, dict) else None
-            tripped = jnp.zeros(n, bool) if tripped is None else tripped.astype(bool)
+            tripped = jnp.zeros(m, bool) if tripped is None else tripped.astype(bool)
             applied = info.get("applied_action") if isinstance(info, dict) else None
-            applied = action if applied is None else jnp.reshape(applied, (n, n_act))
+            applied = action if applied is None else jnp.reshape(applied, (m, n_act))
             out = {
                 "reward": jnp.where(done, 0.0, r),
                 "tripped": tripped & live,
@@ -82,11 +87,24 @@ def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
                 out["stored_value"] = jax.vmap(stored, in_axes=(0, pa))(state_n, p)
             return (obs_n, state_n, memory, done | term), out
 
-        start = (obs, state, memory, jnp.zeros(n, bool))
+        start = (obs, state, memory, jnp.zeros(m, bool))
         _, out = jax.lax.scan(body, start, step_keys)
         return out
 
-    out = jax.jit(run)(reset_keys, step_keys, p, policy.reset(n))
+    program = jax.jit(run)
+    if apart:
+        parts = [
+            program(
+                reset_keys[i : i + 1],
+                step_keys[:, i : i + 1],
+                jax.tree.map(lambda x: x[i : i + 1], p) if per_seed else p,
+                policy.reset(1),
+            )
+            for i in range(n)
+        ]
+        out = {k: jnp.concatenate([o[k] for o in parts], axis=1) for k in parts[0]}
+    else:
+        out = program(reset_keys, step_keys, p, policy.reset(n))
     out = {k: np.swapaxes(np.asarray(v), 0, 1) for k, v in out.items()}
     space = env.action_space(params)
     low = np.broadcast_to(np.asarray(space.low, float), (n_act,))
@@ -198,12 +216,47 @@ def host_episode(spec, params, policy, seed) -> dict:
     }
 
 
+def _kept(spec, scenario, params, policy, seeds, episodes) -> dict:
+    """``_scenario_run`` for a policy in the experts' form with ``start``: each
+    seed's episode as kept in ``episodes``, the others run compiled and apart,
+    then kept. An episode holds its ``cost``, ``trip``, ``travel`` and
+    ``reversals``, as ``host_episode`` gives them, but no ``terms``."""
+    from target_gym import eval as E
+
+    kept = {
+        int(s): None if episodes is None else episodes.get(scenario, int(s))
+        for s in seeds
+    }
+    todo = [s for s, e in kept.items() if e is None]
+    if todo:
+        out = rollouts(spec, params, policy, todo, apart=True)
+        costs = episode_costs(spec, out)
+        for i, seed in enumerate(todo):
+            actions = out["actions"][i, : out["length"][i]]
+            kept[seed] = {
+                "cost": float(costs[i]),
+                "trip": int(np.any(out["tripped"][i])),
+                "travel": E.travel(actions),
+                "reversals": E.reversals(actions),
+            }
+            if episodes is not None:
+                episodes.put(scenario, seed, kept[seed])
+    runs = [kept[int(s)] for s in seeds]
+    return {
+        "costs": [r["cost"] for r in runs],
+        "trips": [r["trip"] for r in runs],
+        "travel": [r["travel"] for r in runs],
+        "reversals": [r["reversals"] for r in runs],
+    }
+
+
 def _scenario_run(
     name, spec, scenario, params, form, policy, seeds, protocol, episodes=None
 ):
     """``{"costs", "trips", "travel", "reversals"}`` per seed of ``policy`` in one
-    scenario, each cost as the charter reads it. ``episodes``, for a host policy,
-    keeps them: ``get(scenario, seed)``, None if not kept, and ``put``."""
+    scenario, each cost as the charter reads it. ``episodes``, for a host policy
+    or one that reads the state only at the reset, keeps them: ``get(scenario,
+    seed)``, None if not kept, and ``put``."""
     from target_gym import eval as E
     from target_gym import scoring_runs
     from target_gym.api import FullState
@@ -243,13 +296,14 @@ def _scenario_run(
             costs += out["costs"]
             trips += out["trips"]
         return {"costs": costs, "trips": trips}
-    if episodes is None and isinstance(policy, FullState):
+    if isinstance(policy, FullState):
         # A FullState that reads the state only at the reset (the experts' form
-        # with ``start``) runs compiled where its episodes are not kept: on the
-        # host, doing nothing on wind_turbine's 60 windows takes 12 min.
+        # with ``start``) runs compiled, as on the host doing nothing on
+        # wind_turbine's 60 windows takes 12 min. Its episodes run apart, so one
+        # kept and assembled is the one a whole run gives.
         inner = policy.policy
         if all(callable(getattr(inner, m, None)) for m in ("reset", "step", "start")):
-            form, policy = "compiled", inner
+            return _kept(spec, scenario, params, inner, seeds, episodes)
     if form == "compiled":
         out = rollouts(spec, params, policy, seeds)
         actions = [out["actions"][i, :L] for i, L in enumerate(out["length"])]
