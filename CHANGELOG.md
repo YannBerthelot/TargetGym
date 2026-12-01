@@ -9,1036 +9,339 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
-### wind_turbine joins the scored suite, on sourced prices (2026-11-30)
+## [0.8.0] - unreleased (beta)
 
-The owner's picks of 2026-11-29 ("Published load, source all") and 2026-11-30
-("Wind, on its session's picks"), under the v1 task protocol.
+0.8.0 is a beta, and the first release with a scored suite. A scored task is
+frozen as `TargetGym/<task>-v1`: its plant, its score and its reference
+controller are fixed in the package, and a task card says what the job is, what
+each trade-off costs, and how each baseline did. The other tasks still run
+through `tg.make` and ship registered, not scored: no result is published for
+them.
 
-- `wind_turbine` is the fourth scored task (`tg.FLAGSHIP`). Its reference is
-  S1's baseline controller with its published gains (`published`), frozen in
-  the package; peak shaving no longer pays at the sourced prices.
-- Its score is priced on published figures. Lost production is valued at 39
-  $/MWh, NREL's land-based LCOE for 2022, and the tower and the pitch system
-  cost $1,225,000 and $60,000, from NREL's cost review of the same year. The
-  tower's design rate is a published 20-year load, a damage-equivalent load of
-  86 MN m (Guo, Schlipf and Cheng 2023), where it was S1's own damage. The
-  pitch's design travel is 0.19 deg a step, the top of ROSCO's travel on the same
-  turbine, where it was S1's own. A trip costs $1,390: 2 h of production at the
-  energy price and the $1,000 callout, which stays unsourced (owner, 2026-11-30).
-- The trip's `failure_cost` is derived from the same constants as the energy
-  price, so the two agree. It was fixed at 60 $/MWh.
-- `wind_turbine.oracle.observation_only_mpc`, the MPC on the observation that
-  `scripts/record_v1.py` records: the receding oracle with the tower's rainflow
-  rows counted online, fed the shared estimator, on a 30 s horizon.
+Every one of the 25 tasks changed since 0.7.0, so no number recorded on 0.7.0
+describes a task of 0.8.0. What a scored number can and cannot tell you is on
+[Known limits](docs/known-limits.md).
 
-Upgrade notes: `wind_turbine`'s rewards change at every step that loses
-production, moves the tower or moves the pitch, and its earlier records are
-superseded. Code that loops over `tg.FLAGSHIP` now gets four tasks. A caller
-who replaces `energy_price` on `WindTurbineParams` replaces `failure_cost` too.
+### The scored suite
 
-### Three scored tasks, and frozen tasks checked on their v1 record (2026-11-29)
+<!-- wind_turbine and distillation: add their rows when their freeze PRs land. -->
 
-The owner's picks of 2026-11-29 on the integration branch's CI triage.
+| Task | Gymnasium ID | Card | Room: the MPC on the observation, against the reference |
+|---|---|---|---|
+| `hvac` | `TargetGym/hvac-v1` | [hvac](docs/cards/hvac.md) | +20.5 % [+16.5, +24.4] |
+| `cstr` | `TargetGym/cstr-v1` | [cstr](docs/cards/cstr.md) | +14.1 % [+10.2, +17.7] |
+| `reactor` | `TargetGym/reactor-v1` | [reactor](docs/cards/reactor.md) | +68.6 % [+53.2, +71.7] |
 
-- The scored suite is `reactor`, `hvac` and `cstr` (`tg.FLAGSHIP`).
-  `compressor_surge` and `ph_neutralization`, parked since 2026-11-28, ship
-  registered and under review, and `tg.score` refuses them as it refuses any
-  task outside the suite.
-- A task frozen as `TargetGym/<task>-v1` is checked against its v1 record: the
-  record was taken on the parts the task froze with, and it shows the task
-  ready. Its charter record, baseline rows and protocol row stay in the package
-  and are no longer held current, and the recorders leave them alone
-  (`charter.charter_recorded`).
-- `compressor_surge`'s expert is tuned again by its recipe, on the demand range
-  that has been the default since 2026-11-27 (0.7 to 0.95, the normal day). The
-  ladder now passes at the 10 % control line, where it passed at 15 %, and the
-  speed loop's gain falls from 0.289 to 0.094. The gains are stored at all three
-  noise levels; the task's recorded rows are stale.
+The room is the saving over the frozen reference of an MPC that reads only the
+observation, on the scoring seeds 200 to 209, with a 95 % interval. It is an
+upper bound on what a deployed controller would gain, since the MPC plans on the
+task's own model. PPO and SAC, 30 runs each of about 200,000 steps, lose to the
+reference on every frozen task; their lines are on the cards.
 
-Upgrade notes: code that loops over `tg.FLAGSHIP` now gets three tasks. To
-compare a policy on `compressor_surge` or `ph_neutralization`, use
-`tg.score_policy`, which runs a task outside the suite against its expert.
-
-### The reactor's score: an end charge, and every trade-off price sourced (2026-11-28)
-
-The owner's three picks of 2026-11-28 (v1 task protocol, items 2 and 3).
-
-- A scored run is charged what its core's stock lost from the reset to its last
-  step, and credited what it gained, spread over the run's steps (`scoring_runs`,
-  the reactor's protocol). The stock is the boron the core owes
-  (`reactor.env.owed_dilution`): the dilution that brings Tavg back on its program
-  with the rods at their park, at the core's own coefficients, less the boron the
-  line already carries, valued at the effluent it takes (`reactor.env.stored_value`). Without it the MPC stopped
-  diluting on a run's last day for 75 % of its 12.85 % baseload saving; with it,
-  knowing the end no longer pays: 9.39 % against 9.99 % for the planner that plans
-  past it (seeds 100 to 109). The reward carries no such charge.
-- Rods cost nothing to move (`rod_step_price` 0): no published price for a rod step
-  was found. Their travel is still counted (`rod_moved`).
-- Tavg off its program is priced as lost output at spot, $184/h per K
-  (`imbalance_multiple` 0.0023), as every other lost output is; it was 1.25 x spot,
-  ours. The floor costs follow ($0.0767 a step).
-- The effluent's $0.0628/kg is sourced: EPRI 1011728 (2005) puts US plants' liquid
-  radwaste processing at $0.040 to $0.159 a kg.
-- The day planner plans past a run's end, which the end charge prices, and its cold
-  solve's second start prices a rod step at $100 (`DEAR_ROD_STEP`), whatever the
-  task's own price.
-- reactor-v10 is re-stamped in place: it shipped in no release. Every reactor
-  record is stale until it is recorded again.
-
-### Frozen tasks: `TargetGym/<task>-v1` (2026-11-28)
-
-Item 9 of the task protocol. No task is frozen yet.
-
-- A task with the protocol's nine items is frozen once, by
-  `scripts/freeze_v1.py <task>`. Its manifest, `src/target_gym/data/v1/<task>.json`,
-  fingerprints three parts. The plant is the environment's code, the shared physics
-  and the scored parameters. The scoring is each scenario's weight and parameters,
-  the scoring seeds, the scored window and its edge charge, the run length and the
-  tie tolerance. The reference is the frozen reference's law and the code that
-  builds it. `tests/test_v1_freeze.py` fails when any part moves. A change to a
-  frozen task becomes `<task>-v2` beside it.
-- `import target_gym` registers every frozen task with Gymnasium.
-  `gymnasium.make("TargetGym/<task>-v1")` gives the episode its score runs: the
-  heaviest scenario by default, another with `scenario=`. The reactor's is its
-  scored 7-day run.
-- The version stamps the environments carry today (`reactor-v10`, `hvac-v6` and
-  the rest) become development stamps. They keep counting changes to the code,
-  re-stamps in place included; a published result cites a frozen ID instead. Each
-  manifest records the development stamp its task froze at.
-
-### compressor_surge's MPC holds the reference's control line (2026-11-28)
-
-- The MPC's surge limit is the vendors' 10 % control line on the map, the line the
-  reference holds (`compressor_surge.oracle.control_line`), in place of the
-  machine's true line, which the observation hides. Planned on the true line, the
-  last recorded MPC line tripped 19 of 20 approach episodes (v1 task pages, finding
-  1; owner, 2026-11-28). The step's soft minimum of Phi is compared with the line
-  less its steady allowance, so a plant resting on the line meets it as the
-  reference's does. The MPC's record is stale until it is recorded again.
-- The task's sentence says what the job is: the header pressure is held inside its
-  zone about a constant setpoint at the least recycle energy, each surge is
-  charged, and three within 15 s trip the plant (finding 7).
-
-### hvac: an observation-only MPC, and the reference frozen again (2026-11-28)
-
-- hvac's reference was frozen again on the plant PR 306 re-stamped
-  (`scripts/reference_ladder.py --freeze`, int at caaf3cd0, Python 3.13 and JAX
-  0.6.2 from the lock). **The comparator changed: the ladder now keeps the PI rung,
-  not the feedforward rung**, on the room at 22.0 C as before. Under the shortfall
-  charge the two cost 0.006577 and 0.006607 EUR a step on the ladder's seeds, 0.45 %
-  apart. Every saving on hvac is quoted against the PI rung from this change on.
-- `hvac.oracle.observation_only_mpc(env, params, plan)`, the line
-  `scripts/record_v1.py` records for item 5: the window planner fed the shared
-  estimator's belief, pricing comfort at its expected cost under the weather's
-  forecast error (`oracle.room_spread`, `oracle.expected_excess`). The registry's
-  full-state MPC is unchanged.
-- The planner smooths the slab heat's two edges at the smoothing protocol's
-  width, 0.38 K (`data/oracle_widths/hvac.json`): the file predated the heat
-  source's size and listed no site, so every solve ran at width 0 and about 80 %
-  of them hit the iteration cap.
-
-### The learning check is reported (2026-11-27)
-
-The owner's decision of 2026-11-27, "Report-only", as charter J7 says.
-
-- **`tests/rl/test_learning.py` reports and no longer gates.** It trains five PPO
-  runs through `target_gym.learned.train`, the v1 record's runner, and records
-  their mean returns, the best constant action's and the shipped expert's on
-  validation seeds 300 to 309. `TG_LEARNING_REPORT` names a folder for one JSON
-  file per task, and CI's learning job tables them in its summary. The test fails
-  only on a return that is not finite.
-- **A stale record no longer stops CI's learning job.** It still runs after
-  `records`, whatever that job found, on every push and on pull requests into
-  main, so its numbers stay visible on the integration branch.
-- Why: the 200k-step PPO lost to the best constant on all eight tasks. Each task's
-  result changed with its own plant's rebuild (plane, battery and glass_furnace on
-  2026-11-06), and neither a squashed policy nor 64 times the steps cleared the bar
-  on cstr or battery. glass_furnace turns NaN under a constant full fuel valve on
-  seed 209 (#310).
-
-### Docs for comparing an agent, and a beta (2026-11-27)
-
-After the outside review of 2026-11-27 (M2, M4, L3) and the owner's pickers the
-same day.
-
-- 0.8.0 is labelled a beta in the README, as PyPI's classifier says. A new page,
-  [Comparing an agent with the reference](docs/comparing.md), which the README
-  links first, shows how to train on the scenarios, where to choose checkpoints
-  and how to read `tg.score`. The README's examples run on scored tasks.
-- The docs no longer call the MPC an upper bound, or the ceiling a limit: both
-  are achieved costs. The README counts its tasks and their MPCs right.
-- The throughput benchmark (`benchmark_speed`) times gymnax's `step` with its
-  auto-reset on the scored configuration, a key for every environment and step,
-  random actions, and everything `step` returns kept, where it kept only the
-  state with one key and zero actions. `docs/performance.md` is measured again
-  on one named machine, where the old method overstated the rate 1.6 to 19
-  times.
-- The install notes say matplotlib, seaborn and pandas come with gymnax, which
-  requires them; an extra for them would make no install lighter.
-
-### hvac's window edge and the scored defaults (2026-11-27)
-
-Two findings of the outside RL research review, fixed as the owner decided by
-picker on 2026-11-27.
-
-- hvac's evaluation no longer credits a store left fuller at the end of the scored
-  days (H2, "No credit, charge a shortfall"). A store left emptier than it began is
-  charged its shortfall once, at the dearest price heat can cost the plant: the
-  punta tariff over the heat pump's COP at the valve's top supply, EUR 0.0769 per
-  kWh of heat (`hvac.env.shortfall_price`). Ending at the start level is neutral.
-  The old charge, at the night tariff over the design supply's COP, both ways, paid
-  an agent for a night at full supply on the last scored day (0.9 % under the
-  expert) and for the supply shut after 08:00 on that day (4.8 % under it), and its
-  credit made one shoulder-season seed's cost negative. The rule is
-  `evaluation.Evaluation`'s, so any task that names an edge charge has it. The
-  training reward is unchanged and still carries no edge charge (hvac's
-  `PHYSICS.md` section 5 says how the two differ).
-- hvac's oracle plans the same objective: the store's shortfall at the window's end
-  is a fourth hinge, paid once, with the store's value at the window's start
-  carried as a third planned state (`hvac.oracle.WindowOracle`).
-- `tg.make(name)` gives each scored task's heaviest scenario (H1, "Heaviest
-  scenario"): `normal` for `ph_neutralization` and `compressor_surge` (as for
-  `hvac` and `cstr` already), `baseload` for the `reactor`. Every scenario resolves
-  to exactly the parameters it resolved to before, so only a run on the defaults
-  moves (`tests/test_scored_defaults.py`). The reference ladder's pH row reads its
-  bump tests' upset sizes from the bad day, where it read them from the default.
-- Two checks that read only the default now read the heaviest scenarios, and the
-  owner settled what they found (picker, 2026-11-27). On pH's normal day random
-  actions survive an episode at 8879 L, above the 6480 L a trip charged, so
-  `failure_cost` rises from 9 to 13 L a step: a trip charges 9360 L and never
-  pays. At the reactor's baseload with no input the axial offset drifts from the
-  reset's xenon tilt, so the conformance check lists the reactor as open-loop
-  unstable, an uncontrolled axial xenon transient, until the 0.10.0 realism batch
-  reviews axial damping across the fuel cycle.
-- `hvac-v6`, `ph_neutralization-v6`, `compressor_surge-v5` and `reactor-v10`, which
-  no release shipped, are re-stamped in place.
-
-### The charter's comparison as one call (2026-11-27)
-
-After the outside review of 2026-11-27 (C1, M1, L2, H5) and the owner's pickers
-the same day.
-
-- `tg.score(name, policy)` runs the charter's protocol on a scored task: every
-  scenario at its share of operating time, on the scoring seeds, each episode
-  read over the scored window with its edge charge, the reactor on its pinned
-  7-day streams, and the frozen reference run beside the policy on the same
-  seeds and worlds. It returns `scoring.headline`'s saving with its interval,
-  one row per scenario beside it, the charter record's reference, best null,
-  MPC and ceiling `J` and the room, the reference's exits out of sample, and
-  whether the policy read the state. On the reactor it reports baseload days
-  and load-following days apart (`days`). A list of policies is one per
-  training run.
-- It runs a policy given as `policy(obs) -> action`, or in the experts' form,
-  compiled once for every seed (`scorecard.rollouts`), where the older scorer
-  stepped one episode at a time on the host. A policy that keeps its own Python
-  memory, any with `jit=False`, and a `FullState` still run on the host.
-- The ladder's rows ship in the package, `target_gym.reference.rows`, with what
-  a row is made of in `target_gym.reference.row`, so `tg.make_reference` and
-  `charter.charter_tasks` work from an install. `reference_ladder.py --freeze`
-  with no task named freezes the scored suite, and says when a re-freeze
-  changes a task's kept rung or setpoint: the CHANGELOG then announces it as a
-  change of the comparator (CONTRIBUTING.md).
-- cstr's frozen reference is gone with cstr from the scored suite.
-
-### Verdict statistics and the RL protocol (2026-11-27)
-
-The outside review's statistics findings (H3, H4, L1, H2, M6, M7, M8, L4, L5),
-under the owner's decision "Fixed seeds, run-level bootstrap".
-
-- **The scoring seeds are fixed.** J4 reads the ten anchor seeds 200 to 209 in
-  every scenario, once. `charter.stop_seeds`, `charter.paired_interval` and the
-  `STOP_*` constants are removed: the stop rule looked up to five times at an
-  unadjusted interval and declared a false win 10 to 11.5 % of the time.
-- **`scoring.headline` has one verdict statistic, the weighted-mean saving.** One
-  policy gets a t interval on its paired per-seed costs (Fieller's); an agent,
-  whose `"policy"` costs hold one row per training run, a two-level bootstrap over
-  runs and then seeds, with `run_savings` beside it. Scenarios with the same seeds
-  are resampled together. Costs may be negative while `J_reference` is above 0.
-  `tie` makes a seed within the task's noise floor a tie (`ties`), and travel and
-  reversals per seed add `travel_ratio` and `reversal_ratio`, reported only.
-- **Each scored task's noise floor is published** in `data/charter/noise_floor/`
-  (`scripts/record_charter.py --noise-floor`), and `charter.tie_tolerance` reads
-  it. `charter.VALIDATION_SEEDS`, 300 to 349, is where agents choose checkpoints
-  and hyperparameters.
-- The charter record's anchor line records each seed's actuator travel and
-  reversals, so its fingerprint moved: the anchor parts are stale until the
-  re-record.
-- `rl_results.record_result` takes `costs` and `seeds`, each run's cost on each
-  scoring seed of each scenario, stamped with the charter's fingerprints of the
-  reference; a re-record of the reference makes the result stale.
-- `docs/rl-protocol.md` sections 2, 4, 5, 6 and 9 follow the charter: train on
-  `info["measured_reward"]`, 30 runs, validation seeds, the discount
-  `gamma = 1 - 1/(10 T)` with each scored task's `T`. The learning check (J7)
-  covers the five scored tasks.
-
-### The charter's reference from an install (2026-11-27)
-
-After the outside review of 2026-11-27 (C1, M3, M5, H1).
-
-- `tg.make_reference(name)` gives a scored task's reference controller: the rung
-  of the reference ladder the charter kept for it, or the reactor's shipped
-  expert. It steps like `tg.make_expert`'s expert, reads the observation only,
-  and is built from package data, `data/reference/<task>.json`, with no bump
-  test. `ref.rung` names it and `ref.params(scenario)` gives the configuration
-  its line runs on. A reference frozen on another plant is refused
-  (`target_gym.reference.StaleReference`). The files are written by the
-  ladder's export command, which checks that the rung rebuilt from the file
-  costs, seed by seed on the scoring seeds, what the ladder's own rung cost:
-
-      uv run python scripts/reference_ladder.py --freeze
-
-  The files in this tree are a working sample on the plants of this date; the
-  re-record of the scored suite freezes them again with the same command.
-- `tg.make(name, scenario="bad_day")` gives any of a task's scenarios: the
-  scored configuration with that scenario's overrides, then any field given.
-  `tg.list_scenarios(name)` names them with their share of operating time, the
-  weight the score gives each.
-- The reference ladder places a zone's setpoint on seeds 110 to 119, apart from
-  every seed a line is read on (J3's 100 to 109, J4's scoring seeds from 200,
-  J2's hash seeds). The export records the kept rung's placement and its exits
-  on J2's hash seeds. A setpoint placed on the lines' own seeds made the
-  reference's line optimistic there. This can move a task's kept setpoint, so
-  the re-record of the scored suite is a change of the comparator.
-- A policy reads the simulator's true state only when it is wrapped as
-  `tg.FullState(policy)`. The runners decided it from the signature, so a
-  `policy(obs, deterministic=True)` was handed the state as its second argument.
-  An episode's `read_state` says which a policy was.
-
-### Scaled observations and rewards (2026-11-25)
-
-- `target_gym.scaled.ScaledEnv`, an optional gymnax wrapper for training, maps
-  each observation's documented range to [-1, 1] and divides the reward by one
-  fixed constant per task (`scaled.SCALES`, the five scored tasks). The raw
-  reward rides in `info["raw_reward"]`. The score never reads the wrapper, and
-  `scaled.raw_policy` hands `score_policy` a policy trained on scaled
-  observations.
-
-### Reactor curve book, cycle draw and limits (2026-11-25)
-
-- The reactor's expert reads a measured curve book: the recipe's physics tests at
-  power (a dilution bump, a calibrated rod bump) at both ends of the load-following
-  range replace the plant's own lines. Its turbine thresholds follow a rule on the
-  measured load wobble.
-- A reactor run's core is drawn so it never reaches the end of its load-following
-  range (reactor-v10, re-stamped in place: it never shipped). Scoring runs build
-  their stream's params with the run's length.
-- The reactor's DNB limit follows NUREG-1431 Rev. 5.0 (ML21259A155), LCO 3.4.1: 2 h
-  to restore, then the turbine unloads along a straight line to MODE 2's 5 % over
-  6 h, and the plant goes to hot standby after 8 h above the limit without a break,
-  where it went at 2 h (`dnb_restore`, `dnb_allowed`, `mode_2_load`).
-- The reactor's rod insertion limit follows NUREG-1431 Rev. 5.0, LCO 3.1.6
-  Conditions B and D: 2 h to restore, then the turbine unloads along a straight
-  line to no load over 6 h, and hot standby after 8 h past the limit
-  (`ril_restore`, `ril_allowed`).
-- The reactor's expert lets its Tavg loop go once Tavg is back inside its free
-  band. Holding the loop's output there kept moving boron for a Tavg nothing
-  charges, which made the expert fragile to its curve book late in the cycle.
-- The reactor's boron line delay is the plant's: `boron_delay` (20 steps on the
-  shipped member) replaces `boron_delay_range`, drawn at every reset, and the
-  family sweep draws it per member, 10 to 30 steps. The expert leads the plan's
-  boron, and pulls in its xenon tool's edges, by the dead time its recipe measures
-  (`theta`, 660 s on the shipped member), where it led by a fixed 600 s.
-- The reactor recipe halves a rod bump that crosses Tavg's floor, and repeats it,
-  instead of tripping the plant (at most three halvings, then refused). Members
-  whose bumps stay above the floor read the same numbers.
+- **`tg.FLAGSHIP`** names the scored tasks.
+- **`gymnasium.make("TargetGym/<task>-v1")`** gives a frozen task's scored
+  episode, on its heaviest scenario, or another with `scenario=`. Importing
+  `target_gym` registers them.
+- **`tg.score(name, policy)`** runs the comparison a scored number comes from:
+  every scenario at its share of operating time, on the scoring seeds, with the
+  frozen reference run beside the policy on the same seeds. It returns the
+  saving over the reference (`saving`), its interval (`saving_ci`) and one row
+  per scenario (`scenarios`). A list of policies is read as one per training
+  run. It refuses a task outside the suite.
+- **`tg.make_reference(name)`** is that reference, stepped as an expert is.
+- **A frozen task does not change.** A change to it becomes `<task>-v2` beside
+  it. The version stamps the environments carry (`hvac-v6`, `reactor-v10`) are
+  development stamps that count code changes; cite the frozen ID.
+- **Registered, not scored.** The other tasks have the same interface and ship
+  their controllers. Each page says where the task stands: under review, Extra
+  (kept, with its reason, never scored) or a test fixture. Their recorded rows
+  stay in `src/target_gym/data/` and are no longer kept current.
+  `tg.score_policy` compares a policy with a task's shipped expert on any task.
 
 ### Upgrading from 0.7.0
 
-The next release is 0.8.0, because these changes break code written for
-0.7.0:
+0.8.0 breaks code and results written for 0.7.0 in the ways below.
 
-- **The scored tasks' defaults are their heaviest scenarios** (2026-11-27). A
-  changed default changes what `tg.make(name)` and `env.default_params` give.
-  Upgrade notes:
-  - `ph_neutralization`: `acid_upset_size` and `flow_swing` default to 0, the
-    normal day. The old default, both at 0.2, is the bad day:
-    `tg.make("ph_neutralization", scenario="bad_day")`.
-  - `ph_neutralization`: a trip now charges 13 L of reagent a step for its
-    720-step restart, where it charged 9, so episodes with a trip cost more.
-  - `compressor_surge`: `demand_range` defaults to (0.7, 0.95), the normal day.
-    The old (0.35, 0.95) was the dropped load swings' range, which no scenario
-    scores; pass `demand_range=(0.35, 0.95)` to run it.
-  - `reactor`: `ramp_down_range` defaults to (1e6, 1e6), a baseload day whose ramp
-    never comes. The old default, an EDF daily load follow, is
-    `ramp_down_range=(1800.0, 7200.0)`; each load-follow scenario now sets it.
-  - Every scenario's parameters are unchanged, so nothing scored through
-    `scenarios.params_for` or a stream moves.
-- **hvac's evaluation charges a shortfall and credits nothing at the window's
-  edge** (2026-11-27). Upgrade notes:
-  - A store left fuller at the end of the scored days earns nothing; one left
-    emptier pays its shortfall at `hvac.env.shortfall_price`, EUR 2.137e-8 per J.
-    hvac's scored costs move, and can no longer be negative.
-  - `HVACParams.T_out_design` is gone: it priced the stored heat and nothing else.
-    `hvac.env.stored_heat_price` is replaced by `shortfall_price`, and
-    `hvac.env.stored_heat_cost` is gone.
-  - `env.stored_value` prices the store at the shortfall price.
-- **A win needs more than float noise.** `score_policy`'s `win_rate` and
-  `transient_win_rate` count a seed within the task's tie tolerance as not won
-  (`charter.tie_tolerance`: each scored task's noise floor, 1e-3 elsewhere), so
-  a controller scored against its own expert no longer wins seeds by rounding.
-  pH's `off_spec` share reads its permit, 6 to 9, where it read 6.5 to 8.5.
-- **On a scored task, `score_policy` is the charter's comparison.** With its
-  default arguments on a task of `tg.FLAGSHIP` it returns `tg.score`'s result,
-  on its first `seeds` scoring seeds. Upgrade notes:
-  - Read `saving`, `saving_ci` and `scenarios` where you read `ratio`,
-    `score` and `headroom`: the tracking score is not defined on a task charged
-    in money, and the old fields were NaN or 0 there.
-  - Pass `params` to keep the older protocol against the shipped expert.
-  - The ladder's rows moved from `scripts/ladder_rows/<task>.py` to
-    `target_gym.reference.rows.<task>`, and `Cv`, `Inner`, `Limit`, `Valve`,
-    `Row` and `corners` to `target_gym.reference.row`;
-    `scripts/reference_ladder.py` still offers them by their old names.
-- **A policy is given the simulator's true state only when it says so.** The
-  runners (`runners.one_episode`, `eval.run_episode` and the scorers built on
-  them) passed `(obs, state)` to any policy whose signature took two arguments.
-  Upgrade notes:
-  - Wrap a policy that reads the state: `tg.FullState(policy)`, with
-    `policy(obs, state)`. One that needs two arguments and is not wrapped is
-    refused with a `TypeError` that says so.
-  - Every other policy is called as `policy(obs)`, whatever its signature: a
-    second argument with a default keeps its default.
-  - `runners.baseline_policy(spec, "mpc")` returns a `FullState`; the private
-    `runners._wants_state` is gone (`runners.reads_state` says the same, by the
-    wrapper alone).
-- **Five tasks are scored, and the other twenty ship registered, not scored.**
-  `tg.FLAGSHIP` names the scored suite: `reactor`, `hvac`, `cstr`,
-  `compressor_surge` and `ph_neutralization`. `cstr` left it on 2026-11-27 and
-  rejoined it on 2026-11-28 (owner). Upgrade notes:
-  - Every task still runs through `tg.make`, and `tg.list_envs()` still gives
-    all 25 names.
-  - Results are published for the scored suite only. The page of a task
-    outside it says where the task stands (under review, Extra or a test
-    fixture) and prints no recorded number. Its recorded rows stay in
-    `src/target_gym/data/` and are no longer kept current.
-  - `suite.run_suite` runs the scored tasks by default, and `suite.profile`
-    counts a task's tags only if it is scored. Name a task in `tasks` to run
-    it anyway.
-  - The capability profile page and its chart are left out of the docs for
-    this release. `target_gym.suite` still works, and the page returns when
-    the radar is rebuilt on the saving over the reference.
-  - The generated pages publish a recorded row only while its fingerprint or
-    version stamp matches the code. A stale row stays in `data/`; its task's
-    page says it was recorded on an earlier version and shows the numbers
-    again once it is re-recorded. `records.current_parts` gives the current
-    part of an old-format row.
-  - Each scored task's page names the hidden facts its ceiling reads (the
-    true surge line, the acid strength, the weather or load ahead), so part
-    of the room may be out of reach of a policy; the list is
-    `charter.CEILING_READS`.
-- **The aircraft family was rebuilt after the 2026-11-10 review, and its ten
-  versions went up by one; `wake_surf` is new.** Upgrade notes:
-  - The A320's longitudinal airframe is now a swept wing (DATCOM's lift slope and
-    Mach growth) and a real horizontal tail with the wing's downwash, with
-    inertias from JSBSim's A320. `PlaneParams.I`, `PlaneParams3D.I`, `I_x` and
-    `elevator_surface` are gone: use `pitch_gyration_radius`,
-    `roll_gyration_radius` and the `tail_*`, `stabilizer_*` and
-    `elevator_effectiveness` fields. The fixed attitude loop was retuned on it.
-  - The engine's lag lengthens with altitude in corrected time (6.3 s at FL350).
-  - Every controller's pitch demand is held to an autopilot's 0.2 g either side
-    of the flight path's load (`ap_load_increment`).
-  - `plane` and `plane3d_heading` charge an `economy` term, fuel and time by the
-    cost index; the band costs are unchanged.
-  - `plane3d_heading` scores and observes the heading flown, not the track: a
-    nineteenth observation, `heading` (22 with the wind sensor).
-  - `plane3d_racetrack`'s turns are sized for the maximum ground speed at 25 deg.
-  - `plane3d_circle` and `plane3d_figure8` fly the amended plant (protections,
-    light zones, an established start): the circle at 10.5 to 15 km for 600 s,
-    the figure-8 at a half-width of 36 to 38 km.
-  - `patrol`, `patrol_range_bearing` and `formation` fly an F/A-18 Hornet
-    (`plane3d/hornet.py`) on AFF's mission: slots, separation and tolerance
-    change, and the patrol's air keeps 20 s, not 5. Their lead turns at up to
-    0.0303 rad/s, the parade turn's 30 deg of bank. Their expert is NASA AFF's
-    direct hold (`FormationHoldParams.law` 1), over a Hornet attitude loop
-    whose roll D rises to the F/A-18's own roll damper. On
-    `patrol_range_bearing` the range is known from vision: it has no reading.
-  - `wake_surf`: an A320 surfing an A320's wake 3 km in trail.
+#### Every task changed
 
-- **`glass_furnace` charges the defects its tank blocks give off, reads them, and
-  has a new oracle without a seed.** `glass_furnace-v6` is unreleased and was
-  re-stamped in place. Upgrade notes:
-  - The plant carries the temperature of the blocks its glass touches. A block at or
-    above 1450 C gives off defects when its temperature rises, and fining still
-    running past the last port is reboil (REALITY.md section 10; the two rates and
-    the 1450 C are ours). On a step that keeps both marks, the reward's lost-glass
-    term charges the plates those defects reject. `PhysicalParams` gains
-    `block_lag`, `block_release_T`, `block_release` and `reboil_plate`, and the
-    plant's fields `block` and `defects`.
-  - The observation has 13 channels, not 12: the last is the defects per plate read
-    at the cold end, 0.3 h late.
-  - The oracle without a seed, which `make_oracle("glass_furnace")` and the runners
-    build, plans every 4 h and prices the chance of a lost step in place of a limit
-    on the fining share; the one it replaces lost a tenth of its steps on this
-    plant. `GlassOracle` takes `spread` and `paths` and no longer `replan_hours`,
-    and `oracle.solve` takes `fining_spread`. With a seed the oracle is unchanged.
-  - Every recorded row of the task predates this plant, except its ceiling
-    (`data/oracle_ceilings/glass_furnace.json`: reference 49.23, ceiling 46.96).
-- **`reactor` has a third action, a core at a drawn point of its fuel cycle, and
-  the standard specification's offset limits** (2026-11-15; `reactor-v10`, which no
-  release shipped, keeps its number). Upgrade notes:
-  - The action is `[rod demand, boron flow, turbine loading rate]`: a policy with
-    two outputs must be rebuilt. With the third action at +1 the turbine follows
-    the dispatch's plan, as it always did before. The plan the turbine does not
-    take is charged as lost output at $80/MWh.
-  - The observation has 16 channels: the core's cycle point (13), the plan's load
-    now (14) and the offset's penalty time in hours (15) joined.
-  - The core sits at a point drawn evenly over the first 90 % of its cycle, with
-    that point's boron (1690 ppm at the start, 0 at the end), moderator
-    coefficient and boron worth. `ReactorParams(cycle_range=(0.0, 0.0))` is the
-    start-of-cycle core of before. `renewal_days` is gone: a stream's core burns
-    through the range and refuels at its end (`refuels`).
-  - The turbine takes no more load than its valves pass wide open on the steam
-    it has: 105 % of rated flow at rated steam, less on colder steam
-    (`valve_margin`, `steam_slope`, `env.turbine_capacity`). On Tavg's program it
-    never binds; with Tavg 3.5 K under it at full load the turbine falls under its
-    plan, and what it does not take is lost output.
-  - The turbine does not load while Tavg is 10 F (5.556 K) or more under its
-    program at the turbine's load, and loads again once Tavg is back
-    (`loading_stop`, the units' interlock C-16). It holds the load and unloads
-    nothing. What it does is Vogtle's safety report's; the setpoint is a training
-    card's, flagged in `REALITY.md`.
-  - The steam generators' safety valves relieve the steam over 1176 psig
-    (570.0 K; `relief_temperature`, `relief_accumulation`, `env.steam_relief`).
-    On Tavg's program they never lift. They bound how hot the primary can sit
-    at part load: 7.7 K over its program at half load, past which added
-    reactivity raises the power and blows steam.
-  - The offset's band is 5 % of rated delta I at every power (it was 5 % of
-    offset, so half as wide at half power). Penalty time counts in full at 50 %
-    of rated power and above, by half from 15 % to 50 % and not below; at 90 %
-    and above the flux difference must be back in its band within 30 min; from
-    50 % to 90 % it must stay inside the acceptable operation limits (NUREG-1431,
-    Bases B 3.2.3A).
-  - The expert is rebuilt for it: the same procedure, run from the curve book at
-    the day's cycle point, with the turbine loaded at the rate the boron line
-    carries. `ReferenceParams` lost `t_Kc`, `t_Ti`, `ff` and `dead_band` and
-    gained `theta`, `backoff` and `longest`; the helpers `curve_book`,
-    `ppm_per_load`, `tavg_per_ppm`, `tavg_spread`, `carried_rate` and
-    `turbine_demand` are new. `make_reactor_pid_controller(plant=..., wd_Kc=...,
-    wd_Ti=..., theta=...)` builds the expert on a family member's own curve book
-    and bump-test numbers; with no argument it is the shipped expert. Its boron
-    dead time `theta` is 600 s, the recipe's reading on this plant (it carried the
-    previous plant's 615 s).
-  - The oracle is rebuilt too: `make_oracle("reactor")` now plans the whole day
-    ahead on a 5 min knot model, with the turbine's load as one of its moves, and
-    solves again every half hour (`reactor/oracle.py`, `reactor/oracle_model.py`).
-    It replaces the five-minute plan of the rods and the boron, which kept the
-    turbine on its plan. Its first step of an episode solves for a minute or
-    two, and a day takes it a few minutes. `data/oracle_widths/reactor.json` is
-    gone with the model it described.
-  - A trickle of boron flow now moves the boron it pays for (2026-11-23). The
-    mixing summed changes smaller than a single-precision boron can hold over a
-    sub-step, so 72 kg of water diluted as 130 kg and 36 kg as none. The sum now
-    carries its rounding (`ReactorState.boron_carry`); large flows are unchanged.
-  - The oracle's first solve of a day also solves from the plan that leaves the
-    rods parked, and keeps the cheaper of the two. From its first guess alone it
-    ended, on baseload days whose xenon dips, on a plan $13 dearer in its own
-    model, and lost those days to the expert.
-  - A reset holds the reactor's own starting move (`Reactor.initial_action`: rods
-    parked, no boron flow, the turbine on its plan). The action held after a reset
-    was the middle of the box, so the charter's "hold reset" null drove the rods
-    to half their stroke. No step, reward or observation changes.
-- **Every task now reads through noisy instruments, and all 24 versions went up
-  by one.** Observations report what a plant's sensors would, with their scatter
-  and digital steps, so `tg.make(name)` gives different observations, and experts
-  and tuners read them too. The figures and their status are in each task's
-  `PHYSICS.md` and in docs/proposals/measurement-noise.md.
-  - `reward`, trips, termination, the score and the time-in-band and settle KPIs
-    stay on the true state, and oracles still read the exact state. Scoring floors
-    and ceilings did not move.
-  - To get the noise-free task back, pass `sensor_noise_scale=0` in the params,
-    which also turns rounding off. Other values test how far a result depends on
-    the figures. Two experts changed for good: `unstable_cstr`'s inner loop and
-    `patrol_bearing_only`'s lead estimator now filter what they differentiate.
-  - `info["measured_reward"]` holds the cost a plant could compute from its own
-    sensors, for a learner to train on. Trips in it come from the true state.
-  - A policy trained on exact observations will meet noise it has not seen, and a
-    number published against an earlier version does not describe these tasks.
-  - `wind_turbine`'s state gains a `power` field, and `patrol_bearing_only`'s
-    elevation now inherits a 25 ft step on the lead's altitude.
-- **Readings can be late.** `Reading` has `dead_time`, `sampled` and `lag`, and
-  `distillation`'s analysers now report a sample 5 minutes old, every 5 minutes.
-  `sensor_noise_scale` 0 removes noise only, so it no longer means the plant as it
-  is: use `base.true_obs` for that. `measured_reward` reads the same late copy.
-  Each state has `sensor_history`, and a state built by hand with a batch axis
-  needs it batched too.
-- **`info["applied_action"]` reports what the actuator did,** on every task, and
-  `Episode.actions`, `travel` and `reversals` read it. `actuator_held` now records
-  it at the defaults too, so `actuate` changes the state even with every field 0.
-- **A state carries `sensor_key` and `actuator_held`.** `EnvState` has a
-  keyword-only `sensor_key`, which `canonical_reset` stores and a restart keeps,
-  so `get_obs(state, params)` takes no key and the same episode key gives the
-  same noise to every policy. A restarted state therefore differs from
-  `reset_env` at the restart key in this field as well as in `time`. Every task's
-  state also holds the actuator's output in `actuator_held`. A state built by
-  hand needs neither field unless it has a batch axis, where `vmap` wants both
-  batched. `reward_terms` and `compute_reward_terms` take `tripped=None`.
-- **The shared PID filters its derivative.** `pid_update` runs
-  `Kd s / (1 + T_f s)` with `T_f` one tenth of the derivative time `|Kd / Kp|`,
-  and `prev_error` now carries the filtered error. A loop built on `siso_pid`,
-  `mimo_pid` or `pid_update` with `Kd` set returns different actions. No shipped
-  expert runs one today: the three that use the loop have `Kd = 0`.
-- **`ratio` and `win_rate` read the whole episode.** `compare` and `score_policy`
-  used to drop the burn-in, half the episode on 12 tasks, so a trip inside it
-  cost nothing. `consumption_ratio` reads the whole episode too. These numbers
-  move on any task with a costly first reach. `hold`, `score` and the recorded
-  rows do not. Use `beats_expert` as the verdict, because the ratio's interquartile
-  mean can still trim a trip.
-- **`consumption_ratio` reads the quantity itself** on `glass_furnace`,
-  `cement_kiln`, `boiler_drum`, `distillation`, `ph_neutralization` and
-  `compressor_surge`, where the reward clips it at `c_hold`, so a saving shows.
-- **The patrol family's lead engages in trim.** The scripted lead of `patrol`,
-  `patrol_range_bearing` and `wake_surf`, which is part of the plant, and
-  `formation`'s reference lead now start their TECS on the level trim they spawn
-  in, as the A320 tasks' autopilot does (owner, 2026-11-24). They used to start
-  on the airliner's trim constants and sink 11 to 22 m in their first seconds.
-  The versions keep their number (none shipped); the records are re-recorded.
-- **`first_order` has left the capability radar.** It is a sanity fixture, and
-  `CAPABILITIES["first_order"]` is now empty.
-- **`boiler_drum` is Extra, as solved, and the radar has ten axes.** Its
-  classical reference costs nothing on normal days, so it leaves
-  `registry.benchmark_specs()` and the headline; its plant, expert and oracle
-  stay (`boiler_drum/PHYSICS.md`, Status). An Extra task now carries no
-  capability tag: `CAPABILITIES` is empty for `boiler_drum` and `four_tank`
-  too, and `"instability"` and `"inverse_response"` are gone from
-  `suite.AXES` and `suite.LABELS` until a core task is shown to carry them.
-- **Five aircraft tasks are Extra, and the radar has nine axes.** By the owner's
-  decisions on the aircraft five-task review (2026-11-24): `patrol` and
-  `patrol_range_bearing` as solved, `formation` as several agents (outside the
-  charter's one plant, one agent), `plane3d_circle` and `plane3d_figure8` as
-  solved with no airliner duty. They leave `registry.benchmark_specs()` and the
-  headline, carry no capability tag, and stay registered and usable (each
-  package's `PHYSICS.md`, Status). `"multi_agent"`, which only `formation`
-  carried, is gone from `suite.AXES` and `suite.LABELS`.
-- **The aircraft tasks clip their actions.** On `plane`, `plane3d`, `patrol` and
-  `formation` a raw action past `[-1, 1]` now acts as its bound, as it already
-  did on every other task; a raw stick of 100 used to ask for 23.6 rad of
-  elevator. Every action inside the box reaches the plant as before, so these
-  tasks keep their versions, but a policy that sent actions outside the box to
-  one of them will not reproduce under the same version. A planner also reads
-  a different slope now: half at the bound and zero past it, as on the other
-  tasks. Their oracle rows were re-recorded: on `formation`, hold rose 0.2% and
-  time in band fell from 0.70 to 0.65 between the old and new code on one
-  machine. No oracle seed changed sides against its PID.
-- **CasADi, do-mpc and the `[mpc]` extra are gone.** Every oracle now runs on
-  JAX, so `pip install target-gym` runs all of them and `make_oracle` no
-  longer raises `ImportError`. `[all]` now installs `[render]` only; pip warns
-  about, and ignores, an `[mpc]` left in an install command.
-- **Removed names, and what replaces them:**
-  - `target_gym.experts.CasadiMPC`, `ShrinkingHorizonNLP` and
-    `casadi_step_map`, with `IPOPT_MAX_ITER`, `IPOPT_MAX_CPU_TIME`,
-    `NLP_TOL`, `NLP_ACCEPTABLE_TOL` and `NLP_MAX_ITER`: `NewtonMPC`, a
-    box-constrained iterative LQR on the environment's own `step_env`, with
-    `window_weights` for a shrinking horizon. Build an oracle with
-    `target_gym.make_oracle(name)`.
-  - The per-task CasADi classes `FirstOrderCasadiMPC`, `PHCasadiMPC`,
-    `UnstableCSTRCasadiMPC`, `ReactorCasadiMPC`, `HVACCasadiMPC` and
-    `GlassFurnaceCasadiMPC`, the step maps `cstr_step_map` and
-    `four_tank_step_map`, the pH plant's `q2_forecast`, and the unstable
-    CSTR's `MPC_TVP`, `MPC_ERROR_SCALE`, `MPC_MOVE_WEIGHT`,
-    `MPC_PNR_MARGIN_K`, `FALLBACK_STEP_BOUND_K`, `one_step_linearisation`
-    and `terminal_weight`: the planners' stages (`ph_stage`, `reactor_stage`,
-    `unstable_cstr_stage`) and each task's `make_*_mpc` factory.
-  - The compressor's `stage_openings`, `MPC_STATES`, `MPC_IPOPT_WARM_START`
-    and `MPC_SOLVE_BUDGET_S`, and since its oracle moved to the shared solver
-    (below) also `CompressorSurgeMPC`, `preview`, `mpc_step`, `soft_min`,
-    `surge_penalty`, the `MPC_*` constants and `compressor_surge.experts_ipm`:
-    `target_gym.oracles` (the solver is `target_gym.oracles.ipm`).
-- **Recorded results changed.** The eight oracles on `NewtonMPC` plan on the
-  plant itself, so their returns moved; over the ten seeds each matched or
-  beat its 0.7.0 record. The compressor's keeps its NLP
-  and matches its 0.7.0 records. The reactor and the HVAC now
-  declare their noise (`demand_sigma`, `T_out_noise_std`), which their
-  planners zero.
-- **Five oracles are rebuilt on the shared solver, so their oracle rows
-  changed.** cstr, first_order, four_tank, unstable_cstr and compressor_surge
-  now follow the oracle rule (docs/proposals/oracle-audit.md): they plan the
-  episode reward on the plant with its noise zeroed, over the horizon the
-  horizon protocol measured (`data/oracle_horizons/`), with a rate-limited
-  actuator's ramp added on the compressor, solving once every
-  T_c and holding the move, a cold solve from every planned state at the
-  measured one; clips and reward kinks are rewritten exactly,
-  trips are hard limits planned inside the line by the planner's error on
-  them, and the compressor's commands stay within their actuators' reach
-  over the step, with the corner inside it smoothed at the widths in
-  `data/oracle_widths/`. A tie-break too small to resolve picks one plan where
-  the reward leaves moves undetermined. Each oracle beats its expert on every
-  recorded seed, a records check. One solver
-  (`target_gym.oracles`) runs them to convergence, and each record's oracle
-  part sums its certificates (`solver_max_error`, `solver_max_violation`,
-  `solver_max_replay_gap`, `solver_max_output_gap`, `solver_replay_trips`,
-  `solver_guard_flags`). Their expert rows did not change.
-- **These five oracles read no expert code or gains.** The unstable CSTR's is
-  no longer guided by the cascade PID, and the compressor's no longer hands a
-  failed solve to the pair: a warm solve that fails or hits the cap is solved
-  again cold, and one that still fails applies the last plan's next move.
-  Their `make_*_mpc(env, params)` take no keyword arguments, and the unstable
-  CSTR's `MPC_HORIZON`, `MPC_PNR_ROUNDING_K`, `MPC_PNR_PENALTY` and
-  `unstable_cstr_stage` are gone.
-- **Six more oracles moved to the shared solver, so their oracle rows
-  changed.** hvac, battery, boiler_drum, wind_turbine, glass_furnace and
-  cement_kiln follow the same rule as the five above. The battery's
-  feedforward of the dispatch level and the wind turbine's one-step feedback
-  law are gone, since an oracle now plans the episode's reward. Their
-  `make_*_mpc(env, params)` take no keyword arguments, and
-  `ScheduleFeedforward`, `BoilerDrumGradientMPC`, `WindTurbineNewtonPI` and
-  `make_wind_turbine_gradient_mpc` are gone, with the wind turbine's version-1
-  oracle. Their expert rows did not change. The reactor keeps its planner for
-  now, since it cannot meet the horizon protocol. The glass furnace's protocol
-  gives one move per 15 minutes, too slow to answer a 25-minute reversal, so
-  its oracle scores about 2 times worse than the old one, though it still beats
-  the expert about 2 to 1. The wind
-  turbine's oracle beats the old one on nine of its ten seeds, and on seed 9
-  falls to -0.064 against -0.0071, just ahead of the expert.
-- **`unstable_cstr` is version 3.** Its floor `rho_floor_tracking` is
-  re-derived from the new oracle's hold, which is tighter than the old
-  floor.
-- **The expert has one form, used like the environment.**
+Each task's version went up, and most observation and action shapes changed.
+Rebuild a policy on the new shapes and retrain it; a number published on 0.7.0
+does not describe these tasks. The sources, and which figures are ours, are in
+each task's `PHYSICS.md`.
+
+| Task | 0.7.0 | 0.8.0 | Observation | Action | Status in 0.8.0 |
+|---|---|---|---|---|---|
+| `reactor` | v3 | v10 | (4,) to (16,) | (1,) to (3,) | scored, `TargetGym/reactor-v1` |
+| `hvac` | v2 | v6 | (7,) to (12,) | (1,) | scored, `TargetGym/hvac-v1` |
+| `cstr` | v3 | v8 | (3,) to (5,) | (1,) to (2,) | scored, `TargetGym/cstr-v1` |
+| `wind_turbine` | v2 | v6 | (5,) to (7,) | (2,) | scored |
+| `distillation` | v3 | v9 | (7,) to (8,) | (2,) | under review |
+| `ph_neutralization` | v2 | v6 | (3,) to (8,) | (1,) to (2,) | under review |
+| `compressor_surge` | v2 | v5 | (7,) to (8,) | (2,) | under review |
+| `glass_furnace` | v2 | v6 | (5,) to (13,) | (1,) | under review |
+| `cement_kiln` | v3 | v5 | (8,) | (2,) | under review |
+| `plane` | v2 | v7 | (10,) to (12,) | (2,) | under review |
+| `plane_energy` | v4 | v10 | (10,) to (12,) | (2,) | under review |
+| `plane_sine` | v2 | v6 | (10,) to (12,) | (2,) | under review |
+| `plane3d_heading` | v4 | v9 | (15,) to (19,) | (3,) | under review |
+| `plane3d_racetrack` | v4 | v10 | (21,) to (25,) | (3,) | under review |
+| `wake_surf` | new | v3 | (26,) | (3,) | under review |
+| `plane3d_circle` | v3 | v6 | (17,) | (3,) | Extra |
+| `plane3d_figure8` | v4 | v7 | (21,) | (3,) | Extra |
+| `patrol` | v3 | v6 | (26,) | (3,) | Extra |
+| `patrol_range_bearing` | `patrol_bearing_only` v3 | v6 | (21,) | (3,) | Extra |
+| `formation` | v2 | v5 | (74,) | (9,) | Extra |
+| `boiler_drum` | v2 | v6 | (7,) to (12,) | (2,) | Extra |
+| `four_tank` | v3 | v7 | (6,) | (2,) | Extra |
+| `unstable_cstr` | v2 | v7 | (4,) to (3,) | (1,) | Extra |
+| `battery` | v2 | v6 | (5,) to (17,) | (1,) | Extra |
+| `first_order` | v3 | v5 | (2,) | (1,) | test fixture |
+
+What changed on every task:
+
+- **Observations come through noisy instruments**, with their scatter, digital
+  steps, lags and dead times, and experts read them too. The reward, trips and
+  the score stay on the true state, and oracles read the exact state.
+  `sensor_noise_scale=0` removes the noise only; `base.true_obs(state, params)`
+  gives the plant as it is. `info["measured_reward"]` is the cost a plant could
+  compute from its own sensors, for a learner to train on.
+- **Actuators have dynamics.** Each plant sets its actuators' rate limits and
+  lags, so the output follows the command, and `info["applied_action"]` reports
+  what the actuator did. `actuator_dead_band`, `actuator_stiction` and
+  `action_noise` are opt-in defects, 0 by default.
+- **A trip restarts the plant on the same window clock** and charges the
+  restart's downtime, so every episode has the same length (`info["tripped"]`,
+  `info["trip_cost"]`). Read `info["tripped"]` in any trajectory analysis.
+- **`tg.make(name)` gives the scored configuration**, which for a scenario task
+  is its heaviest scenario: `normal` for `ph_neutralization`,
+  `compressor_surge`, `hvac` and `cstr`, `baseload` for the `reactor`. Every
+  named scenario is `tg.make(name, scenario=...)`, and `tg.list_scenarios(name)`
+  gives their shares of operating time. To run 0.7.0's defaults: pH's bad day is
+  `scenario="bad_day"`; the compressor's wide load swings are
+  `demand_range=(0.35, 0.95)`; the reactor's daily load follow is
+  `scenario="edf_daily"`.
+- **The scored tasks are charged in money or product**, from priced trade-offs
+  listed on each card, where 0.7.0 charged a tracking error.
+
+The largest single changes, by task:
+
+- **`reactor`** has a steam generator, a core at a drawn point of its fuel
+  cycle, and NUREG-1431's limits on axial offset, rod insertion and DNB. The
+  action is `[rod demand, boron flow, turbine loading rate]`, every 30 s, and a
+  policy with one output must be rebuilt. It is scored on 7-day continuing runs
+  of four load scenarios, in US dollars of lost output and effluent.
+- **`hvac`** heats an office through a concrete slab with a heat pump on a
+  three-period tariff, scored in euros of electricity and of the occupants' work
+  lost outside 21 to 26 C. The expert is an outdoor reset with indoor feedback.
+- **`cstr`** is run for what it makes: two actions, cooling water and feed, the
+  temperature held within 1 K by a cooling loop, and the feed cut when the
+  cooling saturates. The concentration is no longer observed.
+- **`wind_turbine`** reads the NREL 5 MW turbine's power curve from ROSCO's
+  table, has a tower fore-aft mode and rate-limited torque, and is priced on
+  lost production, tower and pitch fatigue at published costs.
+- **`ph_neutralization`** has two actions, the base valve and a trim valve, a
+  probe with 10 s of lag and 10 s of dead time, and a permit of pH 6 to 9.
+- **`distillation`** has tray hydraulics, analysers that report a 5-minute-old
+  sample every 5 minutes, and a 400-step episode.
+- **`compressor_surge`** hides each episode's surge line up to 5 % right of the
+  map's and charges valve wear.
+- **`glass_furnace`** is a float melter scored on fuel and lost glass, with tank
+  blocks that give off defects when they heat.
+- **`cement_kiln`** steps its calcination exactly; its earlier step was far past
+  what RK4 could follow.
+- **The aircraft** fly a swept-wing A320 with a real tail and JSBSim's inertias,
+  send 1 Hz bank and pitch demands to a fixed inner loop, trip on load factor,
+  EAS, Mach and bank, and meet a rolling gust. `patrol`, `patrol_range_bearing`
+  and `formation` fly an F/A-18 Hornet on NASA AFF's mission, in the lead's
+  wake. `plane` and `plane3d_heading` charge fuel and time by a cost index, and
+  `plane3d_heading` observes the heading flown.
+- **`battery`** is a 4 h regulation window with rainflow cycle wear, and
+  **`boiler_drum`** has rate-limited, lagged fuel and feedwater.
+
+#### Experts, policies and scoring
+
+- **The expert has one form, used like the environment:**
   `memory = expert.reset()` at each episode start, then
-  `action, memory = expert.step(memory, obs)`, in a Python loop or under
-  `jit`, `vmap` and `lax.scan`; for a batch, `expert.reset(n)` and
-  `jax.vmap(expert.step)`. `make_expert(name).host()`, `.batched()`, `.act()`
-  and `.init_state` still work and warn, and go in a later minor release. A
-  loop that called `pid = tg.make_expert(name).host()` and `pid(obs)` now
-  carries the memory as it carries `state`. `make_expert` returns an
-  `Expert` rather than the `Controller` it wraps.
-- **`score_policy` takes the policy itself:** `score_policy(name, policy)`,
-  with `policy(obs) -> action`. A policy with a `reset()` method is reset
-  before each episode. The 0.7.0 factory, `score_policy(name, make_policy)`,
-  still works and warns.
+  `action, memory = expert.step(memory, obs)`, in a Python loop or under `jit`,
+  `vmap` and `lax.scan`. `make_expert` returns an `Expert`. Its `.host()`,
+  `.batched()`, `.act()` and `.init_state` still work and warn, and go in a
+  later minor release.
+- **Experts' gains are stored by noise level.**
+  `make_expert(name, sensor_noise_scale=level)` takes the gains tuned at that
+  level (0.5, 1 and 2 are stored) and raises for a level with none.
+- **A policy reads the simulator's true state only when wrapped:**
+  `tg.FullState(policy)`, with `policy(obs, state)`. Every other policy is
+  called as `policy(obs)`, whatever its signature, and an unwrapped policy that
+  needs two arguments is refused with a `TypeError`.
+  `runners.baseline_policy(spec, "mpc")` returns a `FullState`.
+- **`score_policy` takes the policy itself,** `score_policy(name, policy)`. The
+  0.7.0 factory form, `score_policy(name, make_policy)`, still works and warns.
+- **On a scored task, `score_policy` with its default arguments is
+  `tg.score`.** Read `saving`, `saving_ci` and `scenarios` where you read
+  `ratio`, `score` and `headroom`; pass `params` to keep the comparison with the
+  shipped expert.
+- **Elsewhere, `score_policy`'s numbers read the whole episode.** `ratio`,
+  `win_rate` and `consumption_ratio` no longer drop the burn-in, so a trip in it
+  counts. A seed within the task's tie tolerance is not a win
+  (`charter.tie_tolerance`). On tasks charged in money or product the numbers
+  read against a tracking hold are NaN. `beats_expert` is the verdict.
+- **The shared PID filters its derivative,** `Kd s / (1 + T_f s)` with `T_f` a
+  tenth of the derivative time. A loop built on `siso_pid`, `mimo_pid` or
+  `pid_update` with `Kd` set returns different actions; no shipped expert uses
+  one.
+- **`suite.run_suite` runs the scored tasks** by default; name a task in
+  `tasks` to run another. `suite.profile` counts a task's capability tags only
+  if it is scored, and `"instability"`, `"inverse_response"` and
+  `"multi_agent"` left `suite.AXES`. The capability profile page is out of the
+  docs until it is rebuilt on the saving over the reference.
 
-- **Plants and task definitions changed, so 0.7.0 results do not carry over.** The
-  sources, and which figures are ours, are in each task's `PHYSICS.md`.
-  - `distillation`: tray hydraulics with `tau_L = 0.063 min`, wider flow limits (`L`
-    2.20 to 3.40, `V` 2.70 to 3.90), and corrected RGA, condition number and
-    stiffness figures. A task definition change: results before this do not carry
-    over.
-  - **`cstr`:** the analyser reports `C_a` 1 min late, and unmeasured
-    feed-temperature and feed-concentration steps arrive after the settle. The
-    target band narrows to (0.87, 0.90) mol/L. The plant has no trip, and the docs
-    no longer say it does. **`four_tank`:** unmeasured flow steps on the lower tanks
-    arrive after the settle. The plant constants are labelled as PC-gym's, not the
-    Johansson rig's.
-  - Expert gains are stored by noise level: `make_expert(name,
-    sensor_noise_scale=level)` takes the gains tuned at that level, and a level with
-    no stored gains raises. `gain()` raises on a missing key instead of using its
-    default. `target_gym.identification` gains single-run bump tests for tuning on
-    noisy, late readings (`Plant.bump`, `single_run`, `noise_tune`).
-  - `ph_neutralization`: the pH probe has a 10 s lag and 10 s of dead time.
-  - `unstable_cstr`: `T` reads through a 10 s thermowell, the coolant passes a 2 s,
-    8 %/s valve, targets ramp at 1/30 mol/L per minute, and the jacket is labelled
-    synthetic.
-  - `battery` is rebuilt: a 4 h regulation window, 2880 steps, with a 7-entry
-    observation and cycle-depth wear. `reactor` is rebuilt: a steam generator, a
-    100-50-100 day at 30 s steps, 1440 steps, a 6-entry observation, and Tavg as the
-    tracked output. Recorded numbers for both no longer apply.
-  - `wind_turbine`: the NREL 5 MW power coefficient now comes from ROSCO's published
-    table. Generator torque is rate limited, the power target moves every 25 s,
-    overspeed above 1.10 x rated is charged, and fatigue charges pitch travel.
-  - `compressor_surge`: setpoints ramp over 10 s, each episode has a hidden surge
-    line up to 5 % right of the map's, and valve travel is charged as a new `wear`
-    reward term.
-  - `boiler_drum`: fuel and feedwater now have rate limits and lags, and steam flow
-    follows drum pressure at a hidden turbine valve; `obs[3]` and `obs[4]` report
-    actuator positions. `glass_furnace`: fuel slews at 1/1800 of its span per
-    second; reset sits on the settled orbit; the observation gains `pull` at index
-    5, from 5 channels to 6; the gas's heating value is a hidden disturbance.
-    Removed params: `initial_T_melt_offset`, `initial_T_work_offset`,
-    `initial_T_regen_hot`, `initial_T_regen_cold`, `initial_m_batch`. New:
-    `lhv_noise_std`, `initial_T_meas_offset`. `hvac`: `solar_peak` falls from 350 to
-    175 W/m2, a heating season's mean, so the building needs heat.
-  - Aircraft policies, experts and oracles now send 1 Hz bank and pitch demands. A
-    fixed inner loop in the plant flies the surfaces, so a policy no longer touches
-    them.
-  - Aircraft trip on load factor, EAS, Mach and bank, and the wing's lift stops at a
-    buffet line.
-  - Turbulence reaches the bank through a rolling gust. The engine has a 1.7 s lag,
-    from 14 CFR 33.73(b)'s 5 s from idle to 95%, and 5% idle. A reset aircraft
-    engages in trim.
-  - The plane family's airspeed demand is 290 kt CAS then M 0.78: target_speed is
-    replaced by target_cas and target_mach.
-  - plane3d_figure8 is about 35 km across its half-width, and its episode is 1000
-    steps.
-  - **`cement_kiln` steps calcination exactly, which changes the task.** The 30 s
-    explicit step was far past what RK4 can follow, so a fraction's error grew up to
-    231 times a step behind a clip at 1, the reaction's heat came from RK4's stage
-    rates (about 13 times the carbonate in a hot zone), and discharge free lime ran
-    up to 0.47 of `e_floor` off the model's own equations. Numbers recorded on
-    earlier versions do not carry over. `calcination_step` and `advance` are the new
-    step. `compute_velocity` remains the model's equations, and an integrator run
-    over it alone is no longer the env's step. Over the ten test seeds the kiln's
-    oracle goes from 234 failed solves of 7000 to none, its mean return from -406 to
-    -29, and it beats the expert on every seed, by at least 65 times.
-  - Renamed patrol_bearing_only to patrol_range_bearing, and PlanePatrolBearingOnly
-    to PlanePatrolRangeBearing: the task measures range, so it is not bearings-only.
-    tg.make on the old name raises a KeyError naming the new one.
-  - patrol, patrol_range_bearing and formation: a follower meets the lead's gust a
-    slot distance later, and what its offset leaves unshared is its own draw, so
-    turbulence no longer cancels in the slot error. Each wing has its own rolling
-    gust.
-  - These tasks trip on the aircraft envelope: load factor, EAS, Mach and bank.
-  - min_separation is 40 m, over the wingspan, from 25 m.
-  - The lead's route turns at up to +-0.03 rad/s, from 0.003, about 30 deg of bank.
-  - The patrols' scripted lead is the 3D heading expert on the speed schedule, and
-    every aircraft spawns on that schedule. The formation expert's lead flies it
-    too.
-  - Upgrade note: replace the old task and class names. The `-v4` stamps moved with
-    the task, and old recorded rows carry the new name.
-  - The hold is now the same steps for every controller: each task has a fixed lead
-    before a target change, replacing a window searched per run. `hvac`'s is 18
-    steps. `running_cost` is now `w * c / c_hold`, so a saving below `c_hold` pays.
-    The running term adds about `w` per step on `glass_furnace`, `cement_kiln`,
-    `boiler_drum`, `distillation`, `ph_neutralization` and `compressor_surge`, which
-    compresses `seed_scores` there. New: `reward.excess_cost`, for activity charged
-    past a dead band. `ceiling("reactor")` is per control step, $0.0958.
-    `wind_turbine`'s resolution is 1.7 kW, a class 0.1S meter at 5 MW. `cstr` and
-    `unstable_cstr` floors move to 5e-4 mol/L and `distillation`'s to 4e-4, the
-    analysers' scatter, so tracking costs there fall by 25 and 16 times.
-    `FIXED_SETTLE`: `reactor` 20, `wind_turbine` 48. New:
-    `target_gym.null_policies`, policies that do no real control, for reference
-    rows; `records.load("credibility")`, each task's record. `SPEC_BAND` altitude is
-    +-65 ft, from the RVSM rule, on `plane`, `plane_energy`, `plane_sine` and the 3D
-    tasks. `glass_furnace` has a vendor's figure, marked secondary, and `reactor`'s
-    band is labelled ours until its source is re-opened.
-  - **`first_order`, `cstr`, `four_tank`, `ph_neutralization`, `distillation`,
-    `unstable_cstr`, `compressor_surge`:** the experts are retuned on the new plants
-    by fixed recipes from single-run bump tests, and gains are stored at noise
-    levels 0.5, 1 and 2.
-  - **`distillation`:** the episode doubles to 400 steps, a task change, so results
-    before this do not carry over. The expert runs a tight tray-temperature loop
-    with a ramped setpoint under two composition loops gated on the analysers'
-    updates.
-  - **`compressor_surge`:** the control line is 0.10, with the override at 0.05, and
-    the anti-surge gain is capped at 1.
-  - **`unstable_cstr`:** the inner loop's gains come from the datasheet, and
-    `PNR_LINE` is refit.
-  - The expert guards on `unstable_cstr` and `compressor_surge` report and no longer
-    refuse gains.
-  - patrol, patrol_range_bearing and formation: a follower flies in the lead's wake,
-    a horseshoe vortex with Burnham's core that takes the lead's lift, lies on its
-    past track and sinks. It reaches the follower as lift, side force and rolling
-    moment, and the drag saving of the sweet spot follows from the upwash.
-    wake_strength=0 turns it off.
-  - `scripts/pjm_regulation_score.py` computes PJM's regulation performance score on
-    the `battery` expert.
-  - Check 2's credibility records now say what kind of number each figure is, and
-    carry more of them: `battery`, `boiler_drum`, `plane3d_figure8`,
-    `unstable_cstr`, `wind_turbine` and the patrol family. Eight tasks with no
-    published figure carry a written exception.
-  - `battery`: cycle wear is counted by rainflow, with a stack of open turns in the
-    state, so a swing no longer restarts a half-cycle. Recorded numbers for
-    `battery` no longer apply. The `reactor` oracle moves to the shared solver.
-    Oracle horizons are rerun under a new rule: a fit failing V1 alone at a fit of
-    at least 95 % counts toward P, so `hvac`, `wind_turbine`, `compressor_surge` and
-    `distillation` change.
-  - **`hvac`:** the expert is an outdoor reset with indoor feedback, as a hot-water
-    system in a dwelling runs, in place of ASHRAE Guideline 36's zone loop. Optimal
-    start stays.
-  - **`wind_turbine`:** the pitch PI uses Jonkman's gain schedule on the ROSCO
-    surface, held on the region-3 curve.
-  - **`battery`:** the expert is retuned on the rebuilt plant, and its integral no
-    longer acts under the state-of-charge guard.
-  - **`boiler_drum`:** the expert is retuned on the rate-limited plant. The level
-    trim's own limit is gone, and its integral stops at the feedwater's limits.
-  - **`glass_furnace`:** the crown PI is retuned on the slew-limited plant, with a
-    filter on the reading. `Kp` falls from 12 to 0.3.
-  - **`reactor`:** the stale relay gains leave the store. The rod program is
-    unchanged.
-  - Gains for all six are stored at noise levels 0.5, 1 and 2.
-  - `scripts/tune_pid.py` no longer tunes `glass_furnace` or `reactor`.
-  - `plane`, `plane_sine` and `plane_energy`: the oracles move to the shared solver.
-    Recorded oracle numbers for these tasks no longer apply. Oracle horizons for all
-    ten aircraft tasks are new.
-- **`reactor`'s restart and its dispatch (the re-record pass, step 2).** Upgrade
-  notes:
-  - The observation grows from 11 to 13 channels: obs 11 is the day's ramp rate (%
-    of rated load a minute) and obs 12 its minimum load. The first 11 are unchanged.
-  - After a trip the plant restarts at 15 % of rated power and the turbine reloads
-    at 15 %/h to 50 % and 3 %/h above, until it meets the plan. Obs 3 shows the
-    reloading turbine's load, and the plan it does not take is charged in tracking.
-    New params: `restart_load`, `reload_knee`, `reload_fast_rate`, `reload_rate`.
-    `target_n` and `T_ref` left `Reactor.OUTSIDE_WORLD`.
-  - A hot standby's lump falls from 15 h to 6 h (`standby_steps` 1800 to 720), and
-    its xenon decays over 6 h: a standby trip costs $480,000, not $1.2 M.
-  - The expert reads each day's dispatch, with the day's own rate and minimum, and
-    feeds forward only the load the turbine takes. Its edf_daily, edf_short_hold and
-    baseload windows are unchanged; its Krsko and fast_return windows no longer trip.
-  - Windows are unchanged up to their first trip. Recorded reactor numbers no longer
-    apply.
+#### The environment's state and step
 
-### Changed
+- **A state carries `sensor_key`, `actuator_held` and `sensor_history`.**
+  `get_obs(state, params)` takes no key, so the same episode key gives every
+  policy the same noise. A state built by hand needs none of them unless it has
+  a batch axis, where `vmap` wants them batched too.
+- `reward_terms` and `compute_reward_terms` take `tripped=None`, and
+  `info["reward_terms"]` holds the terms of the state the reward was computed
+  on, a trip's included.
+- On `plane`, `plane3d`, `patrol` and `formation` an action past `[-1, 1]` acts
+  as its bound, as on every other task.
+- Through `make_gymnasium`, `info["last_state"]` is a plain dict of NumPy arrays.
 
-- **hvac steps its two slow nodes exactly.** With the supply, the weather and
-  the gains held over a step the network is linear, so the plant now takes the
-  exponential step `exp_1` (`integration.exponential_step`, with the plant's
-  own closed form for its 2 by 2 network) in place of `rk4_2`. At the shipped
-  15 min step the two agree to rounding (4e-11 of the cost in float64); the
-  exact step stays exact at any length. `BuildingHVAC(integration_method=
-  "rk4_2")` is the old behaviour.
+#### Removed and renamed names
 
-- Before moving to the shared solver (above), the compressor's oracle solved
-  the NLP of its CasADi build, term for term, with IPOPT's algorithm written
-  in JAX, which became `target_gym.oracles.ipm`: the filter line search with second-order corrections, the inertia correction,
-  IPOPT's scaling, the monotone barrier for a cold start and the adaptive one
-  for a warm start, and a Riccati solve of each Newton step. Over the ten
-  recorded seeds it reproduces the 0.7.0 records (return per episode, both
-  rows from the records):
+- `patrol_bearing_only` is `patrol_range_bearing`, and `PlanePatrolBearingOnly`
+  is `PlanePatrolRangeBearing`: the task measures range. `tg.make` on the old
+  name raises a `KeyError` naming the new one.
+- The CasADi planners: `target_gym.experts.CasadiMPC`, `ShrinkingHorizonNLP`,
+  `casadi_step_map`, the `IPOPT_*` and `NLP_*` constants, the per-task
+  `FirstOrderCasadiMPC`, `PHCasadiMPC`, `UnstableCSTRCasadiMPC`,
+  `ReactorCasadiMPC`, `HVACCasadiMPC` and `GlassFurnaceCasadiMPC`, and the step
+  maps `cstr_step_map` and `four_tank_step_map`. Build an oracle with
+  `tg.make_oracle(name)`; the solver is `target_gym.oracles`.
+- Oracle internals that the shared solver replaced: `CompressorSurgeMPC`,
+  `compressor_surge.experts_ipm`, the compressor's `stage_openings`, `preview`,
+  `mpc_step`, `soft_min`, `surge_penalty` and `MPC_*` constants;
+  `ScheduleFeedforward`, `BoilerDrumGradientMPC`, `WindTurbineNewtonPI` and
+  `make_wind_turbine_gradient_mpc`; the unstable CSTR's `MPC_*` constants,
+  `FALLBACK_STEP_BOUND_K`, `one_step_linearisation`, `terminal_weight` and
+  `unstable_cstr_stage`; the pH plant's `q2_forecast`. Each task's
+  `make_*_mpc(env, params)` takes no keyword arguments.
+- `target_gym.interpolator`, `target_gym.runners.utils`,
+  `utils.run_n_steps` and `utils.compute_episode_returns_vectorized`: use
+  `target_gym.benchmark.run_policy` or `target_gym.eval.run_episode`.
+- `hvac`: `HVACParams.T_out_design`, `hvac.env.stored_heat_cost`, and
+  `hvac.env.stored_heat_price`, replaced by `shortfall_price`.
+- The aircraft: `PlaneParams.I`, `PlaneParams3D.I`, `I_x` and
+  `elevator_surface`, replaced by `pitch_gyration_radius`,
+  `roll_gyration_radius` and the `tail_*`, `stabilizer_*` and
+  `elevator_effectiveness` fields; `target_speed`, replaced by `target_cas` and
+  `target_mach`.
+- `reactor`: `ReactorParams.renewal_days` (a stream's core refuels at the end of
+  its range, `refuels`) and `boron_delay_range` (the plant's `boron_delay`);
+  `ReferenceParams.t_Kc`, `t_Ti`, `ff` and `dead_band`.
+- `glass_furnace`: the params `initial_T_melt_offset`, `initial_T_work_offset`,
+  `initial_T_regen_hot`, `initial_T_regen_cold` and `initial_m_batch`, and
+  `GlassOracle`'s `replan_hours`.
+- `charter.stop_seeds`, `charter.paired_interval` and the `STOP_*` constants:
+  the scoring seeds are fixed.
+- The reference ladder's rows moved from `scripts/ladder_rows/<task>.py` to
+  `target_gym.reference.rows.<task>`, and `Cv`, `Inner`, `Limit`, `Valve`,
+  `Row` and `corners` to `target_gym.reference.row`.
 
-  | seed | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
-  |---|---|---|---|---|---|---|---|---|---|---|
-  | CasADi, 0.7.0 | -358789.6 | -11401.9 | -2561.1 | -113283.7 | -428861.7 | -53658.0 | -50346.9 | -118980.9 | -50751.5 | -38266.4 |
-  | JAX | -358813.0 | -11405.2 | -2556.0 | -113286.2 | -428863.3 | -53657.2 | -50356.8 | -118981.8 | -50749.8 | -38266.6 |
+#### Dependencies
 
-  with no trip, one solve in 12,000 handed to the PID and 5.8 iterations a
-  solve, as against IPOPT's 6.8.
+- **The `[mpc]` extra is gone**, with CasADi and do-mpc: every oracle runs on
+  JAX, so `pip install target-gym` runs all of them. `[all]` installs `[render]`
+  only, and pip warns about and ignores an `[mpc]` left in an install command.
+- Python 3.14 is supported. gymnax's floor is 1.0.1, its first release that
+  installs on 3.14, where it needs JAX 0.8.1 or later.
 
 ### Added
 
-- `integrate_dynamics(..., method="exp_N")`: the exponential Rosenbrock-Euler
-  step, exact where the field is affine in the state, with an optional
-  `drift` for a caller that knows its Jacobian's structure. `integration.
-  STEPPERS` maps a name to a step, so `"<name>_<N>"` takes N of a stepper a
-  caller registers.
-- `target_gym.tables.smooth_table(grids, values, point)`: a table read with a
-  continuous gradient in one or more dimensions, through the table's nodes, so
-  a plant and the planner that models it can read one copy. No plant reads it
-  yet.
-- `utils.ou_decay(theta, dt)`, `exp(-theta dt)`.
-- `tests/test_reference_solve.py` (medium tier): each plant's cost at its
-  integration setting against SciPy's LSODA at 1e-10 on the plant's own field,
-  held to 0.1 %.
-- `scripts/trips_inside_a_step.py`: counts limits crossed and recovered inside
-  one control step, on the null-policy gate's runs.
-- `target_gym.scoring_runs`: a task scored on its stream pinned to each
-  scenario, from the reset, over a protocol's days, with twin scenarios folded
-  and a stop rule for seeds set before results. The reactor's protocol (owner,
-  2026-11-24): 7 days, baseload, edf_daily, fast_return and krsko_slow, 10 seeds
-  and 10 more where a scenario's room interval contains 1.
-- `tg.make_stream(name)`: the task as a continuing plant, the form an
-  average-reward algorithm trains on. It never ends, its scenarios take turns
-  by their weights, and the reset key fixes its world.
-  `tg.make_gymnasium(name, stream=True)` gives it behind the Gymnasium API.
-  See [Continuing tasks](docs/continuing-tasks.md).
-- **Sensor noise core.** A task declares `readings` of two kinds:
-  `FieldReading`, on a measured copy of the state before `get_obs`, and
-  `ChannelReading`, on its output. Each has a sigma, optional rounding and an
-  optional update interval, over which a slow instrument holds its noise while
-  its value stays current. `@measured_obs` on `get_obs` turns them on.
-- **Actuator dynamics.** `actuator_rate` and `actuator_lag` limit how the output
-  follows the command, as one number or one per action, and a task's
-  `initial_action(state, params)` starts its actuator where the plant is. They
-  default to 0, and each plant sets its own.
-- **Opt-in actuator defects.** `actuator_dead_band`, `actuator_stiction` and
-  `action_noise`, default 0, as fractions of the action's span, in a shared
-  stage (`base.actuate`) on He et al.'s two-band stiction model.
-- `experts.pid.filtered_derivative`, for a task's own derivative loop.
-- **A `py.typed` marker** (PEP 561), so mypy and pyright check calls into
-  TargetGym against its annotations.
-- **What an owner asks, beside the ratio.** `score_policy` and `compare` now
-  report `beats_expert`, `expert_trips` and `policy_trips`, and each side's
-  actuator `travel` and `reversals`. `score_policy` also reports each side's
-  `off_spec` share of the hold, against `scoring.spec_band`, and `s_max`, the
-  most of the score a task's best known hold allows. `Episode` carries `actions`
-  as fractions of their span, and `eval.run_episode` takes `record`. Most bands are
-  a rule of ten floors for now, not a plant's figure.
-- **Protocol rows record the expert on 10 seeds** from the next re-record, as
-  `pid_seeds`, because 3 seeds miss the `ph_neutralization` expert's cycling on
-  seeds 3 to 5. Oracles stay on 3.
-- `score_policy`, `run_suite` and `env.save_video` take the expert as it is,
-  as in `tg.score_policy("cstr", tg.make_expert("cstr"))`.
-- Python 3.14. gymnax's floor is now 1.0.1, its first release that installs
-  on 3.14, where it needs JAX 0.8.1 or later.
+- `tg.score`, `tg.make_reference`, `tg.FLAGSHIP` and the `TargetGym/<task>-v1`
+  Gymnasium IDs (above), and a task card per frozen task in `docs/cards/`.
+- `tg.make(name, scenario=...)` and `tg.list_scenarios(name)`.
+- `tg.make_stream(name)`, the task as a continuing plant for average-reward
+  methods, also as `tg.make_gymnasium(name, stream=True)`
+  ([Continuing tasks](docs/continuing-tasks.md)).
+- `target_gym.scaled.ScaledEnv`, an optional training wrapper that maps each
+  observation's documented range to [-1, 1] and divides the reward by a fixed
+  constant per scored task; `scaled.raw_policy` scores a policy trained on it.
+- `scoring.headline`: the weighted-mean saving, with a t interval for one
+  policy and a two-level bootstrap over runs and seeds for an agent. Each scored
+  task's noise floor is published, and `charter.VALIDATION_SEEDS` (300 to 349)
+  is where agents choose checkpoints and hyperparameters, apart from the
+  scoring seeds (200 to 209).
+- `scoring.seed_scores`, one score per training seed for tests across trained
+  agents such as AdaStop; `rl_results.record_result` takes each run's costs and
+  seeds, and stamps `expert_fingerprint` so a retuned expert marks its runs
+  stale.
+- `score_policy` and `compare` report `beats_expert`, `expert_trips`,
+  `policy_trips`, actuator `travel` and `reversals`, and the `off_spec` share.
+- `target_gym.oracles`, one JAX interior-point solver that every planner runs
+  on, with each record's convergence certificates; each frozen task's
+  `oracle.observation_only_mpc`, the MPC on the observation that sets its room.
+- The sensor model (`FieldReading`, `ChannelReading`, `@measured_obs`, with
+  `dead_time`, `sampled` and `lag`) and the actuator stage (`base.actuate`),
+  for writing a task.
+- `integrate_dynamics(..., method="exp_N")`, an exponential step exact where
+  the field is affine, `tables.smooth_table`, `utils.ou_decay` and
+  `utils.stationary_innovation`.
+- `target_gym.null_policies`, policies that do no real control, for reference
+  rows.
+- `wake_surf`, an A320 surfing an A320's wake 3 km in trail.
+- A `py.typed` marker, so type checkers read TargetGym's annotations.
+- Docs: [Comparing an agent with the reference](docs/comparing.md),
+  [Known limits](docs/known-limits.md), [Vision](docs/vision.md) and the
+  [Task protocol](docs/task-protocol.md) a task meets before it is frozen.
+- Each release gets a GitHub Release, with its CHANGELOG entry as notes and the
+  files PyPI received.
 
-- Each release now has a GitHub Release, with its changelog entry as notes and
-  the wheel and sdist PyPI received.
-- **`scoring.seed_scores` gives one score per training seed**, for a test across
-  trained agents such as AdaStop: the mean over episodes of
-  `clip(log10(max(b, c) / max(x, c)), -3, +3)`, on costs per step over the whole
-  episode with no burn-in. With `trips` it also returns the trip rate, which the
-  clip hides.
-- **`record_result(..., expert_based=True)` stamps `expert_fingerprint`, and
-  `is_current` checks it**, so retuning an expert marks the runs that used it
-  stale. A tabula-rasa run stays current through a retune, and records without
-  the field stay valid.
+### Changed
+
+- **Every oracle runs on JAX**, on the shared solver, planning the episode's
+  reward on the plant with its noise zeroed. Their recorded rows changed.
+- **The docs no longer call the MPC an upper bound or the ceiling a limit:**
+  both are achieved costs, and the MPC can lose to the reference.
+- **The throughput benchmark** times gymnax's `step` with its auto-reset on the
+  scored configuration, with a key per step, random actions and every output
+  kept. [Throughput](docs/performance.md) is measured again on one named
+  machine; the old method overstated the rate 1.6 to 19 times.
+- **[The RL protocol](docs/rl-protocol.md) follows the scored suite:** train on
+  `info["measured_reward"]`, 30 runs, choose on the validation seeds, and
+  `gamma = 1 - 1/(10 T)` with each task's `T`.
+- **The learning check reports and no longer gates.** It trains PPO through
+  `target_gym.learned.train` and records the mean return beside the best
+  constant action's and the expert's.
 
 ### Fixed
 
-- **Four disturbances decayed faster than their stated rate.** hvac's weather,
-  the pH buffer flow, the kiln's raw-meal feed and the reactor's load wobble
-  kept `1 - theta dt` of a deviation per step, an Euler step that forgets
-  `theta dt / 2` faster than `theta` says (1.0 %, 0.5 %, 1.2 % and 0.8 %) and
-  changes with the step. They now keep `exp(-theta dt)` (`utils.ou_decay`),
-  and so do the forecasts of hvac's expert and the oracles' models of the
-  four. The stationary spread is unchanged. The same draws give a slightly
-  different path: on one noisy 300-step run the kiln's cost moved by 0.2 %,
-  the reactor's by 7e-6, hvac's by 2e-7, and pH's not at all.
-- `cement_kiln.env.compute_next_state` took `rk4_2` when no setting was given,
-  while the registered plant runs `rk4_1`. Its default is now the plant's.
-
 - `make_gymnasium` environments and `save_video` compile the task's step once.
-  They called it as plain Python, where a task's sub-step loops are compiled
-  again on every step and JAX keeps each program: 14 of the 25 tasks grew
-  with every step, the reactor by 22 to 50 MB, until the process ran out of
-  memory. `env.step` was never affected. Values agree with the uncompiled
-  step to float32 rounding.
-- **`score_policy` raised `KeyError: 'tracking'` on the tasks scored on their
-  job** (battery, boiler_drum, compressor_surge, distillation, hvac,
-  ph_neutralization, wind_turbine). It now returns their cost ratio, and the
-  numbers read against a tracking hold (`score`, `headroom`, `room_left`, the
-  holds, the settling ratio, `s_max`) are NaN there. `headroom` is NaN, not 0,
-  for an unknown ceiling.
-- **A seed where neither side cost anything counted against the policy.** The
-  ratio floored only the policy's cost, so 0 over 0 read as 0; both are floored
-  and it reads as 1.
-- **On a step that tripped, an episode's reward terms were the restarted
-  plant's**, with no failure charge, while its cost held the trip. Every
-  environment now reports the step's terms in `info["reward_terms"]`, on the
-  state the reward was computed on, and `run_policy` reads them. Rewards,
-  observations and states are unchanged.
-- **The aircraft's air above the tropopause was not the standard atmosphere.**
-  Density kept the troposphere's lapse above 11 000 m (2.9 % high at 12 000 m,
-  0.8 % at FL370), and the airspeed schedule held the tropopause's pressure
-  above it (17 % high at 12 000 m, 4.5 % at FL370), so a Mach 0.8 cruise at
-  12 000 m read 136 m/s of CAS where the tables give 126. One
-  `plane.dynamics.standard_atmosphere` now serves density, speed of sound, the
-  schedule, the CAS reading and the engine's lag. Below 11 000 m density moves
-  by a part in 100 000, from the pressure exponent's last figure.
-- **Four disturbances were wider than their stated spread.** hvac's weather,
-  the pH buffer flow, the kiln's raw-meal feed and the reactor's load wobble
-  took an Euler step whose stationary deviation is `1 / sqrt(1 - theta dt / 2)`
-  times the parameter: 0.5 %, 0.25 %, 0.6 % and 0.4 % too wide. The innovation is
-  now `std * sqrt(1 - decay ** 2)` (`utils.stationary_innovation`), and the
-  decay per step, which the oracles and hvac's forecast model, is unchanged.
-- **A reading's `interval` was counted in sub-steps on a plant whose step holds
-  several** (the reactor, 6): its noise would have been held 6 times too long.
-  No shipped reading was affected; the interval now counts control steps.
-- **`plane3d_heading` gave the same heading at every clearance to a caller that
-  kept one key** (the video writer, the planners' models). Each clearance is now
-  drawn from the key and the step. Scored runs draw other headings from the same
-  range; the version stays v9, which no release has shipped.
-- **The discount table in `docs/rl-protocol.md` had three stale rows.** `four_tank`
-  runs 1200 steps, not 500, and `cstr` and `first_order` 150, not 100, so their
-  `gamma` is 0.99917, 0.99333 and 0.99333. A test now reads the table against
-  each task's params, and the page says drivers compute `gamma` from them.
-- **The docs said `b / x` covers the whole scored episode.** It starts at the
-  task's burn-in, up to half the episode, so the first reach and early trips are
-  not in it. The behaviour is unchanged, and `scoring.py` and
-  `docs/rl-protocol.md` now say so.
-- **`gymnasium.utils.env_checker.check_env` passes on every task.** It failed on
-  the ten tasks with an array in their state, because `info["last_state"]` was
-  a state dataclass and Gymnasium compares info values with `==`. Through
-  `make_gymnasium`, `info["last_state"]` is now a plain dict of NumPy arrays.
-- **`GymnasiumEnv` accepts scalar action bounds**, which gymnax allows. It raised
-  a `ValueError` on `spaces.Box(-1.0, 1.0, (n,))`.
-- **`env.state_space()` works on every task.** It raised an `AttributeError` on
-  the 2D and 3D aircraft and returned a one-dimensional placeholder on patrol and
-  formation.
+  14 of the 25 tasks grew with every step, the reactor by 22 to 50 MB, until the
+  process ran out of memory. `env.step` was never affected.
+- `score_policy` raised `KeyError: 'tracking'` on the tasks charged on their
+  job; a seed where neither side cost anything counted against the policy.
+- On a step that tripped, `info["reward_terms"]` were the restarted plant's.
+- Four disturbances (hvac's weather, the pH buffer flow, the kiln's raw-meal
+  feed and the reactor's load wobble) decayed faster and spread wider than their
+  stated rate and spread; they now keep `exp(-theta dt)` with the stationary
+  innovation.
+- The aircraft's air above the tropopause was not the standard atmosphere
+  (density 2.9 % high and the airspeed schedule 17 % high at 12,000 m); one
+  `plane.dynamics.standard_atmosphere` now serves them all.
+- `plane3d_heading` gave the same heading at every clearance to a caller that
+  kept one key.
+- `gymnasium.utils.env_checker.check_env` passes on every task;
+  `GymnasiumEnv` accepts scalar action bounds; `env.state_space()` works on
+  every task.
+- `cement_kiln.env.compute_next_state` defaulted to a different integrator from
+  the registered plant.
+- The discount table in `docs/rl-protocol.md` had three stale rows, and the
+  docs misstated what `b / x` covers.
 
-### Removed
-
-- **`target_gym.interpolator`, `target_gym.runners.utils`, and
-  `target_gym.utils.run_n_steps` and `compute_episode_returns_vectorized`.**
-  Nothing in the package called them, and they passed one key to the reset and
-  to every step, so a plant's noise was a single repeated draw. Use
-  `target_gym.benchmark.run_policy` or `target_gym.eval.run_episode`.
+The development log this entry condenses, with each change's date and
+decision, is the `[Unreleased]` section of this file at commit `0790d02e`.
 
 ## [0.7.0] - 2026-11-02
 

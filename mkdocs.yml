@@ -99,6 +99,7 @@ nav:
   - User guide:
       - Getting started: getting-started.md
       - Comparing an agent with the reference: comparing.md
+      - Known limits: known-limits.md
       - Continuing tasks: continuing-tasks.md
       - Using the PIDs: using-the-pids.md
       - Rendering: rendering.md
@@ -107,6 +108,11 @@ nav:
   - Environments:
       - Overview: environments.md
       - Choosing an environment: complexity.md
+      # Task cards take their nav title from their heading (scripts/generate_cards.py).
+      - Task cards:
+          - cards/reactor.md
+          - cards/hvac.md
+          - cards/cstr.md
       # Environment pages take their nav title from their heading, which
       # scripts/generate_env_pages.py writes from registry.display_name.
       - Aircraft:

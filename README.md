@@ -30,7 +30,8 @@ reactor, a cement kiln, a grid battery and a wind turbine.
 
 **0.8.0 is a beta.** Four tasks are scored, each against a reference
 controller frozen in the package. To compare an agent with it, start with
-[Comparing an agent with the reference](docs/comparing.md).
+[Comparing an agent with the reference](docs/comparing.md), and read
+[Known limits](docs/known-limits.md) before quoting a number.
 
 - **Four scored tasks.** `reactor`, `hvac`, `cstr` and `wind_turbine` are scored:
   each has a measured reference to beat and a ceiling. The other twenty-one run the same
@@ -185,16 +186,31 @@ Extra and one is a test fixture.
 
 ### The scored suite
 
-A scored task has a measured reference to beat, a ceiling and the room between
-them on its page, and its numbers are kept current with the code. Results are
-published for these four only.
+A scored task is frozen as `TargetGym/<task>-v1`: its plant, its score and its
+reference controller are fixed in the package, and a change to any of them
+becomes `<task>-v2` beside it. Its card says what the job is, what each
+trade-off costs and how each baseline did. Results are published for these
+four only.
 
-| Task | Family | Plant |
-|---|---|---|
-| [`reactor`](docs/environments/reactor.md) | Industrial / Energy | A pressurised water reactor following a day's load plan |
-| [`hvac`](docs/environments/hvac.md) | Industrial / Energy | An office heated through a concrete slab |
-| [`cstr`](docs/environments/cstr.md) | Process Control | A jacketed exothermic reactor |
-| [`wind_turbine`](docs/environments/wind_turbine.md) | Renewable Energy | A 5 MW turbine above rated wind, sparing its tower and pitch system |
+| Task | Plant | Gymnasium ID | Card | Room |
+|---|---|---|---|---|
+| [`reactor`](docs/environments/reactor.md) | A pressurised water reactor following a day's load plan | `TargetGym/reactor-v1` | [card](docs/cards/reactor.md) | +68.6 % |
+| [`hvac`](docs/environments/hvac.md) | An office heated through a concrete slab | `TargetGym/hvac-v1` | [card](docs/cards/hvac.md) | +20.5 % |
+| [`cstr`](docs/environments/cstr.md) | A jacketed exothermic reactor run for what it makes | `TargetGym/cstr-v1` | [card](docs/cards/cstr.md) | +14.1 % |
+| [`wind_turbine`](docs/environments/wind_turbine.md) | A 5 MW turbine above rated wind, sparing its tower and pitch system | <!-- wind_turbine: its ID, card and room when its freeze PR lands --> | | |
+
+The room is how much an MPC that reads only the observation saves over the
+reference, on the scoring seeds; each card gives its interval and every other
+baseline. It is an upper bound on what a deployed controller would gain, not a
+ceiling on the score. PPO and SAC, 30 runs each of about 200,000 steps, lose to
+the reference on every frozen task.
+
+```python
+import gymnasium
+import target_gym  # registers the frozen tasks
+
+env = gymnasium.make("TargetGym/hvac-v1")  # the scored episode, heaviest scenario
+```
 
 ### Registered, not scored
 
@@ -343,6 +359,7 @@ method and lists what each model is validated against.
 | | |
 |---|---|
 | **[Comparing an agent with the reference](docs/comparing.md)** | `tg.score`: the saving over each scored task's reference, and how to read it |
+| **[Known limits](docs/known-limits.md)** | What a 0.8.0 number can and cannot tell you |
 | **[Getting started](docs/getting-started.md)** | Episodes, vectorised rollouts, the registry, Gymnasium |
 | **[Using the PIDs](docs/using-the-pids.md)** | Running the baseline, scoring against it, using it in training |
 | **[Environment reference](docs/environments.md)** | All 25: shapes, tracked variables, baselines, contracts |

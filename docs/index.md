@@ -23,6 +23,12 @@ reference to beat and a ceiling, and their numbers are in
 [Baseline results](baseline-results.md). The other twenty-one run the same way
 and are not scored yet: each one's page says where it stands.
 
+Each scored task is frozen as `TargetGym/<task>-v1`, which `gymnasium.make`
+finds once `target_gym` is imported, and has a task card that says what the job
+is, what each trade-off costs and how each baseline did:
+[reactor](cards/reactor.md), [hvac](cards/hvac.md) and [cstr](cards/cstr.md).
+Read [Known limits](known-limits.md) before quoting a number.
+
 ---
 
 ```bash
