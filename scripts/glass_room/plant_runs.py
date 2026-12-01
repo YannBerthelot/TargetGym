@@ -156,17 +156,20 @@ if __name__ == "__main__":
         p0, p, seeds = base, base, (100, 101, 102, 103, 104)
     else:
         p0 = base.replace(pull=base.pull * 0.8)
-        p, seeds = p0.replace(pull_change=0.30, pull_change_window_h=(96.0, 96.0)), (
-            100,
-            101,
-            102,
+        p, seeds = (
+            p0.replace(pull_change=0.30, pull_change_window_h=(96.0, 96.0)),
+            (
+                100,
+                101,
+                102,
+            ),
         )
     for mode in ("held", "cascade", "floor", "bath"):
         f = jax.jit(lambda seed, mode=mode: run(mode, p0, p, seed))
         r = mean_of([week(f(seed), p) for seed in seeds])
         res[mode] = r
         print(
-            f"{mode:8s} fuel {r['fuel']:.2f} | glass lost {100*r['lost_share']:.3f} % "
+            f"{mode:8s} fuel {r['fuel']:.2f} | glass lost {100 * r['lost_share']:.3f} % "
             f"(marks {r['mark_h']:.1f} h) | total {r['total']:.2f} | "
             f"crown span {r['crown_span']:.0f} K | X min {r['X_min']:.3f}",
             flush=True,

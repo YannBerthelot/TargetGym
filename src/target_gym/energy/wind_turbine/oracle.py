@@ -406,8 +406,9 @@ def wind_model(
         moment = tower_base_moment(x1[3], p)
         if len(task) > 8:  # the tower's rows, frozen by the outer loop
             centres, scales, constant = task[8]
-            centres, scales = jnp.asarray(centres, x.dtype), jnp.asarray(
-                scales, x.dtype
+            centres, scales = (
+                jnp.asarray(centres, x.dtype),
+                jnp.asarray(scales, x.dtype),
             )
             k = jnp.minimum(t, centres.shape[0] - 1)
             rows = scales[k] * (moment - centres[k]) / 1.0e6
