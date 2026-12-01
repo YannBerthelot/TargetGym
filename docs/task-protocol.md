@@ -77,3 +77,46 @@ Three commands, which the task's session runs in this order (added
    `tests/test_v1_freeze.py`. It refuses a task whose reference is stale, whose
    record lacks a baseline or was taken on another plant, scoring or reference,
    or whose record shows no room.
+
+## Recording on GPU
+
+A task's MPC line is recorded on a GPU, starting with the first record after
+wind_turbine and distillation freeze (owner, 2026-12-01). Doing nothing, the
+expert, PPO, SAC and the tests stay on CPU, and the MPC lines frozen before
+then stay as they were recorded, on CPU.
+
+- **Where.** bob's GPU 1 or 2, never GPU 0, and not GPU 3, which runs about
+  three times slower. Check `nvidia-smi` first: a GPU someone is timing on is
+  not free, and on a shared one set `XLA_PYTHON_CLIENT_PREALLOCATE=false`.
+- **The environment.** A CUDA venv from the lock on Python 3.14, which gives
+  the JAX the records name (0.11.2), plus the CUDA plugin of that same JAX. The
+  second command only adds packages. Run with `.venv/bin/python` after it, not
+  `uv run`, whose sync would take them out again.
+
+  ```bash
+  uv sync --frozen --python 3.14
+  uv pip install --python .venv/bin/python "jax[cuda12]==0.11.2"
+  ```
+
+- **The run.** Eight episodes of a scenario at a time on one GPU, their solves
+  batched (`--batch 8`), with XLA's deterministic GPU ops on, so that a rerun
+  repeats bit for bit. Each scenario's seeds 200 to 207 fill one batch; its
+  seeds 208 and 209 go in a second run, which then builds two lanes, not eight.
+
+  ```bash
+  export CUDA_VISIBLE_DEVICES=2 XLA_FLAGS=--xla_gpu_deterministic_ops=true
+  .venv/bin/python scripts/record_v1.py hvac --lines mpc --batch 8 --episodes normal:200,normal:201,normal:202,normal:203,normal:204,normal:205,normal:206,normal:207
+  ```
+
+- **The line.** Copy each run's `.v1_episodes/` into the checkout that records
+  and assemble the line as for CPU episodes, with `--lines mpc --assemble`. Each
+  saved episode names its stack: Python, JAX and the GPU's model, CUDA and
+  driver versions, and whether the deterministic flag was on. The assembler
+  refuses episodes of different stacks, so a line never mixes CPU and GPU
+  episodes, two GPU models or two drivers. The line keeps its episodes' stack,
+  and the card says it was recorded on a GPU.
+- **What to expect.** A GPU episode is not its CPU episode bit for bit: on
+  wind_turbine it landed 2.9 % below to 4.2 % above, within seed noise (the
+  GPU study, [PR 353](https://github.com/YannBerthelot/TargetGym/pull/353)). A
+  GPU line is a new set of numbers, so
+  re-record it whole, never only some of its episodes.
