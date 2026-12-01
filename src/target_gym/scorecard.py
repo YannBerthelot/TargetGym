@@ -22,7 +22,13 @@ __all__ = ["BASELOAD", "episode_costs", "rollouts", "score"]
 
 
 def rollouts(
-    spec, params, policy, seeds, n_steps: int | None = None, apart: bool = False
+    spec,
+    params,
+    policy,
+    seeds,
+    n_steps: int | None = None,
+    apart: bool = False,
+    terms: bool = False,
 ) -> dict:
     """``policy``'s episodes on ``seeds`` of ``spec`` at ``params``, every seed at
     once in one compiled program; ``apart``, one seed at a time through one
@@ -38,7 +44,9 @@ def rollouts(
     frozen once it terminates. Returns per-episode, per-step ``reward``,
     ``tripped`` and, for a plant that stores what it buys, ``stored_value``, each
     ``(n, T)``; ``actions``, what the actuators did as fractions of their span,
-    ``(n, T, n_act)``; and each episode's ``length``."""
+    ``(n, T, n_act)``; and each episode's ``length``. With ``terms``, each
+    reward term ``k`` at ``"term:k"``, ``(n, T)``, as ``benchmark.run_policy``
+    records it."""
     env = spec.make_env()
     n = len(seeds)
     T = int(params.max_steps_in_episode) if n_steps is None else int(n_steps)
@@ -51,6 +59,7 @@ def rollouts(
     stored = getattr(env, "stored_value", None)
     n_act = env.action_space(params).shape[0]
     at_reset = getattr(policy, "start", None)
+    terms_fn = getattr(env, "reward_terms", None) if terms else None
     m = 1 if apart else n  # the episodes one call of the program runs
 
     def run(reset_keys, step_keys, p, memory):
@@ -85,6 +94,13 @@ def rollouts(
             }
             if stored is not None:
                 out["stored_value"] = jax.vmap(stored, in_axes=(0, pa))(state_n, p)
+            if terms:
+                step_terms = (
+                    info.get("reward_terms") if isinstance(info, dict) else None
+                )
+                if step_terms is None and terms_fn is not None:
+                    step_terms = jax.vmap(terms_fn, in_axes=(0, pa))(state_n, p)
+                out |= {f"term:{k}": v for k, v in (step_terms or {}).items()}
             return (obs_n, state_n, memory, done | term), out
 
         start = (obs, state, memory, jnp.zeros(m, bool))
@@ -117,27 +133,31 @@ def rollouts(
     return out
 
 
-def episode_costs(spec, out: dict) -> np.ndarray:
-    """Each episode of :func:`rollouts` as ``evaluation.episode_cost`` reads it:
-    its mean cost per step over the scored window, with the edge charge."""
+def _episodes(out: dict) -> list:
+    """Each episode of :func:`rollouts` as an ``eval.Episode``, cut at its
+    length, its terms the reward terms and the store's value it recorded."""
     from target_gym.eval import Episode
 
-    costs = []
-    for i, L in enumerate(np.asarray(out["length"], int)):
-        terms = (
-            {"stored_value": out["stored_value"][i, :L]}
-            if "stored_value" in out
-            else {}
-        )
-        episode = Episode(
+    named = {k.removeprefix("term:"): k for k in out if k.startswith("term:")}
+    if "stored_value" in out:
+        named["stored_value"] = "stored_value"
+    return [
+        Episode(
             cost=-out["reward"][i, :L],
             in_band=np.zeros(L, bool),
             target_change=np.zeros(L, bool),
             failed=out["tripped"][i, :L],
-            terms=terms,
+            terms={k: np.asarray(out[v][i, :L], float) for k, v in named.items()},
+            actions=out["actions"][i, :L],
         )
-        costs.append(evaluation.episode_cost(spec, episode))
-    return np.asarray(costs, float)
+        for i, L in enumerate(np.asarray(out["length"], int))
+    ]
+
+
+def episode_costs(spec, out: dict) -> np.ndarray:
+    """Each episode of :func:`rollouts` as ``evaluation.episode_cost`` reads it:
+    its mean cost per step over the scored window, with the edge charge."""
+    return np.asarray([evaluation.episode_cost(spec, e) for e in _episodes(out)], float)
 
 
 # --- the charter's comparison -------------------------------------------------
@@ -196,7 +216,13 @@ def host_episode(spec, params, policy, seed) -> dict:
     own = as_policy(policy)
     if callable(getattr(own, "reset", None)):
         own.reset()
-    e = E.run_episode(spec, params, own, seed=int(seed))
+    return _episode_record(spec, E.run_episode(spec, params, own, seed=int(seed)))
+
+
+def _episode_record(spec, e) -> dict:
+    """``host_episode``'s record of the episode ``e`` (an ``eval.Episode``)."""
+    from target_gym import eval as E
+
     cost = evaluation.episode_cost(spec, e)
     window = evaluation.scored_window(spec, len(e.cost))
     edge = evaluation.of(spec).edge_charge
@@ -219,26 +245,16 @@ def host_episode(spec, params, policy, seed) -> dict:
 def _kept(spec, scenario, params, policy, seeds, episodes) -> dict:
     """``_scenario_run`` for a policy in the experts' form with ``start``: each
     seed's episode as kept in ``episodes``, the others run compiled and apart,
-    then kept. An episode holds its ``cost``, ``trip``, ``travel`` and
-    ``reversals``, as ``host_episode`` gives them, but no ``terms``."""
-    from target_gym import eval as E
-
+    then kept, each as ``host_episode`` records it."""
     kept = {
         int(s): None if episodes is None else episodes.get(scenario, int(s))
         for s in seeds
     }
     todo = [s for s, e in kept.items() if e is None]
     if todo:
-        out = rollouts(spec, params, policy, todo, apart=True)
-        costs = episode_costs(spec, out)
-        for i, seed in enumerate(todo):
-            actions = out["actions"][i, : out["length"][i]]
-            kept[seed] = {
-                "cost": float(costs[i]),
-                "trip": int(np.any(out["tripped"][i])),
-                "travel": E.travel(actions),
-                "reversals": E.reversals(actions),
-            }
+        out = rollouts(spec, params, policy, todo, apart=True, terms=True)
+        for seed, e in zip(todo, _episodes(out)):
+            kept[seed] = _episode_record(spec, e)
             if episodes is not None:
                 episodes.put(scenario, seed, kept[seed])
     runs = [kept[int(s)] for s in seeds]
