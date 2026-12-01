@@ -143,6 +143,32 @@ def test_a_card_names_the_stack_its_lines_were_recorded_on(recorded, tmp_path):
     assert "MPC on the observation: Python 3.13.18 and JAX 0.6.2" in text
 
 
+def test_a_card_says_which_line_was_recorded_on_a_gpu(recorded, tmp_path):
+    """Contract (owner, 2026-12-01): an MPC line recorded on a GPU says so on the
+    card, with the GPU's model and CUDA version beside Python and JAX; the lines
+    recorded on a CPU name no GPU."""
+    rec = json.loads((recorded / f"{TASK}.json").read_text())
+    cpu = {"python": "3.14.10", "jax": "0.11.2"}
+    gpu = {"model": "NVIDIA L40S", "cuda": "12.9", "driver": "580.178.04"}
+    for line in rec["lines"].values():
+        line["stack"] = dict(cpu)
+    rec["lines"]["mpc"]["stack"]["gpu"] = {**gpu, "deterministic": True}
+    (recorded / f"{TASK}.json").write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "The lines were recorded on Python 3.14.10 and JAX 0.11.2 (" in text
+    assert (
+        "MPC on the observation: Python 3.14.10 and JAX 0.11.2 on a GPU, "
+        "an NVIDIA L40S with CUDA 12.9" in text
+    )
+    for line in rec["lines"].values():
+        line["stack"] = {**cpu, "gpu": {**gpu, "deterministic": True}}
+    (recorded / f"{TASK}.json").write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert (
+        "Every line was recorded on Python 3.14.10 and JAX 0.11.2 on a GPU, "
+        "an NVIDIA L40S with CUDA 12.9." in text
+    )
+
 def test_the_gymnasium_id_appears_once_frozen(recorded, tmp_path):
     before = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
     assert "TargetGym/compressor_surge-v1" not in before
