@@ -16,6 +16,7 @@ say what only the task's session knows, and the session writes them:
       ],
       "not_modelled": ["what the task leaves out, one item each"],
       "unsourced_accepted": "owner, 2026-11-29",
+      "history": "How this version came to be, where it changed in place.",
       "breakdown": {
         "source": "what produced the figures: the script, its commit, the machine",
         "terms": {"Plan not taken": {"expert": 1.234, "mpc": 0.456}}
@@ -25,8 +26,9 @@ say what only the task's session knows, and the session writes them:
 A price is a parameter that trades one goal against another; its ``source`` is
 where it is published, or null where the price is the project's own. A task
 waits until every price has a source, unless the owner lets the rest stay
-unsourced: ``unsourced_accepted`` then says who decided and when. The
-breakdown is optional: each cost term's mean a step, each scenario weighted as J
+unsourced: ``unsourced_accepted`` then says who decided and when. An optional
+``history`` follows the status line: where a version no release shipped changed
+in place and kept its number, the card says so there. The breakdown is optional: each cost term's mean a step, each scenario weighted as J
 weights it, for the expert and one other recorded line. The card shows each
 term's share of the saving and refuses a column that does not sum to its line's
 recorded J, so the figures cannot drift from the record. The rest
@@ -282,7 +284,10 @@ def card(task: str, inputs: dict, records=v1.RECORDS, manifests=v1.MANIFESTS) ->
             f"Frozen as `{entry['id']}` on {entry['frozen']} at commit "
             f"`{(entry['commit'] or '?')[:10]}` ({entry['stamp']})."
         )
-    lines = [f"# {title}: the task card", "", status, "", "## The job", ""]
+    lines = [f"# {title}: the task card", "", status, ""]
+    if inputs.get("history"):
+        lines += [inputs["history"], ""]
+    lines += ["## The job", ""]
     lines += [inputs["job"], "", f"**The decision.** {inputs['decision']}", ""]
     lines += ["## The score", "", _scoring_text(scoring, inputs["unit"]), ""]
     lines += ["| Scenario | Weight | What it is |", "|---|---|---|"]

@@ -143,6 +143,18 @@ def test_a_card_names_the_stack_its_lines_were_recorded_on(recorded, tmp_path):
     assert "MPC on the observation: Python 3.13.18 and JAX 0.6.2" in text
 
 
+def test_a_card_says_how_its_version_came_to_be_under_its_status(recorded, tmp_path):
+    """Contract (owner, 2026-12-01): a version no release shipped keeps its
+    number when it changes, and its card says so where it gives its status."""
+    note = "Frozen again in place on 2026-12-01, on its measured noise floor."
+    plain = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    text = cards.card(
+        TASK, {**INPUTS, "history": note}, records=recorded, manifests=tmp_path / "none"
+    )
+    assert note not in plain
+    assert note in text.split("## The job")[0]
+
+
 def test_the_gymnasium_id_appears_once_frozen(recorded, tmp_path):
     before = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
     assert "TargetGym/compressor_surge-v1" not in before
