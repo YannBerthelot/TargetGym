@@ -24,13 +24,14 @@ describes a task of 0.8.0. What a scored number can and cannot tell you is on
 
 ### The scored suite
 
-<!-- wind_turbine and distillation: add their rows when their freeze PRs land. -->
+<!-- distillation: add its row when its freeze PR lands. -->
 
 | Task | Gymnasium ID | Card | Room: the MPC on the observation, against the reference |
 |---|---|---|---|
 | `hvac` | `TargetGym/hvac-v1` | [hvac](https://yannberthelot.github.io/TargetGym/latest/cards/hvac/) | +20.5 % [+16.5, +24.4] |
 | `cstr` | `TargetGym/cstr-v1` | [cstr](https://yannberthelot.github.io/TargetGym/latest/cards/cstr/) | +14.1 % [+10.2, +17.7] |
 | `reactor` | `TargetGym/reactor-v1` | [reactor](https://yannberthelot.github.io/TargetGym/latest/cards/reactor/) | +68.6 % [+53.2, +71.7] |
+| `wind_turbine` | `TargetGym/wind_turbine-v1` | [wind_turbine](https://yannberthelot.github.io/TargetGym/latest/cards/wind_turbine/) | +68.8 % [+60.0, +74.4] |
 
 The room is the saving over the frozen reference of an MPC that reads only the
 observation, on the scoring seeds 200 to 209, with a 95 % interval. It is an
@@ -74,7 +75,7 @@ each task's `PHYSICS.md`.
 | `reactor` | v3 | v10 | (4,) to (16,) | (1,) to (3,) | scored, `TargetGym/reactor-v1` |
 | `hvac` | v2 | v6 | (7,) to (12,) | (1,) | scored, `TargetGym/hvac-v1` |
 | `cstr` | v3 | v8 | (3,) to (5,) | (1,) to (2,) | scored, `TargetGym/cstr-v1` |
-| `wind_turbine` | v2 | v6 | (5,) to (7,) | (2,) | scored |
+| `wind_turbine` | v2 | v6 | (5,) to (7,) | (2,) | scored, `TargetGym/wind_turbine-v1` |
 | `distillation` | v3 | v9 | (7,) to (8,) | (2,) | under review |
 | `ph_neutralization` | v2 | v6 | (3,) to (8,) | (1,) to (2,) | under review |
 | `compressor_surge` | v2 | v5 | (7,) to (8,) | (2,) | under review |
@@ -341,7 +342,7 @@ The largest single changes, by task:
   docs misstated what `b / x` covers.
 
 The development log this entry condenses, with each change's date and
-decision, is the `[Unreleased]` section of this file at commit `0790d02e`.
+decision, is the `[Unreleased]` section of this file at commit `7f574571`.
 
 ## [0.7.0] - 2026-11-02
 

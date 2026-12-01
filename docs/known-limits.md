@@ -49,8 +49,9 @@ reported here and fixed together in the first batch of `<task>-v2` versions.
 - **Small end effects.** A policy that knows the step count can gain a little
   at the end of a scored window. On `cstr`, pushing the feed to its top for the
   last 15 min gains about 0.9 % of the cost, since the reactor overheats only
-  after the window; the observation has no clock. The cards quantify each
-  task's.
+  after the window; the observation has no clock. On `wind_turbine`, torque at
+  its top for the window's last 5 s gains 0.33 points of the reference's cost
+  in the near-rated scenario. The cards quantify each task's.
 
 ## What the simulator leaves out
 

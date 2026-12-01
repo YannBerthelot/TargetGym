@@ -8,7 +8,8 @@ the task, each weighted by its share of operating time. `tg.score` computes it t
 way the charter does, so two results from one release compare.
 
 Each frozen task's card gives every baseline's saving with its interval:
-[reactor](cards/reactor.md), [hvac](cards/hvac.md) and [cstr](cards/cstr.md).
+[reactor](cards/reactor.md), [hvac](cards/hvac.md), [cstr](cards/cstr.md)
+and [wind_turbine](cards/wind_turbine.md).
 [Known limits](known-limits.md) says what such a number can and cannot tell
 you. Each scored task's page gives its lines and its room as last recorded:
 [reactor](environments/reactor.md#reference-and-ceiling),

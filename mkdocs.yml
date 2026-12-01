@@ -113,6 +113,7 @@ nav:
           - cards/reactor.md
           - cards/hvac.md
           - cards/cstr.md
+          - cards/wind_turbine.md
       # Environment pages take their nav title from their heading, which
       # scripts/generate_env_pages.py writes from registry.display_name.
       - Aircraft:
