@@ -209,7 +209,7 @@ jobs:
     # the re-record. Drop this condition when that branch lands.
     if: ${{ !cancelled() && github.base_ref != 'feat/sensor-noise' && (needs.records.result == 'success' || github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') }}
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') && 60 || 30 }}
+    timeout-minutes: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && 60 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -219,25 +219,29 @@ jobs:
         # that also type-checks and enforces coverage. The push after its merge
         # runs the whole tier on 3.13 and 3.14, the two JAX versions; 3.11 and
         # 3.12 share 3.13's JAX and run the light job below (owner, 2026-11-25).
-        python-version: ${{ fromJSON(github.base_ref == 'int/amendment3' && '["3.13"]' || github.ref == 'refs/heads/int/amendment3' && '["3.13", "3.14"]' || '["3.11", "3.12", "3.13", "3.14"]') }}
+        # A pull request into main and a push to main run as int's push does:
+        # int's suite filled one unsharded runner per Python, which shut down
+        # within five minutes on pull request 362 (owner, picker 2026-12-01).
+        python-version: ${{ fromJSON(github.base_ref == 'int/amendment3' && '["3.13"]' || (github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '["3.13", "3.14"]' || '["3.11", "3.12", "3.13", "3.14"]') }}
         # A pull request into int/amendment3 runs its tests in shards on
         # several runners at once (owner, 2026-11-24), and so does the push
-        # after a merge, which ran past 60 minutes unsplit (owner, 2026-11-25).
+        # after a merge, which ran past 60 minutes unsplit (owner, 2026-11-25),
+        # and main, as above.
         # Four, balanced by recorded durations (tests/ci_durations.json); 0 is
         # no sharding.
-        shard: ${{ fromJSON((github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') && '[1, 2, 3, 4]' || '[0]') }}
+        shard: ${{ fromJSON((github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '[1, 2, 3, 4]' || '[0]') }}
     env:
       UV_PYTHON: ${{ matrix.python-version }}
       TG_SHARD: ${{ matrix.shard != 0 && format('{0}/4', matrix.shard) || '' }}
-      # On the integration branch only, until its one re-record. Every plant
-      # compiles from scratch there, and the compiled programs fill a runner on
-      # the older JAX, whatever the worker count, so they are freed after each
-      # module and memory and disk are logged. These two examples compare with
-      # records that are stale until then, so they would stop the medium tier
-      # and the cache. Drop all of this when that branch lands, with the timeout
-      # above and the job's `if`.
-      FREE_COMPILED_PROGRAMS: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') && '1' || '' }}
-      INTEGRATION_ARGS: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') && '-n 2 --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:2] --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:6]' || '' }}
+      # On the integration branch and on main. Every plant compiles from
+      # scratch, and the compiled programs fill a runner on the older JAX,
+      # whatever the worker count, so they are freed after each module and
+      # memory and disk are logged. On int only, two examples are left out:
+      # they compared with records that were stale there until its re-record,
+      # so they would stop the medium tier and the cache. Main runs them, as
+      # the package gate's docs check does on the installed wheel.
+      FREE_COMPILED_PROGRAMS: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '1' || '' }}
+      INTEGRATION_ARGS: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') && '-n 2 --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:2] --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:6]' || (github.ref == 'refs/heads/main' || github.base_ref == 'main') && '-n 2' || '' }}
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -368,13 +372,13 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.13", "3.14"]
-        shard: ${{ fromJSON(github.ref == 'refs/heads/int/amendment3' && '[1, 2, 3]' || '[0]') }}
+        shard: ${{ fromJSON((github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '[1, 2, 3]' || '[0]') }}
     env:
       UV_PYTHON: ${{ matrix.python-version }}
       TG_SHARD: ${{ matrix.shard != 0 && format('{0}/3', matrix.shard) || '' }}
       JAX_PLATFORMS: cpu
-      # As in the test job, until the integration branch lands.
-      FREE_COMPILED_PROGRAMS: ${{ (github.head_ref == 'feat/sensor-noise' || github.ref == 'refs/heads/int/amendment3') && '1' || '' }}
+      # As in the test job.
+      FREE_COMPILED_PROGRAMS: ${{ (github.head_ref == 'feat/sensor-noise' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '1' || '' }}
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -429,10 +433,11 @@ jobs:
     # what they can break alone is the interpreter: they import every test
     # module, run the documented examples and the public API, and reset and
     # step every task (owner, 2026-11-25). On the push to the integration
-    # branch; elsewhere the test job still runs all four interpreters.
+    # branch and on main (owner, picker 2026-12-01); elsewhere the test job
+    # still runs all four interpreters.
     name: light (py${{ matrix.python-version }})
     needs: records
-    if: ${{ !cancelled() && github.ref == 'refs/heads/int/amendment3' }}
+    if: ${{ !cancelled() && (github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -471,15 +476,14 @@ jobs:
       run: uv run pytest --collect-only -q -m "not records" | tail -3
 
     - name: Light tests
-      # The two using-the-pids examples compare with records that are stale on
-      # the integration branch, as in the test job.
+      # The two using-the-pids examples are left out on the integration
+      # branch only, as in the test job.
       run: >-
         uv run pytest -q -n 2
         -m "not medium and not large and not records and not solo"
         tests/test_docs.py tests/test_public_api.py tests/test_env_conformance.py
         -k "not test_env_conformance or test_step_env_is_jittable"
-        --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:2]
-        --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:6]
+        ${{ github.ref == 'refs/heads/int/amendment3' && '--deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:2] --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:6]' || '' }}
 
     - name: Save the XLA compilation cache
       if: always() && github.event_name == 'push'
@@ -492,10 +496,11 @@ jobs:
     # The one check the integration branch requires: every shard of the test,
     # medium and light jobs passed. Their names change with the matrix; this
     # one does not. A pull request into the branch runs neither the medium nor
-    # the light job.
+    # the light job. Main runs it too; its branch protection must require it
+    # in place of test (py3.11) to test (py3.13), which no run reports now.
     name: tests pass
     needs: [test, medium, light]
-    if: ${{ always() && (github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') }}
+    if: ${{ always() && (github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -509,20 +514,20 @@ jobs:
     # The push's shards each kept their coverage; the floor in
     # pyproject.toml is enforced here, over all of them.
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      if: github.ref == 'refs/heads/int/amendment3'
+      if: github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main'
       with:
         persist-credentials: false
     - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
-      if: github.ref == 'refs/heads/int/amendment3'
+      if: github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main'
       with:
         version: ${{ env.UV_VERSION }}
     - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-      if: github.ref == 'refs/heads/int/amendment3'
+      if: github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main'
       with:
         pattern: coverage-*
         merge-multiple: true
     - name: Coverage over the shards
-      if: github.ref == 'refs/heads/int/amendment3'
+      if: github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main'
       env:
         UV_PYTHON: "3.13"
       run: |

@@ -21,7 +21,8 @@ core
     costs per scenario what the record says, with the same trips: the wheel
     carries the manifests and the records, and its plants and scoring are the
     ones frozen. ``make_gymnasium`` and ``FormationMARL`` step. ``make_oracle``
-    builds every oracle, and each plans a finite action.
+    builds every oracle on the scored configuration, and one oracle of each
+    solver type plans a finite action within the bounds on a short episode.
 
     Only a frozen task's numbers are compared: 0.8.0 keeps the recorded rows of
     the other tasks in the package without holding them current (CHANGELOG,
@@ -58,6 +59,28 @@ EXTRA_MODULES = ("pygame", "moviepy")
 # ten flips, and a scored window shifted by one step moves hvac's by 2e-5 to
 # 2.6e-4 and its reference's integral 1 % faster by 3.7e-4 to 3.0e-3.
 FROZEN_RTOL = 1e-3
+
+# The oracles that plan, one per solver type: each type's cheapest to compile
+# on a 4-core runner (bob, 2026-12-01). The gate checks what differs between
+# the wheel and the repository, its files and its dependencies, so every
+# oracle builds and each solver's code plans once. Each task's planning is the
+# repository's to test (tests/experts/test_mpc_baselines.py, on every PR).
+# Planning all 19 at their shipped horizons took 65 min and 22 GB, against the
+# runner's 45 min and 16 GB (owner, picker 2026-12-01, "One per solver type").
+# A solver type with no oracle here fails the check.
+PLANNED_ORACLES = (
+    "first_order",  # the shared solver, target_gym.oracles.controller.Oracle
+    "plane3d_figure8",  # GradientMPC
+    "patrol_range_bearing",  # PatrolTwinOracle
+    "glass_furnace",  # GlassOracle
+    "reactor",  # DayOracle
+    "hvac",  # WindowOracle
+    "battery",  # BaselineOracle
+    "formation",  # FormationOracle
+)
+# A short episode caps the shared solver's horizon, and glass_furnace's plan,
+# so the compile shrinks: distillation's peak fell from 22 GB to 9 GB.
+PLAN_STEPS = 20
 
 
 def _expert_episode(name):
@@ -123,14 +146,30 @@ def check_core():
 
     from target_gym.registry import REGISTRY
 
+    # Every oracle builds as a user builds it, which reads its data files.
+    solver = {}
     for name in names:
-        if not REGISTRY[name].has_mpc:
-            continue
-        oracle = tg.make_oracle(name)
+        if REGISTRY[name].has_mpc:
+            cls = type(tg.make_oracle(name))
+            solver[name] = f"{cls.__module__}.{cls.__qualname__}"
+            print(f"{name}: oracle built, {solver[name]}")
+    missing = sorted(set(PLANNED_ORACLES) - set(solver))
+    assert not missing, f"PLANNED_ORACLES names tasks with no oracle: {missing}"
+    unplanned = sorted(set(solver.values()) - {solver[n] for n in PLANNED_ORACLES})
+    assert not unplanned, f"no oracle in PLANNED_ORACLES plans with {unplanned}"
+
+    for name in PLANNED_ORACLES:
         env, params = tg.make(name)
+        params = params.replace(max_steps_in_episode=PLAN_STEPS)
+        oracle = tg.make_oracle(name, params)
         obs, state = env.reset(jax.random.PRNGKey(0), params)
-        action = np.asarray(oracle.step(obs, state))
+        action = np.atleast_1d(np.asarray(oracle.step(obs, state), float))
+        space = env.action_space(params)
+        low, high = np.asarray(space.low), np.asarray(space.high)
         assert np.isfinite(action).all(), f"{name}: the oracle planned {action}"
+        assert (action >= low - 1e-6).all() and (action <= high + 1e-6).all(), (
+            f"{name}: the oracle planned {action}, outside [{low}, {high}]"
+        )
         print(f"{name}: oracle planned {action}")
 
 
