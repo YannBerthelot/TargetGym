@@ -27,9 +27,10 @@ under the v1 task protocol.
 - `distillation.oracle.observation_only_mpc` is the MPC on the observation that
   `scripts/record_v1.py` records. It saves 6.65 % [6.57, 6.73] over the
   reference on seeds 200 to 209. PPO and SAC lose to the reference.
-- `scenarios.weights` sums the shares with `math.fsum`, so a task's scoring
-  digest is the same on Python 3.11 as on 3.12 and later. On 3.11,
-  `unstable_cstr`'s digest moves to its 3.12 value; no other task's moves.
+- A frozen task's scoring definition divides the declared shares by their
+  correctly rounded total (`v1.scenario_names`), so its digest is the same on
+  Python 3.11 as on 3.12 and later. `scenarios.weights` keeps the plain sum,
+  which differs on 3.11 by a rounding error at most.
 
 Upgrade notes: `distillation`'s rewards change at every step that gives away
 purity or sends the distillate off spec. distillation-v9 is re-stamped in place,
