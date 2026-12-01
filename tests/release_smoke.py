@@ -13,12 +13,19 @@ Contract (the public API in ``target_gym/__init__.py`` and ``api.py``, the
 extras in ``pyproject.toml``, and the CHANGELOG's promises for them):
 
 core
-    Importing ``target_gym`` loads neither extra. ``list_envs()`` names every
-    task, and on each one the expert flies a whole scored episode within the
-    action bounds and returns, on seed 0, the PID return recorded for it,
-    which also shows the wheel carries the per-task record files.
-    ``make_gymnasium`` and ``FormationMARL`` step. ``make_oracle`` builds
-    every oracle, and each plans a finite action.
+    Importing ``target_gym`` loads neither extra, and the package ships its
+    ``py.typed`` marker. ``list_envs()`` names every task, and on each one the
+    expert flies a whole scored episode within the action bounds, on finite
+    rewards. Each task frozen at v1 is a Gymnasium ID that resets and steps,
+    and its reference, scored again by ``tg.score`` on its v1 record's seeds,
+    costs per scenario what the record says, with the same trips: the wheel
+    carries the manifests and the records, and its plants and scoring are the
+    ones frozen. ``make_gymnasium`` and ``FormationMARL`` step. ``make_oracle``
+    builds every oracle, and each plans a finite action.
+
+    Only a frozen task's numbers are compared: 0.8.0 keeps the recorded rows of
+    the other tasks in the package without holding them current (CHANGELOG,
+    "Registered, not scored").
 render
     With the extra, an aircraft and a process plant each write a video.
 """
@@ -43,12 +50,14 @@ import target_gym as tg  # noqa: E402
 
 EXTRA_MODULES = ("pygame", "moviepy")
 
-# The recorded PID returns were taken by the host controller on GitHub's Linux
-# runners. The jitted expert matches the host one to float32 rounding, and the
-# same commit on runners with different CPUs has moved a return by 0.12%
-# (plane3d_racetrack, 12.661 to 12.676, on 2026-10-29), so 1% separates that
-# drift from a wheel whose physics, gains or records differ from the tree's.
-RETURN_RTOL = 1e-2
+# How far a frozen task's reference may cost, per scenario, from its v1 record
+# when scored again on another machine: tests/test_v1_freeze.py's STEP_RTOL.
+# Float32 rounding across CPUs moved a smooth cost by 4.3e-8 to 2.9e-6
+# (2026-11-29), and cstr's off-spec charge is a step function, whose one-step
+# flip on one seed moves a scenario's mean by about 1e-4; 1e-3 allows about
+# ten flips, and a scored window shifted by one step moves hvac's by 2e-5 to
+# 2.6e-4 and its reference's integral 1 % faster by 3.7e-4 to 3.0e-3.
+FROZEN_RTOL = 1e-3
 
 
 def _expert_episode(name):
@@ -91,18 +100,12 @@ def check_core():
     # marker (PEP 561).
     assert (pathlib.Path(tg.__file__).parent / "py.typed").is_file()
 
-    from target_gym.provenance import load_recorded_baselines
-
-    recorded = load_recorded_baselines()
     names = tg.list_envs()
     assert names, "list_envs() is empty"
     for name in names:
-        expected = recorded[name]["pid_returns"][0]
-        got = _expert_episode(name)
-        assert np.isclose(got, expected, rtol=RETURN_RTOL), (
-            f"{name}: the expert returns {got:.6g} on seed 0, recorded {expected:.6g}"
-        )
-        print(f"{name}: expert episode {got:.6g} (recorded {expected:.6g})")
+        print(f"{name}: expert episode {_expert_episode(name):.6g}")
+
+    check_frozen()
 
     gym_env = tg.make_gymnasium("plane")
     obs, _ = gym_env.reset(seed=0)
@@ -129,6 +132,40 @@ def check_core():
         action = np.asarray(oracle.step(obs, state))
         assert np.isfinite(action).all(), f"{name}: the oracle planned {action}"
         print(f"{name}: oracle planned {action}")
+
+
+def check_frozen():
+    import gymnasium
+
+    from target_gym import v1
+
+    frozen = sorted(v1.frozen())
+    assert frozen, "the wheel carries no frozen task"
+    for task in frozen:
+        env = gymnasium.make(v1.gym_id(task))
+        obs, _ = env.reset(seed=0)
+        assert env.observation_space.contains(obs), f"{task}: reset left the space"
+        obs, reward, _, _, _ = env.step(env.action_space.sample())
+        assert np.isfinite(reward) and env.observation_space.contains(obs)
+
+        rec = v1.record(task)
+        assert rec is not None, f"{task} is frozen with no v1 record in the wheel"
+        want = {row["scenario"]: row for row in rec["lines"]["expert"]["scenarios"]}
+        got = tg.score(task, tg.make_reference(task), seeds=tuple(rec["seeds"]))
+        assert {row["scenario"] for row in got["scenarios"]} == set(want), task
+        for row in got["scenarios"]:
+            was = want[row["scenario"]]
+            assert np.isclose(
+                row["J_reference"], was["J_reference"], rtol=FROZEN_RTOL
+            ), (
+                f"{task} {row['scenario']}: the reference costs "
+                f"{row['J_reference']:.6g}, recorded {was['J_reference']:.6g}"
+            )
+            assert row["reference_trips"] == was["reference_trips"], (
+                f"{task} {row['scenario']}: the reference trips "
+                f"{row['reference_trips']}, recorded {was['reference_trips']}"
+            )
+        print(f"{task}: {v1.gym_id(task)} steps, and its reference costs as recorded")
 
 
 def check_render():
