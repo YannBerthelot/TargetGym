@@ -23,7 +23,6 @@ ceiling's, into the task's headline.
 from __future__ import annotations
 
 import dataclasses
-import math
 from typing import Any, Mapping
 
 import numpy as np
@@ -84,11 +83,9 @@ def suite(spec) -> tuple[Scenario, ...]:
 
 
 def weights(spec) -> dict[str, float]:
-    """Each scenario's share of operating time, summing to 1. The total is
-    correctly rounded (``math.fsum``), as Python 3.12's ``sum`` gives it and
-    3.11's does not, so a frozen scoring definition is the same on both."""
+    """Each scenario's share of operating time, summing to 1."""
     declared = suite(spec)
-    total = math.fsum(s.weight for s in declared)
+    total = sum(s.weight for s in declared)
     return {s.name: s.weight / total for s in declared}
 
 

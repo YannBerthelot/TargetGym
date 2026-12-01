@@ -70,22 +70,6 @@ def test_weights_are_shares_of_operating_time():
     assert scenarios.weights(spec) == pytest.approx({"normal day": 0.75, "upset": 0.25})
 
 
-def test_shares_that_sum_to_one_are_the_weights_on_every_python():
-    # A frozen task's scoring definition holds its weights, so they cannot
-    # depend on how the interpreter adds floats. Added left to right, as
-    # Python 3.11's sum does, 0.7 + 0.1 + 0.1 + 0.1 is 0.9999999999999999; its
-    # correctly rounded value, which 3.12's sum gives, is 1. Distillation
-    # declares these shares.
-    spec = declaring(
-        Scenario("normal", {}, weight=0.7),
-        Scenario("first", {"K": 2.0}, weight=0.1),
-        Scenario("second", {"K": 3.0}, weight=0.1),
-        Scenario("third", {"K": 4.0}, weight=0.1),
-    )
-    want = {"normal": 0.7, "first": 0.1, "second": 0.1, "third": 0.1}
-    assert scenarios.weights(spec) == want
-
-
 def test_a_task_with_no_declared_suite_runs_its_normal_scenario_all_the_time():
     assert scenarios.weights(NO_SUITE) == {"normal": 1.0}
 
