@@ -390,8 +390,7 @@ def charter_section(record: dict, stale=(), reads=()) -> str:
         said = "Room is unbounded: the ceiling costs nothing."
     else:
         said = (
-            f"Room, the reference's cost divided by the ceiling's, is "
-            f"{room['J']:.3g}."
+            f"Room, the reference's cost divided by the ceiling's, is {room['J']:.3g}."
         )
     return "\n".join(
         [
