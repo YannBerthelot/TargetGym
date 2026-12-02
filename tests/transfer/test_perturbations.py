@@ -10,8 +10,7 @@ bit for bit at value 0, and otherwise:
 - rate (full-stroke time S): moves at most ``span * dt / S`` a step;
 - delay d: reports the reading ``round(d / dt)`` steps ago;
 - bias b: reads b high; drift r: reads ``r * t * dt`` high at step t;
-- noise s: adds white noise of standard deviation s, fixed by key and step.
-
+- noise s: adds s times a standard normal fixed by key and step.
 Expected values are worked out by hand in the comments.
 """
 

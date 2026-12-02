@@ -1,10 +1,6 @@
 """Fixture catalogues for the transfer core: ``first_order`` with one entry of
-every op and a deviation, and a minimal list on the frozen ``cstr``.
-
-Magnitudes are fixture values, not sourced: the tests check what the core does
-with an entry, not the entry."""
-
-import dataclasses
+every op and a deviation, and a minimal list on the frozen ``cstr``. The
+magnitudes are fixture values: the tests check the core, not the entries."""
 
 import jax
 import jax.numpy as jnp
@@ -72,7 +68,6 @@ def catalogue(monkeypatch):
     def install(task, entries, hidden_env=None):
         transfer.register(task, entries, hidden_env)
         installed.append(task)
-        return task
 
     yield install
     for task in installed:
@@ -82,6 +77,13 @@ def catalogue(monkeypatch):
 @pytest.fixture
 def first_order(catalogue):
     return catalogue("first_order", FIRST_ORDER, Leaky)
+
+
+@pytest.fixture
+def only(catalogue):
+    """``only(*entries)``: first_order with ``entries`` alone on dev."""
+    filler = entry("x_bias", "bias", 0, 0.1, splits=("test",))
+    return lambda *entries: catalogue("first_order", (*entries, filler), Leaky)
 
 
 def rollout(env, params, steps=30, mode="traced", seed=0):
@@ -102,8 +104,3 @@ def rollout(env, params, steps=30, mode="traced", seed=0):
         return jax.lax.scan(body, (obs, state), jnp.arange(steps))[1]
 
     return jax.jit(run)(params) if mode == "traced" else jax.jit(lambda: run(params))()
-
-
-def design_fields(state, design_cls):
-    """The fields of ``state`` the design model's state class has."""
-    return {f.name: getattr(state, f.name) for f in dataclasses.fields(design_cls)}

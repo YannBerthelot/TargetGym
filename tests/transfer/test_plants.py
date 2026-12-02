@@ -3,17 +3,18 @@
 Contract (docs/proposals/sim-to-real-0.8.0.md, sections 2 and 3, and the
 ``Entry`` and ``make_plant`` docstrings):
 
-- a plant has the task's observation and action spaces; level 0 is the design
-  model bit for bit, with params traced and closed over as constants;
-- a plant's reset makes exactly the design model's draws, in order;
-- a rollout jits, vmaps over plants and differentiates;
+- level 0 is the design model bit for bit, params traced and constant; a
+  plant's reset makes exactly the design's draws; a rollout jits, vmaps over
+  plants and differentiates;
 - a plant is fixed by (split, index, level); one draw per entry serves every
   level; ``dev`` and ``test`` plants are disjoint and ``test`` carries a class
   ``dev`` lacks; ``test`` waits for the owner's seed;
-- hidden parameters never reach the observation;
+- hidden parameters never reach the observation, whose space is the task's;
 - the operators act on the plant as defined: a delay of k steps shifts the
   reading by exactly k, a lag filters what reaches the inner actuator.
 """
+
+import dataclasses
 
 import chex
 import jax
@@ -25,7 +26,7 @@ import target_gym as tg
 from target_gym import certified, transfer
 from target_gym.transfer import plants
 
-from .conftest import CATALOGUES, Leaky, design_fields, entry, rollout
+from .conftest import CATALOGUES, entry, rollout
 
 
 @pytest.mark.parametrize("mode", ["traced", "constant"])
@@ -38,8 +39,10 @@ def test_level_zero_is_the_design_model_bit_for_bit(catalogue, task, mode):
     env, params = transfer.make_plant(task, "test", 3, level=0)
     p_obs, p_reward, p_state = rollout(env, params, mode=mode)
     chex.assert_trees_all_equal((obs, reward), (p_obs, p_reward))
-    cls = type(state)
-    chex.assert_trees_all_equal(design_fields(state, cls), design_fields(p_state, cls))
+    names = [f.name for f in dataclasses.fields(state)]  # the design's fields
+    chex.assert_trees_all_equal(
+        *([getattr(s, n) for n in names] for s in (state, p_state))
+    )
 
 
 @pytest.mark.parametrize("task", ["first_order", "cstr"])
@@ -55,16 +58,6 @@ def test_every_plant_resets_with_the_design_models_draws(catalogue, task):
         assert draws(*transfer.make_plant(*plant_id)) == design
 
 
-def test_a_plant_keeps_the_tasks_spaces(first_order):
-    design_env, design_params = tg.make("first_order")
-    env, params = transfer.make_plant("first_order", "dev", 0, level=3)
-    for space in ("action_space", "observation_space"):
-        a, b = getattr(design_env, space)(design_params), getattr(env, space)(params)
-        assert (a.shape, a.dtype) == (b.shape, b.dtype)
-    obs, _ = env.reset_env(jax.random.PRNGKey(0), params)
-    assert obs.shape == design_env.observation_space(design_params).shape
-
-
 def test_rollouts_vmap_over_plants_and_match_each_plant_alone(first_order):
     pairs = [transfer.make_plant("first_order", "dev", i, level=2) for i in range(4)]
     env = pairs[0][0]
@@ -73,16 +66,12 @@ def test_rollouts_vmap_over_plants_and_match_each_plant_alone(first_order):
     def stack(*xs):
         return jnp.stack([jnp.asarray(x) for x in xs])
 
-    batched = jax.vmap(lambda p: rollout_obs(env, p))(
+    batched = jax.vmap(lambda p: rollout(env, p)[0])(
         jax.tree.map(stack, *[p for _, p in pairs])
     )
     for i, (e, p) in enumerate(pairs):
         # float32 steps, vectorised or not, agree to a few ulps over 30 steps.
-        np.testing.assert_allclose(batched[i], rollout_obs(e, p), rtol=1e-5, atol=1e-6)
-
-
-def rollout_obs(env, params):
-    return rollout(env, params)[0]
+        np.testing.assert_allclose(batched[i], rollout(e, p)[0], rtol=1e-5, atol=1e-6)
 
 
 @pytest.mark.parametrize("level", [0, 2])
@@ -162,17 +151,12 @@ def test_a_catalogue_needs_a_class_dev_lacks():
         transfer.register("first_order", [entry("x_bias", "bias", 0, 0.1)])
 
 
-def test_hidden_parameters_never_reach_the_observation(catalogue):
-    # Plants that differ only in hidden fields read a state alike, and as the
-    # design model reads it.
-    catalogue(
-        "first_order",
-        (
-            entry("tau_spread", "scale", "tau", 0.3, kind="spread"),
-            entry("input_leak", "shift", "leak", 0.2, kind="deviation"),
-            entry("x_bias", "bias", 0, 0.1, splits=("test",)),
-        ),
-        Leaky,
+def test_hidden_parameters_never_reach_the_observation(only):
+    # Plants that differ only in hidden fields have the task's spaces and read
+    # a state alike, and as the design model reads it.
+    only(
+        entry("tau_spread", "scale", "tau", 0.3, kind="spread"),
+        entry("input_leak", "shift", "leak", 0.2, kind="deviation"),
     )
     design_env, design_params = tg.make("first_order")
     _, state = design_env.reset_env(jax.random.PRNGKey(2), design_params)
@@ -183,17 +167,17 @@ def test_hidden_parameters_never_reach_the_observation(catalogue):
     for index in range(3):
         env, params = transfer.make_plant("first_order", "dev", index, level=3)
         assert params.tau != design_params.tau
+        for space in ("action_space", "observation_space"):
+            a, b = (
+                getattr(design_env, space)(design_params),
+                getattr(env, space)(params),
+            )
+            assert (a.shape, a.dtype) == (b.shape, b.dtype)
         np.testing.assert_array_equal(env.get_obs(state, params), expected)
 
 
-def test_a_delay_of_k_steps_shifts_the_reading_by_exactly_k(catalogue):
-    catalogue(
-        "first_order",
-        (
-            entry("x_delay", "delay", 0, 0.5),
-            entry("x_bias", "bias", 0, 0.1, splits=("test",)),
-        ),
-    )
+def test_a_delay_of_k_steps_shifts_the_reading_by_exactly_k(only):
+    only(entry("x_delay", "delay", 0, 0.5))
     design_obs = np.asarray(rollout(*tg.make("first_order"))[0])
     dt = tg.make("first_order")[1].delta_t
     for index in range(8):
@@ -201,45 +185,28 @@ def test_a_delay_of_k_steps_shifts_the_reading_by_exactly_k(catalogue):
         k = int(np.round(float(params.transfer["x_delay"]) / dt))
         obs = np.asarray(rollout(env, params)[0])
         np.testing.assert_array_equal(obs[k:, 0], design_obs[: len(design_obs) - k, 0])
-        np.testing.assert_array_equal(
-            obs[:, 1], design_obs[:, 1]
-        )  # the target is not read late
+        np.testing.assert_array_equal(obs[:, 1], design_obs[:, 1])  # target on time
 
 
-def test_plant_noise_is_fresh_each_step_and_absent_from_the_reset(catalogue):
-    catalogue(
-        "first_order",
-        (
-            entry("x_noise", "noise", 0, 0.1),
-            entry("x_bias", "bias", 0, 0.1, splits=("test",)),
-        ),
-    )
+def test_plant_noise_is_fresh_each_step_and_absent_from_the_reset(only):
+    only(entry("x_noise", "noise", 0, 0.1))
     env, params = transfer.make_plant("first_order", "dev", 0, level=3)
-    design_env, design_params = tg.make("first_order")
-    reset = env.reset_env(jax.random.PRNGKey(0), params)[0]
-    np.testing.assert_array_equal(
-        reset, design_env.reset_env(jax.random.PRNGKey(0), design_params)[0]
+    design = tg.make("first_order")
+    key = jax.random.PRNGKey(0)
+    chex.assert_trees_all_equal(
+        env.reset_env(key, params)[0], design[0].reset_env(key, design[1])[0]
     )
-    extra = np.asarray(rollout(env, params)[0] - rollout(design_env, design_params)[0])[
-        :, 0
-    ]
+    extra = np.asarray(rollout(env, params)[0] - rollout(*design)[0])[:, 0]
     assert np.all(extra != 0) and len(np.unique(extra)) == len(extra)
 
 
-def test_a_lag_filters_what_reaches_the_inner_actuator(catalogue):
-    catalogue(
-        "first_order",
-        (
-            entry("valve_lag", "lag", 0, 0.2),
-            entry("x_bias", "bias", 0, 0.1, splits=("test",)),
-        ),
-    )
+def test_a_lag_filters_what_reaches_the_inner_actuator(only):
+    only(entry("valve_lag", "lag", 0, 0.2))
     env, params = transfer.make_plant("first_order", "dev", 0, level=3)
     tau, dt = float(params.transfer["valve_lag"]), params.delta_t
     _, state = env.reset_env(jax.random.PRNGKey(0), params)
-    commands = [0.8, 0.8, -0.4, 0.1, 0.1]
     held, closes = 0.0, 1 - np.exp(-dt / tau)  # the design actuator starts at 0
-    for u in commands:
+    for u in [0.8, 0.8, -0.4, 0.1, 0.1]:
         _, state, _, _, info = env.step_env(
             jax.random.PRNGKey(1), state, jnp.array([u]), params
         )
