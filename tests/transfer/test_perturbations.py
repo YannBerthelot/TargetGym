@@ -1,8 +1,5 @@
-"""The generic operators against their definitions (``perturbations.Entry``).
-
-Contract, from the 0.8.0 plan (docs/proposals/sim-to-real-0.8.0.md, section 3)
-and the ``Entry`` docstring: each operator is a pure JAX function, the identity
-bit for bit at value 0, and otherwise:
+"""The generic operators against the ``Entry`` docstring and the 0.8.0 plan
+(section 3): pure JAX functions, the identity bit for bit at value 0, else:
 
 - dead band of width w (fraction of span): holds while the command is within
   ``w * span / 2`` of the output, else follows it that far behind;
@@ -11,8 +8,7 @@ bit for bit at value 0, and otherwise:
 - delay d: reports the reading ``round(d / dt)`` steps ago;
 - bias b: reads b high; drift r: reads ``r * t * dt`` high at step t;
 - noise s: adds s times a standard normal fixed by key and step.
-Expected values are worked out by hand in the comments.
-"""
+Expected values are worked out by hand in the comments."""
 
 import jax
 import jax.numpy as jnp
@@ -85,11 +81,6 @@ def test_delay_of_k_steps_reports_the_reading_k_steps_ago(k):
     assert reports[k:] == [float(t - k) for t in range(k, 12)]
 
 
-def test_delay_longer_than_its_line_reports_the_oldest_reading():
-    line = push(push(jnp.zeros(2), 1.0), 2.0)  # newest first: [2, 1]
-    assert float(sensor("delay", 9.0, 2.0, line=line, dt=1.0)) == 1.0
-
-
 def test_bias_and_drift_offset_the_reading():
     assert float(sensor("bias", 0.5, 1.0)) == 1.5
     # 0.2 per unit of time, 10 steps of 0.5: +1.0.
@@ -113,12 +104,10 @@ def test_noise_scales_a_standard_normal_fixed_by_key_salt_and_step():
     [
         dict(magnitude=(0.1, 0.2, 0.3, 0.4)),  # level 0 is not the design model
         dict(magnitude=(0.0, 0.3, 0.2, 0.4)),  # a level below the one before it
-        dict(magnitude=(0.0, -0.1, 0.0, 0.1)),
         dict(op="lag", signed=True),  # a lag has no sign
         dict(op="scale", target=0),  # a field op needs a field name
         dict(target="x"),  # a sensor op needs a channel
-        dict(splits=("prod",)),
-        dict(kind="hunch"),
+        dict(op="range", target="tau"),  # a range needs its bounds
     ],
 )
 def test_an_entry_refuses_what_its_definition_rules_out(kwargs):

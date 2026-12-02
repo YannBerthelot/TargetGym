@@ -52,20 +52,25 @@ estimators are offered, both unbiased:
 
 | Task | Method | Episodes MC needs per RQMC episode, per scenario |
 |---|---|---|
-| cstr | rqmc | TBD |
-| reactor | rqmc | TBD |
-| hvac | rqmc | TBD |
-| distillation | mc | TBD |
-| wind_turbine | mc | TBD |
+| cstr | rqmc | 100 to 119 000 |
+| reactor | rqmc | 9 to 107 (107 on baseload, 89 % of the weight) |
+| distillation | rqmc | about 1 on its normal days (instrument noise), 20 to 11 000 on its feed steps |
+| hvac | rqmc | 1.2 to 2.6 |
+| wind_turbine | mc | not certifiable as frozen: see below |
 
 The figures come from `scripts/certified_compare.py`: the reference, 1 024
-episodes each way, per scenario.
+episodes each way, per scenario. As a guide, 1 024 episodes of the reactor's
+reference take about 3 minutes per scenario on two CPU cores, and of cstr a few
+seconds.
 
 ## What it cannot tell you
 
 - **Rare events.** A standard error is honest only if the episodes saw the
   events that carry the cost. A trip that happens once in ten thousand episodes
   but costs a thousand times an ordinary one is missed by a thousand episodes,
-  and the error bar does not show it. Watch the trips your policy makes.
+  and the error bar does not show it. Watch `v.trip_rate`, the share of
+  episodes that tripped. wind_turbine as frozen is such a case: about one
+  window in a thousand holds a cascade of overspeed trips that carries most of
+  its value, so its value is not certifiable until that is fixed.
 - **Slow policies.** An MPC that takes hours an episode is out of reach. Its
   lines stay on the task card's seeds.

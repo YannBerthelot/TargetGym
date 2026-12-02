@@ -1,8 +1,6 @@
-"""``transfer.evaluate`` and its figures (docs/proposals/sim-to-real-0.8.0.md,
-section 2): per plant the certified value, the gap and the saving over the
-reference; over plants the median, the worst decile (CVaR 10 %) and the
-saving on the summed values. At level 0 every plant is the design model, so
-each gap is 0 and the figures are the design model's."""
+"""``transfer.evaluate`` (docs/proposals/sim-to-real-0.8.0.md, section 2) and
+its figures. At level 0 every plant is the design model: each gap is 0 and
+the figures over plants are the design model's."""
 
 import jax.numpy as jnp
 import pytest
@@ -43,10 +41,12 @@ def test_at_level_zero_every_plant_scores_as_the_design_model(catalogue):
     reference = certified.value("cstr", tg.make_reference("cstr"), **kw)
     assert len(report["plants"]) == 8
     for row in report["plants"]:
-        assert (row["gap"].mean, row["gap"].se) == (0.0, 0.0)
+        for gap in (row["gap"], row["reference_gap"]):
+            assert (gap.mean, gap.se) == (0.0, 0.0)
         assert (row["value"].mean, row["reference"].mean) == (
             design.mean,
             reference.mean,
         )
     assert report["median"] == report["worst"] == design.mean
+    assert report["trip_rate"] == design.trip_rate
     assert report["saving"][0] == pytest.approx(1 - design.mean / reference.mean)

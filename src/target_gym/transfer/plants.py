@@ -1,6 +1,6 @@
 """Hidden plants: the design model with a catalogue's perturbations drawn in.
 
-A task's catalogue is the module ``target_gym.transfer.catalogue.<task>``, or
+A task's catalogue is the module ``target_gym.transfer.catalogues.<task>``, or
 one installed with :func:`register`. It defines:
 
 - ``ENTRIES``: a sequence of :class:`~target_gym.transfer.perturbations.Entry`
@@ -11,6 +11,9 @@ one installed with :func:`register`. It defines:
   task's params class or a subclass whose added fields, at their defaults,
   switch every deviation off, and there it must equal the design model bit for
   bit. A ``deviation`` entry targets one of those fields.
+
+No field entry may target a field a scenario of the task sets
+(``overrides`` or ``stream_overrides``).
 
 A plant's environment wraps the design one (or ``hidden_env()``). Its state
 and params are the task's own classes with one field added, ``transfer``: on
@@ -91,7 +94,7 @@ def _module(task: str):
     if task in _REGISTERED:
         return _REGISTERED[task]
     try:
-        module = importlib.import_module(f"target_gym.transfer.catalogue.{task}")
+        module = importlib.import_module(f"target_gym.transfer.catalogues.{task}")
     except ModuleNotFoundError as e:
         raise KeyError(f"{task} has no transfer catalogue") from e
     _check(task, tuple(module.ENTRIES))
@@ -107,6 +110,15 @@ def _check(task, entries) -> None:
         raise ValueError(f"{task}: two delays on one observation channel")
     if not any(e.splits == ("test",) for e in entries):
         raise ValueError(f"{task}: test needs a class dev lacks (splits=('test',))")
+    from target_gym import registry, scenarios
+
+    # A plant is layered onto each scenario's params, and a stream sets each
+    # scenario's fields after it: a field both touch would lose one of them.
+    suite = scenarios.suite(registry.get(task))
+    held = {f for s in suite for f in (*s.overrides, *s.stream_overrides)}
+    clash = sorted(e.name for e in entries if e.op in FIELD_OPS and e.target in held)
+    if clash:
+        raise ValueError(f"{task}: {clash} perturb fields a scenario sets")
 
 
 def catalogue(task: str) -> tuple:
