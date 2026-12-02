@@ -10,8 +10,8 @@ value up to the level's bound (``Entry``).
 #: IEC 60751:2008 platinum RTD tolerance classes, as quoted by Lapp's Pt100
 #: FAQ: AA ±(0.1 + 0.0017|t|), A ±(0.15 + 0.002|t|), B ±(0.3 + 0.005|t|) C.
 IEC_60751 = (
-    "IEC 60751:2008 classes AA, A, B: ±(0.1+0.0017|t|), ±(0.15+0.002|t|), "
-    "±(0.3+0.005|t|) C (https://fi.lappgroup.com/products/temperature-"
+    "IEC 60751:2008 classes AA, A, B: ±(0.1 + 0.0017 t), ±(0.15 + 0.002 t), "
+    "±(0.3 + 0.005 t) C at t C (https://fi.lappgroup.com/products/temperature-"
     "measurement-and-instrumentation/faq/what-are-the-pt100-accuracy-classes.html)"
 )
 
