@@ -85,12 +85,21 @@ jobs:
         echo "large tests green on $GITHUB_SHA: $green"
 
   slow:
+    # The large tier split as python-app.yml splits it, for the same reason:
+    # unsplit on four workers it shut a runner down (run 46648063528).
+    name: slow (${{ matrix.shard }}/3)
     needs: check
     if: needs.check.outputs.green == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
       UV_PYTHON: "3.13"
+      TG_SHARD: ${{ matrix.shard }}/3
+      FREE_COMPILED_PROGRAMS: "1"
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       with:
@@ -104,9 +113,15 @@ jobs:
     # Both parts of every row, the expert's and the oracle's, against their
     # own fingerprints (tests marked records).
     - name: Check every recorded row describes this tree
+      if: matrix.shard == 1
+      env:
+        TG_SHARD: ""
       run: uv run pytest tests/ -q -n auto -m records
     - name: Run the large closed-loop tests
-      run: uv run pytest -q -n auto -m "large and not records"
+      # Exit code 5 is "no tests collected": a shard may hold no solo test.
+      run: |
+        uv run pytest -q -n 2 -m "large and not solo and not records"
+        uv run pytest -q -n 0 -m "large and solo and not records" || test $? -eq 5
 
   # Skipped jobs upstream skip every job after them unless it says always().
   package:

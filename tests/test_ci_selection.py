@@ -665,3 +665,40 @@ def test_tests_pass_fails_when_any_job_it_needs_did_not_pass(
     event, test, medium, light, passes
 ):
     assert _gate_passes(event, test, medium, light) is passes
+
+
+@pytest.mark.parametrize(
+    "github",
+    [
+        {"ref": "refs/heads/int/amendment3", "base_ref": "", "event_name": "push"},
+        {"ref": "refs/heads/main", "base_ref": "", "event_name": "push"},
+    ],
+    ids=["push to int", "push to main"],
+)
+def test_the_large_tier_runs_in_shards_and_reports_as_one_check(github):
+    """Run 46648063528 (int, 2026-12-01): the large tier, unsplit on four
+    workers with no compiled program freed, shut its runner down at 12 min
+    and died again at 51 min. It runs as the medium tier does: in shards,
+    each on two workers with compiled programs freed and its solo tests
+    alone. One job keeps the name release.yml's slow check looks for, and
+    passes only when every shard did."""
+    jobs = _workflow_jobs()
+    large = jobs["large-test"]
+    gates = [job for job in jobs.values() if job.get("name") == "large tests"]
+
+    assert _evaluate(large["if"], {"head_ref": "", **github}, condition=True)
+    assert len(large["strategy"]["matrix"]["shard"]) >= 2
+    assert "TG_SHARD" in large["env"]
+    assert _evaluate(large["env"]["FREE_COMPILED_PROGRAMS"], github) == "1"
+    runs = " ".join(
+        _evaluate(s["run"], github)
+        for s in large["steps"]
+        if "pytest" in s.get("run", "")
+    )
+    assert "-n auto" not in runs and "-n 2" in runs
+    assert '-m "large and not solo and not records"' in runs
+    assert '-n 0 -m "large and solo and not records"' in runs
+    assert len(gates) == 1 and gates[0]["needs"] in ("large-test", ["large-test"])
+    assert "needs.large-test.result" in " ".join(
+        s.get("run", "") for s in gates[0]["steps"]
+    )

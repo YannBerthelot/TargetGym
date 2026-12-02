@@ -103,3 +103,18 @@ def test_the_package_gate_installs_the_wheel_as_users_get_it():
     assert matrix["python"] == [f"3.{oldest}", f"3.{int(ceiling) - 1}"]
     extras = set(pyproject["optional-dependencies"]) - {"all"}
     assert {"core", "docs", *extras} <= set(matrix["check"])
+
+
+def test_the_slow_fallback_runs_the_large_tier_as_the_push_does():
+    """When no push run on the commit passed its large tests, the release runs
+    them itself, split as python-app.yml splits them: unsplit on four workers
+    the tier shut a runner down (run 46648063528, 2026-12-01)."""
+    slow = _load("release.yml")["jobs"]["slow"]
+    large = _load("python-app.yml")["jobs"]["large-test"]
+    runs = " ".join(step.get("run", "") for step in slow["steps"])
+
+    assert slow["strategy"]["matrix"]["shard"] == large["strategy"]["matrix"]["shard"]
+    assert "TG_SHARD" in slow["env"] and slow["env"]["FREE_COMPILED_PROGRAMS"] == "1"
+    assert "-n auto" not in runs.split("-m records")[-1]
+    assert '-n 2 -m "large and not solo and not records"' in runs
+    assert '-n 0 -m "large and solo and not records"' in runs
