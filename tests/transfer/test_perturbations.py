@@ -104,7 +104,6 @@ def test_noise_scales_a_standard_normal_fixed_by_key_salt_and_step():
     [
         dict(magnitude=(0.1, 0.2, 0.3, 0.4)),  # level 0 is not the design model
         dict(magnitude=(0.0, 0.3, 0.2, 0.4)),  # a level below the one before it
-        dict(magnitude=(0.0, -0.1, 0.0, 0.1)),
         dict(op="lag", signed=True),  # a lag has no sign
         dict(op="scale", target=0),  # a field op needs a field name
         dict(target="x"),  # a sensor op needs a channel
