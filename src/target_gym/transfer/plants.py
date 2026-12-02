@@ -1,6 +1,6 @@
 """Hidden plants: the design model with a catalogue's perturbations drawn in.
 
-A task's catalogue is the module ``target_gym.transfer.catalogue.<task>``, or
+A task's catalogue is the module ``target_gym.transfer.catalogues.<task>``, or
 one installed with :func:`register`. It defines:
 
 - ``ENTRIES``: a sequence of :class:`~target_gym.transfer.perturbations.Entry`
@@ -91,7 +91,7 @@ def _module(task: str):
     if task in _REGISTERED:
         return _REGISTERED[task]
     try:
-        module = importlib.import_module(f"target_gym.transfer.catalogue.{task}")
+        module = importlib.import_module(f"target_gym.transfer.catalogues.{task}")
     except ModuleNotFoundError as e:
         raise KeyError(f"{task} has no transfer catalogue") from e
     _check(task, tuple(module.ENTRIES))
