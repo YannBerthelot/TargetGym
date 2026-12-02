@@ -1,0 +1,107 @@
+"""What a hidden plant changes, and the generic operators that change it.
+
+An :class:`Entry` is one line of a task's perturbation catalogue: one way the
+real plant differs from the design model, with its magnitude at each level.
+The generic operators below act on the action before ``step_env`` and on the
+observation after ``get_obs``. They are pure JAX functions of a realised value
+(``v``, from the plant's params) and a memory (in the plant's state), so a
+rollout through them jits, vmaps and differentiates, and ``v = 0`` returns
+their input bit for bit.
+
+Kept out of every task package and of ``base.py``: nothing here enters a
+fingerprint (``provenance._env_sources``).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import zlib
+
+KINDS = ("generic", "spread", "deviation")
+#: On an action channel (``Entry.target`` an index into the action).
+ACTUATOR_OPS = ("dead_band", "lag", "rate")
+#: On an observation channel (``Entry.target`` an index into the observation).
+SENSOR_OPS = ("delay", "bias", "drift", "noise")
+#: On a params field (``Entry.target`` the field's name).
+FIELD_OPS = ("scale", "shift")
+#: Ops whose realised value takes either sign by default.
+SIGNED_OPS = ("bias", "drift", "scale", "shift")
+SPLITS = ("dev", "test")
+
+
+@dataclasses.dataclass(frozen=True)
+class Entry:
+    """One perturbation of a task's catalogue.
+
+    ``op`` says what it does and ``target`` where, with ``magnitude`` in these
+    units (time in ``delta_t``'s units, the task's own: minutes on cstr):
+
+    - ``dead_band``: on action ``target``, a pure dead band of this width, as
+      a fraction of the action's span (He et al., Ind. Eng. Chem. Res. 2007,
+      with no stiction): the output holds until the command is more than half
+      the width away, then follows it at half the width behind.
+    - ``lag``: on action ``target``, a first-order lag of this time constant.
+    - ``rate``: on action ``target``, the full-stroke time: the output moves
+      at most the span times ``dt / rate`` a step.
+    - ``delay``: observation ``target`` reports its value this long ago,
+      rounded to whole control steps.
+    - ``bias``: observation ``target`` reads this much high, in its units.
+    - ``drift``: observation ``target`` reads off by this much per unit of
+      time since the episode began.
+    - ``noise``: observation ``target`` gets white noise of this standard
+      deviation, in its units, fresh each step.
+    - ``scale``: params field ``target`` becomes ``field * (1 + v)``.
+    - ``shift``: params field ``target`` becomes ``field + v``, in its units.
+
+    ``magnitude`` gives the bound at levels 0 to 3; level 0 is 0, the design
+    model. A plant draws ``v = magnitude[level] * z``, with ``z`` uniform on
+    ``[-1, 1]`` when ``signed`` and on ``[0, 1]`` otherwise, from its split's
+    seed, its index and the entry's name, and the same ``z`` at every level.
+    ``signed`` defaults to true for ``bias``, ``drift``, ``scale`` and
+    ``shift``, and must be false for the others.
+
+    ``kind`` is ``generic`` (an instrument or actuator error), ``spread`` (a
+    parameter's spread over the family, from ``ours.json`` or a cited range)
+    or ``deviation`` (what the design model omits, as a field of the task's
+    ``hidden_env()``). ``source`` cites the magnitude, or states the rationale
+    it was set on before any controller ran on it. ``splits`` names the splits
+    whose plants carry it: an entry only ``test`` carries is a class ``dev``
+    lacks.
+    """
+
+    name: str
+    kind: str
+    op: str
+    target: int | str
+    magnitude: tuple[float, float, float, float]
+    source: str
+    splits: tuple[str, ...] = SPLITS
+    signed: bool | None = None
+
+    def __post_init__(self):
+        on_field = self.op in FIELD_OPS
+        if self.kind not in KINDS:
+            raise ValueError(f"{self.name}: kind {self.kind!r} not in {KINDS}")
+        if self.op not in ACTUATOR_OPS + SENSOR_OPS + FIELD_OPS:
+            raise ValueError(f"{self.name}: unknown op {self.op!r}")
+        if isinstance(self.target, str) != on_field:
+            raise TypeError(
+                f"{self.name}: {self.op} targets a field name if and only if it is scale or shift"
+            )
+        m = tuple(float(x) for x in self.magnitude)
+        if len(m) != 4 or m[0] != 0 or any(b < a for a, b in zip(m, m[1:])):
+            raise ValueError(
+                f"{self.name}: magnitude is 4 levels from 0, nondecreasing"
+            )
+        if not self.splits or set(self.splits) - set(SPLITS):
+            raise ValueError(f"{self.name}: splits {self.splits!r} not within {SPLITS}")
+        if self.signed and self.op not in SIGNED_OPS:
+            raise ValueError(f"{self.name}: a {self.op} cannot be signed")
+        object.__setattr__(self, "magnitude", m)
+        if self.signed is None:
+            object.__setattr__(self, "signed", self.op in SIGNED_OPS)
+
+    @property
+    def salt(self) -> int:
+        """A stable integer for this entry's name, for its draws and noise."""
+        return zlib.crc32(self.name.encode())
