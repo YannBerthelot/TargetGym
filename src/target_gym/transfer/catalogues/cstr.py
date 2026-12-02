@@ -8,6 +8,7 @@ found); ``T_band`` and ``setpoint_ramp`` (the job's definition, which the
 score fixes).
 """
 
+from target_gym.pc_gym.cstr.env import CSTRParams
 from target_gym.transfer.catalogues import (
     IEC_60751,
     RANGE,
@@ -19,10 +20,11 @@ from target_gym.transfer.catalogues import (
 from target_gym.transfer.hidden.cstr import CoolerLoopCSTR
 from target_gym.transfer.perturbations import Entry
 
-#: UA's share lost to one TEMA fouling allowance, 1 / (1 + 1 / (U R)): U 800,
-#: 1150, 1500 W/m2K clean water-water shell and tube, R 0.18, 0.265, 0.35
-#: m2K/kW for cooling-tower water.
-_FOULING = (0.0, 0.1259, 0.2336, 0.3443)
+#: UA's share lost to one TEMA fouling allowance, 1 / (1 + 1 / (U R)), at its
+#: largest: U 1500 W/m2K clean water-water shell and tube, R 0.35 m2K/kW for
+#: cooling-tower water.
+_FOULED = 1.0 / (1.0 + 1.0 / (1500.0 * 0.35e-3))
+_UA = CSTRParams().UA
 
 ENTRIES = (
     Entry(
@@ -72,15 +74,16 @@ ENTRIES = (
     Entry(
         "jacket_fouling",
         "spread",
-        "scale",
+        "range",
         "UA",
-        _FOULING,
-        "UA is S1's day, fouling unknown, so a member sits up to one TEMA "
-        "allowance either side: cooling-tower water 0.18 to 0.35 m2K/kW (Panchal "
+        RANGE,
+        "fouling only lowers UA, taken clean at S1's day: down to one TEMA "
+        "allowance, cooling-tower water 0.18 to 0.35 m2K/kW (Panchal "
         "and Rabas, Argonne, Table 2, p. 5: https://rosap.ntl.bts.gov/view/dot/"
         "42036/dot_42036_DS1.pdf) on a clean U of 800 to 1500 W/m2K "
         "(https://www.energiazero.org/cartelle/macchine/Typical-Heat-Transfer-"
-        "Coefficients-1.pdf, p. 1)",
+        "Coefficients-1.pdf, p. 1), 34 % of UA at most",
+        bounds=(_UA * (1.0 - _FOULED), _UA),
     ),
     Entry(
         "feed_turndown",
