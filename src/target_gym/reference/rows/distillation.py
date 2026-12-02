@@ -182,12 +182,17 @@ def row() -> Row:
 
     design = np.asarray(raw(L0, V0), np.float32)
 
-    # The build fills ``placed`` with the distillate loop's setpoint; the feedforward
-    # reads it when its rung is traced, after the build has placed it.
+    # The distillate the feedforward holds. A setpoint placed by the exit rule is
+    # bound into ``placed`` while its rung steps, in the ladder and on a rung rebuilt
+    # from its law alike (``frozen.bound``), and the feedforward reads it. A two-sigma
+    # placement is not, so it holds rule 22's setpoint on the analyser's stated
+    # scatter, as the bottoms' schedule does: the same flows built and rebuilt.
     placed: dict = {}
+    two_sigma = float(p.yD_spec) + K_BACKOFF * float(p.e_floor_top)
 
     def held() -> float:
-        return float(placed["yD on L"][1]) if "yD on L" in placed else DESIGN_YD
+        sigma, setpoint = placed.get("yD on L", (0.0, None))
+        return float(setpoint) if sigma is None else two_sigma
 
     # Feedforward from the metered feed (obs 7, FC 1 [D4, p. 5]): the flows the
     # tray balances need for the held products at the nominal feed composition,
@@ -209,6 +214,10 @@ def row() -> Row:
     du_L = move / abs(EQ_31[0][0]) * per_L
     du_V = move / max(abs(EQ_31[0][1]), abs(EQ_31[1][1])) * per_V
     window = math.ceil(3 * 219.5 / float(p.delta_t))
+    # The distillate's zone is priced, off spec sold a grade down [D9], so its
+    # setpoint is placed by the exit rule: the first of the zone's grid that
+    # never leaves (``exit_terms``), as cstr's. The bottoms' charge is a term of
+    # its own, ``reprocess``, so their exits are not counted as the distillate's.
     yD = Cv(
         "yD on L",
         0,
@@ -218,6 +227,7 @@ def row() -> Row:
         du_L,
         window,
         zone=(float(p.yD_spec), 1.0, "low"),
+        exit_terms=("off_spec",),
     )
     xB = Cv(
         "xB on V",

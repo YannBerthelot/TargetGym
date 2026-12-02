@@ -9,6 +9,39 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### distillation joins the scored suite, frozen as `TargetGym/distillation-v1` (2026-11-30)
+
+The owner's picks of 2026-11-23 and 2026-11-29 on the column's score (PR 228),
+under the v1 task protocol.
+
+- `distillation` is the fifth scored task (`tg.FLAGSHIP`), frozen as
+  `TargetGym/distillation-v1`. Its reference is the reference ladder's cascade
+  rung, which holds the distillate at 0.98857, frozen in the package.
+- Its score is in kmol of boilup a step, and it prices what a column sells.
+  The light key lost in the bottoms and the distillate's give-away past its spec
+  cost 100 kmol of boilup a kmol, from Column A's product and energy prices
+  (Jacobsen and Skogestad 2012). Distillate under its spec sells a grade down,
+  8.45 kmol of boilup a kmol, from propylene's contract grades. Bottoms over
+  their spec go through the column again at the nominal V/F, 3.206, which stays
+  unsourced (owner, 2026-11-29).
+- `distillation.oracle.observation_only_mpc` is the MPC on the observation that
+  `scripts/record_v1.py` records. It saves 6.65 % [6.57, 6.73] over the
+  reference on seeds 200 to 209. PPO and SAC lose to the reference.
+- Its tie is its measured noise floor, a relative gap of 0.00227
+  (`data/charter/noise_floor/distillation.json`, measured on 2026-12-01), not
+  the default 0.001. distillation-v1 was first frozen on the default; no release
+  shipped that version, so it was frozen again in place on the floor and every
+  line was recorded again (owner, 2026-12-01). Every line kept its figures.
+- A frozen task's scoring definition divides the declared shares by their
+  correctly rounded total (`v1.scenario_names`), so its digest is the same on
+  Python 3.11 as on 3.12 and later. `scenarios.weights` keeps the plain sum,
+  which differs on 3.11 by a rounding error at most.
+
+Upgrade notes: `distillation`'s rewards change at every step that gives away
+purity or sends the distillate off spec. distillation-v9 is re-stamped in place,
+since no release shipped it, and its earlier records are superseded. Code that
+loops over `tg.FLAGSHIP` now gets five tasks.
+
 ### wind_turbine frozen as `TargetGym/wind_turbine-v1` (2026-12-01)
 
 The fourth frozen task, under the v1 task protocol.

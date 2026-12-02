@@ -42,6 +42,22 @@ def test_a_frozen_task_still_matches_its_manifest(task):
     )
 
 
+def test_a_scoring_definitions_shares_are_the_same_on_every_python():
+    # A frozen task's scoring definition holds its weights, so they cannot
+    # depend on how the interpreter adds floats. distillation declares shares
+    # of 0.7, 0.1, 0.1 and 0.1 (pc_gym/distillation/scenarios.py). Added left
+    # to right, as Python 3.11's sum does, they total 0.9999999999999999; their
+    # correctly rounded total, which 3.12's sum gives, is 1, so each weight is
+    # its declared share.
+    want = {
+        "normal": 0.7,
+        "feed_rate_step": 0.1,
+        "feed_composition_step": 0.1,
+        "both_steps": 0.1,
+    }
+    assert v1.scenario_names("distillation") == want
+
+
 @pytest.mark.records
 @pytest.mark.parametrize("task", sorted(FROZEN))
 def test_a_frozen_tasks_v1_record_was_taken_on_its_frozen_parts(task):
