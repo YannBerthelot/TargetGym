@@ -1,18 +1,10 @@
-"""Hidden plants through ``transfer.make_plant`` and ``list_plants``.
-
-Contract (docs/proposals/sim-to-real-0.8.0.md, sections 2 and 3, and the
-``Entry`` and ``make_plant`` docstrings):
-
-- level 0 is the design model bit for bit, params traced and constant; a
-  plant's reset makes exactly the design's draws; a rollout jits, vmaps over
-  plants and differentiates;
-- a plant is fixed by (split, index, level); one draw per entry serves every
-  level; ``dev`` and ``test`` plants are disjoint and ``test`` carries a class
-  ``dev`` lacks; ``test`` waits for the owner's seed;
-- hidden parameters never reach the observation, whose space is the task's;
-- the operators act on the plant as defined: a delay of k steps shifts the
-  reading by exactly k, a lag filters what reaches the inner actuator.
-"""
+"""Hidden plants, against docs/proposals/sim-to-real-0.8.0.md (sections 2, 3)
+and the ``Entry`` and ``make_plant`` docstrings: level 0 is the design model
+bit for bit, params traced and constant; a plant resets with the design's
+draws, streams on a ``None`` step key, jits, vmaps and differentiates; it is
+fixed by (split, index, level) with one draw per entry for every level; dev
+and test are disjoint; hidden parameters never reach the observation; the
+operators act on the plant as defined."""
 
 import dataclasses
 
@@ -23,7 +15,8 @@ import numpy as np
 import pytest
 
 import target_gym as tg
-from target_gym import certified, transfer
+from target_gym import certified, registry, scenarios, transfer
+from target_gym.stream import StreamEnv
 from target_gym.transfer import Entry, plants
 
 from .conftest import CATALOGUES, entry, rollout
@@ -45,6 +38,7 @@ def test_level_zero_is_the_design_model_bit_for_bit(catalogue, task, mode):
     )
 
 
+@pytest.mark.medium  # 48 traced resets: about 10 s
 @pytest.mark.parametrize("task", ["first_order", "cstr"])
 def test_every_plant_resets_with_the_design_models_draws(catalogue, task):
     # What lets the evaluator script the reset and pair plant and design.
@@ -54,21 +48,36 @@ def test_every_plant_resets_with_the_design_models_draws(catalogue, task):
         return [(d["kind"], d["size"]) for d in certified.reset_draws(env, params)]
 
     design = draws(*tg.make(task))
-    for plant_id in transfer.list_plants(task, "test", level=2):
-        assert draws(*transfer.make_plant(*plant_id)) == design
+    for level in (1, 2, 3):
+        for plant_id in transfer.list_plants(task, "test", level):
+            assert draws(*transfer.make_plant(*plant_id)) == design
+
+
+def test_a_plant_streams_on_a_none_step_key_as_the_design_does(first_order):
+    # scoring_runs.stream steps step_env(None, ...): the world is the stream's.
+    def run(env, params):
+        stream = StreamEnv(env, params, scenarios.suite(registry.get("first_order")))
+        state = stream.reset_env(jax.random.PRNGKey(0), params)[1]
+
+        def body(state, _):
+            obs, state, *_ = stream.step_env(None, state, jnp.array([0.3]), params)
+            return state, obs
+
+        return jax.jit(lambda s: jax.lax.scan(body, s, None, length=20)[1])(state)
+
+    design = run(*tg.make("first_order"))
+    level0 = run(*transfer.make_plant("first_order", "test", 1, 0))
+    chex.assert_trees_all_equal(level0, design)
+    hidden = run(*transfer.make_plant("first_order", "test", 1, 2))
+    assert np.isfinite(hidden).all() and not np.array_equal(hidden, design)
 
 
 def test_rollouts_vmap_over_plants_and_match_each_plant_alone(first_order):
     pairs = [transfer.make_plant("first_order", "dev", i, level=2) for i in range(4)]
     env = pairs[0][0]
     assert all(e == env for e, _ in pairs)  # one environment: one compilation
-
-    def stack(*xs):
-        return jnp.stack([jnp.asarray(x) for x in xs])
-
-    batched = jax.vmap(lambda p: rollout(env, p)[0])(
-        jax.tree.map(stack, *[p for _, p in pairs])
-    )
+    stacked = jax.tree.map(lambda *x: jnp.stack(x), *[p for _, p in pairs])
+    batched = jax.vmap(lambda p: rollout(env, p)[0])(stacked)
     for i, (e, p) in enumerate(pairs):
         # float32 steps, vectorised or not, agree to a few ulps over 30 steps.
         np.testing.assert_allclose(batched[i], rollout(e, p)[0], rtol=1e-5, atol=1e-6)
@@ -98,10 +107,8 @@ def test_gradients_flow_through_a_plant_rollout(first_order, level):
 
 
 def test_a_plant_is_fixed_by_split_index_and_level(first_order):
-    a = transfer.make_plant("first_order", "dev", 5, level=2)[1]
-    chex.assert_trees_all_equal(
-        a, transfer.make_plant("first_order", "dev", 5, level=2)[1]
-    )
+    a, again = (transfer.make_plant("first_order", "dev", 5, 2)[1] for _ in "ab")
+    chex.assert_trees_all_equal(a, again)
     other = transfer.make_plant("first_order", "dev", 6, level=2)[1]
     assert all(a.transfer[n] != other.transfer[n] for n in a.transfer)
     assert (a.tau, a.leak) != (other.tau, other.leak)
@@ -145,28 +152,20 @@ def test_a_range_scales_each_side_and_a_shared_draw_couples_fields(only):
         assert us == pytest.approx([us[0]] * 3)
 
 
-def test_dev_and_test_plants_are_disjoint(first_order):
+def test_dev_and_test_are_disjoint_and_test_waits(first_order, monkeypatch):
     dev = [transfer.make_plant("first_order", "dev", i, 1)[1] for i in range(8)]
     test = [transfer.make_plant("first_order", "test", i, 1)[1] for i in range(8)]
     for d in dev:
         assert "x_delay" not in d.transfer
         for t in test:
-            assert "x_delay" in t.transfer
+            assert "x_delay" in t.transfer and d.tau != t.tau
             assert all(d.transfer[n] != t.transfer[n] for n in d.transfer)
-            assert d.tau != t.tau
-
-
-def test_the_test_split_waits_for_the_owners_seed(first_order, monkeypatch):
-    monkeypatch.setattr(plants, "TEST_SEED", None)
-    with pytest.raises(RuntimeError):
-        transfer.make_plant("first_order", "test", 0, 1)
-    with pytest.raises(RuntimeError):
-        transfer.list_plants("first_order", "test", 1)
-
-
-def test_a_catalogue_needs_a_class_dev_lacks():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError):  # a catalogue needs a class dev lacks
         transfer.register("first_order", [entry("x_bias", "bias", 0, 0.1)])
+    monkeypatch.setattr(plants, "TEST_SEED", None)
+    for build in (transfer.make_plant, transfer.list_plants):
+        with pytest.raises(RuntimeError):
+            build("first_order", "test", 0 if build is transfer.make_plant else 1)
 
 
 def test_hidden_parameters_never_reach_the_observation(only):
@@ -176,20 +175,15 @@ def test_hidden_parameters_never_reach_the_observation(only):
         entry("tau_spread", "scale", "tau", 0.3, kind="spread"),
         entry("input_leak", "shift", "leak", 0.2, kind="deviation"),
     )
-    design_env, design_params = tg.make("first_order")
-    _, state = design_env.reset_env(jax.random.PRNGKey(2), design_params)
-    state = design_env.step_env(
-        jax.random.PRNGKey(3), state, jnp.array([0.5]), design_params
-    )[1]
-    expected = design_env.get_obs(state, design_params)
+    de, dp = tg.make("first_order")
+    _, state = de.reset_env(jax.random.PRNGKey(2), dp)
+    state = de.step_env(jax.random.PRNGKey(3), state, jnp.array([0.5]), dp)[1]
+    expected = de.get_obs(state, dp)
     for index in range(3):
         env, params = transfer.make_plant("first_order", "dev", index, level=3)
-        assert params.tau != design_params.tau
+        assert params.tau != dp.tau
         for space in ("action_space", "observation_space"):
-            a, b = (
-                getattr(design_env, space)(design_params),
-                getattr(env, space)(params),
-            )
+            a, b = getattr(de, space)(dp), getattr(env, space)(params)
             assert (a.shape, a.dtype) == (b.shape, b.dtype)
         np.testing.assert_array_equal(env.get_obs(state, params), expected)
 
@@ -209,12 +203,10 @@ def test_a_delay_of_k_steps_shifts_the_reading_by_exactly_k(only):
 def test_plant_noise_is_fresh_each_step_and_absent_from_the_reset(only):
     only(entry("x_noise", "noise", 0, 0.1))
     env, params = transfer.make_plant("first_order", "dev", 0, level=3)
-    design = tg.make("first_order")
+    de, dp = tg.make("first_order")
     key = jax.random.PRNGKey(0)
-    chex.assert_trees_all_equal(
-        env.reset_env(key, params)[0], design[0].reset_env(key, design[1])[0]
-    )
-    extra = np.asarray(rollout(env, params)[0] - rollout(*design)[0])[:, 0]
+    chex.assert_trees_all_equal(env.reset_env(key, params)[0], de.reset_env(key, dp)[0])
+    extra = np.asarray(rollout(env, params)[0] - rollout(de, dp)[0])[:, 0]
     assert np.all(extra != 0) and len(np.unique(extra)) == len(extra)
 
 
@@ -225,8 +217,7 @@ def test_a_lag_filters_what_reaches_the_inner_actuator(only):
     _, state = env.reset_env(jax.random.PRNGKey(0), params)
     held, closes = 0.0, 1 - np.exp(-dt / tau)  # the design actuator starts at 0
     for u in [0.8, 0.8, -0.4, 0.1, 0.1]:
-        _, state, _, _, info = env.step_env(
-            jax.random.PRNGKey(1), state, jnp.array([u]), params
-        )
+        out = env.step_env(jax.random.PRNGKey(1), state, jnp.array([u]), params)
+        state, info = out[1], out[4]
         held += closes * (u - held)
         assert float(info["applied_action"][0]) == pytest.approx(held, rel=1e-5)

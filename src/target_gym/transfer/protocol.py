@@ -40,11 +40,13 @@ def saving(policy: certified.Value, reference: certified.Value, z: float = 1.96)
 def evaluate(task: str, policy, split: str = "dev", level: int = 1, **kwargs) -> dict:
     """``policy`` on each plant of ``task``'s ``split`` at ``level``.
 
-    Per plant (``plants``): its certified value, its gap to the design model,
-    the reference's value and the saving over it. Over the plants: the
-    policy's value at the median plant and over the worst decile
-    (``median``, ``worst``), the gap's (``gap_median``, ``gap_worst``), and
-    the saving on the summed values (``saving``). ``kwargs`` go to
+    Per plant (``plants``): the policy's certified value and gap to the
+    design model, the reference's (``reference``, ``reference_gap``), and the
+    saving over it; each value carries its ``trip_rate``. Over the plants:
+    the policy's value at the median plant and over the worst decile
+    (``median``, ``worst``), the gap's (``gap_median``, ``gap_worst``), the
+    mean trip rate (``trip_rate``) and the saving on the summed values
+    (``saving``). ``kwargs`` go to
     ``certified.value`` and ``certified.gap`` (``method``, ``episodes``,
     ``replicates``, ``seed``), so the policy and the reference run on the same
     seeds.
@@ -57,10 +59,10 @@ def evaluate(task: str, policy, split: str = "dev", level: int = 1, **kwargs) ->
         hidden = plant(plant_id)
         v = certified.value(task, policy, plant=hidden, **kwargs)
         r = certified.value(task, reference, plant=hidden, **kwargs)
-        g = certified.gap(task, policy, hidden, **kwargs)
-        rows.append(
-            dict(plant=plant_id, value=v, gap=g, reference=r, saving=saving(v, r))
-        )
+        row = dict(plant=plant_id, value=v, reference=r, saving=saving(v, r))
+        row["gap"] = certified.gap(task, policy, hidden, **kwargs)
+        row["reference_gap"] = certified.gap(task, reference, hidden, **kwargs)
+        rows.append(row)
     n = len(rows)
 
     def total(key):
@@ -81,5 +83,6 @@ def evaluate(task: str, policy, split: str = "dev", level: int = 1, **kwargs) ->
         worst=worst(values),
         gap_median=float(np.median(gaps)),
         gap_worst=worst(gaps),
+        trip_rate=float(np.mean([row["value"].trip_rate for row in rows])),
         saving=saving(total("value"), total("reference")),
     )
