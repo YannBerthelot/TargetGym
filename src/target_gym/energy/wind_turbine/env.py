@@ -749,20 +749,16 @@ def rotor_acceleration(state: "WindTurbineState", params: WindTurbineParams):
     return compute_velocity(position, (0.0, 0.0), state.v_wind, params)[0][0]
 
 
-def supervisor_level(state: "WindTurbineState", params: WindTurbineParams):
-    """The overspeed supervisor's level s in [0, 1] at ``state``: how far the
-    next step's commands are taken toward its protection (``compute_next_state``).
-
-    s = sigmoid(h / eps), with h = omega + a^2 / (2 alpha) - n omega_rated: n
-    is ``supervisor_speed`` and eps ``supervisor_width`` times rated speed. a is
-    the rotor's acceleration made smooth, eps softplus(a_true / eps) per second,
-    and alpha the slowest the pitch brakes the rotor at its rate, S1's
-    sensitivity at fine pitch (``supervisor_sensitivity``) over the rated speed
-    and the drivetrain's inertia. So a^2 / (2 alpha) is how far the rotor runs
-    on while the pitch, turned toward feather now, takes back its acceleration:
-    on speed alone a controller driving the pitch to fine at 25 m/s reaches 1.29
-    times rated after the supervisor starts at 1.10 (2026-12-02). 0 with the
-    supervisor off."""
+def supervisor_margin(omega, acceleration, params: WindTurbineParams):
+    """The overspeed supervisor's h, rad/s, at rotor speed ``omega`` (rad/s)
+    accelerating at ``acceleration`` (rad/s^2): omega + a^2 / (2 alpha) less
+    ``supervisor_speed`` times rated. a is the acceleration made smooth, eps
+    softplus(acceleration / eps) per second (eps ``supervisor_width`` times
+    rated speed), and alpha the slowest the pitch brakes the rotor at its rate:
+    S1's sensitivity at fine pitch (``supervisor_sensitivity``) over the rated
+    speed and the drivetrain's inertia. So a^2 / (2 alpha) is how far the rotor
+    runs on while the pitch, turned toward feather now, takes back its
+    acceleration."""
     p = params
     rated = omega_rated(p)
     width = p.supervisor_width * rated
@@ -772,8 +768,20 @@ def supervisor_level(state: "WindTurbineState", params: WindTurbineParams):
         * jnp.radians(p.pitch_rate_max)
         / drivetrain_inertia(p)
     )
-    lead = width * jax.nn.softplus(rotor_acceleration(state, p) / width)
-    h = state.omega + lead**2 / (2.0 * alpha) - p.supervisor_speed * rated
+    lead = width * jax.nn.softplus(acceleration / width)
+    return omega + lead**2 / (2.0 * alpha) - p.supervisor_speed * rated
+
+
+def supervisor_level(state: "WindTurbineState", params: WindTurbineParams):
+    """The overspeed supervisor's level s in [0, 1] at ``state``: how far the
+    next step's commands are taken toward its protection (``compute_next_state``).
+    s = sigmoid(h / eps), h from ``supervisor_margin`` and eps
+    ``supervisor_width`` times rated speed; 0 with the supervisor off. Speed
+    alone is not enough: with the supervisor at 1.10 times rated on speed alone,
+    a controller driving the pitch to fine at 25 m/s reaches 1.29 (2026-12-02)."""
+    p = params
+    width = p.supervisor_width * omega_rated(p)
+    h = supervisor_margin(state.omega, rotor_acceleration(state, p), p)
     return jnp.where(p.supervisor > 0.5, jax.nn.sigmoid(h / width), 0.0)
 
 
