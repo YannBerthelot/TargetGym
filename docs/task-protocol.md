@@ -127,8 +127,9 @@ recorded, on CPU.
 - **The run.** Eight episodes of a scenario at a time on one GPU, their solves
   batched (`--batch 8`), with XLA's deterministic GPU ops on, so that a rerun
   repeats bit for bit. Each scenario's seeds 200 to 207 fill one batch; its
-  seeds 208 and 209 go in a second run, which then builds two lanes, not eight.
-  `GPU` is the card's index.
+  seeds 208 and 209 go in a second run, which then builds two lanes, not eight,
+  and costs about three times as much an episode (2.7 s an episode-step on a
+  GTX 1080 Ti, against 0.94 s for eight). `GPU` is the card's index.
 
   ```bash
   export CUDA_VISIBLE_DEVICES=$GPU XLA_FLAGS=--xla_gpu_deterministic_ops=true
@@ -142,8 +143,14 @@ recorded, on CPU.
   refuses episodes of different stacks, so a line never mixes CPU and GPU
   episodes, two GPU models or two drivers. The line keeps its episodes' stack,
   and the card says it was recorded on a GPU.
-- **What to expect.** A GPU episode is not its CPU episode bit for bit: on
-  wind_turbine it landed 2.9 % below to 4.2 % above, within seed noise (the
-  GPU study, [PR 353](https://github.com/YannBerthelot/TargetGym/pull/353)). A
-  GPU line is a new set of numbers, so re-record it whole, never only some of
-  its episodes.
+- **What to expect.** A GPU episode is not its CPU episode bit for bit. On
+  wind_turbine, 12 GPU episodes (seeds 200 and 201 of each scenario, on a GTX
+  1080 Ti) landed 16.4 % below to 10.9 % above the same CPU episodes. Their
+  mean gap was −0.2 % and its standard deviation 6.9 %, against a
+  seed-to-seed spread of 15 to 40 % of a scenario's mean cost. The tower
+  fatigue term moves most, since its cycle count follows small changes in the
+  trajectory. A rerun on a second card of the same model repeated bit for bit
+  ([PR 361](https://github.com/YannBerthelot/TargetGym/pull/361); the GPU
+  study, [PR 353](https://github.com/YannBerthelot/TargetGym/pull/353), saw
+  −2.9 to +4.2 % on fewer episodes). A GPU line is a new set of numbers, so
+  re-record it whole, never only some of its episodes.
