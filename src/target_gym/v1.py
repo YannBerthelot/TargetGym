@@ -31,6 +31,7 @@ import dataclasses
 import datetime as _dt
 import hashlib
 import json
+import math
 import pathlib
 
 __all__ = ["FrozenTaskChanged", "NotReady", "changes", "freeze", "frozen", "gym_id"]
@@ -67,13 +68,21 @@ def _digest(value) -> str:
 
 def scenario_names(task: str) -> dict[str, float]:
     """``task``'s scored scenarios with their weights, heaviest first: a task
-    scored on runs folds each dropped twin into the scenario named for it."""
+    scored on runs folds each dropped twin into the scenario named for it.
+
+    The declared shares are divided by their correctly rounded total
+    (``math.fsum``), which Python 3.12's ``sum`` gives and 3.11's does not, so
+    a frozen definition is the same on every Python. ``scenarios.weights``
+    keeps the plain sum: scenarios.py is in three plane tasks' version stamps,
+    and on 3.11 it differs from these weights by a rounding error at most."""
     from target_gym import registry, scenarios, scoring_runs
 
     if task in scoring_runs.PROTOCOLS:
         weights = scoring_runs.weights(task)
     else:
-        weights = scenarios.weights(registry.get(task))
+        declared = scenarios.suite(registry.get(task))
+        total = math.fsum(s.weight for s in declared)
+        weights = {s.name: s.weight / total for s in declared}
     return dict(sorted(weights.items(), key=lambda kv: -kv[1]))
 
 

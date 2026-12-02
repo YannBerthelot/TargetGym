@@ -31,6 +31,7 @@ NAMED = {
     "reactor": ("load", "ahead"),
     "cstr": ("composition",),
     "wind_turbine": ("gust", "curtailment"),
+    "distillation": ("every stage", "feed's composition"),
 }
 
 
