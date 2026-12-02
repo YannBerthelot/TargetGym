@@ -4,13 +4,13 @@ Left out, with the reason: drift (the transmitter's 0.04 C a year, TMT82
 p. 16, moves a reading 2e-5 K in a 4 h window); valve lag and rate (valves
 answer in 1 to 2 s, McMillan 2012, under the 15 s step; their slow answer to
 steps under 1 % is the dead band's); the flows' readings (no meter accuracy
-found); ``q_min`` (ours.json's 0 to 2.4 L/min sits below the design's 2.4, a
-one-sided draw the core cannot make); ``T_band`` and ``setpoint_ramp`` (the
-job's definition, which the score fixes).
+found); ``T_band`` and ``setpoint_ramp`` (the job's definition, which the
+score fixes).
 """
 
 from target_gym.transfer.catalogue import (
     IEC_60751,
+    RANGE,
     VALVE_DEAD_BAND,
     VALVE_LEVELS,
     iec_60751,
@@ -81,6 +81,16 @@ ENTRIES = (
         "42036/dot_42036_DS1.pdf) on a clean U of 800 to 1500 W/m2K "
         "(https://www.energiazero.org/cartelle/macchine/Typical-Heat-Transfer-"
         "Coefficients-1.pdf, p. 1)",
+    ),
+    Entry(
+        "feed_turndown",
+        "spread",
+        "range",
+        "q_min",
+        RANGE,
+        "ours.json q_min, 0 to 2.4 L/min: PARSEX's feed range starts at 0 [S1, "
+        "Table 1] and no turndown was found; the design's 40 g/s floor is the top",
+        bounds=(0.0, 2.4),
     ),
     Entry(
         "cooler_loop_transit",

@@ -2,15 +2,19 @@
 unit (a control step is 30 s).
 
 Left out, with the reason: drift (NUREG/CR-5560's ±0.2 C RTD drift band
-builds over a cycle, not a day); ``boron_worth`` (ours.json couples it to
-``alpha_coolant``, and the core draws entries apart; asked); the rods and the
-turbine's rate (stepped and computed commands, no valve); ``restart_steps``
-and ``floor_allowed`` (a trip's price and a technical specification's time,
-which the score fixes). ``alpha_coolant``'s range, -18 to -9e-5 about -12e-5,
-is cut to its symmetric part (asked).
+builds over a cycle, not a day); the rods and the turbine's rate (stepped and
+computed commands, no valve); ``restart_steps`` and ``floor_allowed`` (a
+trip's price and a technical specification's time, which the score fixes).
+``boron_delay`` is an int the core writes as a float: the reset casts it to
+int32, its only reader.
 """
 
-from target_gym.transfer.catalogue import VALVE_DEAD_BAND, VALVE_LEVELS, thirds
+from target_gym.transfer.catalogue import (
+    RANGE,
+    VALVE_DEAD_BAND,
+    VALVE_LEVELS,
+    thirds,
+)
 from target_gym.transfer.hidden.reactor import BoronMeterReactor
 from target_gym.transfer.perturbations import Entry
 
@@ -57,38 +61,53 @@ ENTRIES = (
     Entry(
         "mtc_start_of_cycle",
         "spread",
-        "shift",
+        "range",
         "alpha_coolant",
-        thirds(3.0e-5),
+        RANGE,
         "ours.json alpha_coolant, -18 to -9e-5 1/K (the physics review's "
-        "judgment), cut to ±3e-5 about the design's -12e-5",
+        "judgment), coupled with boron_worth: the most negative with the largest",
+        bounds=(-18.0e-5, -9.0e-5),
+        draw="core_boron",
+    ),
+    Entry(
+        "boron_worth_start_of_cycle",
+        "spread",
+        "range",
+        "boron_worth",
+        RANGE,
+        "ours.json boron_worth, -10.9 to -6.7e-5 1/ppm (BEAVRS hot zero power; "
+        "NRC summaries at power), on alpha_coolant's draw",
+        bounds=(-10.9e-5, -6.7e-5),
+        draw="core_boron",
     ),
     Entry(
         "mtc_end_of_cycle",
         "spread",
-        "shift",
+        "range",
         "alpha_coolant_end",
-        thirds(15.0e-5),
+        RANGE,
         "ours.json alpha_coolant_end, -75 to -45e-5 1/K",
+        bounds=(-75.0e-5, -45.0e-5),
     ),
     Entry(
         "boron_line_delay",
         "spread",
-        "shift",
+        "range",
         "boron_delay",
-        thirds(10.0),
+        RANGE,
         "ours.json boron_delay, 10 to 30 steps: 5 to 15 min from the command to "
         "the core (REALITY.md [S2]), the plant's piping",
+        bounds=(10.0, 30.0),
     ),
     Entry(
         "loading_stop_setpoint",
         "spread",
-        "shift",
+        "range",
         "loading_stop",
-        thirds(10.0 / 1.8),
+        RANGE,
         "ours.json loading_stop, 10 to 20 F under the program (C-16; a "
         "training card's 10 F is the design's)",
-        signed=False,
+        bounds=(10.0 / 1.8, 20.0 / 1.8),
     ),
     Entry(
         "boronmeter_scatter",

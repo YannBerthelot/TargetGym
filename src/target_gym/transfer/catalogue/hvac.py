@@ -5,12 +5,10 @@ Left out, with the reason: drift (the SHT45's under 0.03 C a year); actuator
 errors (the supply is a mixing loop's setpoint, settled within the 15 min
 step); ``occupants_per_m2`` (the comfort price is derived from it, which the
 score fixes); the radiant share (hvac/PHYSICS.md section 7; it needs the
-zone's solve split, past this budget). ``cop_carnot_fraction`` (0.50 to 0.57
-about 0.52) and ``concrete_conductivity`` (1.5 to 3.5 about 2.0) are cut to
-their symmetric parts (asked).
+zone's solve split, past this budget).
 """
 
-from target_gym.transfer.catalogue import IEC_60751, iec_60751, thirds
+from target_gym.transfer.catalogue import IEC_60751, RANGE, iec_60751, thirds
 from target_gym.transfer.hidden.hvac import CapacityHVAC
 from target_gym.transfer.perturbations import Entry
 
@@ -49,35 +47,38 @@ ENTRIES = (
     Entry(
         "heat_pump_efficiency",
         "spread",
-        "shift",
+        "range",
         "cop_carnot_fraction",
-        thirds(0.02),
-        "ours.json, 0.50 to 0.57 from brine heat-pump data sheets [18], cut to "
-        "±0.02 about 0.52",
+        RANGE,
+        "ours.json, 0.50 to 0.57 from brine heat-pump data sheets [18]",
+        bounds=(0.50, 0.57),
     ),
     Entry(
         "brine_temperature",
         "spread",
-        "shift",
+        "range",
         "T_brine",
-        thirds(5.0),
+        RANGE,
         "ours.json, -5 to 5 C for a ground loop in the heating season",
+        bounds=(-5.0, 5.0),
     ),
     Entry(
         "concrete_heat_capacity",
         "spread",
-        "shift",
+        "range",
         "concrete_heat_capacity",
-        thirds(200.0),
+        RANGE,
         "ours.json, 800 to 1200 J/(kg K), ISO 10456 as quoted",
+        bounds=(800.0, 1200.0),
     ),
     Entry(
         "concrete_conductivity",
         "spread",
-        "shift",
+        "range",
         "concrete_conductivity",
-        thirds(0.5),
-        "ours.json, 1.5 to 3.5 W/(m K), ISO 10456 as quoted, cut to ±0.5 about 2.0",
+        RANGE,
+        "ours.json, 1.5 to 3.5 W/(m K), ISO 10456 as quoted",
+        bounds=(1.5, 3.5),
     ),
     Entry(
         "capacity_with_brine",

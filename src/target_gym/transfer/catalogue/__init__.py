@@ -3,8 +3,9 @@
 Every magnitude was set from its source before any controller ran on it
 (charter D1). A source that grades an error (an accuracy class, a fouling
 range) gives the three levels; a source that gives one figure sets level 3,
-with levels 1 and 2 at one and two thirds of it (``thirds``). A plant draws a
-value up to the level's bound (``Entry``).
+with levels 1 and 2 at one and two thirds of it (``thirds``); a sourced range
+is reached at level 3 (``RANGE``). A plant draws a value up to the level's
+bound (``Entry``).
 """
 
 #: IEC 60751:2008 platinum RTD tolerance classes, as quoted by Lapp's Pt100
@@ -27,6 +28,11 @@ VALVE_DEAD_BAND = (
     "is-your-control-valve-an-imposter)"
 )
 VALVE_LEVELS = (0.0, 0.01, 0.05, 0.08)
+
+
+#: A ``range`` entry's levels: level 3 is the sourced range, levels 1 and 2
+#: one and two thirds of the way to it from the design value.
+RANGE = (0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0)
 
 
 def thirds(figure):

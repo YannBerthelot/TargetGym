@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 import target_gym as tg
-from target_gym.transfer import catalogue
+from target_gym.transfer import catalogue, make_plant
 from target_gym.transfer.hidden import widen
 from target_gym.transfer.perturbations import ACTUATOR_OPS, SENSOR_OPS
 
@@ -94,3 +94,15 @@ def test_a_reset_makes_the_design_models_draws(task, monkeypatch):
     for (_, a), (_, b) in zip(got, want):
         for x, y in zip(a, b):
             np.testing.assert_array_equal(x, y)
+
+
+def test_the_core_moves_its_mtc_and_boron_worth_together():
+    # ours.json: the most negative MTC (-18e-5) goes with the largest worth
+    # (-10.9e-5), both following the core's boron. On every level-3 dev plant
+    # the two sit the same share of the way along their ranges.
+    for index in range(8):
+        _, p = make_plant("reactor", "dev", index, 3)
+        mtc = (p.alpha_coolant - -18.0e-5) / (-9.0e-5 - -18.0e-5)
+        worth = (p.boron_worth - -10.9e-5) / (-6.7e-5 - -10.9e-5)
+        assert 0.0 <= mtc <= 1.0
+        np.testing.assert_allclose(mtc, worth, atol=1e-5)
