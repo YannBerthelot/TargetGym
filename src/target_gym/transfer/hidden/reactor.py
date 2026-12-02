@@ -8,7 +8,6 @@ episode's sensor key, so every policy on one episode meets the same scatter.
 """
 
 import jax
-import jax.numpy as jnp
 from flax import struct
 
 from target_gym.reactor.env import ReactorParams
@@ -42,9 +41,8 @@ class BoronMeterReactor(Reactor):
             jax.random.fold_in(state.sensor_key, _SALT), state.time
         )
         draw = jax.random.normal(key, (), obs.dtype)
-        read = obs[BORON] * (1.0 + params.boron_meter_noise * draw)
-        on = params.boron_meter_noise > 0
-        return obs.at[BORON].set(jnp.where(on, read, obs[BORON]))
+        # At 0 the factor is exactly 1, so the reading is the design model's.
+        return obs.at[BORON].multiply(1.0 + params.boron_meter_noise * draw)
 
 
 # The plant with no instrument in the way (``base.true_obs``) stays the design

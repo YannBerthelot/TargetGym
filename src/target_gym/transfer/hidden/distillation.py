@@ -12,7 +12,6 @@ names the temperature.
 
 import math
 
-import jax.numpy as jnp
 from flax import struct
 
 from target_gym.pc_gym.distillation.env import DistillationParams
@@ -40,8 +39,8 @@ class PressureParams(DistillationParams):
 
 
 def _at_pressure(obs, params):
-    moved = obs[TRAY] * (1.0 + params.pressure_offset) ** PRESSURE_EXPONENT
-    return obs.at[TRAY].set(jnp.where(params.pressure_offset != 0, moved, obs[TRAY]))
+    # At 0 the factor is exactly 1, so the reading is the design model's.
+    return obs.at[TRAY].multiply((1.0 + params.pressure_offset) ** PRESSURE_EXPONENT)
 
 
 class PressureColumn(DistillationColumn):
