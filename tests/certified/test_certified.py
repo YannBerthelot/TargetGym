@@ -75,6 +75,18 @@ def test_each_episode_gets_its_own_seed():
     assert len(seen) == len(set(seen)) == 64
 
 
+@pytest.mark.parametrize("method", ["mc", "rqmc"])
+def test_the_trip_rate_is_the_share_of_episodes_that_tripped(method):
+    # One episode in four trips: those on a seed divisible by 4 (the seeds are
+    # consecutive), whatever its cost.
+    def f(u, seeds):
+        return np.zeros(len(seeds)), np.asarray(seeds) % 4 == 0
+
+    v = certified.integrate(f, 2, method, episodes=64, replicates=4)
+    assert v.trip_rate == 0.25
+    assert certified.integrate(_quadratic, 2, method, episodes=64).trip_rate is None
+
+
 def test_rqmc_needs_power_of_two_nets():
     with pytest.raises(ValueError):
         certified.integrate(_quadratic, 4, "rqmc", episodes=96, replicates=8)
@@ -125,8 +137,9 @@ def test_mc_on_a_records_seeds_is_the_record(task):
     ref = tg.make_reference(task)
     v = certified.value(task, ref, method="mc", seeds=rec["seeds"])
     for row in rec["lines"]["expert"]["scenarios"]:
-        got = v.scenarios[row["scenario"]].mean
-        assert got == pytest.approx(row["J_reference"], rel=1e-5), row["scenario"]
+        got = v.scenarios[row["scenario"]]
+        assert got.mean == pytest.approx(row["J_reference"], rel=1e-5), row["scenario"]
+        assert got.trip_rate == row["reference_trips"] / len(rec["seeds"])
     assert v.mean == pytest.approx(rec["lines"]["expert"]["J_reference"], rel=1e-5)
 
 

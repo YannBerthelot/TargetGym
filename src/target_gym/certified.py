@@ -53,13 +53,16 @@ SOBOL_MAX_DIM = 21_201
 
 class Value(NamedTuple):
     """An estimate and its standard error. ``scenarios`` maps each scenario to
-    its own ``Value`` when the estimate is a suite's."""
+    its own ``Value`` when the estimate is a suite's. ``trip_rate`` is the share
+    of episodes with at least one trip (weighted like the mean over a suite;
+    on a gap, the plant's episodes), None where nothing reports trips."""
 
     mean: float
     se: float
     episodes: int
     method: str
     scenarios: dict | None = None
+    trip_rate: float | None = None
 
 
 class Plant(NamedTuple):
@@ -106,16 +109,21 @@ def integrate(
     ``sqrt(n)``. ``"rqmc"`` draws ``replicates`` independently scrambled Sobol
     nets of ``episodes / replicates`` points each, a power of two, ``se`` the
     deviation of their means over ``sqrt(replicates)``. Every row is run in
-    one call of ``f``."""
+    one call of ``f``. ``f`` may return ``(costs, tripped)``, one flag per
+    episode, for the trip rate."""
     if method == "mc":
         u = (
             np.random.default_rng([int(seed), 0]).random((episodes, dim))
             if dim
             else None
         )
-        c = np.asarray(f(u, _seeds(seed, 0, episodes)), float)
+        c, rate = _split(f(u, _seeds(seed, 0, episodes)))
         return Value(
-            float(c.mean()), float(c.std(ddof=1) / np.sqrt(c.size)), c.size, "mc"
+            float(c.mean()),
+            float(c.std(ddof=1) / np.sqrt(c.size)),
+            c.size,
+            "mc",
+            trip_rate=rate,
         )
     if method != "rqmc":
         raise ValueError(f"method {method!r}: 'mc', 'rqmc' or 'auto'")
@@ -125,14 +133,23 @@ def integrate(
             f"{episodes} episodes do not split into {replicates} nets of 2^k"
         )
     u = np.concatenate([_points(dim, n, seed, r) for r in range(replicates)])
-    c = np.asarray(f(u if dim else None, _seeds(seed, 0, n * replicates)), float)
+    c, rate = _split(f(u if dim else None, _seeds(seed, 0, n * replicates)))
     means = c.reshape(replicates, n).mean(axis=1)
     return Value(
         float(means.mean()),
         float(means.std(ddof=1) / np.sqrt(replicates)),
         c.size,
         "rqmc",
+        trip_rate=rate,
     )
+
+
+def _split(out):
+    """``(costs, trip rate)`` from what an integrand returned."""
+    if isinstance(out, tuple):
+        costs, tripped = out
+        return np.asarray(costs, float), float(np.mean(np.asarray(tripped) > 0))
+    return np.asarray(out, float), None
 
 
 # --- scripted draws --------------------------------------------------------------
@@ -293,7 +310,7 @@ def _episodes(task, scenario, policy, plant):
                 task, scenario, policy.step, policy.reset(), seeds, params=params,
                 start=getattr(policy, "start", None), env=env, uniforms=u,
             )  # fmt: skip
-            return np.asarray(out["costs"], float)
+            return np.asarray(out["costs"], float), np.asarray(out["trips"]) > 0
 
         def draws():
             stream, p = scoring_runs.stream(task, scenario, params=params, env=env)
@@ -305,7 +322,7 @@ def _episodes(task, scenario, policy, plant):
 
     def run(u, seeds):
         out = scorecard.rollouts(spec, params, policy, seeds, env=env, uniforms=u)
-        return scorecard.episode_costs(spec, out)
+        return scorecard.episode_costs(spec, out), np.any(out["tripped"], axis=1)
 
     return run, lambda: reset_draws(spec.make_env() if env is None else env, params)
 
@@ -337,7 +354,13 @@ def _suite(values: dict, weights: dict, method: str) -> Value:
     mean = sum(weights[s] * v.mean for s, v in values.items())
     se = float(np.sqrt(sum((weights[s] * v.se) ** 2 for s, v in values.items())))
     episodes = sum(v.episodes for v in values.values())
-    return Value(float(mean), se, episodes, method, values)
+    rates = [v.trip_rate for v in values.values()]
+    rate = (
+        None
+        if None in rates
+        else sum(weights[s] * v.trip_rate for s, v in values.items())
+    )
+    return Value(float(mean), se, episodes, method, values, rate)
 
 
 def _of(policy, scenario):
@@ -385,9 +408,9 @@ def value(
     if seeds is not None:
         if method != "mc":
             raise ValueError("seeds are run by 'mc' only")
-        c = run(None, [int(s) for s in seeds])
+        c, rate = _split(run(None, [int(s) for s in seeds]))
         se = float(c.std(ddof=1) / np.sqrt(c.size)) if c.size > 1 else float("nan")
-        return Value(float(c.mean()), se, c.size, "mc")
+        return Value(float(c.mean()), se, c.size, "mc", trip_rate=rate)
     if method == "mc":
         return integrate(run, 0, "mc", episodes, seed=seed)
     f, dim = _scripted(run, draws)
@@ -424,7 +447,8 @@ def gap(
     hidden, hidden_draws = _episodes(task, scenario, policy, plant)
 
     def both(u, seeds):
-        return hidden(u, seeds) - design(u, seeds)
+        (h, tripped), (d, _) = hidden(u, seeds), design(u, seeds)
+        return h - d, tripped
 
     if method == "mc":
         return integrate(both, 0, "mc", episodes, seed=seed)
