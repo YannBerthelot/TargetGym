@@ -131,6 +131,26 @@ def test_mc_on_a_records_seeds_is_the_record(task):
 
 
 @pytest.mark.medium
+@pytest.mark.records
+def test_mc_on_a_records_seeds_reproduces_its_do_nothing_line():
+    # The record's own policy: actuators held where the reset left them, read
+    # from the state once (scripts/record_v1.py), one per scenario.
+    import sys
+
+    sys.path.insert(0, str(pathlib.Path(__file__).parents[2] / "scripts"))
+    from record_v1 import nothing
+
+    rec = _record("cstr")
+    v = certified.value("cstr", nothing("cstr"), method="mc", seeds=rec["seeds"])
+    # The record ran these episodes one at a time, the evaluator runs them in
+    # one batch, and XLA orders the float32 sums differently. On bob
+    # (2026-12-02), one at a time reproduced every scenario to 1e-10, while the
+    # batch moved catalyst_loss's J by 1.2e-4 (a stiff upset) and the others
+    # by 1e-7. At catalyst_loss's weight of 0.1, the suite moves by 1.5e-5.
+    assert v.mean == pytest.approx(rec["lines"]["nothing"]["J"], rel=5e-5)
+
+
+@pytest.mark.medium
 def test_the_suite_weights_the_scenarios_by_operating_time():
     v = certified.value("cstr", tg.make_reference("cstr"), method="mc", episodes=8)
     w = tg.list_scenarios("cstr")

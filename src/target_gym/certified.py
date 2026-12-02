@@ -257,13 +257,18 @@ def reset_draws(env, params) -> list[dict]:
 
 
 def _compiled(policy):
+    from target_gym.api import FullState
     from target_gym.scorecard import _form
 
+    inner = policy.policy if isinstance(policy, FullState) else None
+    if all(callable(getattr(inner, m, None)) for m in ("reset", "step", "start")):
+        return inner  # reads the state once, at the reset: runs compiled
     form, policy = _form(policy, True)
     if form != "compiled":
         raise TypeError(
             "certified values run the policy compiled, every episode at once: give "
-            "it as policy(obs) -> action or in the experts' form (reset, step)"
+            "it as policy(obs) -> action, in the experts' form (reset, step), or "
+            "as a FullState whose policy reads the state only at the reset (start)"
         )
     return policy
 
@@ -335,6 +340,15 @@ def _suite(values: dict, weights: dict, method: str) -> Value:
     return Value(float(mean), se, episodes, method, values)
 
 
+def _of(policy, scenario):
+    """``policy``, or its entry for ``scenario`` when it is a mapping."""
+    if isinstance(policy, dict):
+        if scenario not in policy:
+            raise KeyError(f"the policy mapping has no {scenario!r}")
+        return policy[scenario]
+    return policy
+
+
 def _method(task, method):
     return AUTO.get(task, "mc") if method == "auto" else method
 
@@ -353,18 +367,20 @@ def value(
 ) -> Value:
     """The expected cost per step ``tg.score`` reads for ``policy`` on scored
     task ``task``, with its standard error: in ``scenario``, or over the suite
-    weighted by operating time (``scenarios`` then holds each). ``plant`` runs
-    it on a hidden plant instead of the design model. ``episodes`` per
+    weighted by operating time (``scenarios`` then holds each). A mapping
+    gives each scenario its own policy, as ``tg.score`` takes one. ``plant``
+    runs it on a hidden plant instead of the design model. ``episodes`` per
     scenario; ``seeds``, with ``"mc"``, runs exactly those."""
-    policy, method = _compiled(policy), _method(task, method)
+    method = _method(task, method)
     if scenario is None:
         weights = _weights(task)
         values = {
-            s: value(task, policy, s, plant=plant, method=method, episodes=episodes,
-                     replicates=replicates, seed=seed, seeds=seeds)
+            s: value(task, _of(policy, s), s, plant=plant, method=method,
+                     episodes=episodes, replicates=replicates, seed=seed, seeds=seeds)
             for s in weights
         }  # fmt: skip
         return _suite(values, weights, method)
+    policy = _compiled(_of(policy, scenario))
     run, draws = _episodes(task, scenario, policy, plant)
     if seeds is not None:
         if method != "mc":
@@ -394,15 +410,16 @@ def gap(
     the error is that of the difference. Over the suite when ``scenario`` is
     None. A plant whose reset makes other draws than the design's breaks the
     pairing and is refused under RQMC."""
-    policy, method = _compiled(policy), _method(task, method)
+    method = _method(task, method)
     if scenario is None:
         weights = _weights(task)
         values = {
-            s: gap(task, policy, plant, s, method=method, episodes=episodes,
+            s: gap(task, _of(policy, s), plant, s, method=method, episodes=episodes,
                    replicates=replicates, seed=seed)
             for s in weights
         }  # fmt: skip
         return _suite(values, weights, method)
+    policy = _compiled(_of(policy, scenario))
     design, design_draws = _episodes(task, scenario, policy, None)
     hidden, hidden_draws = _episodes(task, scenario, policy, plant)
 
