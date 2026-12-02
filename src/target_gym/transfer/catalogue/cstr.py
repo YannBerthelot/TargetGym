@@ -1,0 +1,100 @@
+"""cstr's hidden-plant catalogue. Time in minutes, the task's ``delta_t`` unit.
+
+Left out, with the reason: drift (the transmitter's 0.04 C a year, TMT82
+p. 16, moves a reading 2e-5 K in a 4 h window); valve lag and rate (valves
+answer in 1 to 2 s, McMillan 2012, under the 15 s step; their slow answer to
+steps under 1 % is the dead band's); the flows' readings (no meter accuracy
+found); ``q_min`` (ours.json's 0 to 2.4 L/min sits below the design's 2.4, a
+one-sided draw the core cannot make); ``T_band`` and ``setpoint_ramp`` (the
+job's definition, which the score fixes).
+"""
+
+from target_gym.transfer.catalogue import (
+    IEC_60751,
+    VALVE_DEAD_BAND,
+    VALVE_LEVELS,
+    iec_60751,
+    thirds,
+)
+from target_gym.transfer.hidden.cstr import CoolerLoopCSTR
+from target_gym.transfer.perturbations import Entry
+
+#: UA's share lost to one TEMA fouling allowance, 1 / (1 + 1 / (U R)): U 800,
+#: 1150, 1500 W/m2K clean water-water shell and tube, R 0.18, 0.265, 0.35
+#: m2K/kW for cooling-tower water.
+_FOULING = (0.0, 0.1259, 0.2336, 0.3443)
+
+ENTRIES = (
+    Entry(
+        "reactor_thermometer_bias",
+        "generic",
+        "bias",
+        0,
+        iec_60751(58.0),
+        f"Pt100 at the 58 C setpoint [S1]; {IEC_60751}",
+    ),
+    Entry(
+        "jacket_thermometer_bias",
+        "generic",
+        "bias",
+        1,
+        iec_60751(47.0),
+        f"Pt100 at the cooler's 47 C [S1, Tables 3, 4]; {IEC_60751}",
+    ),
+    Entry(
+        "thick_thermowell",
+        "generic",
+        "delay",
+        0,
+        thirds(32.0 / 60.0),
+        "a thick-walled well's 45 s against the shipped thin well's 13 s, 63 % "
+        "in flowing water [S10, WIKA WP007, Fig. 2, PDF p. 4]; the extra 32 s "
+        "taken as dead time, rounded to whole 15 s steps",
+    ),
+    Entry(
+        "water_valve_dead_band",
+        "generic",
+        "dead_band",
+        0,
+        VALVE_LEVELS,
+        f"levels 1 % (spec), 5 % (new valves), 8 % (found); {VALVE_DEAD_BAND}",
+        splits=("test",),
+    ),
+    Entry(
+        "feed_valve_dead_band",
+        "generic",
+        "dead_band",
+        1,
+        VALVE_LEVELS,
+        f"levels 1 % (spec), 5 % (new valves), 8 % (found); {VALVE_DEAD_BAND}",
+        splits=("test",),
+    ),
+    Entry(
+        "jacket_fouling",
+        "spread",
+        "scale",
+        "UA",
+        _FOULING,
+        "UA is S1's day, fouling unknown, so a member sits up to one TEMA "
+        "allowance either side: cooling-tower water 0.18 to 0.35 m2K/kW (Panchal "
+        "and Rabas, Argonne, Table 2, p. 5: https://rosap.ntl.bts.gov/view/dot/"
+        "42036/dot_42036_DS1.pdf) on a clean U of 800 to 1500 W/m2K "
+        "(https://www.energiazero.org/cartelle/macchine/Typical-Heat-Transfer-"
+        "Coefficients-1.pdf, p. 1)",
+    ),
+    Entry(
+        "cooler_loop_transit",
+        "deviation",
+        "shift",
+        "cooler_delay",
+        thirds(2.0),
+        "PHYSICS.md D1, the external cooler [S1, p. 3, Fig. 1]; S1 gives no loop "
+        "figure, so 2 min, one plant's jacket loop dead time [S6, Lipták, "
+        "Control Global, 14 Oct 2006], bounds level 3",
+        signed=False,
+    ),
+)
+
+
+def hidden_env():
+    return CoolerLoopCSTR()
