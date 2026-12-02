@@ -146,6 +146,7 @@ def sensor(op: str, v, reading, *, line=None, time=0, dt=1.0, key=None):
     step ``time`` (``Entry``). ``delay`` reads its ``line`` (``push``), whose
     first element is ``reading``; ``noise`` draws from ``key`` and ``time``. At
     ``v = 0`` the report is ``reading``."""
+    reading = jnp.asarray(reading)
     if op == "delay":
         k = jnp.minimum(jnp.round(v / dt).astype(jnp.int32), line.shape[0] - 1)
         return jnp.where(k > 0, line[k], reading)
