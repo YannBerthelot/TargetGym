@@ -4,16 +4,20 @@ Contract (``transfer.plants``, ``transfer.perturbations.Entry``): a catalogue
 loads with unique names and a class only ``test`` carries; a sensor entry
 names an observation channel and an actuator entry an action; a spread moves a
 field of the task's design params, a deviation a field its hidden environment
-adds; every entry cites a source.
+adds; every entry cites a source. A plant's reset makes exactly the design
+model's random draws, in order (the coordinating session, 2026-12-02).
 """
 
 import dataclasses
 import importlib
 
+import jax
+import numpy as np
 import pytest
 
 import target_gym as tg
 from target_gym.transfer import catalogue
+from target_gym.transfer.hidden import widen
 from target_gym.transfer.perturbations import ACTUATOR_OPS, SENSOR_OPS
 
 TASKS = ("cstr", "distillation", "hvac", "reactor")
@@ -43,3 +47,50 @@ def test_every_entry_names_something_the_plant_has(task):
         else:
             assert e.target in _fields(params), e.name
     assert {e.kind for e in catalogue(task)} >= {"generic", "deviation"}
+
+
+def _reset_draws(env, params, key, monkeypatch):
+    """Every public ``jax.random`` call ``env``'s reset makes, in order, with
+    its array arguments, run eagerly so no compiled cache hides one."""
+    calls = []
+
+    def recorder(name, fn):
+        def wrapped(*args, **kwargs):
+            seen = []
+            for a in args:
+                try:
+                    seen.append(np.asarray(a))
+                except TypeError:
+                    seen.append(repr(a))
+            calls.append((name, seen))
+            return fn(*args, **kwargs)
+
+        return wrapped
+
+    with monkeypatch.context() as m:
+        for name in dir(jax.random):
+            fn = getattr(jax.random, name)
+            if not name.startswith("_") and callable(fn) and not isinstance(fn, type):
+                m.setattr(jax.random, name, recorder(name, fn))
+        with jax.disable_jit():
+            env.reset_env(key, params)
+    return calls
+
+
+@pytest.mark.parametrize("task", TASKS)
+def test_a_reset_makes_the_design_models_draws(task, monkeypatch):
+    # The evaluator replaces the reset's draws (RQMC) and pairs plant and
+    # design episodes on them, so a plant's reset draws exactly the design's,
+    # in order, with every deviation at its level-3 bound.
+    module = importlib.import_module(f"target_gym.transfer.catalogue.{task}")
+    design, params = tg.make(task)
+    hidden = module.hidden_env()
+    bound = {e.target: e.magnitude[3] for e in catalogue(task) if e.kind == "deviation"}
+    plant = widen(params, type(hidden.default_params), **bound)
+    key = jax.random.PRNGKey(7)
+    want = _reset_draws(design, params, key, monkeypatch)
+    got = _reset_draws(hidden, plant, key, monkeypatch)
+    assert want and [n for n, _ in got] == [n for n, _ in want]
+    for (_, a), (_, b) in zip(got, want):
+        for x, y in zip(a, b):
+            np.testing.assert_array_equal(x, y)
