@@ -101,6 +101,11 @@ nav:
       - Comparing an agent with the reference: comparing.md
       - Certified values: certified-evaluation.md
       - Transfer track: transfer-track.md
+      - Hidden-plant catalogues:
+          - transfer/hvac.md
+          - transfer/cstr.md
+          - transfer/reactor.md
+          - transfer/distillation.md
       - Known limits: known-limits.md
       - Continuing tasks: continuing-tasks.md
       - Using the PIDs: using-the-pids.md
