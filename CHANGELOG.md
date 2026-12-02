@@ -46,8 +46,9 @@ reference on every frozen task; their lines are on the cards.
   every scenario at its share of operating time, on the scoring seeds, with the
   frozen reference run beside the policy on the same seeds. It returns the
   saving over the reference (`saving`), its interval (`saving_ci`) and one row
-  per scenario (`scenarios`). A list of policies is read as one per training
-  run. It refuses a task outside the suite.
+  per scenario (`scenarios`), with the task's recorded baselines and room
+  beside them (`lines`), as its card shows them. A list of policies is read as
+  one per training run. It refuses a task outside the suite.
 - **`tg.make_reference(name)`** is that reference, stepped as an expert is.
 - **A frozen task does not change.** A change to it becomes `<task>-v2` beside
   it. The version stamps the environments carry (`hvac-v6`, `reactor-v10`) are

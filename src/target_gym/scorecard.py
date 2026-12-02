@@ -18,7 +18,7 @@ import numpy as np
 from target_gym import evaluation
 from target_gym.benchmark import _per_seed, episode_keys
 
-__all__ = ["BASELOAD", "episode_costs", "rollouts", "score"]
+__all__ = ["BASELOAD", "episode_costs", "lines", "rollouts", "score"]
 
 
 def rollouts(
@@ -345,15 +345,71 @@ def _scenario_run(
     }
 
 
-def _lines(name: str, spec, weights: dict) -> dict:
+def lines(name: str) -> dict:
+    """The recorded lines :func:`score` reports beside a policy's saving.
+
+    On a frozen task they are its v1 record's, the ones its card shows: ``J``,
+    each recorded baseline's cost (``nothing``, ``expert``, which is the frozen
+    reference, ``mpc``, ``ppo`` and ``sac``); ``room``, the best of the MPC's
+    and the learned agents' savings over the reference, with ``room_ci``, its
+    interval, ``room_line``, the line it is, and ``room_by_scenario``, that
+    line's saving on each scenario; and ``current``, whether the record was
+    measured on the tree as it is now. ``record`` is ``"v1"``. On a scored task
+    not frozen yet they are the charter record's, and ``record`` is
+    ``"charter"``.
+    """
+    from target_gym import v1
+
+    if name in v1.frozen():
+        return _v1_lines(name)
+    return _charter_lines(name)
+
+
+def _v1_lines(name: str) -> dict:
+    from target_gym import charter, v1
+
+    rec = v1.record(name)
+    if rec is None:
+        return {"record": "v1", "current": False, "J": {}, "room": charter.NOT_MEASURED}
+    got = rec["lines"]
+    out = {
+        "record": "v1",
+        "current": rec["parts"] == v1.manifest(name)["parts"],
+        "J": {line: got[line]["J"] for line in v1.LINES if line in got},
+    }
+    recorded = [line for line in v1.ROOM_LINES if line in got]
+    if not recorded:
+        return {**out, "room": charter.NOT_MEASURED, "room_by_scenario": {}}
+    best = max(recorded, key=lambda line: got[line]["saving"])
+    return {
+        **out,
+        "room": got[best]["saving"],
+        "room_ci": list(got[best]["saving_ci"]),
+        "room_line": best,
+        "room_by_scenario": {
+            r["scenario"]: r["saving"] for r in got[best]["scenarios"]
+        },
+    }
+
+
+def _charter_lines(name: str) -> dict:
     """J3's lines from the task's charter record, each ``J``, its room, and
     whether the record was measured on this plant."""
-    from target_gym import charter
+    from target_gym import charter, scenarios, scoring_runs
     from target_gym.provenance import environment_fingerprint
+    from target_gym.registry import get
 
+    spec = get(name)
+    protocol = name in scoring_runs.PROTOCOLS
+    weights = scoring_runs.weights(name) if protocol else scenarios.weights(spec)
     record = charter.load(name)
     if record is None:
-        return {"current": False, "J": {}, "room": charter.NOT_MEASURED}
+        return {
+            "record": "charter",
+            "current": False,
+            "J": {},
+            "room": charter.NOT_MEASURED,
+        }
     lines = charter.j3(record)
     J = {k: v["J"] if isinstance(v, dict) else v for k, v in lines.items()}
     best = lines["best_null"]
@@ -369,6 +425,7 @@ def _lines(name: str, spec, weights: dict) -> dict:
     )
     stamp = environment_fingerprint(spec)
     return {
+        "record": "charter",
         "current": record.get("version", {}).get("stamp") == stamp,
         "J": J,
         "best_null": best["name"] if isinstance(best, dict) else best,
@@ -432,8 +489,8 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
 
     Returns the headline's keys, then ``scenarios``, one row per scenario
     (its weight, both ``J``, the saving, the trips and the room), ``lines``
-    (the charter record's reference, best null, MPC and ceiling ``J``, the room,
-    and whether the record was measured on this plant), ``reference`` (its rung,
+    (:func:`lines`: on a frozen task, its v1 record's baselines and room, as its
+    card shows them), ``reference`` (its rung,
     and its exits out of sample, on J2's hash seeds), ``read_state`` and, on the
     reactor, ``days``: the saving on baseload days and on load-following days.
     """
@@ -482,7 +539,7 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
         costs[s] = row
     tie = charter.tie_tolerance(name)
     head = headline(costs, weights, tie)
-    lines = _lines(name, spec, weights)
+    recorded = lines(name)
     for s, w in weights.items():
         table.append(
             {
@@ -493,7 +550,9 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
                 "saving": head["per_scenario"][s],
                 "policy_trips": int(np.sum(costs[s]["policy_trips"])),
                 "reference_trips": int(np.sum(costs[s]["reference_trips"])),
-                "room": lines.get("room_by_scenario", {}).get(s, charter.NOT_MEASURED),
+                "room": recorded.get("room_by_scenario", {}).get(
+                    s, charter.NOT_MEASURED
+                ),
             }
         )
     frozen = reference.load(name)
@@ -502,7 +561,7 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
         "seeds": list(seeds),
         **head,
         "scenarios": table,
-        "lines": lines,
+        "lines": recorded,
         "reference": {"rung": ref.rung, "exits": frozen.get("exits")},
         "read_state": any(
             isinstance(p, FullState) for runs in by_scenario.values() for p in runs

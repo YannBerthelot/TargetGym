@@ -100,19 +100,20 @@ then covers the variation between runs as well as between seeds.
   actuators than the reference, not yet on the reactor's streams. They are not
   part of the verdict, but a saving that wears a valve out ten times faster is
   one a plant would not take.
-- `lines`: the charter's other lines from the task's record, for context: the
-  best null policy, the MPC, which plans with the true state and can lose to the
-  reference, and the ceiling, the best known plan with foresight. `room` is the
-  reference's cost over the ceiling's. `current` says whether the record was
-  measured on this plant.
+- `lines`: the task's recorded baselines, for context, the ones its card shows.
+  `J` holds each one's cost: doing nothing, the expert (the reference), the MPC
+  on the observation, and PPO and SAC. `room` is the best line's saving over
+  the reference, with `room_ci`, its interval, and `room_line`, which line it
+  is; each scenario row's room is that line's saving there. `current` says
+  whether the record was measured on the code as it is.
 - `reference`: its rung, and how often it leaves its zones on seeds it was
   never placed on.
 - `read_state`: true for a `tg.FullState` policy, which is given the
   simulator's true state and so is not comparable with the reference.
 
-The room says how much is left to save. The ceiling knows what no policy
-observes, so on the seeds where its plan converged a policy should save at most
-about `1 - 1 / room`; each task's page names what its ceiling reads.
+The room says how much a controller that reads only the observation saved. It
+is not a ceiling on the score: the MPC plans on the task's own model, and a
+policy may beat it.
 
 ## Outside the scored suite
 
