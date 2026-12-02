@@ -102,6 +102,7 @@ Page numbers are the printed page numbers of each document unless marked "PDF pa
 | Cut-out wind | 25 m/s (cut-in 3, rated 11.4 m/s) | shutdown | [S1, Table 1-1] |
 | Overspeed | above a stored "permissible" speed the pitch system feathers on battery power, independent of the main controller | trip (safety system) | [S4] |
 | Overspeed trip level in % of rated | not found (GL and IEC values are behind paywalls) | | |
+| Control-system overspeed stop | past the highest permissible operating speed, "for instance 10% above the nominal value", a fault shut-down, before the protection system acts | protected (supervisor) | [S29] |
 | Tower fatigue | bending moments carry over 99 % of tower bottom fatigue damage | cost (DEL) | [S5, Sect. 1, p. 3] |
 | Grid frequency | 49.0 to 51.0 Hz unlimited operation; 51.0 to 51.5 Hz at least 30 min (Continental Europe) | timed limit | [S10, Art. 13(1), Table 2] |
 | High-frequency trip | 51.5 Hz (Northern Ireland setting, 2006) | trip | [S12, Sect. 3] |
@@ -338,6 +339,16 @@ All were fetched twice and the cited phrases found both times, except where mark
   (CREW) Database: Wind Plant Reliability Benchmark, Sandia, SAND2013-7288, 2013.
   Table 1: a fleet's mean downtime per event, 1.3 h (2013) and 2.5 h (2011). Nothing
   specific to an overspeed trip was found.
+- [S29] Heier, Grid Integration of Wind Energy Conversion Systems, sect. 5.6.2.3, as quoted in
+  US 8,882,460 B2 (Nordex), paragraph [0007], and its German original EP 2330296 A2: if the
+  speed exceeds the highest permissible operating speed, "for instance 10% above the nominal
+  value", a fault shut-down is triggered, before the protection system acts. Secondary: Heier
+  was not read directly; both patent versions say it. Context, read 2026-12-02: ROSCO's
+  shutdown on generator speed sits at 1.2 times rated (rosco/toolbox/utilities.py,
+  SD_MaxGenSpd, off in the NREL 5 MW example), and the Basic DTU Wind Energy controller
+  raises its pitch gains as k = 1 + ((W - W_ref) / (W_ref (r - 1)))^2 above the reference,
+  r = 1.3 (DTUWindEnergy/BasicDTUController, turbine_controller.f90; constant 23 of the
+  NREL 5 MW example). Each fetched twice.
 
 ## How often each window occurs
 
