@@ -75,6 +75,18 @@ def test_each_episode_gets_its_own_seed():
     assert len(seen) == len(set(seen)) == 64
 
 
+@pytest.mark.parametrize("method", ["mc", "rqmc"])
+def test_the_trip_rate_is_the_share_of_episodes_that_tripped(method):
+    # One episode in four trips: those on a seed divisible by 4 (the seeds are
+    # consecutive), whatever its cost.
+    def f(u, seeds):
+        return np.zeros(len(seeds)), np.asarray(seeds) % 4 == 0
+
+    v = certified.integrate(f, 2, method, episodes=64, replicates=4)
+    assert v.trip_rate == 0.25
+    assert certified.integrate(_quadratic, 2, method, episodes=64).trip_rate is None
+
+
 def test_rqmc_needs_power_of_two_nets():
     with pytest.raises(ValueError):
         certified.integrate(_quadratic, 4, "rqmc", episodes=96, replicates=8)
@@ -125,9 +137,30 @@ def test_mc_on_a_records_seeds_is_the_record(task):
     ref = tg.make_reference(task)
     v = certified.value(task, ref, method="mc", seeds=rec["seeds"])
     for row in rec["lines"]["expert"]["scenarios"]:
-        got = v.scenarios[row["scenario"]].mean
-        assert got == pytest.approx(row["J_reference"], rel=1e-5), row["scenario"]
+        got = v.scenarios[row["scenario"]]
+        assert got.mean == pytest.approx(row["J_reference"], rel=1e-5), row["scenario"]
+        assert got.trip_rate == row["reference_trips"] / len(rec["seeds"])
     assert v.mean == pytest.approx(rec["lines"]["expert"]["J_reference"], rel=1e-5)
+
+
+@pytest.mark.medium
+@pytest.mark.records
+def test_mc_on_a_records_seeds_reproduces_its_do_nothing_line():
+    # The record's own policy: actuators held where the reset left them, read
+    # from the state once (scripts/record_v1.py), one per scenario.
+    import sys
+
+    sys.path.insert(0, str(pathlib.Path(__file__).parents[2] / "scripts"))
+    from record_v1 import nothing
+
+    rec = _record("cstr")
+    v = certified.value("cstr", nothing("cstr"), method="mc", seeds=rec["seeds"])
+    # The record ran these episodes one at a time, the evaluator runs them in
+    # one batch, and XLA orders the float32 sums differently. On bob
+    # (2026-12-02), one at a time reproduced every scenario to 1e-10, while the
+    # batch moved catalyst_loss's J by 1.2e-4 (a stiff upset) and the others
+    # by 1e-7. At catalyst_loss's weight of 0.1, the suite moves by 1.5e-5.
+    assert v.mean == pytest.approx(rec["lines"]["nothing"]["J"], rel=5e-5)
 
 
 @pytest.mark.medium

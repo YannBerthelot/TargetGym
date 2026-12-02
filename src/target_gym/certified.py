@@ -53,13 +53,16 @@ SOBOL_MAX_DIM = 21_201
 
 class Value(NamedTuple):
     """An estimate and its standard error. ``scenarios`` maps each scenario to
-    its own ``Value`` when the estimate is a suite's."""
+    its own ``Value`` when the estimate is a suite's. ``trip_rate`` is the share
+    of episodes with at least one trip (weighted like the mean over a suite;
+    on a gap, the plant's episodes), None where nothing reports trips."""
 
     mean: float
     se: float
     episodes: int
     method: str
     scenarios: dict | None = None
+    trip_rate: float | None = None
 
 
 class Plant(NamedTuple):
@@ -106,16 +109,21 @@ def integrate(
     ``sqrt(n)``. ``"rqmc"`` draws ``replicates`` independently scrambled Sobol
     nets of ``episodes / replicates`` points each, a power of two, ``se`` the
     deviation of their means over ``sqrt(replicates)``. Every row is run in
-    one call of ``f``."""
+    one call of ``f``. ``f`` may return ``(costs, tripped)``, one flag per
+    episode, for the trip rate."""
     if method == "mc":
         u = (
             np.random.default_rng([int(seed), 0]).random((episodes, dim))
             if dim
             else None
         )
-        c = np.asarray(f(u, _seeds(seed, 0, episodes)), float)
+        c, rate = _split(f(u, _seeds(seed, 0, episodes)))
         return Value(
-            float(c.mean()), float(c.std(ddof=1) / np.sqrt(c.size)), c.size, "mc"
+            float(c.mean()),
+            float(c.std(ddof=1) / np.sqrt(c.size)),
+            c.size,
+            "mc",
+            trip_rate=rate,
         )
     if method != "rqmc":
         raise ValueError(f"method {method!r}: 'mc', 'rqmc' or 'auto'")
@@ -125,14 +133,23 @@ def integrate(
             f"{episodes} episodes do not split into {replicates} nets of 2^k"
         )
     u = np.concatenate([_points(dim, n, seed, r) for r in range(replicates)])
-    c = np.asarray(f(u if dim else None, _seeds(seed, 0, n * replicates)), float)
+    c, rate = _split(f(u if dim else None, _seeds(seed, 0, n * replicates)))
     means = c.reshape(replicates, n).mean(axis=1)
     return Value(
         float(means.mean()),
         float(means.std(ddof=1) / np.sqrt(replicates)),
         c.size,
         "rqmc",
+        trip_rate=rate,
     )
+
+
+def _split(out):
+    """``(costs, trip rate)`` from what an integrand returned."""
+    if isinstance(out, tuple):
+        costs, tripped = out
+        return np.asarray(costs, float), float(np.mean(np.asarray(tripped) > 0))
+    return np.asarray(out, float), None
 
 
 # --- scripted draws --------------------------------------------------------------
@@ -257,13 +274,18 @@ def reset_draws(env, params) -> list[dict]:
 
 
 def _compiled(policy):
+    from target_gym.api import FullState
     from target_gym.scorecard import _form
 
+    inner = policy.policy if isinstance(policy, FullState) else None
+    if all(callable(getattr(inner, m, None)) for m in ("reset", "step", "start")):
+        return inner  # reads the state once, at the reset: runs compiled
     form, policy = _form(policy, True)
     if form != "compiled":
         raise TypeError(
             "certified values run the policy compiled, every episode at once: give "
-            "it as policy(obs) -> action or in the experts' form (reset, step)"
+            "it as policy(obs) -> action, in the experts' form (reset, step), or "
+            "as a FullState whose policy reads the state only at the reset (start)"
         )
     return policy
 
@@ -288,7 +310,7 @@ def _episodes(task, scenario, policy, plant):
                 task, scenario, policy.step, policy.reset(), seeds, params=params,
                 start=getattr(policy, "start", None), env=env, uniforms=u,
             )  # fmt: skip
-            return np.asarray(out["costs"], float)
+            return np.asarray(out["costs"], float), np.asarray(out["trips"]) > 0
 
         def draws():
             stream, p = scoring_runs.stream(task, scenario, params=params, env=env)
@@ -300,7 +322,7 @@ def _episodes(task, scenario, policy, plant):
 
     def run(u, seeds):
         out = scorecard.rollouts(spec, params, policy, seeds, env=env, uniforms=u)
-        return scorecard.episode_costs(spec, out)
+        return scorecard.episode_costs(spec, out), np.any(out["tripped"], axis=1)
 
     return run, lambda: reset_draws(spec.make_env() if env is None else env, params)
 
@@ -332,7 +354,22 @@ def _suite(values: dict, weights: dict, method: str) -> Value:
     mean = sum(weights[s] * v.mean for s, v in values.items())
     se = float(np.sqrt(sum((weights[s] * v.se) ** 2 for s, v in values.items())))
     episodes = sum(v.episodes for v in values.values())
-    return Value(float(mean), se, episodes, method, values)
+    rates = [v.trip_rate for v in values.values()]
+    rate = (
+        None
+        if None in rates
+        else sum(weights[s] * v.trip_rate for s, v in values.items())
+    )
+    return Value(float(mean), se, episodes, method, values, rate)
+
+
+def _of(policy, scenario):
+    """``policy``, or its entry for ``scenario`` when it is a mapping."""
+    if isinstance(policy, dict):
+        if scenario not in policy:
+            raise KeyError(f"the policy mapping has no {scenario!r}")
+        return policy[scenario]
+    return policy
 
 
 def _method(task, method):
@@ -353,25 +390,27 @@ def value(
 ) -> Value:
     """The expected cost per step ``tg.score`` reads for ``policy`` on scored
     task ``task``, with its standard error: in ``scenario``, or over the suite
-    weighted by operating time (``scenarios`` then holds each). ``plant`` runs
-    it on a hidden plant instead of the design model. ``episodes`` per
+    weighted by operating time (``scenarios`` then holds each). A mapping
+    gives each scenario its own policy, as ``tg.score`` takes one. ``plant``
+    runs it on a hidden plant instead of the design model. ``episodes`` per
     scenario; ``seeds``, with ``"mc"``, runs exactly those."""
-    policy, method = _compiled(policy), _method(task, method)
+    method = _method(task, method)
     if scenario is None:
         weights = _weights(task)
         values = {
-            s: value(task, policy, s, plant=plant, method=method, episodes=episodes,
-                     replicates=replicates, seed=seed, seeds=seeds)
+            s: value(task, _of(policy, s), s, plant=plant, method=method,
+                     episodes=episodes, replicates=replicates, seed=seed, seeds=seeds)
             for s in weights
         }  # fmt: skip
         return _suite(values, weights, method)
+    policy = _compiled(_of(policy, scenario))
     run, draws = _episodes(task, scenario, policy, plant)
     if seeds is not None:
         if method != "mc":
             raise ValueError("seeds are run by 'mc' only")
-        c = run(None, [int(s) for s in seeds])
+        c, rate = _split(run(None, [int(s) for s in seeds]))
         se = float(c.std(ddof=1) / np.sqrt(c.size)) if c.size > 1 else float("nan")
-        return Value(float(c.mean()), se, c.size, "mc")
+        return Value(float(c.mean()), se, c.size, "mc", trip_rate=rate)
     if method == "mc":
         return integrate(run, 0, "mc", episodes, seed=seed)
     f, dim = _scripted(run, draws)
@@ -394,20 +433,22 @@ def gap(
     the error is that of the difference. Over the suite when ``scenario`` is
     None. A plant whose reset makes other draws than the design's breaks the
     pairing and is refused under RQMC."""
-    policy, method = _compiled(policy), _method(task, method)
+    method = _method(task, method)
     if scenario is None:
         weights = _weights(task)
         values = {
-            s: gap(task, policy, plant, s, method=method, episodes=episodes,
+            s: gap(task, _of(policy, s), plant, s, method=method, episodes=episodes,
                    replicates=replicates, seed=seed)
             for s in weights
         }  # fmt: skip
         return _suite(values, weights, method)
+    policy = _compiled(_of(policy, scenario))
     design, design_draws = _episodes(task, scenario, policy, None)
     hidden, hidden_draws = _episodes(task, scenario, policy, plant)
 
     def both(u, seeds):
-        return hidden(u, seeds) - design(u, seeds)
+        (h, tripped), (d, _) = hidden(u, seeds), design(u, seeds)
+        return h - d, tripped
 
     if method == "mc":
         return integrate(both, 0, "mc", episodes, seed=seed)
