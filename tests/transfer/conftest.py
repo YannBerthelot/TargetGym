@@ -60,8 +60,7 @@ CATALOGUES = {"first_order": (FIRST_ORDER, Leaky), "cstr": (CSTR, None)}
 
 @pytest.fixture
 def catalogue(monkeypatch):
-    """``catalogue(task, entries, hidden_env=None)`` installs a catalogue for
-    this test; the test split gets a seed, as the owner's tag will give it."""
+    """``catalogue(task, entries, hidden_env)`` for this test; test gets a seed."""
     monkeypatch.setattr(plants, "TEST_SEED", 7)
     installed = []
 

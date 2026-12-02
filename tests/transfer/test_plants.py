@@ -19,7 +19,7 @@ from target_gym import certified, registry, scenarios, transfer
 from target_gym.stream import StreamEnv
 from target_gym.transfer import Entry, plants
 
-from .conftest import CATALOGUES, entry, rollout
+from .conftest import CATALOGUES, CSTR, entry, rollout
 
 
 @pytest.mark.parametrize("mode", ["traced", "constant"])
@@ -112,21 +112,19 @@ def test_a_plant_is_fixed_by_split_index_and_level(first_order):
     other = transfer.make_plant("first_order", "dev", 6, level=2)[1]
     assert all(a.transfer[n] != other.transfer[n] for n in a.transfer)
     assert (a.tau, a.leak) != (other.tau, other.leak)
-    assert transfer.list_plants("first_order", "dev", 2) == [
-        transfer.PlantId("first_order", "dev", i, 2) for i in range(8)
-    ]
+    ids = transfer.list_plants("first_order", "dev", 2)
+    assert ids == [transfer.PlantId("first_order", "dev", i, 2) for i in range(8)]
 
 
 def test_levels_scale_one_draw_per_entry(first_order):
     # v = magnitude[level] * z with the same z: v / magnitude is level-free,
     # and each entry draws its own z.
-    design_tau = tg.make("first_order")[1].tau
     ratios = []
     for level in (1, 2, 3):
         p = transfer.make_plant("first_order", "dev", 4, level=level)[1]
         m = {e.name: e.magnitude[level] for e in transfer.catalogue("first_order")}
         z = {n: float(v) / m[n] for n, v in p.transfer.items()}
-        z["tau_spread"] = (p.tau / design_tau - 1) / m["tau_spread"]
+        z["tau_spread"] = (p.tau / 0.5 - 1) / m["tau_spread"]  # design tau 0.5
         z["input_leak"] = p.leak / m["input_leak"]
         ratios.append(z)
     for z in ratios[1:]:
@@ -168,9 +166,14 @@ def test_dev_and_test_are_disjoint_and_test_waits(first_order, monkeypatch):
             build("first_order", "test", 0 if build is transfer.make_plant else 1)
 
 
+def test_a_field_a_scenario_sets_is_refused(catalogue):
+    # cstr's feed build-up scenario sets feed_rise: a plant would blur it.
+    with pytest.raises(ValueError, match="scenario"):
+        catalogue("cstr", (entry("f", "scale", "feed_rise", 0.2), *CSTR))
+
+
 def test_hidden_parameters_never_reach_the_observation(only):
-    # Plants that differ only in hidden fields have the task's spaces and read
-    # a state alike, and as the design model reads it.
+    # Plants differing in hidden fields read a state as the design does.
     only(
         entry("tau_spread", "scale", "tau", 0.3, kind="spread"),
         entry("input_leak", "shift", "leak", 0.2, kind="deviation"),

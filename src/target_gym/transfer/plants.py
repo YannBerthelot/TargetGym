@@ -12,6 +12,9 @@ one installed with :func:`register`. It defines:
   switch every deviation off, and there it must equal the design model bit for
   bit. A ``deviation`` entry targets one of those fields.
 
+No field entry may target a field a scenario of the task sets
+(``overrides`` or ``stream_overrides``).
+
 A plant's environment wraps the design one (or ``hidden_env()``). Its state
 and params are the task's own classes with one field added, ``transfer``: on
 the state the operators' memory, on the params the realised value of each
@@ -107,6 +110,15 @@ def _check(task, entries) -> None:
         raise ValueError(f"{task}: two delays on one observation channel")
     if not any(e.splits == ("test",) for e in entries):
         raise ValueError(f"{task}: test needs a class dev lacks (splits=('test',))")
+    from target_gym import registry, scenarios
+
+    # A plant is layered onto each scenario's params, and a stream sets each
+    # scenario's fields after it: a field both touch would lose one of them.
+    suite = scenarios.suite(registry.get(task))
+    held = {f for s in suite for f in (*s.overrides, *s.stream_overrides)}
+    clash = sorted(e.name for e in entries if e.op in FIELD_OPS and e.target in held)
+    if clash:
+        raise ValueError(f"{task}: {clash} perturb fields a scenario sets")
 
 
 def catalogue(task: str) -> tuple:
