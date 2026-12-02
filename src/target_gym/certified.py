@@ -1,0 +1,418 @@
+"""Certified values: a policy's expected score on a scored task, with its error.
+
+``value(task, policy)`` is the expectation of the per-seed cost ``tg.score``
+averages: each scenario at the reference's parameters, read over the task's
+scored window with its edge charge, the reactor on its 7-day runs, and the
+scenarios weighted by their share of operating time. It comes with a standard
+error, so it is a ground truth to check a learned critic or an off-policy
+estimate against, to the precision asked for.
+
+Two estimators, both unbiased:
+
+- ``"mc"``: independent episodes, each on a fresh seed, run exactly as
+  ``tg.score`` runs a seed. With ``seeds``, it runs those seeds, so on a v1
+  record's seeds it gives the record's numbers.
+- ``"rqmc"``: the reset's draws (initial state, the world a stream draws at
+  reset) read scrambled Sobol points through :func:`scripted_draws`, while
+  each step's draws stay on the episode's own key. Its error comes from
+  independent replicates. Where the reset carries most of the variance it
+  needs far fewer episodes (docs/proposals/certified-evaluation.md, section
+  9, on branch ``study/certified-eval``).
+
+``method="auto"`` takes the one that study found better for the task.
+``gap(task, policy, plant)`` is the sim-to-real gap: the value on a hidden
+plant less the value on the design model, paired seed for seed on common
+random numbers, so its error is far smaller than either value's.
+
+Not hashed into any fingerprint (``provenance``): it measures, it changes no
+task.
+"""
+
+from __future__ import annotations
+
+import contextlib
+from collections.abc import Callable
+from typing import Any, NamedTuple
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+
+#: The estimator the certified-evaluation study found better, per task
+#: (2026-12-02): RQMC where the reset carries the variance (cstr 297x on its
+#: main scenario, the reactor 29x and more), MC where the steps' noise does
+#: (distillation 0.9 to 15x, wind_turbine about 1x). hvac gains 1.4 to 1.8x from
+#: the reset alone. Any other task: MC.
+AUTO = {"cstr": "rqmc", "reactor": "rqmc", "hvac": "rqmc"}
+#: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
+#: validation (300 to 349) seeds and of every record's.
+FIRST_SEED = 10_000_000
+#: The most dimensions scipy's Sobol sequence has; draws past it are MC.
+SOBOL_MAX_DIM = 21_201
+
+
+class Value(NamedTuple):
+    """An estimate and its standard error. ``scenarios`` maps each scenario to
+    its own ``Value`` when the estimate is a suite's."""
+
+    mean: float
+    se: float
+    episodes: int
+    method: str
+    scenarios: dict | None = None
+
+
+class Plant(NamedTuple):
+    """Where a policy runs instead of the design model: ``env``, and ``apply``,
+    which turns any design params (a scenario's, the reference's, the
+    stream's) into the plant's. ``target_gym.transfer`` builds them."""
+
+    env: Any
+    apply: Callable
+
+
+# --- the estimator ---------------------------------------------------------------
+
+
+def _seeds(seed: int, start: int, n: int) -> list[int]:
+    base = FIRST_SEED + 100_000 * int(seed) + int(start)
+    return list(range(base, base + n))
+
+
+def _points(dim: int, n: int, seed: int, replicate: int) -> np.ndarray:
+    from scipy.stats import qmc
+
+    rng = np.random.default_rng([int(seed), int(replicate)])
+    k = min(dim, SOBOL_MAX_DIM)
+    u = qmc.Sobol(k, scramble=True, seed=rng).random(n)
+    if dim > k:
+        u = np.concatenate([u, rng.random((n, dim - k))], axis=1)
+    return u
+
+
+def integrate(
+    f: Callable,
+    dim: int,
+    method: str = "rqmc",
+    episodes: int = 1024,
+    replicates: int = 8,
+    seed: int = 0,
+) -> Value:
+    """The mean of ``f(u, seeds)`` over ``u`` in ``[0, 1)^dim``, with its
+    standard error. ``f`` takes ``u`` of shape ``(n, dim)`` (None when ``dim``
+    is 0) and one fresh seed per row, and returns the ``n`` episode costs.
+
+    ``"mc"`` draws independent points, ``se`` the sample deviation over
+    ``sqrt(n)``. ``"rqmc"`` draws ``replicates`` independently scrambled Sobol
+    nets of ``episodes / replicates`` points each, a power of two, ``se`` the
+    deviation of their means over ``sqrt(replicates)``. Every row is run in
+    one call of ``f``."""
+    if method == "mc":
+        u = (
+            np.random.default_rng([int(seed), 0]).random((episodes, dim))
+            if dim
+            else None
+        )
+        c = np.asarray(f(u, _seeds(seed, 0, episodes)), float)
+        return Value(
+            float(c.mean()), float(c.std(ddof=1) / np.sqrt(c.size)), c.size, "mc"
+        )
+    if method != "rqmc":
+        raise ValueError(f"method {method!r}: 'mc', 'rqmc' or 'auto'")
+    n, rest = divmod(int(episodes), int(replicates))
+    if rest or n < 2 or n & (n - 1):
+        raise ValueError(
+            f"{episodes} episodes do not split into {replicates} nets of 2^k"
+        )
+    u = np.concatenate([_points(dim, n, seed, r) for r in range(replicates)])
+    c = np.asarray(f(u if dim else None, _seeds(seed, 0, n * replicates)), float)
+    means = c.reshape(replicates, n).mean(axis=1)
+    return Value(
+        float(means.mean()),
+        float(means.std(ddof=1) / np.sqrt(replicates)),
+        c.size,
+        "rqmc",
+    )
+
+
+# --- scripted draws --------------------------------------------------------------
+
+_DRAWS = ("uniform", "normal", "truncated_normal", "randint", "bernoulli")
+
+
+def _open(v):
+    """``v`` kept off 0 and 1, where the normal's inverse is infinite: a float32
+    point rounds to 1.0 above 1 - 3e-8 (cutting at 1e-7 moves a normal by less
+    than 0.1)."""
+    return jnp.clip(v, 1e-7, 1.0 - 1e-7)
+
+
+@contextlib.contextmanager
+def scripted_draws(u, log=None):
+    """Within the block, ``jax.random``'s draws read ``u`` (uniforms in (0, 1))
+    in call order, keys ignored: a uniform as ``minval + (maxval - minval) u``,
+    a normal by the inverse normal CDF, a truncated normal by its inverse CDF,
+    ``randint`` as the floor of the uniform, ``bernoulli`` as ``u < p``.
+    ``log`` collects each draw's kind, size, start and range. Draws that JAX
+    makes internally (``exponential``, ``choice``, ...) and code that imported
+    a draw by name stay on their keys; no task does the latter.
+
+    Compiled helpers would replay draws baked into an earlier trace, so the
+    compiled caches are cleared on entry and on exit: everything traced inside
+    reads the script, and is traced afresh outside it."""
+    from jax.scipy.special import ndtr, ndtri
+
+    u, pos = jnp.asarray(u), [0]
+    original = {name: getattr(jax.random, name) for name in _DRAWS}
+
+    def take(kind, shape, **info):
+        shape = tuple(int(s) for s in shape)
+        size = int(np.prod(shape)) if shape else 1
+        if pos[0] + size > u.shape[-1]:
+            raise ValueError(f"the script holds {u.shape[-1]} draws, more are needed")
+        if log is not None:
+            log.append({"kind": kind, "size": size, "start": pos[0], **info})
+        v = u[pos[0] : pos[0] + size].reshape(shape)
+        pos[0] += size
+        return v
+
+    def uniform(key, shape=(), dtype=jnp.float32, minval=0.0, maxval=1.0):
+        shape = jnp.broadcast_shapes(tuple(shape), jnp.shape(minval), jnp.shape(maxval))
+        v = take("uniform", shape, minval=minval, maxval=maxval)
+        return (minval + (maxval - minval) * v).astype(dtype)
+
+    def normal(key, shape=(), dtype=jnp.float32):
+        return ndtri(_open(take("normal", shape))).astype(dtype)
+
+    def truncated_normal(key, lower, upper, shape=None, dtype=jnp.float32):
+        if shape is None:
+            shape = jnp.broadcast_shapes(jnp.shape(lower), jnp.shape(upper))
+        lo, hi = ndtr(lower), ndtr(upper)
+        v = take("truncated_normal", shape)
+        return ndtri(_open(lo + v * (hi - lo))).astype(dtype)
+
+    def randint(key, shape, minval, maxval, dtype=jnp.int32):
+        shape = jnp.broadcast_shapes(tuple(shape), jnp.shape(minval), jnp.shape(maxval))
+        v = take("randint", shape, minval=minval, maxval=maxval)
+        x = jnp.floor(minval + (maxval - minval) * v)
+        return jnp.clip(x, minval, jnp.asarray(maxval) - 1).astype(dtype)
+
+    def bernoulli(key, p=0.5, shape=None):
+        shape = jnp.shape(p) if shape is None else shape
+        return take("bernoulli", shape, p=p) < p
+
+    for name, fn in zip(
+        _DRAWS, (uniform, normal, truncated_normal, randint, bernoulli)
+    ):
+        setattr(jax.random, name, fn)
+    jax.clear_caches()
+    try:
+        yield
+    finally:
+        for name, fn in original.items():
+            setattr(jax.random, name, fn)
+        jax.clear_caches()
+
+
+def scripted_reset(env):
+    """``reset(u, key, params)``: ``env.reset_env`` with its draws read from
+    ``u``; draws ``scripted_draws`` does not script stay on ``key``."""
+
+    def reset(u, key, params):
+        with scripted_draws(u):
+            return env.reset_env(key, params)
+
+    return reset
+
+
+def _inert(d) -> bool:
+    """A draw that cannot vary: a zero-width uniform or a one-integer randint."""
+    try:
+        lo, hi = np.asarray(d["minval"], float), np.asarray(d["maxval"], float)
+    except (KeyError, TypeError, jax.errors.ConcretizationTypeError):
+        return False
+    return bool(np.all(hi - lo <= (1 if d["kind"] == "randint" else 0)))
+
+
+def reset_draws(env, params) -> list[dict]:
+    """The draws ``env.reset_env`` makes, in order, each marked ``inert`` when
+    it cannot vary."""
+    room = 4096
+    while True:
+        log: list = []
+        try:
+            with scripted_draws(jnp.full(room, 0.5), log):
+                env.reset_env(jax.random.PRNGKey(0), params)
+        except ValueError as e:
+            if "more are needed" not in str(e) or room >= 1 << 22:
+                raise
+            room *= 4
+            continue
+        for d in log:
+            d["inert"] = _inert(d)
+        return log
+
+
+# --- a task's episodes -----------------------------------------------------------
+
+
+def _compiled(policy):
+    from target_gym.scorecard import _form
+
+    form, policy = _form(policy, True)
+    if form != "compiled":
+        raise TypeError(
+            "certified values run the policy compiled, every episode at once: give "
+            "it as policy(obs) -> action or in the experts' form (reset, step)"
+        )
+    return policy
+
+
+def _episodes(task, scenario, policy, plant):
+    """``(run, draws)`` for one scenario: ``run(u, seeds)`` gives each seed's
+    cost as ``tg.score`` reads it, the reset scripted by ``u``'s rows (full
+    width, inert draws at 0.5) unless ``u`` is None; ``draws()`` lists the
+    reset's draws."""
+    from target_gym import scorecard, scoring_runs
+    from target_gym.api import make_reference
+    from target_gym.registry import get
+
+    spec = get(task)
+    env = None if plant is None else plant.env
+    if task in scoring_runs.PROTOCOLS:
+        params = spec.make_test_params()
+        params = params if plant is None else plant.apply(params)
+
+        def run(u, seeds):
+            out = scoring_runs.run_functional(
+                task, scenario, policy.step, policy.reset(), seeds, params=params,
+                start=getattr(policy, "start", None), env=env, uniforms=u,
+            )  # fmt: skip
+            return np.asarray(out["costs"], float)
+
+        def draws():
+            stream, p = scoring_runs.stream(task, scenario, params=params, env=env)
+            return reset_draws(stream, p)
+
+        return run, draws
+    params = make_reference(task).params(scenario)
+    params = params if plant is None else plant.apply(params)
+
+    def run(u, seeds):
+        out = scorecard.rollouts(spec, params, policy, seeds, env=env, uniforms=u)
+        return scorecard.episode_costs(spec, out)
+
+    return run, lambda: reset_draws(spec.make_env() if env is None else env, params)
+
+
+def _scripted(run, draws):
+    """``run`` with RQMC's points on the live draws only, the inert at 0.5."""
+    log = draws()
+    width = sum(d["size"] for d in log)
+    live = [d["start"] + k for d in log if not d["inert"] for k in range(d["size"])]
+
+    def f(u, seeds):
+        full = np.full((len(seeds), width), 0.5, np.float32)
+        full[:, live] = u
+        return run(jnp.asarray(full), seeds)
+
+    return f, len(live)
+
+
+def _weights(task) -> dict[str, float]:
+    from target_gym import scenarios, scoring_runs
+    from target_gym.registry import get
+
+    if task in scoring_runs.PROTOCOLS:
+        return scoring_runs.weights(task)
+    return scenarios.weights(get(task))
+
+
+def _suite(values: dict, weights: dict, method: str) -> Value:
+    mean = sum(weights[s] * v.mean for s, v in values.items())
+    se = float(np.sqrt(sum((weights[s] * v.se) ** 2 for s, v in values.items())))
+    episodes = sum(v.episodes for v in values.values())
+    return Value(float(mean), se, episodes, method, values)
+
+
+def _method(task, method):
+    return AUTO.get(task, "mc") if method == "auto" else method
+
+
+def value(
+    task: str,
+    policy,
+    scenario: str | None = None,
+    *,
+    plant: Plant | None = None,
+    method: str = "auto",
+    episodes: int = 1024,
+    replicates: int = 8,
+    seed: int = 0,
+    seeds=None,
+) -> Value:
+    """The expected cost per step ``tg.score`` reads for ``policy`` on scored
+    task ``task``, with its standard error: in ``scenario``, or over the suite
+    weighted by operating time (``scenarios`` then holds each). ``plant`` runs
+    it on a hidden plant instead of the design model. ``episodes`` per
+    scenario; ``seeds``, with ``"mc"``, runs exactly those."""
+    policy, method = _compiled(policy), _method(task, method)
+    if scenario is None:
+        weights = _weights(task)
+        values = {
+            s: value(task, policy, s, plant=plant, method=method, episodes=episodes,
+                     replicates=replicates, seed=seed, seeds=seeds)
+            for s in weights
+        }  # fmt: skip
+        return _suite(values, weights, method)
+    run, draws = _episodes(task, scenario, policy, plant)
+    if seeds is not None:
+        if method != "mc":
+            raise ValueError("seeds are run by 'mc' only")
+        c = run(None, [int(s) for s in seeds])
+        se = float(c.std(ddof=1) / np.sqrt(c.size)) if c.size > 1 else float("nan")
+        return Value(float(c.mean()), se, c.size, "mc")
+    if method == "mc":
+        return integrate(run, 0, "mc", episodes, seed=seed)
+    f, dim = _scripted(run, draws)
+    return integrate(f, dim, method, episodes, replicates, seed)
+
+
+def gap(
+    task: str,
+    policy,
+    plant: Plant,
+    scenario: str | None = None,
+    *,
+    method: str = "auto",
+    episodes: int = 1024,
+    replicates: int = 8,
+    seed: int = 0,
+) -> Value:
+    """The sim-to-real gap: ``policy``'s value on ``plant`` less its value on
+    the design model, each seed's episode on both (common random numbers), so
+    the error is that of the difference. Over the suite when ``scenario`` is
+    None. A plant whose reset makes other draws than the design's breaks the
+    pairing and is refused under RQMC."""
+    policy, method = _compiled(policy), _method(task, method)
+    if scenario is None:
+        weights = _weights(task)
+        values = {
+            s: gap(task, policy, plant, s, method=method, episodes=episodes,
+                   replicates=replicates, seed=seed)
+            for s in weights
+        }  # fmt: skip
+        return _suite(values, weights, method)
+    design, design_draws = _episodes(task, scenario, policy, None)
+    hidden, hidden_draws = _episodes(task, scenario, policy, plant)
+
+    def both(u, seeds):
+        return hidden(u, seeds) - design(u, seeds)
+
+    if method == "mc":
+        return integrate(both, 0, "mc", episodes, seed=seed)
+    a, b = design_draws(), hidden_draws()
+    if [(d["kind"], d["size"]) for d in a] != [(d["kind"], d["size"]) for d in b]:
+        raise ValueError("the plant's reset draws differ from the design's")
+    f, dim = _scripted(both, lambda: a)
+    return integrate(f, dim, method, episodes, replicates, seed)

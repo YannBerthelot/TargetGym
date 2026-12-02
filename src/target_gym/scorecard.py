@@ -29,6 +29,8 @@ def rollouts(
     n_steps: int | None = None,
     apart: bool = False,
     terms: bool = False,
+    env=None,
+    uniforms=None,
 ) -> dict:
     """``policy``'s episodes on ``seeds`` of ``spec`` at ``params``, every seed at
     once in one compiled program; ``apart``, one seed at a time through one
@@ -46,8 +48,13 @@ def rollouts(
     ``(n, T)``; ``actions``, what the actuators did as fractions of their span,
     ``(n, T, n_act)``; and each episode's ``length``. With ``terms``, each
     reward term ``k`` at ``"term:k"``, ``(n, T)``, as ``benchmark.run_policy``
-    records it."""
-    env = spec.make_env()
+    records it.
+
+    ``env`` runs the episodes on that environment instead of the task's own
+    (a hidden plant, ``target_gym.transfer``). ``uniforms``, ``(n, d)``, gives
+    each episode's reset its row to read its draws from
+    (``certified.scripted_draws``), its steps still on their keys."""
+    env = spec.make_env() if env is None else env
     n = len(seeds)
     T = int(params.max_steps_in_episode) if n_steps is None else int(n_steps)
     per_seed = hasattr(env, "params_for_seed")
@@ -62,8 +69,14 @@ def rollouts(
     terms_fn = getattr(env, "reward_terms", None) if terms else None
     m = 1 if apart else n  # the episodes one call of the program runs
 
-    def run(reset_keys, step_keys, p, memory):
-        obs, state = jax.vmap(env.reset_env, in_axes=(0, pa))(reset_keys, p)
+    def run(reset_keys, step_keys, p, memory, uniforms):
+        if uniforms is None:
+            obs, state = jax.vmap(env.reset_env, in_axes=(0, pa))(reset_keys, p)
+        else:
+            from target_gym.certified import scripted_reset
+
+            reset = jax.vmap(scripted_reset(env), in_axes=(0, 0, pa))
+            obs, state = reset(uniforms, reset_keys, p)
         if callable(at_reset):
             memory = jax.vmap(at_reset)(memory, state)
         step = jax.vmap(env.step_env, in_axes=(0, 0, 0, pa))
@@ -115,12 +128,13 @@ def rollouts(
                 step_keys[:, i : i + 1],
                 jax.tree.map(lambda x: x[i : i + 1], p) if per_seed else p,
                 policy.reset(1),
+                None if uniforms is None else uniforms[i : i + 1],
             )
             for i in range(n)
         ]
         out = {k: jnp.concatenate([o[k] for o in parts], axis=1) for k in parts[0]}
     else:
-        out = program(reset_keys, step_keys, p, policy.reset(n))
+        out = program(reset_keys, step_keys, p, policy.reset(n), uniforms)
     out = {k: np.swapaxes(np.asarray(v), 0, 1) for k, v in out.items()}
     space = env.action_space(params)
     low = np.broadcast_to(np.asarray(space.low, float), (n_act,))
