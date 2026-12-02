@@ -31,7 +31,7 @@ under the v1 task protocol.
   (`data/charter/noise_floor/distillation.json`, measured on 2026-12-01), not
   the default 0.001. distillation-v1 was first frozen on the default; no release
   shipped that version, so it was frozen again in place on the floor and every
-  line was recorded again (owner, 2026-12-01).
+  line was recorded again (owner, 2026-12-01). Every line kept its figures.
 - A frozen task's scoring definition divides the declared shares by their
   correctly rounded total (`v1.scenario_names`), so its digest is the same on
   Python 3.11 as on 3.12 and later. `scenarios.weights` keeps the plain sum,
