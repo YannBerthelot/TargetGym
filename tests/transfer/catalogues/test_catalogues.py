@@ -10,6 +10,8 @@ model's random draws, in order (the coordinating session, 2026-12-02).
 
 import dataclasses
 import importlib
+import pathlib
+import re
 
 import jax
 import numpy as np
@@ -117,3 +119,12 @@ def test_the_catalogue_function_survives_a_real_plant():
     transfer.make_plant("cstr", "dev", 0, 1)
     module = importlib.import_module("target_gym.transfer.catalogues.cstr")
     assert transfer.catalogue("cstr") == tuple(module.ENTRIES)
+
+
+@pytest.mark.parametrize("task", TASKS)
+def test_the_docs_page_lists_exactly_the_catalogue(task):
+    # docs/transfer/<task>.md is what a reader checks a plant against: it
+    # names every entry the catalogue carries, and no other.
+    page = pathlib.Path(__file__).parents[3] / "docs" / "transfer" / f"{task}.md"
+    rows = re.findall(r"^\| `(\w+)` \|", page.read_text(), re.M)
+    assert rows == [e.name for e in catalogue(task)]
