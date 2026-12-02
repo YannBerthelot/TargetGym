@@ -57,9 +57,11 @@ report = transfer.evaluate("cstr", policy, split="dev", level=1)
 
 - **Level** `L` in 0 to 3 scales every perturbation's magnitude. `L = 0` is the
   design model bit for bit, in both parameter modes (traced and constant).
-- **Splits.** `dev` plants come from a public seed. `test` plants come from a
-  disjoint seed, a constant the owner sets at the tag, and hold at least one
-  perturbation class `dev` lacks. Eight plants a split and level.
+- **Splits.** `dev` plants come from seed 20261202. `test` plants come from
+  1485577074, drawn at random on the owner's pick (2026-12-02), and hold at
+  least one perturbation class `dev` lacks. Eight plants a split and level.
+  Both seeds are public (owner: "Public, held out by convention"): tune on
+  `dev` only, report `test` once.
 - **Generic errors** (all five), as pure JAX transforms around `step_env` and
   `get_obs`, with their memory in an extended state: actuator lag, rate limit,
   dead band; sensor bias, slow drift, extra noise, delay. Magnitudes per level

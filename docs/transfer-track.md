@@ -53,9 +53,11 @@ summed values with its interval. Use `dev` plants to develop, and report
 - **Splits.** Each split holds eight plants per level, drawn from its seed:
   `dev` from 20261202, `test` from 1485577074. `test` also holds at least one
   kind of error `dev` lacks, so tuning to the `dev` plants does not carry over
-  for free. Both seeds are in the package. "Hidden" is a convention: develop
-  on `dev`, report on `test`, and never read a plant's parameters from the
-  policy.
+  for free.
+- **The test plants are public, and held out by convention.** Both seeds are
+  in the package, so anyone can rebuild every plant: that is what makes a
+  result reproducible. They are not a secret. Tune and choose on `dev` only,
+  report `test` once, and never let a policy read a plant's parameters.
 - **What differs.** Each task's catalogue (`transfer.catalogue(task)`) lists its
   errors, each with its magnitude per level and its source:
   - instrument and actuator errors: transmitter bias, drift, extra noise and
