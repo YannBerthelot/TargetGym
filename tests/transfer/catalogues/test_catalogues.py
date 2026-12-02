@@ -128,3 +128,18 @@ def test_the_docs_page_lists_exactly_the_catalogue(task):
     page = pathlib.Path(__file__).parents[3] / "docs" / "transfer" / f"{task}.md"
     rows = re.findall(r"^\| `(\w+)` \|", page.read_text(), re.M)
     assert rows == [e.name for e in catalogue(task)]
+
+
+@pytest.mark.parametrize("task", TASKS)
+def test_every_plant_starts_from_a_finite_state(task):
+    # A design model's reset solves for its operating point in closed form,
+    # inside the design's range: a cstr cooled 16 % harder than designed has no
+    # rest point at 95 % water on a cold feed and reset to NaN (2026-12-02). The
+    # catalogue keeps its plants inside the reset's range: on every level-3 dev
+    # plant, 32 resets give finite observations.
+    keys = jax.random.split(jax.random.PRNGKey(0), 32)
+    env, _ = make_plant(task, "dev", 0, 3)
+    reset = jax.jit(jax.vmap(env.reset_env, in_axes=(0, None)))
+    for index in range(8):
+        obs, _ = reset(keys, make_plant(task, "dev", index, 3)[1])
+        assert np.isfinite(np.asarray(obs)).all(), (task, index)
