@@ -59,6 +59,7 @@ CSTR = (
     entry("UA_fouling", "scale", "UA", 0.2, kind="spread"),
     entry("T_noise", "noise", 0, 0.2, splits=("test",)),
 )
+CATALOGUES = {"first_order": (FIRST_ORDER, Leaky), "cstr": (CSTR, None)}
 
 
 @pytest.fixture

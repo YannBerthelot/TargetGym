@@ -110,8 +110,12 @@ class Entry:
         return zlib.crc32(self.name.encode()) & 0x7FFFFFFF
 
 
-#: Salt for the extra noise's key, apart from ``base``'s reading streams.
-_NOISE = 0x54524E53
+def draw(key, salt: int, time):
+    """The standard normal a ``noise`` entry with ``salt`` scales at step
+    ``time``, from the plant's own ``key``. A plant draws it in ``step_env``,
+    never in its reset, which so makes exactly the design model's draws."""
+    key = jax.random.fold_in(jax.random.fold_in(key, salt), time)
+    return jax.random.normal(key, (), jnp.float32)
 
 
 def actuator(op: str, v, command, held, span, dt):
@@ -141,11 +145,11 @@ def push(line, reading):
     return jnp.concatenate([new, line[:-1]])
 
 
-def sensor(op: str, v, reading, *, line=None, time=0, dt=1.0, key=None):
+def sensor(op: str, v, reading, *, line=None, time=0, dt=1.0, eps=0.0):
     """What sensor ``op`` at value ``v`` reports for the true ``reading`` at
     step ``time`` (``Entry``). ``delay`` reads its ``line`` (``push``), whose
-    first element is ``reading``; ``noise`` draws from ``key`` and ``time``. At
-    ``v = 0`` the report is ``reading``."""
+    first element is ``reading``; ``noise`` scales ``eps``, this step's
+    ``draw``. At ``v = 0`` the report is ``reading``."""
     reading = jnp.asarray(reading)
     if op == "delay":
         k = jnp.minimum(jnp.round(v / dt).astype(jnp.int32), line.shape[0] - 1)
@@ -155,8 +159,7 @@ def sensor(op: str, v, reading, *, line=None, time=0, dt=1.0, key=None):
     elif op == "drift":
         out = reading + v * jnp.asarray(time, reading.dtype) * dt
     elif op == "noise":
-        key = jax.random.fold_in(jax.random.fold_in(key, _NOISE), time)
-        out = reading + v * jax.random.normal(key, (), reading.dtype)
+        out = reading + v * jnp.asarray(eps, reading.dtype)
     else:
         raise ValueError(f"{op} is not a sensor op")
     return jnp.where(v != 0, out, reading)

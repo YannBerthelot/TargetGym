@@ -42,6 +42,7 @@ from target_gym.transfer.perturbations import (
     SENSOR_OPS,
     SPLITS,
     actuator,
+    draw,
     push,
     sensor,
 )
@@ -55,6 +56,8 @@ TEST_SEED: int | None = None
 #: Plants a split holds at each level.
 N_PLANTS = 8
 LEVELS = (0, 1, 2, 3)
+#: Salt for a plant's own key, folded from the reset key.
+_PLANT = 0x504C4E54
 
 _REGISTERED: dict[str, SimpleNamespace] = {}
 _INNER: dict[str, environment.Environment] = {}
@@ -216,6 +219,8 @@ def make_plant(
         from target_gym import registry
 
         params = registry.get(task).make_test_params()
+    if type(params) in _DESIGN:
+        raise ValueError("these params are a plant's already")
     v = {e.name: e.magnitude[level] * _draw(e, seed, task, index) for e in carried}
     generic = {e.name: jnp.float32(v[e.name]) for e in carried if e.op not in FIELD_OPS}
     p = _with_memory(type(inner.default_params))(**_fields(params), transfer=generic)
@@ -224,6 +229,12 @@ def make_plant(
             moved = _moved(getattr(p, e.target), e.op, v[e.name])
             p = p.replace(**{e.target: moved})
     return PlantEnv(inner, carried, p, (task, split, carried, type(inner))), p
+
+
+def apply(plant: PlantId, params):
+    """``plant``'s params layered onto any design ``params``: a scenario's,
+    the reference's, the stream's."""
+    return make_plant(*plant, params=params)[1]
 
 
 class PlantEnv(environment.Environment):
@@ -276,36 +287,39 @@ class PlantEnv(environment.Environment):
     def _dt(self, p):
         return getattr(self.inner, "control_period", 1) * p.delta_t
 
-    def _with(self, state, p):
-        """``state`` with memory: a design state starts fresh memory here."""
+    def _with(self, state, p, key=None, obs=None):
+        """``state`` with memory: a design state starts fresh memory here, its
+        key folded from the reset ``key``, or from the state's own. ``obs`` is
+        the state's reading, given at the reset so it draws nothing again."""
         if type(state) in _DESIGN:
             return state
-        obs = self.inner.get_obs(state, p)
+        obs = self.inner.get_obs(state, p) if obs is None else obs
         held = getattr(state, "actuator_held", None)
-        memory = {}
+        key = state.sensor_key if key is None else key
+        memory = {"_key": jax.random.key_data(jax.random.fold_in(key, _PLANT))}
         for e in self._actuators:
             at = 0.0 if held is None else jnp.ravel(held)[e.target]
             memory[e.name] = jnp.asarray(at, jnp.float32)
         for e in self._sensors:
             if e.op == "delay":
                 memory[e.name] = jnp.full((self._depth[e.name],), obs[e.target])
+            elif e.op == "noise":  # none on the reset reading: no draw there
+                memory[e.name] = jnp.float32(0.0)
         return _with_memory(type(state))(**_fields(state), transfer=memory)
 
     def _read(self, obs, state, p):
         """The observation the instruments report: ``obs`` through the
         sensor operators."""
         for e in self._sensors:
-            key = None
-            if e.op == "noise":
-                key = jax.random.fold_in(state.sensor_key, e.salt)
+            memory = state.transfer.get(e.name)
             x = sensor(
                 e.op,
                 p.transfer[e.name],
                 obs[e.target],
-                line=state.transfer.get(e.name),
+                line=memory,
+                eps=memory,
                 time=state.time,
                 dt=self._dt(p),
-                key=key,
             )
             obs = obs.at[e.target].set(x)
         return obs
@@ -313,7 +327,7 @@ class PlantEnv(environment.Environment):
     def reset_env(self, key, params=None):
         p = self._p(params)
         obs, state = self.inner.reset_env(key, p)
-        state = self._with(state, p)
+        state = self._with(state, p, key, obs)
         return self._read(obs, state, p), state
 
     def step_env(self, key, state, action, params=None):
@@ -341,6 +355,8 @@ class PlantEnv(environment.Environment):
         for e in self._sensors:
             if e.op == "delay":
                 memory[e.name] = push(memory[e.name], obs[e.target])
+            elif e.op == "noise":
+                memory[e.name] = draw(memory["_key"], e.salt, new.time)
         new = _with_memory(type(new))(**_fields(new), transfer=memory)
         if "last_state" in info:
             info = {**info, "last_state": new}

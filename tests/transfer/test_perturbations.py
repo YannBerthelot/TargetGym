@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 
 from target_gym.transfer import Entry
-from target_gym.transfer.perturbations import actuator, push, sensor
+from target_gym.transfer.perturbations import actuator, draw, push, sensor
 
 KEY = jax.random.PRNGKey(0)
 # Includes -0.0, which ``x + 0.0`` would turn into +0.0.
@@ -41,7 +41,7 @@ def test_actuator_at_zero_passes_the_command_bit_for_bit(op):
 def test_sensor_at_zero_reports_the_reading_bit_for_bit(op):
     def report(x):
         line = push(jnp.full(4, 9.0), x)
-        return sensor(op, 0.0, x, line=line, time=17, dt=0.25, key=KEY)
+        return sensor(op, 0.0, x, line=line, time=17, dt=0.25, eps=0.7)
 
     out = jax.vmap(report)(READINGS)
     np.testing.assert_array_equal(
@@ -97,14 +97,16 @@ def test_bias_and_drift_offset_the_reading():
     assert float(sensor("drift", 0.2, 1.0, time=10, dt=0.5)) == pytest.approx(2.0)
 
 
-def test_noise_has_its_standard_deviation_and_is_fixed_by_key_and_step():
+def test_noise_scales_a_standard_normal_fixed_by_key_salt_and_step():
     n, s = 4000, 0.3
-    draws = jax.vmap(lambda t: sensor("noise", s, 0.0, time=t, key=KEY))(jnp.arange(n))
-    # The sample std's standard error is s / sqrt(2n) ~ 1.1 %: 5 % is > 4 se.
-    assert float(jnp.std(draws)) == pytest.approx(s, rel=0.05)
-    assert abs(float(jnp.mean(draws))) < 4 * s / np.sqrt(n)
-    again = sensor("noise", s, 0.0, time=3, key=KEY)
-    assert float(again) == float(draws[3]) and float(draws[3]) != float(draws[4])
+    eps = jax.vmap(lambda t: draw(KEY, 11, t))(jnp.arange(n))
+    reads = jax.vmap(lambda e: sensor("noise", s, 1.0, eps=e))(eps)
+    np.testing.assert_allclose(reads, 1.0 + s * eps, rtol=1e-6)
+    # The sample std's standard error is 1 / sqrt(2n) ~ 1.1 %: 5 % is > 4 se.
+    assert float(jnp.std(eps)) == pytest.approx(1.0, rel=0.05)
+    assert abs(float(jnp.mean(eps))) < 4 / np.sqrt(n)
+    assert float(draw(KEY, 11, 3)) == float(eps[3]) != float(eps[4])
+    assert float(draw(KEY, 12, 3)) != float(eps[3])
 
 
 @pytest.mark.parametrize(

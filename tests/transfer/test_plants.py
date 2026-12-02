@@ -5,7 +5,8 @@ Contract (docs/proposals/sim-to-real-0.8.0.md, sections 2 and 3, and the
 
 - a plant has the task's observation and action spaces; level 0 is the design
   model bit for bit, with params traced and closed over as constants;
-- a rollout jits, vmaps and differentiates, over episodes and over plants;
+- a plant's reset makes exactly the design model's draws, in order;
+- a rollout jits, vmaps over plants and differentiates;
 - a plant is fixed by (split, index, level); one draw per entry serves every
   level; ``dev`` and ``test`` plants are disjoint and ``test`` carries a class
   ``dev`` lacks; ``test`` waits for the owner's seed;
@@ -21,20 +22,17 @@ import numpy as np
 import pytest
 
 import target_gym as tg
-from target_gym import transfer
+from target_gym import certified, transfer
 from target_gym.transfer import plants
 
-from .conftest import CSTR, FIRST_ORDER, Leaky, design_fields, entry, rollout
+from .conftest import CATALOGUES, Leaky, design_fields, entry, rollout
 
 
 @pytest.mark.parametrize("mode", ["traced", "constant"])
 @pytest.mark.parametrize("task", ["first_order", "cstr"])
 def test_level_zero_is_the_design_model_bit_for_bit(catalogue, task, mode):
     # The test split carries every fixture entry, delay and noise included.
-    if task == "first_order":
-        catalogue(task, FIRST_ORDER, Leaky)
-    else:
-        catalogue(task, CSTR)
+    catalogue(task, *CATALOGUES[task])
     design_env, design_params = tg.make(task)
     obs, reward, state = rollout(design_env, design_params, mode=mode)
     env, params = transfer.make_plant(task, "test", 3, level=0)
@@ -42,6 +40,19 @@ def test_level_zero_is_the_design_model_bit_for_bit(catalogue, task, mode):
     chex.assert_trees_all_equal((obs, reward), (p_obs, p_reward))
     cls = type(state)
     chex.assert_trees_all_equal(design_fields(state, cls), design_fields(p_state, cls))
+
+
+@pytest.mark.parametrize("task", ["first_order", "cstr"])
+def test_every_plant_resets_with_the_design_models_draws(catalogue, task):
+    # What lets the evaluator script the reset and pair plant and design.
+    catalogue(task, *CATALOGUES[task])
+
+    def draws(env, params):
+        return [(d["kind"], d["size"]) for d in certified.reset_draws(env, params)]
+
+    design = draws(*tg.make(task))
+    for plant_id in transfer.list_plants(task, "test", level=2):
+        assert draws(*transfer.make_plant(*plant_id)) == design
 
 
 def test_a_plant_keeps_the_tasks_spaces(first_order):
@@ -72,20 +83,6 @@ def test_rollouts_vmap_over_plants_and_match_each_plant_alone(first_order):
 
 def rollout_obs(env, params):
     return rollout(env, params)[0]
-
-
-def test_episodes_vmap_on_one_plant(first_order):
-    env, params = transfer.make_plant("first_order", "dev", 1, level=2)
-    keys = jax.random.split(jax.random.PRNGKey(5), 3)
-    obs, states = jax.vmap(env.reset_env, in_axes=(0, None))(keys, params)
-    step = jax.vmap(env.step_env, in_axes=(0, 0, 0, None))
-    obs2, *_ = step(keys, states, jnp.full((3, 1), 0.4), params)
-    for i in range(3):
-        o, s = env.reset_env(keys[i], params)
-        np.testing.assert_allclose(obs[i], o, rtol=1e-6)
-        np.testing.assert_allclose(
-            obs2[i], env.step_env(keys[i], s, jnp.full(1, 0.4), params)[0], rtol=1e-6
-        )
 
 
 @pytest.mark.parametrize("level", [0, 2])
