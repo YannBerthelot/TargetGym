@@ -92,7 +92,10 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: (owner, picker 2026-11-29, "v1 records replace them"). wind_turbine joined
 #: under the v1 task protocol as 0.8.0's fifth task, on its prices' picks (owner,
 #: picker 2026-11-30, "Wind, on its session's picks"; docs/proposals/v1-wind-turbine.md).
-FLAGSHIP = ("reactor", "hvac", "cstr", "wind_turbine")
+#: distillation joined once its observation-only MPC beat the frozen cascade
+#: with an interval above zero on PR 228's score (owner, picker 2026-11-29;
+#: +6.6 % on 2026-11-30).
+FLAGSHIP = ("reactor", "hvac", "cstr", "wind_turbine", "distillation")
 
 #: What each scored task's ceiling reads that its policy does not observe (owner,
 #: picker 2026-11-25, "Report foresight, name it plainly"): the ceiling stays the
@@ -132,6 +135,14 @@ CEILING_READS = {
         "when the gust comes and how strong it is",
         "when a curtailment starts and the level it holds",
         "the window's mean wind and the turbulence in the rotor's filter now",
+    ),
+    # pc_gym/distillation/env.py: x on all 41 stages (the policy reads the two
+    # products and stage 15's temperature), z_F with no feed analyser, and the
+    # scenario's feed steps drawn on the seed's keys.
+    "distillation": (
+        "the composition on every stage of the column",
+        "the feed's composition",
+        "when the feed's rate and composition steps come, and their sizes",
     ),
 }
 

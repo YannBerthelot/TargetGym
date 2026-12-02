@@ -267,6 +267,7 @@ A driver takes `T` from this table and computes `gamma` from it:
 | hvac | 900 s | 69 | 96 | 96 | 0.99896 |
 | cstr | 15 s | not measured | none | open | open |
 | wind_turbine | 0.25 s | not measured | none | open | open |
+| distillation | 60 s | not measured | none | open | open |
 
 The two tasks that left the scored suite on 2026-11-29 had their rows measured
 the same way: on `compressor_surge` (0.1 s steps) `T` is its slow mode of 1599
@@ -283,7 +284,10 @@ used; the reactor's `T` is at least its 1250-step preview. compressor_surge's
 cost forgets its start after 1599 steps while its state never reconverges, as
 its noise floor suggests. wind_turbine's slow mode is not measured either: it
 joined the scored suite on 2026-11-30, and `scripts/slow_modes.py` has not been
-run on it.
+run on it. distillation's was run on 2026-12-01, on distillation-v9 with the same
+flags, and gives no `T`: over three windows its pairs never reconverge in state
+(every stage's composition and holdup, the reflux and the boilup). Its
+observation announces nothing ahead.
 
 `t_s` here was measured on 2026-11-27, on the plants of `int/amendment3` at
 `dceb2537`, with `scripts/slow_modes.py --bias --offset 0.05 --pre 0.2`; a task

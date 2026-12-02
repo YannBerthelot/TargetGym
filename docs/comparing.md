@@ -1,20 +1,21 @@
 # Comparing an agent with the reference
 
-Four tasks are scored, `tg.FLAGSHIP`: `reactor`, `hvac`, `cstr` and `wind_turbine`. On
-each, a
+Five tasks are scored, `tg.FLAGSHIP`: `reactor`, `hvac`, `cstr`, `wind_turbine`
+and `distillation`. On each, a
 result is a saving over the task's **reference**,
 `1 - J_agent / J_reference`, where `J` is the cost per step over every scenario of
 the task, each weighted by its share of operating time. `tg.score` computes it the
 way the charter does, so two results from one release compare.
 
 Each frozen task's card gives every baseline's saving with its interval:
-[reactor](cards/reactor.md), [hvac](cards/hvac.md), [cstr](cards/cstr.md)
-and [wind_turbine](cards/wind_turbine.md).
+[reactor](cards/reactor.md), [hvac](cards/hvac.md), [cstr](cards/cstr.md),
+[wind_turbine](cards/wind_turbine.md) and [distillation](cards/distillation.md).
 [Known limits](known-limits.md) says what such a number can and cannot tell
 you. Each scored task's page gives its lines and its room as last recorded:
 [reactor](environments/reactor.md#reference-and-ceiling),
-[hvac](environments/hvac.md#reference-and-ceiling) and
-[cstr](environments/cstr.md#reference-and-ceiling).
+[hvac](environments/hvac.md#reference-and-ceiling),
+[cstr](environments/cstr.md#reference-and-ceiling) and
+[distillation](environments/distillation.md#reference-and-ceiling).
 
 ## The reference
 

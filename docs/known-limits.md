@@ -51,7 +51,9 @@ reported here and fixed together in the first batch of `<task>-v2` versions.
   last 15 min gains about 0.9 % of the cost, since the reactor overheats only
   after the window; the observation has no clock. On `wind_turbine`, torque at
   its top for the window's last 5 s gains 0.33 points of the reference's cost
-  in the near-rated scenario. The cards quantify each task's.
+  in the near-rated scenario. On `distillation`, a plan that knows the state
+  draws about 1.4 kmol of purity down in the last 50 min, about 0.1 % of the
+  score. The cards quantify each task's.
 
 ## What the simulator leaves out
 

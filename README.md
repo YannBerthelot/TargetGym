@@ -28,15 +28,15 @@ disturbances, rather than to reach a goal state once. The environments model
 real plants, including an A320-like aircraft, a glass furnace, a nuclear
 reactor, a cement kiln, a grid battery and a wind turbine.
 
-**0.8.0 is a beta.** Four tasks are scored, each against a reference
+**0.8.0 is a beta.** Five tasks are scored, each against a reference
 controller frozen in the package. To compare an agent with it, start with
 [Comparing an agent with the reference](docs/comparing.md), and read
 [Known limits](docs/known-limits.md) before quoting a number.
 
-- **Four scored tasks.** `reactor`, `hvac`, `cstr` and `wind_turbine` are scored:
-  each has a measured reference to beat and a ceiling. The other twenty-one run the same
-  way and are not scored yet, so no result is published for them. See
-  [Environments](#environments).
+- **Five scored tasks.** `reactor`, `hvac`, `cstr`, `wind_turbine` and
+  `distillation` are scored: each has a measured reference to beat and a
+  ceiling. The other twenty run the same way and are not scored yet, so no
+  result is published for them. See [Environments](#environments).
 - **Baselines included.** Every environment ships a tuned PID, and all but six
   an MPC with full state access: a line for context, which can lose to the
   reference, not a bound. For the scored tasks both are recorded in
@@ -107,7 +107,7 @@ baselines are scored on, as `gymnax.make` does, and `reset` and `step` follow
 the [gymnax](https://github.com/RobertTLange/gymnax) API. Keyword arguments
 change single fields, as in `tg.make("hvac", max_steps_in_episode=500)`, and
 `tg.make("hvac", scenario="cold_snap")` gives one of the task's scenarios.
-`tg.list_envs()` gives the 25 names, and `tg.FLAGSHIP` the four that are scored.
+`tg.list_envs()` gives the 25 names, and `tg.FLAGSHIP` the five that are scored.
 
 The expert's memory is its PID's integral and last error. You carry it as
 you carry `state`, so the same `expert.step` also runs under `jit`, `vmap`
@@ -180,8 +180,8 @@ are covered in [docs/getting-started.md](docs/getting-started.md).
 
 ## Environments
 
-25 tasks are registered, and every one of them runs through `tg.make`. Four
-are scored. Of the other twenty-one, eleven are under review, nine are kept as
+25 tasks are registered, and every one of them runs through `tg.make`. Five
+are scored. Of the other twenty, ten are under review, nine are kept as
 Extra and one is a test fixture.
 
 ### The scored suite
@@ -190,7 +190,7 @@ A scored task is frozen as `TargetGym/<task>-v1`: its plant, its score and its
 reference controller are fixed in the package, and a change to any of them
 becomes `<task>-v2` beside it. Its card says what the job is, what each
 trade-off costs and how each baseline did. Results are published for these
-four only.
+five only.
 
 | Task | Plant | Gymnasium ID | Card | Room |
 |---|---|---|---|---|
@@ -198,6 +198,7 @@ four only.
 | [`hvac`](docs/environments/hvac.md) | An office heated through a concrete slab | `TargetGym/hvac-v1` | [card](docs/cards/hvac.md) | +20.5 % |
 | [`cstr`](docs/environments/cstr.md) | A jacketed exothermic reactor run for what it makes | `TargetGym/cstr-v1` | [card](docs/cards/cstr.md) | +14.1 % |
 | [`wind_turbine`](docs/environments/wind_turbine.md) | A 5 MW turbine above rated wind, sparing its tower and pitch system | `TargetGym/wind_turbine-v1` | [card](docs/cards/wind_turbine.md) | +68.8 % |
+| [`distillation`](docs/environments/distillation.md) | A 40-tray binary column held on spec with the least boilup | `TargetGym/distillation-v1` | [card](docs/cards/distillation.md) | +6.6 % |
 
 The room is how much an MPC that reads only the observation saves over the
 reference, on the scoring seeds; each card gives its interval and every other
@@ -222,7 +223,7 @@ page, and `first_order` is a test fixture.
 | Family | Tasks |
 |---|---|
 | **Aircraft** | `plane`, `plane_energy`, `plane_sine`, `plane3d_heading`, `plane3d_circle`, `plane3d_racetrack`, `plane3d_figure8`, `patrol`, `patrol_range_bearing`, `wake_surf`, `formation` |
-| **Process Control** | `first_order`, `four_tank`, `distillation`, `unstable_cstr`, `ph_neutralization` |
+| **Process Control** | `first_order`, `four_tank`, `unstable_cstr`, `ph_neutralization` |
 | **Industrial / Energy** | `glass_furnace`, `cement_kiln`, `boiler_drum`, `compressor_surge` |
 | **Renewable Energy** | `battery` |
 

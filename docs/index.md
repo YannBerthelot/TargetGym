@@ -18,16 +18,16 @@ hide:
 **25 environments**: 11 aircraft, 6 process control, 6 industrial / energy, 2 renewable energy. Every one of them is in the
 [gallery](environments.md) with its own page and clip.
 
-**Four of them are scored:** `reactor`, `hvac`, `cstr` and `wind_turbine`. Each has a measured
-reference to beat and a ceiling, and their numbers are in
-[Baseline results](baseline-results.md). The other twenty-one run the same way
+**Five of them are scored:** `reactor`, `hvac`, `cstr`, `wind_turbine` and
+`distillation`. Each has a measured reference to beat and a ceiling, and their numbers are in
+[Baseline results](baseline-results.md). The other twenty run the same way
 and are not scored yet: each one's page says where it stands.
 
 Each scored task is frozen as `TargetGym/<task>-v1`, which `gymnasium.make`
 finds once `target_gym` is imported, and has a task card that says what the job
 is, what each trade-off costs and how each baseline did:
-[reactor](cards/reactor.md), [hvac](cards/hvac.md), [cstr](cards/cstr.md)
-and [wind_turbine](cards/wind_turbine.md).
+[reactor](cards/reactor.md), [hvac](cards/hvac.md), [cstr](cards/cstr.md),
+[wind_turbine](cards/wind_turbine.md) and [distillation](cards/distillation.md).
 Read [Known limits](known-limits.md) before quoting a number.
 
 ---

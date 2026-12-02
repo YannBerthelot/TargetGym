@@ -660,6 +660,28 @@ def test_distillations_bottoms_setpoint_fits_the_flow_box(ladder, step):
     assert float(p.V_min) < V * feed / float(p.F) < float(p.V_max)
 
 
+def test_distillations_feedforward_is_the_same_on_a_row_rebuilt_from_its_law(ladder):
+    # A frozen rung is rebuilt on a fresh row from its law (target_gym.reference
+    # .frozen) and must run as the ladder's kept rung. The law keeps a two-sigma
+    # zone's setpoint for the loop, but not the build's ``row.placed``, so the row's
+    # feedforward may not read a two-sigma placement from it: built (``placed``
+    # filled as the build fills it) and rebuilt (empty), it gives the same flows.
+    import numpy as np
+
+    from target_gym.registry import REGISTRY
+
+    p = REGISTRY["distillation"].make_test_params()
+    built, rebuilt = ladder.ROWS["distillation"](), ladder.ROWS["distillation"]()
+    sigma = 4.09e-4  # the scatter the build measured on 2026-11-28
+    built.placed["yD on L"] = (sigma, float(p.yD_spec) + 2 * sigma)
+    obs = np.zeros(8, np.float32)
+    for feed in (0.8, 1.0, 1.2):
+        obs[7] = feed
+        np.testing.assert_array_equal(
+            np.asarray(built.balance(obs, np)), np.asarray(rebuilt.balance(obs, np))
+        )
+
+
 # The evaluation window (owner, 2026-11-24; tests/test_scenarios.py has the contract):
 # a rung's cost and a zone's exits read only the steps a task's evaluation scores.
 

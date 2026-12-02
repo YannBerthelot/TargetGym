@@ -1,5 +1,5 @@
 {
-  "fingerprint": "6bea64cc2c31d9bd",
-  "note": "Re-stamped in place on 2026-11-24 (engine batch, the owner's picks of 2026-11-24): integration.py gained the exponential step exp_N and a registry of steppers by name, utils.py gained ou_decay, and tables.py (a smooth table read, used by no plant yet) joined the hashed physics sources. No step, reward or observation of this task changes: 300 steps of a noisy square-wave run are bit-identical before and after, with params traced and with params constant (flanders, 2026-11-24). v9 has shipped in no release, so it keeps its number (owner, 2026-11-14). Earlier note: Unreleased versions keep their number (owner, 2026-11-14). Aircraft: one standard atmosphere above the tropopause (density, CAS pressure). hvac, ph_neutralization, cement_kiln, reactor: the disturbance's innovation keeps its stated spread. Every record is redone in the re-record pass.",
-  "stamped": "2026-11-24T01:20:53+00:00"
+  "fingerprint": "0935dc33ecb27577",
+  "note": "Re-stamped in place, the version is unreleased (owner, 2026-11-14): the score prices the distillate's give-away at its premium over the bottoms [D8] and sells off-spec distillate a grade down [D9] (draft PR 228, adopted by the owner, picker 2026-11-29). The bottoms' spec stays a binding product spec [D4, Table 1], its second pass charged in a term of its own, reprocess, so that the reference's placement rule counts the distillate's exits alone. The plant, its scenarios and its readings are unchanged.",
+  "stamped": "2026-11-29T11:08:02+00:00"
 }
