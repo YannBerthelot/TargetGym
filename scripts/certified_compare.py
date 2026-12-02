@@ -29,7 +29,7 @@ def main() -> None:
 
     ref = tg.make_reference(a.task)
     out = {"task": a.task, "episodes": a.episodes, "scenarios": {}}
-    for s, w in certified._weights(a.task).items():
+    for s, w in certified.weights(a.task).items():
         row = {"weight": w}
         for method in ("mc", "rqmc"):
             t0 = time.perf_counter()

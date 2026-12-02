@@ -184,6 +184,17 @@ def test_rqmc_agrees_with_mc_on_cstr_and_is_tighter():
 
 
 @pytest.mark.medium
+def test_runs_on_different_seeds_are_not_paired():
+    ref = tg.make_reference("cstr")
+    kw = dict(method="mc", episodes=4)
+    a = certified.sample("cstr", ref, "normal", seed=1, **kw)
+    b = certified.sample("cstr", ref, "normal", seed=2, **kw)
+    with pytest.raises(ValueError):
+        certified.paired(a, b)
+    assert certified.paired(a, a).mean == 0.0
+
+
+@pytest.mark.medium
 @pytest.mark.parametrize("method", ["mc", "rqmc"])
 def test_a_plant_equal_to_the_design_has_no_gap(method):
     same = certified.Plant(REGISTRY["cstr"].make_env(), lambda params: params)
