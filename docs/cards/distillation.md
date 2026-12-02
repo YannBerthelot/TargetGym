@@ -1,6 +1,8 @@
 # Distillation: the task card
 
-Frozen as `TargetGym/distillation-v1` on 2026-11-30 at commit `4d68723529` (distillation-v9).
+Frozen as `TargetGym/distillation-v1` on 2026-12-02 at commit `e0e8f9531f` (distillation-v9).
+
+distillation-v1 was first frozen on 2026-11-30 on the default tie, 0.001. No release shipped that version, so on 2026-12-01 it was frozen again in place on the task's measured noise floor, 0.00227, and every line was recorded again (owner, 2026-12-01).
 
 ## The job
 
@@ -23,7 +25,7 @@ The cost is in kmol of boilup, averaged over each whole episode. The score is th
 
 The expert is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
 
-Recorded on the scoring seeds at commit `272c98460b` (distillation-v9). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+Recorded on the scoring seeds at commit `b97a7e0450` (distillation-v9). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
 
 | Baseline | J (kmol of boilup a step) | Saving | Interval | `normal` | `feed_rate_step` | `feed_composition_step` | `both_steps` | Trips |
 |---|---|---|---|---|---|---|---|---|
@@ -33,11 +35,13 @@ Recorded on the scoring seeds at commit `272c98460b` (distillation-v9). The inte
 | PPO, 30 runs | 6.844 | -82.6 % | [-85.9 %, -78.7 %] | -83.6 % | -85.6 % | -73.3 % | -81.9 % | 0 |
 | SAC, 30 runs | 9.406 | -151.0 % | [-165.7 %, -136.0 %] | -149.3 % | -158.9 % | -149.4 % | -157.3 % | 0 |
 
-PPO trained 30 runs of 204,800 steps in 193.4 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+PPO trained 30 runs of 204,800 steps in 175.5 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
-SAC trained 30 runs of 204,800 steps in 12230.8 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+SAC trained 30 runs of 204,800 steps in 8707.7 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
-Where the saving comes from: each cost term's mean a step, in kmol of boilup, each scenario weighted as J weights it (each cost term of the env's reward over the recorded runs: the expert's priced reference rows and the MPC line's 40 saved record episodes, seeds 200 to 209, at commit 272c9846 on the machine that recorded the MPC line). Each column sums to its line's recorded J, to within 0.5 %.
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+Where the saving comes from: each cost term's mean a step, in kmol of boilup, each scenario weighted as J weights it (each cost term of the env's reward over the recorded runs: the expert's priced reference rows and the MPC line's 40 saved record episodes, seeds 200 to 209, run at commit 8a6589d5 and assembled at b97a7e04 on the machine that recorded the MPC line). Each column sums to its line's recorded J, to within 0.5 %.
 
 | Term | Expert (the frozen reference) | MPC on the observation | Share of the saving |
 |---|---|---|---|
