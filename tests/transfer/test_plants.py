@@ -206,6 +206,26 @@ def test_a_delay_of_k_steps_shifts_the_reading_by_exactly_k(catalogue):
         )  # the target is not read late
 
 
+def test_plant_noise_is_fresh_each_step_and_absent_from_the_reset(catalogue):
+    catalogue(
+        "first_order",
+        (
+            entry("x_noise", "noise", 0, 0.1),
+            entry("x_bias", "bias", 0, 0.1, splits=("test",)),
+        ),
+    )
+    env, params = transfer.make_plant("first_order", "dev", 0, level=3)
+    design_env, design_params = tg.make("first_order")
+    reset = env.reset_env(jax.random.PRNGKey(0), params)[0]
+    np.testing.assert_array_equal(
+        reset, design_env.reset_env(jax.random.PRNGKey(0), design_params)[0]
+    )
+    extra = np.asarray(rollout(env, params)[0] - rollout(design_env, design_params)[0])[
+        :, 0
+    ]
+    assert np.all(extra != 0) and len(np.unique(extra)) == len(extra)
+
+
 def test_a_lag_filters_what_reaches_the_inner_actuator(catalogue):
     catalogue(
         "first_order",

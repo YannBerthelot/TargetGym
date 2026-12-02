@@ -14,9 +14,9 @@ from target_gym.transfer.protocol import saving, worst
 from .conftest import CSTR
 
 
-def test_the_worst_decile_is_the_worst_plant_of_eight_and_two_of_twenty():
+def test_the_worst_decile_is_the_worst_plant_of_eight_and_two_of_fifteen():
     assert worst([3.0, 1.0, 7.0, 2.0, 5.0, 4.0, 6.0, 0.5]) == 7.0
-    assert worst(range(20)) == 18.5  # (19 + 18) / 2
+    assert worst(range(15)) == 13.5  # 1.5 plants round up to 2: (14 + 13) / 2
 
 
 def test_saving_and_its_delta_method_interval():
