@@ -24,7 +24,7 @@ import pytest
 
 import target_gym as tg
 from target_gym import certified, transfer
-from target_gym.transfer import plants
+from target_gym.transfer import Entry, plants
 
 from .conftest import CATALOGUES, entry, rollout
 
@@ -125,6 +125,24 @@ def test_levels_scale_one_draw_per_entry(first_order):
     for z in ratios[1:]:
         assert z == pytest.approx(ratios[0], rel=1e-5)
     assert len({round(z, 4) for z in ratios[0].values()}) == len(ratios[0])
+
+
+def test_a_range_scales_each_side_and_a_shared_draw_couples_fields(only):
+    # tau 0.5 drawn in (0.2, 1.4); K 1.0 in (2.0, 0.5), reversed, on one draw.
+    third = (0.0, 1 / 3, 2 / 3, 1.0)
+    only(
+        Entry("tau", "spread", "range", "tau", third, "s", bounds=(0.2, 1.4), draw="d"),
+        Entry("K", "spread", "range", "K", third, "s", bounds=(2.0, 0.5), draw="d"),
+    )
+    for index in range(8):
+        us = []
+        for level, share in ((1, 1 / 3), (2, 2 / 3), (3, 1.0)):
+            p = transfer.make_plant("first_order", "dev", index, level)[1]
+            assert 0.5 - 0.3 * share <= p.tau <= 0.5 + 0.9 * share
+            # field = design + share (a + u (b - a) - design), solved for u
+            us.append(((p.tau - 0.5) / share + 0.5 - 0.2) / 1.2)
+            assert ((p.K - 1.0) / share + 1.0 - 2.0) / -1.5 == pytest.approx(us[-1])
+        assert us == pytest.approx([us[0]] * 3)
 
 
 def test_dev_and_test_plants_are_disjoint(first_order):

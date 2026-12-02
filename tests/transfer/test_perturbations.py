@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 
 from target_gym.transfer import Entry
-from target_gym.transfer.perturbations import actuator, draw, push, sensor
+from target_gym.transfer.perturbations import actuator, noise_draw, push, sensor
 
 KEY = jax.random.PRNGKey(0)
 # Includes -0.0, which ``x + 0.0`` would turn into +0.0.
@@ -98,14 +98,14 @@ def test_bias_and_drift_offset_the_reading():
 
 def test_noise_scales_a_standard_normal_fixed_by_key_salt_and_step():
     n, s = 4000, 0.3
-    eps = jax.vmap(lambda t: draw(KEY, 11, t))(jnp.arange(n))
+    eps = jax.vmap(lambda t: noise_draw(KEY, 11, t))(jnp.arange(n))
     reads = jax.vmap(lambda e: sensor("noise", s, 1.0, eps=e))(eps)
     np.testing.assert_allclose(reads, 1.0 + s * eps, rtol=1e-6)
     # The sample std's standard error is 1 / sqrt(2n) ~ 1.1 %: 5 % is > 4 se.
     assert float(jnp.std(eps)) == pytest.approx(1.0, rel=0.05)
     assert abs(float(jnp.mean(eps))) < 4 / np.sqrt(n)
-    assert float(draw(KEY, 11, 3)) == float(eps[3]) != float(eps[4])
-    assert float(draw(KEY, 12, 3)) != float(eps[3])
+    assert float(noise_draw(KEY, 11, 3)) == float(eps[3]) != float(eps[4])
+    assert float(noise_draw(KEY, 12, 3)) != float(eps[3])
 
 
 @pytest.mark.parametrize(

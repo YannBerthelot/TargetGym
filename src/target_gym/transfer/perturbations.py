@@ -26,7 +26,7 @@ ACTUATOR_OPS = ("dead_band", "lag", "rate")
 #: On an observation channel (``Entry.target`` an index into the observation).
 SENSOR_OPS = ("delay", "bias", "drift", "noise")
 #: On a params field (``Entry.target`` the field's name).
-FIELD_OPS = ("scale", "shift")
+FIELD_OPS = ("scale", "shift", "range")
 #: Ops whose realised value takes either sign by default.
 SIGNED_OPS = ("bias", "drift", "scale", "shift")
 SPLITS = ("dev", "test")
@@ -55,13 +55,22 @@ class Entry:
       deviation, in its units, fresh each step.
     - ``scale``: params field ``target`` becomes ``field * (1 + v)``.
     - ``shift``: params field ``target`` becomes ``field + v``, in its units.
+    - ``range``: params field ``target`` moves the share ``magnitude[level]``
+      of the way from its design value to a point drawn in ``bounds``, the
+      sourced range in its units: ``(0, 1/3, 2/3, 1)`` scales each side of the
+      range toward the design value, and level 3 is the range itself.
 
     ``magnitude`` gives the bound at levels 0 to 3; level 0 is 0, the design
-    model. A plant draws ``v = magnitude[level] * z``, with ``z`` uniform on
-    ``[-1, 1]`` when ``signed`` and on ``[0, 1]`` otherwise, from its split's
-    seed, its index and the entry's name, and the same ``z`` at every level.
-    ``signed`` defaults to true for ``bias``, ``drift``, ``scale`` and
-    ``shift``, and must be false for the others.
+    model. A plant draws a uniform ``u`` on ``[0, 1]`` from its split's seed,
+    its index and the entry's ``draw`` (its name by default), the same at
+    every level. Then ``v = magnitude[level] * z`` with ``z = 2 u - 1`` when
+    ``signed`` and ``z = u`` otherwise; a ``range`` reaches ``a + u (b - a)``
+    for ``bounds = (a, b)``. ``signed`` defaults to true for ``bias``,
+    ``drift``, ``scale`` and ``shift``, and must be false for the others.
+    Entries naming one ``draw`` share ``u``: coupled fields move together,
+    each from its first bound toward its second, so write a pair's bounds in
+    the order they go together (the most negative coefficient first with the
+    largest worth first).
 
     ``kind`` is ``generic`` (an instrument or actuator error), ``spread`` (a
     parameter's spread over the family, from ``ours.json`` or a cited range)
@@ -80,6 +89,8 @@ class Entry:
     source: str
     splits: tuple[str, ...] = SPLITS
     signed: bool | None = None
+    bounds: tuple[float, float] | None = None
+    draw: str | None = None
 
     def __post_init__(self):
         on_field = self.op in FIELD_OPS
@@ -89,8 +100,11 @@ class Entry:
             raise ValueError(f"{self.name}: unknown op {self.op!r}")
         if isinstance(self.target, str) != on_field:
             raise TypeError(
-                f"{self.name}: {self.op} targets a field name if and only if it is scale or shift"
+                f"{self.name}: {self.op} targets a field name if and only if it is "
+                "scale, shift or range"
             )
+        if (self.op == "range") != (self.bounds is not None and len(self.bounds) == 2):
+            raise ValueError(f"{self.name}: a range and only a range has two bounds")
         m = tuple(float(x) for x in self.magnitude)
         if len(m) != 4 or m[0] != 0 or any(b < a for a, b in zip(m, m[1:])):
             raise ValueError(
@@ -106,11 +120,19 @@ class Entry:
 
     @property
     def salt(self) -> int:
-        """A stable integer for this entry's name, for its draws and noise."""
+        """A stable integer for this entry's name, for its noise."""
         return zlib.crc32(self.name.encode()) & 0x7FFFFFFF
 
+    def value(self, level: int, u: float):
+        """The realised value at ``level`` for the uniform ``u``: ``v``, or
+        for a ``range`` the point in ``bounds`` (``Entry``)."""
+        if self.op == "range":
+            a, b = self.bounds
+            return a + u * (b - a)
+        return self.magnitude[level] * (2 * u - 1 if self.signed else u)
 
-def draw(key, salt: int, time):
+
+def noise_draw(key, salt: int, time):
     """The standard normal a ``noise`` entry with ``salt`` scales at step
     ``time``, from the plant's own ``key``. A plant draws it in ``step_env``,
     never in its reset, which so makes exactly the design model's draws."""

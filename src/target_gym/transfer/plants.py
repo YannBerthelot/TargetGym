@@ -42,7 +42,7 @@ from target_gym.transfer.perturbations import (
     SENSOR_OPS,
     SPLITS,
     actuator,
-    draw,
+    noise_draw,
     push,
     sensor,
 )
@@ -143,17 +143,24 @@ def list_plants(task: str, split: str = "dev", level: int = 1) -> list[PlantId]:
 
 
 def _draw(entry, seed: int, task: str, index: int) -> float:
-    """The entry's ``z`` on plant ``index``: the same at every level."""
-    rng = np.random.default_rng([seed, zlib.crc32(task.encode()), index, entry.salt])
-    return float(rng.uniform(-1.0 if entry.signed else 0.0, 1.0))
+    """The entry's ``u`` on plant ``index``: the same at every level, and for
+    every entry naming its ``draw``."""
+    name = (entry.draw or entry.name).encode()
+    rng = np.random.default_rng(
+        [seed, zlib.crc32(task.encode()), index, zlib.crc32(name)]
+    )
+    return float(rng.random())
 
 
-def _moved(x, op: str, v: float):
+def _moved(x, entry, level: int, u: float):
     if isinstance(x, tuple):
-        return tuple(_moved(y, op, v) for y in x)
+        return tuple(_moved(y, entry, level, u) for y in x)
     if isinstance(x, bool) or not np.issubdtype(np.asarray(x).dtype, np.number):
-        raise TypeError(f"{op} moves numbers, not {x!r}")
-    return x * (1.0 + v) if op == "scale" else x + v
+        raise TypeError(f"{entry.op} moves numbers, not {x!r}")
+    v = entry.value(level, u)
+    if entry.op == "range":
+        return x + entry.magnitude[level] * (v - x)
+    return x * (1.0 + v) if entry.op == "scale" else x + v
 
 
 _DESIGN: dict[type, type] = {}
@@ -221,12 +228,16 @@ def make_plant(
         params = registry.get(task).make_test_params()
     if type(params) in _DESIGN:
         raise ValueError("these params are a plant's already")
-    v = {e.name: e.magnitude[level] * _draw(e, seed, task, index) for e in carried}
-    generic = {e.name: jnp.float32(v[e.name]) for e in carried if e.op not in FIELD_OPS}
+    u = {e.name: _draw(e, seed, task, index) for e in carried}
+    generic = {
+        e.name: jnp.float32(e.value(level, u[e.name]))
+        for e in carried
+        if e.op not in FIELD_OPS
+    }
     p = _with_memory(type(inner.default_params))(**_fields(params), transfer=generic)
     for e in carried:
-        if e.op in FIELD_OPS and v[e.name] != 0:
-            moved = _moved(getattr(p, e.target), e.op, v[e.name])
+        if e.op in FIELD_OPS and e.magnitude[level] != 0:
+            moved = _moved(getattr(p, e.target), e, level, u[e.name])
             p = p.replace(**{e.target: moved})
     return PlantEnv(inner, carried, p, (task, split, carried, type(inner))), p
 
@@ -356,7 +367,7 @@ class PlantEnv(environment.Environment):
             if e.op == "delay":
                 memory[e.name] = push(memory[e.name], obs[e.target])
             elif e.op == "noise":
-                memory[e.name] = draw(memory["_key"], e.salt, new.time)
+                memory[e.name] = noise_draw(memory["_key"], e.salt, new.time)
         new = _with_memory(type(new))(**_fields(new), transfer=memory)
         if "last_state" in info:
             info = {**info, "last_state": new}
