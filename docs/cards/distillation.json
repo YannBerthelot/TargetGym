@@ -31,7 +31,7 @@
   ],
   "unsourced_accepted": "owner, picker 2026-11-29: the bottoms' second pass kept as a binding product spec",
   "breakdown": {
-    "source": "each cost term of the env's reward over the recorded runs: the expert's priced reference rows and the MPC line's 40 saved record episodes, seeds 200 to 209, at commit 272c9846 on the machine that recorded the MPC line",
+    "source": "each cost term of the env's reward over the recorded runs: the expert's priced reference rows and the MPC line's 40 saved record episodes, seeds 200 to 209, run at commit 8a6589d5 and assembled at b97a7e04 on the machine that recorded the MPC line",
     "terms": {
       "Boilup": {
         "expert": 3.205647,
