@@ -794,8 +794,12 @@ GUST_RISE = np.maximum.accumulate(
 def gust_rise(lead, v_mean, params: WindTurbineParams):
     """The most the extreme operating gust at mean wind ``v_mean`` can raise the
     wind within ``lead`` s from any point of it, m/s (``GUST_RISE``)."""
-    index = jnp.arange(GUST_RISE.size) * _LEAD
-    return gust_magnitude(v_mean, params) * jnp.interp(lead, index, GUST_RISE)
+    lead = jnp.asarray(lead)
+    # In the lead's own dtype: a float64 table under a float32 lead (or the
+    # reverse, under x64) meets a compiled interp of the other's shape.
+    table = jnp.asarray(GUST_RISE, lead.dtype)
+    index = jnp.arange(GUST_RISE.size, dtype=lead.dtype) * _LEAD
+    return gust_magnitude(v_mean, params) * jnp.interp(lead, index, table)
 
 
 def run_on(state: "WindTurbineState", params: WindTurbineParams):
