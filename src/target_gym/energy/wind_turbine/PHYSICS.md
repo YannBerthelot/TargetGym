@@ -368,11 +368,18 @@ ASTM count written from the standard.
 - D8. The sensor sigmas other than the anemometer's are not in REALITY.md.
 - D9. No sensor delays (not found).
 - D13. The supervisor (owner, 2026-12-02, to make the task certifiable): the speed is
-  [S29]'s; the blend, its width and the run-on term are ours. A supervisor on speed alone
+  [S29]'s; the blend, its width and the run-on terms are ours. A supervisor on speed alone
   at 1.10 lets a controller that drives the pitch to fine at 25 m/s reach 1.29 x rated:
-  the rotor runs on while the pitch, rate-limited, takes its acceleration back. So h adds
-  that run-on, a^2 / (2 alpha), with alpha the slowest braking the pitch gives at its
-  rate (S1's sensitivity at fine pitch). Real supervisors shut the turbine down there
+  the rotor runs on while the pitch, rate-limited, takes its acceleration back. So h is
+  the speed the rotor runs on to, past 1.10 x rated, the larger (smoothly) of two
+  bounds, each of which alone let an adversary trip: speed plus a^2 / (2 alpha), with
+  alpha the slowest braking the pitch gives at its rate (S1's sensitivity at fine
+  pitch), which holds a gust rising while the pitch turns but misses that at a
+  tip-speed ratio near 4 a turn toward feather first raises Cp (a rotor slowed by
+  feathering and then sent to fine pitch at 20 to 25 m/s reached 1.21 to 1.37 x rated
+  on it); and 4 s of the rotor's own torque balance under the feather, in the wind it
+  sees now (`env.run_on`), which reads that rise but not a gust (alone, the extreme
+  gust's rise after its dip carried a controller at fine pitch to 1.28 x rated). Real supervisors shut the turbine down there
   (a fault stop, [S29]); this one hands control back once the speed is down, which a
   window of established operation needs, and which ROSCO's and DTU's graded pitch
   actions also do [S29]. It acts on the true speed, as the safety system does.

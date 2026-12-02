@@ -140,11 +140,12 @@ def test_a_long_ring_down_stays_inside_the_sixteen_open_points():
 def test_the_plant_charges_the_rainflow_count_of_its_own_moment():
     """Ten minutes of the turbine in turbulence under its reset's own pitch and
     torque: the tower's charges, at its price, add up to the ASTM count of the
-    base moment the run went through."""
+    base moment the run went through. The overspeed level is lifted and the
+    supervisor off, so the pitch and torque stay the reset's."""
     spec = REGISTRY["wind_turbine"]
     env = spec.make_env()
     p = spec.make_test_params(v_mean_range=(18.0, 18.0), sensor_noise_scale=0.0)
-    free = p.replace(overspeed_factor=1e9)
+    free = p.replace(overspeed_factor=1e9, supervisor=0.0)
     _, s0 = env.reset_env(jax.random.PRNGKey(6), p)
     held = env.initial_action(s0, p)
 

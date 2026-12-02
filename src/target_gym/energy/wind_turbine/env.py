@@ -772,16 +772,65 @@ def supervisor_margin(omega, acceleration, params: WindTurbineParams):
     return omega + lead**2 / (2.0 * alpha) - p.supervisor_speed * rated
 
 
+#: The supervisor's look-ahead, steps: 4 s, longer than the pitch takes from
+#: fine pitch to its balance in the strongest wind a reset draws (36 deg at 8
+#: deg/s).
+SUPERVISOR_STEPS = 16
+
+
+def run_on(state: "WindTurbineState", params: WindTurbineParams):
+    """The highest speed the rotor reaches, rad/s, if its pitch turns toward
+    feather now at its rate and the generator loads to the set point, in the
+    wind the rotor sees now with its wake held where it is: the rotor's own
+    torque balance over ``SUPERVISOR_STEPS`` steps, read as a smooth maximum
+    (a log-sum-exp at a tenth of the supervisor's width, at most 0.3 of it over
+    the maximum)."""
+    p = params
+    inertia = drivetrain_inertia(p)
+    v_rel = state.v_wind - state.v_tower
+    w_qs, _ = induction(state.omega, v_rel, state.pitch, p)
+    v_eff = v_rel - p.dynamic_inflow * (state.w_induced - w_qs)
+
+    def ahead(carry, _):
+        omega, pitch, torque = carry
+        tau, _ = aerodynamic_torque(omega, v_eff, pitch, p)
+        load = jnp.minimum(torque, power_limit_torque(omega, state.target_power, p))
+        omega = jnp.maximum(omega + p.delta_t * (tau - p.N_gear * load) / inertia, 1e-3)
+        pitch = jnp.minimum(pitch + p.pitch_rate_max * p.delta_t, p.pitch_max)
+        torque = jnp.minimum(torque + p.torque_rate_max * p.delta_t, p.torque_max)
+        return (omega, pitch, torque), omega
+
+    start = (state.omega, state.pitch, state.torque)
+    _, omegas = jax.lax.scan(ahead, start, None, length=SUPERVISOR_STEPS)
+    scale = 0.1 * p.supervisor_width * omega_rated(p)
+    speeds = jnp.concatenate([jnp.reshape(state.omega, (1,)), omegas])
+    return scale * jax.nn.logsumexp(speeds / scale)
+
+
 def supervisor_level(state: "WindTurbineState", params: WindTurbineParams):
     """The overspeed supervisor's level s in [0, 1] at ``state``: how far the
     next step's commands are taken toward its protection (``compute_next_state``).
-    s = sigmoid(h / eps), h from ``supervisor_margin`` and eps
-    ``supervisor_width`` times rated speed; 0 with the supervisor off. Speed
-    alone is not enough: with the supervisor at 1.10 times rated on speed alone,
-    a controller driving the pitch to fine at 25 m/s reaches 1.29 (2026-12-02)."""
+    s = sigmoid(h / eps), eps ``supervisor_width`` times rated speed, 0 with the
+    supervisor off. h is the larger, smoothly, of two run-ons past the
+    supervisor's speed, each of which misses a case the other holds (2026-12-02):
+
+    - ``supervisor_margin``: speed and acceleration, braked no faster than S1's
+      sensitivity at fine pitch allows. It holds a gust that rises while the
+      pitch turns (the extreme operating gust after its dip), but at a tip-speed
+      ratio near 4, in strong wind at fine pitch, turning toward feather first
+      raises Cp, and a rotor slowed by feathering and then sent to fine pitch at
+      20 to 25 m/s ran on to 1.21 to 1.37 times rated on it alone.
+    - ``run_on``: the rotor's own torque balance under the feather, which reads
+      that rise of Cp, but holds the wind where it is.
+
+    On speed alone, a controller driving the pitch to fine at 25 m/s reaches
+    1.29 times rated with the supervisor at 1.10."""
     p = params
     width = p.supervisor_width * omega_rated(p)
-    h = supervisor_margin(state.omega, rotor_acceleration(state, p), p)
+    bound = supervisor_margin(state.omega, rotor_acceleration(state, p), p)
+    ahead = run_on(state, p) - p.supervisor_speed * omega_rated(p)
+    scale = 0.1 * width
+    h = scale * jnp.logaddexp(bound / scale, ahead / scale)
     return jnp.where(p.supervisor > 0.5, jax.nn.sigmoid(h / width), 0.0)
 
 
