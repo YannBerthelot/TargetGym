@@ -52,10 +52,10 @@ from target_gym.transfer.perturbations import (
 
 #: The dev split's seed: public, so anyone can develop on dev plants.
 DEV_SEED = 20261202
-#: PLACEHOLDER: the test split's seed, a constant the owner sets at the 0.8.0
-#: tag. Until then the test split refuses to build. It must differ from
-#: ``DEV_SEED``.
-TEST_SEED: int | None = None
+#: The test split's seed, drawn from the OS random source on the owner's
+#: choice (2026-12-02) and fixed for 0.8.0. It is public like everything here:
+#: develop on ``dev`` plants, report on ``test`` plants.
+TEST_SEED: int | None = 1485577074
 #: Plants a split holds at each level.
 N_PLANTS = 8
 LEVELS = (0, 1, 2, 3)
