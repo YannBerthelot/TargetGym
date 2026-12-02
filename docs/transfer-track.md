@@ -1,0 +1,81 @@
+# Transfer track
+
+A controller is designed on a model and then runs on a plant that differs from
+it. Transmitters read a little high, valves stick, a heat-transfer coefficient
+is not the textbook's, a reading arrives late. The transfer track measures how
+much of a policy's performance survives that. You design on the simulator
+`tg.make` gives you, the **design model**, and are scored, without retraining,
+on **hidden plants** that differ from it the way real plants of the family
+differ from their models.
+
+It runs on the five scored tasks: `hvac`, `cstr`, `reactor`, `wind_turbine` and
+`distillation`. Each value on it is a [certified value](certified-evaluation.md),
+with its standard error.
+
+## Scoring a policy on hidden plants
+
+```python
+# doc: records -- builds a frozen reference
+import target_gym as tg
+from target_gym import certified, transfer
+
+policy = tg.make_reference("cstr")          # your policy goes here
+plant_id = transfer.list_plants("cstr", split="dev", level=1)[0]
+hidden = transfer.plant(plant_id)
+gap = certified.gap("cstr", policy, hidden, "normal", episodes=16, method="mc")
+print(f"cost on the plant less on the model: {gap.mean:+.4f} +- {gap.se:.4f}")
+```
+
+`certified.gap` runs each episode on the plant and on the design model with the
+same random numbers, so the difference is measured far more precisely than
+either value alone. A positive gap is cost the model error added.
+
+To score a policy over a whole split, use `transfer.evaluate`:
+
+```python
+# doc: skip -- runs eight plants, minutes on a laptop
+report = transfer.evaluate("cstr", policy, split="test", level=2)
+report["median"], report["worst"]     # the policy's value: median plant, worst decile
+report["gap_median"], report["saving"]
+```
+
+Per plant, it gives your policy's value, its gap to the design model and its
+saving over the reference controller on the same plant. Over the plants, it
+gives the median, the worst decile, the mean trip rate, and the saving on the
+summed values with its interval. Use `dev` plants to develop, and report
+`test` plants.
+
+## The plants
+
+- **Levels.** Level `L`, 0 to 3, scales every error. Level 0 is the design
+  model exactly; level 3 is the full sourced range. Report a curve over levels
+  1 to 3 rather than one level.
+- **Splits.** Each split holds eight plants per level, drawn from its seed:
+  `dev` from 20261202, `test` from 1485577074. `test` also holds at least one
+  kind of error `dev` lacks, so tuning to the `dev` plants does not carry over
+  for free. Both seeds are in the package. "Hidden" is a convention: develop
+  on `dev`, report on `test`, and never read a plant's parameters from the
+  policy.
+- **What differs.** Each task's catalogue (`transfer.catalogue(task)`) lists its
+  errors, each with its magnitude per level and its source:
+  - instrument and actuator errors: transmitter bias, drift, extra noise and
+    delay; valve dead band, lag and rate limit;
+  - parameter spreads: numbers the model fixes but real plants spread over
+    a published range;
+  - one or two documented deviations: physics the design model leaves out on
+    purpose (its `PHYSICS.md` says which), present in the hidden plant.
+
+  The tables are on each task's page: [hvac](transfer/hvac.md),
+  [cstr](transfer/cstr.md), [reactor](transfer/reactor.md) and
+  [distillation](transfer/distillation.md).
+- **Same job.** A hidden plant keeps the task's observation and action spaces,
+  its scenarios and its score. Only the plant changes.
+
+## What it cannot tell you
+
+- **Zero shot only.** 0.8.0 scores a policy as designed. Real commissioning
+  also tunes on the plant, from logged data or a few hours of tests. Those
+  tracks come in a later version.
+- **These errors, not every error.** A catalogue holds the errors its sources
+  support. A policy that survives them may still fail on an error no catalogue
+  lists.
