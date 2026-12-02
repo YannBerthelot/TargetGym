@@ -38,12 +38,14 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-#: The estimator the certified-evaluation study found better, per task
-#: (2026-12-02): RQMC where the reset carries the variance (cstr 297x on its
-#: main scenario, the reactor 29x and more), MC where the steps' noise does
-#: (distillation 0.9 to 15x, wind_turbine about 1x). hvac gains 1.4 to 1.8x from
-#: the reset alone. Any other task: MC.
-AUTO = {"cstr": "rqmc", "reactor": "rqmc", "hvac": "rqmc"}
+#: The estimator measured better per task, on tg.score's own cost, the
+#: reference, 1024 episodes each way (scripts/certified_compare.py, bob,
+#: 2026-12-02). How many MC episodes match one RQMC episode, per scenario: cstr
+#: 100 to 119 000, distillation 1 on normal (instrument noise) and 20 to 11 000
+#: on its steps, hvac 1.2 to 2.6. wind_turbine as frozen holds trip cascades
+#: about once in 1000 episodes that carry most of its value, which RQMC's few
+#: replicates can miss outright, so it stays MC. Any other task: MC.
+AUTO = {"cstr": "rqmc", "reactor": "rqmc", "hvac": "rqmc", "distillation": "rqmc"}
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.
 FIRST_SEED = 10_000_000

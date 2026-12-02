@@ -97,8 +97,8 @@ report = transfer.evaluate("cstr", policy, split="dev", level=1)
 | Package | Files | Who |
 |---|---|---|
 | Certified evaluator | `src/target_gym/certified.py`, `tests/certified/` | this session |
-| Transfer core | `src/target_gym/transfer/{__init__,perturbations,plants,protocol}.py`, `tests/transfer/` (not `catalogue/`, `hidden/`) | transfer-core session |
-| Catalogues | `src/target_gym/transfer/catalogue/<task>.py`, `src/target_gym/transfer/hidden/<task>.py`, their tests | catalogue session |
+| Transfer core | `src/target_gym/transfer/{__init__,perturbations,plants,protocol}.py`, `tests/transfer/` (not `catalogues/`, `hidden/`) | transfer-core session |
+| Catalogues | `src/target_gym/transfer/catalogues/<task>.py`, `src/target_gym/transfer/hidden/<task>.py`, their tests | catalogue session |
 | Records and docs | `data/transfer/<task>.json`, `docs/transfer-track.md`, `docs/certified-evaluation.md`, each card's catalogue section, the CHANGELOG | this session, once the three merge |
 
 - **Additive only.** Nothing in a task package, `base.py`, `reward.py`, the
