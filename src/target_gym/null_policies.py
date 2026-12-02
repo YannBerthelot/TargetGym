@@ -214,30 +214,32 @@ class Table(NamedTuple):
     scale: np.ndarray
     coef: np.ndarray
 
-    def features(self, targets) -> np.ndarray:
-        z = (np.asarray(targets, float) - self.mean) / self.scale
+    def features(self, targets, xp=np) -> np.ndarray:
+        z = (xp.asarray(targets) - self.mean) / self.scale
         i, j = np.triu_indices(z.shape[1])
-        return np.hstack([np.ones((len(z), 1)), z, z[:, i] * z[:, j]])
+        return xp.hstack([xp.ones((len(z), 1)), z, z[:, i] * z[:, j]])
 
-    def __call__(self, targets) -> np.ndarray:
-        return self.features(targets) @ self.coef
+    def __call__(self, targets, xp=np) -> np.ndarray:
+        if xp is np:
+            targets = np.asarray(targets, float)
+        return self.features(targets, xp) @ self.coef
 
 
-def _rod_integrator(obs):
+def _rod_integrator(obs, xp=np):
     """The review's rod integrator: 0.0163 per step on the reactivity, whose
     span is 0.015, moving the rod from where it is read. No boron, and the turbine
     on its plan (the third action at +1)."""
     rod = obs[:, [2]] + 2.0 / 0.015 * 0.0163 * (obs[:, [3]] - obs[:, [0]])
-    return np.hstack([rod, np.zeros_like(rod), np.ones_like(rod)])
+    return xp.hstack([rod, xp.zeros_like(rod), xp.ones_like(rod)])
 
 
-def _tavg_integrator(obs):
+def _tavg_integrator(obs, xp=np):
     """A plain integrator on what the rods control, moving the rod from where it is
     read. SIMC's gain on a hand bump test of the rebuilt plant: 19 K per unit of
     action, a lag of one 30 s step and a step of delay, so 1 / (2 * 19 * 2). No
     boron, and the turbine on its plan (the third action at +1)."""
     rod = obs[:, [2]] + 0.0132 * (obs[:, [5]] - obs[:, [4]])
-    return np.hstack([rod, np.zeros_like(rod), np.ones_like(rod)])
+    return xp.hstack([rod, xp.zeros_like(rod), xp.ones_like(rod)])
 
 
 #: Per task, the policies a review found to beat the expert. The rebuild's
@@ -304,6 +306,68 @@ def null_policies(name: str) -> list[Null]:
         gains = np.asarray(row["i_gains"], float)
         out.append(Null("I-only", lambda o: table(o[:, targets]), gains))
     out.extend(Null(*witness) for witness in WITNESSES.get(name, ()))
+    return out
+
+
+class _Compiled:
+    """A ``Null`` in the experts' form, pure JAX: ``feedforward(obs, xp)`` on a
+    batch of one, and the integrator on the tracked errors in ``memory``."""
+
+    def __init__(self, feedforward, gains, info):
+        self.feedforward, self.gains = feedforward, gains
+        self.target, self.value = list(info.target_index), list(info.value_index)
+        self.low, self.high = info.action_low, info.action_high
+
+    def reset(self, n_envs=None):
+        import jax.numpy as jnp
+
+        n = len(self.low)
+        return jnp.zeros((n,) if n_envs is None else (n_envs, n), jnp.float32)
+
+    def step(self, memory, obs):
+        import jax.numpy as jnp
+
+        ff = self.feedforward(obs[None], jnp)[0].astype(jnp.float32)
+        # One column of feedforward moves every actuator, as Null's carry
+        # broadcasts it.
+        ff = jnp.broadcast_to(ff, jnp.shape(self.low))
+        if self.gains is None:
+            return ff, memory
+        error = obs[jnp.asarray(self.target)] - obs[jnp.asarray(self.value)]
+        memory = jnp.clip(memory + self.gains @ error, self.low - ff, self.high - ff)
+        return ff + memory, memory
+
+
+def compiled(name: str) -> dict:
+    """Every null policy of ``name`` (:func:`null_policies`), by name, in the
+    experts' form and pure JAX, so it runs compiled beside a scored line
+    (``target_gym.certified``). Each acts as its ``Null`` does."""
+    import jax.numpy as jnp
+
+    row = records.load_row("null_policies", name)
+    if not row:
+        raise ValueError(f"no stored null policies for {name!r}")
+    spec = REGISTRY[name]
+    info = task_info(name, spec.make_env(), spec.make_test_params(), 1)
+    low, high = info.action_low, info.action_high
+    targets = list(info.target_index)
+    table = Table(*(np.asarray(row["table"][k], float) for k in Table._fields))
+
+    def constant(u):
+        return lambda o, xp: xp.tile(xp.asarray(u, xp.float32), (len(o), 1))
+
+    out = {
+        f"constant {f}": _Compiled(constant(low + f * (high - low)), None, info)
+        for f in (0.0, 0.5, 1.0)
+    }
+    if name in ECHO:
+        out["echo"] = _Compiled(lambda o, xp: o[:, targets], None, info)
+    out["table"] = _Compiled(lambda o, xp: table(o[:, targets], xp), None, info)
+    if row["i_gains"] is not None:
+        gains = jnp.asarray(row["i_gains"], jnp.float32)
+        out["I-only"] = _Compiled(lambda o, xp: table(o[:, targets], xp), gains, info)
+    for witness, fn in WITNESSES.get(name, ()):
+        out[witness] = _Compiled(fn, None, info)
     return out
 
 

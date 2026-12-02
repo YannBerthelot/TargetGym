@@ -6,6 +6,24 @@ spaces and score, with the catalogue's perturbations drawn in.
 """
 
 from target_gym.transfer.perturbations import Entry
-from target_gym.transfer.plants import catalogue, register
+from target_gym.transfer.plants import (
+    PlantId,
+    apply,
+    catalogue,
+    list_plants,
+    make_plant,
+    register,
+)
+from target_gym.transfer.protocol import evaluate, plant
 
-__all__ = ["Entry", "catalogue", "register"]
+__all__ = [
+    "Entry",
+    "PlantId",
+    "apply",
+    "catalogue",
+    "evaluate",
+    "list_plants",
+    "make_plant",
+    "plant",
+    "register",
+]
