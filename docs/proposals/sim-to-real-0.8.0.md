@@ -80,6 +80,17 @@ report = transfer.evaluate("cstr", policy, split="dev", level=1)
 | wind_turbine | chosen on the wind session's fixed commit, sourced |
 
 - Hidden parameters never appear in the observation (tested).
+- **Draws.** A plant's `reset_env` makes exactly the design model's
+  `jax.random` draws, in the same order. It keeps its own key in its state,
+  `jax.random.fold_in(reset_key, c)`, and draws its own noise in `step_env`
+  from that key. The step key reaches the inner env unchanged and may be `None`
+  (the reactor's scored stream steps that way). This is what lets the
+  evaluator script the reset for RQMC and pair design and plant episodes on
+  common random numbers (tested on every plant).
+- **Plants run where the design env runs:** in `scorecard.rollouts` and
+  `scoring_runs.stream` (each takes `env=`), answering every attribute the
+  design env has. `transfer.apply(plant_id, design_params)` layers a plant onto
+  any design params: a scenario's, the reference's, the stream's.
 
 ## 4. Files, sessions and rules
 
