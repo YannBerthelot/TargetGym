@@ -17,6 +17,9 @@ from __future__ import annotations
 import dataclasses
 import zlib
 
+import jax
+import jax.numpy as jnp
+
 KINDS = ("generic", "spread", "deviation")
 #: On an action channel (``Entry.target`` an index into the action).
 ACTUATOR_OPS = ("dead_band", "lag", "rate")
@@ -104,4 +107,55 @@ class Entry:
     @property
     def salt(self) -> int:
         """A stable integer for this entry's name, for its draws and noise."""
-        return zlib.crc32(self.name.encode())
+        return zlib.crc32(self.name.encode()) & 0x7FFFFFFF
+
+
+#: Salt for the extra noise's key, apart from ``base``'s reading streams.
+_NOISE = 0x54524E53
+
+
+def actuator(op: str, v, command, held, span, dt):
+    """What actuator ``op`` at value ``v`` outputs for ``command``, given its
+    output last step ``held``; the output is also what it holds next. ``span``
+    is the action's range on this channel and ``dt`` the control step. At
+    ``v = 0`` the output is ``command``."""
+    on = v > 0
+    safe = jnp.where(on, v, 1.0)
+    gap = command - held
+    if op == "dead_band":
+        half = 0.5 * v * span
+        out = jnp.where(jnp.abs(gap) > half, command - jnp.sign(gap) * half, held)
+    elif op == "lag":
+        out = held + (1.0 - jnp.exp(-dt / safe)) * gap
+    elif op == "rate":
+        most = span * dt / safe
+        out = held + jnp.clip(gap, -most, most)
+    else:
+        raise ValueError(f"{op} is not an actuator op")
+    return jnp.where(on, out, command)
+
+
+def push(line, reading):
+    """The delay line ``line`` (newest first) after this step's ``reading``."""
+    new = jnp.reshape(reading, (1,)).astype(line.dtype)
+    return jnp.concatenate([new, line[:-1]])
+
+
+def sensor(op: str, v, reading, *, line=None, time=0, dt=1.0, key=None):
+    """What sensor ``op`` at value ``v`` reports for the true ``reading`` at
+    step ``time`` (``Entry``). ``delay`` reads its ``line`` (``push``), whose
+    first element is ``reading``; ``noise`` draws from ``key`` and ``time``. At
+    ``v = 0`` the report is ``reading``."""
+    if op == "delay":
+        k = jnp.minimum(jnp.round(v / dt).astype(jnp.int32), line.shape[0] - 1)
+        return jnp.where(k > 0, line[k], reading)
+    if op == "bias":
+        out = reading + v
+    elif op == "drift":
+        out = reading + v * jnp.asarray(time, reading.dtype) * dt
+    elif op == "noise":
+        key = jax.random.fold_in(jax.random.fold_in(key, _NOISE), time)
+        out = reading + v * jax.random.normal(key, (), reading.dtype)
+    else:
+        raise ValueError(f"{op} is not a sensor op")
+    return jnp.where(v != 0, out, reading)

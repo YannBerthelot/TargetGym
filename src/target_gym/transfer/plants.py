@@ -11,22 +11,69 @@ one installed with :func:`register`. It defines:
   task's params class or a subclass whose added fields, at their defaults,
   switch every deviation off, and there it must equal the design model bit for
   bit. A ``deviation`` entry targets one of those fields.
+
+A plant's environment wraps the design one (or ``hidden_env()``). Its state
+and params are the task's own classes with one field added, ``transfer``: on
+the state the operators' memory, on the params the realised value of each
+generic entry, by name. Spreads and deviations are written into the params'
+fields. So every field reads as on the design model, ``tg.make``'s runners and
+scenarios work on it, and the eight plants of a split share one compilation.
 """
 
 from __future__ import annotations
 
+import dataclasses
+import functools
 import importlib
+import zlib
 from types import SimpleNamespace
+from typing import NamedTuple
 
-from target_gym.transfer.perturbations import SPLITS
+import jax
+import jax.numpy as jnp
+import numpy as np
+from flax import struct
+from gymnax.environments import environment
+
+from target_gym.base import true_obs
+from target_gym.transfer.perturbations import (
+    ACTUATOR_OPS,
+    FIELD_OPS,
+    SENSOR_OPS,
+    SPLITS,
+    actuator,
+    push,
+    sensor,
+)
+
+#: The dev split's seed: public, so anyone can develop on dev plants.
+DEV_SEED = 20261202
+#: PLACEHOLDER: the test split's seed, a constant the owner sets at the 0.8.0
+#: tag. Until then the test split refuses to build. It must differ from
+#: ``DEV_SEED``.
+TEST_SEED: int | None = None
+#: Plants a split holds at each level.
+N_PLANTS = 8
+LEVELS = (0, 1, 2, 3)
 
 _REGISTERED: dict[str, SimpleNamespace] = {}
+_INNER: dict[str, environment.Environment] = {}
+
+
+class PlantId(NamedTuple):
+    """One hidden plant: ``make_plant(*plant_id)`` builds it."""
+
+    task: str
+    split: str
+    index: int
+    level: int
 
 
 def register(task: str, entries=None, hidden_env=None) -> None:
     """Install a catalogue for ``task`` in place of its module: ``entries`` as
     ``ENTRIES`` and ``hidden_env`` as ``hidden_env``. ``entries=None`` removes
     it, and the module is used again."""
+    _INNER.pop(task, None)
     if entries is None:
         _REGISTERED.pop(task, None)
         return
@@ -69,3 +116,262 @@ def entries(task: str, split: str) -> tuple:
     if split not in SPLITS:
         raise ValueError(f"split {split!r} not in {SPLITS}")
     return tuple(e for e in catalogue(task) if split in e.splits)
+
+
+def _seed(split: str) -> int:
+    if split == "dev":
+        return DEV_SEED
+    if split != "test":
+        raise ValueError(f"split {split!r} not in {SPLITS}")
+    if TEST_SEED is None:
+        raise RuntimeError("the test split's seed is set at the tag (plants.TEST_SEED)")
+    if TEST_SEED == DEV_SEED:
+        raise ValueError("TEST_SEED must differ from DEV_SEED")
+    return TEST_SEED
+
+
+def list_plants(task: str, split: str = "dev", level: int = 1) -> list[PlantId]:
+    """The ``N_PLANTS`` plants of ``task``'s ``split`` at ``level``."""
+    _seed(split)
+    entries(task, split)
+    if level not in LEVELS:
+        raise ValueError(f"level {level} not in {LEVELS}")
+    return [PlantId(task, split, i, level) for i in range(N_PLANTS)]
+
+
+def _draw(entry, seed: int, task: str, index: int) -> float:
+    """The entry's ``z`` on plant ``index``: the same at every level."""
+    rng = np.random.default_rng([seed, zlib.crc32(task.encode()), index, entry.salt])
+    return float(rng.uniform(-1.0 if entry.signed else 0.0, 1.0))
+
+
+def _moved(x, op: str, v: float):
+    if isinstance(x, tuple):
+        return tuple(_moved(y, op, v) for y in x)
+    if isinstance(x, bool) or not np.issubdtype(np.asarray(x).dtype, np.number):
+        raise TypeError(f"{op} moves numbers, not {x!r}")
+    return x * (1.0 + v) if op == "scale" else x + v
+
+
+_DESIGN: dict[type, type] = {}
+
+
+@functools.cache
+def _with_memory(cls: type) -> type:
+    """``cls`` with the ``transfer`` field added."""
+    name = f"Plant{cls.__name__}"
+    namespace = {
+        "__annotations__": {"transfer": dict},
+        "transfer": struct.field(default_factory=dict, kw_only=True),
+        "__module__": __name__,
+        "__qualname__": name,
+    }
+    out = struct.dataclass(type(name, (cls,), namespace))
+    _DESIGN[out] = cls
+    return out
+
+
+def _fields(obj) -> dict:
+    return {
+        f.name: getattr(obj, f.name)
+        for f in dataclasses.fields(obj)
+        if f.init and f.name != "transfer"
+    }
+
+
+def _design(state):
+    """``state`` as the design model's class, without the memory."""
+    return _DESIGN.get(type(state), type(state))(**_fields(state))
+
+
+def _inner(task: str, module):
+    if task not in _INNER:
+        from target_gym import registry
+
+        make = getattr(module, "hidden_env", registry.get(task).make_env)
+        _INNER[task] = make()
+    return _INNER[task]
+
+
+def make_plant(
+    task: str, split: str = "dev", index: int = 0, level: int = 1, *, params=None
+):
+    """Hidden plant ``index`` of ``task``'s ``split`` at ``level``: ``(env, params)``.
+
+    ``params`` is the design configuration the plant perturbs: by default the
+    scored one (``tg.make``), else a scenario's or a reference's. A scenario
+    override applied to the plant's params later replaces a spread on the same
+    field, so build a plant per scenario this way. ``params.transfer`` holds
+    the realised generic values; the environment refuses params without it.
+    The draws depend on the split's seed, the task, ``index`` and each entry's
+    name, so a plant is the same on every machine and run.
+    """
+    seed = _seed(split)
+    if not 0 <= index < N_PLANTS or level not in LEVELS:
+        raise ValueError(f"index {index} or level {level} out of range")
+    module = _module(task)
+    carried = entries(task, split)
+    inner = _inner(task, module)
+    if params is None:
+        from target_gym import registry
+
+        params = registry.get(task).make_test_params()
+    v = {e.name: e.magnitude[level] * _draw(e, seed, task, index) for e in carried}
+    generic = {e.name: jnp.float32(v[e.name]) for e in carried if e.op not in FIELD_OPS}
+    p = _with_memory(type(inner.default_params))(**_fields(params), transfer=generic)
+    for e in carried:
+        if e.op in FIELD_OPS and v[e.name] != 0:
+            moved = _moved(getattr(p, e.target), e.op, v[e.name])
+            p = p.replace(**{e.target: moved})
+    return PlantEnv(inner, carried, p, (task, split, carried, type(inner))), p
+
+
+class PlantEnv(environment.Environment):
+    """A hidden plant: ``inner`` with ``carried``'s generic operators around
+    its ``step_env`` and ``get_obs``. Built by :func:`make_plant`; anything it
+    does not define is the inner environment's. Two plants of one task and
+    split compare equal, so caches keyed on the environment share their
+    compilation; their values come from the params.
+    """
+
+    def __init__(self, inner, carried, params, key):
+        self.inner, self._params, self._key = inner, params, key
+        rank = (ACTUATOR_OPS + SENSOR_OPS).index
+        ordered = sorted(
+            carried, key=lambda e: rank(e.op) if e.op not in FIELD_OPS else 0
+        )
+        self._actuators = tuple(e for e in ordered if e.op in ACTUATOR_OPS)
+        # Delays first: the other errors apply to what a late reading reports.
+        self._sensors = tuple(e for e in ordered if e.op in SENSOR_OPS)
+        dt = self._dt(inner.default_params)
+        self._depth = {
+            e.name: 1 + round(e.magnitude[-1] / dt)
+            for e in self._sensors
+            if e.op == "delay"
+        }
+
+    def __eq__(self, other):
+        return isinstance(other, PlantEnv) and self._key == other._key
+
+    def __hash__(self):
+        return hash(self._key)
+
+    def __getattr__(self, name):
+        if name.startswith("__") or "inner" not in self.__dict__:
+            raise AttributeError(name)
+        return getattr(self.inner, name)
+
+    @property
+    def default_params(self):
+        return self._params
+
+    def _p(self, params):
+        p = self._params if params is None else params
+        if not isinstance(getattr(p, "transfer", None), dict):
+            raise TypeError(
+                "a plant runs on make_plant's params (they carry .transfer)"
+            )
+        return p
+
+    def _dt(self, p):
+        return getattr(self.inner, "control_period", 1) * p.delta_t
+
+    def _with(self, state, p):
+        """``state`` with memory: a design state starts fresh memory here."""
+        if type(state) in _DESIGN:
+            return state
+        obs = self.inner.get_obs(state, p)
+        held = getattr(state, "actuator_held", None)
+        memory = {}
+        for e in self._actuators:
+            at = 0.0 if held is None else jnp.ravel(held)[e.target]
+            memory[e.name] = jnp.asarray(at, jnp.float32)
+        for e in self._sensors:
+            if e.op == "delay":
+                memory[e.name] = jnp.full((self._depth[e.name],), obs[e.target])
+        return _with_memory(type(state))(**_fields(state), transfer=memory)
+
+    def _read(self, obs, state, p):
+        """The observation the instruments report: ``obs`` through the
+        sensor operators."""
+        for e in self._sensors:
+            key = None
+            if e.op == "noise":
+                key = jax.random.fold_in(state.sensor_key, e.salt)
+            x = sensor(
+                e.op,
+                p.transfer[e.name],
+                obs[e.target],
+                line=state.transfer.get(e.name),
+                time=state.time,
+                dt=self._dt(p),
+                key=key,
+            )
+            obs = obs.at[e.target].set(x)
+        return obs
+
+    def reset_env(self, key, params=None):
+        p = self._p(params)
+        obs, state = self.inner.reset_env(key, p)
+        state = self._with(state, p)
+        return self._read(obs, state, p), state
+
+    def step_env(self, key, state, action, params=None):
+        p = self._p(params)
+        state = self._with(state, p)
+        memory = dict(state.transfer)
+        if self._actuators:
+            space = self.inner.action_space(p)
+            span = jnp.broadcast_to(space.high - space.low, space.shape)
+            action = jnp.reshape(jnp.asarray(action), space.shape)
+            for e in self._actuators:
+                out = actuator(
+                    e.op,
+                    p.transfer[e.name],
+                    action[e.target],
+                    memory[e.name],
+                    span[e.target],
+                    self._dt(p),
+                )
+                memory[e.name] = out
+                action = action.at[e.target].set(out)
+        obs, new, reward, done, info = self.inner.step_env(
+            key, _design(state), action, p
+        )
+        for e in self._sensors:
+            if e.op == "delay":
+                memory[e.name] = push(memory[e.name], obs[e.target])
+        new = _with_memory(type(new))(**_fields(new), transfer=memory)
+        if "last_state" in info:
+            info = {**info, "last_state": new}
+        return self._read(obs, new, p), new, reward, done, info
+
+    def get_obs(self, state, params=None, key=None):
+        p = self._p(params)
+        state = self._with(state, p)
+        return self._read(self.inner.get_obs(_design(state), p), state, p)
+
+    def _true_obs(self, state, params=None):
+        """The plant now, with no instrument (``base.true_obs``)."""
+        return true_obs(self.inner, _design(state), self._p(params))
+
+    get_obs.__wrapped__ = _true_obs
+
+    def is_terminated(self, state, params):
+        return self.inner.is_terminated(_design(state), params)
+
+    def is_truncated(self, state, params):
+        return self.inner.is_truncated(_design(state), params)
+
+    @property
+    def num_actions(self):
+        return self.inner.num_actions
+
+    def action_space(self, params=None):
+        return self.inner.action_space(params)
+
+    def observation_space(self, params):
+        return self.inner.observation_space(params)
+
+    def state_space(self, params):
+        return self.inner.state_space(params)
