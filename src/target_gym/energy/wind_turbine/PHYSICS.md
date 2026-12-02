@@ -377,9 +377,21 @@ ASTM count written from the standard.
   pitch), which holds a gust rising while the pitch turns but misses that at a
   tip-speed ratio near 4 a turn toward feather first raises Cp (a rotor slowed by
   feathering and then sent to fine pitch at 20 to 25 m/s reached 1.21 to 1.37 x rated
-  on it); and 4 s of the rotor's own torque balance under the feather, in the wind it
-  sees now (`env.run_on`), which reads that rise but not a gust (alone, the extreme
-  gust's rise after its dip carried a controller at fine pitch to 1.28 x rated). Real supervisors shut the turbine down there
+  on it); and 4 s of the rotor's own torque balance under the feather (`env.run_on`),
+  which reads that rise, in a wind rising as fast as the design gust can: the
+  extreme operating gust of the turbine's class at the mean wind [S13], its rise
+  envelope from any point of it (`env.gust_rise`, 8.7 m/s within 2.75 s at 21 m/s,
+  class A). With the wind held instead, a rotor slowed and pitched fine as the gust
+  began to rise ran on to 1.21 to 1.30 x rated. With both, no run of the adversarial
+  grid trips (3,300 runs: fine pitch, a grid loss, random switching among the extremes,
+  every mean wind, the class A turbulence pinned at +4 sigma, the gust at any time);
+  the highest speed is 1.19 x rated. The supervisor costs the expert nothing: on
+  2,048 windows a scenario its cost falls 1 % (normal), 4 % (gusty) and 35 %
+  (extreme gust) against the plant without it, since an early, gentle feather swings
+  the tower less than the late one the expert makes alone. Two other designs were
+  dropped: a latch that holds s for 2 s or more (the expert's PI winds up while the
+  plant ignores it: its extreme-gust cost rose twentyfold), and a speed of 1.08 (no
+  run above 1.145, but it takes over half of the gusty windows). Real supervisors shut the turbine down there
   (a fault stop, [S29]); this one hands control back once the speed is down, which a
   window of established operation needs, and which ROSCO's and DTU's graded pitch
   actions also do [S29]. It acts on the true speed, as the safety system does.

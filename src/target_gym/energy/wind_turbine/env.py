@@ -39,6 +39,7 @@ from typing import Tuple
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 from flax import struct
 from jax.scipy.ndimage import map_coordinates
 from jax.tree_util import Partial as partial
@@ -776,24 +777,44 @@ def supervisor_margin(omega, acceleration, params: WindTurbineParams):
 #: fine pitch to its balance in the strongest wind a reset draws (36 deg at 8
 #: deg/s).
 SUPERVISOR_STEPS = 16
+#: The extreme operating gust's rise envelope per unit of V_gust, on a 0.05 s grid
+#: of lead times: the most the gust's shape (``gust``) climbs within each lead,
+#: from any point of it, never falling as the lead grows.
+_LEAD = 0.05
+_SHAPE = -0.37 * (
+    np.sin(3.0 * np.pi * np.arange(0.0, EOG_SECONDS, _LEAD) / EOG_SECONDS)
+    * (1.0 - np.cos(2.0 * np.pi * np.arange(0.0, EOG_SECONDS, _LEAD) / EOG_SECONDS))
+)
+_LATER = np.arange(_SHAPE.size)[:, None] + np.arange(_SHAPE.size + 1)[None, :]
+GUST_RISE = np.maximum.accumulate(
+    np.max(_SHAPE[np.minimum(_LATER, _SHAPE.size - 1)] - _SHAPE[:, None], axis=0)
+)
+
+
+def gust_rise(lead, v_mean, params: WindTurbineParams):
+    """The most the extreme operating gust at mean wind ``v_mean`` can raise the
+    wind within ``lead`` s from any point of it, m/s (``GUST_RISE``)."""
+    index = jnp.arange(GUST_RISE.size) * _LEAD
+    return gust_magnitude(v_mean, params) * jnp.interp(lead, index, GUST_RISE)
 
 
 def run_on(state: "WindTurbineState", params: WindTurbineParams):
     """The highest speed the rotor reaches, rad/s, if its pitch turns toward
     feather now at its rate and the generator loads to the set point, in the
-    wind the rotor sees now with its wake held where it is: the rotor's own
-    torque balance over ``SUPERVISOR_STEPS`` steps, read as a smooth maximum
-    (a log-sum-exp at a tenth of the supervisor's width, at most 0.3 of it over
-    the maximum)."""
+    wind the rotor sees now, its wake held where it is, rising as fast as the
+    extreme operating gust can (``gust_rise``, the design gust of the turbine's
+    class at this mean wind [S13]): the rotor's own torque balance over
+    ``SUPERVISOR_STEPS`` steps, read as a smooth maximum (a log-sum-exp at a
+    tenth of the supervisor's width, at most 0.3 of it over the maximum)."""
     p = params
     inertia = drivetrain_inertia(p)
     v_rel = state.v_wind - state.v_tower
     w_qs, _ = induction(state.omega, v_rel, state.pitch, p)
     v_eff = v_rel - p.dynamic_inflow * (state.w_induced - w_qs)
 
-    def ahead(carry, _):
+    def ahead(carry, rise):
         omega, pitch, torque = carry
-        tau, _ = aerodynamic_torque(omega, v_eff, pitch, p)
+        tau, _ = aerodynamic_torque(omega, v_eff + rise, pitch, p)
         load = jnp.minimum(torque, power_limit_torque(omega, state.target_power, p))
         omega = jnp.maximum(omega + p.delta_t * (tau - p.N_gear * load) / inertia, 1e-3)
         pitch = jnp.minimum(pitch + p.pitch_rate_max * p.delta_t, p.pitch_max)
@@ -801,7 +822,8 @@ def run_on(state: "WindTurbineState", params: WindTurbineParams):
         return (omega, pitch, torque), omega
 
     start = (state.omega, state.pitch, state.torque)
-    _, omegas = jax.lax.scan(ahead, start, None, length=SUPERVISOR_STEPS)
+    leads = p.delta_t * jnp.arange(1.0, SUPERVISOR_STEPS + 1.0)
+    _, omegas = jax.lax.scan(ahead, start, gust_rise(leads, state.v_mean, p))
     scale = 0.1 * p.supervisor_width * omega_rated(p)
     speeds = jnp.concatenate([jnp.reshape(state.omega, (1,)), omegas])
     return scale * jax.nn.logsumexp(speeds / scale)
@@ -821,7 +843,10 @@ def supervisor_level(state: "WindTurbineState", params: WindTurbineParams):
       raises Cp, and a rotor slowed by feathering and then sent to fine pitch at
       20 to 25 m/s ran on to 1.21 to 1.37 times rated on it alone.
     - ``run_on``: the rotor's own torque balance under the feather, which reads
-      that rise of Cp, but holds the wind where it is.
+      that rise of Cp, in a wind rising as fast as the design gust can. Held
+      where it was, a rotor slowed and pitched fine as the extreme gust began to
+      rise ran on to 1.21 to 1.30 times rated (21 m/s, the gust's rise 9 m/s in
+      2.5 s).
 
     On speed alone, a controller driving the pitch to fine at 25 m/s reaches
     1.29 times rated with the supervisor at 1.10."""

@@ -226,6 +226,22 @@ def test_a_rotor_slowed_by_feathering_then_sent_to_fine_pitch_does_not_trip(
     assert float(jnp.max(after.omega)) < 1.2 * RATED
 
 
+def test_a_slowed_rotor_pitched_fine_as_the_gust_rises_does_not_trip():
+    """The hardest run found (2026-12-02): 21 m/s, class A turbulence, the
+    extreme operating gust from 10 s, the controller switching at random among
+    the raw extremes every 2 s. At 11 s it has slowed the rotor to 0.64 times
+    rated, then drives the pitch from 24 to 6 deg as the gust starts to rise, 9
+    m/s in 2.5 s. With the gust's rise left out of the supervisor's run-on it
+    reached 1.21 to 1.30 times rated; with it, under 1.19."""
+    p, s = _start(21.0, 0.0, 10.0, 1)
+    actions = jax.random.choice(
+        jax.random.PRNGKey(0), jnp.asarray([FINE, FEATHER]), (8, _STEPS // 8, 2)
+    ).repeat(8, axis=1)[0]
+    peak, tripped, _ = jax.jit(_rollout)(p, s, actions, 1)
+    assert not bool(tripped)
+    assert float(peak) < 1.2 * RATED
+
+
 #: The controllers that drive hardest toward overspeed, as raw (pitch, torque)
 #: held for the run; a NaN pitch holds the pitch where it is (a grid loss).
 _ADVERSARIES = jnp.asarray(
@@ -278,7 +294,9 @@ def test_no_controller_trips_the_turbine_in_the_worst_bounded_winds():
     range, class A turbulence pinned at 0 or +4 sigma at the start (the
     rotor's filter included), the extreme operating gust starting at 0, 2 or
     5 s or not at all, under each adversary and under random switching among
-    the raw extremes every 2 s (8 sequences): 1,760 runs."""
+    the raw extremes every 2 s (8 sequences): 1,100 runs. The gust at 10 s
+    meets rotors the switching has slowed and pitched fine: the hardest case found
+    (``test_a_slowed_rotor_pitched_fine_as_the_gust_rises_does_not_trip``)."""
     grid = [
         (
             v,
@@ -289,8 +307,8 @@ def test_no_controller_trips_the_turbine_in_the_worst_bounded_winds():
         )
         for v in (11.4, 13.0, 18.0, 21.0, 25.0)
         for pin in (0.0, 4.0)
-        for t0 in (-1.0, 0.0, 2.0, 5.0)
-        for k in range(4)
+        for t0 in (-1.0, 0.0, 2.0, 5.0, 10.0)
+        for k in range(2)
     ]
     v, pin, t0, seed = (jnp.asarray(c) for c in zip(*grid))
     held = jnp.broadcast_to(_ADVERSARIES[:, None, :], (3, _STEPS, 2))
