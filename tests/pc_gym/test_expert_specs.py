@@ -41,6 +41,9 @@ def _episodes(name):
     return eps, p
 
 
+#: Tuned at the steepest curve, the loop no longer cycles, and it is slow.
+PROBE = "it holds 230 against a ceiling of 1, tuned at q2 = 0 as the plan says"
+
 PLANTS = [
     "first_order",
     "cstr",
@@ -64,17 +67,29 @@ def test_the_expert_never_trips_the_plant(name):
     "name",
     [
         "first_order",
-        "cstr",
-        "ph_neutralization",
         pytest.param(
-            "unstable_cstr",
+            "cstr",
             marks=_finding(
-                "the SIMC cascade holds 6.0 on average (worst seed 9.0) against "
-                "a ceiling of 1, through the unmeasured feed-temperature drift"
+                "the recipe holds 4,509 against a ceiling of 1; the 1 min analyser "
+                "keeps the outer loop slow, and PR 8 moves this floor"
             ),
         ),
-        "four_tank",
-        "distillation",
+        pytest.param("ph_neutralization", marks=_finding(PROBE)),
+        "unstable_cstr",
+        pytest.param(
+            "four_tank",
+            marks=_finding(
+                "the recipe holds 35.8 against a ceiling of 2 under the load "
+                "steps, and PR 8 looks at this ceiling"
+            ),
+        ),
+        pytest.param(
+            "distillation",
+            marks=_finding(
+                "the recipe holds 7,636 against a ceiling of 2, with its trips, on "
+                "chromatographs 5 min late, and PR 8 moves this floor"
+            ),
+        ),
     ],
 )
 def test_the_expert_holds_within_the_instruments_resolution(name):

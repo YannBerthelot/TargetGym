@@ -1,0 +1,5 @@
+{
+  "fingerprint": "ca0536dabe38a6e2",
+  "note": "re-stamped in place: plane3d/env_jax.py changed only the racetrack's default params, which this task does not read; behaviour unchanged",
+  "stamped": "2026-11-08T18:08:48+00:00"
+}

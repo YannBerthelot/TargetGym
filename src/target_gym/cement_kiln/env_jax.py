@@ -5,7 +5,13 @@ import jax
 import jax.numpy as jnp
 from gymnax.environments import environment, spaces
 
-from target_gym.base import canonical_reset, finish_step
+from target_gym.base import (
+    FieldReading,
+    actuate,
+    canonical_reset,
+    finish_step,
+    measured_obs,
+)
 from target_gym.cement_kiln.env import (
     CementKilnParams,
     CementKilnState,
@@ -34,6 +40,16 @@ class CementKiln(
     Action      (2): [fuel, kiln_speed], raw in [-1, 1]
     """
 
+    #: What a trip's restart carries over (``base.failure_kernel``): the outside
+    #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
+    OUTSIDE_WORLD = (
+        "target_lime",
+        "raw_meal",
+    )
+    #: Runs as a continuing plant (``target_gym.stream``): its target changes
+    #: through ``start_event``; the raw meal is already mean-reverting.
+    STREAM_READY = True
+
     registry_name: str = "cement_kiln"
 
     render_kiln = classmethod(_render)
@@ -43,6 +59,18 @@ class CementKiln(
     obs_value_index: int = 0  # discharge free lime
     tracked_names: tuple = ("discharge free lime (%)",)
     obs_target_index: int = 7  # target free lime
+
+    # Two pyrometers, a thermocouple, a weighfeeder and a lab assay (PHYSICS.md,
+    # Readings). The burning-zone pyrometer reads ``max(T_solid)`` once, so one
+    # draw shifts the whole profile, and the back-end pyrometer replaces it on
+    # zone 0. Free lime is a lab sample, assumed hourly, and holds its noise.
+    readings: tuple = (
+        FieldReading("T_solid", sigma=1.6, step=0.1, shared=True),
+        FieldReading("T_solid", index=0, sigma=1.2, step=0.1),
+        FieldReading("T_exhaust", sigma=0.33),
+        FieldReading("raw_meal", sigma=0.13),
+        FieldReading("lime", index=-1, sigma=1.8e-4, step=1e-4, interval=3600.0),
+    )
 
     def __init__(self, integration_method: str = "rk4_1"):
         self.obs_shape = (8,)
@@ -55,8 +83,8 @@ class CementKiln(
     def compute_reward(self, state, params):
         return compute_reward(state, params)
 
-    def reward_terms(self, state, params):
-        return compute_reward_terms(state, params)
+    def reward_terms(self, state, params, tripped=None):
+        return compute_reward_terms(state, params, tripped=tripped)
 
     def step_env(
         self,
@@ -68,6 +96,8 @@ class CementKiln(
         if params is None:
             params = self.default_params
 
+        action, state = actuate(self, state, action.reshape((2,)), params)
+
         new_state, _ = compute_next_state(
             action, state, params, key, integration_method=self.integration_method
         )
@@ -77,8 +107,9 @@ class CementKiln(
         new_state, reward, terminated, info = finish_step(
             self, key, state, new_state, params
         )
-        return self.get_obs(new_state), new_state, reward, terminated, info
+        return self.get_obs(new_state, params), new_state, reward, terminated, info
 
+    @measured_obs
     def get_obs(self, state: CementKilnState, params: CementKilnParams = None):
         if params is None:
             params = self.default_params
@@ -129,6 +160,15 @@ class CementKiln(
             target_lime=target_lime,
         )
         return self.get_obs(state), state
+
+    def start_event(
+        self, state: CementKilnState, key, params: CementKilnParams
+    ) -> CementKilnState:
+        """The stream's event hook (docs/proposals/long-strata.md, S1): the
+        free-lime target changes now, a fresh draw over ``target_lime_range``,
+        as a window's reset draws it."""
+        lo, hi = params.target_lime_range
+        return state.replace(target_lime=jax.random.uniform(key, minval=lo, maxval=hi))
 
     def action_space(self, params: CementKilnParams | None = None) -> spaces.Box:
         return spaces.Box(

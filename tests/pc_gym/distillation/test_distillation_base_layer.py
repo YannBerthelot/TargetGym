@@ -29,9 +29,12 @@ ON = np.array([0.99, 0.01, 0.5, 0.5, 0.99, 0.01, 351.0], np.float32)
 
 
 def _first_then(change):
-    """Flows (raw) a fresh expert asks for on ``ON``, then on ``ON`` changed."""
+    """Flows (raw) a fresh expert asks for on ``ON``, then on ``ON`` changed at
+    the next analyser update, 5 steps on, which is when it reads one."""
     pid = make_distillation_pid_controller().host()
     first = np.asarray(pid(ON))
+    for _ in range(4):
+        pid(ON)
     obs = ON.copy()
     for i, v in change.items():
         obs[i] = v
@@ -65,7 +68,7 @@ def test_stage_15_has_the_largest_bottom_section_gain_to_boilup():
     """The maximum gain rule: of the bottom-section trays (stages 2 to 20),
     stage 15's temperature moves most per unit boilup at steady state."""
     env = DistillationColumn()
-    p = P.replace(zF_noise_std=0.0)
+    p = P.replace(feed_step=0.0, zF_step=0.0)
     _, state = env.reset_env(jax.random.PRNGKey(0), p)
     state = state.replace(zF=jnp.float32(p.zF_nominal))
 

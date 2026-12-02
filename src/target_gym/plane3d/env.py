@@ -14,25 +14,41 @@ from flax import struct
 from jax.tree_util import Partial as partial
 
 from target_gym import reward as R
-from target_gym.base import EnvParams, EnvState
+from target_gym.base import EnvParams, EnvState, actuator_field
 from target_gym.integration import integrate_dynamics
 from target_gym.plane.dynamics import (
+    AILERON_TRAVEL,
+    INNER_STEPS,
+    STICK_RESPONSE_RATE,
+    STICK_TRAVEL,
+    InnerLoop,
+    advance_dryden_gust,
     advance_gust,
+    airspeed_scaler,
+    attitude_axis,
     compute_air_density_from_altitude,
     compute_Mach_from_velocity_and_speed_of_sound,
     compute_next_power,
-    compute_next_stick,
+    compute_next_surface,
     compute_speed_of_sound_from_altitude,
     compute_thrust_output,
+    economy_cost,
+    engine_response_rate,
+    in_zone,
+    outside_envelope,
+    protected_pitch_demand,
+    scheduled_airspeed,
+    speed_band_excess,
     step_key,
     total_wind_3d,
 )
+from target_gym.plane.stream_events import in_stream
 from target_gym.plane3d.dynamics import (
     compute_acceleration_3d,
     compute_alpha_3d,
-    compute_next_aileron,
     compute_psi,
     compute_velocity_3d,
+    rolling_gust,
 )
 from target_gym.utils import log_scaled_reward
 
@@ -69,6 +85,30 @@ class PlaneState3D(EnvState):
     gust_x: float = 0.0
     gust_y: float = 0.0
     gust_z: float = 0.0
+    # The inner loop's integrals, in surface units.
+    pitch_integ: float = 0.0
+    roll_integ: float = 0.0
+    # The step's load factor furthest from 1 g, which the limits read.
+    load_factor: float = 1.0
+    # Amendment 2 (``params.amended``; plane3d/PHYSICS.md): the racetrack's
+    # half leg, m; the heading clearance's size, rad; the normal load factor
+    # an accelerometer reads at the end of the step; the turbulence zone, s.
+    target_half_leg: float = 0.0
+    heading_change: float = 0.0
+    n_z: float = 1.0
+    zone_start: float = 0.0
+    zone_end: float = 0.0
+    #: The step of the heading clearance in force (Amendment 3).
+    clearance_time: float = 0.0
+    #: In a stream (docs/proposals/long-strata.md, S1): the zone's intensity as
+    #: it started, m/s, so it runs to its end through a switch; and the steady
+    #: wind the aircraft is in, m/s, on its way to the scenario's after a switch
+    #: (``wind_tau``). A window reads ``turbulence_sigma`` and ``wind_x``/``wind_y``.
+    zone_sigma: float = 0.0
+    mean_wind_x: float = 0.0
+    mean_wind_y: float = 0.0
+
+    actuator_held: jax.Array = actuator_field(3)
 
     @property
     def rho(self):
@@ -99,12 +139,29 @@ class PlaneParams3D(EnvParams):
     initial_fuel_quantity: float = 23860 / 1.25
     specific_fuel_consumption: float = 17.5 / 1000
 
-    # Actuator lags, as first-order rates per second. TUNED -- not sourced.
-    # PlaneParams3D does not inherit from PlaneParams, so these are declared
-    # here as well; the values match the 2D aircraft's.
-    power_response_rate: float = 0.05
-    stick_response_rate: float = 0.9
-    aileron_response_rate: float = 0.9
+    # PlaneParams3D does not inherit from PlaneParams, so the engine, the
+    # surfaces and the inner loop are declared here as well; the values match
+    # the 2D aircraft's.
+    # A 1.7 s engine above 5% idle. 14 CFR 33.73(b) gives idle to 95% in 5 s, and
+    # a first-order lag takes ln 19 of its time constant to do that (5.006 s).
+    power_response_rate: float = 1.0 / 1.7
+    idle_power: float = 0.05
+    stick_response_rate: float = STICK_RESPONSE_RATE
+    aileron_response_rate: float = STICK_RESPONSE_RATE
+    surface_rate_limit: float = jnp.pi / 6.0
+    inner_loop: InnerLoop = InnerLoop()
+    # The envelope (PHYSICS.md section 3): the limit load factors of 14 CFR
+    # 25.337, the A320's VMO 350 kt and MMO 0.82, and the buffet line, CL_max
+    # falling from ``buffet_mach`` at ``buffet_slope`` per unit of Mach (ours).
+    load_factor_max: float = 2.5
+    load_factor_min: float = -1.0
+    ap_load_increment: float = 0.2
+    vmo_eas: float = 350.0 * 1852.0 / 3600.0
+    mmo: float = 0.82
+    buffet_mach: float = 0.3
+    buffet_slope: float = 1.4
+    # 14 CFR 91.307(c)'s bank limit, 60 deg: the demand stops at 45.
+    bank_limit: float = jnp.pi / 3.0
 
     # span^2 / S for the A320. PlaneParams3D does not inherit from PlaneParams,
     # so the shared aerodynamics needs its own copy; the value matches.
@@ -122,19 +179,14 @@ class PlaneParams3D(EnvParams):
     # 84 deg/s against an A320's 25-30.
     aileron_effectiveness: float = 0.4
 
-    # Aero coefficients (shared with 2D)
-    # Finite-wing lift-curve slope, derived (PHYSICS.md 4):
-    #   a = a0 / (1 + a0/(pi*AR*e))  with a0 = 2*pi/rad, AR = 34.1^2/122.6 = 9.48,
-    #   e = 0.85  ->  5.034 /rad = 0.0879 /deg.
-    # Was 0.04 /deg (-54%), which both inflated cruise trim AoA to 4.06 deg
-    # (A320 flies ~2 deg) and disagreed with `k`, which correctly encodes the
-    # same AR. With the derived slope, cl0 + cl_alpha*aoa_stall = 1.52 ~ CL_max,
-    # so cl0/aoa_stall/CL_max/cl_alpha become mutually consistent.
-    cl_alpha: float = 0.08786  # per deg
+    # Aero coefficients and the longitudinal airframe: the 2D aircraft's, read
+    # from ``PlaneParams`` so the two cannot drift (plane/PHYSICS.md 3 and 4).
+    cl_alpha: float = 0.08378
+    sweep_half_chord: float = 0.38186
     cl0: float = 0.2
     cd0: float = 0.02
     k: float = 0.045
-    aoa_stall: float = 15.0
+    aoa_stall: float = 15.5
     CL_max: float = 1.5
     # Negative-stall limit. A cambered wing stalls asymmetrically: the negative
     # branch bottoms out near -10 deg AoA. Without this the corrected (steeper)
@@ -144,7 +196,7 @@ class PlaneParams3D(EnvParams):
     # Degrees beyond `aoa_stall` at which the separation sigmoid is centred, so
     # that lift *peaks at* aoa_stall rather than being halved there.
     aoa_stall_width: float = 3.0
-    M_crit: float = 0.80
+    M_crit: float = 0.8
     # Shock stall above M_crit (PHYSICS.md D3): the attainable lift falls
     # once shocks form, rather than rising with the Prandtl-Glauert factor.
     # k = 4.0 puts CL_max back to its low-speed value by M 0.9 and at 40 %
@@ -153,12 +205,23 @@ class PlaneParams3D(EnvParams):
     shock_stall_floor: float = 0.25
     k_drag: float = 5.0
 
-    I: float = 9_000_000  # Iyy (pitch)
-    I_x: float = 2_500_000  # Ixx (roll)
-    moment_arm_stabilizer: float = 15.0
-    moment_arm_wings: float = 1.5
-    stabilizer_surface: float = 27
-    elevator_surface: float = 10
+    pitch_gyration_radius: float = 8.666
+    #: Roll radius of gyration, m: JSBSim's A320, 1.28e6 kg m^2 over its empty
+    #: 50.3 t, applied at the all-up mass (1.9e6 at 73.5 t).
+    roll_gyration_radius: float = 5.039
+    moment_arm_stabilizer: float = 13.36
+    moment_arm_wings: float = 0.822
+    stabilizer_surface: float = 31.0
+    tail_cl_alpha: float = 0.07021
+    tail_aspect_ratio: float = 5.0
+    tail_sweep_half_chord: float = 0.411
+    tail_k: float = 0.0796
+    tail_CL_max: float = 1.0
+    tail_aoa_stall: float = 15.0
+    tail_efficiency: float = 0.9
+    elevator_effectiveness: float = 0.5
+    downwash_ratio: float = 1.0
+    stabilizer_setting: float = 0.02417
 
     # Roll-specific A320 parameters
     wingspan: float = 35.8
@@ -251,6 +314,11 @@ class PlaneParams3D(EnvParams):
     # light-to-moderate turbulence (provisional; see PHYSICS.md).
     turbulence_sigma: float = 1.2
     turbulence_theta: float = 0.2
+    # MIL-F-8785C's scale length above 2000 ft, 1750 ft, which sizes the rolling
+    # gust (``plane3d.dynamics.rolling_gust``); ``gust_roll_rate`` is that gust,
+    # set per step as ``wind_x`` is, and 0 in still air.
+    turbulence_scale_length: float = 533.4
+    gust_roll_rate: float = 0.0
     # Linear wind shear: horizontal wind gains ``wind_shear_x``/``wind_shear_y``
     # m/s per metre of altitude above ``shear_ref_alt`` (0 => no shear).
     wind_shear_x: float = 0.0
@@ -259,9 +327,107 @@ class PlaneParams3D(EnvParams):
 
     delta_t: float = 1.0
 
+    # ---- Amendment 2 (plane3d/PHYSICS.md), on the heading and racetrack tasks
+    #: Protected limits, ground-only trips, a Dryden gust in one zone with
+    #: ``turbulence_sigma`` its stationary std, an established start and the
+    #: job's bands. Off, the earlier plant (the Extra tasks, patrol, formation).
+    amended: bool = False
+    #: The speed schedule, as the 2D aircraft's (unsourced, plane/PHYSICS.md).
+    target_cas: float = 290.0 * 1852.0 / 3600.0
+    target_mach: float = 0.78
+    #: +-10 kt or +-0.02 M of the assigned speed [AIM 4-4-12; ACS IR.III.B.S4].
+    speed_band: float = 10.0 * 1852.0 / 3600.0
+    mach_band: float = 0.02
+    #: Tolerances past which heading and path cost (``e_tol_altitude`` above).
+    e_tol_heading: float = 0.0
+    e_tol_path: float = 0.0
+    #: The turbulence zone, s: onset (ours) and length, 3 to 30 min [BEA447].
+    zone_onset_range: Tuple[float, float] = (0.0, 600.0)
+    zone_duration_range: Tuple[float, float] = (180.0, 1800.0)
+    #: 0: the cruise schedule; 1: the holding speed below the cap [IFH ch. 10].
+    assigned_speed_mode: int = 0
+    #: Holding turns: 3 deg/s or 30 deg of bank, whichever is less [IFH ch. 10].
+    holding_rate: float = 3.0 * 3.14159265 / 180.0
+    holding_bank: float = 30.0 * 3.14159265 / 180.0
+    #: The bank a hold's turns are sized for, rad: an RNAV hold's radius is
+    #: set at the maximum ground speed, the airspeed plus the wind, by the
+    #: AIM's 25 deg, so the downwind turn takes 25 deg and the upwind one less
+    #: (Garmin, RNAV holding; AIM). In still air, the IFH's holding turn.
+    hold_design_bank: float = 25.0 * 3.14159265 / 180.0
+    #: What the operator pays inside the bands (plane.dynamics.economy_cost).
+    cost_index: float = 30.0
+    economy_weight: float = 0.0
+    economy_scale: float = 1.242
+    #: Heading select is vectoring (rule 17, Amendment 3): a new heading every
+    #: this many seconds, drawn over ``target_heading_range`` (ours: vectors come
+    #: one after another; no source gives their spacing). 0: one clearance.
+    heading_clearance_period: float = 0.0
+    #: The protected bank: the demand stops here, for agent and reference alike
+    #: (rule 14, Amendment 3). Ours, family range 25 to 30 deg [IFH ch. 10's 30
+    #: deg holding bank; ICAO Doc 8168 and the A320 HDG mode's 25, unconfirmed].
+    protected_bank: float = 30.0 * 3.14159265 / 180.0
+    #: Inbound leg 1 min at or below 14 000 ft, 1.5 min above [IFH ch. 10].
+    holding_split_altitude: float = 14_000.0 * 0.3048
+    holding_leg_low: float = 60.0
+    holding_leg_high: float = 90.0
+    #: Holding speed caps, 230 KIAS to 14 000 ft and 265 above [IFH ch. 10];
+    #: assigned 10 kt under, so the band's edge is the cap (ours).
+    holding_cap_low: float = 230.0 * 1852.0 / 3600.0
+    holding_cap_high: float = 265.0 * 1852.0 / 3600.0
+    #: The orientation a racetrack's inbound leg is drawn over, rad.
+    pattern_heading_range: Tuple[float, float] = (0.0, 2.0 * 3.14159265)
+
+    # ---- The stream (docs/proposals/long-strata.md, S1 and S1b) ----
+    #: A continuing plant (``target_gym.stream``): the burn no longer lowers the
+    #: mass, held for a sortie and drawn afresh at the next (S1b); turbulence
+    #: zones and vectors start as the stream's events, each with its own size;
+    #: the steady wind moves to a new scenario's over ``wind_tau``. Only a
+    #: scenario's ``stream_overrides`` set it; a window leaves it off.
+    stream_mode: bool = False
+    #: Each kind's share of the stream's events: a new sortie, a turbulence
+    #: zone, the task's own event (a vector) (``plane.stream_events``).
+    event_mix: Tuple[float, float, float] = (0.0, 1.0, 0.0)
+    #: A sortie's all-up mass, kg, drawn uniform at its start in a stream: the
+    #: A320's, as the 2D aircraft's (ours, 60 to 78 t, plane/PHYSICS.md).
+    sortie_mass_range: Tuple[float, float] = (60_000.0, 78_000.0)
+    #: The steady wind's time constant after a switch, s: a first-order lag, as
+    #: the other plants' regime levels move. The largest switch, 67 kt, then
+    #: starts at 2 kt a minute: 40 kt per 150 NM crossed at 450 kt, the
+    #: horizontal shear that marks moderate turbulence near a jet [AC00-30C]
+    #: (plane/REALITY.md, the stream).
+    wind_tau: float = 2010.0
+
 
 #: Units of the PlaneParams3D fields, for the generated environment pages.
 PARAM_UNITS = {
+    "amended": "-",
+    "target_cas": "m/s",
+    "target_mach": "-",
+    "speed_band": "m/s",
+    "mach_band": "-",
+    "e_tol_heading": "rad",
+    "e_tol_path": "m",
+    "zone_onset_range": "s",
+    "zone_duration_range": "s",
+    "assigned_speed_mode": "-",
+    "holding_rate": "rad/s",
+    "holding_bank": "rad",
+    "hold_design_bank": "rad",
+    "cost_index": "kg/min",
+    "economy_weight": "-",
+    "economy_scale": "kg/s",
+    "protected_bank": "rad",
+    "heading_clearance_period": "s",
+    "holding_split_altitude": "m",
+    "holding_leg_low": "s",
+    "holding_leg_high": "s",
+    "holding_cap_low": "m/s",
+    "holding_cap_high": "m/s",
+    "pattern_heading_range": "rad",
+    "stream_mode": "-",
+    "event_mix": "-",
+    "sortie_mass_range": "kg",
+    "wind_tau": "s",
     "gravity": "m/s^2",
     "initial_mass": "kg",
     "thrust_output_at_sea_level": "N",
@@ -285,13 +451,33 @@ PARAM_UNITS = {
     "k_shock_stall": "-",
     "shock_stall_floor": "-",
     "power_response_rate": "1/s",
+    "idle_power": "-",
     "stick_response_rate": "1/s",
+    "surface_rate_limit": "rad/s",
+    "load_factor_max": "g",
+    "load_factor_min": "g",
+    "vmo_eas": "m/s",
+    "mmo": "-",
+    "buffet_mach": "-",
+    "buffet_slope": "-",
+    "bank_limit": "rad",
     "k_drag": "-",
-    "I": "kg.m^2",
+    "pitch_gyration_radius": "m",
     "moment_arm_stabilizer": "m",
     "moment_arm_wings": "m",
     "stabilizer_surface": "m^2",
-    "elevator_surface": "m^2",
+    "tail_cl_alpha": "1/deg",
+    "tail_aspect_ratio": "-",
+    "tail_sweep_half_chord": "rad",
+    "tail_k": "-",
+    "tail_CL_max": "-",
+    "tail_aoa_stall": "deg",
+    "tail_efficiency": "-",
+    "elevator_effectiveness": "-",
+    "downwash_ratio": "-",
+    "stabilizer_setting": "rad",
+    "sweep_half_chord": "rad",
+    "ap_load_increment": "g",
     "precision_floor": "m",
     "reward_version": "-",
     "tracking_exponent": "-",
@@ -311,11 +497,13 @@ PARAM_UNITS = {
     "wind_z": "m/s",
     "turbulence_sigma": "m/s",
     "turbulence_theta": "1/s",
+    "turbulence_scale_length": "m",
+    "gust_roll_rate": "rad/s",
     "wind_shear_x": "1/s",
     "shear_ref_alt": "m",
     "aileron_response_rate": "1/s",
     "aileron_effectiveness": "-",
-    "I_x": "kg.m^2",
+    "roll_gyration_radius": "m",
     "wingspan": "m",
     "aileron_surface": "m^2",
     "moment_arm_aileron": "m",
@@ -341,10 +529,66 @@ PARAM_UNITS = {
 
 
 def check_is_terminal_3d(state: PlaneState3D, params: PlaneParams3D, xp=jnp):
-    """Return (terminated, truncated) flags."""
-    terminated = xp.logical_or(state.z <= params.min_alt, state.z >= params.max_alt)
+    """Return (terminated, truncated) flags. The aircraft trips when its altitude
+    leaves ``[min_alt, max_alt]``, past the bank limit, or out of the envelope
+    (``plane.dynamics.outside_envelope``)."""
+    wind_x, wind_y, wind_z = total_wind_3d(
+        state.z, state.gust_x, state.gust_y, state.gust_z, params
+    )
+    air_speed = compute_velocity_3d(
+        state.x_dot - wind_x, state.y_dot - wind_y, state.z_dot - wind_z
+    )
+    envelope = (
+        (state.z >= params.max_alt)
+        | (jnp.abs(state.phi) > params.bank_limit)
+        | outside_envelope(state.load_factor, air_speed, state.z, params)
+    )
+    # Amended: load factor, AoA and bank are protected and VMO is a warning
+    # (rule 14; plane/REALITY.md, limits); the ground is the one trip.
+    terminated = (state.z <= params.min_alt) | (
+        envelope & jnp.logical_not(params.amended)
+    )
     truncated = state.time >= params.max_steps_in_episode
     return terminated, truncated
+
+
+def airspeed_3d(state, params, xp=jnp):
+    """True airspeed against the wind and gust, what air data reads."""
+    wind_x, wind_y, wind_z = total_wind_3d(
+        state.z, state.gust_x, state.gust_y, state.gust_z, params
+    )
+    return compute_velocity_3d(
+        state.x_dot - wind_x, state.y_dot - wind_y, state.z_dot - wind_z
+    )
+
+
+def assigned_cas_3d(target_altitude, params, xp=jnp):
+    """The CAS assigned: the cruise schedule's, or on a hold 10 kt under the
+    holding cap for the level [IFH ch. 10]."""
+    low = target_altitude <= params.holding_split_altitude
+    cap = xp.where(low, params.holding_cap_low, params.holding_cap_high)
+    hold = cap - params.speed_band
+    return xp.where(params.assigned_speed_mode == 1, hold, params.target_cas)
+
+
+def assigned_tas_3d(z, target_altitude, params, xp=jnp):
+    """The true airspeed of the assigned speed at height ``z``."""
+    cas = assigned_cas_3d(target_altitude, params, xp)
+    return scheduled_airspeed(z, cas, params.target_mach, xp)
+
+
+def holding_turn_rate(speed, params, xp=jnp):
+    """A holding turn's rate at ``speed``: 3 deg/s or 30 deg of bank, whichever
+    is less [IFH ch. 10]."""
+    banked = params.gravity * xp.tan(params.holding_bank) / xp.maximum(speed, 1.0)
+    return xp.minimum(params.holding_rate, banked)
+
+
+def speed_cost_3d(state, params, xp=jnp):
+    """The assigned speed's band cost (``plane.dynamics.speed_band_excess``)."""
+    cas = assigned_cas_3d(state.target_altitude, params, xp)
+    excess = speed_band_excess(state.z, airspeed_3d(state, params, xp), params, xp, cas)
+    return xp.where(params.amended, excess**2, 0.0)
 
 
 def wrap_angle(angle):
@@ -429,6 +673,16 @@ def distance_to_circle(state: PlaneState3D):
     return dist_to_center - state.target_radius
 
 
+def _half_leg(state):
+    """The pattern's half leg: the hold's own (Amendment 2), or the earlier
+    ``_RACETRACK_LEG`` radii."""
+    return jnp.where(
+        state.target_half_leg > 0.0,
+        state.target_half_leg,
+        state.target_radius * _RACETRACK_LEG,
+    )
+
+
 def distance_to_racetrack(state: PlaneState3D):
     """Distance from the aircraft to a racetrack holding pattern.
 
@@ -444,7 +698,7 @@ def distance_to_racetrack(state: PlaneState3D):
     quantised its own reward.
     """
     r = state.target_radius
-    half_leg = r * _RACETRACK_LEG
+    half_leg = _half_leg(state)
 
     # Into pattern frame: origin at the centre, x along the straight legs.
     c, s_ = jnp.cos(state.target_heading), jnp.sin(state.target_heading)
@@ -477,7 +731,7 @@ def racetrack_guidance(state: PlaneState3D):
     feedforward.
     """
     r = state.target_radius
-    half_leg = r * _RACETRACK_LEG
+    half_leg = _half_leg(state)
     c, s_ = jnp.cos(state.target_heading), jnp.sin(state.target_heading)
     dx = state.x - state.target_x
     dy = state.y - state.target_y
@@ -578,7 +832,8 @@ def compute_reward_circle(state: PlaneState3D, params: PlaneParams3D, xp=jnp):
     )
 
 
-_N_CURVE_SAMPLES = 400
+#: Fine enough to leave a sagitta under 1 m at the 35 km tips.
+_N_CURVE_SAMPLES = 800
 
 # Straight-leg half-length of the holding pattern, in turn radii. A standard
 # civil hold is a one-minute leg, which at these speeds and bank limits is
@@ -625,7 +880,7 @@ def nearest_point_on_twisted_lemniscate(state: PlaneState3D, params: PlaneParams
     idx = jnp.argmin(dists_sq)
 
     # Sub-sample refinement.  The coarse argmin is quantised by the sample
-    # spacing (~100 m for a 44 km lemniscate at 400 samples), so an aircraft
+    # spacing (~230 m for a 35 km lemniscate at 800 samples), so an aircraft
     # flying *exactly* along the commanded curve is reported up to half a
     # spacing off it -- an order of magnitude more than the tracking error the
     # reward is meant to resolve, which floors how precisely any controller can
@@ -696,8 +951,36 @@ def compute_reward_figure8(state: PlaneState3D, params: PlaneParams3D, xp=jnp):
     )
 
 
-def get_obs_heading(state: PlaneState3D, xp=jnp):
-    """Observation for heading task (15 values)."""
+def heading_3d(state, params, xp=jnp):
+    """The aircraft's heading, rad: where its nose points. With no sideslip in
+    the model (PHYSICS.md D1) that is the direction of the velocity through the
+    air, gust included; ``psi`` is the track over the ground, which a wind
+    turns away from it by the drift angle. ATC vectors are headings [IFH ch. 7],
+    and an IRS reads both."""
+    wind_x, wind_y, _ = total_wind_3d(
+        state.z, state.gust_x, state.gust_y, state.gust_z, params
+    )
+    return xp.arctan2(state.y_dot - wind_y, state.x_dot - wind_x)
+
+
+def air_data_3d(state, params, xp=jnp):
+    """What the autopilot reads besides the state (rule 16): the assigned
+    speed as a true airspeed, the airspeed and the normal load factor."""
+    return [
+        assigned_tas_3d(state.z, state.target_altitude, params, xp),
+        airspeed_3d(state, params, xp),
+        state.n_z,
+    ]
+
+
+def get_obs_heading(state: PlaneState3D, xp=jnp, params=None):
+    """Observation for heading task (15 values, 19 with the air data and the
+    IRS heading, which the vector is flown on)."""
+    extra = (
+        []
+        if params is None
+        else air_data_3d(state, params, xp) + [heading_3d(state, params, xp)]
+    )
     return xp.stack(
         [
             state.x_dot,
@@ -715,17 +998,24 @@ def get_obs_heading(state: PlaneState3D, xp=jnp):
             state.power,
             state.stick,
             state.aileron,
+            *extra,
         ]
     )
 
 
-def get_obs_racetrack(state: PlaneState3D, xp=jnp):
-    """Observation for the holding pattern (21 values).
+def get_obs_racetrack(state: PlaneState3D, xp=jnp, params=None):
+    """Observation for the holding pattern (21 values; 25 with the half leg,
+    which the hold's timing sets, and the air data).
 
     The circle's observation plus ``target_heading``, which orients the pattern
     and without which the straight legs are unobservable -- the aircraft would
     have to infer which way the hold lies from its own history.
     """
+    extra = (
+        []
+        if params is None
+        else [state.target_half_leg, *air_data_3d(state, params, xp)]
+    )
     return xp.stack(
         [
             state.x_dot,
@@ -754,6 +1044,7 @@ def get_obs_racetrack(state: PlaneState3D, xp=jnp):
             # because a policy that had to rediscover the pattern's shape from
             # position alone would be solving a different problem.
             *racetrack_guidance(state),
+            *extra,
         ]
     )
 
@@ -831,18 +1122,24 @@ def get_obs_figure8(state: PlaneState3D, params: PlaneParams3D, xp=jnp):
 
 # ─── Shared state transition ────────────────────────────
 
+#: Salt for the rolling gust's key, apart from the three gust axes' draws.
+_ROLLING_GUST = 0x524F4C4C
 
-@partial(jax.jit, static_argnames=["integration_method"])
+
+@partial(jax.jit, static_argnames=["integration_method", "inner_steps"])
 def compute_next_state_3d(
     power_requested: float,
-    stick_requested: float,
-    aileron_requested: float,
+    pitch_demand: float,
+    bank_demand: float,
     state: PlaneState3D,
     params: PlaneParams3D,
-    integration_method: str = "rk4_2",
+    integration_method: str = "rk4_1",
     key=None,
+    inner_steps: int = INNER_STEPS,
 ):
-    """Compute next state using the 3D dynamics model.
+    """One step: the demands held while the inner loop flies ``inner_steps``
+    sub-steps, each moving the surfaces and the engine and integrating the
+    dynamics. The surfaces are the loop's, never the caller's.
 
     Wind is a physics-engine property: total wind = steady ``params.wind_x/y/z``
     plus an Ornstein-Uhlenbeck turbulence gust (advanced with ``key`` when
@@ -851,26 +1148,55 @@ def compute_next_state_3d(
     ``wind = 0`` with ``turbulence_sigma = 0`` reproduces the original behaviour;
     ``key=None`` freezes the gust (constant wind).
     """
-    dt = params.delta_t
-    power = compute_next_power(
-        power_requested, state.power, dt, params.power_response_rate
-    )
-    stick = compute_next_stick(
-        stick_requested, state.stick, dt, params.stick_response_rate
-    )
-    aileron = compute_next_aileron(aileron_requested, state.aileron, dt)
+    dt = params.delta_t / inner_steps
+    # Amended: bank is a protected limit (rule 14), the demand clipped to it.
+    protected = jnp.clip(bank_demand, -params.protected_bank, params.protected_bank)
+    bank_demand = jnp.where(params.amended, protected, bank_demand)
 
     # Total wind = steady mean + altitude shear + OU turbulence gust.
-    gust = advance_gust(
-        jnp.array([state.gust_x, state.gust_y, state.gust_z]),
+    previous = jnp.array([state.gust_x, state.gust_y, state.gust_z])
+    kicked = advance_gust(
+        previous,
         params.turbulence_theta,
         params.turbulence_sigma,
-        dt,
+        params.delta_t,
         step_key(key, state.time),
     )
+    # Amended: a Dryden gust in the episode's zone, calm outside it
+    # (plane/PHYSICS.md, turbulence), with ``turbulence_sigma`` its std.
+    zone = in_zone(state.time * params.delta_t, state.zone_start, state.zone_end)
+    dryden = advance_dryden_gust(
+        previous,
+        compute_velocity_3d(
+            state.x_dot - params.wind_x - previous[0],
+            state.y_dot - params.wind_y - previous[1],
+            state.z_dot - params.wind_z - previous[2],
+        ),
+        jnp.where(
+            zone,
+            in_stream(params, state.zone_sigma, params.turbulence_sigma),
+            0.0,
+        ),
+        params.turbulence_scale_length,
+        params.delta_t,
+        step_key(key, state.time),
+    )
+    gust = jnp.where(params.amended, dryden, kicked)
+    calm = params.amended & jnp.logical_not(zone)
     total_wind_x, total_wind_y, total_wind_z = total_wind_3d(
         state.z, gust[0], gust[1], gust[2], params
     )
+    # With no key the caller owns the air (a patrol's shared gust), as above.
+    gust_roll_rate = params.gust_roll_rate
+    if key is not None:
+        roll_key = jax.random.fold_in(step_key(key, state.time), _ROLLING_GUST)
+        speed = compute_velocity_3d(
+            state.x_dot - total_wind_x,
+            state.y_dot - total_wind_y,
+            state.z_dot - total_wind_z,
+        )
+        rolled = rolling_gust(roll_key, speed, params)
+        gust_roll_rate = gust_roll_rate + jnp.where(calm, 0.0, rolled)
     # All-up mass for this step: fuel is a component of ``initial_mass``, so
     # burning it subtracts. Threaded through ``eff_params`` because the
     # dynamics read ``params.initial_mass``.
@@ -879,64 +1205,141 @@ def compute_next_state_3d(
         wind_x=total_wind_x,
         wind_y=total_wind_y,
         wind_z=total_wind_z,
+        gust_roll_rate=gust_roll_rate,
         initial_mass=mass_now,
     )
+    gains = params.inner_loop
 
-    # Engine ram/Mach effects depend on airspeed, not ground speed.
-    air_speed = compute_velocity_3d(
-        state.x_dot - total_wind_x,
-        state.y_dot - total_wind_y,
-        state.z_dot - total_wind_z,
-    )
-    M_air = compute_Mach_from_velocity_and_speed_of_sound(
-        air_speed, state.speed_of_sound
-    )
-    thrust = compute_thrust_output(
-        power=power,
-        thrust_output_at_sea_level=params.thrust_output_at_sea_level,
-        rho=state.rho,
-        M=M_air,
-    )
-
-    positions = jnp.array([state.x, state.y, state.z, state.theta, state.phi])
-    velocities = jnp.array(
-        [
-            state.x_dot,
-            state.y_dot,
-            state.z_dot,
-            state.theta_dot,
-            state.phi_dot,
-        ]
-    )
-
-    _compute_acceleration = partial(
-        compute_acceleration_3d,
-        action=(thrust, stick, aileron),
-        params=eff_params,
-        clip=True,
-        min_clip_boundaries=(-100, -100, -100, -1.5, -1.5),
-        max_clip_boundaries=(100, 100, 100, 1.5, 1.5),
-    )
-
-    (x_dot, y_dot, z_dot, theta_dot, phi_dot), (x, y, z, theta, phi), metrics = (
-        integrate_dynamics(
+    def inner(carry, _):
+        velocities, positions, power, surfaces, integrals, burned, peak = carry
+        x_dot, y_dot, z_dot, theta_dot, phi_dot = velocities
+        _, _, z, theta, phi = positions
+        stick, aileron = surfaces
+        pitch_integ, roll_integ = integrals
+        # Air data and the engine's ram/Mach effects read airspeed.
+        air_speed = compute_velocity_3d(
+            x_dot - total_wind_x, y_dot - total_wind_y, z_dot - total_wind_z
+        )
+        rho = compute_air_density_from_altitude(z)
+        eas = air_speed * jnp.sqrt(rho / params.air_density_at_sea_level)
+        scaler = airspeed_scaler(eas, gains)
+        # Amended: normal law's protection of load factor and AoA (rule 14).
+        air_up = z_dot - total_wind_z
+        protected = protected_pitch_demand(
+            pitch_demand,
+            jnp.arcsin(jnp.clip(air_up / jnp.maximum(air_speed, 1.0), -1.0, 1.0)),
+            air_speed,
+            z,
+            mass_now,
+            params,
+            # A level turn needs 1 / cos(bank) g; the autopilot's margin is
+            # about that load, not about 1 g.
+            load_reference=1.0 / jnp.maximum(jnp.cos(phi), 0.1),
+        )
+        demand = jnp.where(params.amended, protected, pitch_demand)
+        stick_output, pitch_integ = attitude_axis(
+            gains.Kp_theta,
+            gains.Ki_theta,
+            gains.Kd_theta,
+            demand - theta,
+            theta_dot,
+            pitch_integ,
+            scaler,
+            dt,
+        )
+        aileron_output, roll_integ = attitude_axis(
+            gains.Kp_roll,
+            gains.Ki_roll,
+            gains.Kd_roll,
+            bank_demand - phi,
+            phi_dot,
+            roll_integ,
+            scaler,
+            dt,
+        )
+        stick = compute_next_surface(
+            stick_output * STICK_TRAVEL,
+            stick,
+            dt,
+            params.stick_response_rate,
+            params.surface_rate_limit,
+        )
+        aileron = compute_next_surface(
+            aileron_output * AILERON_TRAVEL,
+            aileron,
+            dt,
+            params.aileron_response_rate,
+            params.surface_rate_limit,
+        )
+        power = compute_next_power(
+            power_requested,
+            power,
+            dt,
+            engine_response_rate(z, params.power_response_rate),
+            params.idle_power,
+        )
+        thrust = compute_thrust_output(
+            power=power,
+            thrust_output_at_sea_level=params.thrust_output_at_sea_level,
+            rho=rho,
+            M=compute_Mach_from_velocity_and_speed_of_sound(
+                air_speed, compute_speed_of_sound_from_altitude(z)
+            ),
+        )
+        accelerate = partial(
+            compute_acceleration_3d,
+            action=(thrust, stick, aileron),
+            params=eff_params,
+            clip=True,
+            min_clip_boundaries=(-100, -100, -100, -1.5, -1.5),
+            max_clip_boundaries=(100, 100, 100, 1.5, 1.5),
+        )
+        velocities, positions, metrics = integrate_dynamics(
             velocities=velocities,
             positions=positions,
             delta_t=dt,
-            compute_acceleration=_compute_acceleration,
+            compute_acceleration=accelerate,
             method=integration_method,
         )
+        # Fuel burned over the sub-step, charged against the thrust produced.
+        burned = burned + params.specific_fuel_consumption * 1e-3 * thrust * dt
+        # Trips read the worst load inside the step, not the one it ends on.
+        load = metrics[1][-1] / (mass_now * params.gravity)
+        peak = jnp.where(jnp.abs(load - 1.0) > jnp.abs(peak - 1.0), load, peak)
+        return (
+            velocities,
+            positions,
+            power,
+            (stick, aileron),
+            (pitch_integ, roll_integ),
+            burned,
+            peak,
+        ), metrics
+
+    start = (
+        jnp.array(
+            [state.x_dot, state.y_dot, state.z_dot, state.theta_dot, state.phi_dot]
+        ),
+        jnp.array([state.x, state.y, state.z, state.theta, state.phi]),
+        state.power,
+        (state.stick, state.aileron),
+        (state.pitch_integ, state.roll_integ),
+        jnp.zeros_like(state.fuel),
+        jnp.ones_like(state.fuel),
     )
+    end, metrics = jax.lax.scan(inner, start, None, length=inner_steps)
+    x_dot, y_dot, z_dot, theta_dot, phi_dot = end[0]
+    x, y, z, theta, phi = end[1]
+    power, (stick, aileron), (pitch_integ, roll_integ), burned, load_factor = end[2:]
+    metrics = jax.tree_util.tree_map(lambda m: m[-1], metrics)
 
     alpha, gamma = compute_alpha_3d(theta, x_dot, y_dot, z_dot)
     psi = compute_psi(x_dot, y_dot)
-    # Total all-up mass. ``initial_fuel_quantity`` is a *component* of
-    # ``initial_mass``, not an addition to it, and matches the mass the
-    # dynamics actually integrate (see compute_acceleration). Once fuel
-    # burn is implemented this becomes initial_mass - burned.
-    # Fuel burned this step, charged against the thrust actually produced.
-    burn = params.specific_fuel_consumption * 1e-3 * thrust * dt
-    fuel = jnp.clip(state.fuel - burn, 0.0, params.initial_fuel_quantity)
+    # Total all-up mass: fuel is a component of ``initial_mass``.
+    fuel = jnp.clip(state.fuel - burned, 0.0, params.initial_fuel_quantity)
+    # In a stream a sortie's mass is held (long-strata S1b); the economy term
+    # still charges the fuel flow.
+    fuel = in_stream(params, state.fuel, fuel)
     m = params.initial_mass - (params.initial_fuel_quantity - fuel)
 
     new_state = PlaneState3D(
@@ -959,6 +1362,8 @@ def compute_next_state_3d(
         aileron=aileron,
         fuel=fuel,
         time=state.time + 1,
+        sensor_key=state.sensor_key,
+        actuator_held=state.actuator_held,
         target_altitude=state.target_altitude,
         target_heading=state.target_heading,
         target_x=state.target_x,
@@ -967,6 +1372,18 @@ def compute_next_state_3d(
         gust_x=gust[0],
         gust_y=gust[1],
         gust_z=gust[2],
+        pitch_integ=pitch_integ,
+        roll_integ=roll_integ,
+        load_factor=load_factor,
+        target_half_leg=state.target_half_leg,
+        heading_change=state.heading_change,
+        n_z=metrics[1][-1] / (mass_now * params.gravity),
+        zone_start=state.zone_start,
+        zone_end=state.zone_end,
+        clearance_time=state.clearance_time,
+        zone_sigma=state.zone_sigma,
+        mean_wind_x=state.mean_wind_x,
+        mean_wind_y=state.mean_wind_y,
     )
     return new_state, metrics
 
@@ -981,39 +1398,87 @@ def altitude_cost(state, params, xp=jnp):
     )
 
 
-def _downtime(terms, state, params, xp=jnp):
-    terminated, _ = check_is_terminal_3d(state, params, xp)
-    return R.with_trip(terms, terminated, R.trip_cost(params), xp)
+def _downtime(terms, state, params, xp=jnp, tripped=None):
+    """``tripped`` overrides the trip check on ``state``, for a measured copy,
+    whose noise must not fire or hide a trip (``base.measured_reward``)."""
+    if tripped is None:
+        tripped, _ = check_is_terminal_3d(state, params, xp)
+    return R.with_trip(terms, tripped, R.trip_cost(params), xp)
 
 
-def compute_reward_terms_heading(state: PlaneState3D, params: PlaneParams3D, xp=jnp):
+def compute_reward_terms_heading(
+    state: PlaneState3D, params: PlaneParams3D, xp=jnp, tripped=None
+):
     """The reward's additive cost terms, each >= 0 (``target_gym.reward``)."""
+    # Amended: the heading band, +-10 deg [ACS], about a heading that turns
+    # toward the target at a holding turn's rate from the clearance [IFH ch.
+    # 10], so the band travels with that turn; ahead of it costs nothing. Unamended, the allowance
+    # is ``e_tol_heading`` (0) and this is plain tracking.
+    # The vector is a heading, so the error is the heading's, not the track's.
+    error = xp.abs(wrap_angle(heading_3d(state, params, xp) - state.target_heading))
+    rate = holding_turn_rate(
+        assigned_tas_3d(state.target_altitude, state.target_altitude, params, xp),
+        params,
+        xp,
+    )
+    since = (state.time - state.clearance_time) * params.delta_t
+    left = state.heading_change - rate * since
+    allowance = params.e_tol_heading + xp.maximum(left, 0.0)
+    behind = xp.maximum(error - allowance, 0.0) + params.e_tol_heading
     heading = R.tracking_cost(
-        wrap_angle(state.psi - state.target_heading),
+        behind,
         params.e_floor_heading,
-        0.0,
+        params.e_tol_heading,
         params.tracking_exponent,
         xp,
     )
-    return _downtime(
-        {"tracking": altitude_cost(state, params, xp) + heading}, state, params, xp
-    )
+    terms = {
+        "tracking": altitude_cost(state, params, xp) + heading,
+        "running": speed_cost_3d(state, params, xp),
+        "economy": economy_cost(
+            state.power,
+            state.z,
+            airspeed_3d(state, params, xp),
+            assigned_tas_3d(state.z, state.target_altitude, params, xp),
+            params,
+            xp,
+        ),
+    }
+    return _downtime(terms, state, params, xp, tripped)
 
 
-def compute_reward_terms_racetrack(state: PlaneState3D, params: PlaneParams3D, xp=jnp):
+def compute_reward_terms_racetrack(
+    state: PlaneState3D, params: PlaneParams3D, xp=jnp, tripped=None
+):
     path = R.tracking_cost(
         distance_to_racetrack(state),
         params.e_floor_path,
-        0.0,
+        params.e_tol_path,
         params.tracking_exponent,
         xp,
     )
-    return _downtime(
-        {"tracking": altitude_cost(state, params, xp) + path}, state, params, xp
+    # Amended: headings +-10 deg of the pattern's [ACS IR.III.B.S4], which
+    # also tells right turns from left [IFH ch. 10].
+    _, tangent, _ = racetrack_guidance(state)
+    heading = R.tracking_cost(
+        wrap_angle(state.psi - tangent),
+        params.e_floor_heading,
+        params.e_tol_heading,
+        params.tracking_exponent,
+        xp,
     )
+    terms = {
+        "tracking": altitude_cost(state, params, xp)
+        + path
+        + xp.where(params.amended, heading, 0.0),
+        "running": speed_cost_3d(state, params, xp),
+    }
+    return _downtime(terms, state, params, xp, tripped)
 
 
-def compute_reward_terms_circle(state: PlaneState3D, params: PlaneParams3D, xp=jnp):
+def compute_reward_terms_circle(
+    state: PlaneState3D, params: PlaneParams3D, xp=jnp, tripped=None
+):
     path = R.tracking_cost(
         distance_to_circle(state),
         params.e_floor_path,
@@ -1021,12 +1486,13 @@ def compute_reward_terms_circle(state: PlaneState3D, params: PlaneParams3D, xp=j
         params.tracking_exponent,
         xp,
     )
-    return _downtime(
-        {"tracking": altitude_cost(state, params, xp) + path}, state, params, xp
-    )
+    terms = {"tracking": altitude_cost(state, params, xp) + path}
+    return _downtime(terms, state, params, xp, tripped)
 
 
-def compute_reward_terms_figure8(state: PlaneState3D, params: PlaneParams3D, xp=jnp):
+def compute_reward_terms_figure8(
+    state: PlaneState3D, params: PlaneParams3D, xp=jnp, tripped=None
+):
     _, _, _, dist, _ = nearest_point_on_twisted_lemniscate(state, params)
     path = R.tracking_cost(dist, params.e_floor_path, 0.0, params.tracking_exponent, xp)
-    return _downtime({"tracking": path}, state, params, xp)
+    return _downtime({"tracking": path}, state, params, xp, tripped)

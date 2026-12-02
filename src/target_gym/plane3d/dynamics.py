@@ -3,7 +3,7 @@
 
 Reuses aerodynamic functions from the 2D plane module. Adds:
 - 3D force decomposition (lift tilted by bank angle)
-- Roll moment from ailerons + roll damping
+- Roll moment from ailerons + roll damping, which a rolling gust drives
 - Heading derived from 3D velocity vector
 """
 
@@ -15,24 +15,50 @@ import jax.numpy as jnp
 from gymnax.environments import EnvParams
 
 from target_gym.plane.dynamics import (
-    aero_coefficients,
     compute_air_density_from_altitude,
-    compute_drag,
     compute_Mach_from_velocity_and_speed_of_sound,
     compute_speed_of_sound_from_altitude,
     compute_weight,
+    longitudinal_airframe,
+    pitch_inertia,
+    read_angles,
 )
 from target_gym.utils import compute_norm_from_coordinates
 
-AILERON_RESPONSE_RATE = 0.9
 
+def rolling_gust(key, speed, params):
+    """The roll rate turbulence puts on the wing this step, in rad/s (PHYSICS.md).
 
-def compute_next_aileron(
-    requested_aileron, current_aileron, delta_t, rate: float = AILERON_RESPONSE_RATE
-):
-    """First-order lag toward the requested aileron deflection."""
-    aileron_diff = requested_aileron - current_aileron
-    return current_aileron + rate * delta_t * aileron_diff
+    MIL-F-8785C's Dryden spectrum of ``p_g`` starts at
+    ``Phi_0 = sigma_w^2 / (V L) 0.8 (pi L / 4b)^(1/3)`` and rolls off at
+    ``pi V / 4b``, about 20 rad/s, far above the step. So a step holds a white
+    draw, and its size keeps ``Phi_0``: a held draw of std s has
+    ``Phi_0 = s^2 dt / pi``. ``sigma_w`` is the stationary std of the gust the
+    step advances, so a task's turbulence scales both axes together.
+    """
+    dt, theta = params.delta_t, params.turbulence_theta
+    retained = (1.0 - theta * dt) ** 2
+    # ``turbulence_sigma`` is the OU innovation, or on the amended tasks the
+    # Dryden gust's stationary std itself (plane3d/PHYSICS.md).
+    sigma_w2 = jnp.where(
+        getattr(params, "amended", False),
+        params.turbulence_sigma**2,
+        params.turbulence_sigma**2 * dt / (1.0 - retained),
+    )
+    span = params.wingspan
+    length = params.turbulence_scale_length
+    level = sigma_w2 / (speed * length)
+    level = level * 0.8 * (jnp.pi * length / (4.0 * span)) ** (1.0 / 3.0)
+    # A planner's model zeroes the turbulence (``plan_params``), and the square
+    # root's derivative at 0 is infinite: times the zero derivative of
+    # ``level`` in airspeed it was NaN, which reached every action a gradient
+    # planner differentiates. The guard keeps the root's argument off 0 in the
+    # branch it does not take, so every value is the same and the derivative
+    # in still air is 0.
+    size2 = jnp.pi * level / dt
+    windy = size2 > 0.0
+    size = jnp.where(windy, jnp.sqrt(jnp.where(windy, size2, 1.0)), 0.0)
+    return size * jax.random.normal(key)
 
 
 def compute_velocity_3d(x_dot, y_dot, z_dot):
@@ -54,6 +80,17 @@ def compute_gamma_3d(x_dot, y_dot, z_dot):
 def compute_psi(x_dot, y_dot):
     """Heading (ground track) from horizontal velocity components."""
     return jnp.arctan2(y_dot, x_dot)
+
+
+def read_angles_3d(state, params):
+    """``state`` with the flight-path angle and track an IRS works out from its
+    measured velocities (``plane.dynamics.read_angles``)."""
+    return read_angles(
+        state,
+        params,
+        gamma=compute_gamma_3d(state.x_dot, state.y_dot, state.z_dot),
+        psi=compute_psi(state.x_dot, state.y_dot),
+    )
 
 
 def compute_alpha_3d(theta, x_dot, y_dot, z_dot):
@@ -188,51 +225,9 @@ def compute_acceleration_3d(
 
     P = compute_weight(m, params.gravity)
 
-    # ====================================================
-    # WINGS
-    # ====================================================
-    C_z_w, C_x_w = aero_coefficients(xp.rad2deg(alpha), M, params=params)
-    lift_wings = compute_drag(S=params.wings_surface, C=C_z_w, V=V, rho=rho)
-    drag_wings = compute_drag(S=params.wings_surface, C=C_x_w, V=V, rho=rho)
-    # Body-normal component, not lift alone. Past the stall drag exceeds lift,
-    # so the omitted term is the larger one. Ported from plane/dynamics.py,
-    # which carries the same three corrections; this file is a parallel copy.
-    F_wings = lift_wings * xp.cos(alpha) + drag_wings * xp.sin(alpha)
-    M_wings = F_wings * params.moment_arm_wings
-
-    # ====================================================
-    # STABILIZER
-    # ====================================================
-    # Pitch-rate damping: the tail sweeps at q*l, so it meets the air at
-    # arctan(q*l / V) more incidence and makes a moment opposing the rotation.
-    tail_rate_deg = xp.rad2deg(
-        xp.arctan2(theta_dot * params.moment_arm_stabilizer, xp.maximum(V, 1e-3))
+    lift_total, drag_total, M_pitch, (C_x_e, C_z_e) = longitudinal_airframe(
+        alpha, V, M, rho, theta_dot, stick, params
     )
-    C_z_s, C_x_s = aero_coefficients(
-        xp.rad2deg(alpha) - 3.0 + tail_rate_deg, M, params=params
-    )
-    lift_stab = compute_drag(S=params.stabilizer_surface, C=C_z_s, V=V, rho=rho)
-    drag_stab = compute_drag(S=params.stabilizer_surface, C=C_x_s, V=V, rho=rho)
-    # ``lift - drag`` reverses sign once the tail's drag exceeds its lift, which
-    # turned the damping moment into a driving one exactly when it was needed.
-    tail_incidence = xp.deg2rad(xp.rad2deg(alpha) - 3.0 + tail_rate_deg)
-    F_stab = lift_stab * xp.cos(tail_incidence) + drag_stab * xp.sin(tail_incidence)
-    M_stabilizer = -F_stab * params.moment_arm_stabilizer
-
-    # ====================================================
-    # ELEVATOR
-    # ====================================================
-    C_z_e, C_x_e = aero_coefficients(
-        xp.rad2deg(alpha) - xp.rad2deg(stick) - 3.0 + tail_rate_deg, M, params=params
-    )
-    lift_elev = compute_drag(S=params.elevator_surface, C=C_z_e, V=V, rho=rho)
-    drag_elev = compute_drag(S=params.elevator_surface, C=C_x_e, V=V, rho=rho)
-    # Projected with the elevator's own incidence, not the stick deflection.
-    elev_incidence = xp.deg2rad(
-        xp.rad2deg(alpha) - xp.rad2deg(stick) - 3.0 + tail_rate_deg
-    )
-    F_elev = lift_elev * xp.cos(elev_incidence) + drag_elev * xp.sin(elev_incidence)
-    M_elevator = -F_elev * params.moment_arm_stabilizer
 
     # ====================================================
     # AILERON (roll moment from differential lift)
@@ -251,12 +246,13 @@ def compute_acceleration_3d(
         * params.moment_arm_aileron
     )
 
-    # Roll damping: opposes roll rate
-    # M_damp = C_lp * (p * b / (2V)) * q * S * b
+    # Roll damping: opposes the roll rate relative to the air, which a rolling
+    # gust moves, so it is the term through which turbulence reaches the bank.
+    # M_damp = C_lp * ((p - p_g) * b / (2V)) * q * S * b
     V_safe = jnp.maximum(V, 1.0)  # avoid division by zero
     M_roll_damping = (
         params.C_lp
-        * (phi_dot * params.wingspan / (2.0 * V_safe))
+        * ((phi_dot - params.gust_roll_rate) * params.wingspan / (2.0 * V_safe))
         * q
         * params.wings_surface
         * params.wingspan
@@ -265,11 +261,7 @@ def compute_acceleration_3d(
     # ====================================================
     # TOTAL MOMENTS & FORCES
     # ====================================================
-    M_pitch = M_wings + M_stabilizer + M_elevator
     M_roll = M_aileron + M_roll_damping
-
-    drag_total = drag_wings + drag_stab + drag_elev
-    lift_total = lift_wings + lift_stab + lift_elev
 
     F_x, F_y, F_z = newton_second_law_3d(
         thrust=thrust,
@@ -288,8 +280,8 @@ def compute_acceleration_3d(
             F_x / m,
             F_y / m,
             F_z / m,
-            M_pitch / params.I,
-            M_roll / params.I_x,
+            M_pitch / pitch_inertia(m, params),
+            M_roll / (m * params.roll_gyration_radius**2),
         ]
     )
 

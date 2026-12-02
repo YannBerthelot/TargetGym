@@ -6,35 +6,71 @@ Three task variants sharing the same 3D physics:
   - Plane3DCircle:   fly a circle of given radius at a target altitude
   - Plane3DFigureEight: fly a figure-8 (lemniscate) at a target altitude
 
-Actions: power (throttle), stick (elevator), aileron (roll control).
+Actions: throttle, pitch demand, bank demand, held for the step. A fixed inner
+loop in the plant flies the surfaces to the demands; a policy does not touch them.
 """
 
 import chex
 import jax
 import jax.numpy as jnp
+import numpy as np
 from gymnax.environments import environment, spaces
 
-from target_gym.base import canonical_reset, finish_step
+from target_gym import reward as R
+from target_gym.base import (
+    actuate,
+    canonical_dtypes,
+    canonical_reset,
+    finish_step,
+    measured_obs,
+)
 from target_gym.expert_access import RegistryExperts
-from target_gym.plane.dynamics import total_wind_3d
+from target_gym.plane.dynamics import (
+    BANK_DEMAND_MAX,
+    LATERAL,
+    LONGITUDINAL,
+    PITCH_DEMAND_MAX,
+    POSITION,
+    STICK_TRAVEL,
+    instruments,
+    overspeed,
+    total_wind_3d,
+    trim_level,
+    trim_stick,
+)
+from target_gym.plane.stream_events import (
+    carry,
+    event_kind,
+    fuel_for,
+    in_stream,
+    pick,
+    sortie_key,
+    sortie_mass,
+    start_zone,
+)
+from target_gym.plane3d import hold
+from target_gym.plane3d.dynamics import read_angles_3d
 from target_gym.plane3d.env import (
     _RACETRACK_LEG,
     PlaneParams3D,
     PlaneState3D,
+    airspeed_3d,
+    assigned_cas_3d,
+    assigned_tas_3d,
     check_is_terminal_3d,
     compute_next_state_3d,
     compute_reward_circle,
     compute_reward_figure8,
     compute_reward_heading,
-    compute_reward_racetrack,
+    compute_reward_racetrack_v1,
     compute_reward_terms_circle,
     compute_reward_terms_figure8,
     compute_reward_terms_heading,
-    compute_reward_terms_racetrack,
     get_obs_circle,
     get_obs_figure8,
     get_obs_heading,
-    get_obs_racetrack,
+    heading_3d,
+    wrap_angle,
 )
 from target_gym.plane3d.rendering import _render
 from target_gym.utils import compute_norm_from_coordinates
@@ -52,15 +88,61 @@ class _Airplane3DBase(
       - obs_value_index, obs_target_index
     and implement:
       - compute_reward(state, params)
-      - get_obs(state)
+      - _terms(state, params, tripped=None), the task's reward terms
+      - _observe(state, params)
       - _reset_targets(key, params) -> dict of target fields
     """
+
+    #: What a trip's restart carries over (``base.failure_kernel``): the outside
+    #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
+    #: The mass is the sortie's: in a stream it is held (S1b), drawn from the
+    #: stream's seed, so the outside world; in a window the burn moves it, and a
+    #: restart keeps what was burned.
+    OUTSIDE_WORLD = (
+        "target_altitude",
+        "target_heading",
+        "target_x",
+        "target_y",
+        "target_radius",
+        "target_half_leg",
+        "clearance_time",
+        "zone_start",
+        "zone_end",
+        "zone_sigma",
+        "mean_wind_x",
+        "mean_wind_y",
+        "m",
+        "fuel",
+    )
+    #: Carried through a trip but the policy's: the gust, whose Dryden filter
+    #: runs on the aircraft's airspeed, and a vector's size, the turn from the
+    #: heading flown when it came.
+    RECORDS = ("gust_x", "gust_y", "gust_z", "heading_change")
+    #: Runs as a continuing plant (``target_gym.stream``): sorties renew with a
+    #: held mass, turbulence zones and vectors are events carrying their own
+    #: size, the steady wind lags a switch, the patterns are closed shapes.
+    STREAM_READY = True
+    #: What a new sortie flies into: the weather carries on (S1b).
+    WEATHER = (
+        "zone_start",
+        "zone_end",
+        "zone_sigma",
+        "gust_x",
+        "gust_y",
+        "gust_z",
+        "mean_wind_x",
+        "mean_wind_y",
+    )
 
     render_plane = classmethod(_render)
     screen_width = 600
     screen_height = 400
 
-    def __init__(self, integration_method: str = "rk4_2", observe_wind: bool = False):
+    # PHYSICS.md section on readings; gamma and psi follow from the velocities.
+    # The path tasks add the GNSS fix, which the heading task has no use for.
+    readings: tuple = instruments(LONGITUDINAL + LATERAL + POSITION)
+
+    def __init__(self, integration_method: str = "rk4_1", observe_wind: bool = False):
         # observe_wind=False -> wind is a hidden disturbance (POMDP);
         # observe_wind=True  -> (wind_x, wind_y, wind_z) appended to the obs
         #                       (fully-observable baseline).
@@ -73,8 +155,6 @@ class _Airplane3DBase(
         """Append the realized wind to *obs* when ``observe_wind`` is set."""
         if not self.observe_wind:
             return obs
-        if params is None:
-            params = self.default_params
         # Realized wind = steady mean + altitude shear + current gust.
         wx, wy, wz = total_wind_3d(
             state.z, state.gust_x, state.gust_y, state.gust_z, params
@@ -85,6 +165,17 @@ class _Airplane3DBase(
     def default_params(self) -> PlaneParams3D:
         return PlaneParams3D()
 
+    def reward_terms(self, state, params, tripped=None):
+        # ``tripped`` marks a measured copy, whose psi is the measured track.
+        if tripped is not None:
+            state = read_angles_3d(state, params)
+        return self._terms(state, params, tripped=tripped)
+
+    @measured_obs
+    def get_obs(self, state: PlaneState3D, params: PlaneParams3D = None):
+        state = read_angles_3d(state, params)
+        return self._append_wind(self._observe(state, params), state, params)
+
     def step_env(
         self,
         key: chex.PRNGKey,
@@ -94,18 +185,18 @@ class _Airplane3DBase(
     ):
         if params is None:
             params = self.default_params
+        params = self._in_wind(state, params)
 
         # Not every learner squashes, so a raw action past the box acts as the
         # bound rather than as a command the plant could never receive.
-        power, stick, aileron = jnp.clip(jnp.asarray(action), -1.0, 1.0)
+        action, state = actuate(self, state, jnp.asarray(action).reshape((3,)), params)
+        power, pitch, bank = jnp.clip(action, -1.0, 1.0)
         power = (power + 1) / 2  # [-1, 1] -> [0, 1]
-        stick = jnp.deg2rad(stick * 15)  # [-1, 1] -> +/-15 deg
-        aileron = jnp.deg2rad(aileron * 25)  # [-1, 1] -> +/-25 deg
 
         new_state, metrics = compute_next_state_3d(
             power,
-            stick,
-            aileron,
+            pitch * PITCH_DEMAND_MAX,  # [-1, 1] -> +/-15 deg
+            bank * BANK_DEMAND_MAX,  # [-1, 1] -> +/-45 deg
             state,
             params,
             integration_method=self.integration_method,
@@ -114,10 +205,88 @@ class _Airplane3DBase(
         # A crash is part of the kernel: the step is charged the trip cost and
         # the flight restarts at once, or is lost (``terminated``) with
         # ``params.continuing = False`` (``base.finish_step``).
+        # The VMO/MMO warning [TCDS item 10], reported, never a trip when
+        # amended.
+        warning = overspeed(airspeed_3d(new_state, params), new_state.z, params)
+        new_state = self._next_clearance(key, new_state, params)
         new_state, reward, terminated, info = finish_step(
-            self, key, state, new_state, params, metrics=metrics
+            self, key, state, new_state, params, metrics=metrics, overspeed=warning
+        )
+        new_state = new_state.replace(
+            mean_wind_x=jnp.asarray(params.wind_x, jnp.float32),
+            mean_wind_y=jnp.asarray(params.wind_y, jnp.float32),
         )
         return self.get_obs(new_state, params), new_state, reward, terminated, info
+
+    def _in_wind(self, state, params):
+        """``params`` with the steady wind the aircraft is in: a window's own,
+        and in a stream the scenario's reached as a first-order lag of
+        ``wind_tau`` from the wind it was in, so a switch never jumps it (as the
+        other plants' regime levels move; long-strata S1)."""
+        a = jnp.exp(-params.delta_t / jnp.maximum(params.wind_tau, params.delta_t))
+        wx = params.wind_x + (state.mean_wind_x - params.wind_x) * a
+        wy = params.wind_y + (state.mean_wind_y - params.wind_y) * a
+        return params.replace(
+            wind_x=in_stream(params, wx, params.wind_x),
+            wind_y=in_stream(params, wy, params.wind_y),
+        )
+
+    def start_event(self, state: PlaneState3D, key, params: PlaneParams3D):
+        """The stream's event hook (docs/proposals/long-strata.md, S1 and S1b): a
+        new sortie, a turbulence zone or the task's own event, by
+        ``params.event_mix``. A sortie starts established with a fresh mass, on
+        a fresh pattern at a fresh level, in the weather the last one left
+        (``WEATHER``) and on the same clocks; a zone starts now with the
+        scenario's intensity."""
+        k_kind, k_zone, k_task, k_sortie = jax.random.split(key, 4)
+        now = state.time * params.delta_t
+        start, end, sigma = start_zone(
+            state.zone_start, state.zone_end, state.zone_sigma, now, k_zone, params
+        )
+        zone = state.replace(zone_start=start, zone_end=end, zone_sigma=sigma)
+        sortie = carry(self.reset_env(k_sortie, params)[1], state, self.WEATHER)
+        task = self._task_event(state, k_task, params)
+        return pick(event_kind(k_kind, params), sortie, zone, task)
+
+    def _task_event(self, state, key, params):
+        """The task's own event in a stream; a pattern has none."""
+        return state
+
+    def restart_plant(self, key, state: PlaneState3D, params: PlaneParams3D):
+        """After a crash, the sortie's replacement (long-strata R8; owner,
+        2026-11-11): established in cruise at the sortie's level and with its
+        mass, on its pattern or heading, all of which the outside world keeps
+        (``OUTSIDE_WORLD``), so two policies keep meeting the same sorties. The
+        hour of ``restart_steps`` prices the gap. ``plane/REALITY.md`` names no
+        post-trip state: no source has a trip end a flight."""
+        level = state.target_altitude
+        here = params.replace(
+            stream_mode=False,
+            target_altitude_range=(level, level),
+            initial_altitude_range=(level, level),
+            initial_altitude_offset_range=(0.0, 0.0),
+            initial_mass=state.m,
+            **self._on_pattern(state),
+        )
+        fresh = self._fresh(key, here, state)
+        return canonical_dtypes(self._placed(fresh, state, key))
+
+    def _fresh(self, key, params, state):
+        """A reset under ``params``, which put it on ``state``'s pattern."""
+        return self.reset_env(key, params)[1]
+
+    def _on_pattern(self, state):
+        """The parameters that put a reset on ``state``'s pattern."""
+        return {}
+
+    def _placed(self, fresh, state, key):
+        """``fresh`` moved onto ``state``'s pattern where params cannot say it."""
+        return fresh
+
+    def _next_clearance(self, key, state, params):
+        """The state after ATC's clearance for this step, if any (the heading
+        task's vectors); the other tasks have none."""
+        return state
 
     def is_terminated(self, state: PlaneState3D, params: PlaneParams3D) -> jax.Array:
         """Natural termination only; the time limit is gymnax's ``is_truncated``."""
@@ -128,6 +297,11 @@ class _Airplane3DBase(
         """Compute shared initial state fields. Returns (remaining_key, base_kwargs)."""
         if params is None:
             params = self.default_params
+        # In a stream a reset is a sortie: it draws its mass (long-strata S1b).
+        # A window keeps its own.
+        mass = in_stream(
+            params, sortie_mass(sortie_key(key), params), params.initial_mass
+        )
         key, altitude_key, target_altitude_key = jax.random.split(key, 3)
 
         target_altitude = jax.random.uniform(
@@ -164,6 +338,8 @@ class _Airplane3DBase(
         )
         initial_alpha = initial_theta - initial_gamma
         initial_psi = jnp.arctan2(initial_y_dot, initial_x_dot)
+        # The autopilot engages in trim; ``initial_stick`` is an offset from it.
+        trim = trim_stick(V_horiz, initial_z, initial_theta, params)
 
         base_kwargs = dict(
             x=0.0,
@@ -179,15 +355,77 @@ class _Airplane3DBase(
             psi=initial_psi,
             alpha=initial_alpha,
             gamma=initial_gamma,
-            m=params.initial_mass,  # fuel is a component of it, not an addition
+            m=mass,  # fuel is a component of it, not an addition
             power=params.initial_power,
-            stick=jnp.deg2rad(params.initial_stick),
+            stick=trim + jnp.deg2rad(params.initial_stick),
             aileron=jnp.deg2rad(params.initial_aileron),
-            fuel=params.initial_fuel_quantity,
+            fuel=in_stream(
+                params, fuel_for(mass, params), params.initial_fuel_quantity
+            ),
             time=0,
             target_altitude=target_altitude,
+            pitch_integ=trim / STICK_TRAVEL,
+            zone_sigma=jnp.asarray(params.turbulence_sigma, jnp.float32),
+            mean_wind_x=jnp.asarray(params.wind_x, jnp.float32),
+            mean_wind_y=jnp.asarray(params.wind_y, jnp.float32),
         )
         return key, base_kwargs
+
+    def assigned_cas(self, state, params=None):
+        """The CAS assigned to ``state`` (``plane3d.env.assigned_cas_3d``)."""
+        params = self.default_params if params is None else params
+        return assigned_cas_3d(state.target_altitude, params)
+
+    def trim_action(self, state, params=None):
+        """The action that holds ``state``'s throttle and pitch, wings level."""
+        params = self.default_params if params is None else params
+        lever = (state.power - params.idle_power) / (1.0 - params.idle_power)
+        return jnp.stack(
+            [2.0 * lever - 1.0, state.theta / PITCH_DEMAND_MAX, jnp.zeros(())]
+        )
+
+    def _established(self, key, base_kwargs, params, heading, speed=None):
+        """``base_kwargs`` established (Amendment 2, rule 17): at the assigned
+        level and speed, wings level on ``heading``, in trim, with the episode's
+        turbulence zone drawn [BEA447 Figure 24]. ``speed`` is the assigned true
+        airspeed where the task has its own (the hold's)."""
+        z = base_kwargs["target_altitude"]
+        speed = assigned_tas_3d(z, z, params) if speed is None else speed
+        theta, stick, power = trim_level(speed, z, base_kwargs["m"], params)
+        onset_key, length_key = jax.random.split(key)
+        start = jax.random.uniform(
+            onset_key,
+            minval=params.zone_onset_range[0],
+            maxval=params.zone_onset_range[1],
+        )
+        length = jax.random.uniform(
+            length_key,
+            minval=params.zone_duration_range[0],
+            maxval=params.zone_duration_range[1],
+        )
+        x_dot = speed * jnp.cos(heading) + params.wind_x
+        y_dot = speed * jnp.sin(heading) + params.wind_y
+        return dict(
+            base_kwargs,
+            z=z,
+            x_dot=x_dot,
+            y_dot=y_dot,
+            z_dot=0.0,
+            theta=theta,
+            theta_dot=0.0,
+            phi=0.0,
+            phi_dot=0.0,
+            # The track, worked out from the velocities as the step does.
+            psi=jnp.arctan2(y_dot, x_dot),
+            alpha=theta,
+            gamma=0.0,
+            power=power,
+            stick=stick,
+            aileron=0.0,
+            pitch_integ=stick / STICK_TRAVEL,
+            zone_start=start,
+            zone_end=start + length,
+        )
 
     def render(self, screen, state: PlaneState3D, params: PlaneParams3D, frames, clock):
         frames, screen, clock = self.render_plane(screen, state, params, frames, clock)
@@ -212,6 +450,9 @@ class _Airplane3DBase(
         )
 
 
+#: Folded into a step's key for its heading clearance, apart from its gusts.
+_CLEARANCE = 0x48444E47
+
 # ─── Heading task ──────────────────────────────────────
 
 
@@ -223,51 +464,137 @@ class Plane3DHeading(_Airplane3DBase):
         [x_dot, y_dot, z, z_dot, theta, theta_dot, phi, phi_dot,
          gamma, psi, target_altitude, target_heading, power, stick, aileron]
 
-    Action (3,): [power, stick, aileron] each in [-1, 1]
+    Action (3,): [throttle, pitch demand, bank demand] each in [-1, 1]
     """
 
     obs_value_index: int = 2  # z (altitude)
     tracked_names: tuple = ("altitude (m)",)
     obs_target_index: int = 10  # target_altitude
+    obs_index = {
+        n: i
+        for i, n in enumerate(
+            (
+                "x_dot", "y_dot", "z", "z_dot", "theta", "theta_dot", "phi",
+                "phi_dot", "gamma", "psi", "target_altitude", "target_heading",
+                "power", "stick", "aileron", "target_speed", "airspeed",
+                "load_factor", "heading",
+            )
+        )
+    }  # fmt: skip
     task_type: str = "heading"
     registry_name: str = "plane3d_heading"
+    readings: tuple = instruments(LONGITUDINAL + LATERAL)
 
     @property
     def default_params(self) -> PlaneParams3D:
-        # The scored configuration. The floors are set here, not as
-        # PlaneParams3D class defaults, because PatrolParams inherits those
-        # and patrol's records must not move with this task's floor.
-        #
-        # The 1 m altimeter resolution; the heading floor is the class
-        # default, the 0.0087 rad AHRS resolution. The oracle holds below
-        # both, and rho is its lowest per-seed holds over the 300-step episode
-        # (0.5867 m, 1.36e-5 rad; `scripts/measure_hold.py`) in floor units.
-        # 300 steps: at 200 the PID's hold was still twice what it holds on
-        # a longer flight (tests/test_episode_length.py).
-        rho = (0.5867 / 1.0) ** 2 + (1.36e-5 / 0.0087) ** 2
+        # The scored configuration (Amendment 2, plane3d/PHYSICS.md): heading
+        # select from established cruise, 600 s (ours: the longest turn, 180
+        # deg at the protected bank, takes 96 to 122 s, then a held heading
+        # through the turbulence zone, which starts anywhere in the episode).
+        band = 65.0 * 0.3048  # +-65 ft [RVSM A.4.1.4]
+        ten = float(np.deg2rad(10.0))  # +-10 deg [ACS]
         return PlaneParams3D(
-            max_steps_in_episode=300,
-            e_floor_altitude=1.0,
-            rho_floor_tracking=rho,
-            rho_floor=rho,
-            failure_cost=2.0 * (12192.0 / 1.0) ** 2,
+            max_steps_in_episode=600,
+            heading_clearance_period=150.0,
+            amended=True,
+            turbulence_sigma=0.564,
+            zone_onset_range=(0.0, 600.0),
+            initial_altitude_offset_range=(0.0, 0.0),
+            e_floor_altitude=band,
+            e_tol_altitude=band,
+            e_floor_heading=ten,
+            e_tol_heading=ten,
+            # The heading band travels at a 25 deg turn's rate, the AIM's bank
+            # with a flight director and the bottom of the family's 25 to 30
+            # deg, so any turn the family's autopilots make is inside it
+            # [AIM538]; at 30 deg it travelled at the protected bank itself
+            # (owner, 2026-11-23).
+            holding_bank=float(np.deg2rad(25.0)),
+            # Fuel and time inside the bands, as ``plane`` (owner, 2026-11-10).
+            economy_weight=1.0,
+            rho_floor_tracking=0.0,
+            rho_floor=0.0,
+            # As the 2D aircraft: the ground is the one trip, priced by us.
+            failure_cost=((12192.0 - band) / band) ** 2,
         )
 
-    def __init__(self, integration_method: str = "rk4_2", observe_wind: bool = False):
+    def __init__(self, integration_method: str = "rk4_1", observe_wind: bool = False):
         super().__init__(integration_method, observe_wind)
-        self.obs_shape = (18,) if observe_wind else (15,)
+        # 18 with the air data (Amendment 2, rule 16), 19 with the IRS heading
+        # the vectors are flown on; 22 with the wind sensor.
+        self.obs_shape = (22,) if observe_wind else (19,)
+
+    def _next_clearance(self, key, state, params):
+        """Every ``heading_clearance_period`` s a new heading over
+        ``target_heading_range``; its size is the turn from the heading flown."""
+        period = jnp.maximum(params.heading_clearance_period / params.delta_t, 1.0)
+        due = (
+            (params.heading_clearance_period > 0.0)
+            & (state.time > 0)
+            & (state.time < params.max_steps_in_episode)
+            & (jnp.mod(state.time, period) == 0)
+        )
+        # The step is folded in, so a caller that keeps one key still gets a
+        # new draw at each clearance.
+        heading = jax.random.uniform(
+            jax.random.fold_in(jax.random.fold_in(key, state.time), _CLEARANCE),
+            minval=params.target_heading_range[0],
+            maxval=params.target_heading_range[1],
+        )
+        return state.replace(
+            target_heading=jnp.where(due, heading, state.target_heading),
+            heading_change=jnp.where(
+                due,
+                jnp.abs(wrap_angle(heading - heading_3d(state, params))),
+                state.heading_change,
+            ),
+            clearance_time=jnp.where(due, state.time, state.clearance_time),
+        )
+
+    def _task_event(self, state, key, params):
+        """A vector in a stream (long-strata S1): a new heading drawn over
+        ``target_heading_range``, its size the turn from the heading flown, as
+        the window's vectors come."""
+        heading = jax.random.uniform(
+            key,
+            minval=params.target_heading_range[0],
+            maxval=params.target_heading_range[1],
+        )
+        return state.replace(
+            target_heading=heading,
+            heading_change=jnp.abs(wrap_angle(heading - heading_3d(state, params))),
+            clearance_time=jnp.asarray(state.time, jnp.float32),
+        )
+
+    def _on_pattern(self, state):
+        h = state.target_heading
+        return dict(target_heading_range=(h, h))
 
     def compute_reward(self, state, params):
         return compute_reward_heading(state, params)
 
-    def reward_terms(self, state, params):
-        return compute_reward_terms_heading(state, params)
+    def _terms(self, state, params, tripped=None):
+        return compute_reward_terms_heading(state, params, tripped=tripped)
 
-    def get_obs(self, state: PlaneState3D, params: PlaneParams3D = None):
-        return self._append_wind(get_obs_heading(state, xp=jnp), state, params)
+    def _observe(self, state, params):
+        return get_obs_heading(state, xp=jnp, params=params)
 
     @canonical_reset
     def reset_env(self, key: chex.PRNGKey, params: PlaneParams3D = None):
+        # Established on heading 0, a literal: the window's graph as it was.
+        return self._reset_on(key, params, 0.0)
+
+    def _fresh(self, key, params, state):
+        """A restart established on the heading it was cleared onto."""
+
+        @canonical_reset
+        def on_heading(env, k, p):
+            return env._reset_on(k, p, state.target_heading)
+
+        return on_heading(self, key, params)[1]
+
+    def _reset_on(self, key, params, heading):
+        """The reset, established on ``heading`` (rad)."""
         if params is None:
             params = self.default_params
         key, base_kwargs = self._reset_common(key, params)
@@ -278,13 +605,26 @@ class Plane3DHeading(_Airplane3DBase):
             minval=params.target_heading_range[0],
             maxval=params.target_heading_range[1],
         )
-
+        # Amended: established on ``heading`` (0 in a window), cleared onto
+        # the target at once; the capture is the job here (plane/REALITY.md,
+        # missions).
+        key, zone_key = jax.random.split(key)
+        established = self._established(zone_key, base_kwargs, params, heading)
+        base_kwargs = jax.tree_util.tree_map(
+            lambda a, b: jnp.where(params.amended, a, b), established,
+            dict(base_kwargs, zone_start=0.0, zone_end=0.0),
+        )  # fmt: skip
         state = PlaneState3D(
             **base_kwargs,
             target_heading=target_heading,
             target_x=0.0,
             target_y=0.0,
             target_radius=0.0,
+            heading_change=0.0,
+        )
+        flown = heading_3d(state, params)
+        state = state.replace(
+            heading_change=jnp.abs(wrap_angle(target_heading - flown))
         )
         return self.get_obs(state, params), state
 
@@ -311,7 +651,7 @@ class Plane3DRacetrack(_Airplane3DBase):
          target_heading, power, stick, aileron,
          cross_track, tangent_heading, curvature]
 
-    Action (3,): [power, stick, aileron] each in [-1, 1]
+    Action (3,): [throttle, pitch demand, bank demand] each in [-1, 1]
     """
 
     obs_value_index: int = 2
@@ -327,41 +667,93 @@ class Plane3DRacetrack(_Airplane3DBase):
     # different task than the one being scored.
     task_type: str = "racetrack"
     registry_name: str = "plane3d_racetrack"
+    obs_index = {
+        n: i
+        for i, n in enumerate(
+            (
+                "x_dot", "y_dot", "z", "z_dot", "theta", "theta_dot", "phi",
+                "phi_dot", "gamma", "psi", "target_altitude", "rel_x", "rel_y",
+                "target_radius", "target_heading", "power", "stick", "aileron",
+                "cross_track", "tangent_heading", "curvature", "target_half_leg",
+                "target_speed", "airspeed", "load_factor",
+            )
+        )
+    }  # fmt: skip
 
     @property
     def default_params(self) -> PlaneParams3D:
-        # The scored configuration. A lap is two legs plus two half-circles:
-        # 2 * (2 * 2r) + 2 * pi * r, about 8.3 r of path. At an 8.4 km radius
-        # and 230 m/s that is ~300 s, so 650 steps is the three laps the
-        # episode-length criterion asks of a periodic task.
-        #
-        # The 1 m altimeter and 3 m GPS resolutions. The oracle holds below
-        # both, and rho is its lowest per-seed holds (0.6803 m, 0.4660 m;
-        # `scripts/measure_hold.py`) in floor units.
-        rho = (0.6803 / 1.0) ** 2 + (0.4660 / 3.0) ** 2
+        # The scored configuration (Amendment 2, plane3d/PHYSICS.md): the
+        # holding pattern from established on its inbound leg, 1 200 s (ours:
+        # three laps of the slowest pattern, 2 x 90 s legs and two 96 s turns,
+        # with the turbulence zone anywhere in it).
+        # +-100 ft, the holding tolerance [ACS IR.III.B.S4]: the holds are at
+        # FL100 to FL260, below RVSM airspace (owner, 2026-11-08).
+        band = 100.0 * 0.3048
+        ten = float(np.deg2rad(10.0))  # +-10 deg [ACS IR.III.B.S4]
+        track = 0.75 * 1852.0  # 3/4 of the +-1 NM terminal CDI [ACS, AIM]
         return PlaneParams3D(
-            max_steps_in_episode=650,
-            e_floor_altitude=1.0,
-            e_floor_path=3.0,
-            rho_floor_tracking=rho,
-            rho_floor=rho,
-            failure_cost=2.0 * (12192.0 / 1.0) ** 2,
+            max_steps_in_episode=1200,
+            amended=True,
+            turbulence_sigma=0.564,
+            zone_onset_range=(0.0, 1200.0),
+            initial_altitude_offset_range=(0.0, 0.0),
+            assigned_speed_mode=1,
+            e_floor_altitude=band,
+            e_tol_altitude=band,
+            e_floor_heading=ten,
+            e_tol_heading=ten,
+            e_floor_path=track,
+            e_tol_path=track,
+            # What a hold costs is its fuel, in kg a second: the time is ATC's,
+            # so nothing per distance and no cost index (owner, 2026-11-23;
+            # plane3d/hold.py).
+            economy_weight=1.0,
+            economy_scale=1.0,
+            cost_index=0.0,
+            rho_floor_tracking=0.0,
+            rho_floor=0.0,
+            failure_cost=((12192.0 - band) / band) ** 2,
         )
 
-    def __init__(self, integration_method: str = "rk4_2", observe_wind: bool = False):
+    def __init__(self, integration_method: str = "rk4_1", observe_wind: bool = False):
         super().__init__(integration_method, observe_wind)
         # 21: the circle's 18 plus target_heading and the two guidance values
-        # the pattern's geometry determines exactly. 23 with the wind sensor.
-        self.obs_shape = (23,) if observe_wind else (21,)
+        # the pattern's geometry determines exactly; 25 with the half leg and
+        # the air data (Amendment 2); 28 with the wind sensor.
+        self.obs_shape = (28,) if observe_wind else (25,)
+
+    def _on_pattern(self, state):
+        h = state.target_heading
+        return dict(pattern_heading_range=(h, h))
+
+    def _placed(self, fresh, state, key):
+        """On the hold the sortie flies: its turns were sized for the wind at
+        its start, which a restart's own sizing would not repeat."""
+        c, s_ = jnp.cos(state.target_heading), jnp.sin(state.target_heading)
+        radius, half = state.target_radius, state.target_half_leg
+        along = jax.random.uniform(
+            jax.random.fold_in(key, 1), minval=-half, maxval=half
+        )
+        return fresh.replace(x=along * c - radius * s_, y=along * s_ + radius * c)
+
+    def assigned_cas(self, state, params=None):
+        """The CAS the hold is flown at: green dot for the aircraft's mass,
+        under the maximum holding airspeed (``plane3d.hold``)."""
+        params = self.default_params if params is None else params
+        return hold.assigned_cas(state.m, state.target_altitude, params)
 
     def compute_reward(self, state, params):
-        return compute_reward_racetrack(state, params)
+        return R.select(
+            params.reward_version,
+            compute_reward_racetrack_v1(state, params),
+            R.total(hold.reward_terms(state, params)),
+        )
 
-    def reward_terms(self, state, params):
-        return compute_reward_terms_racetrack(state, params)
+    def _terms(self, state, params, tripped=None):
+        return hold.reward_terms(state, params, tripped=tripped)
 
-    def get_obs(self, state: PlaneState3D, params: PlaneParams3D = None):
-        return self._append_wind(get_obs_racetrack(state, xp=jnp), state, params)
+    def _observe(self, state, params):
+        return hold.observe(state, params, self.obs_index["target_speed"])
 
     @canonical_reset
     def reset_env(self, key: chex.PRNGKey, params: PlaneParams3D = None):
@@ -375,9 +767,34 @@ class Plane3DRacetrack(_Airplane3DBase):
             minval=params.target_radius_range[0],
             maxval=params.target_radius_range[1],
         )
+        # Amended: the hold's own geometry [IFH ch. 10]. As an RNAV hold, its
+        # turns are sized for the greatest ground speed, the assigned speed
+        # plus the steady wind, at ``hold_design_bank``, so the downwind turn
+        # is flyable inside the protected bank; the inbound leg's minute (1.5
+        # above 14 000 ft) at the assigned speed sets the leg. The assigned
+        # speed is the aircraft's own holding speed, green dot for its mass.
+        z = base_kwargs["target_altitude"]
+        hold_speed = hold.assigned_tas(z, base_kwargs["m"], z, params)
+        speed = hold_speed
+        wind = jnp.sqrt(params.wind_x**2 + params.wind_y**2)
+        hold_radius = (speed + wind) ** 2 / (
+            params.gravity * jnp.tan(params.hold_design_bank)
+        )
+        leg_time = jnp.where(
+            z <= params.holding_split_altitude,
+            params.holding_leg_low,
+            params.holding_leg_high,
+        )
+        target_radius = jnp.where(params.amended, hold_radius, target_radius)
+        half_leg = jnp.where(
+            params.amended, 0.5 * speed * leg_time, target_radius * _RACETRACK_LEG
+        )
         # Orientation of the pattern, and where along the near leg to start.
-        pattern_heading = jax.random.uniform(heading_key, minval=0.0, maxval=2 * jnp.pi)
-        half_leg = target_radius * _RACETRACK_LEG
+        pattern_heading = jax.random.uniform(
+            heading_key,
+            minval=params.pattern_heading_range[0],
+            maxval=params.pattern_heading_range[1],
+        )
         along = jax.random.uniform(along_key, minval=-half_leg, maxval=half_leg)
 
         # Start on the leg at +radius abeam, heading along the pattern.
@@ -398,12 +815,23 @@ class Plane3DRacetrack(_Airplane3DBase):
             y_dot=y_dot,
             psi=jnp.arctan2(y_dot, x_dot),
         )
+        # Amended: established on the leg at the hold's level and speed.
+        key, zone_key = jax.random.split(key)
+        established = self._established(
+            zone_key, base_kwargs, params, jnp.arctan2(s_, c), speed=hold_speed
+        )
+        established.update(x=start_x, y=start_y)
+        base_kwargs = jax.tree_util.tree_map(
+            lambda a, b: jnp.where(params.amended, a, b), established,
+            dict(base_kwargs, zone_start=0.0, zone_end=0.0),
+        )  # fmt: skip
         state = PlaneState3D(
             **base_kwargs,
             target_x=0.0,
             target_y=0.0,
             target_radius=target_radius,
             target_heading=pattern_heading,
+            target_half_leg=jnp.where(params.amended, half_leg, 0.0),
         )
         return self.get_obs(state, params), state
 
@@ -419,7 +847,7 @@ class Plane3DCircle(_Airplane3DBase):
          gamma, psi, target_altitude, rel_x, rel_y, target_radius,
          power, stick, aileron]
 
-    Action (3,): [power, stick, aileron] each in [-1, 1]
+    Action (3,): [throttle, pitch demand, bank demand] each in [-1, 1]
     """
 
     obs_value_index: int = 2
@@ -435,7 +863,18 @@ class Plane3DCircle(_Airplane3DBase):
         # floor units.
         rho = (0.6657 / 1.0) ** 2 + (0.4504 / 3.0) ** 2
         return PlaneParams3D(
-            max_steps_in_episode=300,
+            # The amended plant (Amendment 4): the protected 30 deg bank and
+            # the autopilot's 0.2 g, light Dryden zones, established at its
+            # level. Radii a 25 deg turn flies on the cruise schedule at every
+            # level, 10.5 km at 8 000 m and 219 m/s (V^2 / (g tan 25 deg)), to
+            # 15 km; 600 s, a lap of the largest at the slowest speed to two of
+            # the smallest at the fastest.
+            amended=True,
+            max_steps_in_episode=600,
+            target_radius_range=(10_500.0, 15_000.0),
+            turbulence_sigma=0.564,
+            zone_onset_range=(0.0, 600.0),
+            initial_altitude_offset_range=(0.0, 0.0),
             e_floor_altitude=1.0,
             e_floor_path=3.0,
             rho_floor_tracking=rho,
@@ -445,18 +884,22 @@ class Plane3DCircle(_Airplane3DBase):
 
     tracked_names: tuple = ("altitude (m)",)
 
-    def __init__(self, integration_method: str = "rk4_2", observe_wind: bool = False):
+    def __init__(self, integration_method: str = "rk4_1", observe_wind: bool = False):
         super().__init__(integration_method, observe_wind)
         self.obs_shape = (20,) if observe_wind else (17,)
+
+    def _on_pattern(self, state):
+        r = state.target_radius
+        return dict(target_radius_range=(r, r))
 
     def compute_reward(self, state, params):
         return compute_reward_circle(state, params)
 
-    def reward_terms(self, state, params):
-        return compute_reward_terms_circle(state, params)
+    def _terms(self, state, params, tripped=None):
+        return compute_reward_terms_circle(state, params, tripped=tripped)
 
-    def get_obs(self, state: PlaneState3D, params: PlaneParams3D = None):
-        return self._append_wind(get_obs_circle(state, xp=jnp), state, params)
+    def _observe(self, state, params):
+        return get_obs_circle(state, xp=jnp)
 
     @canonical_reset
     def reset_env(self, key: chex.PRNGKey, params: PlaneParams3D = None):
@@ -496,6 +939,14 @@ class Plane3DCircle(_Airplane3DBase):
             y_dot=y_dot,
             psi=psi,
         )
+        # Amended: established on the circle's tangent, at its level and speed.
+        key, zone_key = jax.random.split(key)
+        established = self._established(zone_key, base_kwargs, params, tangent_heading)
+        established.update(x=start_x, y=start_y)
+        base_kwargs = jax.tree_util.tree_map(
+            lambda a, b: jnp.where(params.amended, a, b), established,
+            dict(base_kwargs, zone_start=0.0, zone_end=0.0),
+        )  # fmt: skip
 
         state = PlaneState3D(
             **base_kwargs,
@@ -522,7 +973,7 @@ class Plane3DFigureEight(_Airplane3DBase):
          nearest_dx, nearest_dy, nearest_dz, tangent_heading,
          power, stick, aileron, path_distance, target_path_distance(=0)]
 
-    Action (3,): [power, stick, aileron] each in [-1, 1]
+    Action (3,): [throttle, pitch demand, bank demand] each in [-1, 1]
     """
 
     # The reward charges the distance to the curve, not the altitude: the
@@ -537,31 +988,45 @@ class Plane3DFigureEight(_Airplane3DBase):
         # The scored configuration: the path term alone, its floor the 3 m
         # GPS resolution. The oracle holds below it, and rho is its lowest
         # per-seed hold (1.2871 m; `scripts/measure_hold.py`) in floor units.
+        # The tips have radius a / 3, so at 25 deg of bank and 230 m/s a is
+        # 34.7 km. A lap is 5.244 a, 183 km, so 1000 steps reach both tips at
+        # the slowest speed the schedule flies and nearly close the lap. The
+        # failure cost is twice the path's size, as it was at the old 10 km.
         rho = (1.2871 / 3.0) ** 2
         return PlaneParams3D(
-            max_steps_in_episode=400,
+            # The amended plant (Amendment 4), as the circle. The tips' radius
+            # a / 3 at 22.5 deg, the expert's bank with a quarter in hand under
+            # the protected 30, and 219 m/s at 8 000 m: a = 3 V^2 / (g tan
+            # 22.5 deg) = 35.5 km; 36 to 38 km.
+            amended=True,
+            turbulence_sigma=0.564,
+            zone_onset_range=(0.0, 1000.0),
+            max_steps_in_episode=1000,
+            target_radius_range=(36_000.0, 38_000.0),
             e_floor_path=3.0,
             rho_floor_tracking=rho,
             rho_floor=rho,
-            failure_cost=2.0 * (20000.0 / 3.0) ** 2,
+            failure_cost=2.0 * (70000.0 / 3.0) ** 2,
         )
 
     tracked_names: tuple = ("distance to path (m)",)
 
-    def __init__(self, integration_method: str = "rk4_2", observe_wind: bool = False):
+    def __init__(self, integration_method: str = "rk4_1", observe_wind: bool = False):
         super().__init__(integration_method, observe_wind)
         self.obs_shape = (24,) if observe_wind else (21,)
+
+    def _on_pattern(self, state):
+        r, o = state.target_radius, state.target_heading
+        return dict(target_radius_range=(r, r), figure8_angle_range=(o, o))
 
     def compute_reward(self, state, params):
         return compute_reward_figure8(state, params)
 
-    def reward_terms(self, state, params):
-        return compute_reward_terms_figure8(state, params)
+    def _terms(self, state, params, tripped=None):
+        return compute_reward_terms_figure8(state, params, tripped=tripped)
 
-    def get_obs(self, state: PlaneState3D, params: PlaneParams3D = None):
-        if params is None:
-            params = self.default_params
-        return self._append_wind(get_obs_figure8(state, params, xp=jnp), state, params)
+    def _observe(self, state, params):
+        return get_obs_figure8(state, params, xp=jnp)
 
     @canonical_reset
     def reset_env(self, key: chex.PRNGKey, params: PlaneParams3D = None):
@@ -612,6 +1077,14 @@ class Plane3DFigureEight(_Airplane3DBase):
             y_dot=y_dot,
             psi=psi,
         )
+        # Amended: established at the tip, on its tangent, level and at speed.
+        key, zone_key = jax.random.split(key)
+        established = self._established(zone_key, base_kwargs, params, tangent_heading)
+        established.update(x=start_x, y=start_y)
+        base_kwargs = jax.tree_util.tree_map(
+            lambda a, b: jnp.where(params.amended, a, b), established,
+            dict(base_kwargs, zone_start=0.0, zone_end=0.0),
+        )  # fmt: skip
 
         state = PlaneState3D(
             **base_kwargs,

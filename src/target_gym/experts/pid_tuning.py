@@ -47,6 +47,7 @@ def make_siso_pid_loss_fn(
     n_targets: int = 16,
     n_steps: int | None = None,
     seed: int = 0,
+    to_action=None,
 ):
     """
     Build a JAX-differentiable ITAE loss for a SISO PID.
@@ -66,6 +67,8 @@ def make_siso_pid_loss_fn(
         n_targets      : Number of setpoints to vmap over.
         n_steps        : Rollout length (defaults to ``params.max_steps_in_episode``).
         seed           : PRNG seed for ``env.reset_env``.
+        to_action      : ``(u, env_state) -> action`` on a plant with more
+                         moves than the loop's one; the PID's move by default.
 
     Returns:
         ``loss_fn(Kp, Ki, Kd) -> scalar`` — fully JIT/grad-able.
@@ -96,9 +99,10 @@ def make_siso_pid_loss_fn(
                 env_state, pid_state = carry
                 obs = env.get_obs(env_state, params)
                 action, new_pid_state = pid_step(pid_params, pid_state, obs)
-                _, new_env_state, _, _, _ = env.step_env(
-                    key, env_state, action[0], params
+                move = (
+                    action[0] if to_action is None else to_action(action[0], env_state)
                 )
+                _, new_env_state, _, _, _ = env.step_env(key, env_state, move, params)
                 error = obs[setpoint_index] - obs[state_index]
                 return (new_env_state, new_pid_state), jnp.abs(error)
 
@@ -351,22 +355,28 @@ def tune_cstr_pid(
     loss_fn = make_siso_pid_loss_fn(
         env,
         params,
-        state_index=0,  # Ca
-        setpoint_index=2,  # target_Ca
+        state_index=0,  # T, the reactor temperature (version 5)
+        setpoint_index=4,  # its setpoint (version 8)
         reset_fn=lambda key, p, target: env.reset_env(key, p)[1].replace(
-            target_CA=target
+            target_T=target
         ),
-        target_range=tuple(params.target_CA_range),
+        # The setpoints within PARSEX's 2 C move [S1, Fig. 2].
+        target_range=(params.T_setpoint - 2.0, params.T_setpoint + 2.0),
         n_targets=16,
         n_steps=int(params.max_steps_in_episode),
+        # Version 8 has a second move, the feed: held where the reset left it.
+        to_action=lambda u, s: jnp.stack(
+            [u, 2.0 * (s.q - params.q_min) / (params.q_max - params.q_min) - 1.0]
+        ),
     )
     if verbose:
         print("Tuning CSTR PID...")
     Kp, Ki, Kd = tune_pid_gains(
         loss_fn,
-        init_Kp=-100.0,
-        init_Ki=-20.0,
-        init_Kd=-0.5,
+        # More water for a hotter reactor: the error sp - T is negative.
+        init_Kp=-0.1,
+        init_Ki=-0.005,
+        init_Kd=0.0,
         n_grad_steps=n_grad_steps,
         lr=lr,
         l2_reg=1e-8,
@@ -423,6 +433,7 @@ def tune_four_tank_pid(
 ) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
     """Tune FourTank MIMO PID gains via gradient descent."""
     from target_gym import FourTank, FourTankParams
+    from target_gym.pc_gym.four_tank.env import setpoint_ranges
 
     env = FourTank()
     params = FourTankParams()
@@ -434,10 +445,7 @@ def tune_four_tank_pid(
             target_h1=t1, target_h2=t2
         ),
         obs_indices=((0, 4), (1, 5)),  # (h1, target_h1), (h2, target_h2)
-        target_ranges=(
-            tuple(params.target_h1_range),
-            tuple(params.target_h2_range),
-        ),
+        target_ranges=setpoint_ranges(params),
         n_targets=6,  # 6×6 = 36 pairs
         n_steps=int(params.max_steps_in_episode),
     )

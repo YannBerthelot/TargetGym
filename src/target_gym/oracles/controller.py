@@ -56,11 +56,20 @@ class TaskModel(NamedTuple):
     sites') and ``end`` (the steps the plan covers). ``move_rows(x, u,
     steps)``: rows >= 0 bounding each move from its stage's state over a
     hold of ``steps`` task steps (T1r, ``StageModel``), and
-    ``move_scale(steps)`` each move's reach over that hold. A reward not in
-    floors gives ``tie_budget``, ``TIE_BUDGET`` in its units. A plant with a
-    spare move (G12) gives ``rest(x)``, the state's distance from its resting
-    target, 1 at the edge of its limit: its square costs the plan the budget
-    over an episode spent there, and K8's replay never sees it."""
+    ``move_scale(steps)`` each move's reach over that hold, its range if not
+    given. A reward not in floors gives ``tie_budget``, ``TIE_BUDGET`` in its
+    units. A plant with a spare move (G12) gives ``rest(x)``, the state's
+    distance from its resting target, 1 at the edge of its limit: its square
+    costs the plan the budget over an episode spent there, and K8's replay
+    never sees it. Nor does it see a hinge marked ``surrogate``
+    (``Hinge.surrogate``), which the plan pays in place of a cost the env
+    charges another way. ``action(state, u)`` is what the env is sent, each
+    task step, for a move that is not a raw command, such as a rate
+    (``oracles.rates``): the raw move itself if not given, and K8's replay
+    sends the same. ``replay_cost(state, next_state, reward)`` is what the
+    task's evaluation charges an env step, for a task whose evaluation reads a
+    window or charges a store's edges (hvac): K8's replay sums it in place of
+    minus the reward, which it is if not given."""
 
     nx: int
     nu: int
@@ -76,6 +85,8 @@ class TaskModel(NamedTuple):
     move_scale: Callable | None = None
     tie_budget: float = TIE_BUDGET
     rest: Callable | None = None
+    action: Callable | None = None
+    replay_cost: Callable | None = None
 
 
 def float64(tree):
@@ -88,6 +99,24 @@ def float64(tree):
         return a.astype(jnp.int64) if a.dtype == jnp.int32 else a
 
     return jax.tree_util.tree_map(cast, tree)
+
+
+def scored_run(fn, *args):
+    """``fn(*args)`` as the scored run computes it: in float32 with x64 off,
+    whatever the caller's mode. ``jax.random.normal`` draws other values under
+    x64, so a disturbance path read off ``step_env`` under x64 is not the
+    episode's (a ceiling's weather or turbulence). Called eagerly, not traced."""
+
+    def cast(a):
+        a = np.asarray(a)
+        if np.issubdtype(a.dtype, np.floating):
+            return a.astype(np.float32)
+        return a.astype(np.int32) if a.dtype == np.int64 else a
+
+    with enable_x64(False):
+        return jax.tree_util.tree_map(
+            np.asarray, fn(*jax.tree_util.tree_map(cast, args))
+        )
 
 
 def raw_of(value, lo, hi):
@@ -105,13 +134,22 @@ def softplus_clip(z, lo, hi, w):
     return jnp.where(w > 0.0, smooth, jnp.clip(z, lo, hi))
 
 
-def hinge_costs(hinges, y):
-    """The reward's value of the epigraph terms at hinge arguments ``y``."""
+def hinge_costs(hinges, y, surrogates: bool = True):
+    """The reward's value of the epigraph terms at hinge arguments ``y``: what
+    the plan pays, or with ``surrogates`` False what the env charges."""
     out = jnp.zeros((), y.dtype)
     for i, h in enumerate(hinges):
+        if h.surrogate and not surrogates:
+            continue
         r = jnp.abs(y[i]) if h.absolute else y[i]
         out = out + h.weight * jnp.maximum(r - h.tol, 0.0) ** h.power
     return out
+
+
+def widths_row(name: str) -> dict:
+    """``name``'s smoothing widths (``data/oracle_widths``), the row ``Oracle``
+    reads, for a task model that needs a value from it at build time."""
+    return records.load_row("oracle_widths", name)
 
 
 class Oracle:
@@ -131,7 +169,7 @@ class Oracle:
         self.tc = int(horizon["T_c_steps"])
         self.n_ep = episode_samples(int(params.max_steps_in_episode), self.tc)
         self.P = min(int(horizon["P"]), self.n_ep)  # H12: never past the episode
-        smoothing = records.load_row("oracle_widths", name)
+        smoothing = widths_row(name)
         sites = smoothing["sites"].values()
         self.widths = np.array([s["width"] for s in sites], float)
         self.scales = np.array([s["scale"] for s in sites], float)
@@ -141,7 +179,7 @@ class Oracle:
             # K11: each limit backed off by the planner's error on it (none
             # recorded where nothing is smoothed: the model is exact there).
             back = smoothing.get("limit_backoffs") or [0.0] * len(model.limits)
-            rows, rest = model.move_rows, model.rest
+            rows, rest, scale = model.move_rows, model.rest, model.move_scale
             resting = model.tie_budget / float(params.max_steps_in_episode)
 
             def planned(d, x, u, t):
@@ -155,7 +193,7 @@ class Oracle:
                     q._replace(backoff=float(b)) for q, b in zip(model.limits, back)
                 ),
                 move_rows=None if rows is None else lambda x, u: rows(x, u, self.tc),
-                move_scale=None if rows is None else model.move_scale(self.tc),
+                move_scale=None if scale is None else scale(self.tc),
                 tie=model.tie_budget / (model.nu * self.n_ep),
             )  # fmt: skip
             self.shooting = Shooting(stage, self.P, model.nx)
@@ -188,7 +226,11 @@ class Oracle:
             self._solve(state, t, cold)
         self._last = (t, clock)
         u = np.clip(np.asarray(self._move, float), -1.0, 1.0)
-        return float(u[0]) if self.model.nu == 1 else u
+        if self.model.action is not None:
+            with enable_x64():
+                u = self.model.action(float64(state), jnp.asarray(u))
+            u = np.clip(np.asarray(u, float), -1.0, 1.0)
+        return float(u[0]) if u.size == 1 else u
 
     def _solve(self, state, t: int, cold: bool):
         k = min(t // self.tc, self.n_ep - 1)
@@ -242,7 +284,8 @@ class Oracle:
 
     def _replay(self, d, st, x0, moves, active):
         """K8 for the planned ``moves``, each held one T_c: the planner's model
-        and ``step_env`` run from the same start, over the planned steps."""
+        and ``step_env`` run from the same start, over the planned steps. The
+        planned reward is what the model says the env charges: no surrogate."""
         m, b, n = self.model, self.tc, self.P * self.tc
         ts = jnp.arange(n)
         live, us = ts < active * b, moves[ts // b]
@@ -250,19 +293,22 @@ class Oracle:
         def planned(x, t):
             x1, cost, y, tracked, guards = m.step(d, x, us[t], t)
             low = jnp.min(jnp.asarray(guards, x.dtype), initial=jnp.inf)
-            return x1, (cost + hinge_costs(m.hinges, y), jnp.asarray(tracked), low)
+            paid = cost + hinge_costs(m.hinges, y, surrogates=False)
+            return x1, (paid, jnp.asarray(tracked), low)
 
         key = jax.random.PRNGKey(0)  # the noise is zeroed; only a trip draws
 
         def replayed(s, t):
-            _, s1, r, _, info = self.env.step_env(key, s, us[t], self.params)
+            sent = us[t] if m.action is None else m.action(s, us[t])
+            _, s1, r, _, info = self.env.step_env(key, s, sent, self.params)
             s1 = jax.tree_util.tree_map(lambda a, b: a.astype(b.dtype), s1, s)
-            return s1, (r, jnp.asarray(m.tracked(s1)), info["tripped"])
+            paid = -r if m.replay_cost is None else m.replay_cost(s, s1, r)
+            return s1, (paid, jnp.asarray(m.tracked(s1)), info["tripped"])
 
         cost, y_plan, low = jax.lax.scan(planned, x0, ts)[1]
-        r, y_env, trip = jax.lax.scan(replayed, st, ts)[1]
+        paid, y_env, trip = jax.lax.scan(replayed, st, ts)[1]
         R_plan = -jnp.sum(jnp.where(live, cost, 0.0))
-        R_env = jnp.sum(jnp.where(live, r, 0.0))
+        R_env = -jnp.sum(jnp.where(live, paid, 0.0))
         q = jnp.asarray(m.resolution, x0.dtype)
         gap = jnp.where(live[:, None], jnp.abs(y_plan - y_env) / q, 0.0)
         return {

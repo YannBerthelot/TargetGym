@@ -55,6 +55,7 @@ import jax
 import numpy as np
 
 from target_gym import records
+from target_gym.charter import charter_recorded
 from target_gym.provenance import expert_fingerprint, oracle_fingerprint
 from target_gym.registry import REGISTRY
 from target_gym.runners.runners import (
@@ -389,7 +390,18 @@ def _pool(workers: int) -> cf.ProcessPoolExecutor:
 #: default. A per-seed worker compiles its own planner, and these compiles
 #: peak at several GB (measured on macOS: the formation oracle 7.4, the
 #: patrol's 4.0), so four at once take down a 16 GB CI runner.
-WORKER_GB = {"formation": 8.0, "patrol": 4.5, "patrol_bearing_only": 4.5}
+WORKER_GB = {
+    "formation": 8.0,
+    "patrol": 4.5,
+    "patrol_range_bearing": 4.5,
+    # The shared solver's exact Hessians, measured on Linux.
+    "plane": 8.5,
+    "plane_sine": 8.5,
+    "plane_energy": 8.5,
+    # The shared-solver column: 14.5 to 16.1 GB per episode, measured on
+    # Linux (2026-11-17).
+    "distillation": 16.5,
+}
 DEFAULT_WORKER_GB = 2.0
 
 
@@ -503,9 +515,17 @@ def _run_pids(names: list[str], write: bool) -> int:
     return 1 if moved and not write else 0
 
 
+def default_envs() -> list[str]:
+    """What a run without ``--envs`` records: the scored suite's tasks with
+    both controllers whose rows are held current, those not frozen as v1
+    (``charter.charter_recorded``). Any other task is recorded only when named."""
+    held = charter_recorded()
+    return [n for n in held if REGISTRY[n].has_pid and REGISTRY[n].has_mpc]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--envs", nargs="*", default=None, help="default: all with an MPC")
+    ap.add_argument("--envs", nargs="*", default=None, help="default: the scored suite")
     only = ap.add_mutually_exclusive_group()
     only.add_argument(
         "--pid-only",
@@ -519,9 +539,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
 
-    names = args.envs or [
-        n for n, s in REGISTRY.items() if s.has_pid and s.make_mpc is not None
-    ]
+    names = args.envs or default_envs()
     if args.pid_only or args.part == "expert":
         return _run_pids(names, write=args.part == "expert")
     with_pid = args.part is None

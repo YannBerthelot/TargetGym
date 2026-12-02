@@ -2,13 +2,14 @@
 
 The PID (:func:`make_formation_pid_controller`) flies the lead seat as a
 formation lead flies: the 3D heading task's course hold and pitch on height,
-aimed at the heading the route commands, at a set power. Each wingman seat
+aimed at the heading the route commands. Each wingman seat
 flies the patrol's formation hold.
 
 The oracle in the MPC slot (``FormationOracle``) is in ``oracle.py``.
 """
 
 import jax.numpy as jnp
+import numpy as np
 from flax import struct
 
 from target_gym.experts.pid import (
@@ -21,14 +22,16 @@ from target_gym.formation.env import (
 )
 from target_gym.patrol.experts import (
     HOLD,
+    HORNET_TECS,
     FormationHoldParams,
     FormationHoldState,
+    HornetGuidanceParams,
     patrol_hold_step,
 )
-from target_gym.plane.experts_tecs import AIRLINER
+from target_gym.plane.dynamics import BANK_DEMAND_MAX
 from target_gym.plane3d.experts import (
-    Plane3DGuidanceParams,
     Plane3DGuidanceState,
+    _cruise_speed,
     _fly,
 )
 
@@ -38,47 +41,47 @@ from target_gym.plane3d.experts import (
 
 
 @struct.dataclass
-class FormationLeadParams(Plane3DGuidanceParams):
-    """The lead's autopilot: the heading task's course hold and pitch on
-    height, with the throttle at a set power.
+class FormationLeadParams(HornetGuidanceParams):
+    """The lead's autopilot: the heading task's course hold and TECS on
+    height and the 3D tasks' speed schedule. A formation lead flies smooth and
+    predictable, and with the engine's 1.7 s lag TECS's throttle does. It
+    rolls at the parade rate of roll, ``parade_roll`` rad/s: its bank demand
+    moves no faster, so its wingmen, who see a turn only once it starts, can
+    match it. VT-6's Formation Supplement: "A smooth, continuous roll rate of
+    3-5 seconds to reach 30 degrees AOB (or roll level out of turn) is a good
+    benchmark" [VT-6]; its fast end, 30 deg in 3 s (owner, 2026-11-12). It
+    turns at no more than the parade turn's 30 deg of bank (``max_bank_rad``,
+    :data:`LEAD`), the bank parade turns are trained at [TW-4, VT-6]."""
 
-    A formation lead flies smooth and predictable and leaves the speed
-    changes to its wingmen. Its throttle stays at ``power_set`` (engine
-    power fraction), trimmed by ``k_speed`` per m/s off the speed it engaged
-    at. Under TECS's throttle the airliner's 20 s engine lag sets up a slow
-    throttle cycle, and the wingmen, feeding the lead's speed forward, chase
-    it.
-    """
-
-    # Tuned on the formation's training seeds 100-109 for its wingmen flying
-    # HOLD ([lead power] in scripts/tune_formation_hold.py).
-    power_set: float = 0.8  # engine power fraction
-    k_speed: float = 0.005  # power per m/s
+    parade_roll: float = float(np.deg2rad(30.0) / 3.0)
 
 
 @struct.dataclass
 class FormationLeadState(Plane3DGuidanceState):
-    """The autopilot's memory, the speed the set power engaged at, and
-    whether it has (``started``, set from the second step on)."""
+    """The autopilot's memory, and the bank it last demanded."""
 
-    started: float = 0.0
-    v_set: float = 0.0
+    bank: float = 0.0
 
 
 def formation_lead_step(params, state, obs, xp=jnp):
     """The lead seat: course hold on the route's commanded heading with its
-    turn rate (``obs[15]``, rad per step) fed forward, TECS's pitch on the
-    altitude, and the set power."""
+    turn rate (``obs[15]``, rad per step) fed forward, and TECS; the bank
+    demand moved toward its target at no more than the parade rate of roll,
+    from the bank flown when the autopilot engages, and TECS engaged on the
+    trim it finds."""
     v_ground = xp.sqrt(obs[0] ** 2 + obs[1] ** 2 + 1e-6)
     turn = obs[15] / params.dt + _wrap_angle(obs[11] - obs[9], xp) / params.tau_hdg
-    action, new = _fly(
-        params, state, obs, xp, obs[10], v_ground * turn, params.target_speed
+    target = _cruise_speed(params, obs, xp)
+    # It engages in the trim it finds, the power and pitch it reads (owner,
+    # 2026-11-24): on the airliner's trim constants it sank 14 to 20 m first.
+    action, memory = _fly(
+        params, state, obs, xp, obs[10], v_ground * turn, target, power=obs[12]
     )
-    v = xp.sqrt(obs[0] ** 2 + obs[1] ** 2 + obs[3] ** 2)
-    v_set = xp.where(state.started > 0.0, state.v_set, v)
-    power = xp.clip(params.power_set + params.k_speed * (v_set - v), 0.0, 1.0)
-    new = new.replace(v_set=v_set, started=xp.ones_like(v))
-    return xp.stack([2.0 * power - 1.0, action[1], action[2]]), new
+    previous = xp.where(state.tecs.started > 0.0, state.bank, obs[6])
+    step = params.parade_roll * params.dt
+    bank = xp.clip(action[2] * BANK_DEMAND_MAX, previous - step, previous + step)
+    action = xp.concatenate([action[:2], xp.reshape(bank / BANK_DEMAND_MAX, (1,))])
+    return action, memory.replace(bank=bank)
 
 
 @struct.dataclass
@@ -114,12 +117,19 @@ def formation_team_step(params, state, obs, xp=jnp):
 
 #: The lead's tuning, on the formation's training seeds 100-109 with the
 #: wingmen flying :data:`HOLD`, checked on held-out seeds 200-209
-#: (scripts/tune_formation_hold.py, [lead pitch]). With the throttle set,
-#: TECS flies the pitch on height alone (the airliner's ``spd_weight`` 0), a
-#: little faster and better damped than the heading task's (``time_const``
-#: 1.5 against 2, ``Kd_theta`` 1.0 against 0.3). Every other autopilot value
-#: is the 3D heading task's (scripts/tune_aircraft_guidance.py).
-LEAD = FormationLeadParams(Kd_theta=1.0, tecs=AIRLINER.replace(time_const=1.5))
+#: (scripts/tune_formation_hold.py, [lead pitch]). TECS flies the pitch on
+#: height alone (the airliner's ``spd_weight`` 0), a little faster than the
+#: heading task's (``time_const`` 1.5 against 2). It rolls at the parade rate
+#: (``parade_roll``, 2026-11-12), which replaced a 2 s ease onto each leg's
+#: turn rate chosen as the shortest of 2, 4 and 8 s with no trip, and banks at
+#: most the parade turn's 30 deg (2026-11-12): at the autopilot's 45 deg, the
+#: wingmen's own limit, it left them no bank to keep their slots through a
+#: reversal (formation/PHYSICS.md). Every other autopilot value is the 3D
+#: heading task's (scripts/tune_aircraft_guidance.py).
+LEAD = FormationLeadParams(
+    tecs=HORNET_TECS.replace(time_const=1.5),
+    max_bank_rad=float(np.deg2rad(30.0)),
+)
 
 
 def make_formation_pid_controller(num_wingmen: int = 2) -> Controller:

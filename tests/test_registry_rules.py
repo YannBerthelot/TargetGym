@@ -48,7 +48,7 @@ PINNED_21 = [
     "plane3d_racetrack",
     "plane3d_figure8",
     "patrol",
-    "patrol_bearing_only",
+    "patrol_range_bearing",
     "cstr",
     "first_order",
     "four_tank",
@@ -238,6 +238,10 @@ _SHARED_MODULES = {
     # Unhashed on purpose too: it films an episode, which cannot change what
     # the episode scores.
     "target_gym.video",
+    # Unhashed on purpose: a package imports only its Scenario record to
+    # declare its suite, and the suite's values live in the package, which its
+    # fingerprint covers. Running a suite is evaluation, like target_gym.eval.
+    "target_gym.scenarios",
 }
 # And, in experts*.py and oracle*.py only, the shared controller code.
 _CONTROLLER_MODULES = {
@@ -245,6 +249,9 @@ _CONTROLLER_MODULES = {
     "target_gym.experts.pid",
     "target_gym.experts.mpc",
 }
+#: And, in oracle*.py only, the state estimator an observation-only MPC plans
+#: from, which every oracle part covers (``provenance._ESTIMATOR_SOURCES``).
+_ORACLE_MODULES = {"target_gym.estimation"}
 #: The shared solver: in the oracle fingerprint of a task with ``oracle_data``.
 _SOLVER_MODULES = {
     "target_gym.oracles",
@@ -303,6 +310,8 @@ def test_imports_stay_inside_the_fingerprint():
             allowed = _SHARED_MODULES | declared
             if is_experts:
                 allowed |= _CONTROLLER_MODULES
+            if path.name.startswith("oracle"):
+                allowed |= _ORACLE_MODULES
             if path.name.startswith("oracle") and s.oracle_data:
                 allowed |= _SOLVER_MODULES
             for node, in_function in _imports(ast.parse(path.read_text())):
@@ -350,29 +359,40 @@ def test_imports_stay_inside_the_fingerprint():
     assert not problems, "\n".join(problems)
 
 
+#: Long strata (2026-11-11, owner): the aircraft run as streams of sorties on the
+#: 2D package's sortie, zone and event draws and its stream numbers, so the 3D
+#: aircraft and the patrol stamp those modules too.
+_STREAM = ("plane/scenarios.py", "plane/stream_events.py")
+
 #: The only extra sources the 21 declare: the 3D aircraft extend the 2D
 #: dynamics and their experts fly the 2D package's TECS, and patrol flies the
 #: 3D aircraft with its lead on the shared heading PID.
 DECLARED_BY_THE_21 = {
     **{
-        name: ("plane/dynamics.py", "plane/experts_tecs.py")
-        for name in (
-            "plane3d_heading",
-            "plane3d_circle",
-            "plane3d_racetrack",
-            "plane3d_figure8",
-        )
+        name: ("plane/dynamics.py", "plane/experts_tecs.py", *_STREAM)
+        for name in ("plane3d_circle", "plane3d_figure8")
     },
+    # Amendment 3: a task's scenario suite is part of what it means, so the
+    # tasks that declare one stamp the shared scenario container with it.
+    "plane": ("scenarios.py",),
+    **{
+        name: ("plane/dynamics.py", "plane/experts_tecs.py", "scenarios.py", *_STREAM)
+        for name in ("plane3d_heading", "plane3d_racetrack")
+    },
+    # The patrol flies the Hornet since 2026-11-10 (owner), so it stamps the
+    # airframe module it imports.
     **{
         name: (
+            "plane3d/hornet.py",
             "plane/dynamics.py",
             "plane3d/dynamics.py",
             "plane3d/env.py",
             "experts/pid.py",
             "plane3d/experts.py",
             "plane/experts_tecs.py",
+            *_STREAM,
         )
-        for name in ("patrol", "patrol_bearing_only")
+        for name in ("patrol", "patrol_range_bearing")
     },
 }
 
@@ -592,7 +612,7 @@ def test_the_expert_fingerprint_covers_the_gains_a_task_reads():
                 f"{s.name}: hashes {sorted(entries)}, reads {sorted(wanted)}"
             )
     assert not problems, "\n".join(problems)
-    for name in ("patrol", "patrol_bearing_only"):
+    for name in ("patrol", "patrol_range_bearing"):
         spec = registry.REGISTRY[name]
         assert "plane3d_heading" not in (*spec.gains_keys, *spec.oracle_gains_keys)
 
@@ -639,21 +659,24 @@ def test_the_record_fingerprints_cover_the_burn_in(tmp_path, monkeypatch):
     episode (``eval.scored_burn_in``), and the CSTR and four-tank oracles plan
     on that value, so a change to it stales the record. A change the cap
     absorbs does not, and neither does the rest of the hold row, which is a
-    measurement."""
-    spec = registry.REGISTRY["cstr"]
+    measurement. On four_tank since cstr-v8 ships no oracle (owner, 2026-11-24):
+    it is the other task whose planner reads the burn-in."""
+    spec = registry.REGISTRY["four_tank"]
     params = spec.make_test_params()
     half = int(params.max_steps_in_episode) // 2
     before = provenance.fingerprints(spec)
     rows = records.load("hold_measurements")
-    assert rows["cstr"]["burn_in"] < half  # so a bump is not absorbed
+    assert rows["four_tank"]["burn_in"] < half  # so a bump is not absorbed
     monkeypatch.setattr(records, "DATA", tmp_path)
 
     def fingerprint_with(**changes):
-        records.write("hold_measurements", "cstr", {**rows["cstr"], **changes})
+        records.write(
+            "hold_measurements", "four_tank", {**rows["four_tank"], **changes}
+        )
         return provenance.fingerprints(spec)
 
-    assert fingerprint_with(seeds=rows["cstr"]["seeds"] + 1) == before
-    bumped = fingerprint_with(burn_in=rows["cstr"]["burn_in"] + 1)
+    assert fingerprint_with(seeds=rows["four_tank"]["seeds"] + 1) == before
+    bumped = fingerprint_with(burn_in=rows["four_tank"]["burn_in"] + 1)
     assert all(bumped[part] != before[part] for part in provenance.PARTS)
     capped = fingerprint_with(burn_in=half)
     assert fingerprint_with(burn_in=half + 1) == capped

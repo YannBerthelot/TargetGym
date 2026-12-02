@@ -1,0 +1,110 @@
+# Known limits
+
+0.8.0 is a beta. This page says what a 0.8.0 number can tell you and what it
+cannot, so that you can quote one fairly. Each scored task's own gaps are on
+its card, under "What it does not model".
+
+## What a scored number is
+
+- **A saving over a frozen reference, on this simulator.** `tg.score` compares
+  a policy with the task's reference controller on the scoring seeds, 200 to
+  209, in every scenario at its share of operating time. It says how a policy
+  compares with that reference on the model, not what it would save on a real
+  plant.
+- **Ten seeds.** The interval is over seeds, and over training runs for an
+  agent. A scenario with a small share, such as hvac's cold snap, moves the
+  headline little and has a wide interval of its own. A seed within the task's
+  noise floor is a tie.
+- **The room is an upper bound for a deployed controller, not a ceiling for
+  the score.** Each card's room is the saving of an MPC that reads only the
+  observation. It plans on the task's own model, which no plant's controller
+  has exactly, so a real controller would gain less. A policy may still beat
+  it.
+- **Prices.** Each card lists the price of every trade-off the score makes and
+  its source. A price or a band with no published source says so on the card.
+- **Learned policies.** The PPO and SAC lines on the cards are a small first
+  slice: 30 runs each of about 200,000 steps with one set of hyperparameters.
+  They lose to the reference on every frozen task. They show the tasks can be
+  trained on, not what reinforcement learning can reach on them.
+
+## Shared findings, fixed in the first v2 batch
+
+These are in code that every frozen task's fingerprint covers (`base.py`,
+`estimation.py`). A fix would change every frozen task at once, so they are
+reported here and fixed together in the first batch of `<task>-v2` versions.
+
+- **A policy that keeps tripping is overcharged.** `base.failure_kernel`
+  charges each trip its restart's whole downtime as a lump and restarts the
+  plant on the same window clock. A policy that trips again and again is
+  charged more downtime than its window holds: on the reactor, a PPO run trips
+  hundreds of times in a 7-day window. Rankings and rooms are unchanged, since
+  such a policy loses to the reference by far either way.
+- **The shared estimator reads one step late.** The MPC on the observation
+  estimates the hidden state with `target_gym.estimation`, whose update steps
+  on the previous reading. This handicaps that MPC, so a card's room may be
+  understated.
+- **The estimator refuses a negative index.** Its field names accept
+  `field[3]` but not `field[-1]`. A task that reads an instrument from the end
+  of an array re-indexes it from the front, as distillation's oracle does.
+- **Small end effects.** A policy that knows the step count can gain a little
+  at the end of a scored window. On `cstr`, pushing the feed to its top for the
+  last 15 min gains about 0.9 % of the cost, since the reactor overheats only
+  after the window; the observation has no clock. On `wind_turbine`, torque at
+  its top for the window's last 5 s gains 0.33 points of the reference's cost
+  in the near-rated scenario. On `distillation`, a plan that knows the state
+  draws about 1.4 kmol of purity down in the last 50 min, about 0.1 % of the
+  score. The cards quantify each task's.
+
+## What the simulator leaves out
+
+- **Synthetic weather, loads and prices.** Disturbances are drawn from
+  stochastic models whose parameters each `PHYSICS.md` sources, not replayed
+  from recorded data. The 0.10.0 realism batch brings data-driven disturbances and prices.
+- **Each plant's approximations** are listed in its `PHYSICS.md`, and a
+  task's `REALITY.md`, where it has one, compares it with real plants. The reactor's
+  axial damping, for example, does not change through the fuel cycle, and with
+  no control at baseload its axial offset drifts.
+
+## Reproducing a number
+
+The frozen records were run on CPU, with the Python and JAX versions each
+record names. A run on another machine, another JAX version or a GPU agrees up
+to floating-point rounding, which can move a seed's cost slightly; in a study
+of the wind turbine's MPC, a GPU episode came within 4 % of the CPU one.
+
+## Tasks outside the scored suite
+
+The other tasks run through `tg.make` but are not scored. Their recorded rows are
+not kept current with the code, `tg.score` refuses them, and their pages say
+where each stands: under review, Extra (kept, with its reason) or a test
+fixture. `tg.score_policy` still compares a policy with a task's shipped
+expert.
+
+Eight checks fail on these tasks. Each is a known failure with an issue, and
+the test stays as a strict expected failure, so a fix shows:
+
+- `compressor_surge`: the policies its trip tests expect to trip no longer do
+  ([#365](https://github.com/YannBerthelot/TargetGym/issues/365),
+  [#366](https://github.com/YannBerthelot/TargetGym/issues/366)), and the
+  expert's episode on seed 100 shows no target change
+  ([#367](https://github.com/YannBerthelot/TargetGym/issues/367)).
+- `battery`: its target cycles last 2 steps, against twice a settle of 6
+  ([#368](https://github.com/YannBerthelot/TargetGym/issues/368)).
+- `four_tank`: its target cycles last 299 and 1000 steps, against twice a
+  settle of 581 ([#369](https://github.com/YannBerthelot/TargetGym/issues/369));
+  its expert's scored level is 2.07 times its level on a doubled episode
+  ([#370](https://github.com/YannBerthelot/TargetGym/issues/370)); and a table
+  null policy beats its expert on all 10 seeds
+  ([#371](https://github.com/YannBerthelot/TargetGym/issues/371)).
+- `plane3d_heading`: on held-out seed 202 its expert misses its heading by
+  0.368 rad on average, against a floor of 0.0087
+  ([#372](https://github.com/YannBerthelot/TargetGym/issues/372)).
+
+## Stability
+
+A frozen task does not change: a change becomes `<task>-v2` beside it, and
+`<task>-v1` stays scored for one more release. The Python API can still change
+between minor releases before 1.0. Calls that 0.8.0 replaced, such as the
+expert's `.host()` and `score_policy(name, make_policy)`, still work and warn,
+and go in a later minor release. 1.0.0 comes after three months with no change
+to a scored task.

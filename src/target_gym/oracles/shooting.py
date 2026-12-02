@@ -45,7 +45,9 @@ from target_gym.oracles.ipm import (
     StageRows,
     interior_point,
     stage_barrier,
+    stage_kkt_factor,
     stage_kkt_solve,
+    stage_kkt_solve_factored,
     stage_multipliers,
     stage_shift,
 )
@@ -65,12 +67,15 @@ SOLVER_SLACK = BOUND_RELAX + TOL
 
 class Hinge(NamedTuple):
     """An epigraph term (T2): ``weight * max(r - tol, 0) ** power``, of
-    ``abs(r)`` rather than r when ``absolute``."""
+    ``abs(r)`` rather than r when ``absolute``. A ``surrogate`` term is the
+    plan's stand-in for a cost the env charges another way, such as a clock
+    with no gradient: the plan pays it, K8's replay leaves it out."""
 
     weight: float = 1.0
     absolute: bool = False
     tol: float = 0.0
     power: int = 1
+    surrogate: bool = False
 
 
 class Limit(NamedTuple):
@@ -95,7 +100,7 @@ class StageModel(NamedTuple):
     (T1: the model never clips it). ``move_rows(x, u)``, rows >= 0 affine in
     a stage's start x and its move u, bound each move from its state: an
     actuator's reach over the hold (T1r), stage 0's from the measured state;
-    ``move_scale`` is then each move's typical size, its reach, for the
+    ``move_scale`` is each move's typical size, its reach, for the
     variable scaling (default: its range). ``tie`` prices each planned move's
     squared change from the one before, in that scale, u_hold before the
     first: input move suppression at a size that only picks one plan among
@@ -140,17 +145,23 @@ class Plan(NamedTuple):
 def stage_derivatives(stage, v, lam, weight):
     """``(F, l, dF, dl, H)`` of ``stage(v) = (F, l)``, H the exact Hessian
     of ``weight * l + lam'F`` (G1: Gauss-Newton did not converge on
-    plane3d_circle), taken forward over forward (G2): ``jax.hessian``, which
-    reverses through the integrators' scans, took 105 s and 10 GB to compile
-    one copy there, this 14 s and 2.4 GB."""
+    plane3d_circle). Each row is the gradient of a directional derivative,
+    reverse over forward, one forward and one reverse pass per input: forward
+    over forward pushed n^2 tangents through the integrator, 7 times the
+    time on the reactor (docs/proposals/ipopt-speed.md). Not forward over
+    reverse (``jax.hessian``): on the reactor's stage it doubles one diagonal
+    entry, and on plane3d_circle it took 105 s and 10 GB to compile."""
 
     def lagrangian(v):
         F, l = stage(v)
         return weight * l + lam @ F
 
+    def row(e):
+        return jax.grad(lambda v: jax.jvp(lagrangian, (v,), (e,))[1])(v)
+
     F, l = stage(v)
     dF, dl = jax.jacfwd(stage)(v)
-    return F, l, dF, dl, jax.jacfwd(jax.jacfwd(lagrangian))(v)
+    return F, l, dF, dl, jax.vmap(row)(jnp.eye(v.shape[0], dtype=v.dtype))
 
 
 class Shooting:
@@ -247,13 +258,19 @@ class Shooting:
         Y = xa[self.nx :].reshape(b, self.ny)
         return Y[:, :nh], Y[:, nh:], e[: b * nh].reshape(b, nh), e[b * nh :]
 
-    def _rows(self, xa, u, e, a):
+    def _rows(self, xa, u, e, a, planned=1.0):
         """A stage's rows, each >= 0 and affine in (x_k, u_k, e_k); ``a`` is
-        0 on stage 0, whose rows then only bound its slacks."""
+        0 on stage 0, whose rows then only bound its slacks, and ``planned``
+        0 past the plan, whose held move no move row may bind: it would drag
+        the last planned move with it."""
         R, Q, t, el = self._split(xa, e)
         lo, hi = (np.flatnonzero(np.isfinite(v)) for v in (self.lim_lo, self.lim_hi))
         moves = self.model.move_rows
-        reach = [] if moves is None else [jnp.atleast_1d(moves(xa[: self.nx], u))]
+        reach = (
+            []
+            if moves is None
+            else [planned * jnp.atleast_1d(moves(xa[: self.nx], u)) + 1.0 - planned]
+        )
         return jnp.concatenate(reach + [
             u - jnp.asarray(self.model.lo), jnp.asarray(self.model.hi) - u,
             (t - a * (R - self.htol)).ravel(), t[:, self.floored].ravel(),
@@ -283,7 +300,9 @@ class Shooting:
             out = out + h.weight * jnp.sum(t[:, i] ** h.power)
         return out
 
-    def _solve(self, data, x0, u_hold, previous=None, active=None, shift=True):
+    def _solve(
+        self, data, x0, u_hold, previous=None, active=None, shift=True, start=None
+    ):
         N, nx, nxa, nu, n = self.N, self.nx, self.nxa, self.nu, self.n
         b, ui, ei, dyn, loc = self.model.block, self.ui, self.ei, self.dyn, self.loc
         cold = previous is None
@@ -321,7 +340,12 @@ class Shooting:
 
             return slacked(jax.lax.scan(advance, x0, ks)[1], us, es)
 
-        if cold:
+        if cold and start is not None:
+            # A cold solve from given moves (N, nu): the states they reach,
+            # simulated, so the start meets every shooting row.
+            z0 = feasible(start, jnp.zeros((N, self.ne)))
+            lam0 = jnp.zeros(N * nxa)
+        elif cold:
             # Every state at x0, each with the outputs of one stage from it.
             held = jnp.concatenate([x0, u_hold])
             xs = jax.vmap(lambda k: stage(held, k)[0])(ks).at[:, :nx].set(x0)
@@ -389,7 +413,7 @@ class Shooting:
         Rs, Dl = D[: N * nxa], jnp.concatenate([D, jnp.ones(1)])[loc]  # (N, nloc)
         Rk = Rs.reshape(N, nxa)
         zeros = [jnp.zeros((N, nxa)), jnp.zeros((N, nu)), jnp.zeros((N, ne))]
-        Gk = jax.vmap(jax.jacfwd(self._rows, argnums=(0, 1, 2)))(*zeros, act)
+        Gk = jax.vmap(jax.jacfwd(self._rows, argnums=(0, 1, 2)))(*zeros, act, wk)
         Gk = jnp.concatenate(Gk, axis=-1)  # (N, rows, nloc)
         Gh = Gk * Dl[:, None, :]
         big = jnp.max(jnp.abs(Gh), axis=-1)
@@ -403,7 +427,7 @@ class Shooting:
         starts = zeros[0].at[0].set(x0a)
         rs, g0k = (
             rs.ravel(),
-            (jax.vmap(self._rows)(starts, *zeros[1:], act) * rs).ravel(),
+            (jax.vmap(self._rows)(starts, *zeros[1:], act, wk) * rs).ravel(),
         )
         g0 = g0k + BOUND_RELAX * jnp.maximum(1.0, jnp.abs(g0k))
 
@@ -445,6 +469,7 @@ class Shooting:
             f=lambda zh: osc * f(D * zh) + jnp.sum(weight[:, None] * change(zh) ** 2),
             c=lambda zh: c_fn(D * zh) / Rs, derivs=scaled, G=G, g0=g0, restore=restore,
             kkt=stage_kkt_solve, barrier=stage_barrier, shift=stage_shift,
+            factor=stage_kkt_factor, solve=stage_kkt_solve_factored,
         )  # fmt: skip
         zh = z0 / D
         if cold:
@@ -452,7 +477,8 @@ class Shooting:
             w = jnp.ones(N * mrow)
             gf, _, J, _ = scaled(zh, jnp.zeros(N * nxa), False)
             lam = stage_multipliers(J, gf - G.T @ w)
-            lam = jnp.where(jnp.max(jnp.abs(lam)) > 1e3, 0.0, lam)  # IPOPT's cap
+            # IPOPT's cap, written so that a NaN from a failed solve fails it.
+            lam = jnp.where(jnp.max(jnp.abs(lam)) <= 1e3, lam, 0.0)
             w0 = jnp.zeros(N * mrow)
         else:
             zh = zh.at[ei].set(jnp.maximum(zh[ei], WARM_PUSH))

@@ -17,7 +17,7 @@ import re
 
 import pytest
 
-from target_gym import records, registry
+from target_gym import charter, records, registry, suite
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -40,21 +40,30 @@ def _row(name, expert, oracle, ceiling):
 
 
 def test_the_chart_shows_the_recorded_results(gen):
-    """Every registered task, with its recorded expert hold, oracle hold and
-    ceiling, as protocol_results.json has them."""
+    """Every registered task recorded on a tracking hold, in registry order,
+    with its recorded expert hold, oracle hold and ceiling, as
+    protocol_results.json has them; a task no oracle ships for (``wake_surf``)
+    has no oracle hold. A task charged in money has no tracking hold and is
+    shown by its charter record instead (owner, 2026-11-11)."""
     data = records.load("protocol_results")
+    tracked = {n: r for n, r in data.items() if "hold_tracking" in r["pid"]}
     rows = {r["name"]: r for r in gen.chart_rows(data)}
-    assert list(rows) == list(registry.REGISTRY)
-    for name, recorded in data.items():
+    assert list(rows) == [n for n in registry.REGISTRY if n in tracked]
+    for name, recorded in tracked.items():
         assert rows[name]["expert"] == recorded["pid"]["hold_tracking"]
-        assert rows[name]["oracle"] == recorded["mpc"]["hold_tracking"]
+        assert rows[name]["oracle"] == recorded.get("mpc", {}).get("hold_tracking")
         assert rows[name]["ceiling"] == recorded["ceiling"]
 
 
-def test_the_page_embeds_the_same_rows(gen):
+def test_the_page_embeds_the_same_rows(gen, monkeypatch):
     """The interactive chart reads its data from the page, so the page must
-    carry exactly the rows the chart is built from."""
+    carry exactly the rows the chart is built from: the scored tasks' rows,
+    since no number is published for a task outside the suite (owner,
+    2026-11-24). Every row is read as current here: a stale one is not
+    published (owner, 2026-11-25, tests/test_current_rows.py)."""
+    monkeypatch.setattr(records, "current_parts", lambda row, fps: dict(row))
     data = records.load("protocol_results")
+    data = {name: row for name, row in data.items() if name in charter.FLAGSHIP}
     block = re.search(
         r'<script type="application/json" id="tg-results-data">(.*?)</script>',
         gen._page(),
@@ -84,6 +93,22 @@ def test_the_image_places_each_task_against_its_expert(gen):
     assert 'data-oracle="off-axis"' in marks["cstr"]
 
 
+def test_a_task_with_no_oracle_is_drawn_without_one(gen):
+    """A task no oracle ships for has its expert and ceiling on the chart and
+    no oracle mark, rather than a mark at a made-up place."""
+    data = {
+        "plane": _row("plane", expert=100.0, oracle=1.0, ceiling=0.1),
+        "wake_surf": {"ceiling": 1.0, "pid": {"hold_tracking": 10.0, "gain": 10.0}},
+    }
+    rows = {r["name"]: r for r in gen.chart_rows(data)}
+    assert rows["wake_surf"]["oracle"] is None
+    svg = gen.results_svg(list(rows.values()))
+    mark = re.search(r'<g data-task="wake_surf"[^>]*>(.*?)</g>', svg).group(0)
+    assert 'data-oracle="none"' in mark
+    assert 'data-ceiling="-1.00"' in mark
+    assert "nan" not in svg
+
+
 @pytest.mark.parametrize("dark", [False, True])
 def test_both_images_are_standalone_svg(gen, dark):
     """GitHub shows the README images as plain images: no script, and a
@@ -97,14 +122,16 @@ def test_both_images_are_standalone_svg(gen, dark):
 
 
 def test_the_capability_image_draws_the_recorded_profiles(gen):
-    """Worked by hand: on plane (disturbance) the expert holds at 100 and the
-    oracle at 10 against a ceiling of 1, half the two decades, so the oracle
-    sits at radius 0.75 on Hold and the expert on its 0.5 ring; the oracle's
-    moves cost a quarter of the expert's, so it is the best known (radius 1)
-    on Reach."""
-    row = _row("plane", expert=100.0, oracle=10.0, ceiling=1.0)
+    """Worked by hand: on a scored task (hvac; one outside the suite moves no
+    spoke, owner, 2026-11-24) the expert holds at 100 and the oracle at 10
+    against a ceiling of 1, half the two decades, so on each of the task's
+    capabilities the oracle sits at radius 0.75 on Hold and the expert on its
+    0.5 ring; the oracle's moves cost a quarter of the expert's, so it is the
+    best known (radius 1) on Reach."""
+    task = "hvac"
+    row = _row(task, expert=100.0, oracle=10.0, ceiling=1.0)
     row["pid"]["move_cost"], row["mpc"]["move_cost"] = 400.0, 100.0
-    svg = gen.capability_svg({"plane": row})
+    svg = gen.capability_svg({task: row})
     points = {
         (m["radar"], m["who"], m["axis"]): m["r"]
         for m in re.finditer(
@@ -113,11 +140,12 @@ def test_the_capability_image_draws_the_recorded_profiles(gen):
             svg,
         )
     }
+    axes = suite.CAPABILITIES[task]
+    assert axes
+    radii = {("hold", "expert"): "0.50", ("hold", "oracle"): "0.75"}
+    radii |= {("reach", "expert"): "0.50", ("reach", "oracle"): "1.00"}
     assert points == {
-        ("hold", "expert", "disturbance"): "0.50",
-        ("hold", "oracle", "disturbance"): "0.75",
-        ("reach", "expert", "disturbance"): "0.50",
-        ("reach", "oracle", "disturbance"): "1.00",
+        (radar, who, axis): r for (radar, who), r in radii.items() for axis in axes
     }
 
 

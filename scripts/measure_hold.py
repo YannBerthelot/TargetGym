@@ -56,11 +56,12 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from target_gym import records  # noqa: E402
 from target_gym.eval import anticipations  # noqa: E402
+from target_gym.identification import TrippedDuringTest  # noqa: E402
 from target_gym.registry import REGISTRY, control_step_seconds  # noqa: E402
 from target_gym.runners.runners import (  # noqa: E402
     _as_tuple,
-    _wants_state,
     baseline_policy,
+    reads_state,
 )
 
 # ---------------------------------------------------------------------------
@@ -116,6 +117,20 @@ def _patrol_errors(obs, state, params):
     )
 
 
+def _wake_surf_errors(obs, state, params):
+    """The distance to the station across the wake, the box's argument."""
+    from target_gym.patrol.env import station_distance
+
+    return np.array([float(station_distance(state))])
+
+
+def _wake_surf_economy(obs, state, params):
+    """The follower's operator cost, fuel and time by the cost index."""
+    from target_gym.patrol.env import compute_reward_terms_wake_surf
+
+    return float(compute_reward_terms_wake_surf(state, params)["economy"])
+
+
 def _formation_errors(obs, state, params):
     """The lead's altitude and heading errors, then each wingman's slot error
     and heading misalignment with the lead: the terms of the team cost."""
@@ -139,7 +154,10 @@ def _formation_errors(obs, state, params):
 
 
 def _plane_speed(obs, state, params):
-    return abs(float(np.sqrt(state.x_dot**2 + state.z_dot**2) - params.target_speed))
+    from target_gym.plane.env import target_airspeed
+
+    speed = np.sqrt(state.x_dot**2 + state.z_dot**2)
+    return abs(float(speed - target_airspeed(state, params)))
 
 
 def _battery_fade(obs, state, params):
@@ -208,7 +226,9 @@ PLANTS = {
     "patrol": (_patrol_errors, None, 70, "phugoid ~1 min", None),
     # The same plant, reward and oracle (which reads the true state), so the
     # same window: the protocol then scores both variants after the capture.
-    "patrol_bearing_only": (_patrol_errors, None, 70, "phugoid ~1 min", None),
+    "patrol_range_bearing": (_patrol_errors, None, 70, "phugoid ~1 min", None),
+    # The patrol's plant on two A320s: the same phugoid window.
+    "wake_surf": (_wake_surf_errors, _wake_surf_economy, 70, "phugoid ~1 min", None),
     "cstr": (None, None, 4, "residence ~1 min at 15 s steps", 100),
     "first_order": (None, None, 10, "tau = 0.5 s at 0.05 s steps", 100),
     "four_tank": (None, None, 90, "tank tau ~1.5 min at 1 s steps", 300),
@@ -237,10 +257,10 @@ PLANTS = {
     ),
     "reactor": (
         None,
-        lambda o, s, p: abs(float(s.rho_ext_cmd - s.rho_ext)),
+        lambda o, s, p: abs(float(s.rod_moved)),
         667,
-        "OU demand 1/theta = 6667 s at 10 s steps (xenon constrains reach only)",
-        2000,
+        "xenon's hours through the hold, at 30 s steps; the day's ramps are moves",
+        1440,
     ),
     "hvac": (
         None,
@@ -265,7 +285,7 @@ PLANTS = {
     ),
     "wind_turbine": (
         _wind_errors,
-        lambda o, s, p: abs(float(s.pitch_cmd - s.pitch)) / float(p.pitch_max),
+        lambda o, s, p: float(s.pitch_travel) / float(p.pitch_max),
         100,
         "rotor inertia, tens of seconds at 0.25 s steps",
         400,
@@ -342,7 +362,7 @@ def _episode(spec, env, params, kind, seed, errors, consumption):
     trips = 0  # a trip never ends the window (``base.failure_kernel``)
     while int(state.time) < int(params.max_steps_in_episode):
         o = np.asarray(obs)
-        a = policy(o, state) if _wants_state(policy) else policy(o)
+        a = policy(o, state) if reads_state(policy) else policy(o)
         obs, state, _r, _term, info = step(
             key, state, jnp.atleast_1d(jnp.asarray(a)), params
         )
@@ -456,11 +476,16 @@ def measure(name, seeds, controllers=("pid", "mpc")):
     kinds = [k for k in kinds if k in controllers]
     for kind in kinds:
         t0 = time.time()
-        E, C, B, term, half1, half2 = [], [], [], 0, [], []
+        E, C, B, term, half1, half2, leads = [], [], [], 0, [], [], []
         for seed in range(seeds):
             e, c, tg, ended = _episode(spec, env, params, kind, seed, err_fn, cons_fn)
             term += int(ended)
-            m, settle, bounds, _antic = split_seed(e, tg, burn_in, settle=fixed_settle)
+            if ended:
+                # The steps after a trip hold the restart, not the controller,
+                # so a seed that trips demonstrates no hold and is left out.
+                continue
+            m, settle, bounds, antic = split_seed(e, tg, burn_in, settle=fixed_settle)
+            leads.extend(antic[:-1])
             E.append(e[m])
             C.append(c[m])
             B.append(settle)
@@ -468,6 +493,8 @@ def measure(name, seeds, controllers=("pid", "mpc")):
             h = len(idx) // 2
             half1.append(e[idx[:h]].mean(axis=0))
             half2.append(e[idx[h:]].mean(axis=0))
+        if not E:
+            raise TrippedDuringTest(f"{name} {kind}: every seed tripped")
         per_seed = [e.mean(axis=0).tolist() for e in E]
         E = np.concatenate(E)
         C = np.concatenate(C)
@@ -482,6 +509,10 @@ def measure(name, seeds, controllers=("pid", "mpc")):
             "e_hold_second_half": np.mean(half2, axis=0).tolist(),
             "c_hold": None if np.isnan(C).all() else float(np.nanmean(C)),
             "settle": float(np.median(B)),
+            # What ``FIXED_LEAD`` is taken from: the longest early start, and
+            # the share of the cycles a change follows that show one.
+            "anticipation": int(max(leads, default=0)),
+            "anticipation_share": float(np.mean(np.array(leads) > 0)) if leads else 0.0,
             "cycles_per_episode": len(bounds) - 1,
             "trips": term,
             "hold_steps_scored": int(len(E)),

@@ -10,9 +10,13 @@ The page opens with a chart of each task's oracle and ceiling against its
 expert: interactive on the docs site (``docs/javascripts/results-chart.js``
 draws it from the rows embedded in the page), and as two static images for
 the README, light and dark (``images/results-vs-expert*.svg``, which the
-README links on the published site). It also draws the expert's and the
-oracle's capability profiles for ``docs/capability-profile.md``
-(``images/capability-profile*.svg``).
+README links on the published site). ``capability_svg`` draws the expert's
+and the oracle's capability profiles; the docs do not publish them in this
+release (owner, 2026-11-24), so ``outputs`` leaves them out.
+
+Only the scored tasks (``charter.FLAGSHIP``) have rows here. The records of a
+task outside the suite are not held current, so the page prints none of their
+numbers and lists those tasks by name at its end.
 
 The page is the headline results of the whole library, so it is generated from
 the recorded data rather than transcribed: the protocol scores from
@@ -65,7 +69,10 @@ INTRO = """\
      src/target_gym/data/protocol_results/ and baseline_returns/ at build time.
      Do not edit by hand. -->
 
-Every environment ships two reference controllers, scored on its test
+These are the results of the scored suite: {scored}. The other tasks run the
+same way but are not scored, and are listed [at the end](#not-scored).
+
+Every scored task ships two reference controllers, scored on its test
 configuration (`spec.make_test_params()`):
 
 - **The expert** (the `"pid"` slot): reads the observation only, as your agent
@@ -120,21 +127,24 @@ def _seeds(counts) -> str:
 
 def chart_rows(data: dict) -> list[dict]:
     """One row per registered task in ``data``, in registry order: what the
-    chart draws, as recorded."""
+    chart draws, as recorded. A task no oracle ships for has ``None`` for the
+    oracle's hold and gain. A task charged in money has no hold to draw
+    (``scoring.held``) and is left out."""
     from target_gym.registry import GROUPS, REGISTRY
+    from target_gym.scoring import held
 
     return [
         {
             "name": name,
             "group": GROUPS[spec.group],
             "expert": data[name]["pid"]["hold_tracking"],
-            "oracle": data[name]["mpc"]["hold_tracking"],
+            "oracle": data[name].get("mpc", {}).get("hold_tracking"),
             "ceiling": data[name]["ceiling"],
             "expert_gain": data[name]["pid"]["gain"],
-            "oracle_gain": data[name]["mpc"]["gain"],
+            "oracle_gain": data[name].get("mpc", {}).get("gain"),
         }
         for name, spec in REGISTRY.items()
-        if name in data
+        if name in data and held(data[name])
     ]
 
 
@@ -190,28 +200,41 @@ def results_svg(rows: list[dict], dark: bool = False) -> str:
         y += head_h
         for r in group:
             cy = y + row_h / 2
-            oracle = _decades(r["oracle"], r["expert"])
+            has_oracle = r["oracle"] is not None
+            oracle = _decades(r["oracle"], r["expert"]) if has_oracle else None
             ceiling = _decades(r["ceiling"], r["expert"])
-            mark = "off-axis" if not np.isfinite(oracle) else f"{oracle:.2f}"
+            if not has_oracle:
+                mark = "none"
+            else:
+                mark = "off-axis" if not np.isfinite(oracle) else f"{oracle:.2f}"
             parts = [
-                text(left - 24, cy + 4, r["name"], 11.5, anchor="end", extra=_MONO),
-                f'<line x1="{x(0):.1f}" x2="{x(oracle):.1f}" y1="{cy}" y2="{cy}" '
-                f'stroke="{ink["conn"]}" stroke-width="2" stroke-linecap="round"/>',
+                text(left - 24, cy + 4, r["name"], 11.5, anchor="end", extra=_MONO)
             ]
-            for v in (oracle, ceiling):
+            if has_oracle:
+                parts.append(
+                    f'<line x1="{x(0):.1f}" x2="{x(oracle):.1f}" y1="{cy}" '
+                    f'y2="{cy}" stroke="{ink["conn"]}" stroke-width="2" '
+                    'stroke-linecap="round"/>'
+                )
+            for v in (oracle, ceiling) if has_oracle else (ceiling,):
                 if v < lo:
                     parts.append(text(x(lo) - 11, cy + 4, "‹", 12, "muted", "middle"))
                 if v > hi:
                     parts.append(text(x(hi) + 9, cy + 4, "›", 12, "muted", "middle"))
-            parts += [
+            parts.append(
                 f'<rect x="{x(ceiling) - 1:.1f}" y="{cy - 7}" width="2" '
-                f'height="14" rx="1" fill="{ink["tick"]}"/>',
-                f'<rect x="{x(oracle) - 5:.1f}" y="{cy - 5}" width="10" '
-                f'height="10" rx="1.5" fill="{ink["oracle"]}" '
-                f'stroke="{ink["bg"]}" stroke-width="2"/>',
+                f'height="14" rx="1" fill="{ink["tick"]}"/>'
+            )
+            if has_oracle:
+                parts.append(
+                    f'<rect x="{x(oracle) - 5:.1f}" y="{cy - 5}" width="10" '
+                    f'height="10" rx="1.5" fill="{ink["oracle"]}" '
+                    f'stroke="{ink["bg"]}" stroke-width="2"/>'
+                )
+            parts.append(
                 f'<circle cx="{x(0):.1f}" cy="{cy}" r="5.5" '
-                f'fill="{ink["expert"]}" stroke="{ink["bg"]}" stroke-width="2"/>',
-            ]
+                f'fill="{ink["expert"]}" stroke="{ink["bg"]}" stroke-width="2"/>'
+            )
             body.append(
                 f'<g data-task="{r["name"]}" data-oracle="{mark}" '
                 f'data-ceiling="{ceiling:.2f}">' + "".join(parts) + "</g>"
@@ -373,7 +396,17 @@ def _glance() -> list[str]:
         "and where the ceiling sits: tracking every quantity within its",
         "instrument's resolution. Switch the anchor to the ceiling to see how far",
         "each controller is from as good as a real plant can verify. Hover a row",
-        "for the numbers, including the whole episode.",
+        "for the numbers, including the whole episode. Only tasks scored on",
+        "tracking are drawn; a task charged in money is under Charter lines.",
+        *(
+            []
+            if rows
+            else [
+                "",
+                "No scored task has a current record here yet: a row recorded",
+                "on an earlier version of its task shows again once re-recorded.",
+            ]
+        ),
         "",
         '<div class="tg-results-chart"></div>',
         '<script type="application/json" id="tg-results-data">'
@@ -383,11 +416,13 @@ def _glance() -> list[str]:
 
 
 def _room() -> list[str]:
-    from target_gym.scoring import headroom, score
+    from target_gym.scoring import headroom, held, score
 
     data = _protocol()
     rows = {}
     for name, r in data.items():
+        if not held(r):
+            continue
         pid, mpc, c = r.get("pid"), r.get("mpc"), r["ceiling"]
         b = pid and pid["hold_tracking"]
         x = mpc and mpc["hold_tracking"]
@@ -396,6 +431,8 @@ def _room() -> list[str]:
             f"{_fmt(b)} | {_fmt(c)} | {headroom(b, c):.2f} | {_fmt(x)} | "
             f"{'—' if s is None or s != s else f'{s:.2f}'}"
         )
+    if not rows:
+        return []
     return [
         "## Room to grow",
         "",
@@ -428,6 +465,8 @@ def _episode() -> list[str]:
         for who, m in (("expert", pid), ("oracle", mpc)):
             if m and m["failure_rate"] > 0:
                 failing.append(f"the {who} on `{name}` ({m['failure_rate']:.3g})")
+    if not rows:
+        return []
     lines = [
         "## Whole episode",
         "",
@@ -448,10 +487,10 @@ def _episode() -> list[str]:
 def _returns() -> list[str]:
     from target_gym.provenance import load_recorded_baselines
 
-    recorded = load_recorded_baselines()
+    recorded = _current(_scored(load_recorded_baselines()))
     rows, stale, losing, tripping, seeds = {}, [], [], [], []
     for name, row in recorded.items():
-        if not row or "pid_returns" not in row:
+        if "pid_returns" not in row or "mpc_returns" not in row:
             continue
         pid = np.asarray(row["pid_returns"], dtype=float)
         mpc = np.asarray(row["mpc_returns"], dtype=float)
@@ -480,6 +519,8 @@ def _returns() -> list[str]:
             + "; ".join(stale)
             + "\nRe-record those environments before regenerating the page."
         )
+    if not rows:
+        return []
     lines = [
         "## Episode returns",
         "",
@@ -508,31 +549,124 @@ def _caveats() -> list[str]:
 
     notes = [
         f"- [`{n}`](environments/{n}.md): {note}"
-        for n, s in REGISTRY.items()
+        for n, s in _scored(REGISTRY).items()
         for note in (s.baselines_note, getattr(s, "mpc_degraded", None))
         if note
     ]
     return ["## Caveats", "", *notes] if notes else []
 
 
+def _charter() -> list[str]:
+    """Charter J3's four lines on J, from ``data/charter``; nothing until a task
+    has a record."""
+    from target_gym import charter
+
+    # A stale part reads "not current" and a record with nothing current has
+    # no row (owner, 2026-11-25).
+    records = {}
+    for t in charter.FLAGSHIP:
+        if r := charter.load(t):
+            stale = set(charter.stale_parts(r, charter.current(t)))
+            if stale != set(charter.PARTS):
+                records[t] = ({k: v for k, v in r.items() if k not in stale}, stale)
+    if not records:
+        return []
+
+    def cell(ln) -> str:
+        return ln if isinstance(ln, str) else _fmt(ln["J"]) + f" ({ln['trips']})"
+
+    parts = {"best_null": "nulls", "reference": "reference", "mpc": "mpc"}
+    parts["ceiling"] = "ceiling"
+    rows = []
+    for t, (r, stale) in records.items():
+        lines = charter.j3(r)
+        j2 = r.get("j2", {}).get("accepted")
+        j2 = "not current" if "j2" in stale else "—" if j2 is None else j2
+        cells = [
+            "not current" if p in stale else cell(lines[k]) for k, p in parts.items()
+        ]
+        rows.append(f"| {t} | {' | '.join(cells)} | {j2} |")
+    return [
+        "## Charter lines",
+        "",
+        "Expected cost per step `J` over each task's weighted scenarios, trips in",
+        "brackets, on seeds 100 to 109 (charter J3). The reference is the anchor.",
+        "",
+        "| task | best null | reference | MPC | ceiling | accepted (J2) |",
+        "| --- | --- | --- | --- | --- | --- |",
+        *rows,
+    ]
+
+
+def _unscored() -> list[str]:
+    """Every task outside the suite, by status, with a link to its page."""
+    from target_gym import charter
+    from target_gym.registry import REGISTRY
+
+    said = {
+        charter.UNDER_REVIEW: "Under review",
+        charter.EXTRA: "Extra, kept with its reason and never scored",
+        charter.FIXTURE: "Test fixture",
+    }
+    lines = [
+        "## Not scored",
+        "",
+        "These tasks are registered and run through `tg.make`, but their records",
+        "are not held current, so no number is published for them. Each task's",
+        "page says where it stands.",
+        "",
+    ]
+    for status, label in said.items():
+        names = [n for n in REGISTRY if charter.status(n) == status]
+        links = ", ".join(f"[`{n}`](environments/{n}.md)" for n in names)
+        lines += [f"- **{label}:** {links}."] if names else []
+    return lines
+
+
 def _page() -> str:
-    sections = (_glance(), _room(), _episode(), _returns(), _caveats())
-    parts = [INTRO, *("\n".join(p) for p in sections if p)]
+    from target_gym import charter
+
+    sections = (_glance(), _room(), _charter(), _episode(), _returns(), _caveats())
+    names = [f"`{n}`" for n in charter.FLAGSHIP]
+    intro = INTRO.format(scored=", ".join(names[:-1]) + " and " + names[-1])
+    parts = [intro, *("\n".join(p) for p in (*sections, _unscored()) if p)]
     return "\n\n".join(s.strip("\n") for s in parts) + "\n"
 
 
+def _scored(rows: dict) -> dict:
+    """The rows of the scored tasks, in ``rows``' order."""
+    from target_gym.charter import FLAGSHIP
+
+    return {name: row for name, row in rows.items() if name in FLAGSHIP}
+
+
+def _current(rows: dict) -> dict:
+    """The scored tasks' rows as far as the tree still describes them
+    (``records.current_parts``): a stale part is not published (owner,
+    2026-11-25), and a row with nothing current is left out."""
+    from target_gym import records
+    from target_gym.provenance import fingerprints
+    from target_gym.registry import REGISTRY
+
+    kept = {
+        n: records.current_parts(r, fingerprints(REGISTRY[n])) for n, r in rows.items()
+    }
+    return {n: r for n, r in _scored(kept).items() if r}
+
+
 def _protocol() -> dict:
+    """The recorded protocol rows the page publishes: the scored tasks',
+    current ones only."""
     from target_gym.scoring import recorded
 
-    return recorded()
+    return _current(_scored(recorded()))
 
 
 def outputs() -> dict[str, str]:
     """Every generated file, by its path under ``docs/``."""
     data = _protocol()
     rows = chart_rows(data)
-    out = {PAGE: _page(), **{p: results_svg(rows, d) for d, p in IMAGES.items()}}
-    return out | {p: capability_svg(data, d) for d, p in CAPABILITY_IMAGES.items()}
+    return {PAGE: _page(), **{p: results_svg(rows, d) for d, p in IMAGES.items()}}
 
 
 def main(argv: list[str] | None = None) -> int:

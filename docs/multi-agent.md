@@ -6,6 +6,10 @@ rate every minute. Two wingmen hold their slots in a V behind it, one on each
 side. All three share one cost, so the lead flying its route well is worth as
 much as the wingmen keeping station.
 
+It is an Extra task (owner's decision, 2026-11-24): it stays registered and usable,
+but one policy flying several aircraft is outside the benchmark's one plant, one
+agent, so it is never scored (`formation/PHYSICS.md`, Status).
+
 It is the patrol with the scripted lead replaced by a learner. If you want a
 single follower behind a lead you do not control, use
 [`patrol`](environments/patrol.md) instead.
@@ -55,7 +59,8 @@ obs, state, rewards, dones, info = env.step(key, state, actions, params)
 
 ## What each aircraft controls and sees
 
-Every aircraft acts with `[power, stick, aileron]`, each in [-1, 1]. In the
+Every aircraft acts with `[throttle, pitch demand, bank demand]`, each in [-1, 1],
+which the plant's fixed inner loop flies, so a policy does not touch the surfaces. In the
 joint view the lead's three come first, then each wingman's.
 
 | seat | observation | what it contains |
@@ -88,9 +93,9 @@ to minus the reward on every step without a trip.
 
 ## Trips and restarts
 
-The formation trips when any aircraft leaves the altitude band, any two
-aircraft come within 25 m of each other, or a wingman ends up 1500 m from its
-slot. The step that trips is charged the trip cost and sets `info["tripped"]`
+The formation trips when any aircraft leaves its flight envelope (altitude,
+bank, load factor, airspeed, Mach), any two aircraft come within 40 m of each
+other, or a wingman ends up 1500 m from its slot. The step that trips is charged the trip cost and sets `info["tripped"]`
 and `info["trip_cost"]`, and the whole formation restarts on the same episode
 clock. The episode does not end.
 
@@ -125,10 +130,11 @@ size, build the controllers with the size:
 
 ```python
 from target_gym import Formation
+from target_gym.api import Expert
 from target_gym.formation.experts import make_formation_pid_controller
 from target_gym.formation.oracle import make_formation_mpc
 
 env = Formation(num_wingmen=4)
-pid = make_formation_pid_controller(num_wingmen=4).host()
+pid = Expert(make_formation_pid_controller(num_wingmen=4))  # reset() and step()
 oracle = make_formation_mpc(env, env.default_params)
 ```

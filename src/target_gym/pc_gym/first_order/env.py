@@ -6,7 +6,7 @@ from flax import struct
 from jax.tree_util import Partial as partial
 
 from target_gym import reward as R
-from target_gym.base import EnvParams, EnvState
+from target_gym.base import EnvParams, EnvState, actuator_field
 from target_gym.integration import integrate_dynamics
 from target_gym.utils import convert_raw_action_to_range, log_scaled_reward
 
@@ -45,6 +45,10 @@ class FirstOrderParams(EnvParams):
 
     target_x_range: Tuple[float, float] = (0.5, 1.5)
     initial_x_range: Tuple[float, float] = (-0.5, 0.5)
+    #: 0: a reset starts off target, the window's step. 1, which only a stream
+    #: sets: a reset (its start, a trip's restart) starts on the target, in
+    #: established operation (docs/proposals/long-strata.md, S1).
+    start_on_target: float = 0.0
     delta_t: float = 0.05
     # Twice the SIMC expert's 63-step settle (v3; 100 in v2).
     max_steps_in_episode: int = 150
@@ -67,6 +71,7 @@ PARAM_UNITS = {
     "rho_floor_tracking": "reward",
     "rho_floor": "reward",
     "precision_floor": "-",
+    "start_on_target": "-",
 }
 
 
@@ -77,6 +82,8 @@ class FirstOrderState(EnvState):
 
     # For rendering
     u: float
+
+    actuator_held: jax.Array = actuator_field(1)
 
 
 def compute_velocity(position, action, params: FirstOrderParams):
@@ -120,9 +127,16 @@ def check_is_terminal(state: FirstOrderState, params: FirstOrderParams, xp=jnp):
     return terminated, truncated
 
 
-def compute_reward_terms(state: FirstOrderState, params: FirstOrderParams, xp=jnp):
-    """The reward's additive cost terms, each >= 0 (``target_gym.reward``)."""
-    terminated, _ = check_is_terminal(state, params, xp)
+def compute_reward_terms(
+    state: FirstOrderState, params: FirstOrderParams, xp=jnp, tripped=None
+):
+    """The reward's additive cost terms, each >= 0 (``target_gym.reward``).
+
+    ``tripped`` overrides the trip check on ``state``, for a measured copy,
+    whose noise must not fire or hide a trip (``base.measured_reward``).
+    """
+    if tripped is None:
+        tripped, _ = check_is_terminal(state, params, xp)
     terms = {
         "tracking": R.tracking_cost(
             state.target_x - state.x,
@@ -132,7 +146,7 @@ def compute_reward_terms(state: FirstOrderState, params: FirstOrderParams, xp=jn
             xp,
         ),
     }
-    return R.with_trip(terms, terminated, R.trip_cost(params), xp)
+    return R.with_trip(terms, tripped, R.trip_cost(params), xp)
 
 
 def compute_reward_v1(state: FirstOrderState, params: FirstOrderParams, xp=jnp):

@@ -17,16 +17,18 @@ uv run pre-commit install    # optional: runs the CI checks on each commit
 
 ```bash
 make ci          # everything CI runs: ruff, ruff format --check, docs, small and medium tests
-make test        # small tests only, in parallel (the same as a plain `pytest`)
+make test        # small tests only, on 2 processes (`make test WORKERS=8` for more)
 make test-all    # every tier, including the large closed-loop controller checks
 make mypy        # type-check the enforced modules
 make coverage    # tests with the coverage threshold
 ```
 
-The suite runs under [pytest-xdist](https://pytest-xdist.readthedocs.io/).
-`tests/conftest.py` holds each worker to one compute thread so they do not
-compete for cores, and forces a headless SDL and matplotlib backend. Pass
-`-n0` when you want readable output from a single test, or `--pdb`.
+A plain `pytest` runs in one process. Each worker of
+[pytest-xdist](https://pytest-xdist.readthedocs.io/) is a JAX process of
+several GB, so ask for them by number (`-n 2`) and keep `-n auto` for a
+machine with the memory: CI passes it. `tests/conftest.py` holds each worker
+to one compute thread so they do not compete for cores, and forces a headless
+SDL and matplotlib backend.
 
 Note that `--durations` under `-n auto` reports wall time inflated by worker
 contention. Profile with `-n0` before concluding a test is slow.
@@ -176,7 +178,7 @@ checks each one, and checks the tuner row only for a task that ships a PID.
   checks that every declared key exists. The version stamp hashes
   `pid_gains.json` not at all, so a new task's physics should not read it.
   Freeze such gains inside the package instead, as patrol's scripted lead
-  holds the `plane3d_heading` gains it flies (`patrol/env_jax.py`).
+  holds the 3D heading expert's values it flies (`patrol/env.py`).
 - **A name that is no prefix of another.** Gains keys are collected by name
   prefix, and names starting with `plane` or `patrol` are treated as aircraft.
   A new name must not start another registered name or start with one, and
@@ -234,6 +236,12 @@ Each record has two parts, the expert's rows (the PID's returns and protocol
 scores) and the oracle's (the MPC's), and each part has a fingerprint of its
 own, so retuning an expert re-records only the PIDs, in minutes, and
 rebuilding an oracle only the MPCs.
+
+Only the scored suite's records are held current: the five tasks of
+`target_gym.charter.FLAGSHIP`. The rows of a task outside it stay in the
+repository, no page prints them, and neither the `records` check nor the
+`re-record` label touches them. Name such a task with `--envs` to record it
+by hand.
 
 The easy way is to let CI do it. Add the `re-record` label to your pull
 request: one job per stale environment records its stale parts on GitHub's
@@ -304,16 +312,45 @@ file, so runs recording different environments cannot clobber each other, but
 two runs recording the same environment race, and the last one wins. And gains
 changes invalidate records, so tune first, record second.
 
+### The frozen references
+
+`tg.make_reference(name)` builds a scored task's reference from
+`src/target_gym/data/reference/<task>.json`: the kept rung's numbers, frozen
+from the reference ladder. Freeze them again whenever the ladder would build
+another rung, that is, whenever the charter's reference record goes stale. Run
+it from a git checkout, since the exits it counts are on J2's seeds for the
+commit:
+
+```bash
+uv run python scripts/reference_ladder.py --freeze
+```
+
+With no task named it freezes the scored suite (`charter.FLAGSHIP`): each
+ladder task's kept rung, and the reactor's expert. `--tasks` and `--expert` name
+others.
+
+Each ladder task is one climb, then the kept rung on the scoring seeds twice:
+as the ladder built it, and rebuilt from the file it is about to write. The
+file is written only if the two cost the same on every seed. A file frozen on
+another plant is refused by `make_reference`, and its `records` tests fail.
+
+A re-freeze that changes a task's kept rung or one of its setpoints changes the
+comparator every saving is quoted against, and the command says so. Announce it
+in the CHANGELOG, per task, as a change of the comparator: the old and the new
+rung and setpoints, and the reason (a plant fix, a recipe change, new seeds).
+
 ### Frozen scoring constants
 
 What a score is measured against does not move with the controllers. Each
-task's `e_floor`, `c_hold` and `rho_floor` are literals in its parameters,
-and its fixed settle S, the window every controller's hold is scored after, is
-a constant in `target_gym.eval.FIXED_SETTLE`, taken on 2026-11-03 from the
-slower of the shipped expert's and oracle's measured settles. None of them is
+task's `e_floor`, `c_hold` and `rho_floor` are literals in its parameters. Its
+fixed settle S, the window every controller's hold is scored after, is a constant
+in `target_gym.eval.FIXED_SETTLE`, taken on 2026-11-03 from the slower of the
+shipped expert's and oracle's measured settles. Its lead, the steps before each
+move left out of every hold, is a constant in `target_gym.eval.FIXED_LEAD`. None
+of them is
 re-derived when an expert is retuned or an oracle rebuilt: a new controller is
 scored against the same floors and in the same window as the one it replaces.
-`scripts/measure_hold.py` still measures each controller's settle and hold,
+`scripts/measure_hold.py` still measures each controller's settle, lead and hold,
 and `hold_measurements/` reports them; they are no longer read for S. Changing
 one of these constants is a change to the task, made on its own and reviewed
 as one.

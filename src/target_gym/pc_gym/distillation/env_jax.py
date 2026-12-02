@@ -5,10 +5,17 @@ import jax
 import jax.numpy as jnp
 from gymnax.environments import environment, spaces
 
-from target_gym.base import canonical_reset, finish_step
+from target_gym.base import (
+    FieldReading,
+    actuate,
+    canonical_reset,
+    finish_step,
+    measured_obs,
+)
 from target_gym.expert_access import RegistryExperts
 from target_gym.pc_gym.distillation.env import (
     N_STAGES,
+    TEMPERATURE_STAGE,
     DistillationParams,
     DistillationState,
     check_is_terminal,
@@ -16,9 +23,14 @@ from target_gym.pc_gym.distillation.env import (
     compute_reward,
     compute_reward_terms,
     get_obs,
+    hold_steps,
+    start_step,
+    steady_liquid,
 )
 from target_gym.pc_gym.distillation.rendering import _render
 from target_gym.video import SavesVideo
+
+_CHROMATOGRAPH = dict(interval=5.0, dead_time=5.0, sampled=True)
 
 
 class DistillationColumn(
@@ -28,9 +40,29 @@ class DistillationColumn(
 ):
     """Binary distillation column, Skogestad's "Column A".
 
-    Observation (7,): [yD, xB, L_pct, V_pct, target_yD, target_xB, T_15]
+    Observation (8,): [yD, xB, L_pct, V_pct, spec_yD, spec_xB, T_15, F]
     Action      (2,): [L_raw, V_raw] in [-1, 1] -> reflux and boilup
     """
+
+    #: What a trip's restart carries over (``base.failure_kernel``): the outside
+    #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
+    OUTSIDE_WORLD = (
+        "target_yD",
+        "target_xB",
+        "zF",
+        "F",
+        "feed_step_at",
+        "feed_sign",
+        "zF_step_at",
+        "zF_sign",
+        "feed_size",
+        "feed_until",
+        "zF_size",
+        "zF_until",
+    )
+    #: Runs as a continuing plant (``target_gym.stream``): its feed steps return,
+    #: carry their own size and start through ``start_event``.
+    STREAM_READY = True
 
     registry_name: str = "distillation"
 
@@ -42,8 +74,17 @@ class DistillationColumn(
     tracked_names: tuple = ("yD (mole fraction)", "xB (mole fraction)")
     obs_target_index: tuple = (4, 5)  # target_yD, target_xB
 
+    # A chromatograph on each product and an RTD on the tray (PHYSICS.md section
+    # on readings). ``interval`` and ``dead_time`` are in ``delta_t``'s unit, so
+    # 5 is 5 minutes: a cycle reports what was sampled one cycle earlier.
+    readings: tuple = (
+        FieldReading("x", index=0, sigma=4e-4, **_CHROMATOGRAPH),
+        FieldReading("x", index=TEMPERATURE_STAGE - 1, sigma=3e-3),
+        FieldReading("x", index=-1, sigma=4e-4, **_CHROMATOGRAPH),
+    )
+
     def __init__(self, integration_method: str = "rk4_16"):
-        self.obs_shape = (7,)
+        self.obs_shape = (8,)
         self.integration_method = integration_method
 
     @property
@@ -53,8 +94,8 @@ class DistillationColumn(
     def compute_reward(self, state, params):
         return compute_reward(state, params)
 
-    def reward_terms(self, state, params):
-        return compute_reward_terms(state, params)
+    def reward_terms(self, state, params, tripped=None):
+        return compute_reward_terms(state, params, tripped=tripped)
 
     def step_env(
         self,
@@ -66,6 +107,7 @@ class DistillationColumn(
         if params is None:
             params = self.default_params
         action = jnp.atleast_1d(jnp.asarray(action)).reshape(-1)
+        action, state = actuate(self, state, action, params)
 
         new_state, _ = compute_next_state(
             action, state, params, key, integration_method=self.integration_method
@@ -76,8 +118,18 @@ class DistillationColumn(
         new_state, reward, terminated, info = finish_step(
             self, key, state, new_state, params
         )
-        return self.get_obs(new_state), new_state, reward, terminated, info
+        return self.get_obs(new_state, params), new_state, reward, terminated, info
 
+    def initial_action(self, state, params):
+        """The raw action that holds the reset plant's own flows."""
+        return jnp.stack(
+            [
+                2.0 * (state.L - params.L_min) / (params.L_max - params.L_min) - 1.0,
+                2.0 * (state.V - params.V_min) / (params.V_max - params.V_min) - 1.0,
+            ]
+        )
+
+    @measured_obs
     def get_obs(self, state: DistillationState, params: DistillationParams = None):
         if params is None:
             params = self.default_params
@@ -95,48 +147,72 @@ class DistillationColumn(
         if params is None:
             params = self.default_params
 
-        key, l_key, top_key, bot_key, feed_key = jax.random.split(key, 5)
+        keys = jax.random.split(key, 4)
 
-        L = jax.random.uniform(
-            l_key,
-            minval=params.initial_L_range[0],
-            maxval=params.initial_L_range[1],
-        )
-        V = L + 0.5  # nominal distillate D = 0.5 = F/2
-        zF = jnp.clip(
-            params.zF_nominal + params.zF_noise_std * jax.random.normal(feed_key),
-            params.zF_min,
-            params.zF_max,
-        )
-        target_yD = jax.random.uniform(
-            top_key,
-            minval=params.target_yD_range[0],
-            maxval=params.target_yD_range[1],
-        )
-        target_xB = jax.random.uniform(
-            bot_key,
-            minval=params.target_xB_range[0],
-            maxval=params.target_xB_range[1],
-        )
-
-        # Start from the converged nominal profile rather than an arbitrary
-        # ramp: a running column is at steady state, and with a ~194 min
-        # dominant time constant an arbitrary start would spend the whole
-        # episode relaxing instead of being controlled.
-        #
-        # It is the steady state for the *nominal* reflux, 2.706, not for the L
-        # sampled just above, so the derivative at t = 0 is not quite zero. That
-        # is deliberate: converging a profile per episode would cost 4000
-        # integration steps at reset, and on a plant with RGA around 50 a two
-        # percent reflux offset is a meaningful and cheap initial-condition
-        # spread. It does mean the column starts near, rather than at, its own
-        # steady state.
-        x = _NOMINAL_PROFILE
-
+        # Established operation (charter rule 17): the column at rest at its
+        # design point [D2], the converged profile at the nominal flows, with
+        # the products on their specs. The feed's two steps come later.
+        lo, hi = params.step_window
+        feed_step_at = jax.random.randint(keys[0], (), lo, hi)
+        zF_step_at = jax.random.randint(keys[2], (), lo, hi)
         state = DistillationState(
-            time=0, x=x, zF=zF, L=L, V=V, target_yD=target_yD, target_xB=target_xB
+            time=0,
+            x=_NOMINAL_PROFILE,
+            liquid=steady_liquid(params.L_nominal, params),
+            zF=jnp.asarray(params.zF_nominal),
+            L=jnp.asarray(params.L_nominal),
+            V=jnp.asarray(params.L_nominal + 0.5 * params.F),
+            target_yD=jnp.asarray(params.yD_spec),
+            target_xB=jnp.asarray(params.xB_spec),
+            F=jnp.asarray(params.F),
+            feed_step_at=feed_step_at,
+            feed_sign=jnp.where(jax.random.bernoulli(keys[1]), 1.0, -1.0),
+            zF_step_at=zF_step_at,
+            zF_sign=jnp.where(jax.random.bernoulli(keys[3]), 1.0, -1.0),
+            feed_size=jnp.asarray(params.feed_step, jnp.float32),
+            feed_until=feed_step_at + hold_steps(params),
+            zF_size=jnp.asarray(params.zF_step, jnp.float32),
+            zF_until=zF_step_at + hold_steps(params),
         )
         return self.get_obs(state), state
+
+    def start_event(
+        self, state: DistillationState, key, params: DistillationParams
+    ) -> DistillationState:
+        """The stream's event hook (docs/proposals/long-strata.md, S1): the
+        scenario's feed steps start now at its sizes, each with a sign drawn
+        from ``key``, and return ``event_hold`` minutes later."""
+        feed_key, zF_key = jax.random.split(key)
+        feed = start_step(
+            state.feed_step_at,
+            state.feed_sign,
+            state.feed_size,
+            state.feed_until,
+            state,
+            params,
+            params.feed_step,
+            feed_key,
+        )
+        zF = start_step(
+            state.zF_step_at,
+            state.zF_sign,
+            state.zF_size,
+            state.zF_until,
+            state,
+            params,
+            params.zF_step,
+            zF_key,
+        )
+        return state.replace(
+            feed_step_at=feed[0],
+            feed_sign=feed[1],
+            feed_size=feed[2],
+            feed_until=feed[3],
+            zF_step_at=zF[0],
+            zF_sign=zF[1],
+            zF_size=zF[2],
+            zF_until=zF[3],
+        )
 
     def action_space(self, params: DistillationParams | None = None) -> spaces.Box:
         return spaces.Box(
@@ -167,7 +243,7 @@ def _compute_nominal_profile() -> jnp.ndarray:
     Computed once at import (a few thousand steps of the same dynamics) rather
     than hard-coded, so it stays consistent if the column parameters change.
     """
-    params = DistillationParams().replace(zF_noise_std=0.0)
+    params = DistillationParams()
     raw = jnp.array(
         [
             2.0 * (2.706 - params.L_min) / (params.L_max - params.L_min) - 1.0,

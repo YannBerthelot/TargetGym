@@ -1,0 +1,672 @@
+{
+ "task": "wind_turbine",
+ "method": "shooting (boiler_drum, hvac, wind_turbine): the shared interior-point solver (``oracles.shooting``) on the oracle's own model, one plan over the episode, block 1, through K7's width rungs (``data/oracle_widths``), limits backed off by the task's ``ceiling_backoffs`` (wind: the widths row's K11 back-off on near_rated and on a seed that tripped, as first measured; hvac: its slab edge through 1, 0.1, 0.01 K, a capped seed re-solved through 1, 0.3, 0.1, 0.03, 0.01 K at cap 1500); the wind turbine re-solved with the tower's rainflow turning points frozen until they stop changing (``OUTER`` solves at most).",
+ "start_option": [
+  "cold"
+ ],
+ "J_ceiling": 4.7898355307575944e-05,
+ "scenarios": {
+  "normal": {
+   "weight": 0.4944824005472272,
+   "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104
+   ],
+   "ceiling_costs": [
+    3.449110370196352e-05,
+    0.00010312693778843401,
+    2.4753074939431042e-05,
+    5.6997435338745294e-05,
+    4.8551280932490314e-05
+   ],
+   "ceiling_trips": 0,
+   "ceiling_mean": 5.3583966540212834e-05,
+   "solver": {
+    "converged": 5
+   },
+   "per_seed": [
+    {
+     "task": "wind_turbine",
+     "scenario": "normal",
+     "seed": 100,
+     "seconds": 5257.649283885956,
+     "cost": 3.449110370196352e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 3.147544662447225e-11,
+      "iterations": 191,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3515425223431521e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "normal",
+     "seed": 101,
+     "seconds": 5828.7936544418335,
+     "start_option": "cold",
+     "cost": 0.00010312693778843401,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 7.766786754580883e-09,
+      "iterations": 155,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3570010670704846e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "normal",
+     "seed": 102,
+     "seconds": 4250.2821407318115,
+     "start_option": "cold",
+     "cost": 2.4753074939431042e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 1.1063338982323995e-10,
+      "iterations": 149,
+      "capped": false,
+      "failed": false,
+      "violation": 1.2130165316648345e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "normal",
+     "seed": 103,
+     "seconds": 5138.161853313446,
+     "start_option": "cold",
+     "cost": 5.6997435338745294e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 1.1219296134199621e-09,
+      "iterations": 191,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3093807371689081e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "normal",
+     "seed": 104,
+     "seconds": 6248.192303419113,
+     "start_option": "cold",
+     "cost": 4.8551280932490314e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 6.568683375007822e-10,
+      "iterations": 224,
+      "capped": false,
+      "failed": false,
+      "violation": 1.2223774215058825e-08
+     }
+    }
+   ]
+  },
+  "gusty_class_a": {
+   "weight": 0.10988497789938381,
+   "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104
+   ],
+   "ceiling_costs": [
+    4.818382098354435e-05,
+    0.00014001101193439076,
+    3.3981152955547566e-05,
+    8.942951344623842e-05,
+    7.331728634224571e-05
+   ],
+   "ceiling_trips": 0,
+   "ceiling_mean": 7.698455713239335e-05,
+   "solver": {
+    "converged": 5
+   },
+   "per_seed": [
+    {
+     "task": "wind_turbine",
+     "scenario": "gusty_class_a",
+     "seed": 100,
+     "seconds": 6609.168613195419,
+     "start_option": "cold",
+     "cost": 4.818382098354435e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 1.5206165328885243e-09,
+      "iterations": 195,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3654735564472276e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "gusty_class_a",
+     "seed": 101,
+     "seconds": 6332.9728672504425,
+     "start_option": "cold",
+     "cost": 0.00014001101193439076,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 5.582113159096912e-10,
+      "iterations": 242,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3715736768560305e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "gusty_class_a",
+     "seed": 102,
+     "seconds": 7464.722078323364,
+     "start_option": "cold",
+     "cost": 3.3981152955547566e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 1.0531522320889053e-09,
+      "iterations": 123,
+      "capped": false,
+      "failed": false,
+      "violation": 1.2062832732695483e-08
+     },
+     "backoff": "K11 (data/oracle_widths)"
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "gusty_class_a",
+     "seed": 103,
+     "seconds": 6022.596649646759,
+     "start_option": "cold",
+     "cost": 8.942951344623842e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 3.4556324604662732e-09,
+      "iterations": 220,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3874686954906679e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "gusty_class_a",
+     "seed": 104,
+     "seconds": 6388.640425205231,
+     "start_option": "cold",
+     "cost": 7.331728634224571e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 1.6434576265428694e-09,
+      "iterations": 169,
+      "capped": false,
+      "failed": false,
+      "violation": 1.1974776947809573e-08
+     }
+    }
+   ]
+  },
+  "extreme_gust": {
+   "weight": 4.670111560723812e-05,
+   "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104
+   ],
+   "ceiling_costs": [
+    3.5320191797626474e-05,
+    0.0001102261725296595,
+    3.4474266515079566e-05,
+    6.664701318401138e-05,
+    4.711525736054778e-05
+   ],
+   "ceiling_trips": 0,
+   "ceiling_mean": 5.8756580277384945e-05,
+   "solver": {
+    "converged": 5
+   },
+   "per_seed": [
+    {
+     "task": "wind_turbine",
+     "scenario": "extreme_gust",
+     "seed": 100,
+     "seconds": 5563.483018875122,
+     "start_option": "cold",
+     "cost": 3.5320191797626474e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 8.606354848524083e-10,
+      "iterations": 206,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3515427221832965e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "extreme_gust",
+     "seed": 101,
+     "seconds": 6028.4147436618805,
+     "start_option": "cold",
+     "cost": 0.0001102261725296595,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 6.762449376428477e-09,
+      "iterations": 184,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3786367825119328e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "extreme_gust",
+     "seed": 102,
+     "seconds": 5051.62345957756,
+     "start_option": "cold",
+     "cost": 3.4474266515079566e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 2.1467568339699755e-09,
+      "iterations": 189,
+      "capped": false,
+      "failed": false,
+      "violation": 1.2894174838962158e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "extreme_gust",
+     "seed": 103,
+     "seconds": 5017.800756692886,
+     "start_option": "cold",
+     "cost": 6.664701318401138e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 2.5191467225583276e-09,
+      "iterations": 159,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3726517478218625e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "extreme_gust",
+     "seed": 104,
+     "seconds": 5418.700866222382,
+     "start_option": "cold",
+     "cost": 4.711525736054778e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 9.83852308577745e-10,
+      "iterations": 218,
+      "capped": false,
+      "failed": false,
+      "violation": 1.234310520459303e-08
+     }
+    }
+   ]
+  },
+  "near_rated": {
+   "weight": 0.28844806698588255,
+   "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104
+   ],
+   "ceiling_costs": [
+    1.715346028729689e-05,
+    2.6015079986806255e-05,
+    1.6650464765753923e-05,
+    1.8199357436482437e-05,
+    1.7648650624470547e-05
+   ],
+   "ceiling_trips": 0,
+   "ceiling_mean": 1.913340262016201e-05,
+   "solver": {
+    "converged": 5
+   },
+   "per_seed": [
+    {
+     "task": "wind_turbine",
+     "scenario": "near_rated",
+     "seed": 100,
+     "seconds": 7776.000925779343,
+     "start_option": "cold",
+     "cost": 1.715346028729689e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 1.908243840732347e-09,
+      "iterations": 158,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3200322168671619e-08
+     },
+     "backoff": "K11 (data/oracle_widths)"
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "near_rated",
+     "seed": 101,
+     "seconds": 7074.635074138641,
+     "start_option": "cold",
+     "cost": 2.6015079986806255e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 4.3851075339408666e-10,
+      "iterations": 155,
+      "capped": false,
+      "failed": false,
+      "violation": 1.2355356071580559e-08
+     },
+     "backoff": "K11 (data/oracle_widths)"
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "near_rated",
+     "seed": 102,
+     "seconds": 10003.327697515488,
+     "start_option": "cold",
+     "cost": 1.6650464765753923e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 2.219273653736309e-10,
+      "iterations": 163,
+      "capped": false,
+      "failed": false,
+      "violation": 1.2333918553153467e-08
+     },
+     "backoff": "K11 (data/oracle_widths)"
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "near_rated",
+     "seed": 103,
+     "seconds": 7380.482270479202,
+     "start_option": "cold",
+     "cost": 1.8199357436482437e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 3.159281030178268e-09,
+      "iterations": 144,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3188977687761394e-08
+     },
+     "backoff": "K11 (data/oracle_widths)"
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "near_rated",
+     "seed": 104,
+     "seconds": 8362.716902256012,
+     "start_option": "cold",
+     "cost": 1.7648650624470547e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 9.901459783339062e-09,
+      "iterations": 231,
+      "capped": false,
+      "failed": false,
+      "violation": 1.2387655567991374e-08
+     },
+     "backoff": "K11 (data/oracle_widths)"
+    }
+   ]
+  },
+  "near_cut_out": {
+   "weight": 0.035712617817299744,
+   "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104
+   ],
+   "ceiling_costs": [
+    8.734896477018542e-05,
+    0.00015813547663798508,
+    7.735634066841252e-05,
+    0.00010143952552162645,
+    8.964632933149322e-05
+   ],
+   "ceiling_trips": 0,
+   "ceiling_mean": 0.00010278532738594054,
+   "solver": {
+    "converged": 5
+   },
+   "per_seed": [
+    {
+     "task": "wind_turbine",
+     "scenario": "near_cut_out",
+     "seed": 100,
+     "seconds": 4647.830643892288,
+     "start_option": "cold",
+     "cost": 8.734896477018542e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 6.145782030802765e-10,
+      "iterations": 162,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3901417128536764e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "near_cut_out",
+     "seed": 101,
+     "seconds": 5234.672928571701,
+     "start_option": "cold",
+     "cost": 0.00015813547663798508,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 1.1317595855281856e-09,
+      "iterations": 167,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3087708916614815e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "near_cut_out",
+     "seed": 102,
+     "seconds": 5469.724111795425,
+     "start_option": "cold",
+     "cost": 7.735634066841252e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 6.30235232839163e-11,
+      "iterations": 194,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3846843227582895e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "near_cut_out",
+     "seed": 103,
+     "seconds": 4729.373916149139,
+     "start_option": "cold",
+     "cost": 0.00010143952552162645,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 3.964153429060417e-11,
+      "iterations": 150,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3663718378964518e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "near_cut_out",
+     "seed": 104,
+     "seconds": 5173.06209897995,
+     "start_option": "cold",
+     "cost": 8.964632933149322e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 8.742631738534503e-10,
+      "iterations": 163,
+      "capped": false,
+      "failed": false,
+      "violation": 1.2200277232921053e-08
+     }
+    }
+   ]
+  },
+  "curtailment": {
+   "weight": 0.07142523563459949,
+   "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104
+   ],
+   "ceiling_costs": [
+    2.8748423767227086e-05,
+    0.0001067319632966867,
+    3.0176261448011285e-05,
+    5.8017068835969826e-05,
+    3.8846272741503936e-05
+   ],
+   "ceiling_trips": 0,
+   "ceiling_mean": 5.2503998017879766e-05,
+   "solver": {
+    "converged": 5
+   },
+   "per_seed": [
+    {
+     "task": "wind_turbine",
+     "scenario": "curtailment",
+     "seed": 100,
+     "seconds": 5674.832909822464,
+     "start_option": "cold",
+     "cost": 2.8748423767227086e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 9.120080698559001e-09,
+      "iterations": 237,
+      "capped": false,
+      "failed": false,
+      "violation": 1.3444100055437502e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "curtailment",
+     "seed": 101,
+     "seconds": 5052.733287572861,
+     "start_option": "cold",
+     "cost": 0.0001067319632966867,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 6.802678586676066e-10,
+      "iterations": 162,
+      "capped": false,
+      "failed": false,
+      "violation": 1.2283880801433611e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "curtailment",
+     "seed": 102,
+     "seconds": 5052.345485925674,
+     "start_option": "cold",
+     "cost": 3.0176261448011285e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 1.8466618990131627e-10,
+      "iterations": 199,
+      "capped": false,
+      "failed": false,
+      "violation": 1.2364747448145863e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "curtailment",
+     "seed": 103,
+     "seconds": 5422.086411237717,
+     "start_option": "cold",
+     "cost": 5.8017068835969826e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 3.5610176077355237e-09,
+      "iterations": 253,
+      "capped": false,
+      "failed": false,
+      "violation": 1.315032394089144e-08
+     }
+    },
+    {
+     "task": "wind_turbine",
+     "scenario": "curtailment",
+     "seed": 104,
+     "seconds": 5660.23135137558,
+     "start_option": "cold",
+     "cost": 3.8846272741503936e-05,
+     "trips": 0,
+     "solver": {
+      "converged": true,
+      "error": 2.148183648663441e-11,
+      "iterations": 244,
+      "capped": false,
+      "failed": false,
+      "violation": 1.2947458438716808e-08
+     }
+    }
+   ]
+  }
+ },
+ "generated": "2026-11-14",
+ "cpu": "scool-bob",
+ "stamp": "f5a12e6ff030327b"
+}

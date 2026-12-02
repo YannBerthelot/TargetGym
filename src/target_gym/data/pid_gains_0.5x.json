@@ -1,0 +1,429 @@
+{
+  "first_order": {
+    "Kp": 4.993866,
+    "Ki": 24.969325,
+    "Kd": 0.0,
+    "Tf": 0.0,
+    "noise_band": 0.003338,
+    "model": {
+      "x": {
+        "k": 2.000116,
+        "tau1": 0.499416,
+        "theta": 0.025,
+        "band": 0.003338,
+        "step": 0.1,
+        "bands": 59.923693,
+        "spread": 1.000963,
+        "tests": 10.0,
+        "tau_c": 0.025
+      }
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
+  },
+  "cstr": {
+    "Kp": 0.163959,
+    "Ti": 17.735657,
+    "Tf": 0.042207,
+    "Kv": 0.375349,
+    "Tiv": 36.7296,
+    "under_top": 0.9,
+    "valve": 0.99,
+    "model": {
+      "T": {
+        "k": -9.758871,
+        "tau1": 17.735657,
+        "theta": 5.5,
+        "band": 0.121377,
+        "step": 0.1,
+        "bands": 8.040113,
+        "spread": 1.014117,
+        "tests": 10.0,
+        "tau_c": 5.542207
+      },
+      "valve": {
+        "k": 0.85556,
+        "tau1": 36.7296,
+        "theta": 1.875,
+        "band": 0.019984,
+        "step": 0.117437,
+        "bands": 5.027764,
+        "spread": 1.001486,
+        "tests": 10.0,
+        "tau_c": 112.500011
+      },
+      "placement": {
+        "left_out": [],
+        "holds": true
+      }
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
+  },
+  "ph_neutralization": {
+    "Kp": 0.654774,
+    "Ti": 180.0,
+    "Tf": 0.0,
+    "model": {
+      "demand": {
+        "k": 19.212721,
+        "tau1": 566.099541,
+        "theta": 22.5,
+        "band": 0.067522,
+        "step": 0.009091,
+        "bands": 28.454135,
+        "spread": 1.094651,
+        "tests": 10.0,
+        "tau_c": 22.5
+      }
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
+  },
+  "four_tank": {
+    "Kp_1": 16.832007,
+    "Ti_1": 85.358571,
+    "Kp_2": 59.54567,
+    "Ti_2": 176.186119,
+    "D11": -1.00127,
+    "D12": 1.625122,
+    "D21": 1.625122,
+    "D22": -1.014611,
+    "model": {
+      "h1": {
+        "k": 0.050712,
+        "tau1": 85.358571,
+        "theta": 50.0,
+        "band": 0.002854,
+        "step": 0.06,
+        "bands": 5.330823,
+        "spread": 1.012033,
+        "tests": 10.0,
+        "tau_c": 50.0
+      },
+      "h2": {
+        "k": 0.052836,
+        "tau1": 176.186119,
+        "theta": 28.000001,
+        "band": 0.002692,
+        "step": 0.06,
+        "bands": 5.888852,
+        "spread": 1.026038,
+        "tests": 10.0,
+        "tau_c": 28.000001
+      },
+      "rga": -0.6251
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
+  },
+  "distillation": {
+    "Kp_T": 0.234915,
+    "Ti_T": 14.092574,
+    "Tf_T": 0.782921,
+    "Kp_D": 61.685146,
+    "Ti_D": 23.02224,
+    "Kp_B": -49.535873,
+    "Ti_B": 6.460257,
+    "band_D": 0.001185,
+    "band_B": 0.001122,
+    "every": 5.0,
+    "wait": 3.0,
+    "sp_rate": 0.968915,
+    "model": {
+      "T": {
+        "k": 1.208254,
+        "tau1": 0.0,
+        "theta": 0.978651,
+        "band": 0.12492,
+        "step": 0.025183,
+        "bands": 4.019032,
+        "spread": 1.439202,
+        "tests": 10.0,
+        "tau_c": 1.761572
+      },
+      "yD": {
+        "k": 0.014355,
+        "tau1": 23.02224,
+        "theta": 13.0,
+        "band": 0.001185,
+        "step": 0.24755,
+        "bands": 2.997699,
+        "spread": 1.072368,
+        "tests": 10.0,
+        "tau_c": 13.0
+      },
+      "xB": {
+        "k": -0.00621,
+        "tau1": 2.960257,
+        "theta": 10.5,
+        "band": 0.001122,
+        "step": -1.052993,
+        "bands": 5.82943,
+        "spread": 1.048794,
+        "tests": 10.0,
+        "tau_c": 10.5
+      },
+      "rga": {
+        "yD, xB on L, V": 35.94450357360989,
+        "yD, T on L, V": 43.341758337015264,
+        "yD, xB on L, T_sp": 0.8293273035697816
+      }
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
+  },
+  "unstable_cstr": {
+    "Kp": -0.042077,
+    "Ti": 24.886491,
+    "Td": 0.0,
+    "Tf": 0.0,
+    "model": {
+      "T": {
+        "k": 3.819941,
+        "tau1": 0.0,
+        "theta": 3.110811,
+        "band": 1.485407,
+        "step": 0.044505,
+        "bands": 4.578096,
+        "spread": 1.130085,
+        "tests": 10.0,
+        "tau_c": 3.110811
+      }
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
+  },
+  "compressor_surge": {
+    "kp_speed": 0.093292,
+    "ki_speed": 0.036826,
+    "kp_surge": 0.317557,
+    "ki_surge": 1.168336,
+    "Tf_surge": 0.02718,
+    "surge_line": 0.1,
+    "override_line": 0.05,
+    "override_hold": 2.0,
+    "reset_band": 0.0,
+    "rate_lead": 0.22718,
+    "model": {
+      "speed": {
+        "k": 2583091.112984,
+        "tau1": 152621.879709,
+        "theta": 0.05,
+        "band": 0.626494,
+        "step": 0.37606,
+        "bands": 6.141703,
+        "spread": 60107.277593,
+        "tests": 4.0,
+        "tau_c": 0.583333
+      },
+      "valve": {
+        "k": 1.482931,
+        "tau1": 0.271803,
+        "theta": 0.2,
+        "band": 0.02869,
+        "step": 0.215919,
+        "bands": 3.773763,
+        "spread": 2.509225,
+        "tests": 3.0,
+        "tau_c": 0.35
+      },
+      "rga": -1.8624004353966956,
+      "schedule": {
+        "least margin": 0.06311845779418945,
+        "trips": 0
+      }
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
+  },
+  "wind_turbine": {
+    "Kp": 0.032316313484108,
+    "Ki": 0.013849848636046288,
+    "theta_K_deg": 3.4678115750390592,
+    "schedule_lo_deg": 3.5987370366807236,
+    "schedule_hi_deg": 22.839432509805743,
+    "shave_percent": 0.8,
+    "shave_wind": [
+      3.0,
+      3.5,
+      4.0,
+      4.5,
+      5.0,
+      5.5,
+      6.0,
+      6.5,
+      7.0,
+      7.5,
+      8.0,
+      8.5,
+      9.0,
+      9.5,
+      10.0,
+      10.5,
+      11.0,
+      11.5,
+      12.0,
+      12.5,
+      13.0,
+      13.5,
+      14.0,
+      14.5,
+      15.0,
+      15.5,
+      16.0,
+      16.5,
+      17.0,
+      17.5,
+      18.0,
+      18.5,
+      19.0,
+      19.5,
+      20.0,
+      20.5,
+      21.0,
+      21.5,
+      22.0,
+      22.5,
+      23.0,
+      23.5,
+      24.0,
+      24.5,
+      25.0
+    ],
+    "shave_pitch_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.15,
+      1.5,
+      2.4,
+      3.15,
+      3.85,
+      4.55,
+      5.2,
+      5.9,
+      6.5,
+      7.15,
+      7.75,
+      8.35,
+      8.95,
+      9.5,
+      10.1,
+      10.7,
+      11.25,
+      11.8,
+      12.35,
+      12.9,
+      13.5,
+      14.0,
+      14.5,
+      15.0,
+      15.55,
+      16.15,
+      16.65,
+      17.1,
+      17.55,
+      18.05,
+      18.55
+    ],
+    "model": {
+      "dP_dtheta": -14866966.35218803,
+      "theta_K_deg": 3.4678115750390592,
+      "zeta": 0.7,
+      "wn": 0.6
+    },
+    "tuning_rule": "jonkman_pole_placement",
+    "note": "NREL 5 MW baseline (Jonkman et al. 2009, ch. 7): pitch PI on the filtered generator speed, Kp and Ki by pole placement (wn 0.6, zeta 0.7) on the best-fit dP/dtheta along the region-3 curve, read from the Cp and Ct tables with the wake frozen as the plant's inflow lag holds it, with his schedule read at the last pitch command and held on that curve (scripts/wind_turbine_gains.py). Generator speed in rad/s to pitch in rad."
+  },
+  "battery": {
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 10: single-run bump tests, seeds 100-109",
+    "Kp": 0.3010334440698565,
+    "Ki": 0.1999655736948046,
+    "guard_margin": 0.14775413711583923,
+    "model": {
+      "power": {
+        "k": 1.000172,
+        "tau1": 0.672093,
+        "theta": 2.5,
+        "band": 0.000956,
+        "step": 0.1,
+        "bands": 104.657681,
+        "spread": 1.001126,
+        "tests": 10.0,
+        "tau_c": 2.5
+      }
+    }
+  },
+  "boiler_drum": {
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 10: single-run bump tests, seeds 100-109",
+    "Kp_pressure": 0.047555979490629126,
+    "Ki_pressure": 0.00037153108698406235,
+    "Kd_pressure": 0.0,
+    "Tf_pressure": 0.0,
+    "Kp_level": 575.1723227076054,
+    "Ki_level": 9.931826783941776,
+    "Tf_level": 0.0,
+    "model_pressure": {
+      "k": 77.12703162253234,
+      "tau1": 234.74249993747742,
+      "theta": 16.000000119999765,
+      "band": 0.065939,
+      "step": 0.02,
+      "bands": 23.393438,
+      "spread": 1.089293,
+      "tests": 10.0,
+      "tau_c": 16.0,
+      "lam": 16.000000119999765
+    },
+    "model_level": {
+      "k": 6.754849783579749e-05,
+      "tau1": 2.619162798931109,
+      "theta": 19.30401241785549,
+      "band": 0.00146,
+      "step": 0.02,
+      "bands": 22.214285,
+      "spread": 1.083837,
+      "tests": 10.0,
+      "tau_c": 19.304012,
+      "lam": 19.30401241785549
+    }
+  },
+  "glass_furnace": {
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 10: single-run bump tests, seeds 100-109",
+    "Kp": 0.34698945107299334,
+    "Ki": 0.000139953089366113,
+    "Kd": 0.0,
+    "Tf": 66.89114881915053,
+    "model": {
+      "k": 0.004649539453178354,
+      "tau1": 17.227871,
+      "theta": 150.5050848430887,
+      "band": 2.885092,
+      "step": 1.001096,
+      "bands": 1.936009,
+      "spread": 1.569042,
+      "tests": 10.0,
+      "tau_c": 469.32662563326875,
+      "tau2": 17.227870855099802
+    }
+  },
+  "hvac": {
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 10: single-run bump tests, seeds 100-109",
+    "model": {
+      "curve": {
+        "T_set": 21.0,
+        "T_out_design": -10.0,
+        "T_supply_design": 27.71875
+      }
+    }
+  },
+  "reactor": {
+    "tuning_rule": "published",
+    "note": "The rod program is published (HRTD 8.1 and 5.0), and every constant is in RodControlParams. Nothing is tuned, and this entry holds no gain. It exists because a noise level's file must name every task it serves."
+  }
+}

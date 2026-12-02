@@ -18,9 +18,13 @@ from target_gym import (
     PlanePatrol,
 )
 from target_gym.plane.dynamics import total_wind_2d
-from target_gym.plane3d.env import PlaneParams3D
+from target_gym.plane3d import hornet
+from target_gym.plane3d.env import PlaneParams3D, airspeed_3d, heading_3d
 
 FIXED = dict(target_altitude_range=(5000, 5000), initial_altitude_range=(5000, 5000))
+#: Turbulence comes in a zone (Amendment 2 rule 17; plane/REALITY.md, BEA447
+#: Figure 24); these tests put the zone over the whole run.
+ZONE = dict(zone_onset_range=(0.0, 0.0), zone_duration_range=(1e6, 1e6))
 
 
 def _final_alt_2d(env, params, n=300):
@@ -63,10 +67,12 @@ class TestSteadyWindPhysics:
         env = Plane()
         base_params = dict(max_steps_in_episode=50, turbulence_sigma=0.0, **FIXED)
         climbs = []
+        # Established in still air, then the wind arrives: the reset trims for
+        # whatever wind it starts in (Amendment 2 rule 17).
+        key = jax.random.PRNGKey(0)
+        _, state = env.reset_env(key, PlaneParams(**base_params))
         for wind_x in (-15.0, 0.0, +15.0):
             params = PlaneParams(wind_x=wind_x, **base_params)
-            key = jax.random.PRNGKey(0)
-            _, state = env.reset_env(key, params)
             _, nxt, _, _, _ = env.step_env(key, state, jnp.array([0.5, 0.0]), params)
             climbs.append(float(nxt.z_dot) - float(state.z_dot))
 
@@ -81,11 +87,12 @@ class TestSteadyWindPhysics:
         pw = PlaneParams(max_steps_in_episode=5, wind_x=-30.0, **FIXED)
         o0, s0 = env.reset_env(jax.random.PRNGKey(0), p0)
         ow, sw = env.reset_env(jax.random.PRNGKey(0), pw)
-        # Same obs at reset (wind not observed) ...
-        assert np.allclose(np.array(o0), np.array(ow))
-        # ... but the dynamics diverge.
+        # The wind has no channel of its own: the autopilot reads airspeed
+        # (rule 16), not the wind (plane/REALITY.md, readings) ...
+        assert o0.shape == ow.shape
+        # ... and from the same state the dynamics diverge.
         _, s0b, *_ = env.step_env(jax.random.PRNGKey(0), s0, jnp.zeros(2), p0)
-        _, swb, *_ = env.step_env(jax.random.PRNGKey(0), sw, jnp.zeros(2), pw)
+        _, swb, *_ = env.step_env(jax.random.PRNGKey(0), s0, jnp.zeros(2), pw)
         assert not np.isclose(float(s0b.z_dot), float(swb.z_dot))
 
 
@@ -94,7 +101,7 @@ class TestObservability:
         env = Plane(observe_wind=True)
         params = PlaneParams(wind_x=-20.0, wind_z=3.0, **FIXED)
         obs, _ = env.reset_env(jax.random.PRNGKey(0), params)
-        assert obs.shape == (12,)
+        assert obs.shape == (14,)
         assert np.allclose(np.array(obs[-2:]), [-20.0, 3.0])
 
     def test_observable_appends_wind_3d(self):
@@ -107,14 +114,14 @@ class TestObservability:
             **FIXED,
         )
         obs, _ = env.reset_env(jax.random.PRNGKey(0), params)
-        assert obs.shape == (18,)
+        assert obs.shape == (22,)
         assert np.allclose(np.array(obs[-3:]), [-20.0, 10.0, 3.0])
 
     def test_hidden_is_prefix_of_observable(self):
         params = PlaneParams3D(wind_x=5.0, target_heading_range=(0.0, 0.0), **FIXED)
         oh, _ = Plane3D(observe_wind=False).reset_env(jax.random.PRNGKey(0), params)
         oo, _ = Plane3D(observe_wind=True).reset_env(jax.random.PRNGKey(0), params)
-        assert np.allclose(np.array(oh), np.array(oo[:15]))
+        assert np.allclose(np.array(oh), np.array(oo[:19]))
 
 
 class TestTurbulence:
@@ -125,6 +132,7 @@ class TestTurbulence:
             turbulence_sigma=sigma,
             turbulence_theta=0.2,
             **FIXED,
+            **ZONE,
         )
         obs, state = env.reset_env(jax.random.PRNGKey(0), params)
 
@@ -159,11 +167,30 @@ class TestTurbulence:
 
 class TestEngineBound:
     def test_patrol_inherits_steady_wind(self):
+        """The steady wind is the engine's, so the patrol's scripted lead flies
+        in it. The lead holds its ground track and ground speed (the 3D heading
+        expert on the track, ``psi``, and ground speed), so a crosswind does not
+        move its path: it crabs. Its air velocity is its ground velocity minus
+        the wind, the wind triangle, which sets its air heading and airspeed;
+        and its wing flies at that airspeed: level, on less dynamic pressure,
+        it needs more lift coefficient, CL proportional to n_z / V_air^2, so
+        its incidence above the zero-lift angle grows at least by that ratio
+        (lower Mach lowers the lift slope, which only adds incidence).
+
+        This oracle replaced "the lead's y moves with the wind" on the owner's
+        approval (2026-11-12): since the lead starts established on its track
+        (481fee8), a steady wind cannot move its path, and the old oracle had
+        passed only because the lead then wandered off its track.
+        """
         env = PlanePatrol()
 
-        def lead_y(wy, n=150):
+        def lead(wy, n=150):
+            # Steady air: no turbulence, so the wind is the steady one alone.
             params = env.default_params.replace(
-                max_steps_in_episode=n, lead_turn_rate_range=(0.0, 0.0), wind_y=wy
+                max_steps_in_episode=n,
+                lead_turn_rate_range=(0.0, 0.0),
+                wind_y=wy,
+                turbulence_sigma=0.0,
             )
             _, state = env.reset_env(jax.random.PRNGKey(1), params)
 
@@ -172,12 +199,37 @@ class TestEngineBound:
                 _, ns, _, _, _ = env.step_env(
                     jax.random.PRNGKey(1), s, jnp.zeros(3), params
                 )
-                return (ns,), ns.lead.y
+                return (ns,), None
 
-            (s,), ys = jax.lax.scan(step, (state,), None, length=n)
-            return float(ys[-1])
+            (s,), _ = jax.lax.scan(step, (state,), None, length=n)
+            return s.lead, params
 
-        assert not np.isclose(lead_y(0.0), lead_y(25.0), atol=1.0)
+        calm, calm_params = lead(0.0)
+        windy, windy_params = lead(25.0)
+
+        # The lead holds its track and ground speed in both.
+        track = float(calm.psi)
+        speed = float(np.hypot(calm.x_dot, calm.y_dot))
+        assert float(windy.psi) == pytest.approx(track, abs=1e-3)
+        assert float(np.hypot(windy.x_dot, windy.y_dot)) == pytest.approx(
+            speed, rel=1e-3
+        )
+
+        # The wind triangle: air velocity = ground velocity - (0, 25) m/s.
+        air_x, air_y = speed * np.cos(track), speed * np.sin(track) - 25.0
+        assert float(heading_3d(windy, windy_params)) == pytest.approx(
+            np.arctan2(air_y, air_x), abs=1e-3
+        )
+        windy_air = float(airspeed_3d(windy, windy_params))
+        assert windy_air == pytest.approx(np.hypot(air_x, air_y), rel=1e-3)
+
+        # The wing flies at that airspeed: lift balance, from the zero-lift
+        # angle the airframe's published lift curve gives [HARV].
+        zero_lift = np.deg2rad(-hornet.CL0 / hornet.CL_ALPHA)
+        calm_air = float(airspeed_3d(calm, calm_params))
+        needed = (float(windy.n_z) / float(calm.n_z)) * (calm_air / windy_air) ** 2
+        grown = (float(windy.alpha) - zero_lift) / (float(calm.alpha) - zero_lift)
+        assert grown >= needed
 
 
 class TestWindShear:
@@ -205,7 +257,7 @@ class TestWindShear:
 
 
 class TestFormationTurbulence:
-    def test_patrol_shared_gust(self):
+    def test_turbulence_reaches_both_aircraft_of_a_patrol(self):
         env = PlanePatrol()
 
         def gust_std(sigma):
@@ -213,6 +265,7 @@ class TestFormationTurbulence:
                 max_steps_in_episode=250,
                 lead_turn_rate_range=(0.0, 0.0),
                 turbulence_sigma=sigma,
+                wake_strength=0.0,  # the wake is the follower's gust too
             )
             obs, state = env.reset_env(jax.random.PRNGKey(0), params)
 
@@ -220,18 +273,16 @@ class TestFormationTurbulence:
                 s, k = carry
                 k, ks = jax.random.split(k)
                 _, ns, _, _, _ = env.step_env(ks, s, jnp.zeros(3), params)
-                # per-plane gusts stay 0; the shared formation gust carries it
-                return (ns, k), (ns.gust_x, ns.follower.gust_x)
+                return (ns, k), (ns.lead.gust_x, ns.follower.gust_x)
 
             (s, _), (g, fg) = jax.lax.scan(
                 step, (state, jax.random.PRNGKey(0)), None, length=250
             )
             return float(np.std(np.array(g))), float(np.std(np.array(fg)))
 
-        shared, per_plane = gust_std(4.0)
-        assert shared > 1.0  # turbulence reaches the formation
-        assert per_plane == 0.0  # shared, not per-aircraft
-        assert gust_std(0.0)[0] == 0.0  # sigma=0 -> no turbulence
+        lead, follower = gust_std(4.0)
+        assert lead > 1.0 and follower > 1.0  # each aircraft holds the gust it flies in
+        assert gust_std(0.0) == (0.0, 0.0)  # sigma=0 -> no turbulence
 
     def test_formation_turbulence(self):
         env = Formation(num_wingmen=4)
@@ -262,7 +313,9 @@ class TestImpulseGustsAndLookahead:
 
     def _gusts(self, steps=800, **kw):
         env = Plane()
-        params = PlaneParams(max_steps_in_episode=steps, turbulence_sigma=3.0, **kw)
+        params = PlaneParams(
+            max_steps_in_episode=steps, turbulence_sigma=3.0, **ZONE, **kw
+        )
         key = jax.random.PRNGKey(0)
         _, state = env.reset_env(key, params)
         step = jax.jit(env.step_env)

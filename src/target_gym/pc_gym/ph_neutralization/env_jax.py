@@ -5,7 +5,13 @@ import jax
 import jax.numpy as jnp
 from gymnax.environments import environment, spaces
 
-from target_gym.base import canonical_reset, finish_step
+from target_gym.base import (
+    FieldReading,
+    actuate,
+    canonical_reset,
+    finish_step,
+    measured_obs,
+)
 from target_gym.expert_access import RegistryExperts
 from target_gym.pc_gym.ph_neutralization.env import (
     PHParams,
@@ -16,7 +22,10 @@ from target_gym.pc_gym.ph_neutralization.env import (
     compute_reward_terms,
     get_obs,
     solve_pH,
+    start_upset,
+    steady_base_flow,
     steady_state_invariants,
+    stored_value,
 )
 from target_gym.pc_gym.ph_neutralization.rendering import _render
 from target_gym.video import SavesVideo
@@ -27,9 +36,31 @@ class PHNeutralization(
 ):
     """pH neutralisation CSTR (reaction-invariant formulation).
 
-    Observation (3,): [pH, q3_pct, target_pH]
-    Action      (1,): base flow, raw in [-1, 1] -> [q3_min, q3_max]
+    Observation (8,): [pH, q3_pct, permit_centre, excursion_min, pH_s1, trim_pct,
+                       q1, basin_pct]
+    Action      (2,): stage-1 base flow and stage-2 trim, raw in [-1, 1]
     """
+
+    #: What a trip's restart carries over (``base.failure_kernel``): the outside
+    #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
+    OUTSIDE_WORLD = (
+        "target_pH",
+        "upset_times",
+        "upset_levels",
+        "flow_times",
+        "flow_levels",
+        "q1",
+        "q2",
+        "upset_base",
+        "flow_base",
+    )
+    #: The plant's history a restart keeps too (``base.failure_kernel``): the
+    #: permit monitor's excursion clock, which the policy writes, so it is not
+    #: part of the outside world (long-strata S2).
+    RECORDS = ("excursion",)
+    #: Runs as a continuing plant (``target_gym.stream``): its upsets ramp back
+    #: and start through ``start_event``; its ramps count steps.
+    STREAM_READY = True
 
     registry_name: str = "ph_neutralization"
 
@@ -41,8 +72,15 @@ class PHNeutralization(
     tracked_names: tuple = ("pH",)
     obs_target_index: int = 2  # target_pH
 
+    # Glass electrode, provisional, 10 s lag and 10 s dead time, in seconds as
+    # ``delta_t`` is (PHYSICS.md section on readings).
+    readings: tuple = (
+        FieldReading("pH", sigma=0.01, step=0.01, lag=10.0, dead_time=10.0),
+        FieldReading("pH_s1", sigma=0.01, step=0.01, lag=10.0, dead_time=10.0),
+    )
+
     def __init__(self, integration_method: str = "rk4_2"):
-        self.obs_shape = (3,)
+        self.obs_shape = (8,)
         self.integration_method = integration_method
 
     @property
@@ -52,8 +90,11 @@ class PHNeutralization(
     def compute_reward(self, state, params):
         return compute_reward(state, params)
 
-    def reward_terms(self, state, params):
-        return compute_reward_terms(state, params)
+    def reward_terms(self, state, params, tripped=None):
+        return compute_reward_terms(state, params, tripped=tripped)
+
+    def stored_value(self, state, params):
+        return stored_value(state, params)
 
     def step_env(
         self,
@@ -64,12 +105,14 @@ class PHNeutralization(
     ):
         if params is None:
             params = self.default_params
-        action_raw = action
-        if not isinstance(action, float):
-            action_raw = action.reshape(())
+        action, state = actuate(self, state, jnp.reshape(action, (2,)), params)
 
         new_state, _ = compute_next_state(
-            action_raw, state, params, key, integration_method=self.integration_method
+            action,
+            state,
+            params,
+            key,
+            integration_method=self.integration_method,
         )
         # A trip is part of the kernel: the step is charged the trip cost and
         # the plant restarts at once, or is lost (``terminated``) with
@@ -77,8 +120,9 @@ class PHNeutralization(
         new_state, reward, terminated, info = finish_step(
             self, key, state, new_state, params
         )
-        return self.get_obs(new_state), new_state, reward, terminated, info
+        return self.get_obs(new_state, params), new_state, reward, terminated, info
 
+    @measured_obs
     def get_obs(self, state: PHState, params: PHParams = None):
         if params is None:
             params = self.default_params
@@ -96,42 +140,102 @@ class PHNeutralization(
         if params is None:
             params = self.default_params
 
-        key, q3_key, target_key, buffer_key = jax.random.split(key, 4)
+        keys = jax.random.split(key, 5)
 
-        # Start on the steady state for the sampled flows: a CSTR left running
-        # is at equilibrium, and starting off it would spend the first several
-        # residence times relaxing rather than being controlled.
-        q3 = jax.random.uniform(
-            q3_key,
-            minval=params.initial_q3_range[0],
-            maxval=params.initial_q3_range[1],
-        )
+        # Established operation (charter rule 17): both tanks on the steady
+        # state that holds the set point under the buffer flow they meet, the
+        # trim valve shut and the basin empty, as a loop in automatic leaves
+        # them. The upsets come later, unannounced.
         q2 = jnp.clip(
-            params.q2_nominal + params.q2_noise_std * jax.random.normal(buffer_key),
+            params.q2_nominal + params.q2_noise_std * jax.random.normal(keys[0]),
             params.q2_min,
             params.q2_max,
         )
-        target_pH = jax.random.uniform(
-            target_key,
-            minval=params.target_pH_range[0],
-            maxval=params.target_pH_range[1],
+        q3 = jnp.clip(
+            steady_base_flow(params.setpoint_pH, q2, params),
+            params.q3_min,
+            params.q3_max,
         )
+        centre = 0.5 * (params.permit_low + params.permit_high)
+        target_pH = jnp.asarray(centre, jnp.float32)
+        span = params.max_steps_in_episode
+
+        def schedule(times_key, levels_key, size):
+            times = jnp.sort(jax.random.randint(times_key, (2,), 0, span))
+            draws = jax.random.uniform(levels_key, (2,), minval=-1.0, maxval=1.0)
+            moves = size * draws * params.window_upsets
+            return times, jnp.concatenate([jnp.ones((1,)), 1.0 + moves])
+
+        upset_times, upset_levels = schedule(keys[1], keys[2], params.acid_upset_size)
+        flow_times, flow_levels = schedule(keys[3], keys[4], params.flow_swing)
         Wa, Wb = steady_state_invariants(q3, q2, params)
+        pH = solve_pH(Wa, Wb, params)
 
         state = PHState(
             time=0,
             Wa=Wa,
             Wb=Wb,
             q2=q2,
-            pH=solve_pH(Wa, Wb, params),
+            pH=pH,
             q3=q3,
             target_pH=target_pH,
+            upset_times=upset_times,
+            upset_levels=upset_levels,
+            flow_times=flow_times,
+            flow_levels=flow_levels,
+            excursion=jnp.zeros(()),
+            Wa_s1=Wa,
+            Wb_s1=Wb,
+            pH_s1=pH,
+            q3_trim=jnp.zeros(()),
+            q1=jnp.asarray(params.q1),
+            basin=jnp.zeros(()),
+            Wa_basin=Wa,
+            Wb_basin=Wb,
         )
         return self.get_obs(state), state
 
+    def start_event(self, state: PHState, key, params: PHParams) -> PHState:
+        """The stream's event hook (docs/proposals/long-strata.md, S1): the
+        scenario's influent upsets start now, each at a level drawn from ``key``
+        within its size, and ramp back ``event_hold`` seconds later."""
+        acid_key, flow_key = jax.random.split(key)
+        acid = start_upset(
+            state.upset_times,
+            state.upset_levels,
+            state.upset_base,
+            state,
+            params,
+            params.acid_upset_size,
+            acid_key,
+        )
+        flow = start_upset(
+            state.flow_times,
+            state.flow_levels,
+            state.flow_base,
+            state,
+            params,
+            params.flow_swing,
+            flow_key,
+        )
+        return state.replace(
+            upset_times=acid[0],
+            upset_levels=acid[1],
+            upset_base=acid[2],
+            flow_times=flow[0],
+            flow_levels=flow[1],
+            flow_base=flow[2],
+        )
+
+    def initial_action(self, state, params):
+        """The raw actions that hold the reset valves where they run."""
+        u = 2.0 * (state.q3 - params.q3_min) / (params.q3_max - params.q3_min) - 1.0
+        trim = 2.0 * state.q3_trim / params.q3_trim_max - 1.0
+        return jnp.stack([u, trim])
+
     def action_space(self, params: PHParams | None = None) -> spaces.Box:
         return spaces.Box(
-            low=jnp.array([-1.0]), high=jnp.array([1.0]), shape=(1,), dtype=jnp.float32
+            low=-jnp.ones(2), high=jnp.ones(2), shape=(2,), dtype=jnp.float32
         )
 
     def observation_space(self, params: PHParams) -> spaces.Box:

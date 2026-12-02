@@ -84,14 +84,23 @@ extra_javascript:
 extra_css:
   - stylesheets/results-chart.css
 
-# Design drafts, kept in the repository but not published.
+# Design drafts, kept in the repository but not published. The capability
+# profile is out of this release (owner, 2026-11-24): its radar is drawn from
+# the tracking score, and it returns when it is rebuilt on the saving over the
+# reference. Its page stays in the repository, where the tests still run it.
 exclude_docs: |
   proposals/
+  capability-profile.md
 
 nav:
   - Home: index.md
+  - Vision: vision.md
+  - Task protocol: task-protocol.md
   - User guide:
       - Getting started: getting-started.md
+      - Comparing an agent with the reference: comparing.md
+      - Known limits: known-limits.md
+      - Continuing tasks: continuing-tasks.md
       - Using the PIDs: using-the-pids.md
       - Rendering: rendering.md
       - Throughput: performance.md
@@ -99,6 +108,13 @@ nav:
   - Environments:
       - Overview: environments.md
       - Choosing an environment: complexity.md
+      # Task cards take their nav title from their heading (scripts/generate_cards.py).
+      - Task cards:
+          - cards/reactor.md
+          - cards/hvac.md
+          - cards/cstr.md
+          - cards/wind_turbine.md
+          - cards/distillation.md
       # Environment pages take their nav title from their heading, which
       # scripts/generate_env_pages.py writes from registry.display_name.
       - Aircraft:
@@ -110,8 +126,9 @@ nav:
           - environments/plane3d_racetrack.md
           - environments/plane3d_figure8.md
           - environments/patrol.md
-          - environments/patrol_bearing_only.md
+          - environments/patrol_range_bearing.md
           - environments/formation.md
+          - environments/wake_surf.md
           - Multi-agent formation: multi-agent.md
       - Process control:
           - environments/cstr.md
@@ -133,7 +150,6 @@ nav:
   - Results:
       - Baseline results: baseline-results.md
       - RL protocol: rl-protocol.md
-      - Capability profile: capability-profile.md
       - RL results: rl-baselines.md
   - Background:
       - Target MDPs: target-mdp.md

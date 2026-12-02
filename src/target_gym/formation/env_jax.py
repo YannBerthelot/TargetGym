@@ -13,7 +13,13 @@ import jax
 import jax.numpy as jnp
 from gymnax.environments import environment, spaces
 
-from target_gym.base import canonical_reset, finish_step
+from target_gym.base import (
+    actuate,
+    canonical_dtypes,
+    canonical_reset,
+    finish_step,
+    measured_obs,
+)
 from target_gym.expert_access import RegistryExperts
 from target_gym.formation.env import (
     LEAD_OBS_BASE,
@@ -29,8 +35,33 @@ from target_gym.formation.env import (
     get_obs_formation,
 )
 from target_gym.formation.rendering import _render
-from target_gym.patrol.env import N_LEAD_LEGS, make_cruise_state
+from target_gym.patrol.env import (
+    N_LEAD_LEGS,
+    initial_wake,
+    lead_cruise_speed,
+    lead_leg,
+    make_cruise_state,
+)
+from target_gym.plane.dynamics import LATERAL, LONGITUDINAL, POSITION, instruments
+from target_gym.plane.stream_events import (
+    fuel_for,
+    in_stream,
+    in_window,
+    sortie_key,
+    sortie_mass,
+)
+from target_gym.plane3d.dynamics import read_angles_3d
 from target_gym.video import SavesVideo
+
+_AIRCRAFT = LONGITUDINAL + LATERAL + POSITION
+
+
+def _read_angles(state: FormationState, params: FormationParams):
+    """Every aircraft's gamma and psi, from its measured velocities."""
+    return state.replace(
+        lead=read_angles_3d(state.lead, params),
+        wingmen=read_angles_3d(state.wingmen, params),
+    )
 
 
 class Formation(
@@ -40,10 +71,10 @@ class Formation(
 ):
     """A lead and ``num_wingmen`` wingmen (1 to 4; 2 is the scored task).
 
-    Action (9,): [lead power, lead stick, lead aileron, wingman 0 power, wingman 0 stick, wingman 0 aileron, wingman 1 power, wingman 1 stick, wingman 1 aileron] each in [-1, 1]
+    Action (9,): [lead throttle, lead pitch, lead bank, wingman 0 throttle, wingman 0 pitch, wingman 0 bank, wingman 1 throttle, wingman 1 pitch, wingman 1 bank] each in [-1, 1]
 
-    In general ``3 * (num_wingmen + 1)`` values: ``[power, stick, aileron]``
-    for the lead, then for each wingman.
+    In general ``3 * (num_wingmen + 1)`` values: ``[throttle, pitch, bank]``
+    demands for the lead, then for each wingman.
 
     Observation: the lead's (``16 + 3 * num_wingmen`` values, see
     :func:`target_gym.formation.env.get_obs_lead`), then each wingman's, the
@@ -55,13 +86,33 @@ class Formation(
     ``target_gym.formation.experts``, passing ``num_wingmen``.
     """
 
+    #: What a trip's restart carries over (``base.failure_kernel``): the outside
+    #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
+    OUTSIDE_WORLD = (
+        "slot_back",
+        "slot_right",
+        "slot_up",
+        "lead_turn_schedule",
+        "gust_history",
+        "gust_own",
+    )
+    #: Runs as a continuing plant (``target_gym.stream``): sorties renew with a
+    #: held mass, and the lead's route cycles on whole routes.
+    STREAM_READY = True
+
     render_plane = classmethod(_render)
     screen_width = 600
     screen_height = 400
     task_type: str = "formation"
     registry_name: str = "formation"
 
-    def __init__(self, num_wingmen: int = 2, integration_method: str = "rk4_2"):
+    # PHYSICS.md section on readings. The lead reports what its own seat reads.
+    readings: tuple = (
+        *instruments(_AIRCRAFT, "lead."),
+        *instruments(_AIRCRAFT, "wingmen."),
+    )
+
+    def __init__(self, num_wingmen: int = 2, integration_method: str = "rk4_1"):
         if not 1 <= num_wingmen <= MAX_WINGMEN:
             raise ValueError(
                 f"num_wingmen must be in 1..{MAX_WINGMEN}, got {num_wingmen}"
@@ -88,14 +139,18 @@ class Formation(
         return FormationParams(max_steps_in_episode=200)
 
     # -- core --------------------------------------------------------------
+    @measured_obs
     def get_obs(self, state: FormationState, params=None) -> jnp.ndarray:
-        return get_obs_formation(state)
+        return get_obs_formation(_read_angles(state, params))
 
     def compute_reward(self, state, params):
         return compute_reward(state, params)
 
-    def reward_terms(self, state, params):
-        return compute_reward_terms(state, params)
+    def reward_terms(self, state, params, tripped=None):
+        # ``tripped`` marks a measured copy, whose psi are the measured tracks.
+        if tripped is not None:
+            state = _read_angles(state, params)
+        return compute_reward_terms(state, params, tripped=tripped)
 
     def step_env(
         self,
@@ -106,6 +161,8 @@ class Formation(
     ):
         if params is None:
             params = self.default_params
+        n = 3 * (self.num_wingmen + 1)
+        action, state = actuate(self, state, action.reshape((n,)), params)
         new_state, metrics = compute_next_state_formation(
             action, state, params, self.integration_method, key=key
         )
@@ -115,7 +172,7 @@ class Formation(
         new_state, reward, terminated, info = finish_step(
             self, key, state, new_state, params, metrics=metrics
         )
-        return self.get_obs(new_state), new_state, reward, terminated, info
+        return self.get_obs(new_state, params), new_state, reward, terminated, info
 
     def is_terminated(self, state: FormationState, params: FormationParams):
         """Natural termination only; the time limit is gymnax's ``is_truncated``."""
@@ -158,7 +215,45 @@ class Formation(
             k,
         )
 
-        speed = params.initial_x_dot
+        # In a stream a reset is a sortie: each aircraft draws its mass
+        # (long-strata S1b). A window keeps the scored configuration's.
+        drawn = jax.vmap(
+            lambda seat: sortie_mass(jax.random.fold_in(sortie_key(key), seat), params)
+        )(jnp.arange(k + 1))
+        masses = (
+            None
+            if in_window(params)
+            else jnp.where(params.stream_mode, drawn, params.initial_mass)
+        )
+        state = self._spawn(
+            noise_key, lead_alt, lead_heading, back, right, up, params, masses
+        )
+        state = state.replace(
+            lead_turn_rate=schedule[0],
+            lead_turn_schedule=schedule,
+            gust_own=jnp.zeros((k, 3)),
+        )
+        return self.get_obs(state, params), state
+
+    def _spawn(
+        self, noise_key, lead_alt, lead_heading, back, right, up, params, masses=None
+    ):
+        """The formation in cruise: the lead at the origin on ``lead_heading``,
+        each wingman in its slot plus isotropic noise, at the lead's velocity
+        and heading: solvable, not trimmed. ``masses`` are the aircraft's, lead
+        first: in a stream the sortie's, held (long-strata S1b); None, the scored
+        configuration's. The route and gusts are left at their reset values for
+        the caller to set."""
+        k = self.num_wingmen
+        loads = []
+        if masses is not None:
+            masses = jnp.broadcast_to(jnp.asarray(masses, jnp.float32), (k + 1,))
+            fuels = in_stream(
+                params, fuel_for(masses, params), params.initial_fuel_quantity
+            )
+            fuels = jnp.broadcast_to(jnp.asarray(fuels, jnp.float32), (k + 1,))
+            loads = [masses, fuels]
+        speed = lead_cruise_speed(lead_alt, params)
         lead = make_cruise_state(
             x=0.0,
             y=0.0,
@@ -168,14 +263,13 @@ class Formation(
             params=params,
             target_altitude=lead_alt,
             target_heading=lead_heading,
+            **dict(zip(("mass", "fuel"), [a[0] for a in loads])),
         )
-        # Each wingman in its slot plus isotropic noise, at the lead's
-        # velocity and heading: solvable, not trimmed.
         forward = jnp.array([jnp.cos(lead_heading), jnp.sin(lead_heading)])
         starboard = jnp.array([jnp.sin(lead_heading), -jnp.cos(lead_heading)])
         noise = params.follower_spawn_noise * jax.random.normal(noise_key, (k, 3))
 
-        def spawn(b, r, u, n):
+        def spawn(b, r, u, n, *load):
             xy = -b * forward + r * starboard
             return make_cruise_state(
                 x=xy[0] + n[0],
@@ -186,20 +280,73 @@ class Formation(
                 params=params,
                 target_altitude=lead_alt,
                 target_heading=lead_heading,
+                **dict(zip(("mass", "fuel"), load)),
             )
 
-        wingmen = jax.vmap(spawn)(back, right, up, noise)
-        state = FormationState(
+        return FormationState(
             lead=lead,
-            wingmen=wingmen,
+            wingmen=jax.vmap(spawn)(back, right, up, noise, *[a[1:] for a in loads]),
             slot_back=back,
             slot_right=right,
             slot_up=up,
-            lead_turn_rate=schedule[0],
-            lead_turn_schedule=schedule,
+            lead_turn_rate=jnp.zeros(()),
+            lead_turn_schedule=jnp.zeros((N_LEAD_LEGS,)),
             time=0,
+            wake_history=initial_wake(lead, params),
+            gust_own=jnp.zeros((k, 3)),
+            actuator_held=jnp.zeros(3 * (k + 1)),
         )
-        return self.get_obs(state), state
+
+    def restart_plant(self, key: chex.PRNGKey, state: FormationState, params):
+        """The learner flies every aircraft, so a trip restarts them all; the
+        route the lead was cleared on is the outside world, so the formation
+        re-forms on it (the lead's commanded heading and altitude), and every
+        aircraft's clock runs on so the turbulence it meets is the one it
+        would have met (long-strata S2). The kernel restores the rest of the
+        outside world from ``OUTSIDE_WORLD``."""
+        # In a stream every aircraft keeps the sortie's mass; a window's
+        # restart flies the scored configuration's.
+        flown = jnp.concatenate([state.lead.m[None], state.wingmen.m])
+        fresh = self._spawn(
+            key,
+            state.lead.target_altitude,
+            state.lead.target_heading,
+            state.slot_back,
+            state.slot_right,
+            state.slot_up,
+            params,
+            (
+                None
+                if in_window(params)
+                else in_stream(params, flown, params.initial_mass)
+            ),
+        )
+        return canonical_dtypes(
+            fresh.replace(
+                lead=fresh.lead.replace(time=state.lead.time),
+                wingmen=fresh.wingmen.replace(
+                    time=state.wingmen.time,
+                    target_heading=state.wingmen.target_heading,
+                    target_altitude=state.wingmen.target_altitude,
+                ),
+            )
+        )
+
+    def start_event(self, state: FormationState, key, params: FormationParams):
+        """The stream's event hook (docs/proposals/long-strata.md, S1b): a new
+        sortie, the formation in cruise on a fresh route and slots, each
+        aircraft at a fresh mass, in the air the last sortie left (its gusts)
+        and on the same clocks. The formation has no other event."""
+        fresh = self.reset_env(key, params)[1]
+        return fresh.replace(
+            time=state.time,
+            sensor_key=state.sensor_key,
+            gust_history=state.gust_history,
+            gust_own=state.gust_own,
+            lead_turn_rate=fresh.lead_turn_schedule[lead_leg(state.time, params)],
+            lead=fresh.lead.replace(time=state.lead.time),
+            wingmen=fresh.wingmen.replace(time=state.wingmen.time),
+        )
 
     # -- rendering / video -------------------------------------------------
     def render(self, screen, state: FormationState, params, frames, clock):

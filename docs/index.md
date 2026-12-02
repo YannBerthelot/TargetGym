@@ -7,7 +7,7 @@ hide:
 
 <p align="center">
   <b>Reach a setpoint. Hold it forever. Against disturbances.</b><br/>
-  24 JAX environments for <i>target MDPs</i>, the control problems industry actually has.
+  25 JAX environments for <i>target MDPs</i>, the control problems industry actually has.
 </p>
 
 <p align="center">
@@ -15,9 +15,20 @@ hide:
   <sub>One example task from each family, under PID control.</sub>
 </p>
 
-**24 environments**: 10 aircraft, 6 process control, 6 industrial / energy, 2 renewable energy. Every one of them is in the
-[gallery](environments.md) with its own page and clip, and its recorded baseline
-numbers are in [Baseline results](baseline-results.md).
+**25 environments**: 11 aircraft, 6 process control, 6 industrial / energy, 2 renewable energy. Every one of them is in the
+[gallery](environments.md) with its own page and clip.
+
+**Five of them are scored:** `reactor`, `hvac`, `cstr`, `wind_turbine` and
+`distillation`. Each has a measured reference to beat and a ceiling, and their numbers are in
+[Baseline results](baseline-results.md). The other twenty run the same way
+and are not scored yet: each one's page says where it stands.
+
+Each scored task is frozen as `TargetGym/<task>-v1`, which `gymnasium.make`
+finds once `target_gym` is imported, and has a task card that says what the job
+is, what each trade-off costs and how each baseline did:
+[reactor](cards/reactor.md), [hvac](cards/hvac.md), [cstr](cards/cstr.md),
+[wind_turbine](cards/wind_turbine.md) and [distillation](cards/distillation.md).
+Read [Known limits](known-limits.md) before quoting a number.
 
 ---
 
@@ -51,7 +62,7 @@ for t in range(200):
         break
 ```
 
-[Browse the twenty-four environments →](environments.md){ .md-button .md-button--primary }
+[Browse the 25 environments →](environments.md){ .md-button .md-button--primary }
 [Getting started →](getting-started.md){ .md-button }
 
 ---
@@ -68,13 +79,12 @@ these are the failure modes that come with it:
 | **Non-minimum phase** | Drum level rises as mass *leaves*; the four-tank's obvious loop pairing is unstable |
 | **Transport delay** | Half the kiln's response to a fuel change takes a full 25-minute residence time |
 | **Multi-timescale** | Millisecond neutronics against hour-long xenon; sub-second flame gas against 30 h glass residence |
-| **Finite budgets** | A battery whose charge limits trip the pack, though exact dispatch tracking stays inside them for a 30-minute episode, so tracking costs wear rather than later tracking |
-| **Open-loop instability** | A stirred-tank reactor held on its unstable middle steady state, where an uncontrolled error grows e-fold every 19 to 43 s (derived, `scripts/unstable_cstr_numbers.py --section targets`) |
 | **A trip the reward does not track** | A compressor trips when its flow margin to surge runs out. No reward term reads that margin, and the recycle valve that protects it has no tracked output of its own |
 
-Every environment ships a tuned PID and an MPC (on `patrol_bearing_only` the MPC
-reads the true state, a full-state bound), so a learned policy has something real
-to beat. And **where a baseline is weak, the docs say how weak**.
+Every environment ships a tuned PID, and 20 of the 25 ship an MPC (on
+`patrol_range_bearing` it reads the true state, a full-state bound), so a learned
+policy has something real to beat. The five without one, `plane`, `plane_energy`,
+`plane3d_heading`, `plane3d_racetrack` and `wake_surf`, say why on their pages. And **where a baseline is weak, the docs say how weak**.
 
 ## Documentation
 
@@ -86,8 +96,9 @@ to beat. And **where a baseline is weak, the docs say how weak**.
     [Environments](environments.md) ·
     [API reference](api.md)
 
-- **Beat the baselines**
+- **Beat the reference**
 
+    [Comparing an agent with the reference](comparing.md) ·
     [Baseline results](baseline-results.md) ·
     [RL protocol](rl-protocol.md) ·
     [RL results](rl-baselines.md)

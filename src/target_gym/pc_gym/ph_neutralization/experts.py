@@ -13,6 +13,8 @@ SIMC-tuned from step tests (``scripts/tune_process_experts.py``, PHYSICS.md
 section 7).
 """
 
+import math
+
 import jax.numpy as jnp
 from flax import struct
 
@@ -44,8 +46,9 @@ class TitrationCurve:
         )
 
 
-def reagent_demand(pH, curve: TitrationCurve, xp=jnp):
-    """The steady base flow q3 (mL/s) that leaves the effluent at ``pH``.
+def reagent_demand(pH, curve: TitrationCurve, xp=jnp, q1=None):
+    """The steady base flow q3 (mL/s) that leaves the effluent at ``pH``, at the
+    influent flow ``q1`` (mL/s; the curve's nominal by default).
 
     At steady state the invariants are the flow-weighted means of the
     streams', and the charge balance (``env.titration_residual``) is then
@@ -64,65 +67,110 @@ def reagent_demand(pH, curve: TitrationCurve, xp=jnp):
     r1 = curve.Wa1 + f + curve.Wb1 * c
     r2 = curve.Wa2 + f + curve.Wb2 * c
     r3 = curve.Wa3 + f + curve.Wb3 * c
-    return -(curve.q1 * r1 + curve.q2 * r2) / r3
+    q1 = curve.q1 if q1 is None else q1
+    return -(q1 * r1 + curve.q2 * r2) / r3
 
 
 @struct.dataclass
 class LinearisedPIParams:
     """The PI on reagent demand: ``Kp`` in mL/s per mL/s, ``Ti`` and ``dt`` in
-    s, and the base valve's range in mL/s."""
+    s, ``alpha`` how far the reading's filter moves per step, the base valve's
+    range in mL/s, and ``setpoint``, the pH the operator holds (the
+    observation does not carry it)."""
 
     Kp: float
     Ti: float
+    alpha: float
     dt: float
     q3_min: float
     q3_max: float
+    setpoint: float
     curve: TitrationCurve
+    #: The trim valve's top (mL/s), on stage 2.
+    trim_max: float = 2.2
 
 
 @struct.dataclass
 class LinearisedPIState:
     integral: float
+    demand: float
+    started: float
+    #: The stage-2 trim loop's integral, mL s/s.
+    trim_integral: float = 0.0
 
 
 def linearised_pi_step(params: LinearisedPIParams, state, obs, xp=jnp):
-    """One update on ``obs = [pH, q3_pct, target_pH]``.
+    """One update on ``obs = [pH, q3_pct, permit_centre, excursion_min, pH_s1,
+    trim_pct, q1, basin_pct]``: the stage-1 valve from the stage-1 probe, and
+    the stage-2 trim from the discharge probe, both to the operator's
+    ``params.setpoint``.
+
+    The demand is fed forward from the metered influent (obs 6): the bias and
+    both readings are linearised at the flow the meter reads, so a swing in the
+    influent moves the base valve before it moves the pH.
+
+    Stage 1 is the loop below; stage 2 trims what stage 1 leaves, with the same
+    gains on the discharge's reagent demand and no bias, so it rests shut when
+    stage 1 holds the set point.
 
     The error is in reagent demand, the target's minus the measured pH's, so
     the loop gain is about 1 across the titration curve instead of varying
     45 times. The bias is the target's demand. The integral holds while the
-    valve is saturated.
+    valve is saturated. The filter runs on the linearised reading, which starts
+    it at the first.
     """
-    demand_sp = reagent_demand(obs[2], params.curve, xp)
-    demand = xp.clip(reagent_demand(obs[0], params.curve, xp), 0.0, 2 * params.q3_max)
+    q1 = obs[6]
+    demand_sp = reagent_demand(params.setpoint, params.curve, xp, q1)
+    read = xp.clip(reagent_demand(obs[4], params.curve, xp, q1), 0.0, 2 * params.q3_max)
+    demand = xp.where(
+        state.started > 0, state.demand + params.alpha * (read - state.demand), read
+    )
     e = demand_sp - demand
     integral = state.integral + e * params.dt
     q3 = demand_sp + params.Kp * (e + integral / params.Ti)
     u = 2.0 * (q3 - params.q3_min) / (params.q3_max - params.q3_min) - 1.0
     u_clipped = xp.clip(u, -1.0, 1.0)
-    return xp.array([u_clipped]), LinearisedPIState(
-        integral=xp.where(u == u_clipped, integral, state.integral)
+
+    # Stage 2: the discharge's shortfall in reagent demand, trimmed in.
+    read_2 = xp.clip(
+        reagent_demand(obs[0], params.curve, xp, q1), 0.0, 2 * params.q3_max
+    )
+    e_2 = demand_sp - read_2
+    trim_integral = state.trim_integral + e_2 * params.dt
+    trim = params.Kp * (e_2 + trim_integral / params.Ti)
+    v = 2.0 * trim / params.trim_max - 1.0
+    v_clipped = xp.clip(v, -1.0, 1.0)
+    return xp.stack([u_clipped, v_clipped]), LinearisedPIState(
+        integral=xp.where(u == u_clipped, integral, state.integral),
+        demand=demand,
+        started=xp.ones_like(demand),
+        trim_integral=xp.where(v == v_clipped, trim_integral, state.trim_integral),
     )
 
 
-def ph_linearised_pi(Kp: float, Ti: float, params=None):
+def ph_linearised_pi(Kp: float, Ti: float, params=None, Tf: float = 0.0):
     """The expert with these gains on ``params``' streams (the scored
     configuration's by default), as a pure
-    :class:`~target_gym.experts.pid.Controller`."""
+    :class:`~target_gym.experts.pid.Controller`. ``Tf`` is the filter on the
+    linearised reading, in seconds."""
     from target_gym.experts.pid import Controller
     from target_gym.pc_gym.ph_neutralization.env import PHParams
 
     p = params if params is not None else PHParams()
+    dt = float(p.delta_t)
     return Controller(
         LinearisedPIParams(
             Kp=Kp,
             Ti=Ti,
-            dt=float(p.delta_t),
+            alpha=-math.expm1(-dt / Tf) if Tf else 1.0,
+            dt=dt,
             q3_min=float(p.q3_min),
             q3_max=float(p.q3_max),
+            setpoint=float(p.setpoint_pH),
             curve=TitrationCurve.of(p),
+            trim_max=float(p.q3_trim_max),
         ),
-        LinearisedPIState(integral=0.0),
+        LinearisedPIState(integral=0.0, demand=0.0, started=0.0, trim_integral=0.0),
         linearised_pi_step,
     )
 
@@ -135,6 +183,7 @@ def make_ph_pid_controller():
     from target_gym.experts.pid import gain
 
     return ph_linearised_pi(
-        Kp=gain("ph_neutralization", "Kp", 7.14),
-        Ti=gain("ph_neutralization", "Ti", 48.9),
+        Kp=gain("ph_neutralization", "Kp"),
+        Ti=gain("ph_neutralization", "Ti"),
+        Tf=gain("ph_neutralization", "Tf"),
     )
