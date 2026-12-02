@@ -78,8 +78,11 @@ def test_a_frozen_tasks_v1_record_was_taken_on_its_frozen_parts(task):
 #: Broadwell), and hvac's, made on bob under the Python 3.14 learning venv:
 #: - where a cost is smooth in the trajectory, the gap is float32 rounding carried
 #:   through an episode: 4.3e-8 at most for cstr's reference across the two CPUs
-#:   and 2.9e-6 across hvac's two stacks. SMOOTH_RTOL leaves ten times the worst,
-#:   and the test fails on a scored window shifted by one step (hvac's scenarios
+#:   and 2.9e-6 across hvac's two stacks. SMOOTH_RTOL leaves ten times that worst
+#:   on the locked stack, Python 3.13 with JAX 0.6.2, where CI's records job runs
+#:   this. It holds on that stack only: on Python 3.14 with JAX 0.11.2, one of
+#:   hvac's seeds moved by 1.02e-5 (2026-12-02), a margin of about three, not
+#:   ten. The test fails on a scored window shifted by one step (hvac's scenarios
 #:   move by 2e-5 to 2.6e-4) and on the reference's integral 1 % faster (hvac's by
 #:   3.7e-4 to 3.0e-3, cstr's by 9e-6 to 1.4e-4, three of five over the bound);
 #: - cstr charges a step's product as off-spec when T is outside its band, a step
