@@ -9,7 +9,7 @@ trip's price and a technical specification's time, which the score fixes).
 int32, its only reader.
 """
 
-from target_gym.transfer.catalogue import (
+from target_gym.transfer.catalogues import (
     RANGE,
     VALVE_DEAD_BAND,
     VALVE_LEVELS,

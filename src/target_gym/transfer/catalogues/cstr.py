@@ -8,7 +8,7 @@ found); ``T_band`` and ``setpoint_ramp`` (the job's definition, which the
 score fixes).
 """
 
-from target_gym.transfer.catalogue import (
+from target_gym.transfer.catalogues import (
     IEC_60751,
     RANGE,
     VALVE_DEAD_BAND,

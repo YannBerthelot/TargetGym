@@ -29,7 +29,7 @@ def _fields(params):
 
 @pytest.mark.parametrize("task", TASKS)
 def test_every_entry_names_something_the_plant_has(task):
-    module = importlib.import_module(f"target_gym.transfer.catalogue.{task}")
+    module = importlib.import_module(f"target_gym.transfer.catalogues.{task}")
     design, params = tg.make(task)
     hidden = module.hidden_env()
     assert isinstance(hidden, type(design))
@@ -82,7 +82,7 @@ def test_a_reset_makes_the_design_models_draws(task, monkeypatch):
     # The evaluator replaces the reset's draws (RQMC) and pairs plant and
     # design episodes on them, so a plant's reset draws exactly the design's,
     # in order, with every deviation at its level-3 bound.
-    module = importlib.import_module(f"target_gym.transfer.catalogue.{task}")
+    module = importlib.import_module(f"target_gym.transfer.catalogues.{task}")
     design, params = tg.make(task)
     hidden = module.hidden_env()
     bound = {e.target: e.magnitude[3] for e in catalogue(task) if e.kind == "deviation"}
@@ -106,3 +106,14 @@ def test_the_core_moves_its_mtc_and_boron_worth_together():
         worth = (p.boron_worth - -10.9e-5) / (-6.7e-5 - -10.9e-5)
         assert 0.0 <= mtc <= 1.0
         np.testing.assert_allclose(mtc, worth, atol=1e-5)
+
+
+def test_the_catalogue_function_survives_a_real_plant():
+    # A task's catalogue lives in the package ``transfer.catalogues``. Under
+    # the package's earlier name, ``transfer.catalogue``, importing it (as
+    # make_plant does) replaced the API function of that name (2026-12-02).
+    from target_gym import transfer
+
+    transfer.make_plant("cstr", "dev", 0, 1)
+    module = importlib.import_module("target_gym.transfer.catalogues.cstr")
+    assert transfer.catalogue("cstr") == tuple(module.ENTRIES)
