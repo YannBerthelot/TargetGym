@@ -11,7 +11,9 @@ Contract, from the protocol and the brief of 2026-11-28:
   scenario's model, and that is the same comparison as one policy everywhere;
 - the record command scores each line with ``tg.score`` on the scoring seeds,
   and the expert beats doing nothing (item 6);
-- each line names the Python and the JAX it ran on (owner, 2026-11-30).
+- each line names the Python and the JAX it ran on (owner, 2026-11-30), and a
+  line run on a GPU names the GPU: its model, the CUDA and driver versions and
+  whether XLA's deterministic GPU ops were on (owner, 2026-12-01).
 
 The end-to-end tests run on cstr, a scored task, against a stand-in reference,
 the shipped expert frozen on today's plant into a temporary folder, so they do not
@@ -164,6 +166,9 @@ def test_a_task_its_record_does_not_show_ready_is_not_frozen(
 # line from saved results alone, and refuses a missing episode, one saved twice,
 # a result of other parts or another scoring; the line lists its hosts, since
 # results are bit-identical only on one CPU. A plain run is unchanged.
+# Each saved result names the stack it ran on (``record_v1.stack``), and
+# ``--assemble`` refuses episodes run on different stacks: never CPU and GPU
+# episodes in one line (owner, 2026-12-01). The line names its episodes' stack.
 
 JOBS = [(s, seed) for s in tg.list_scenarios("cstr") for seed in SEEDS]
 
@@ -280,3 +285,128 @@ def test_a_saved_episode_carries_its_cost_by_term(saved_once):
         assert sum(episode["terms"].values()) == pytest.approx(
             episode["cost"], rel=1e-9, abs=1e-12
         )
+
+
+def test_batch_runs_only_with_episodes(capsys):
+    # --batch steps a run's episodes in lockstep (target_gym.lockstep): it is a
+    # way to run --episodes, so it is refused without them.
+    with pytest.raises(SystemExit):
+        record_v1.main(["cstr", "--lines", "mpc", "--batch", "2"])
+    refusal = capsys.readouterr().err
+    assert "--batch" in refusal and "--episodes" in refusal
+    assert "unrecognized" not in refusal
+
+
+@pytest.mark.medium
+def test_batched_episodes_are_saved_as_the_serial_ones_and_say_so(
+    saved_once, tmp_path, stand_in_reference
+):
+    # Doing nothing makes no solve, so its episodes run batched are the serial
+    # ones exactly; each saved result names its batch, and the line assembled
+    # from them lists the batch with the host.
+    root = tmp_path / "batched"
+    record_v1.run_episodes("cstr", "nothing", JOBS, root=root, batch=2)
+    batched, serial = _results(root), _results(saved_once)
+    assert [p.name for p in batched] == [p.name for p in serial]
+    for b, s in zip(batched, serial):
+        b, s = json.loads(b.read_text()), json.loads(s.read_text())
+        assert b["batch"] == 2 and "batch" not in s
+        assert b["episode"] == s["episode"]
+    line = _assembled(root, tmp_path)
+    assert line["episodes"]["one_host"]
+    assert all("batch 2" in host for host in line["episodes"]["hosts"])
+
+
+#: A stack as a GPU process names it (``record_v1.stack``), for the tests that
+#: put one on saved results.
+GPU_STACK = {
+    "python": "3.14.10",
+    "jax": "0.11.2",
+    "gpu": {
+        "model": "NVIDIA L40S",
+        "cuda": "12.9",
+        "driver": "580.178.04",
+        "deterministic": True,
+    },
+}
+
+
+def test_each_saved_episode_names_the_stack_it_ran_on(saved_once):
+    stack = record_v1.stack()
+    for path in _results(saved_once):
+        assert json.loads(path.read_text())["stack"] == stack
+
+
+@pytest.mark.medium
+def test_an_assembled_line_names_its_episodes_stack(saved, tmp_path):
+    # The episodes ran on a GPU; the line is assembled on this CPU process, and
+    # names the GPU stack its episodes ran on.
+    for path in _results(saved):
+        _edit(path, lambda r: r.update(stack=GPU_STACK))
+    assert _assembled(saved, tmp_path)["stack"] == GPU_STACK
+
+
+def _gpu(**change):
+    return {**GPU_STACK, "gpu": {**GPU_STACK["gpu"], **change}}
+
+
+@pytest.mark.medium
+@pytest.mark.parametrize(
+    "other",
+    [
+        GPU_STACK,  # a GPU episode among CPU ones
+        {"python": "3.14.10", "jax": "0.6.2"},  # another JAX
+    ],
+    ids=["gpu-among-cpu", "other-jax"],
+)
+def test_the_assembler_refuses_episodes_run_on_different_stacks(saved, tmp_path, other):
+    _edit(_results(saved)[0], lambda r: r.update(stack=other))
+    with pytest.raises(ValueError, match="different stacks"):
+        _assembled(saved, tmp_path)
+
+
+@pytest.mark.medium
+@pytest.mark.parametrize(
+    "other",
+    [
+        _gpu(model="NVIDIA A100-SXM4-80GB"),
+        _gpu(cuda="12.8"),
+        _gpu(driver="570.86.15"),
+        _gpu(deterministic=False),
+    ],
+    ids=["model", "cuda", "driver", "deterministic"],
+)
+def test_the_assembler_refuses_gpu_episodes_of_different_gpus(saved, tmp_path, other):
+    paths = _results(saved)
+    for path in paths:
+        _edit(path, lambda r: r.update(stack=GPU_STACK))
+    _edit(paths[-1], lambda r: r.update(stack=other))
+    with pytest.raises(ValueError, match="different stacks"):
+        _assembled(saved, tmp_path)
+
+
+def test_a_gpu_is_named_by_model_cuda_driver_and_the_deterministic_flag():
+    # JAX's GPU backend gives CUDA's version as "cuda <major * 1000 + minor * 10>"
+    # (12.9 as "cuda 12090", as on bob's L40S, JAX 0.11.2, 2026-12-01).
+    named = record_v1.gpu(
+        "NVIDIA L40S",
+        "cuda 12090",
+        "580.178.04",
+        "--xla_force_host_platform_device_count=1 --xla_gpu_deterministic_ops=true",
+    )
+    assert named == GPU_STACK["gpu"]
+
+
+@pytest.mark.parametrize(
+    "flags, on",
+    [
+        ("", False),
+        ("--xla_gpu_deterministic_ops=true", True),
+        ("--xla_gpu_deterministic_ops", True),  # a bare boolean flag is on
+        ("--xla_gpu_deterministic_ops=false", False),
+        ("--xla_gpu_deterministic_ops=true --xla_gpu_deterministic_ops=false", False),
+        ("--xla_gpu_deterministic_ops_extra=true", False),  # another flag
+    ],
+)
+def test_the_deterministic_flag_is_read_from_xla_flags(flags, on):
+    assert record_v1.gpu("m", "cuda 12090", None, flags)["deterministic"] is on

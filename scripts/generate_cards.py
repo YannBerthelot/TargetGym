@@ -163,11 +163,14 @@ def _baselines(task: str, rec: dict | None, unit: str, names: list) -> list[str]
 
 def _stack_text(lines: dict) -> str:
     """The Python and the JAX the record's lines ran on, where it says (owner,
-    2026-11-30): one sentence if they share one, else the most common with the
-    others named."""
+    2026-11-30), and the GPU of a line recorded on one (owner, 2026-12-01): one
+    sentence if they share one, else the most common with the others named."""
 
     def words(s):
-        return f"Python {s['python']} and JAX {s['jax']}"
+        said = f"Python {s['python']} and JAX {s['jax']}"
+        if "gpu" in s:
+            said += f" on a GPU, {s['gpu']['model']}, CUDA {s['gpu']['cuda']}"
+        return said
 
     stacks = {x: lines[x]["stack"] for x in NAMES if "stack" in lines.get(x, {})}
     if not stacks:
