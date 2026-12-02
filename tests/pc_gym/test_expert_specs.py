@@ -43,22 +43,14 @@ def _episodes(name):
 
 #: Tuned at the steepest curve, the loop no longer cycles, and it is slow.
 PROBE = "it holds 230 against a ceiling of 1, tuned at q2 = 0 as the plan says"
-#: 8 trips on 4 of 10 seeds.
-THERMOWELL = "the datasheet's inner PD trips 8 times on 4 of the 10 seeds"
 
 PLANTS = [
     "first_order",
     "cstr",
     "ph_neutralization",
-    pytest.param("unstable_cstr", marks=_finding(THERMOWELL)),
+    "unstable_cstr",
     "four_tank",
-    pytest.param(
-        "distillation",
-        marks=_finding(
-            "the doubled episode shows it: 170 trips on 3 of 10 seeds, all past step "
-            "200, where it held. Its gains stand by the owner's choice of 2026-11-06"
-        ),
-    ),
+    "distillation",
 ]
 
 
@@ -83,13 +75,7 @@ def test_the_expert_never_trips_the_plant(name):
             ),
         ),
         pytest.param("ph_neutralization", marks=_finding(PROBE)),
-        pytest.param(
-            "unstable_cstr",
-            marks=_finding(
-                "the recipe holds 1.3e4 on average (worst seed 4.7e4) against a "
-                "ceiling of 1, mostly the cost of its trips"
-            ),
-        ),
+        "unstable_cstr",
         pytest.param(
             "four_tank",
             marks=_finding(

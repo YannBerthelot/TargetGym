@@ -80,6 +80,26 @@ where each stands: under review, Extra (kept, with its reason) or a test
 fixture. `tg.score_policy` still compares a policy with a task's shipped
 expert.
 
+Eight checks fail on these tasks. Each is a known failure with an issue, and
+the test stays as a strict expected failure, so a fix shows:
+
+- `compressor_surge`: the policies its trip tests expect to trip no longer do
+  ([#365](https://github.com/YannBerthelot/TargetGym/issues/365),
+  [#366](https://github.com/YannBerthelot/TargetGym/issues/366)), and the
+  expert's episode on seed 100 shows no target change
+  ([#367](https://github.com/YannBerthelot/TargetGym/issues/367)).
+- `battery`: its target cycles last 2 steps, against twice a settle of 6
+  ([#368](https://github.com/YannBerthelot/TargetGym/issues/368)).
+- `four_tank`: its target cycles last 299 and 1000 steps, against twice a
+  settle of 581 ([#369](https://github.com/YannBerthelot/TargetGym/issues/369));
+  its expert's scored level is 2.07 times its level on a doubled episode
+  ([#370](https://github.com/YannBerthelot/TargetGym/issues/370)); and a table
+  null policy beats its expert on all 10 seeds
+  ([#371](https://github.com/YannBerthelot/TargetGym/issues/371)).
+- `plane3d_heading`: on held-out seed 202 its expert misses its heading by
+  0.368 rad on average, against a floor of 0.0087
+  ([#372](https://github.com/YannBerthelot/TargetGym/issues/372)).
+
 ## Stability
 
 A frozen task does not change: a change becomes `<task>-v2` beside it, and
