@@ -73,7 +73,11 @@ def run(a) -> None:
     gated = a.split == "dev" and a.level == 1
     plants = transfer.list_plants(a.task, a.split, a.level)
     out = {"task": a.task, "split": a.split, "level": a.level, **kw, "lines": {}}
-    for name, policy in lines(a.task, nulls=gated).items():
+    chosen = lines(a.task, nulls=gated)
+    if a.lines:
+        keep = [k.strip() for k in a.lines.split(",")]
+        chosen = {k: v for k, v in chosen.items() if k in keep}
+    for name, policy in chosen.items():
         design, values, gaps = {}, [{} for _ in plants], [{} for _ in plants]
         for s in certified.weights(a.task):
             pol = policy[s] if isinstance(policy, dict) else policy
@@ -95,7 +99,8 @@ def run(a) -> None:
             ],
         }
         print(a.task, a.split, a.level, name, out["lines"][name]["design"]["mean"])
-    path = pathlib.Path(a.out) / f"{a.task}__{a.split}_{a.level}.json"
+    tag = f"__{a.tag}" if a.tag else ""
+    path = pathlib.Path(a.out) / f"{a.task}__{a.split}_{a.level}{tag}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, indent=1))
 
@@ -133,17 +138,21 @@ def merge(a) -> None:
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT
     ).stdout.strip()
     out = {"task": a.task, "commit": commit, "v1_parts": _v1(a.task)["parts"]}
-    out["design"], out["splits"] = {}, {}
-    for path in parts:
+    out["design"], out["splits"], gathered = {}, {}, {}
+    for path in parts:  # a split and level may come in several parts (--lines)
         part = json.loads(path.read_text())
         out |= {k: part[k] for k in ("method", "episodes", "replicates", "seed")}
-        ref = part["lines"]["reference"]
-        level = out["splits"].setdefault(part["split"], {})
-        level[str(part["level"])] = {
-            name: {**summary(line, ref), "plants": line["plants"]}
-            for name, line in part["lines"].items()
-        }
-        for name, line in part["lines"].items():
+        key = (part["split"], str(part["level"]))
+        gathered.setdefault(key, {}).update(part["lines"])
+    for (split, level), named in sorted(gathered.items()):
+        ref = named["reference"]
+        rows = {}
+        for name, line in named.items():
+            rows[name] = {**summary(line, ref), "plants": line["plants"]}
+            if name == "reference":  # its saving over itself is 0 by definition
+                rows[name]["saving"] = rows[name]["saving_ci"] = None
+        out["splits"].setdefault(split, {})[level] = rows
+        for name, line in named.items():
             out["design"].setdefault(name, line["design"])
     gate = out["splits"].get("dev", {}).get("1")
     if gate:
@@ -178,6 +187,10 @@ def main() -> None:
     r.add_argument("--replicates", type=int, default=8)
     r.add_argument("--seed", type=int, default=0)
     r.add_argument("--out", required=True)
+    r.add_argument(
+        "--lines", default="", help="comma-separated line names; all if empty"
+    )
+    r.add_argument("--tag", default="", help="suffix of the part's file name")
     m = sub.add_parser("merge")
     m.add_argument("task")
     m.add_argument("--parts", required=True)
