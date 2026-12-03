@@ -513,3 +513,137 @@ def gap(
     return paired(
         run(task, pol, scenario, plant=plant, **kw), run(task, pol, scenario, **kw)
     )
+
+
+# --- the value of a state --------------------------------------------------------
+
+
+def _to_go(task, scenario, plant):
+    """``(env, params, a, b, steps, stock, credit, keyed)`` for a scenario's
+    remaining cost: the scored window ``[a, b)``, the episode's steps, the stock
+    function of the edge charge (None without one), whether a gain is credited,
+    and whether steps take a key (not on a stream)."""
+    from target_gym import evaluation, scoring_runs
+    from target_gym.api import make_reference
+    from target_gym.registry import get
+
+    spec, env = get(task), None if plant is None else plant.env
+    if task in scoring_runs.PROTOCOLS:
+        params = spec.make_test_params()
+        params = params if plant is None else plant.apply(params)
+        s, p = scoring_runs.stream(task, scenario, params=params, env=env)
+        T, value = scoring_runs.scored_steps(task), scoring_runs._value(task, s)
+        return s, p, 0, T, T, value, scoring_runs.PROTOCOLS[task].edge_credit, False
+    params = make_reference(task).params(scenario)
+    params = params if plant is None else plant.apply(params)
+    env = spec.make_env() if env is None else env
+    T = int(params.max_steps_in_episode)
+    w, ev = evaluation.scored_window(spec, T), evaluation.of(spec)
+    stock = None if ev.edge_charge is None else getattr(env, ev.edge_charge)
+    return env, params, w.start, w.stop, T, stock, ev.edge_credit, True
+
+
+def values_at(
+    task: str,
+    policy,
+    states,
+    obs,
+    t,
+    scenario: str,
+    *,
+    memory=None,
+    plant: Plant | None = None,
+    episodes: int = 64,
+    seed: int = 0,
+    start_value=None,
+) -> list[Value]:
+    """:func:`value_at` for a batch: ``states``, ``obs`` (and ``memory``,
+    ``start_value``, ``t`` where given per state) carry a leading axis, run in
+    one compiled program. Returns one ``Value`` per state."""
+    policy = _compiled(policy)
+    env, params, a, b, T, stock, credit, keyed = _to_go(task, scenario, plant)
+    n = int(jax.tree.leaves(states)[0].shape[0])
+    t = jnp.broadcast_to(jnp.asarray(t, jnp.int32), (n,))
+    if int(jnp.min(t)) < 0 or int(jnp.max(t)) > T:
+        raise ValueError(f"t must lie in [0, {T}]")
+    if memory is None:
+        memory = jax.tree.map(lambda m: jnp.stack([m] * n), policy.reset())
+    if stock is not None and start_value is None:
+        start_value = jax.vmap(stock, in_axes=(0, None))(states, params)
+    start = jnp.zeros(n) if start_value is None else jnp.asarray(start_value)
+    start = jnp.broadcast_to(start.astype(jnp.float32), (n,))
+
+    def one(state, ob, mem, t0, before, key):
+        def body(c, k):
+            ob, state, mem, cost, ahead, tripped = c
+            live = k >= t0
+            action, mem_n = policy.step(mem, ob)
+            key_k = jax.random.fold_in(key, k) if keyed else None
+            ob_n, state_n, r, _, info = env.step_env(key_k, state, action, params)
+
+            def keep(new, old):
+                return jnp.where(live, new, old)
+
+            ob_n = keep(ob_n, ob)
+            state_n = jax.tree.map(keep, state_n, state)
+            mem_n = jax.tree.map(keep, mem_n, mem)
+            scored = live & (k >= a) & (k < b)
+            cost = cost + jnp.where(scored, -r, 0.0)
+            if stock is not None:  # the store after the step before the window
+                ahead = jnp.where(live & (k == a - 1), stock(state_n, params), ahead)
+            trip = info.get("tripped", False) if isinstance(info, dict) else False
+            tripped = tripped | (live & jnp.asarray(trip, bool))
+            return (ob_n, state_n, mem_n, cost, ahead, tripped), None
+
+        init = (ob, state, mem, jnp.float32(0.0), before, jnp.bool_(False))
+        (_, last, _, cost, ahead, tripped), _ = jax.lax.scan(body, init, jnp.arange(T))
+        charge = jnp.float32(0.0)
+        if stock is not None:
+            # Before the window the store at its start still lies ahead; inside
+            # it, it is ``before`` (the given start value, or the state's own).
+            lost = jnp.where(t0 <= a - 1, ahead, before) - stock(last, params)
+            lost = lost if credit else jnp.maximum(lost, 0.0)
+            charge = jnp.where(t0 < b, lost, 0.0)
+        return (cost + charge) / (b - a), tripped
+
+    keys = jax.vmap(lambda i: jax.random.fold_in(jax.random.PRNGKey(seed), i))(
+        jnp.arange(n * episodes)
+    ).reshape(n, episodes, -1)
+    each = jax.vmap(one, in_axes=(None, None, None, None, None, 0))
+    run = jax.jit(jax.vmap(each, in_axes=(0, 0, 0, 0, 0, 0)))
+    costs, tripped = run(states, obs, memory, t, start, keys)
+    costs, tripped = np.asarray(costs, float), np.asarray(tripped)
+    return [_estimate(costs[i], tripped[i], "mc", 1) for i in range(n)]
+
+
+def value_at(
+    task: str,
+    policy,
+    state,
+    obs,
+    t,
+    scenario: str,
+    *,
+    memory=None,
+    plant: Plant | None = None,
+    episodes: int = 64,
+    seed: int = 0,
+    start_value=None,
+) -> Value:
+    """The value of simulator state ``state``, seen as ``obs``, before step
+    ``t`` of ``scenario``: the expected remaining scored cost to the window's
+    end, plus the remaining edge charge, over the window's length (``value``'s
+    units), from ``episodes`` runs on fresh step keys. ``memory`` is the
+    policy's carry there (its reset by default). Where the edge charge is not
+    credited and ``t`` is past the window's start, ``start_value`` is the store
+    at the window's start (by default ``state``'s own). It is the value given
+    the whole state, hidden parts included (docs: "The value of a state")."""
+    batch = jax.tree.map(lambda x: jnp.asarray(x)[None], (state, obs))
+    mem = (
+        None if memory is None else jax.tree.map(lambda m: jnp.asarray(m)[None], memory)
+    )
+    sv = None if start_value is None else jnp.asarray(start_value)[None]
+    return values_at(
+        task, policy, batch[0], batch[1], jnp.asarray(t)[None], scenario,
+        memory=mem, plant=plant, episodes=episodes, seed=seed, start_value=sv,
+    )[0]  # fmt: skip

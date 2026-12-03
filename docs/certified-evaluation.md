@@ -34,6 +34,58 @@ The policy takes the forms `tg.score` takes, `policy(obs) -> action` or the
 experts' `reset` and `step`, and it runs compiled, every episode at once. A
 policy that keeps Python state, or reads the simulator's state, is refused.
 
+## The value of a state
+
+`value` is the value of a task's starting conditions. A learned critic is
+usually checked on states met along the way, so `value_at` gives V at any state
+you hand it:
+
+```python
+# doc: records -- builds a frozen reference
+import jax
+import target_gym as tg
+from target_gym import certified
+
+ref = tg.make_reference("cstr")
+env, params = tg.make("cstr", scenario="normal")
+obs, state = env.reset_env(jax.random.PRNGKey(0), ref.params("normal"))
+v = certified.value_at("cstr", ref, state, obs, 0, "normal", episodes=4)
+print(f"V(s) = {v.mean:.4f} +- {v.se:.4f}")
+```
+
+`value_at(task, policy, state, obs, t, scenario)` is the expected remaining
+cost from `state`, seen as `obs`, before step `t`, to the end of the scored
+window, plus what is left of the edge charge, in `value`'s units. Pass the
+policy's own memory there as `memory=`. `values_at` takes a batch of states
+with a leading axis and runs them in one compiled program, which is how to
+check a critic on thousands of states. Averaged over reset states at `t = 0`,
+it is `value`.
+
+**What V(s) conditions on.** It is the value given the whole simulator state,
+hidden parts included: filter and disturbance states, a hidden plant's
+perturbations, and on the reactor the run's whole future, which the stream
+draws at its reset. There, and on cstr under its reference, V(s) is a single
+deterministic run. A critic that sees only observations estimates the average
+of V over the states its observations allow, not V(s) itself. To compare
+fairly:
+
+- draw the states from your own policy's rollouts at the same scenario
+  parameters;
+- compare means over a batch (`values_at`), or condition the critic on
+  everything the state holds.
+
+**Cost.** Each state runs plain Monte Carlo over the step keys, since its reset
+is already drawn. Per state, at 64 episodes on two CPU cores, after one compile
+per batch:
+
+| Task | About |
+|---|---|
+| cstr | 0.2 s |
+| hvac | 0.3 s |
+| distillation | 0.8 s |
+| reactor | 0.2 s (one run is exact) |
+| wind_turbine | 2.3 s |
+
 ## How many episodes
 
 The standard error falls as one over the square root of the episodes. Two
