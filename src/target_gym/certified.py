@@ -629,6 +629,125 @@ def _to_go(task, scenario, plant):
     return env, params, w.start, w.stop, T, stock, ev.edge_credit, True
 
 
+class StateEvaluator:
+    """State values compiled once (``value_at``'s quantity), for critic checks
+    and oracle targets beside training.
+
+    Built for a task, a policy and its weights' shape (``theta``, None for a
+    fixed controller; ``certified.Policy`` for one with weights), a scenario,
+    a batch size of ``states`` and a first step ``t_min``: the program scans
+    only the ``T - t_min`` steps left, every state from its own ``t`` on. A
+    call, ``sev(theta, states, obs, t, memory=None, seed=0)``, compiles
+    nothing. With ``population=P``, ``theta`` carries P members, each run on
+    every state. Returns ``(mean, se, trip_rate)`` arrays of shape ``(S,)``,
+    or ``(P, S)``."""
+
+    def __init__(
+        self,
+        task: str,
+        policy,
+        theta,
+        scenario: str,
+        states,
+        obs,
+        *,
+        t_min: int = 0,
+        memory=None,
+        plant: Plant | None = None,
+        episodes: int = 64,
+        population: int | None = None,
+    ):
+        pol = self.policy = _as_policy(policy)
+        env, params, a, b, T, stock, credit, keyed = _to_go(task, scenario, plant)
+        self.T, self.t_min, self.episodes = T, int(t_min), episodes
+        self.stock, self.params, self.population = stock, params, population
+        if not 0 <= self.t_min <= T:
+            raise ValueError(f"t_min must lie in [0, {T}]")
+        H = max(T - self.t_min, 1)
+
+        def one(theta, state, ob, mem, t0, before, key):
+            def body(c, j):
+                ob, state, mem, cost, ahead, tripped = c
+                k = t0 + j
+                live = k < T
+                action, mem_n = pol.step(theta, mem, ob)
+                key_k = jax.random.fold_in(key, k) if keyed else None
+                ob_n, state_n, r, _, info = env.step_env(key_k, state, action, params)
+
+                def keep(new, old):
+                    return jnp.where(live, new, old)
+
+                ob_n = keep(ob_n, ob)
+                state_n = jax.tree.map(keep, state_n, state)
+                mem_n = jax.tree.map(keep, mem_n, mem)
+                cost = cost + jnp.where(live & (k >= a) & (k < b), -r, 0.0)
+                if stock is not None:  # the store after the step before the window
+                    at = live & (k == a - 1)
+                    ahead = jnp.where(at, stock(state_n, params), ahead)
+                trip = info.get("tripped", False) if isinstance(info, dict) else False
+                tripped = tripped | (live & jnp.asarray(trip, bool))
+                return (ob_n, state_n, mem_n, cost, ahead, tripped), None
+
+            init = (ob, state, mem, jnp.float32(0.0), before, jnp.bool_(False))
+            out, _ = jax.lax.scan(body, init, jnp.arange(H))
+            _, last, _, cost, ahead, tripped = out
+            charge = jnp.float32(0.0)
+            if stock is not None:
+                # Before the window the store at its start still lies ahead;
+                # inside it, it is ``before`` (the start value, or the state's).
+                lost = jnp.where(t0 <= a - 1, ahead, before) - stock(last, params)
+                lost = lost if credit else jnp.maximum(lost, 0.0)
+                charge = jnp.where(t0 < b, lost, 0.0)
+            return (cost + charge) / (b - a), tripped
+
+        run = jax.vmap(one, in_axes=(None, None, None, None, None, None, 0))
+        run = jax.vmap(run, in_axes=(None, 0, 0, 0, 0, 0, 0))
+        if population is not None:
+            run = jax.vmap(run, in_axes=(0, None, None, 0, None, None, None))
+        n = int(jax.tree.leaves(states)[0].shape[0])
+        self.n = n
+        mem = self._memory(theta, memory)
+        t = jnp.full((n,), self.t_min, jnp.int32)
+        start = jnp.zeros(n, jnp.float32)
+        keys = jnp.zeros((n, episodes, 2), jnp.uint32)
+        self.compiled = (
+            jax.jit(run).lower(theta, states, obs, mem, t, start, keys).compile()
+        )
+
+    def _memory(self, theta, memory):
+        """Each state's memory, per member under a population."""
+        n, pol = self.n, self.policy
+        if memory is not None:
+            if self.population is None:
+                return memory
+            return jax.tree.map(lambda m: jnp.stack([m] * self.population), memory)
+        if self.population is None:
+            return jax.tree.map(lambda m: jnp.stack([m] * n), pol.reset(theta))
+        per = jax.vmap(pol.reset)(theta)
+        return jax.tree.map(lambda m: jnp.repeat(m[:, None], n, axis=1), per)
+
+    def __call__(self, theta, states, obs, t, memory=None, seed=0, start_value=None):
+        n, T = self.n, self.T
+        t = np.broadcast_to(np.asarray(t, np.int32), (n,))
+        if t.min() < self.t_min or t.max() > T:
+            raise ValueError(f"t must lie in [{self.t_min}, {T}] for this evaluator")
+        if self.stock is not None and start_value is None:
+            start_value = jax.vmap(self.stock, in_axes=(0, None))(states, self.params)
+        start = np.zeros(n, np.float32) if start_value is None else start_value
+        start = np.broadcast_to(np.asarray(start, np.float32), (n,))
+        seeds = _seeds(seed, 0, n * self.episodes)
+        keys = _keys(seeds).reshape(n, self.episodes, 2)
+        mem = self._memory(theta, memory)
+        c, tr = self.compiled(theta, states, obs, mem, t, start, keys)
+        c, tr = np.asarray(c, float), np.asarray(tr)
+        se = (
+            c.std(axis=-1, ddof=1) / np.sqrt(c.shape[-1])
+            if c.shape[-1] > 1
+            else np.zeros(c.shape[:-1])
+        )
+        return c.mean(axis=-1), se, tr.mean(axis=-1)
+
+
 def values_at(
     task: str,
     policy,
@@ -645,61 +764,18 @@ def values_at(
 ) -> list[Value]:
     """:func:`value_at` for a batch: ``states``, ``obs`` (and ``memory``,
     ``start_value``, ``t`` where given per state) carry a leading axis, run in
-    one compiled program. Returns one ``Value`` per state."""
-    policy = _compiled(policy)
-    env, params, a, b, T, stock, credit, keyed = _to_go(task, scenario, plant)
-    n = int(jax.tree.leaves(states)[0].shape[0])
-    t = jnp.broadcast_to(jnp.asarray(t, jnp.int32), (n,))
-    if int(jnp.min(t)) < 0 or int(jnp.max(t)) > T:
-        raise ValueError(f"t must lie in [0, {T}]")
-    if memory is None:
-        memory = jax.tree.map(lambda m: jnp.stack([m] * n), policy.reset())
-    if stock is not None and start_value is None:
-        start_value = jax.vmap(stock, in_axes=(0, None))(states, params)
-    start = jnp.zeros(n) if start_value is None else jnp.asarray(start_value)
-    start = jnp.broadcast_to(start.astype(jnp.float32), (n,))
-
-    def one(state, ob, mem, t0, before, key):
-        def body(c, k):
-            ob, state, mem, cost, ahead, tripped = c
-            live = k >= t0
-            action, mem_n = policy.step(mem, ob)
-            key_k = jax.random.fold_in(key, k) if keyed else None
-            ob_n, state_n, r, _, info = env.step_env(key_k, state, action, params)
-
-            def keep(new, old):
-                return jnp.where(live, new, old)
-
-            ob_n = keep(ob_n, ob)
-            state_n = jax.tree.map(keep, state_n, state)
-            mem_n = jax.tree.map(keep, mem_n, mem)
-            scored = live & (k >= a) & (k < b)
-            cost = cost + jnp.where(scored, -r, 0.0)
-            if stock is not None:  # the store after the step before the window
-                ahead = jnp.where(live & (k == a - 1), stock(state_n, params), ahead)
-            trip = info.get("tripped", False) if isinstance(info, dict) else False
-            tripped = tripped | (live & jnp.asarray(trip, bool))
-            return (ob_n, state_n, mem_n, cost, ahead, tripped), None
-
-        init = (ob, state, mem, jnp.float32(0.0), before, jnp.bool_(False))
-        (_, last, _, cost, ahead, tripped), _ = jax.lax.scan(body, init, jnp.arange(T))
-        charge = jnp.float32(0.0)
-        if stock is not None:
-            # Before the window the store at its start still lies ahead; inside
-            # it, it is ``before`` (the given start value, or the state's own).
-            lost = jnp.where(t0 <= a - 1, ahead, before) - stock(last, params)
-            lost = lost if credit else jnp.maximum(lost, 0.0)
-            charge = jnp.where(t0 < b, lost, 0.0)
-        return (cost + charge) / (b - a), tripped
-
-    keys = jax.vmap(lambda i: jax.random.fold_in(jax.random.PRNGKey(seed), i))(
-        jnp.arange(n * episodes)
-    ).reshape(n, episodes, -1)
-    each = jax.vmap(one, in_axes=(None, None, None, None, None, 0))
-    run = jax.jit(jax.vmap(each, in_axes=(0, 0, 0, 0, 0, 0)))
-    costs, tripped = run(states, obs, memory, t, start, keys)
-    costs, tripped = np.asarray(costs, float), np.asarray(tripped)
-    return [_estimate(costs[i], tripped[i], "mc", 1) for i in range(n)]
+    one compiled program. Returns one ``Value`` per state. For repeated calls,
+    build a :class:`StateEvaluator` once instead."""
+    t_min = int(np.min(np.asarray(t)))
+    sev = StateEvaluator(
+        task, policy, None, scenario, states, obs, t_min=t_min, memory=memory,
+        plant=plant, episodes=episodes,
+    )  # fmt: skip
+    mean, se, rate = sev(None, states, obs, t, memory, seed, start_value)
+    return [
+        Value(float(m), float(e), episodes, "mc", trip_rate=float(r))
+        for m, e, r in zip(mean, se, rate)
+    ]
 
 
 def value_at(

@@ -177,3 +177,41 @@ def test_kl_ordered_weather_is_unbiased_and_tighter_on_hvac():
     # as scored, 19 other noise draws a step carry most of what is left (bob,
     # 2026-12-03: 1.7x in se at 128 episodes).
     assert a.se < p.se
+
+
+# --- state values compiled once (StateEvaluator) -------------------------------------
+# Contract: built for a batch size, a call with new weights, new states of that
+# batch and new seeds compiles nothing; a population runs each member on every
+# state as that member alone would.
+
+
+def _states(n, key=0):
+    env, params = (
+        REGISTRY["cstr"].make_env(),
+        tg.make_reference("cstr").params("normal"),
+    )
+    keys = jax.random.split(jax.random.PRNGKey(key), n)
+    obs, states = jax.vmap(env.reset_env, in_axes=(0, None))(keys, params)
+    return states, obs
+
+
+@pytest.mark.medium
+def test_state_values_compile_once_and_run_a_population():
+    states, obs = _states(4)
+    thetas = jax.tree.map(lambda *x: jnp.stack(x), _theta(0.0), _theta(0.02))
+    pop = certified.StateEvaluator(
+        "cstr", _policy(), thetas, "normal", states, obs, t_min=900, episodes=4,
+        population=2,
+    )  # fmt: skip
+    one = certified.StateEvaluator(
+        "cstr", _policy(), _theta(0.0), "normal", states, obs, t_min=900, episodes=4
+    )
+    COMPILES.clear()
+    states2, obs2 = _states(4, key=1)
+    both = pop(thetas, states2, obs2, 900, seed=3)[0]
+    a = one(_theta(0.0), states2, obs2, 900, seed=3)[0]
+    b = one(_theta(0.02), states2, obs2, 900, seed=3)[0]
+    assert COMPILES == []
+    np.testing.assert_allclose(both[0], a, rtol=1e-6)
+    np.testing.assert_allclose(both[1], b, rtol=1e-6)
+    assert np.any(a != b)
