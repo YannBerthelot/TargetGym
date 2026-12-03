@@ -123,3 +123,34 @@ def test_a_population_runs_as_its_members_do():
     for i, scale in enumerate((0.0, 0.02)):
         alone = one(_theta(scale), seed=4)["design"].mean
         assert both[i]["design"].mean == pytest.approx(alone, rel=1e-6)
+
+
+# --- antithetic pairs on the steps' noise ("rqmc+anti") ---------------------------
+# Contract: each episode also runs with every normal step draw mirrored (x to
+# -x, a truncated normal about its mean), the pair averaged; the reset is
+# shared. The pair's mean is the episode's expectation, so the estimate is
+# unbiased. Where step noise carries the variance (distillation's normal days,
+# instrument noise), the pair cancels its odd part. If mirroring missed the
+# plant's draws (a jitted helper replaying an earlier trace), the pair would be
+# two copies and its error bar RQMC's own.
+
+
+@pytest.mark.medium
+def test_antithetic_pairs_are_unbiased_and_cancel_step_noise():
+    ref = tg.make_reference("distillation")
+    kw = dict(scenarios=["normal"], episodes=256)
+    anti = certified.Evaluator("distillation", ref, None, method="rqmc+anti", **kw)
+    plain = certified.Evaluator("distillation", ref, None, method="rqmc", **kw)
+    a, p = anti(None, seed=1)["design"], plain(None, seed=1)["design"]
+    mc = certified.value("distillation", ref, "normal", method="mc", episodes=2048)
+    assert abs(a.mean - mc.mean) < 4 * np.hypot(a.se, mc.se)
+    assert a.se < p.se / 3
+
+
+@pytest.mark.medium
+def test_value_takes_the_antithetic_method():
+    ref = tg.make_reference("distillation")
+    v = certified.value("distillation", ref, "normal", method="rqmc+anti", episodes=64)
+    mc = certified.value("distillation", ref, "normal", method="mc", episodes=2048)
+    assert v.method == "rqmc+anti"
+    assert abs(v.mean - mc.mean) < 4 * np.hypot(v.se, mc.se)

@@ -121,7 +121,7 @@ def _estimate(costs, tripped, method: str, replicates: int) -> Value:
         return Value(float(c.mean()), se, c.size, "mc", trip_rate=rate)
     means = c.reshape(replicates, -1).mean(axis=1)
     se = float(means.std(ddof=1) / np.sqrt(replicates))
-    return Value(float(means.mean()), se, c.size, "rqmc", trip_rate=rate)
+    return Value(float(means.mean()), se, c.size, method, trip_rate=rate)
 
 
 def integrate(
@@ -232,6 +232,33 @@ def scripted_draws(u, log=None, inline=False):
             setattr(jax.random, name, fn)
         if not inline:
             jax.clear_caches()
+
+
+@contextlib.contextmanager
+def mirrored():
+    """Within the block, every normal draw is its antithetic twin: ``-x``, and a
+    truncated normal ``Phi^-1(Phi(a) + Phi(b) - Phi(x))``, the same law. Other
+    draws keep their values. Jit is off inside, so a plant's jitted helpers are
+    traced inline and cannot replay unmirrored draws from an earlier trace."""
+    from jax.scipy.special import ndtr, ndtri
+
+    original = {n: getattr(jax.random, n) for n in ("normal", "truncated_normal")}
+
+    def normal(key, shape=(), dtype=jnp.float32, **kw):
+        return -original["normal"](key, shape, dtype, **kw)
+
+    def truncated_normal(key, lower, upper, shape=None, dtype=jnp.float32, **kw):
+        x = original["truncated_normal"](key, lower, upper, shape, dtype, **kw)
+        v = ndtr(jnp.asarray(lower)) + ndtr(jnp.asarray(upper)) - ndtr(x)
+        return jnp.clip(ndtri(_open(v)), lower, upper).astype(dtype)
+
+    jax.random.normal, jax.random.truncated_normal = normal, truncated_normal
+    try:
+        with jax.disable_jit():
+            yield
+    finally:
+        for name, fn in original.items():
+            setattr(jax.random, name, fn)
 
 
 def scripted_reset(env):
@@ -377,6 +404,11 @@ def _of(policy, scenario):
     return policy
 
 
+def _only(out, scenario):
+    """A one-plant evaluation's plant value in ``scenario``."""
+    return out["plants"][0]["value"].scenarios[scenario]
+
+
 def _method(task, method):
     return AUTO.get(task, "mc") if method == "auto" else method
 
@@ -478,6 +510,13 @@ def value(
             for s in weights(task)
         }  # fmt: skip
         return suite(task, values)
+    if method.endswith("+anti"):
+        out = Evaluator(
+            task, _of(policy, scenario), None, scenarios=[scenario],
+            plants=[] if plant is None else [plant], method=method,
+            episodes=episodes, replicates=replicates,
+        )(None, seed=seed)  # fmt: skip
+        return out["scenarios"][scenario] if plant is None else _only(out, scenario)
     if seeds is not None:
         if method != "mc":
             raise ValueError("seeds are run by 'mc' only")
@@ -515,6 +554,12 @@ def gap(
             for s in weights(task)
         }  # fmt: skip
         return suite(task, values)
+    if method.endswith("+anti"):
+        out = Evaluator(
+            task, _of(policy, scenario), None, scenarios=[scenario], plants=[plant],
+            method=method, episodes=episodes, replicates=replicates,
+        )(None, seed=seed)  # fmt: skip
+        return out["plants"][0]["gap"].scenarios[scenario]
     kw = dict(method=method, episodes=episodes, replicates=replicates, seed=seed)
     run = sample
     pol = _of(policy, scenario)
@@ -729,7 +774,9 @@ class Evaluator:
         self.scenarios = list(scenarios or shares)
         total = sum(shares[s] for s in self.scenarios)
         self.shares = {s: shares[s] / total for s in self.scenarios}
-        _draw(1, self.method, episodes, replicates, 0)  # checks the episode split
+        self.anti = self.method.endswith("+anti")
+        self.points = self.method.removesuffix("+anti")
+        _draw(1, self.points, episodes, replicates, 0)  # checks the episode split
         self._programs = {
             s: (
                 self._build(s, None, theta),
@@ -747,7 +794,7 @@ class Evaluator:
             env, _, a, b, T, stock, credit, keyed = parts[0]
             P = jax.tree.map(lambda *x: jnp.stack(x), *[q[1] for q in parts])
         one_params = P if plants is None else jax.tree.map(lambda x: x[0], P)
-        log = reset_draws(env, one_params) if self.method == "rqmc" else []
+        log = reset_draws(env, one_params) if self.points == "rqmc" else []
         width = max(1, sum(d["size"] for d in log))
         live = np.array(
             [d["start"] + k for d in log if not d["inert"] for k in range(d["size"])],
@@ -755,8 +802,15 @@ class Evaluator:
         )
 
         def episode(theta, p, u, key):
+            if not self.anti:
+                return rollout(theta, p, u, key, False)
+            c1, t1 = rollout(theta, p, u, key, False)
+            c2, t2 = rollout(theta, p, u, key, True)
+            return 0.5 * (c1 + c2), t1 | t2
+
+        def rollout(theta, p, u, key, mirror):
             k_reset, k_steps = jax.random.split(key)
-            if self.method == "rqmc":
+            if self.points == "rqmc":
                 with scripted_draws(u, inline=True):
                     obs, state = env.reset_env(k_reset, p)
             else:
@@ -770,7 +824,11 @@ class Evaluator:
                 obs, state, mem, cost, before, tripped = c
                 action, mem = pol.step(theta, mem, obs)
                 key_k = jax.random.fold_in(k_steps, k) if keyed else None
-                obs, state, r, _, info = env.step_env(key_k, state, action, p)
+                if mirror:
+                    with mirrored():
+                        obs, state, r, _, info = env.step_env(key_k, state, action, p)
+                else:
+                    obs, state, r, _, info = env.step_env(key_k, state, action, p)
                 cost = cost + jnp.where((k >= a) & (k < b), -r, 0.0)
                 if stock is not None and a > 0:
                     before = jnp.where(k == a - 1, stock(state, p), before)
@@ -801,7 +859,7 @@ class Evaluator:
         for s, (design, hidden) in self._programs.items():
             keys = _keys(_seeds(seed, 0, self.episodes))
             u = None
-            if self.method == "rqmc" and len(design[3]):
+            if self.points == "rqmc" and len(design[3]):
                 u, _ = _draw(
                     len(design[3]), "rqmc", self.episodes, self.replicates, seed
                 )
