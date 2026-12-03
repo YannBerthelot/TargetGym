@@ -328,3 +328,42 @@ def test_no_controller_trips_the_turbine_in_the_worst_bounded_winds():
     # Most fine-pitch runs meet the supervisor (not all: at 11.4 m/s fine
     # pitch is where the rotor balances).
     assert float(jnp.mean(level[:, :2] > 0.5)) > 0.5
+
+
+# ---------------------------------------------------------------------------
+# The planner's limit (oracle.py, wind_model)
+# ---------------------------------------------------------------------------
+
+
+def _limit_row(p, ratio, hold):
+    """The planner's limit quantity one step on from established operation at
+    18 m/s with the rotor at ``ratio`` times rated and the move held; the limit
+    holds it at or under 0."""
+    from target_gym.energy.wind_turbine import oracle as O
+
+    s = _reset(p)[1]
+    s = s.replace(omega=jnp.asarray(ratio * RATED))
+    model = O.wind_model(ENV, p, hold=hold)
+    d = {"task": model.data(s), "widths": jnp.zeros(3)}
+    y = model.step(d, model.state_x(s), jnp.zeros(2), 0)[2]
+    return float(y[-1])
+
+
+@pytest.mark.parametrize("hold", [0.0, 0.10])
+def test_the_planner_keeps_under_the_supervisor_and_the_trip_s_back_off(hold):
+    """The receding planner backs the trip off by K11h's gust term, ``hold``
+    (0.10 rad/s on normal), and keeps out of the supervisor's onset, where s
+    passes 1e-3, about 1.06 times rated. The hold is the trip's alone: entering
+    the supervisor costs production, not a trip. So at 1.04 times rated the plan
+    is inside both, whatever the hold, and at 1.08 it is outside the supervisor's.
+    Stacked on the supervisor's margin, the hold had put the ceiling at 0.98
+    times rated on normal, and the MPC held the rotor under rated (2026-12-03)."""
+    p = _quiet(18.0)
+    assert _limit_row(p, 1.04, hold) < 0.0
+    assert _limit_row(p, 1.08, hold) > 0.0
+
+
+def test_without_the_supervisor_the_planner_keeps_under_the_trip_less_its_hold():
+    p = _quiet(18.0, supervisor=0.0)
+    assert _limit_row(p, 1.12, 0.10) < 0.0
+    assert _limit_row(p, 1.12, 0.10 + 0.05 * RATED) > 0.0
