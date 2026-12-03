@@ -34,6 +34,57 @@ The policy takes the forms `tg.score` takes, `policy(obs) -> action` or the
 experts' `reset` and `step`, and it runs compiled, every episode at once. A
 policy that keeps Python state, or reads the simulator's state, is refused.
 
+## Probing during training
+
+`value` builds its programs on each call. For a metric logged during training,
+or a target queried often, build a `certified.Evaluator` once:
+
+```python
+# doc: skip -- compiles a full-length program, about 10 s on cstr
+import jax.numpy as jnp
+from target_gym import certified
+
+def step(theta, memory, obs):          # your policy, its weights as data
+    return jnp.tanh(theta["w"] @ obs + theta["b"]), memory
+
+policy = certified.Policy(step, reset=lambda theta: jnp.zeros(()))
+theta = {"w": jnp.zeros((2, 5)), "b": jnp.zeros(2)}
+ev = certified.Evaluator("cstr", policy, theta, episodes=64)   # compiles here
+for update in range(1000):
+    ...                                                       # train
+    if update % 50 == 0:
+        out = ev(theta, seed=0)                               # compiles nothing
+        print(out["design"].mean, out["design"].se)
+```
+
+Everything is compiled when the evaluator is built. A call takes new weights,
+a new seed or other plants as data, so it compiles nothing, and it leaves your
+own compiled functions in their caches. Costs add up inside the loop, so no
+step is stored. Three ways to keep a probe small:
+
+- **The same seed every time.** Each call then reuses the same points and
+  keys, so two checkpoints are compared on common random numbers. Their
+  difference is far more precise than either value, even with few episodes.
+- **One call for many members.** `population=P` runs P sets of weights (a
+  population, several seeds, several checkpoints) in one call.
+- **Fewer scenarios or episodes.** `scenarios=["baseload"]` holds 89 % of the
+  reactor's weight; the design value is then reweighted over the scenarios you
+  choose.
+
+`plants=` adds hidden plants ([Transfer track](transfer-track.md)): each call
+then also gives each plant's value and its gap to the design model. A fixed
+controller such as `tg.make_reference(task)` goes in as is, with `theta=None`.
+
+Measured on bob, two CPU cores, the reference over all scenarios at 64 episodes:
+
+| Task | Build (once) | Each call |
+|---|---|---|
+| cstr | 10 s | 0.9 s |
+| hvac | 16 s | 0.7 s |
+| distillation | 11 s | 2.6 s |
+| wind_turbine | 23 s | 15 s |
+| reactor | 49 s | 70 s (256 seven-day runs) |
+
 ## The value of a state
 
 `value` is the value of a task's starting conditions. A learned critic is

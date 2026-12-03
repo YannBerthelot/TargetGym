@@ -160,7 +160,7 @@ def _open(v):
 
 
 @contextlib.contextmanager
-def scripted_draws(u, log=None):
+def scripted_draws(u, log=None, inline=False):
     """Within the block, ``jax.random``'s draws read ``u`` (uniforms in (0, 1))
     in call order, keys ignored: a uniform as ``minval + (maxval - minval) u``,
     a normal by the inverse normal CDF, a truncated normal by its inverse CDF,
@@ -169,9 +169,11 @@ def scripted_draws(u, log=None):
     makes internally (``exponential``, ``choice``, ...) and code that imported
     a draw by name stay on their keys; no task does the latter.
 
-    Compiled helpers would replay draws baked into an earlier trace, so the
-    compiled caches are cleared on entry and on exit: everything traced inside
-    reads the script, and is traced afresh outside it."""
+    Compiled helpers would replay draws baked into an earlier trace. By default
+    the compiled caches are cleared on entry and on exit, so everything traced
+    inside reads the script and is traced afresh outside it. ``inline`` turns
+    jit off inside the block instead, so helpers are traced inline (their loops
+    unrolled) and no cache, the caller's included, is touched."""
     from jax.scipy.special import ndtr, ndtri
 
     u, pos = jnp.asarray(u), [0]
@@ -217,13 +219,19 @@ def scripted_draws(u, log=None):
         _DRAWS, (uniform, normal, truncated_normal, randint, bernoulli)
     ):
         setattr(jax.random, name, fn)
-    jax.clear_caches()
+    if not inline:
+        jax.clear_caches()
     try:
-        yield
+        if inline:
+            with jax.disable_jit():
+                yield
+        else:
+            yield
     finally:
         for name, fn in original.items():
             setattr(jax.random, name, fn)
-        jax.clear_caches()
+        if not inline:
+            jax.clear_caches()
 
 
 def scripted_reset(env):
@@ -231,7 +239,7 @@ def scripted_reset(env):
     ``u``; draws ``scripted_draws`` does not script stay on ``key``."""
 
     def reset(u, key, params):
-        with scripted_draws(u):
+        with scripted_draws(u, inline=True):
             return env.reset_env(key, params)
 
     return reset
@@ -253,7 +261,7 @@ def reset_draws(env, params) -> list[dict]:
     while True:
         log: list = []
         try:
-            with scripted_draws(jnp.full(room, 0.5), log):
+            with scripted_draws(jnp.full(room, 0.5), log, inline=True):
                 env.reset_env(jax.random.PRNGKey(0), params)
         except ValueError as e:
             if "more are needed" not in str(e) or room >= 1 << 22:
@@ -647,3 +655,192 @@ def value_at(
         task, policy, batch[0], batch[1], jnp.asarray(t)[None], scenario,
         memory=mem, plant=plant, episodes=episodes, seed=seed, start_value=sv,
     )[0]  # fmt: skip
+
+
+# --- the compiled evaluator ------------------------------------------------------
+
+
+class Policy(NamedTuple):
+    """A policy with weights: ``step(theta, memory, obs) -> (action, memory)``,
+    ``reset(theta) -> memory`` for one episode, and optionally ``start(theta,
+    memory, state) -> memory``, read once at the reset. Weights are data to
+    :class:`Evaluator`, so new weights compile nothing."""
+
+    step: Callable
+    reset: Callable
+    start: Callable | None = None
+
+
+def _as_policy(policy) -> Policy:
+    if isinstance(policy, Policy):
+        return policy
+    p = _compiled(policy)
+    start = getattr(p, "start", None)
+    return Policy(
+        lambda theta, m, o: p.step(m, o),
+        lambda theta: p.reset(),
+        (lambda theta, m, s: start(m, s)) if callable(start) else None,
+    )
+
+
+def _keys(seeds) -> np.ndarray:
+    """``jax.random.PRNGKey(s)`` for each seed, built on the host (no compile)."""
+    s = np.asarray(seeds, np.uint64)
+    return np.stack([s >> 32, s & 0xFFFFFFFF], axis=1).astype(np.uint32)
+
+
+class Evaluator:
+    """Certified values compiled once, for probes beside training.
+
+    Built for a task, a policy, its weights' shape (``theta``, None for a fixed
+    controller), scenarios (all by default) and hidden plants: every program is
+    traced and compiled here, ahead of time. A call, ``ev(theta, seed)``, only
+    runs them: new weights, seeds and plants compile nothing, and no cache of
+    the caller's is touched. The same ``seed`` reuses the same points and keys,
+    so two checkpoints' values are paired on common random numbers. With
+    ``population=P``, ``theta`` carries a leading axis of P members, all run in
+    one call. Costs accumulate inside the loop; no step is stored.
+
+    A call returns ``{"design": Value, "scenarios": {s: Value}, "plants":
+    [{"value": Value, "gap": Value}]}`` (a list of these with ``population``),
+    the design value over the chosen scenarios weighted by operating time."""
+
+    def __init__(
+        self,
+        task: str,
+        policy,
+        theta,
+        *,
+        scenarios=None,
+        plants=(),
+        method: str = "auto",
+        episodes: int = 256,
+        replicates: int = 8,
+        population: int | None = None,
+    ):
+        self.task, self.method = task, _method(task, method)
+        self.policy, self.plants = _as_policy(policy), list(plants)
+        self.episodes, self.replicates, self.population = (
+            episodes,
+            replicates,
+            population,
+        )
+        shares = weights(task)
+        self.scenarios = list(scenarios or shares)
+        total = sum(shares[s] for s in self.scenarios)
+        self.shares = {s: shares[s] / total for s in self.scenarios}
+        _draw(1, self.method, episodes, replicates, 0)  # checks the episode split
+        self._programs = {
+            s: (
+                self._build(s, None, theta),
+                self._build(s, self.plants, theta) if self.plants else None,
+            )
+            for s in self.scenarios
+        }
+
+    def _build(self, scenario, plants, theta):
+        pol, n = self.policy, self.episodes
+        if plants is None:
+            env, P, a, b, T, stock, credit, keyed = _to_go(self.task, scenario, None)
+        else:
+            parts = [_to_go(self.task, scenario, p) for p in plants]
+            env, _, a, b, T, stock, credit, keyed = parts[0]
+            P = jax.tree.map(lambda *x: jnp.stack(x), *[q[1] for q in parts])
+        one_params = P if plants is None else jax.tree.map(lambda x: x[0], P)
+        log = reset_draws(env, one_params) if self.method == "rqmc" else []
+        width = max(1, sum(d["size"] for d in log))
+        live = np.array(
+            [d["start"] + k for d in log if not d["inert"] for k in range(d["size"])],
+            int,
+        )
+
+        def episode(theta, p, u, key):
+            k_reset, k_steps = jax.random.split(key)
+            if self.method == "rqmc":
+                with scripted_draws(u, inline=True):
+                    obs, state = env.reset_env(k_reset, p)
+            else:
+                obs, state = env.reset_env(k_reset, p)
+            mem = pol.reset(theta)
+            if pol.start is not None:
+                mem = pol.start(theta, mem, state)
+            before = jnp.float32(0.0) if stock is None else stock(state, p)
+
+            def body(c, k):
+                obs, state, mem, cost, before, tripped = c
+                action, mem = pol.step(theta, mem, obs)
+                key_k = jax.random.fold_in(k_steps, k) if keyed else None
+                obs, state, r, _, info = env.step_env(key_k, state, action, p)
+                cost = cost + jnp.where((k >= a) & (k < b), -r, 0.0)
+                if stock is not None and a > 0:
+                    before = jnp.where(k == a - 1, stock(state, p), before)
+                trip = info.get("tripped", False) if isinstance(info, dict) else False
+                return (obs, state, mem, cost, before, tripped | trip), None
+
+            init = (obs, state, mem, jnp.float32(0.0), before, jnp.bool_(False))
+            (_, last, _, cost, before, tripped), _ = jax.lax.scan(
+                body, init, jnp.arange(T)
+            )
+            if stock is not None:
+                lost = before - stock(last, p)
+                cost = cost + (lost if credit else jnp.maximum(lost, 0.0))
+            return cost / (b - a), tripped
+
+        runs = jax.vmap(episode, in_axes=(None, None, 0, 0))
+        if plants is not None:
+            runs = jax.vmap(runs, in_axes=(None, 0, None, None))
+        if self.population is not None:
+            runs = jax.vmap(runs, in_axes=(0, None, None, None))
+        u = jnp.full((n, width), 0.5, jnp.float32)
+        keys = jnp.zeros((n, 2), jnp.uint32)
+        compiled = jax.jit(runs).lower(theta, P, u, keys).compile()
+        return compiled, P, width, live
+
+    def __call__(self, theta, seed: int = 0):
+        out = {}
+        for s, (design, hidden) in self._programs.items():
+            keys = _keys(_seeds(seed, 0, self.episodes))
+            u = None
+            if self.method == "rqmc" and len(design[3]):
+                u, _ = _draw(
+                    len(design[3]), "rqmc", self.episodes, self.replicates, seed
+                )
+
+            def run(prog):
+                compiled, P, width, live = prog
+                full = np.full((self.episodes, width), 0.5, np.float32)
+                if u is not None:
+                    full[:, live] = u
+                c, t = compiled(theta, P, full, keys)
+                return np.asarray(c, float), np.asarray(t)
+
+            out[s] = (run(design), run(hidden) if hidden is not None else None)
+        members = range(self.population) if self.population else [None]
+        return (
+            [self._estimates(out, i) for i in members]
+            if self.population
+            else (self._estimates(out, None))
+        )
+
+    def _estimates(self, out, i):
+        def pick(x):
+            return x if i is None else x[i]
+
+        est = lambda c, t: _estimate(c, t, self.method, self.replicates)  # noqa: E731
+        scen = {s: est(*map(pick, d)) for s, (d, _) in out.items()}
+        plants = []
+        for j in range(len(self.plants)):
+            vals, gaps = {}, {}
+            for s, (d, h) in out.items():
+                hc, ht = pick(h[0])[j], pick(h[1])[j]
+                vals[s] = est(hc, ht)
+                gaps[s] = est(hc - pick(d[0]), ht)
+            plants.append(
+                {"value": _suite(vals, self.shares, self.method),
+                 "gap": _suite(gaps, self.shares, self.method)}
+            )  # fmt: skip
+        return {
+            "design": _suite(scen, self.shares, self.method),
+            "scenarios": scen,
+            "plants": plants,
+        }

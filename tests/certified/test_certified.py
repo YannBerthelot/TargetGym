@@ -29,6 +29,7 @@ from __future__ import annotations
 import json
 import pathlib
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
@@ -114,6 +115,16 @@ def test_rollouts_resets_read_their_row_of_uniforms():
     np.testing.assert_array_equal(out["reward"][0], out["reward"][1])
     assert np.any(out["reward"][0] != out["reward"][2])
     np.testing.assert_array_equal(out["reward"], again["reward"])
+
+
+@pytest.mark.medium
+def test_value_leaves_the_callers_compiled_functions_cached():
+    f = jax.jit(lambda x: x * 3.0)
+    f(1.0)
+    certified.value(
+        "cstr", tg.make_reference("cstr"), "normal", method="rqmc", episodes=16
+    )
+    assert f._cache_size() == 1
 
 
 def test_a_policy_run_on_the_host_is_refused():
