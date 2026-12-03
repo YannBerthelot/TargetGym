@@ -4,7 +4,13 @@ unit (a control step is 30 s).
 Left out, with the reason: drift (NUREG/CR-5560's ±0.2 C RTD drift band
 builds over a cycle, not a day); the rods and the turbine's rate (stepped and
 computed commands, no valve); ``restart_steps`` and ``floor_allowed`` (a
-trip's price and a technical specification's time, which the score fixes).
+trip's price and a technical specification's time, which the score fixes);
+the flux difference's calibration bias (SR 3.3.1.3 lets the excore AFD run up
+to 3 % off the incore between calibrations, but the frozen score charges the
+band and its penalty clock on the true flux difference, where a real unit
+charges them on the indicated reading, and observation 15 reads the true
+state: a 2.8 % bias took the reference from 2.84 to 156 a step on edf_daily;
+dropped for 0.8.0 by the owner, both questions go to the first v2 batch).
 ``boron_delay`` is an int the core writes as a float: the reset casts it to
 int32, its only reader.
 """
@@ -37,15 +43,6 @@ ENTRIES = (
         thirds(0.02),
         f"SR 3.3.1.2: the channel is adjusted daily once the calorimetric "
         f"exceeds it by more than 2 % RTP, so it runs up to that far off; {_STS}",
-    ),
-    Entry(
-        "flux_difference_calibration",
-        "generic",
-        "bias",
-        6,
-        thirds(0.03),
-        f"SR 3.3.1.3: the excore AFD is adjusted every 31 EFPD once it differs "
-        f"from the incore's by 3 % or more; {_STS}",
     ),
     Entry("hot_leg_rtd_bias", "generic", "bias", 1, (0.0, 0.07, 0.23, 0.32), _RTD),
     Entry("tavg_rtd_bias", "generic", "bias", 4, (0.0, 0.07, 0.23, 0.32), _RTD),
