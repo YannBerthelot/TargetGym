@@ -151,18 +151,30 @@ estimators are offered, both unbiased:
   reaches the same error with far fewer episodes. Its error comes from 8
   independent replicates.
 
-`method="auto"`, the default, picks per task what was measured faster:
+Two refinements cut the remaining step noise:
 
-| Task | Method | Episodes MC needs per RQMC episode, per scenario |
-|---|---|---|
-| cstr | rqmc | 100 to 119 000 |
-| reactor | rqmc | 9 to 107 (107 on baseload, 89 % of the weight) |
-| distillation | rqmc | about 1 on its normal days (instrument noise), 20 to 11 000 on its feed steps |
-| hvac | rqmc | 1.2 to 2.6 |
-| wind_turbine | mc | not certifiable as frozen: see below |
+- `"rqmc+anti"` runs each episode twice, the second time with every normal
+  step draw mirrored, and averages the pair. It cancels noise whose effect is
+  close to linear.
+- `"rqmc+kl"` (hvac) rebuilds the weather's whole path from its
+  Karhunen-Loeve coordinates, the slowest first, so RQMC's points meet them
+  first.
 
-The figures come from `scripts/certified_compare.py`: the reference, 1 024
-episodes each way, per scenario. As a guide, 1 024 episodes of the reactor's
+`method="auto"`, the default, picks per task and scenario what was measured
+best. The last column compares, at equal work, the refinement with RQMC alone:
+
+| Task | Method | MC rollouts per RQMC rollout | Refinement over RQMC |
+|---|---|---|---|
+| cstr | rqmc | 100 to 119 000 | pairs 0.1 to 0.4: not used |
+| reactor | rqmc | 9 to 107 (107 on baseload, 89 % of the weight) | pairs 0.2 to 0.6: not used |
+| distillation, normal days | rqmc+anti | about 1 (instrument noise) | pairs 2 000 |
+| distillation, feed steps | rqmc | 20 to 11 000 | pairs 0.3 to 1: not used |
+| hvac | rqmc+kl | 1.2 to 2.6 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
+| wind_turbine | mc | not certifiable as frozen: see below | |
+
+The figures come from `scripts/certified_compare.py` (the reference, 1 024
+episodes each way, per scenario) and `scripts/certified_anti_compare.py` (256
+episodes, pairs counted as two rollouts). As a guide, 1 024 episodes of the reactor's
 reference take about 3 minutes per scenario on two CPU cores, and of cstr a few
 seconds.
 

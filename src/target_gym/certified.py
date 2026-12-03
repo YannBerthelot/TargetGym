@@ -39,14 +39,21 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-#: The estimator measured better per task, on tg.score's own cost, the
-#: reference, 1024 episodes each way (scripts/certified_compare.py, bob,
-#: 2026-12-02). How many MC episodes match one RQMC episode, per scenario: cstr
-#: 100 to 119 000, the reactor 9 to 107, distillation 1 on normal (instrument
-#: noise) and 20 to 11 000 on its steps, hvac 1.2 to 2.6. wind_turbine as frozen holds trip cascades
-#: about once in 1000 episodes that carry most of its value, which RQMC's few
-#: replicates can miss outright, so it stays MC. Any other task: MC.
-AUTO = {"cstr": "rqmc", "reactor": "rqmc", "hvac": "rqmc", "distillation": "rqmc"}
+#: The estimator measured best per task and scenario, on tg.score's own cost
+#: with the reference (bob, 2026-12-02 and 03; scripts/certified_compare.py and
+#: certified_anti_compare.py). How many MC rollouts one RQMC rollout is worth:
+#: cstr 100 to 119 000, the reactor 9 to 107, distillation 1 on normal days and
+#: 20 to 11 000 on its steps, hvac 1.2 to 2.6. Over RQMC, at equal work:
+#: antithetic pairs 2026x on distillation's normal days, 0.3 to 1 on its steps,
+#: 0.1 to 0.6 on cstr and the reactor, 0.5 to 7 on hvac; hvac's weather in KL
+#: order 17 to 22x (1x on shoulder_season). wind_turbine as frozen holds trip
+#: cascades that RQMC's few replicates can miss outright, so it stays MC.
+AUTO = {
+    "cstr": "rqmc",
+    "reactor": "rqmc",
+    "hvac": "rqmc+kl",
+    "distillation": {"normal": "rqmc+anti", "*": "rqmc"},
+}
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.
 FIRST_SEED = 10_000_000
