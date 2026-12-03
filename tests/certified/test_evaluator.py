@@ -154,3 +154,26 @@ def test_value_takes_the_antithetic_method():
     mc = certified.value("distillation", ref, "normal", method="mc", episodes=2048)
     assert v.method == "rqmc+anti"
     assert abs(v.mean - mc.mean) < 4 * np.hypot(v.se, mc.se)
+
+
+# --- KL-ordered slow noise ("rqmc+kl", hvac's weather) ------------------------------
+# Contract: the weather's AR(1) path, its reset value and every step's
+# innovation, is rebuilt from all its Karhunen-Loeve coordinates, read from the
+# RQMC points after the reset's other draws; every other step draw stays on its
+# key. That is an exact reparametrisation, so the value is unbiased; RQMC then
+# meets the path's few slow modes first, so the error falls.
+
+
+@pytest.mark.medium
+def test_kl_ordered_weather_is_unbiased_and_tighter_on_hvac():
+    ref = tg.make_reference("hvac")
+    kw = dict(scenarios=["normal"], episodes=128)
+    kl = certified.Evaluator("hvac", ref, None, method="rqmc+kl", **kw)
+    plain = certified.Evaluator("hvac", ref, None, method="rqmc", **kw)
+    a, p = kl(None, seed=1)["design"], plain(None, seed=1)["design"]
+    mc = certified.value("hvac", ref, "normal", method="mc", episodes=4096)
+    assert abs(a.mean - mc.mean) < 4 * np.hypot(a.se, mc.se)
+    # Tighter, but not by the 27 to 58x the study measured with instruments off:
+    # as scored, 19 other noise draws a step carry most of what is left (bob,
+    # 2026-12-03: 1.7x in se at 128 episodes).
+    assert a.se < p.se

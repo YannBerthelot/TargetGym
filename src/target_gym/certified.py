@@ -31,6 +31,7 @@ task.
 from __future__ import annotations
 
 import contextlib
+import functools
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
@@ -160,14 +161,16 @@ def _open(v):
 
 
 @contextlib.contextmanager
-def scripted_draws(u, log=None, inline=False):
+def scripted_draws(u, log=None, inline=False, raw=None):
     """Within the block, ``jax.random``'s draws read ``u`` (uniforms in (0, 1))
     in call order, keys ignored: a uniform as ``minval + (maxval - minval) u``,
     a normal by the inverse normal CDF, a truncated normal by its inverse CDF,
     ``randint`` as the floor of the uniform, ``bernoulli`` as ``u < p``.
     ``log`` collects each draw's kind, size, start and range. Draws that JAX
     makes internally (``exponential``, ``choice``, ...) and code that imported
-    a draw by name stay on their keys; no task does the latter.
+    a draw by name stay on their keys; no task does the latter. ``raw`` (booleans
+    like ``u``) marks entries that already are standard normal values, which a
+    normal draw returns as they are.
 
     Compiled helpers would replay draws baked into an earlier trace. By default
     the compiled caches are cleared on entry and on exit, so everything traced
@@ -177,6 +180,7 @@ def scripted_draws(u, log=None, inline=False):
     from jax.scipy.special import ndtr, ndtri
 
     u, pos = jnp.asarray(u), [0]
+    flags = jnp.zeros(u.shape, bool) if raw is None else jnp.asarray(raw)
     original = {name: getattr(jax.random, name) for name in _DRAWS}
 
     def take(kind, shape, **info):
@@ -196,7 +200,11 @@ def scripted_draws(u, log=None, inline=False):
         return (minval + (maxval - minval) * v).astype(dtype)
 
     def normal(key, shape=(), dtype=jnp.float32):
-        return ndtri(_open(take("normal", shape))).astype(dtype)
+        start = pos[0]
+        v = take("normal", shape)
+        size = int(np.prod(jnp.shape(v))) if jnp.shape(v) else 1
+        flag = flags[start : start + size].reshape(jnp.shape(v))
+        return jnp.where(flag, v, ndtri(_open(v))).astype(dtype)
 
     def truncated_normal(key, lower, upper, shape=None, dtype=jnp.float32):
         if shape is None:
@@ -409,8 +417,24 @@ def _only(out, scenario):
     return out["plants"][0]["value"].scenarios[scenario]
 
 
-def _method(task, method):
-    return AUTO.get(task, "mc") if method == "auto" else method
+def _method(task, method, scenario=None):
+    """``method``, or under ``"auto"`` the task's (and scenario's) measured best:
+    an ``AUTO`` entry is a method, or a mapping from scenario to method with
+    ``"*"`` for the others."""
+    if method != "auto":
+        return method
+    pick = AUTO.get(task, "mc")
+    if isinstance(pick, dict):
+        return pick.get(scenario, pick["*"]) if scenario is not None else "auto"
+    return pick
+
+
+def _mode(method):
+    """``(points, antithetic, kl)`` of a method name such as ``"rqmc+kl"``."""
+    parts = method.split("+")
+    if parts[0] not in ("mc", "rqmc") or not set(parts[1:]) <= {"anti", "kl"}:
+        raise ValueError(f"method {method!r}: mc or rqmc, with +anti or +kl")
+    return parts[0], "anti" in parts, "kl" in parts
 
 
 class Episodes(NamedTuple):
@@ -443,7 +467,9 @@ def sample(
     ``replicates`` and ``seed`` run the same points and seeds, so a plant's
     episodes pair with the design's (:func:`paired`), and one design run serves
     every plant."""
-    method = _method(task, method)
+    method = _method(task, method, scenario)
+    if "+" in method:
+        raise ValueError(f"sample runs mc or rqmc; {method!r} runs in an Evaluator")
     policy = _compiled(policy)
     run, draws = _episodes(task, scenario, policy, plant)
     if method == "mc":
@@ -502,7 +528,7 @@ def value(
     gives each scenario its own policy, as ``tg.score`` takes one. ``plant``
     runs it on a hidden plant instead of the design model. ``episodes`` per
     scenario; ``seeds``, with ``"mc"``, runs exactly those."""
-    method = _method(task, method)
+    method = _method(task, method, scenario)
     if scenario is None:
         values = {
             s: value(task, _of(policy, s), s, plant=plant, method=method,
@@ -510,7 +536,7 @@ def value(
             for s in weights(task)
         }  # fmt: skip
         return suite(task, values)
-    if method.endswith("+anti"):
+    if "+" in method:  # antithetic pairs or KL order: the compiled evaluator
         out = Evaluator(
             task, _of(policy, scenario), None, scenarios=[scenario],
             plants=[] if plant is None else [plant], method=method,
@@ -546,7 +572,7 @@ def gap(
     the error is that of the difference. Over the suite when ``scenario`` is
     None. A plant whose reset makes other draws than the design's breaks the
     pairing and is refused under RQMC."""
-    method = _method(task, method)
+    method = _method(task, method, scenario)
     if scenario is None:
         values = {
             s: gap(task, _of(policy, s), plant, s, method=method, episodes=episodes,
@@ -554,7 +580,7 @@ def gap(
             for s in weights(task)
         }  # fmt: skip
         return suite(task, values)
-    if method.endswith("+anti"):
+    if "+" in method:  # antithetic pairs or KL order: the compiled evaluator
         out = Evaluator(
             task, _of(policy, scenario), None, scenarios=[scenario], plants=[plant],
             method=method, episodes=episodes, replicates=replicates,
@@ -702,6 +728,103 @@ def value_at(
     )[0]  # fmt: skip
 
 
+# --- KL-ordered slow noise --------------------------------------------------------
+
+#: Per task, the state field of an AR(1) disturbance drawn at reset and driven
+#: by one normal innovation per step, which "+kl" rebuilds from its
+#: Karhunen-Loeve coordinates (certified-evaluation study, 2026-12-02).
+SLOW_NOISE = {"hvac": "weather_dev"}
+
+
+@contextlib.contextmanager
+def _overriding(position, value):
+    """Within the block, normal draw element ``position`` (in call order) is
+    ``value``; every other draw stays on its key. Jit is off inside, so a
+    plant's jitted helpers are traced inline."""
+    original = jax.random.normal
+    pos = [0]
+
+    def normal(key, shape=(), dtype=jnp.float32, **kw):
+        x = original(key, shape, dtype, **kw)
+        size = int(np.prod(shape)) if shape else 1
+        at = position - pos[0]
+        pos[0] += size
+        if 0 <= at < size:
+            x = x.reshape(-1).at[at].set(value).reshape(x.shape)
+        return x
+
+    jax.random.normal = normal
+    try:
+        with jax.disable_jit():
+            yield
+    finally:
+        jax.random.normal = original
+
+
+@functools.lru_cache(maxsize=8)
+def ar1_kl_basis(n: int, phi: float):
+    """``V sqrt(lambda)`` for a unit-variance stationary AR(1) of ``n`` points
+    (correlation ``phi^|i-j|``), modes by decreasing variance."""
+    i = np.arange(n)
+    lam, V = np.linalg.eigh(phi ** np.abs(i[:, None] - i[None, :]))
+    order = np.argsort(lam)[::-1]
+    return (V[:, order] * np.sqrt(np.clip(lam[order], 0.0, None))).astype(np.float32)
+
+
+def _identify(env, params, field):
+    """``(reset entry, step entry, phi)`` of ``field``'s AR(1): the reset's and a
+    step's normal draw that alone move it, found by nudging one scripted draw
+    at a time, and its decay; checked against the AR(1) law."""
+    n_r = sum(d["size"] for d in reset_draws(env, params))
+    space = env.action_space(params)
+    action = (jnp.asarray(space.low) + jnp.asarray(space.high)) / 2.0
+
+    def reset(u, raw):
+        with scripted_draws(u, raw=raw, inline=True):
+            return env.reset_env(jax.random.PRNGKey(0), params)[1]
+
+    def step(state, row, raw):
+        with scripted_draws(row, raw=raw, inline=True):
+            return env.step_env(jax.random.PRNGKey(1), state, action, params)[1]
+
+    def f(state):
+        return float(np.asarray(getattr(state, field)))
+
+    log: list = []
+    with scripted_draws(jnp.full(4096, 0.5), log, inline=True):
+        env.step_env(
+            jax.random.PRNGKey(1), reset(jnp.full(n_r, 0.5), None), action, params
+        )
+    n_s = sum(d["size"] for d in log)
+    half_r, no_r = jnp.full(n_r, 0.5), jnp.zeros(n_r, bool)
+    half_s, no_s = jnp.full(n_s, 0.5), jnp.zeros(n_s, bool)
+    base = reset(half_r, no_r)
+    mean = f(base)
+    e_r = [
+        e
+        for e in range(n_r)
+        if abs(f(reset(half_r.at[e].set(0.8413), no_r)) - mean) > 1e-9
+    ]
+    after = f(step(base, half_s, no_s))
+    e_s = [
+        e
+        for e in range(n_s)
+        if abs(f(step(base, half_s.at[e].set(0.8413), no_s)) - after) > 1e-9
+    ]
+    if len(e_r) != 1 or len(e_s) != 1:
+        raise RuntimeError(f"{field}: no single reset and step draw drive it")
+    one = reset(half_r.at[e_r[0]].set(1.0), no_r.at[e_r[0]].set(True))
+    sd = f(one) - mean
+    decay = step(one, half_s.at[e_s[0]].set(0.0), no_s.at[e_s[0]].set(True))
+    phi = (f(decay) - mean) / sd
+    kick = f(step(base, half_s.at[e_s[0]].set(1.0), no_s.at[e_s[0]].set(True))) - mean
+    if not 0.0 < phi < 1.0 or abs(kick - sd * np.sqrt(1.0 - phi**2)) > 1e-3 * abs(sd):
+        raise RuntimeError(
+            f"{field} is not a stationary AR(1) (phi {phi}, kick {kick})"
+        )
+    return e_r[0], e_s[0], float(phi)
+
+
 # --- the compiled evaluator ------------------------------------------------------
 
 
@@ -763,7 +886,7 @@ class Evaluator:
         replicates: int = 8,
         population: int | None = None,
     ):
-        self.task, self.method = task, _method(task, method)
+        self.task, self.method = task, method
         self.policy, self.plants = _as_policy(policy), list(plants)
         self.episodes, self.replicates, self.population = (
             episodes,
@@ -774,9 +897,14 @@ class Evaluator:
         self.scenarios = list(scenarios or shares)
         total = sum(shares[s] for s in self.scenarios)
         self.shares = {s: shares[s] / total for s in self.scenarios}
-        self.anti = self.method.endswith("+anti")
-        self.points = self.method.removesuffix("+anti")
-        _draw(1, self.points, episodes, replicates, 0)  # checks the episode split
+        self.methods = {s: _method(task, method, s) for s in self.scenarios}
+        self.modes = {s: _mode(m) for s, m in self.methods.items()}
+        for points, _, kl in self.modes.values():
+            if kl and (points != "rqmc" or task not in SLOW_NOISE):
+                raise ValueError(f"'+kl' needs 'rqmc' and a task in SLOW_NOISE: {task}")
+            _draw(1, points, episodes, replicates, 0)  # checks the episode split
+        labels = set(self.methods.values())
+        self.label = labels.pop() if len(labels) == 1 else "auto"
         self._programs = {
             s: (
                 self._build(s, None, theta),
@@ -787,6 +915,7 @@ class Evaluator:
 
     def _build(self, scenario, plants, theta):
         pol, n = self.policy, self.episodes
+        points, anti, kl = self.modes[scenario]
         if plants is None:
             env, P, a, b, T, stock, credit, keyed = _to_go(self.task, scenario, None)
         else:
@@ -794,15 +923,20 @@ class Evaluator:
             env, _, a, b, T, stock, credit, keyed = parts[0]
             P = jax.tree.map(lambda *x: jnp.stack(x), *[q[1] for q in parts])
         one_params = P if plants is None else jax.tree.map(lambda x: x[0], P)
-        log = reset_draws(env, one_params) if self.points == "rqmc" else []
+        log = reset_draws(env, one_params) if points == "rqmc" else []
         width = max(1, sum(d["size"] for d in log))
-        live = np.array(
-            [d["start"] + k for d in log if not d["inert"] for k in range(d["size"])],
-            int,
-        )
+        live = [d["start"] + k for d in log if not d["inert"] for k in range(d["size"])]
+        extra, slow = 0, None
+        if kl:  # the slow noise's whole path from its KL coordinates
+            e_r, e_s, phi = _identify(env, one_params, SLOW_NOISE[self.task])
+            live = [e for e in live if e != e_r]
+            basis, extra = jnp.asarray(ar1_kl_basis(T + 1, phi)), T + 1
+            flags = jnp.zeros(width, bool).at[e_r].set(True)
+            slow = (e_r, e_s, phi, basis, flags)
+        live = np.array(live, int)
 
         def episode(theta, p, u, key):
-            if not self.anti:
+            if not anti:
                 return rollout(theta, p, u, key, False)
             c1, t1 = rollout(theta, p, u, key, False)
             c2, t2 = rollout(theta, p, u, key, True)
@@ -810,7 +944,18 @@ class Evaluator:
 
         def rollout(theta, p, u, key, mirror):
             k_reset, k_steps = jax.random.split(key)
-            if self.points == "rqmc":
+            eps = jnp.zeros(T)
+            if slow is not None:
+                e_r, e_s, phi, basis, flags = slow
+                from jax.scipy.special import ndtri
+
+                X = basis @ ndtri(_open(u[width:]))
+                eps = (X[1:] - phi * X[:-1]) / np.sqrt(1.0 - phi**2)
+                with scripted_draws(
+                    u[:width].at[e_r].set(X[0]), raw=flags, inline=True
+                ):
+                    obs, state = env.reset_env(k_reset, p)
+            elif points == "rqmc":
                 with scripted_draws(u, inline=True):
                     obs, state = env.reset_env(k_reset, p)
             else:
@@ -824,10 +969,11 @@ class Evaluator:
                 obs, state, mem, cost, before, tripped = c
                 action, mem = pol.step(theta, mem, obs)
                 key_k = jax.random.fold_in(k_steps, k) if keyed else None
-                if mirror:
-                    with mirrored():
-                        obs, state, r, _, info = env.step_env(key_k, state, action, p)
-                else:
+                with contextlib.ExitStack() as stack:
+                    if mirror:  # the slow noise's path stays shared by the pair
+                        stack.enter_context(mirrored())
+                    if slow is not None:
+                        stack.enter_context(_overriding(slow[1], eps[k]))
                     obs, state, r, _, info = env.step_env(key_k, state, action, p)
                 cost = cost + jnp.where((k >= a) & (k < b), -r, 0.0)
                 if stock is not None and a > 0:
@@ -849,26 +995,27 @@ class Evaluator:
             runs = jax.vmap(runs, in_axes=(None, 0, None, None))
         if self.population is not None:
             runs = jax.vmap(runs, in_axes=(0, None, None, None))
-        u = jnp.full((n, width), 0.5, jnp.float32)
+        u = jnp.full((n, width + extra), 0.5, jnp.float32)
         keys = jnp.zeros((n, 2), jnp.uint32)
         compiled = jax.jit(runs).lower(theta, P, u, keys).compile()
-        return compiled, P, width, live
+        return compiled, P, width, live, extra
 
     def __call__(self, theta, seed: int = 0):
         out = {}
         for s, (design, hidden) in self._programs.items():
             keys = _keys(_seeds(seed, 0, self.episodes))
-            u = None
-            if self.points == "rqmc" and len(design[3]):
+            u, d = None, len(design[3])
+            if self.modes[s][0] == "rqmc" and d + design[4]:
                 u, _ = _draw(
-                    len(design[3]), "rqmc", self.episodes, self.replicates, seed
+                    d + design[4], "rqmc", self.episodes, self.replicates, seed
                 )
 
             def run(prog):
-                compiled, P, width, live = prog
-                full = np.full((self.episodes, width), 0.5, np.float32)
+                compiled, P, width, live, extra = prog
+                full = np.full((self.episodes, width + extra), 0.5, np.float32)
                 if u is not None:
-                    full[:, live] = u
+                    full[:, live] = u[:, :d]
+                    full[:, width:] = u[:, d:]
                 c, t = compiled(theta, P, full, keys)
                 return np.asarray(c, float), np.asarray(t)
 
@@ -884,21 +1031,23 @@ class Evaluator:
         def pick(x):
             return x if i is None else x[i]
 
-        est = lambda c, t: _estimate(c, t, self.method, self.replicates)  # noqa: E731
-        scen = {s: est(*map(pick, d)) for s, (d, _) in out.items()}
+        def est(c, t, s):
+            return _estimate(c, t, self.methods[s], self.replicates)
+
+        scen = {s: est(*map(pick, d), s) for s, (d, _) in out.items()}
         plants = []
         for j in range(len(self.plants)):
             vals, gaps = {}, {}
             for s, (d, h) in out.items():
                 hc, ht = pick(h[0])[j], pick(h[1])[j]
-                vals[s] = est(hc, ht)
-                gaps[s] = est(hc - pick(d[0]), ht)
+                vals[s] = est(hc, ht, s)
+                gaps[s] = est(hc - pick(d[0]), ht, s)
             plants.append(
-                {"value": _suite(vals, self.shares, self.method),
-                 "gap": _suite(gaps, self.shares, self.method)}
+                {"value": _suite(vals, self.shares, self.label),
+                 "gap": _suite(gaps, self.shares, self.label)}
             )  # fmt: skip
         return {
-            "design": _suite(scen, self.shares, self.method),
+            "design": _suite(scen, self.shares, self.label),
             "scenarios": scen,
             "plants": plants,
         }
