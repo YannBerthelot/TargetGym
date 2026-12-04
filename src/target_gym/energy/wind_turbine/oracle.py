@@ -442,7 +442,9 @@ def wind_model(
         # edge.
         excess = x1[0] - trip
         if supervised:
-            accel = velocity(x1, jnp.zeros(2), v_wind, d["widths"], p)[0][0]
+            # In the free wind, as the plant's supervisor reads it.
+            still = x1.at[4].set(0.0)
+            accel = velocity(still, jnp.zeros(2), v_wind, d["widths"], p)[0][0]
             onset = supervisor_margin(x1[0], accel, p) - edge
             excess = smooth * jnp.logaddexp(excess / smooth, onset / smooth)
         y = jnp.stack(

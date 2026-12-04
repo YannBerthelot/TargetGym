@@ -391,7 +391,20 @@ ASTM count written from the standard.
   the tower less than the late one the expert makes alone. Two other designs were
   dropped: a latch that holds s for 2 s or more (the expert's PI winds up while the
   plant ignores it: its extreme-gust cost rose twentyfold), and a speed of 1.08 (no
-  run above 1.145, but it takes over half of the gusty windows). Real supervisors shut the turbine down there
+  run above 1.145, but it takes over half of the gusty windows).
+  The supervisor reads the rotor in the free wind: its acceleration and its run-on
+  hold the tower top still (owner, 2026-12-04). A turbine's controllers act on a speed
+  with the structure's motion filtered out of it: S1 and ROSCO low-pass the generator
+  speed at a quarter of the blade's first edgewise mode [S1 Sec. 7.1; S2 Sect. 2.1].
+  Read through the tower top's velocity, the supervisor closed a loop through the
+  tower: with the pitch held (doing nothing, normal, seed 209) it swept the pitch
+  between 12 and 22 deg at the tower's 0.324 Hz mode and swung the base moment by
+  +-300 MN m, 11.7 $ a step of fatigue. In the free wind that window costs 3e-6 $ a
+  step of fatigue, no adversarial run trips (35,640, the highest speed 1.18 x rated),
+  and the expert's cost falls 1.1 % (normal), 4.8 % (gusty) and 40 % (extreme gust)
+  against the plant without the supervisor. With the pitch held the supervisor is
+  still the only feedback on the rotor, so doing nothing stays sensitive to float
+  rounding: it is checked to 1e-3 on the record's own stack only (owner, 2026-12-04). Real supervisors shut the turbine down there
   (a fault stop, [S29]); this one hands control back once the speed is down, which a
   window of established operation needs, and which ROSCO's and DTU's graded pitch
   actions also do [S29]. It acts on the true speed, as the safety system does.

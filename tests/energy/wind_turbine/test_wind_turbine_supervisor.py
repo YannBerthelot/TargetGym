@@ -367,3 +367,52 @@ def test_without_the_supervisor_the_planner_keeps_under_the_trip_less_its_hold()
     p = _quiet(18.0, supervisor=0.0)
     assert _limit_row(p, 1.12, 0.10) < 0.0
     assert _limit_row(p, 1.12, 0.10 + 0.05 * RATED) > 0.0
+
+
+# ---------------------------------------------------------------------------
+# The supervisor reads the rotor in the free wind (owner, 2026-12-04)
+# ---------------------------------------------------------------------------
+# A turbine's controllers act on a speed with the structure's motion filtered out
+# of it: S1 and ROSCO low-pass the generator speed at a quarter of the blade's
+# first edgewise mode [S1 Sec. 7.1; S2 Sect. 2.1]. A supervisor that read the
+# tower top's velocity through the rotor's relative wind closed a loop through
+# the tower: with the pitch held, it swept the pitch at the tower's 0.324 Hz
+# mode and swung the base moment by +-300 MN m (normal, seed 209, 2026-12-04).
+
+
+def test_the_supervisor_does_not_read_the_tower_top_s_motion():
+    """Two states the same but for the tower top's velocity, 0.5 m/s either
+    way, give the supervisor the same level: near its edge, at 1.08 times
+    rated, where the level is between 0 and 1."""
+    p = _quiet(18.0)
+    s = _reset(p)[1].replace(omega=jnp.asarray(1.08 * RATED))
+    levels = [
+        float(W.supervisor_level(s.replace(v_tower=jnp.asarray(v)), p))
+        for v in (-0.5, 0.0, 0.5)
+    ]
+    assert 1e-3 < levels[1] < 1.0 - 1e-3
+    np.testing.assert_allclose(levels, levels[1], rtol=1e-6)
+
+
+@pytest.mark.medium
+def test_holding_the_pitch_does_not_ring_the_tower():
+    """Doing nothing (the reset's pitch and torque held) on the normal window
+    of seed 209, as the score runs it: the tower's fatigue stays under 1e-3 $
+    a step, fifty times the reference's on normal (about 2e-5). Read through
+    the tower's velocity, the supervisor rang the tower there at 11.7 $ a
+    step."""
+    from target_gym.benchmark import episode_keys
+    from target_gym.registry import REGISTRY
+
+    spec = REGISTRY["wind_turbine"]
+    p = spec.make_test_params()
+    reset_keys, step_keys = episode_keys(jax.random.PRNGKey(209), 1, 2400)
+    s = ENV.reset_env(reset_keys[0], p)[1]
+    held = ENV.initial_action(s, p)
+
+    def body(st, k):
+        _, s1, _, _, info = ENV.step_env(k, st, held, p)
+        return s1, info["reward_terms"]["tower"]
+
+    tower = jax.jit(lambda s, ks: jax.lax.scan(body, s, ks)[1])(s, step_keys[:, 0])
+    assert float(jnp.mean(tower)) < 1e-3, float(jnp.mean(tower))

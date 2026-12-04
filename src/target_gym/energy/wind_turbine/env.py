@@ -736,14 +736,18 @@ def compute_velocity(
 
 
 def rotor_acceleration(state: "WindTurbineState", params: WindTurbineParams):
-    """d omega / dt at ``state``, rad/s^2, in the wind the rotor last saw."""
+    """d omega / dt at ``state``, rad/s^2, in the free wind the rotor last saw:
+    the tower top held still. A turbine's controllers act on a speed with the
+    structure's motion filtered out of it [S1 Sec. 7.1; S2 Sect. 2.1]; read
+    through the tower top's velocity, the supervisor closed a loop through the
+    tower and rang it at its first mode (2026-12-04)."""
     position = jnp.stack(
         [
             state.omega,
             state.pitch,
             state.torque,
             state.x_tower,
-            state.v_tower,
+            jnp.zeros_like(state.v_tower),
             state.w_induced,
         ]
     )
@@ -805,16 +809,17 @@ def gust_rise(lead, v_mean, params: WindTurbineParams):
 def run_on(state: "WindTurbineState", params: WindTurbineParams):
     """The highest speed the rotor reaches, rad/s, if its pitch turns toward
     feather now at its rate and the generator loads to the set point, in the
-    wind the rotor sees now, its wake held where it is, rising as fast as the
+    free wind the rotor sees now (the tower top held still, as in
+    ``rotor_acceleration``), its wake held where it is, rising as fast as the
     extreme operating gust can (``gust_rise``, the design gust of the turbine's
     class at this mean wind [S13]): the rotor's own torque balance over
     ``SUPERVISOR_STEPS`` steps, read as a smooth maximum (a log-sum-exp at a
     tenth of the supervisor's width, at most 0.3 of it over the maximum)."""
     p = params
     inertia = drivetrain_inertia(p)
-    v_rel = state.v_wind - state.v_tower
-    w_qs, _ = induction(state.omega, v_rel, state.pitch, p)
-    v_eff = v_rel - p.dynamic_inflow * (state.w_induced - w_qs)
+    # The free wind, the tower top held still (``rotor_acceleration``).
+    w_qs, _ = induction(state.omega, state.v_wind, state.pitch, p)
+    v_eff = state.v_wind - p.dynamic_inflow * (state.w_induced - w_qs)
 
     def ahead(carry, rise):
         omega, pitch, torque = carry
