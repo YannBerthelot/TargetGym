@@ -1,6 +1,7 @@
 {
   "job": "A wind farm's turbine controller runs a 5 MW turbine above rated wind: it delivers the power the wind makes available, up to the rating or a curtailment's level, and spends as little as it can of the tower's fatigue life and the pitch system's wear doing so.",
-  "decision": "Every 0.25 s the agent commands the blade pitch and the generator torque, which the actuators follow at up to 8 deg/s and 15 kN m/s. It reads the rotor speed, the pitch, the generator torque, the electrical power, the rating, the nacelle's fore-aft acceleration and the nacelle anemometer; never the wind the rotor sees, the tower's deflection or the window's mean wind.",
+  "decision": "Every 0.25 s the agent commands the blade pitch and the generator torque, which the actuators follow at up to 8 deg/s and 15 kN m/s. It reads the rotor speed, the pitch, the generator torque, the electrical power, the rating, the nacelle's fore-aft acceleration, the nacelle anemometer and the overspeed supervisor's level; never the wind the rotor sees, the tower's deflection or the window's mean wind.",
+  "history": "wind_turbine-v1 was first frozen on 2026-12-01. No release shipped that version, so it was frozen again in place on 2026-12-0X on a fixed plant, and every line was recorded again (owner, 2026-12-02 and 2026-12-04). The certified-evaluation study had found the expert's expected cost decided by rare cascades of overspeed trips that the 10 scored seeds a scenario never drew: a reset in a rotor wind over 32.5 m/s started at fine pitch, since the balancing pitch was sought only up to 30 deg, and tripped again at every restart. The reset now balances to feather; a trip keeps the turbine down for its 2 h restart, so a window holds at most one; and a smooth overspeed supervisor from about 1.10 times rated feathers whatever the controller sends, so no controller tried reaches the trip.",
   "unit": "USD",
   "prices": [
     {
@@ -66,31 +67,11 @@
   ],
   "not_modelled": [
     "A published figure for the callout. The $1,000 is the project's own; no figure was found, and the owner froze the task with it unsourced (2026-11-30). It is under 1 % of the reference's cost: the reference trips once in the 60 scored windows, on the extreme gust, whose weight is under 0.001.",
-    "A price on the rotor's speed band. Nothing short of the overspeed trip at 1.2 times rated charges a rotor run fast, and no published operating band under the trip was found (owner, 2026-11-30: reported, not priced). On one near_rated piece (seed 200, its first 200 s), the expert holds the rotor within 2 % of rated. The MPC runs it at 1.04 times rated on average, above 1.05 half the time and above 1.10 for 15 % of it, peaking at 1.12: it lets gusts speed the rotor up rather than pitch against them, and costs 36 % less than the expert there. Planned with its overspeed level at 1.10 instead of the trip's 1.20, it peaks at 1.06 and costs 11 % less: running above 1.06 takes 28 % off its cost, half of it tower fatigue and half pitch wear.",
+    "A price on the rotor's speed band. The control system's overspeed supervisor acts from about 1.10 times rated (Heier, via US 8,882,460 B2), so a controller that keeps out of it has a band ending about 1.06 times rated at rest, lower while the rotor accelerates. Past it the supervisor feathers and the production it sheds is charged as lost; the supervisor has no price of its own, and nothing under it charges a rotor run fast (no published operating band was found; owner, 2026-11-30: reported, not priced). Until the re-freeze the band ran up to the trip at 1.20 times rated and the MPC used the rotor as a flywheel, to 1.16 times rated on near_rated; keeping under the supervisor costs it about 5 points of saving on the probe's 22 seeds (68.6 % to 63.7 %), most of them on near_rated (71.0 % to 61.3 %).",
     "A charge at the window's end. A policy that counts its steps gains 0.33 points of the reference's J beyond what the same move earns mid-window, by holding the torque command at its top for the last 5 s: the converter caps power at the set point, so below it the rotor's speed is drawn into power, and the slower rotor is left after the window. All of it is on near_rated (1.1 % there, against 0.06 % mid-window). The observation has no clock. The score is left as it is (owner, 2026-11-30).",
     "Loads from rotational sampling, wind shear and tower shadow, and blade and drivetrain fatigue: the plant's tower loads sit under the published ones, so on the published design load the tower is about a third of the reference's cost.",
-    "Operation below rated wind (Regions 1.5 and 2) outside the near-rated transition, and a lidar's preview of the wind ahead."
+    "Operation below rated wind (Regions 1.5 and 2) outside the near-rated transition, and a lidar's preview of the wind ahead.",
+    "The turbulence's full spectrum. The hub's turbulence is a first-order fit with the IEC Kaimal integral time scale; under the Kaimal spectrum itself the expert's cost doubles (certified-evaluation study, 2026-12-03). A realism question for the 0.10.0 batch, not a change in this version."
   ],
-  "unsourced_accepted": "owner, 2026-11-30: the callout, frozen with the bracketed prices picked",
-  "breakdown": {
-    "source": "each cost term of the env's reward, its mean a step over the window, the reference on the host (scorecard.host_episode) and the MPC's 60 saved windows, seeds 200 to 209, at commit b46a8485 on bob, the machine that recorded the MPC line",
-    "terms": {
-      "Production lost": {
-        "expert": 3.16026e-05,
-        "mpc": 6.5431e-06
-      },
-      "Tower fatigue": {
-        "expert": 2.09995e-05,
-        "mpc": 4.514e-06
-      },
-      "Pitch wear": {
-        "expert": 9.1178e-06,
-        "mpc": 9.8822e-06
-      },
-      "Trips": {
-        "expert": 5.4095e-06,
-        "mpc": 0.0
-      }
-    }
-  }
+  "unsourced_accepted": "owner, 2026-11-30: the callout, frozen with the bracketed prices picked"
 }
