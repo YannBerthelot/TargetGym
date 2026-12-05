@@ -89,9 +89,11 @@ def observed(params) -> dict:
     size by the scenario's size over the episode (variance size^2 spread over
     its steps, none where the day has no such event). The feed's wander, held
     still in the model, is read as part of the feed's warming, whose walk adds
-    the most the wander moves the feed in a step: a 10 min sinusoid walked by
-    its phase lagged it, and the plan held the zone 0.4 K off on a normal day
-    (seed 200, 2026-12-05)."""
+    a variance reaching the wander's amplitude squared over a quarter of its
+    period: the wander is a coherent drift, and a walk sized to its rate a step
+    (or its phase walked) left the filter's temperature 0.44 K off at a stated
+    0.11 on a normal day (validation seed 300, filter alone along the
+    reference's episode); this one, 0.17 K at a stated 0.18 (2026-12-05)."""
     p = params
     steps = float(p.max_steps_in_episode)
     span = float(p.I_f_max - p.I_f_min)
@@ -108,10 +110,15 @@ def observed(params) -> dict:
 
     walk = {
         f"event_size[{i}]": abs(float(size)) / math.sqrt(steps)
-        for i, size in ((1, p.feed_T_step), (2, p.efficiency_drop), (3, p.feed_flow_step))
+        for i, size in (
+            (1, p.feed_T_step),
+            (2, p.efficiency_drop),
+            (3, p.feed_flow_step),
+        )
     }
     period = float(p.feed_T_wander_period)
-    top = 2.0 * math.pi * float(p.feed_T_wander) * float(p.delta_t) / period if period else 0.0
+    quarter = 0.25 * period / float(p.delta_t)
+    top = float(p.feed_T_wander) / math.sqrt(quarter) if period else 0.0
     walk["event_size[1]"] = math.hypot(walk["event_size[1]"], top)
     return {"known": known, "random_walk": walk}
 

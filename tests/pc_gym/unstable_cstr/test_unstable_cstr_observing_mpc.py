@@ -11,8 +11,9 @@ item 5 (the MPC reads the observation only):
   scheduled nor known: in the belief it is present and lasting, its size a
   random walk whose variance over the episode is the scenario's event size
   squared; none on a day without it. The feed's wander is held still in the
-  model and read as part of the feed's warming: that walk adds, each step, the
-  most the wander moves the feed in a step (amplitude x 2 pi dt / period).
+  model and read as part of the feed's warming: that walk adds a variance that
+  reaches the wander's amplitude squared over a quarter of its period, so the
+  filter follows a drift that is coherent, not a walk.
 
 Expected values by hand from the scenario sizes and the params.
 """
@@ -65,8 +66,8 @@ def test_the_feeds_warming_walks_by_its_event_and_the_wanders_top_rate(step):
     from target_gym.pc_gym.unstable_cstr.oracle import observed
 
     walk = observed(P.replace(feed_T_step=step))["random_walk"]
-    # The wander, 1 K over 600 s, moves the feed at most 2 pi / 600 K a second.
-    top = 2 * math.pi * 1.0 * 1.0 / 600.0
+    # The wander, 1 K over 600 s: a variance of 1 K^2 over 150 one-second steps.
+    top = 1.0 / math.sqrt(150.0)
     want = math.sqrt((step / math.sqrt(1800)) ** 2 + top**2)
     assert walk["event_size[1]"] == pytest.approx(want, rel=1e-12)
     assert "feed_phase" not in walk
