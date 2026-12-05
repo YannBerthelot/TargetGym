@@ -34,6 +34,7 @@ from target_gym.patrol.env import (
     PatrolState,
     WakeSurfParams,
     check_is_terminal_patrol,
+    clear_spawn,
     compute_next_state_patrol,
     compute_reward_patrol,
     compute_reward_terms_patrol,
@@ -80,6 +81,15 @@ def _read_angles(state: PatrolState, params: PatrolParams) -> PatrolState:
         follower=read_angles_3d(state.follower, params),
         lead=read_angles_3d(state.lead, params),
     )
+
+
+def spawn_point(slot, lead, noise, params):
+    """A follower's spawn ``(x, y, z)`` near ``slot`` with the drawn offset
+    ``noise``, kept one spawn sigma outside the separation from ``lead``
+    (``clear_spawn``): before, 2 resets in 4,096 started inside it and tripped
+    at step 0 (owner, 2026-12-05, "Fix now, test first")."""
+    clearance = params.min_separation + params.follower_spawn_noise
+    return clear_spawn(slot, (lead.x, lead.y, lead.z), noise, clearance)
 
 
 class _PlanePatrolBase(
@@ -274,12 +284,16 @@ class _PlanePatrolBase(
         slot_x, slot_y, slot_z = desired_slot_position(provisional)
 
         # Spawn the follower at the slot + isotropic noise, matching lead
-        # velocity/heading so the episode starts solvable but untrimmed.
+        # velocity/heading so the episode starts solvable but untrimmed, and
+        # never inside the separation (``spawn_point``).
         noise = params.follower_spawn_noise * jax.random.normal(noise_key, (3,))
+        spawn_x, spawn_y, spawn_z = spawn_point(
+            (slot_x, slot_y, slot_z), lead, noise, params
+        )
         follower = make_cruise_state(
-            x=slot_x + noise[0],
-            y=slot_y + noise[1],
-            z=slot_z + noise[2],
+            x=spawn_x,
+            y=spawn_y,
+            z=spawn_z,
             psi=lead_heading,
             speed=speed,
             params=params,
@@ -316,12 +330,14 @@ class _PlanePatrolBase(
         noise = params.follower_spawn_noise * jax.random.normal(
             jax.random.fold_in(key, 1), (3,)
         )
-        slot_x, slot_y, slot_z = desired_slot_position(state)
         lead = state.lead
+        spawn_x, spawn_y, spawn_z = spawn_point(
+            desired_slot_position(state), lead, noise, params
+        )
         follower = make_cruise_state(
-            x=slot_x + noise[0],
-            y=slot_y + noise[1],
-            z=slot_z + noise[2],
+            x=spawn_x,
+            y=spawn_y,
+            z=spawn_z,
             psi=lead.psi,
             speed=lead_cruise_speed(lead.target_altitude, params),
             params=params,
