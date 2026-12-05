@@ -113,14 +113,15 @@ def _own_stack(line: dict) -> bool:
 
 
 def _rescore(task: str, line: str, costs: bool) -> None:
-    """``line`` of ``task`` scored again through ``tg.score`` on the record's
-    seeds by the record command's own line builder: each scenario's costs (when
-    ``costs``) and its trips as the v1 record says."""
+    """``line`` of ``task`` scored again through ``tg.score`` on its seeds (the
+    line's own, else the record's) by the record command's own line builder: each
+    scenario's costs (when ``costs``) and its trips as the v1 record says."""
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
     record_v1 = importlib.import_module("record_v1")
     rec = v1.record(task)
     want = {row["scenario"]: row for row in rec["lines"][line]["scenarios"]}
-    got = record_v1.record_line(task, line, seeds=rec["seeds"])
+    seeds = rec["lines"][line].get("seeds", rec["seeds"])
+    got = record_v1.record_line(task, line, seeds=seeds)
     for row in got["scenarios"]:
         was = want[row["scenario"]]
         for key in ("J_policy", "J_reference") if costs else ():

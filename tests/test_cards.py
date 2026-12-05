@@ -105,6 +105,23 @@ def test_a_card_says_the_job_the_score_and_the_baselines(recorded, tmp_path):
         assert f"- {item}" in text
 
 
+def test_a_card_says_the_seeds_of_a_line_run_on_fewer_and_its_mpc(recorded, tmp_path):
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    rec["lines"]["mpc"]["seeds"] = [200, 201, 202, 203]
+    path.write_text(json.dumps(rec))
+    inputs = {**INPUTS, "mpc": "The MPC re-plans every second."}
+    text = cards.card(TASK, inputs, records=recorded, manifests=tmp_path / "none")
+    assert (
+        "MPC on the observation ran on seeds 200 to 203 of each scenario alone, "
+        "against the expert on the same windows." in text
+    )
+    assert "The MPC re-plans every second." in text
+    plain = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "MPC on the observation ran on" in plain
+    assert "re-plans" not in plain
+
+
 def test_a_card_says_which_prices_are_sourced(recorded, tmp_path):
     text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
     scored = tg.make(TASK)[1]

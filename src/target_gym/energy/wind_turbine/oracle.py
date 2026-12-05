@@ -619,20 +619,28 @@ FILTERED = (
 #: window already takes about 6.5 h on bob (2026-11-29).
 OBSERVING_HORIZON = 120
 
+#: The observing MPC solves once every 4 steps, 1 s, and holds its first move
+#: over them (owner, 2026-12-05, "Re-plan every 4 steps (1 s)"), in place of the
+#: horizon file's T_c of one step: a quarter of the solves, each on a quarter of
+#: the moves, so a window takes hours, not days. 1 s is under a third of the
+#: tower's 3.25 s sway and inside K11h's 1.5 s window (``HOLD_WINDOW``).
+REPLAN_STEPS = 4
+
 
 class OnlineRainflow:
     """``oracle`` (an ``Oracle`` on ``wind_model``) with the tower's fatigue
     planned as the ceiling plans it, by rainflow rows (:func:`rainflow_rows`),
     counted online (Loew and Bottasso, WES 7, 1605, 2022): before each solve, on
-    the last plan shifted one step and rerun from the state now, from the
-    state's open turning points. Without rows the receding oracle plans no
-    tower at all. ``step(obs, state)`` as the oracle's."""
+    the last plan shifted one move, each move held its T_c, and rerun from the
+    state now, from the state's open turning points. Without rows the receding
+    oracle plans no tower at all. ``step(obs, state)`` as the oracle's."""
 
     def __init__(self, oracle):
         self.o = oracle
         self.P = int(oracle.P)
+        self.steps = self.P * int(oracle.tc)  # the plan's steps, a row each
         base = oracle.model.data
-        self._zero = (np.zeros((self.P, 2)), np.zeros((self.P, 2)), 0.0)
+        self._zero = (np.zeros((self.steps, 2)), np.zeros((self.steps, 2)), 0.0)
         self.rows = self._zero
         oracle.model = oracle.model._replace(data=lambda s: (*base(s), self.rows))
         step = oracle.model.step
@@ -661,10 +669,11 @@ class OnlineRainflow:
         """The rows on the plan the next solve warm starts from."""
         prev = self.o._plan
         if prev is None:
-            us = np.zeros((self.P, 2))
+            us = np.zeros((self.steps, 2))
         else:
             mv = np.asarray(self.o.shooting.moves(prev), float)
-            us = np.concatenate([mv[1:], mv[-1:] * 0.0], axis=0)
+            mv = np.concatenate([mv[1:], mv[-1:] * 0.0], axis=0)
+            us = np.repeat(mv, int(self.o.tc), axis=0)
         with enable_x64():
             st = float64(state)
             m = self.o.model
@@ -708,7 +717,8 @@ def observation_only_mpc(env, params, plan):
     """The MPC on the observation (v1 item 5), the line ``scripts/record_v1.py``
     records: the receding oracle on ``plan``, the planner's params, with the
     tower's rainflow rows counted online (:class:`OnlineRainflow`), backed off
-    by ``params``' turbulence and planning :data:`OBSERVING_HORIZON` steps, fed
+    by ``params``' turbulence and planning :data:`OBSERVING_HORIZON` steps as
+    moves held :data:`REPLAN_STEPS` steps each, re-planned as often, fed
     the shared estimator's belief in place of the true state
     (``estimation.ObservationOnly``). The filter reads the rating off the
     observation and foresees no gust or curtailment (``_known_events``).
@@ -729,15 +739,16 @@ def observation_only_mpc(env, params, plan):
         channels=tuple(range(7)),
     )
     # The shared Oracle reads its horizon from the horizon file as it is built:
-    # it is built here with the observing horizon in place of the file's P,
-    # and the file and the Oracle are left as they are.
+    # it is built here with the observing horizon and re-plan interval in place
+    # of the file's P and T_c, and the file and the Oracle are left as they are.
     rows = controller.records
     load = rows.load_row
 
     def shorter(kind, name, _load=load):
         row = _load(kind, name)
         if kind == "oracle_horizons":
-            return {**row, "P": OBSERVING_HORIZON}
+            moves = OBSERVING_HORIZON // REPLAN_STEPS
+            return {**row, "P": moves, "T_c_steps": REPLAN_STEPS}
         return row
 
     rows.load_row = shorter

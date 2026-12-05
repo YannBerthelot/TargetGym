@@ -9,6 +9,9 @@ docs/proposals/v1-wind-turbine.md):
   observation and nothing else (``scripts/record_v1.py``);
 - it plans 30 s ahead, the probe's horizon, and leaves the horizon file's 66.5 s
   to every other reader;
+- it solves once every 4 steps (1 s) and holds its first move over them (owner,
+  2026-12-05, "Re-plan every 4 steps (1 s)"), and rides the extreme operating
+  gust without a trip;
 - its filter reads the hidden plant honestly: under S1's controller with its
   published gains on the normal scenario, once the filter has settled, the error
   on the rotor's speed and on the tower top's position, each in units of the
@@ -21,6 +24,7 @@ shared estimator: a window's mean wind is drawn from the scenario's range.
 """
 
 import jax
+import jax.numpy as jnp
 import numpy as np
 import pytest
 
@@ -67,14 +71,43 @@ def test_it_reads_the_observation_only():
 
 
 @pytest.mark.medium
-def test_it_plans_30_s_ahead_and_leaves_the_horizon_file_as_it_was():
-    """The probe's horizon, 120 steps of 0.25 s, in place of the horizon
-    file's 266, which every other reader still gets."""
+def test_it_re_plans_every_second_30_s_ahead_and_leaves_the_horizon_file_as_it_was():
+    """The probe's horizon, 120 steps of 0.25 s, as 30 moves each held 4 steps,
+    in place of the horizon file's 266 moves of one step, which every other
+    reader still gets."""
     from target_gym import records
 
     _, _, policy = _built("normal")
-    assert policy.policy.P == 120
-    assert records.load_row("oracle_horizons", "wind_turbine")["P"] == 266
+    oracle = policy.policy.o
+    assert oracle.tc == 4
+    assert oracle.P * oracle.tc == 120
+    row = records.load_row("oracle_horizons", "wind_turbine")
+    assert (row["P"], row["T_c_steps"]) == (266, 1)
+
+
+@pytest.mark.medium
+def test_it_rides_the_extreme_gust_without_a_trip_solving_once_a_second():
+    """The extreme operating gust (10.5 s) starting 1 s into a window of the
+    scenario that draws it, under the MPC for 12 s: no trip, and one solve
+    every 4 steps, so 12."""
+    env, params, policy = _built("extreme_gust")
+    key = jax.random.PRNGKey(200)
+    obs, state = env.reset_env(key, params)
+    dt = float(params.delta_t)
+    start = (state.time - state.gust_c0) * dt + 1.0
+    state = state.replace(gust_t0=jnp.asarray(start, state.gust_t0.dtype))
+    step = jax.jit(env.step_env)
+    policy.reset()
+    tripped = []
+    for t in range(48):
+        action = jnp.asarray(policy(obs))
+        obs, state, _, _, info = step(jax.random.fold_in(key, t), state, action, params)
+        tripped.append(bool(info["tripped"]))
+    assert not any(tripped)
+    solves = [
+        c for c in policy.policy.certificates if c["applies"] and not c["retried"]
+    ]
+    assert len(solves) == 12
 
 
 @pytest.mark.medium
