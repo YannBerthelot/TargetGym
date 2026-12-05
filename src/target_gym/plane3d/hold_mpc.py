@@ -411,7 +411,8 @@ def observing_filter(env, params, plan):
     the track angle breaks (NaN on the first correction, 2026-12-05). The first
     observation reads every flight field; the gust and the roll integral start
     at the reset's 0, the pitch integral at the trim the stick shows, as the
-    reset sets it. The prior's spread is kept."""
+    reset sets it."""
+    from target_gym.base import FieldReading
     from target_gym.estimation import Belief, Estimator
 
     class HoldEstimator(Estimator):
@@ -427,7 +428,19 @@ def observing_filter(env, params, plan):
                 gust_y=jnp.zeros_like(mean.gust_y),
                 gust_z=jnp.zeros_like(mean.gust_z),
             )
-            return self._correct(Belief(mean, self.prior.cov), obs)
+            # No correction: the mean is the readings already, and correcting
+            # it was ill-conditioned (NaN when compiled on JAX 0.11.2, seed 200
+            # of the high hold). Each read field starts at its reading's
+            # variance, the others at the prior's spread.
+            read = {
+                r.field: v for r, v in self._readings if isinstance(r, FieldReading)
+            }
+            prior = jnp.diag(self.prior.cov)
+            spread = [
+                jnp.asarray(read.get(f, prior[i]), prior.dtype)
+                for i, f in enumerate(self.fields)
+            ]
+            return Belief(mean, jnp.diag(jnp.stack(spread)))
 
     return HoldEstimator(
         env, params, FILTERED, model=plan, known=_known,

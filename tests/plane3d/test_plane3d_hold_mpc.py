@@ -162,18 +162,24 @@ def test_steps_past_the_window_cost_nothing():
 # error is its noise and its rounding (plane/dynamics.py, INSTRUMENTS): x_dot
 # 0.03 m/s and an eighth of a knot (0.064 m/s), z 0.2 m and a foot. So after
 # the first observation and after a minute under the expert, the belief's
-# speeds are within 0.2 m/s and its height within 2 m of the plant's.
+# speeds are within 0.2 m/s and its height within 2 m of the plant's, on a
+# low hold in still air and on a high one in a 50 kt wind.
 
 
-def test_the_belief_is_the_flight_the_readings_show():
+# Seed 200 of the high hold made the compiled first correction NaN on JAX
+# 0.11.2 (an ill-conditioned gain where the mean already equals the readings).
+@pytest.mark.parametrize(
+    "scenario, seed", [("normal", 10_000), ("high_hold_wind", 200)]
+)
+def test_the_belief_is_the_flight_the_readings_show(scenario, seed):
     from target_gym.plane3d.hold_mpc import FILTERED, observing_filter
 
-    env, params = tg.make(RACETRACK, scenario="normal")
+    env, params = tg.make(RACETRACK, scenario=scenario)
     plan = plan_params(get(RACETRACK), params)
     est = observing_filter(env, params, plan)
     expert, memory = tg.make_expert(RACETRACK), None
     memory = expert.reset()
-    key = jax.random.PRNGKey(10_000)
+    key = jax.random.PRNGKey(seed)
     obs, s = env.reset_env(key, params)
     belief = est.reset(obs)
     for t in range(61):
