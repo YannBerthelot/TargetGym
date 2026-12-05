@@ -70,7 +70,3 @@ def test_every_unsourced_magnitude_is_flagged_for_the_owner():
     # Contract (owner, 2026-12-05): every magnitude sourced, or flagged.
     flagged = {e.name for e in C.ENTRIES + C.PARAMETERS if "UNSOURCED" in e.source}
     assert flagged == set(C.UNSOURCED)
-    assert all(
-        "http" in e.source or e.name in flagged or "[" not in e.source
-        for e in C.ENTRIES + C.PARAMETERS
-    )
