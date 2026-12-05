@@ -108,6 +108,40 @@ step's clinker is worth about EUR 61.9.
   weighfeeders 3 to 8 % in practice (one plant, ZKG 2018). Not found: a coal's
   lot-to-lot heating value, the feed's short-term scatter.
 
+## The expert's two scaling factors, by rule (owner, 2026-12-05)
+
+The owner picked "Re-derive by a rule": expert parameters come from a
+practitioner recipe, never a search (2026-11-02). Both rules were written here
+and committed before anything ran; the tuner runs them once on the training
+seeds 100 to 109 and ships what they give. The burning-zone fuel PI (SIMC from
+a fuel step), `T_bz_base`, `sp_trim_max` and `speed_halfwidth` stay as shipped.
+
+1. **Free-lime half-width.** Half the sourced ideal free-lime band: 1.0 to 1.5
+   % (P6, Pretoria Portland Cement's "ideal", Lafarge's "preferably"), a band of
+   0.5 %, so `lime_halfwidth` = 0.25 % (0.0025). The owner's example ("half of
+   it").
+2. **Set-point step.** The rule block's design method: a fuzzy supervisor made
+   linear (Jantzen 1998, as `docs/proposals/expert-protocols-process.md`
+   section 5 writes it) is an integral controller, tuned by SIMC on a
+   supervisory step test.
+   - Test, on each training seed: the fuel PI closed, the trim frozen (step 0),
+     400 steps at the shipped setpoint (eight residence times), then the
+     burning-zone setpoint raised 12 K (5 % of the trim's 2 x 120 K range) for
+     240 steps (2 h, about five residence times). Free lime is read every step
+     from the discharge (a test samples more often than the hourly assay;
+     ours), against an unstepped run on the same keys.
+   - Fit a first-order-plus-dead-time model to each seed's response, take the
+     median (k, tau, theta), and SIMC's PI with tau_c = theta (tight):
+     Kc = tau / (k (tau_c + theta)), tau_I = min(tau, 4 (tau_c + theta)).
+   - K_I = |Kc| / tau_I, in K per s per unit of free-lime fraction. On the rule
+     base's linear part (trend OK) the trim moves 2 `step` e / `lime_halfwidth`
+     a 30 s sample, an integrator of that gain, so
+     `step` = K_I x `lime_halfwidth` x 30 s / 2.
+
+Then the margin is placed again by the zone rule, the expert re-frozen, and the
+room re-checked on seeds 200 to 209 before any record. If the room's interval
+is not clear of zero, the build stops and the figures go to the owner.
+
 ## The rest of the build
 
 | Item | State |
