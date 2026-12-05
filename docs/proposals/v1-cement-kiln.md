@@ -76,6 +76,38 @@ step's clinker is worth about EUR 61.9.
 - **The expert's scaling.** The two scaling factors of the fuzzy supervisor
   were picked by a grid on cost (audit of 2026-11-02), not by a written recipe.
 
+- **Room on the money score** (observation-only MPC planned at the whole value,
+  seeds 200 to 209, trip-free; `scripts/prototypes/process_energy_probes/
+  kiln_room.py`, raw episodes in `results/kiln_room/`):
+
+  | Re-plan, seeds | Scored at the whole value | Scored at the bracket's low end |
+  |---|---|---|
+  | every 10 steps, 200 to 209 | +5.3 % [+1.6, +8.7] | +3.6 % [+3.1, +4.0] |
+  | every 10 steps, 200 to 203 | +9.0 % [-0.1, +16.1] | |
+  | every step, 200 to 203 | +11.7 % [-1.2, +21.3] | |
+
+  The room was +95 % in the old dimensionless score: that score charged the
+  squared free-lime error, which the money score does not. What is left is the
+  expert's off-spec clinker (EUR 0 to 1,700 a window) and 2 to 3 % of its coal.
+  At the low end the MPC still plans at the whole value, so +3.6 % is a lower
+  bound on an MPC priced there. An MPC episode costs about 4 min re-planning
+  every 10 steps and 9.5 min every step.
+- **Tripping never pays** at a 24 h or 30 h restart (lump EUR 178,000 and
+  223,000 against the worst surviving episode's EUR 50,300 under random and
+  extreme actions, `tests/test_failure_cost_bound.py`'s method), but it can at
+  a 3 h restart (lump EUR 22,300).
+- **Rate limits.** No published actuator rate limit was found for the coal
+  feeder or the kiln drive in operation: actuator wear stays unpriced.
+- **Spreads for the catalogue** (each re-read by a second agent): secondary air
+  800 to 1050 C, 1250 C from the newest coolers (Hegde, ICR 2022; CII manual
+  2012, p. 43); 90 to 95 % calcination after the lowest cyclone, at 850 to 900
+  C held to +-10 C (Hegde), so the model's 800 C hot meal sits below the
+  sourced range; free lime +0.33 points per LSF point at 1400 C (Miller, via the
+  CII manual, p. 28), with an LSF standard deviation of 1 a best-practice target
+  (Wilson, ZKG 2013); kiln shell loss 25 to 35 kcal/kg (CII, p. 54); belt
+  weighfeeders 3 to 8 % in practice (one plant, ZKG 2018). Not found: a coal's
+  lot-to-lot heating value, the feed's short-term scatter.
+
 ## The rest of the build
 
 | Item | State |
