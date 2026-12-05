@@ -224,20 +224,26 @@ def rollout_mpc_batch(spec, params, n_seeds: int):
     ``s`` is the episode :func:`rollout` runs on it.
 
     Only for ``GradientMPC``, whose ``_optimize(actions_init, state)`` is a
-    pure function and vmaps as it stands; the Newton and sampling planners
-    keep host state between solves and are parallelised by process instead.
+    pure function and vmaps as it stands; the shared solver's ``Oracle`` and
+    the other planners keep host state between solves and are parallelised by
+    process instead. Any other planner raises ``TypeError``.
 
     Returns ``(values, targets, rewards, trips)``: the first three with a
     leading seed axis, matching :func:`rollout`, and the trips per seed
     (``info["tripped"]``; a trip never ends the window).
     """
     from target_gym.benchmark import run_policy, task_info
-    from target_gym.experts.mpc import plan_params
+    from target_gym.experts.mpc import GradientMPC, plan_params
 
     env = spec.make_env()
-    planner = _BatchedPlanner(
-        spec.make_mpc(env, plan_params(spec, params), disturbances=params)
-    )
+    mpc = spec.make_mpc(env, plan_params(spec, params), disturbances=params)
+    if not isinstance(mpc, GradientMPC):
+        kind = f"{type(mpc).__module__}.{type(mpc).__qualname__}"
+        raise TypeError(
+            f"rollout_mpc_batch vmaps a GradientMPC; {spec.name} plans with "
+            f"{kind}, which keeps state between solves: run rollout per seed"
+        )
+    planner = _BatchedPlanner(mpc)
     task = task_info(spec.name, env, params, n_seeds)
     out = run_policy(planner, env, params, task, seeds=range(n_seeds))
     return (

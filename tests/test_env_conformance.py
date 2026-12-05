@@ -769,21 +769,10 @@ EFFECTIVENESS_SEEDS = 2
 # to demonstrate anything and lost to a constant.
 
 
-#: Experts a plant change left behind. Strict, so PR 9's retune removes the line.
-_STALE_TECS = "TECS's time_const 2 trips the new envelope; PR 9 retunes it"
-_STALE_HOLD = "the hold's gains predate the envelope, the 0.03 rad/s route and the "
-_STALE_HOLD += "decorrelated gust; PR 9 retunes it"
-STALE_EXPERTS = {
-    "formation": _STALE_HOLD,
-    "patrol_range_bearing": _STALE_HOLD,
-    "plane": _STALE_TECS,
-    "plane3d_circle": _STALE_TECS,
-    "plane3d_figure8": _STALE_TECS,
-    "plane3d_heading": _STALE_TECS,
-    "plane3d_racetrack": _STALE_TECS,
-    "plane_energy": _STALE_TECS,
-    "plane_sine": _STALE_TECS,
-}
+#: Experts a plant change left behind, strict, so a retune removes the line.
+#: None is left: the aircraft, formation and patrol experts marked here beat
+#: every constant on the large tier of 2026-12-02.
+STALE_EXPERTS: dict[str, str] = {}
 
 
 @pytest.mark.large

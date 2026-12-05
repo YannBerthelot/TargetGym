@@ -131,6 +131,11 @@ def test_the_scenario_table_adds_up_to_the_headline(expert_on_hvac):
     assert out["read_state"] is False
     assert out["reference"]["rung"] == tg.make_reference("hvac").rung
     assert set(out["lines"]) >= {"current", "J", "room"}
+    # hvac is frozen, so its lines are its v1 record's: the README's +20.5 %.
+    assert out["lines"]["current"] is True
+    assert out["lines"]["room"] == pytest.approx(0.205, abs=5e-4)
+    for r in rows:
+        assert r["room"] == out["lines"]["room_by_scenario"][r["scenario"]]
 
 
 @pytest.mark.medium
@@ -205,6 +210,56 @@ def test_a_policy_that_reads_the_reset_state_runs_compiled_as_on_the_host():
 def test_a_task_outside_the_scored_suite_is_refused():
     with pytest.raises(ValueError, match="not scored"):
         tg.score("plane", lambda obs: obs[:1])
+
+
+# The lines tg.score reports beside a policy's saving. Contract (owner,
+# 2026-12-02, decision 3 of the 0.8.0 release): a frozen task's lines come from
+# its v1 record, the record its card shows, not from the charter-era record:
+# each baseline's J, the room as the card defines it (the best line's saving
+# over the expert, which is the frozen reference), each scenario's room, and
+# whether the record was measured on the tree as it is. The expected figures
+# are the ones docs/cards/*.md and the README print, rounded as printed.
+
+#: Each frozen task's room, from the README's suite table.
+README_ROOM = {
+    "reactor": 0.686,
+    "hvac": 0.205,
+    "cstr": 0.141,
+    "wind_turbine": 0.688,
+    "distillation": 0.066,
+}
+
+
+@pytest.mark.records
+@pytest.mark.parametrize("name", sorted(README_ROOM))
+def test_a_frozen_tasks_lines_carry_the_room_its_card_shows(name):
+    lines = scorecard.lines(name)
+    assert lines["record"] == "v1"
+    assert lines["current"] is True
+    assert lines["room_line"] == "mpc"
+    assert lines["room"] == pytest.approx(README_ROOM[name], abs=5e-4)
+
+
+@pytest.mark.records
+def test_cstrs_lines_are_the_baselines_on_its_card():
+    """docs/cards/cstr.md, its baselines table: J to four figures, savings to
+    a tenth of a percent."""
+    lines = scorecard.lines("cstr")
+    assert lines["J"] == {
+        "nothing": pytest.approx(0.5083, abs=5e-5),
+        "expert": pytest.approx(0.3352, abs=5e-5),
+        "mpc": pytest.approx(0.2878, abs=5e-5),
+        "ppo": pytest.approx(0.8127, abs=5e-5),
+        "sac": pytest.approx(0.6693, abs=5e-5),
+    }
+    assert lines["room_ci"] == pytest.approx([0.102, 0.177], abs=5e-4)
+    assert lines["room_by_scenario"] == {
+        "normal": pytest.approx(0.007, abs=5e-4),
+        "setpoint_move": pytest.approx(0.078, abs=5e-4),
+        "catalyst_loss": pytest.approx(0.489, abs=5e-4),
+        "feed_buildup": pytest.approx(0.284, abs=5e-4),
+        "cooling_loss": pytest.approx(0.272, abs=5e-4),
+    }
 
 
 @pytest.mark.medium
