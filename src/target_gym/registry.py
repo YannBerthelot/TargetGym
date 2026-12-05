@@ -458,6 +458,13 @@ def _ph_evaluation():
     return Evaluation(**ph_neutralization_evaluation())
 
 
+def _cement_kiln_evaluation():
+    from target_gym.cement_kiln.scenarios import cement_kiln_evaluation
+    from target_gym.evaluation import Evaluation
+
+    return Evaluation(**cement_kiln_evaluation())
+
+
 def _hvac_evaluation():
     from target_gym.evaluation import Evaluation
     from target_gym.hvac.scenarios import hvac_evaluation
@@ -1209,7 +1216,11 @@ _SPECS: tuple[EnvSpec, ...] = (
         name="cement_kiln",
         group="industrial",
         # v5: re-record pass, 2026-11-12: long strata (#173), stream fixes.
-        version=5,
+        # v6 (v1 build, owner 2026-12-05): a score in EUR (coal, its CO2 and
+        # off-spec clinker over the day's free-lime limit, drawn in 1.0 to
+        # 2.0 %), an hour's burn-in and the kiln's heat as the window's edge
+        # charge (docs/proposals/v1-cement-kiln.md).
+        version=6,
         env_factory=_cement_kiln,
         params_cls=_LazyParams("target_gym.cement_kiln.env", "CementKilnParams"),
         make_pid=_pid(
@@ -1230,6 +1241,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_scenarios(
             "cement_kiln_scenarios", module="target_gym.cement_kiln.scenarios"
         ),
+        evaluation=_cement_kiln_evaluation,
     ),
     EnvSpec(
         name="boiler_drum",

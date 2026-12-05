@@ -145,3 +145,27 @@ def test_free_lime_holds_on_held_out_seeds():
                 o = np.asarray(obs)
                 errors.append(abs(o[0] - o[7]))
         assert np.mean(errors) < 0.25, f"seed {seed}: {np.mean(errors):.3f} pp"
+
+
+def test_the_expert_holds_its_margin_under_the_days_limit():
+    """v1 (owner, 2026-12-05): the observation's index 7 is the day's free-lime
+    limit, and the expert's setpoint is the limit less its margin, placed by the
+    zone rule. So an expert with margin m on limit L acts, step by step, as one
+    with no margin on limit L - m."""
+    import dataclasses
+
+    from target_gym.cement_kiln.experts import make_cement_kiln_pid_controller
+
+    ctrl = make_cement_kiln_pid_controller()
+    margined = dataclasses.replace(ctrl.params, lime_margin=0.004)
+    plain = dataclasses.replace(ctrl.params, lime_margin=0.0)
+
+    def obs(lime, limit):  # float64, so the limits differ by the margin exactly
+        feed = float(P.raw_meal_nominal)
+        return np.array([lime, 1765.0, 600.0, 900.0, feed, 50.0, 40.0, limit])
+
+    m1 = m2 = ctrl.init_state
+    for lime in (1.9, 1.5, 1.4, 1.7):
+        a1, m1 = ctrl.step(margined, m1, obs(lime, 1.8), np)
+        a2, m2 = ctrl.step(plain, m2, obs(lime, 1.4), np)
+        np.testing.assert_allclose(np.asarray(a1), np.asarray(a2), rtol=1e-12)

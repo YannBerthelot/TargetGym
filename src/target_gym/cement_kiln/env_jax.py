@@ -22,6 +22,7 @@ from target_gym.cement_kiln.env import (
     gas_sweep,
     get_obs,
     steady_profile,
+    stored_value,
 )
 from target_gym.cement_kiln.rendering import _render
 from target_gym.expert_access import RegistryExperts
@@ -85,6 +86,11 @@ class CementKiln(
 
     def reward_terms(self, state, params, tripped=None):
         return compute_reward_terms(state, params, tripped=tripped)
+
+    def stored_value(self, state, params):
+        """The heat the kiln holds, in EUR (``env.stored_value``): the edge
+        charge's store (``scenarios.cement_kiln_evaluation``)."""
+        return stored_value(state, params)
 
     def step_env(
         self,

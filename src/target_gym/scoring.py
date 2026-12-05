@@ -103,6 +103,7 @@ JOB_SCORED = frozenset(
     {
         "battery",
         "boiler_drum",
+        "cement_kiln",
         "compressor_surge",
         "cstr",
         "distillation",
@@ -138,7 +139,6 @@ TRACKED_TERMS = {
     "first_order": _ONE,
     "unstable_cstr": _ONE,
     "four_tank": (("precision_floor", "e_floor", 2),),
-    "cement_kiln": _ONE,
     "boiler_drum": (
         ("level_precision_floor", "e_floor_level", 1),
         ("pressure_precision_floor", "e_floor_pressure", 1),
@@ -162,9 +162,7 @@ def _recycle_power(state, params, tripped):
 #: params, tripped)``, so ``consumption_ratio`` reads the quantity itself. The
 #: other running terms are not consumption. glass_furnace's running term is its
 #: fuel bill, so the ratio reads that term itself.
-CONSUMPTION = {
-    "cement_kiln": lambda state, params, tripped: state.fuel,
-}
+CONSUMPTION: dict = {}
 
 _RVSM = 65.0 * 0.3048  # m
 _RVSM_BAND = "+-65 ft about an acquired altitude, 14 CFR 91 App. G, 2(c)(2)(i)"

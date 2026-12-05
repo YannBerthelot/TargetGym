@@ -278,16 +278,24 @@ def _floor(env, params, state, times):
     return float(jnp.mean(jax.jit(jax.vmap(at))(times)))
 
 
-def test_cement_kiln_measured_reward_has_the_proposals_floor():
-    """``(1.8e-4 / 5e-4)^2`` per step. One draw per sample, so the steps are an
-    hour apart. Zero fuel costs nothing."""
+def test_cement_kiln_measured_reward_charges_off_spec_on_half_the_samples_at_the_limit():
+    """v1 money score (owner, 2026-12-05): a kiln resting exactly on the day's
+    free-lime limit, burning no coal, reads over the limit on half its lab
+    samples (unrounded noise), and each such step is charged the whole value
+    of the step's clinker: 0.5 x 53.82 kg/s x (1 - 0.79 x 0.44) x 30 s x EUR
+    58.8/t = EUR 30.97. One draw per sample, so the steps are an hour apart."""
     env, params, state = _setup("cement_kiln")
     resting = state.replace(
-        lime=state.lime.at[-1].set(state.target_lime), fuel=jnp.float32(0.0)
+        lime=state.lime.at[-1].set(state.target_lime),
+        fuel=jnp.float32(0.0),
+        raw_meal=jnp.float32(53.82),
     )
     times = HELD["cement_kiln"][0][1] * jnp.arange(DRAWS)
     floor = _floor(env, params, resting, times)
-    assert floor == pytest.approx(0.1296, abs=4 * 1.414 * 0.1296 / math.sqrt(DRAWS))
+    step_value = 53.82 * (1.0 - 0.79 * 0.44) * 30.0 / 1000.0 * 58.8
+    # A Bernoulli(0.5) times the step's value: se = 0.5 x value / sqrt(DRAWS).
+    se = 0.5 * step_value / math.sqrt(DRAWS)
+    assert floor == pytest.approx(0.5 * step_value, abs=4 * se)
 
 
 def test_boiler_drum_measured_reward_has_the_steam_meters_floor():

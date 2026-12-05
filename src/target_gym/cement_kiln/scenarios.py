@@ -29,3 +29,18 @@ def cement_kiln_scenarios() -> tuple[dict, ...]:
             events_per_h=1.0 / _SHIFT_H,
         ),
     )
+
+
+def cement_kiln_evaluation() -> dict:
+    """What the score reads of a window (v1 item 2, owner 2026-12-05): every
+    step after an hour's burn-in, and the heat the kiln holds (``env.stored_value``,
+    the coal's fuel and carbon cost per joule) charged once for what the window
+    ends without against its start. The kiln answers a fuel move over about 30
+    min, so a fuel cut near the end would otherwise save coal and leave its
+    off-spec clinker to the next window. A fuller kiln earns nothing.
+
+    The burn-in (120 steps, about two transport delays) is there because the
+    reset lines the kiln out at its nominal fuel, 1.72 % free lime, whatever the
+    day's limit: on about 72 % of windows any policy starts over the limit and
+    needs 25 to 30 min to come under it (placement runs, 2026-12-05)."""
+    return dict(unscored_steps=120, edge_charge="stored_value")
