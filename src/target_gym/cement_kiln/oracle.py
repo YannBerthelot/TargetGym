@@ -107,7 +107,8 @@ class Replanned:
     step in between (the record's coarsest re-plan, v1 owner 2026-12-05): the
     kiln's solid takes about 25 min to cross the kiln and the assay comes
     hourly, so a 5 min re-plan (10 steps) stays well inside both. ``solves``
-    counts the solves. ``step(obs, state)`` as the oracle's."""
+    counts the solves. ``step(obs, state)`` as the oracle's. The record
+    re-plans every step (``observation_only_mpc``)."""
 
     def __init__(self, oracle: Oracle, every: int):
         self.oracle, self.every = oracle, int(every)
@@ -150,11 +151,12 @@ def _filter_env(env):
     return view
 
 
-def observation_only_mpc(env, params, plan, every: int = 10):
+def observation_only_mpc(env, params, plan, every: int = 1):
     """The MPC on the observation (v1 item 5, the owner's reading of
     2026-11-28), the line ``scripts/record_v1.py`` records: the registry's
     planner (``kiln_model``) on ``plan``, re-planning every ``every`` steps
-    (``Replanned``), fed the shared estimator's belief in place of the true
+    (``Replanned``; every step as recorded, owner 2026-12-05: every 10 steps
+    lost about 3 points of room on seeds 200 to 203), fed the shared estimator's belief in place of the true
     state (``estimation.ObservationOnly``). The filter estimates the 16-zone
     solid, lining, calcination and free-lime profiles, the exhaust and the
     feed from the hourly assay, both pyrometers, the exhaust couple and the
