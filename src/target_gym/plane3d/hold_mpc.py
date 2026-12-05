@@ -40,6 +40,7 @@ from target_gym.oracles.shooting import Hinge
 from target_gym.plane.dynamics import (
     BANK_DEMAND_MAX,
     PITCH_DEMAND_MAX,
+    STICK_TRAVEL,
     calibrated_airspeed,
     fuel_flow,
 )
@@ -181,9 +182,15 @@ class HoldMPC:
     at the held actuators. A step past the window's end costs nothing, so the
     plan shrinks with the window. ``step(obs, state)`` re-plans every block
     from ``state`` and returns the move in force. ``solves`` keeps each
-    solve's (status, iterations, seconds)."""
+    solve's (status, iterations, seconds).
 
-    def __init__(self, env, plan, stages=15, block=4, maxiter=150):
+    The solver minimises ``planned``: the charge plus ``suppress`` kg on each
+    planned move's squared change from the one before, the first from the move
+    in force (input move suppression, as DMC tunes it). The energy price makes
+    speed and height nearly free to trade, so without it the plans swing from
+    idle to full power and back (smithers, 2026-12-05)."""
+
+    def __init__(self, env, plan, stages=15, block=4, maxiter=150, suppress=0.05):
         self.model = model = hold_model(env, plan)
         self.stages, self.block, self.maxiter = stages, block, maxiter
         end = int(plan.max_steps_in_episode)
@@ -199,8 +206,13 @@ class HoldMPC:
 
             return jnp.sum(jax.lax.scan(charge, model.state_x(s0), steps)[1])
 
+        def planned(z, s0, held):
+            changes = jnp.diff(jnp.concatenate([held[None], z]), axis=0)
+            return objective(z, s0) + suppress * jnp.sum(changes**2)
+
         self.objective = jax.jit(objective)
-        self._value_and_grad = jax.jit(jax.value_and_grad(objective))
+        self.planned = jax.jit(planned)
+        self._value_and_grad = jax.jit(jax.value_and_grad(planned))
         self.reset()
 
     def reset(self):
@@ -216,12 +228,17 @@ class HoldMPC:
         if self.z is None:
             held = np.clip(np.asarray(self.model.hold(state), float), -1.0, 1.0)
             self.z = np.tile(held, (self.stages, 1))
+        held = self.z[0] if self.move is None else self.move
         shape = self.z.shape
         dtype = jnp.asarray(state.z).dtype
-        scale = max(abs(float(self.objective(jnp.asarray(self.z, dtype), state))), 1.0)
+        held = jnp.asarray(held, dtype)
+        first = self.planned(jnp.asarray(self.z, dtype), state, held)
+        scale = max(abs(float(first)), 1.0)
 
         def fun(flat):
-            v, g = self._value_and_grad(jnp.asarray(flat.reshape(shape), dtype), state)
+            v, g = self._value_and_grad(
+                jnp.asarray(flat.reshape(shape), dtype), state, held
+            )
             return float(v) / scale, np.asarray(g, float).ravel() / scale
 
         res = minimize(
@@ -252,16 +269,53 @@ def _known(state, obs):
     )
 
 
-def observation_only_mpc(env, params, plan, **kwargs):
-    """The MPC on the observation (v1 item 5): :class:`HoldMPC` on ``plan``,
-    the planner's params, fed the shared estimator's belief in place of the
-    true state. ``params`` is the run's own configuration, noise included,
-    which the filter reads its noise from. A host policy: ``policy.reset()``,
-    then ``policy(obs)``."""
-    from target_gym.estimation import Estimator, ObservationOnly
+#: Where the observation reads each flight field (``get_obs_racetrack``); the
+#: position is relative to the pattern's centre, which the reset puts at 0.
+_READ = {
+    "x_dot": 0, "y_dot": 1, "z": 2, "z_dot": 3, "theta": 4, "theta_dot": 5,
+    "phi": 6, "phi_dot": 7, "gamma": 8, "psi": 9, "x": 11, "y": 12, "power": 15,
+    "stick": 16, "aileron": 17,
+}  # fmt: skip
 
-    estimator = Estimator(
+
+def observing_filter(env, params, plan):
+    """The shared estimator on the hold, its belief started from the first
+    observation. The reset draws the pattern's heading uniformly, so the
+    reset's mean has a near-zero velocity, where the filter's linearisation of
+    the track angle breaks (NaN on the first correction, 2026-12-05). The first
+    observation reads every flight field; the gust and the roll integral start
+    at the reset's 0, the pitch integral at the trim the stick shows, as the
+    reset sets it. The prior's spread is kept."""
+    from target_gym.estimation import Belief, Estimator
+
+    class HoldEstimator(Estimator):
+        def reset(self, obs):
+            mean = _known(self.prior.state, obs)
+            read = {f: obs[i].astype(getattr(mean, f).dtype) for f, i in _READ.items()}
+            mean = mean.replace(**read)
+            mean = mean.replace(
+                alpha=mean.theta - mean.gamma,
+                pitch_integ=mean.stick / STICK_TRAVEL,
+                roll_integ=jnp.zeros_like(mean.roll_integ),
+                gust_x=jnp.zeros_like(mean.gust_x),
+                gust_y=jnp.zeros_like(mean.gust_y),
+                gust_z=jnp.zeros_like(mean.gust_z),
+            )
+            return self._correct(Belief(mean, self.prior.cov), obs)
+
+    return HoldEstimator(
         env, params, FILTERED, model=plan, known=_known,
         random_walk={f: GUST_WALK for f in ("gust_x", "gust_y", "gust_z")},
     )  # fmt: skip
+
+
+def observation_only_mpc(env, params, plan, **kwargs):
+    """The MPC on the observation (v1 item 5): :class:`HoldMPC` on ``plan``,
+    the planner's params, fed the shared estimator's belief
+    (``observing_filter``) in place of the true state. ``params`` is the run's
+    own configuration, noise included, which the filter reads its noise from.
+    A host policy: ``policy.reset()``, then ``policy(obs)``."""
+    from target_gym.estimation import ObservationOnly
+
+    estimator = observing_filter(env, params, plan)
     return ObservationOnly(HoldMPC(env, plan, **kwargs), estimator)

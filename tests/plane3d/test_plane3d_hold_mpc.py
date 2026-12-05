@@ -151,3 +151,58 @@ def test_steps_past_the_window_cost_nothing():
     s = s.replace(time=jnp.asarray(int(plan.max_steps_in_episode) - 3, s.time.dtype))
     want = _replayed(env, plan, mpc.model, s, _MOVES, 2, 3)
     assert float(mpc.objective(_MOVES, s)) == pytest.approx(want, rel=1e-4)
+
+
+# -- The filter (``HoldEstimator``) ---------------------------------------------
+#
+# Contract: the belief is the flight the readings show. The reset draws the
+# pattern's heading uniformly, so the reset's mean flies nowhere (its mean
+# velocity is near zero); the belief starts from the first observation
+# instead, which reads every flight field (``env.readings``). Each reading's
+# error is its noise and its rounding (plane/dynamics.py, INSTRUMENTS): x_dot
+# 0.03 m/s and an eighth of a knot (0.064 m/s), z 0.2 m and a foot. So after
+# the first observation and after a minute under the expert, the belief's
+# speeds are within 0.2 m/s and its height within 2 m of the plant's.
+
+
+def test_the_belief_is_the_flight_the_readings_show():
+    from target_gym.plane3d.hold_mpc import FILTERED, observing_filter
+
+    env, params = tg.make(RACETRACK, scenario="normal")
+    plan = plan_params(get(RACETRACK), params)
+    est = observing_filter(env, params, plan)
+    expert, memory = tg.make_expert(RACETRACK), None
+    memory = expert.reset()
+    key = jax.random.PRNGKey(10_000)
+    obs, s = env.reset_env(key, params)
+    belief = est.reset(obs)
+    for t in range(61):
+        b = belief.state
+        assert np.all(np.isfinite([float(getattr(b, f)) for f in FILTERED]))
+        if t in (0, 60):
+            for f in ("x_dot", "y_dot", "z_dot"):
+                assert abs(float(getattr(b, f) - getattr(s, f))) < 0.2, (t, f)
+            assert abs(float(b.z - s.z)) < 2.0, t
+        action, memory = expert.step(memory, obs)
+        obs, s, _, _, _ = env.step_env(jax.random.fold_in(key, t), s, action, params)
+        belief = est.update(belief, action, obs)
+
+
+# Contract: the planner minimises the plant's charge plus move suppression, a
+# price on each planned move's squared change from the one before (the first
+# from the move in force), which picks one plan among those the charge leaves
+# nearly equal (the energy price makes speed and height nearly free to trade).
+# Hand-derived for _MOVES from the move in force 0: the changes square to
+# 0.13, 0.4025 and 0.2549, 0.7874 in all; at 0.1 kg each, 0.07874 kg.
+
+
+def test_the_planner_adds_move_suppression_to_the_plants_charge():
+    from target_gym.plane3d.hold_mpc import HoldMPC
+
+    env, params = tg.make(RACETRACK, scenario="moderate_wind")
+    plan = plan_params(get(RACETRACK), params)
+    mpc = HoldMPC(env, plan, stages=3, block=2, suppress=0.1)
+    _, s = env.reset_env(jax.random.PRNGKey(3), plan)
+    held = jnp.zeros(3)
+    extra = float(mpc.planned(_MOVES, s, held) - mpc.objective(_MOVES, s))
+    assert extra == pytest.approx(0.07874, rel=1e-4)
