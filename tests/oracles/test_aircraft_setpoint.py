@@ -106,6 +106,21 @@ def test_a_solve_never_charges_more_than_the_experts_set_points():
     )
 
 
+@pytest.mark.parametrize("task", ["plane", "plane_sine"])
+def test_the_filter_reads_the_profiles_base_off_the_observed_target(task):
+    # The 2D level is a published shape about a base the reset draws
+    # (plane/env.py, commanded_altitude); the observation shows the level, so
+    # the base follows, and the plan's future levels are the plant's.
+    env, params, obs, state = _start(task, seed=4)
+    est = sp.observing_filter(task, env, params, sp.plan_for(task, params))
+    belief = est.reset(jnp.asarray(obs))
+    np.testing.assert_allclose(
+        float(belief.state.base_target_altitude),
+        float(state.base_target_altitude),
+        atol=2e-3,  # float32 at about 10 km, as above
+    )
+
+
 @pytest.mark.parametrize("task", ["plane", "plane3d_heading"])
 def test_the_filter_starts_at_the_readings_and_the_mpc_flies(task):
     env, params, obs, _ = _start(task, seed=2)

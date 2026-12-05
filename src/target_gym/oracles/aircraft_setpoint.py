@@ -268,6 +268,16 @@ def observing_filter(task, env, params, plan):
 
     def known(state, obs):
         out = {f: obs[i].astype(getattr(state, f).dtype) for f, i in spec.known.items()}
+        if hasattr(state, "base_target_altitude"):
+            # The 2D level is a published shape about a base the reset draws
+            # (``commanded_altitude``): read the base off the level shown, the
+            # shape taken about mid-envelope, where no clip bites.
+            from target_gym.plane.env import commanded_altitude
+
+            mid = 0.5 * (plan.min_alt + plan.max_alt)
+            shape = commanded_altitude(mid, state.time, plan) - mid
+            level = obs[spec.known["target_altitude"]] - shape
+            out["base_target_altitude"] = level.astype(state.base_target_altitude.dtype)
         if hasattr(state, "wave_draft"):  # no wave is foretold
             out.update(wave_draft=jnp.zeros_like(state.wave_draft),
                        wave_shear=jnp.zeros_like(state.wave_shear))  # fmt: skip
