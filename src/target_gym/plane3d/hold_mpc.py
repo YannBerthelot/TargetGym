@@ -305,12 +305,12 @@ class SetpointMPC:
     move in force. The expert reads the observation; the plan reads
     ``state``, the estimator's belief under ``ObservationOnly``."""
 
-    def __init__(self, env, plan, stages=12, block=8, maxiter=100, expert=None):
+    def __init__(self, env, plan, stages=6, block=16, maxiter=50, expert=None):
         import target_gym as tg
 
         self.expert = tg.make_expert(NAME) if expert is None else expert
         self.p = p = plan.replace(continuing=False)
-        self.model = model = hold_model(env, p)
+        self.model = hold_model(env, p)
         self.stages, self.block, self.maxiter = stages, block, maxiter
         end = int(p.max_steps_in_episode)
         steps = jnp.arange(stages * block)
@@ -318,12 +318,20 @@ class SetpointMPC:
         expert_step = self.expert.step
 
         def objective(z, s0, memory):
+            # The plant's step without step_env's bookkeeping (readings of the
+            # reward, the trip's restart): the physics, then the hold's terms,
+            # which are what step_env charges (tested against it).
             def charge(carry, k):
                 s, m = carry
                 action, m = expert_step(m, shaped(env.get_obs(s, p), z[k // block], p))
-                _, s1, r, _, _ = env.step_env(key, s, action, p)
+                a = jnp.clip(action, -1.0, 1.0)
+                s1, _ = compute_next_state_3d(
+                    0.5 * (a[0] + 1.0), a[1] * PITCH_DEMAND_MAX, a[2] * BANK_DEMAND_MAX,
+                    s, p, integration_method=env.integration_method, key=key,
+                )  # fmt: skip
                 s1 = jax.tree_util.tree_map(lambda a, b: a.astype(b.dtype), s1, s)
-                paid = model.replay_cost(s, s1, r)
+                paid = sum(hold.reward_terms(s1, p).values())
+                paid = paid + _price(s, p) * _energy_spent(s, s1, p)
                 return (s1, m), jnp.where(s0.time + k < end, paid, 0.0)
 
             return jnp.sum(jax.lax.scan(charge, (s0, memory), steps)[1])
