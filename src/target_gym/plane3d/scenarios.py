@@ -161,6 +161,17 @@ def racetrack_suite():
     )
 
 
+def racetrack_evaluation() -> dict:
+    """What an evaluation reads (``evaluation.Evaluation``; owner, 2026-12-05,
+    "Charge the end energy"): the flight energy the aircraft ends the window
+    with against what it began with, charged or credited once at the fuel it
+    costs (``plane3d.hold.stored_value``), as pH's tanks are. Without it,
+    slowing down was credited as fuel once per window, the speed shed: 2.35 of
+    the observation-only MPC's 5.32 % saving on the probe of 2026-12-05. The
+    charge needs a step before the window, so the first step is unscored."""
+    return dict(unscored_steps=1, edge_charge="stored_value", edge_credit=True)
+
+
 def circle_suite():
     """``plane3d_circle``'s one window, declared to carry its stream numbers."""
     return (

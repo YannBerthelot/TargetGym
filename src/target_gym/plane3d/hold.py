@@ -12,6 +12,7 @@ from target_gym import reward as R
 from target_gym.plane.dynamics import (
     calibrated_airspeed,
     economy_cost,
+    fuel_flow,
     scheduled_airspeed,
 )
 from target_gym.plane3d.env import (
@@ -72,6 +73,31 @@ def fuel_cost(state, params, xp=jnp):
     engine's flow alone, with ``cost_index`` 0 on the task."""
     tas = airspeed_3d(state, params, xp)
     return economy_cost(state.power, state.z, tas, tas, params, xp)
+
+
+def energy_price(tas, z, params):
+    """The fuel the engines burn for a joule of thrust work at true airspeed
+    ``tas`` and height ``z``: fuel per newton-second (the A320's law,
+    ``plane.dynamics.fuel_flow``) over the airspeed, kg/J."""
+    return fuel_flow(1.0, tas, z, params) / tas
+
+
+def stored_value(state, params):
+    """The flight energy the aircraft holds, in kg of fuel (owner, 2026-12-05:
+    the end energy is charged, both ways, ``evaluation.Evaluation``): the
+    window's mass times ``g z + V^2 / 2``, V the true airspeed in the steady
+    wind (a gust is the air's), at ``energy_price`` for the hold's level and
+    the assigned speed of that mass. Energy is what thrust buys and what slowing
+    gives back, so one price serves both ways."""
+    mass, level = params.initial_mass, state.target_altitude
+    calm = state.replace(
+        gust_x=jnp.zeros_like(state.gust_x),
+        gust_y=jnp.zeros_like(state.gust_y),
+        gust_z=jnp.zeros_like(state.gust_z),
+    )
+    v = airspeed_3d(calm, params)
+    price = energy_price(assigned_tas(level, mass, level, params), level, params)
+    return price * mass * (params.gravity * state.z + 0.5 * v**2)
 
 
 def reward_terms(state, params, xp=jnp, tripped=None):

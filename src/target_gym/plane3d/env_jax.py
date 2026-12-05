@@ -749,6 +749,11 @@ class Plane3DRacetrack(_Airplane3DBase):
             R.total(hold.reward_terms(state, params)),
         )
 
+    def stored_value(self, state, params):
+        """The flight energy in kg of fuel, which the evaluation charges across
+        the window (``plane3d.hold.stored_value``)."""
+        return hold.stored_value(state, params)
+
     def _terms(self, state, params, tripped=None):
         return hold.reward_terms(state, params, tripped=tripped)
 

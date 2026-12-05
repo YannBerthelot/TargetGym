@@ -100,3 +100,18 @@ def make_plane3d_mpc(
         lr=lr,
         lr_end=lr_end,
     )
+
+
+def observation_only_mpc(env, params, plan):
+    """The MPC line ``scripts/record_v1.py`` records (v1 item 5): on
+    ``plane3d_racetrack``, the set-point planner on the shared estimator
+    (``plane3d.oracle_hold``; owner, 2026-12-05: it counts, documented as planning
+    the expert's set points, so its saving is a lower bound on full control).
+    The other 3D tasks have none."""
+    from target_gym.plane3d.env_jax import Plane3DRacetrack
+
+    if not isinstance(env, Plane3DRacetrack):
+        raise LookupError(f"{type(env).__name__} has no observation-only MPC")
+    from target_gym.plane3d.oracle_hold import observation_only_mpc as hold
+
+    return hold(env, params, plan)
