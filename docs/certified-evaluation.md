@@ -170,7 +170,23 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | distillation, normal days | rqmc+anti | about 1 (instrument noise) | pairs 2 000 |
 | distillation, feed steps | rqmc | 20 to 11 000 | pairs 0.3 to 1: not used |
 | hvac | rqmc+kl | 1.2 to 2.6 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
-| wind_turbine | mc | not certifiable as frozen: see below | |
+| wind_turbine | seed_set, once its re-freeze lands (mc until then) | about 1: see below | |
+
+**A published seed set.** `method="seed_set"` gives the value on the task's
+scoring seeds (its record's, 200 to 209 in every scenario), the number
+`tg.score` and the card report. It is exact for those episodes, so `se` is 0;
+`sample_se` is what it would carry as an estimate of the expectation. Two
+policies compared on it are paired on the same seeds. wind_turbine's value
+comes from turbulence through kinked costs (rainflow cycles, pitch travel,
+lost power), where no variance trick measured better than about 1x, so its
+`auto` is this mode: its value on the 60 published scoring seeds, exact for
+those episodes, and about ±17 % per scenario as an estimate of the expected
+value. For the expectation itself, use `method="mc"`: about 3 000 episodes for
+1 %. Every task offers the mode; `auto` uses it on wind_turbine only, since the
+others reach under 1 % of their expectation in seconds to minutes.
+`value_at(..., seed_set=i)` replays exactly the rest of seed `i`'s own episode;
+it is that path's remaining cost, not an expectation, so check critics with
+the default MC instead.
 
 The figures come from `scripts/certified_compare.py` (the reference, 1 024
 episodes each way, per scenario) and `scripts/certified_anti_compare.py` (256

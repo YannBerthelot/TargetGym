@@ -47,7 +47,8 @@ import numpy as np
 #: antithetic pairs 2026x on distillation's normal days, 0.3 to 1 on its steps,
 #: 0.1 to 0.6 on cstr and the reactor, 0.5 to 7 on hvac; hvac's weather in KL
 #: order 17 to 22x (1x on shoulder_season). wind_turbine as frozen holds trip
-#: cascades that RQMC's few replicates can miss outright, so it stays MC.
+#: cascades that RQMC's few replicates can miss outright, so it stays MC until
+#: its re-freeze lands, then takes "seed_set" (owner, 2026-12-05).
 AUTO = {
     "cstr": "rqmc",
     "reactor": "rqmc",
@@ -63,7 +64,9 @@ SOBOL_MAX_DIM = 21_201
 
 class Value(NamedTuple):
     """An estimate and its standard error. ``scenarios`` maps each scenario to
-    its own ``Value`` when the estimate is a suite's. ``trip_rate`` is the share
+    its own ``Value`` when the estimate is a suite's. On a seed set, ``se`` is 0
+    (the value is exact for those episodes) and ``sample_se`` is what it would
+    carry as an estimate of the expectation. ``trip_rate`` is the share
     of episodes with at least one trip (weighted like the mean over a suite;
     on a gap, the plant's episodes), None where nothing reports trips."""
 
@@ -73,6 +76,7 @@ class Value(NamedTuple):
     method: str
     scenarios: dict | None = None
     trip_rate: float | None = None
+    sample_se: float | None = None
 
 
 class Plant(NamedTuple):
@@ -407,7 +411,12 @@ def _suite(values: dict, weights: dict, method: str) -> Value:
         if None in rates
         else sum(weights[s] * v.trip_rate for s, v in values.items())
     )
-    return Value(float(mean), se, episodes, method, values, rate)
+    sample = None
+    if all(v.sample_se is not None for v in values.values()):
+        sample = float(
+            np.sqrt(sum((weights[s] * v.sample_se) ** 2 for s, v in values.items()))
+        )
+    return Value(float(mean), se, episodes, method, values, rate, sample)
 
 
 def _of(policy, scenario):
@@ -434,6 +443,30 @@ def _method(task, method, scenario=None):
     if isinstance(pick, dict):
         return pick.get(scenario, pick["*"]) if scenario is not None else "auto"
     return pick
+
+
+def seed_set(task: str) -> tuple[int, ...]:
+    """The published seeds ``method="seed_set"`` runs: the task's v1 record's
+    scoring seeds, else the charter's (200 to 209)."""
+    import json
+    import pathlib
+
+    from target_gym import charter
+
+    path = pathlib.Path(__file__).parent / "data" / "v1_records" / f"{task}.json"
+    if path.is_file():
+        return tuple(int(x) for x in json.loads(path.read_text())["seeds"])
+    return tuple(charter.ANCHOR_SEEDS)
+
+
+def _on_seeds(c, t) -> Value:
+    """A value exact on its seeds: se 0, the spread across them as sample_se."""
+    c = np.asarray(c, float)
+    spread = float(c.std(ddof=1) / np.sqrt(c.size)) if c.size > 1 else 0.0
+    rate = float(np.mean(np.asarray(t) > 0))
+    return Value(
+        float(c.mean()), 0.0, c.size, "seed_set", trip_rate=rate, sample_se=spread
+    )
 
 
 def _mode(method):
@@ -475,8 +508,8 @@ def sample(
     episodes pair with the design's (:func:`paired`), and one design run serves
     every plant."""
     method = _method(task, method, scenario)
-    if "+" in method:
-        raise ValueError(f"sample runs mc or rqmc; {method!r} runs in an Evaluator")
+    if "+" in method or method == "seed_set":
+        raise ValueError(f"sample runs mc or rqmc, not {method!r}")
     policy = _compiled(policy)
     run, draws = _episodes(task, scenario, policy, plant)
     if method == "mc":
@@ -543,6 +576,9 @@ def value(
             for s in weights(task)
         }  # fmt: skip
         return suite(task, values)
+    if method == "seed_set":
+        run, _ = _episodes(task, scenario, _compiled(_of(policy, scenario)), plant)
+        return _on_seeds(*run(None, list(seed_set(task))))
     if "+" in method:  # antithetic pairs or KL order: the compiled evaluator
         out = Evaluator(
             task, _of(policy, scenario), None, scenarios=[scenario],
@@ -587,6 +623,12 @@ def gap(
             for s in weights(task)
         }  # fmt: skip
         return suite(task, values)
+    if method == "seed_set":
+        pol = _compiled(_of(policy, scenario))
+        seeds = list(seed_set(task))
+        h, t = _episodes(task, scenario, pol, plant)[0](None, seeds)
+        d, _ = _episodes(task, scenario, pol, None)[0](None, seeds)
+        return _on_seeds(np.asarray(h) - np.asarray(d), t)
     if "+" in method:  # antithetic pairs or KL order: the compiled evaluator
         out = Evaluator(
             task, _of(policy, scenario), None, scenarios=[scenario], plants=[plant],
@@ -627,6 +669,43 @@ def _to_go(task, scenario, plant):
     w, ev = evaluation.scored_window(spec, T), evaluation.of(spec)
     stock = None if ev.edge_charge is None else getattr(env, ev.edge_charge)
     return env, params, w.start, w.stop, T, stock, ev.edge_credit, True
+
+
+def _replay(task, policy, state, obs, t, scenario, memory, plant, seed, start_value):
+    """``value_at`` on seed ``seed``'s own step keys (``benchmark.episode_keys``)."""
+    from target_gym.benchmark import episode_keys
+
+    pol = _compiled(policy)
+    env, params, a, b, T, stock, credit, keyed = _to_go(task, scenario, plant)
+    if not 0 <= t <= T:
+        raise ValueError(f"t must lie in [0, {T}]")
+    table = episode_keys(jax.random.PRNGKey(int(seed)), 1, T)[1][:, 0]
+    mem = pol.reset() if memory is None else memory
+    before = jnp.float32(0.0)
+    if stock is not None:
+        before = stock(state, params) if start_value is None else start_value
+
+    def body(c, k):
+        ob, st, mem, cost, ahead, tripped = c
+        action, mem = pol.step(mem, ob)
+        ob, st, r, _, info = env.step_env(
+            table[k] if keyed else None, st, action, params
+        )
+        cost = cost + jnp.where((k >= a) & (k < b), -r, 0.0)
+        if stock is not None:
+            ahead = jnp.where(k == a - 1, stock(st, params), ahead)
+        trip = info.get("tripped", False) if isinstance(info, dict) else False
+        return (ob, st, mem, cost, ahead, tripped | trip), None
+
+    init = (obs, state, mem, jnp.float32(0.0), jnp.float32(before), jnp.bool_(False))
+    run = jax.jit(lambda init: jax.lax.scan(body, init, jnp.arange(t, T))[0])
+    _, last, _, cost, ahead, tripped = run(init)
+    charge = 0.0
+    if stock is not None and t < b:
+        lost = (ahead if t <= a - 1 else jnp.float32(before)) - stock(last, params)
+        charge = float(lost if credit else jnp.maximum(lost, 0.0))
+    v = (float(cost) + charge) / (b - a)
+    return Value(v, 0.0, 1, "seed_set", trip_rate=float(tripped), sample_se=None)
 
 
 class StateEvaluator:
@@ -791,6 +870,7 @@ def value_at(
     episodes: int = 64,
     seed: int = 0,
     start_value=None,
+    seed_set: int | None = None,
 ) -> Value:
     """The value of simulator state ``state``, seen as ``obs``, before step
     ``t`` of ``scenario``: the expected remaining scored cost to the window's
@@ -799,7 +879,16 @@ def value_at(
     policy's carry there (its reset by default). Where the edge charge is not
     credited and ``t`` is past the window's start, ``start_value`` is the store
     at the window's start (by default ``state``'s own). It is the value given
-    the whole state, hidden parts included (docs: "The value of a state")."""
+    the whole state, hidden parts included (docs: "The value of a state").
+
+    ``seed_set=i`` replays exactly the rest of seed ``i``'s own episode, as
+    ``tg.score`` runs it, for a state taken from that episode: one run, se 0.
+    It is that path's remaining cost, not an expectation."""
+    if seed_set is not None:
+        return _replay(
+            task, policy, state, obs, int(t), scenario, memory, plant, seed_set,
+            start_value,
+        )  # fmt: skip
     batch = jax.tree.map(lambda x: jnp.asarray(x)[None], (state, obs))
     mem = (
         None if memory is None else jax.tree.map(lambda m: jnp.asarray(m)[None], memory)
