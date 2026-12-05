@@ -206,3 +206,58 @@ def test_the_planner_adds_move_suppression_to_the_plants_charge():
     held = jnp.zeros(3)
     extra = float(mpc.planned(_MOVES, s, held) - mpc.objective(_MOVES, s))
     assert extra == pytest.approx(0.07874, rel=1e-4)
+
+
+# -- The set-point planner (``SetpointMPC``) ------------------------------------
+#
+# Contract: the planner moves two set points of the expert's own loops, which
+# the expert reads off its observation: the speed it holds, up to
+# ``SPEED_SPAN`` (30 kt) of CAS under the assigned one, and how far outside the
+# pattern it flies, up to ``OFFSET_SPAN`` (1 200 m, inside the 0.75 NM path
+# band), on concentric turns. Its model is the closed loop: the expert on the
+# shaped observation, the plant on the planner's params; a plan is charged
+# what the plant charges for flying it (K8's replay cost).
+#
+# Hand-derived shaping: moves (0, 0) are 15 kt under and 600 m out. On a turn
+# of radius 4 000 m (curvature 1 / 4 000 m^-1) 600 m out is a radius of
+# 4 600 m, curvature 1 / 4 600; the cross-track reads 600 m less; the assigned
+# speed's true airspeed is the TAS of its CAS less 15 kt.
+
+
+def test_the_expert_flies_the_shaped_set_points():
+    from target_gym.plane.dynamics import calibrated_airspeed, scheduled_airspeed
+    from target_gym.plane3d.hold_mpc import shaped
+
+    _, params = tg.make(RACETRACK)
+    obs = jnp.zeros(25).at[2].set(5000.0).at[18].set(120.0)
+    obs = obs.at[20].set(1.0 / 4000.0).at[22].set(150.0)
+    out = shaped(obs, jnp.zeros(2), params)
+    cas = calibrated_airspeed(5000.0, 150.0) - 15.0 * 1852.0 / 3600.0
+    tas = scheduled_airspeed(5000.0, cas, params.target_mach)
+    assert float(out[20]) == pytest.approx(1.0 / 4600.0, rel=1e-5)
+    assert float(out[18]) == pytest.approx(120.0 - 600.0, rel=1e-6)
+    assert float(out[22]) == pytest.approx(float(tas), rel=1e-5)
+    untouched = [i for i in range(25) if i not in (18, 20, 22)]
+    np.testing.assert_array_equal(
+        np.asarray(out)[untouched], np.asarray(obs)[untouched]
+    )
+
+
+def test_a_set_point_plan_is_charged_what_the_plant_charges_for_flying_it():
+    from target_gym.plane3d.hold_mpc import SetpointMPC, shaped
+
+    env, params = tg.make(RACETRACK, scenario="moderate_wind")
+    plan = plan_params(get(RACETRACK), params)
+    expert = tg.make_expert(RACETRACK)
+    mpc = SetpointMPC(env, plan, stages=3, block=2)
+    obs, s = env.reset_env(jax.random.PRNGKey(3), plan)
+    memory = expert.reset()
+    moves = jnp.array([[-1.0, -1.0], [0.0, 0.5], [1.0, -0.5]])
+    want, m = 0.0, memory
+    for k in range(6):
+        action, m = expert.step(m, shaped(env.get_obs(s, plan), moves[k // 2], plan))
+        _, s1, r, _, _ = env.step_env(jax.random.PRNGKey(k), s, action, plan)
+        want += float(mpc.model.replay_cost(s, s1, r))
+        s = s1
+    _, s0 = env.reset_env(jax.random.PRNGKey(3), plan)
+    assert float(mpc.objective(moves, s0, memory)) == pytest.approx(want, rel=1e-4)

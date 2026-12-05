@@ -1,12 +1,20 @@
 """The observation-only MPC of ``plane3d_racetrack``.
 
-A room probe (next five v1 tasks, 2026-12-05). The planner problem is stated
-once, as the shared solver's ``TaskModel`` (``hold_model``), and solved by
-single shooting with L-BFGS-B in the moves' box (``HoldMPC``), as cstr's
-frozen observation-only MPC is. The shared interior-point solver
-(``make_hold_mpc``, ``oracles.controller.Oracle``) runs the same model, but
-its exact Hessians through the 3D plant did not compile in 24 min and 36 GB on
-smithers (2026-12-05), so the probe's line is ``HoldMPC``. The problem:
+A room probe (next five v1 tasks, 2026-12-05). Three planners, in the order
+they were tried:
+
+- the shared interior-point solver (``make_hold_mpc``,
+  ``oracles.controller.Oracle``) on ``hold_model``: its exact Hessians through
+  the 3D plant did not compile in 24 min and 36 GB on smithers;
+- ``HoldMPC``, single shooting by L-BFGS-B on the same model, as cstr's
+  frozen MPC: it flies, but its plans swing from idle to full power and across
+  the altitude band, and below a move suppression of 0.2 kg it left the
+  pattern (4 km off, 312 kt) on a 300 s test;
+- ``SetpointMPC``, the probe's line: the same charge, planned over two set
+  points of the expert's own loops (the speed held, the turns' width), on the
+  closed loop. Bounded inside the bands, smooth, and where the room is.
+
+The problem ``hold_model`` states:
 
 - model: the plant's own step (``compute_next_state_3d``) on the planner's
   params, the turbulence zeroed so the gust decays from the believed one;
@@ -43,6 +51,7 @@ from target_gym.plane.dynamics import (
     STICK_TRAVEL,
     calibrated_airspeed,
     fuel_flow,
+    scheduled_airspeed,
 )
 from target_gym.plane3d import hold
 from target_gym.plane3d.env import (
@@ -259,6 +268,115 @@ class HoldMPC:
         return self.move
 
 
+#: How far the set-point planner may move the expert's set points: CAS under
+#: the assigned speed, and the offset outside the pattern, inside its 0.75 NM
+#: (1 389 m) path band.
+SPEED_SPAN = 30.0 * 1852.0 / 3600.0
+OFFSET_SPAN = 1200.0
+
+
+def shaped(obs, u, p):
+    """``obs`` as the expert reads it to fly the set points of move ``u`` in
+    [-1, 1]^2: its assigned speed ``SPEED_SPAN (u0 + 1) / 2`` of CAS lower
+    (index 22, a true airspeed), and the pattern ``OFFSET_SPAN (u1 + 1) / 2``
+    outside, on concentric turns: the cross-track (18, positive outside) that
+    much less and the curvature (20) of the wider turn."""
+    under = 0.5 * (u[0] + 1.0) * SPEED_SPAN
+    out = 0.5 * (u[1] + 1.0) * OFFSET_SPAN
+    cas = calibrated_airspeed(obs[2], obs[22]) - under
+    tas = scheduled_airspeed(obs[2], cas, p.target_mach)
+    kappa = obs[20] / (1.0 + jnp.abs(obs[20]) * out)
+    return obs.at[22].set(tas).at[18].set(obs[18] - out).at[20].set(kappa)
+
+
+class SetpointMPC:
+    """Receding-horizon planning of the expert's two set points
+    (:func:`shaped`): ``stages`` moves, each held ``block`` steps, chosen by
+    L-BFGS-B in their box to least charge on the closed loop, the expert on
+    the shaped observation and the plant on the planner's params, each step
+    charged as K8's replay charges it (``hold_model``'s ``replay_cost``:
+    minus the reward plus the energy spent at the energy price). A step past
+    the window's end costs nothing. Warm started on the last plan one block
+    on, cold at no change (15 kt under, 600 m out is the box's middle, so the
+    cold start is the box's corner (-1, -1)).
+
+    ``step(obs, state)``: re-plans every block from ``state`` and the
+    expert's memory, then returns the expert's action on ``obs`` shaped by the
+    move in force. The expert reads the observation; the plan reads
+    ``state``, the estimator's belief under ``ObservationOnly``."""
+
+    def __init__(self, env, plan, stages=12, block=8, maxiter=100, expert=None):
+        import target_gym as tg
+
+        self.expert = tg.make_expert(NAME) if expert is None else expert
+        self.p = p = plan.replace(continuing=False)
+        self.model = model = hold_model(env, p)
+        self.stages, self.block, self.maxiter = stages, block, maxiter
+        end = int(p.max_steps_in_episode)
+        steps = jnp.arange(stages * block)
+        key = jax.random.PRNGKey(0)  # the plan's params draw no noise
+        expert_step = self.expert.step
+
+        def objective(z, s0, memory):
+            def charge(carry, k):
+                s, m = carry
+                action, m = expert_step(m, shaped(env.get_obs(s, p), z[k // block], p))
+                _, s1, r, _, _ = env.step_env(key, s, action, p)
+                s1 = jax.tree_util.tree_map(lambda a, b: a.astype(b.dtype), s1, s)
+                paid = model.replay_cost(s, s1, r)
+                return (s1, m), jnp.where(s0.time + k < end, paid, 0.0)
+
+            return jnp.sum(jax.lax.scan(charge, (s0, memory), steps)[1])
+
+        self.objective = jax.jit(objective)
+        self._value_and_grad = jax.jit(jax.value_and_grad(objective))
+        self.reset()
+
+    def reset(self):
+        self.z, self.move, self.solves, self._last = None, None, [], -1
+        self.memory = self.expert.reset()
+
+    def _solve(self, state):
+        import time
+
+        import numpy as np
+        from scipy.optimize import minimize
+
+        start = time.perf_counter()
+        if self.z is None:
+            self.z = -np.ones((self.stages, 2))
+        shape, dtype = self.z.shape, jnp.asarray(state.z).dtype
+        first = self.objective(jnp.asarray(self.z, dtype), state, self.memory)
+        scale = max(abs(float(first)), 1.0)
+
+        def fun(flat):
+            v, g = self._value_and_grad(
+                jnp.asarray(flat.reshape(shape), dtype), state, self.memory
+            )
+            return float(v) / scale, np.asarray(g, float).ravel() / scale
+
+        res = minimize(
+            fun, self.z.ravel(), jac=True, method="L-BFGS-B",
+            bounds=[(-1.0, 1.0)] * self.z.size,
+            options=dict(maxiter=self.maxiter, ftol=1e-10, gtol=1e-8, maxcor=30),
+        )  # fmt: skip
+        z = res.x.reshape(shape)
+        self.move = z[0]
+        self.z = np.concatenate([z[1:], z[-1:]])
+        self.solves.append((int(res.status), int(res.nit), time.perf_counter() - start))
+
+    def step(self, obs, state):
+        t = int(state.time)
+        if self.z is None or t % self.block == 0 or t < self._last:
+            if t < self._last:
+                self.memory = self.expert.reset()
+            self._solve(state)
+        self._last = t
+        move = jnp.asarray(self.move, jnp.asarray(obs).dtype)
+        action, self.memory = self.expert.step(self.memory, shaped(obs, move, self.p))
+        return action
+
+
 def _known(state, obs):
     """What the observation gives exactly: the pattern and its level."""
     return state.replace(
@@ -309,13 +427,16 @@ def observing_filter(env, params, plan):
     )  # fmt: skip
 
 
-def observation_only_mpc(env, params, plan, **kwargs):
-    """The MPC on the observation (v1 item 5): :class:`HoldMPC` on ``plan``,
-    the planner's params, fed the shared estimator's belief
-    (``observing_filter``) in place of the true state. ``params`` is the run's
-    own configuration, noise included, which the filter reads its noise from.
-    A host policy: ``policy.reset()``, then ``policy(obs)``."""
+def observation_only_mpc(env, params, plan, planner="setpoint", **kwargs):
+    """The MPC on the observation (v1 item 5): the probe's line,
+    :class:`SetpointMPC` (``planner="setpoint"``), or the direct planner
+    :class:`HoldMPC` (``"direct"``), on ``plan``, the planner's params, fed the
+    shared estimator's belief (``observing_filter``) in place of the true
+    state. ``params`` is the run's own configuration, noise included, which
+    the filter reads its noise from. A host policy: ``policy.reset()``, then
+    ``policy(obs)``."""
     from target_gym.estimation import ObservationOnly
 
     estimator = observing_filter(env, params, plan)
-    return ObservationOnly(HoldMPC(env, plan, **kwargs), estimator)
+    build = SetpointMPC if planner == "setpoint" else HoldMPC
+    return ObservationOnly(build(env, plan, **kwargs), estimator)
