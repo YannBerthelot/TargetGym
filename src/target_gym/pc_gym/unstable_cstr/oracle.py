@@ -57,23 +57,28 @@ def make_unstable_cstr_mpc(env, params) -> Oracle:
 
 
 #: What the observation-only MPC's estimator tracks: the reactor (the initiator
-#: and the monomer hidden, the temperature read late through its thermocouple),
-#: the scenario's event sizes it does not know, and the feed wander's phase.
+#: and the monomer hidden, the temperature read late through its thermocouple)
+#: and the scenario's event sizes it does not know, the feed's warming carrying
+#: the wander too.
 FILTERED = (
     "I", "M", "T", "sensor_history", "event_size[1]", "event_size[2]",
-    "event_size[3]", "feed_phase",
+    "event_size[3]",
 )  # fmt: skip
 #: The scenarios' events, which neither the filter's model nor the plan carries:
 #: the controller does not know which upset the day brings, or when.
 EVENTS = ("setpoint_step", "feed_T_step", "efficiency_drop", "feed_flow_step")
 #: Seconds for "long ago" and "never", in float32's range.
 _LONG_AGO, _NEVER = -1.0e9, 1.0e9
+#: The wander's period in the model, s: still over any plan (it moves the feed
+#: 1e-5 K over an episode), and a step count the env's int32 clock still wraps
+#: (``wander_second``); a period of 0 divides by zero at the reset.
+_STILL = 1.0e9
 
 
 def without_events(p):
     """``p`` with no scheduled event and the feed's wander held still: the filter
     estimates both (``FILTERED``), and a plan holds them."""
-    return p.replace(**dict.fromkeys(EVENTS, 0.0), feed_T_wander_period=0.0)
+    return p.replace(**dict.fromkeys(EVENTS, 0.0), feed_T_wander_period=_STILL)
 
 
 def observed(params) -> dict:
@@ -82,8 +87,11 @@ def observed(params) -> dict:
     initiator feed as it ran (obs 1) into the belief, the event present and
     lasting at the size the belief holds; ``random_walk`` walks each event's
     size by the scenario's size over the episode (variance size^2 spread over
-    its steps, none where the day has no such event) and the wander's phase a
-    turn a wander period."""
+    its steps, none where the day has no such event). The feed's wander, held
+    still in the model, is read as part of the feed's warming, whose walk adds
+    the most the wander moves the feed in a step: a 10 min sinusoid walked by
+    its phase lagged it, and the plan held the zone 0.4 K off on a normal day
+    (seed 200, 2026-12-05)."""
     p = params
     steps = float(p.max_steps_in_episode)
     span = float(p.I_f_max - p.I_f_min)
@@ -103,7 +111,8 @@ def observed(params) -> dict:
         for i, size in ((1, p.feed_T_step), (2, p.efficiency_drop), (3, p.feed_flow_step))
     }
     period = float(p.feed_T_wander_period)
-    walk["feed_phase"] = 2.0 * math.pi * float(p.delta_t) / period if period else 0.0
+    top = 2.0 * math.pi * float(p.feed_T_wander) * float(p.delta_t) / period if period else 0.0
+    walk["event_size[1]"] = math.hypot(walk["event_size[1]"], top)
     return {"known": known, "random_walk": walk}
 
 

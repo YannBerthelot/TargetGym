@@ -11,7 +11,8 @@ item 5 (the MPC reads the observation only):
   scheduled nor known: in the belief it is present and lasting, its size a
   random walk whose variance over the episode is the scenario's event size
   squared; none on a day without it. The feed's wander is held still in the
-  model and its phase walks a full turn over a wander period.
+  model and read as part of the feed's warming: that walk adds, each step, the
+  most the wander moves the feed in a step (amplitude x 2 pi dt / period).
 
 Expected values by hand from the scenario sizes and the params.
 """
@@ -47,10 +48,9 @@ def test_the_belief_reads_the_setpoint_and_the_initiator_it_ran(step):
 @pytest.mark.parametrize(
     "overrides, field, size",
     [
-        ({"feed_T_step": 5.0}, "event_size[1]", 5.0),
         ({"efficiency_drop": 0.2}, "event_size[2]", 0.2),
         ({"feed_flow_step": 0.1}, "event_size[3]", 0.1),
-        ({}, "event_size[1]", 0.0),
+        ({}, "event_size[2]", 0.0),
     ],
 )
 def test_an_event_walks_by_its_size_over_the_episode(overrides, field, size):
@@ -60,11 +60,16 @@ def test_an_event_walks_by_its_size_over_the_episode(overrides, field, size):
     assert walk[field] == pytest.approx(size / math.sqrt(1800), abs=1e-12)
 
 
-def test_the_feeds_wander_phase_walks_a_turn_a_period():
+@pytest.mark.parametrize("step", [0.0, 5.0])
+def test_the_feeds_warming_walks_by_its_event_and_the_wanders_top_rate(step):
     from target_gym.pc_gym.unstable_cstr.oracle import observed
 
-    walk = observed(P)["random_walk"]
-    assert walk["feed_phase"] == pytest.approx(2 * math.pi * 1.0 / 600.0)
+    walk = observed(P.replace(feed_T_step=step))["random_walk"]
+    # The wander, 1 K over 600 s, moves the feed at most 2 pi / 600 K a second.
+    top = 2 * math.pi * 1.0 * 1.0 / 600.0
+    want = math.sqrt((step / math.sqrt(1800)) ** 2 + top**2)
+    assert walk["event_size[1]"] == pytest.approx(want, rel=1e-12)
+    assert "feed_phase" not in walk
 
 
 def test_an_event_in_the_belief_is_present_and_lasts():
@@ -78,3 +83,19 @@ def test_an_event_in_the_belief_is_present_and_lasts():
     for second in (0.0, 10.0, 1799.0):
         warm = events(known, p, second)[1] - events(calm, p, second)[1]
         assert float(warm) == pytest.approx(3.0, rel=1e-6)
+
+
+def test_the_model_resets_and_steps_with_the_wander_held_still():
+    """The filter's model is a plant it can reset and step (the estimator draws
+    its prior from 1,024 resets): its wander moves the feed under 1e-3 K over
+    an episode."""
+    import jax.numpy as jnp
+
+    from target_gym.pc_gym.unstable_cstr.env import feed_temperature
+    from target_gym.pc_gym.unstable_cstr.oracle import without_events
+
+    m = without_events(P.replace(feed_T_step=5.0))
+    obs, s = UnstableCSTR().reset_env(jax.random.PRNGKey(1), m)
+    assert bool(jnp.all(jnp.isfinite(obs)))
+    drift = feed_temperature(1.0, m, 1800.0) - feed_temperature(1.0, m, 0.0)
+    assert abs(float(drift)) < 1e-3
