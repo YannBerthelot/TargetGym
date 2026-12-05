@@ -143,7 +143,20 @@ scoring seeds.
   window take far longer than its 6.5 h. The tower's rainflow rows are counted
   online (Loew and Bottasso, WES 7, 1605, 2022), before each solve, on the plan
   it warm starts from. The rotor speed is backed off the trip by the scenario's
-  turbulence.
+  turbulence. It solves every step and records 4 seeds a scenario, 200 to 203
+  (owner, 2026-12-05).
+- **A 1 s re-plan was tried and dropped (2026-12-05).** The same 30 s as 30
+  moves held 4 steps each, solved once a second, on seed 200 of each scenario
+  (commit 8a580786): no trip, but it cost 1.2 to 27 times the expert's on every
+  scenario (saving -13.6 overall; normal -19.5, gusty_class_a -21.6,
+  extreme_gust -0.17, near_rated -5.6, near_cut_out -26.3, curtailment -18.8),
+  where solving every step saves +0.60 on near_rated and +0.96 on extreme_gust
+  on the same windows. The loss is the tower: its fatigue cost 60 times the
+  every-step plan's on near_rated, 92 % of the cost on normal. Nor was it faster:
+  6.2 to 6.8 h a window against 6.4 to 10.9 h. A quarter of the solves, but a
+  stage holding 4 steps carries their states and slacks, so its block of the
+  solver's system is about 2.5 times wider (53 against 20) and each solve costs
+  about 4 to 5 times more.
 - **Filter.** The shared estimator (`estimation.Estimator`) on ten fields: the
   rotor speed, the pitch, the torque, the tower's position and velocity, the
   induced velocity, the turbulence, its rotor filter's two lags and the
