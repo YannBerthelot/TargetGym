@@ -1,7 +1,12 @@
-"""The observation-only MPC of ``plane3d_racetrack``, on the shared solver.
+"""The observation-only MPC of ``plane3d_racetrack``.
 
-A room probe (next five v1 tasks, 2026-12-05), the smallest planner the
-shared solver runs for the 3D airframe, built by ``oracles.controller.Oracle``:
+A room probe (next five v1 tasks, 2026-12-05). The planner problem is stated
+once, as the shared solver's ``TaskModel`` (``hold_model``), and solved by
+single shooting with L-BFGS-B in the moves' box (``HoldMPC``), as cstr's
+frozen observation-only MPC is. The shared interior-point solver
+(``make_hold_mpc``, ``oracles.controller.Oracle``) runs the same model, but
+its exact Hessians through the 3D plant did not compile in 24 min and 36 GB on
+smithers (2026-12-05), so the probe's line is ``HoldMPC``. The problem:
 
 - model: the plant's own step (``compute_next_state_3d``) on the planner's
   params, the turbulence zeroed so the gust decays from the believed one;
@@ -19,8 +24,8 @@ shared solver runs for the 3D airframe, built by ``oracles.controller.Oracle``:
   owner on PR 251): this planner leaves that one-off to the score;
 - limits: none. The ground is the one trip, thousands of metres down.
 
-The solver holds each move ``block`` steps (4 s) and plans ``stages`` moves;
-the Oracle re-plans every block. The estimator (``estimation.Estimator``)
+The planner holds each move ``block`` steps (4 s) and plans ``stages`` moves,
+and re-plans every block. The estimator (``estimation.Estimator``)
 filters the flight state, the inner loop's two integrals and the gust, and
 reads the pattern off the observation (``_known``).
 """
@@ -30,7 +35,7 @@ from __future__ import annotations
 import jax
 import jax.numpy as jnp
 
-from target_gym.oracles.controller import Oracle, TaskModel
+from target_gym.oracles.controller import Oracle, TaskModel, hinge_costs
 from target_gym.oracles.shooting import Hinge
 from target_gym.plane.dynamics import (
     BANK_DEMAND_MAX,
@@ -169,6 +174,74 @@ def make_hold_mpc(env, plan, stages: int = 15, block: int = 4) -> Oracle:
         controller.records.load_row = load
 
 
+class HoldMPC:
+    """Receding-horizon single shooting on ``hold_model``: ``stages`` moves,
+    each held ``block`` steps, chosen by L-BFGS-B in the moves' box to least
+    charge (``objective``), warm started on the last plan one block on, cold
+    at the held actuators. A step past the window's end costs nothing, so the
+    plan shrinks with the window. ``step(obs, state)`` re-plans every block
+    from ``state`` and returns the move in force. ``solves`` keeps each
+    solve's (status, iterations, seconds)."""
+
+    def __init__(self, env, plan, stages=15, block=4, maxiter=150):
+        self.model = model = hold_model(env, plan)
+        self.stages, self.block, self.maxiter = stages, block, maxiter
+        end = int(plan.max_steps_in_episode)
+        steps = jnp.arange(stages * block)
+
+        def objective(z, s0):
+            d = {"task": model.data(s0)}
+
+            def charge(x, k):
+                x1, cost, y, _, _ = model.step(d, x, z[k // block], k)
+                paid = cost + hinge_costs(model.hinges, y)
+                return x1, jnp.where(s0.time + k < end, paid, 0.0)
+
+            return jnp.sum(jax.lax.scan(charge, model.state_x(s0), steps)[1])
+
+        self.objective = jax.jit(objective)
+        self._value_and_grad = jax.jit(jax.value_and_grad(objective))
+        self.reset()
+
+    def reset(self):
+        self.z, self.move, self.solves, self._last = None, None, [], -1
+
+    def _solve(self, state):
+        import time
+
+        import numpy as np
+        from scipy.optimize import minimize
+
+        start = time.perf_counter()
+        if self.z is None:
+            held = np.clip(np.asarray(self.model.hold(state), float), -1.0, 1.0)
+            self.z = np.tile(held, (self.stages, 1))
+        shape = self.z.shape
+        dtype = jnp.asarray(state.z).dtype
+        scale = max(abs(float(self.objective(jnp.asarray(self.z, dtype), state))), 1.0)
+
+        def fun(flat):
+            v, g = self._value_and_grad(jnp.asarray(flat.reshape(shape), dtype), state)
+            return float(v) / scale, np.asarray(g, float).ravel() / scale
+
+        res = minimize(
+            fun, self.z.ravel(), jac=True, method="L-BFGS-B",
+            bounds=[(-1.0, 1.0)] * self.z.size,
+            options=dict(maxiter=self.maxiter, ftol=1e-10, gtol=1e-8, maxcor=30),
+        )  # fmt: skip
+        z = res.x.reshape(shape)
+        self.move = z[0]
+        self.z = np.concatenate([z[1:], z[-1:]])  # the next solve's start
+        self.solves.append((int(res.status), int(res.nit), time.perf_counter() - start))
+
+    def step(self, obs, state):
+        t = int(state.time)
+        if self.z is None or t % self.block == 0 or t < self._last:
+            self._solve(state)
+        self._last = t
+        return self.move
+
+
 def _known(state, obs):
     """What the observation gives exactly: the pattern and its level."""
     return state.replace(
@@ -180,7 +253,7 @@ def _known(state, obs):
 
 
 def observation_only_mpc(env, params, plan, **kwargs):
-    """The MPC on the observation (v1 item 5): ``make_hold_mpc`` on ``plan``,
+    """The MPC on the observation (v1 item 5): :class:`HoldMPC` on ``plan``,
     the planner's params, fed the shared estimator's belief in place of the
     true state. ``params`` is the run's own configuration, noise included,
     which the filter reads its noise from. A host policy: ``policy.reset()``,
@@ -191,4 +264,4 @@ def observation_only_mpc(env, params, plan, **kwargs):
         env, params, FILTERED, model=plan, known=_known,
         random_walk={f: GUST_WALK for f in ("gust_x", "gust_y", "gust_z")},
     )  # fmt: skip
-    return ObservationOnly(make_hold_mpc(env, plan, **kwargs), estimator)
+    return ObservationOnly(HoldMPC(env, plan, **kwargs), estimator)

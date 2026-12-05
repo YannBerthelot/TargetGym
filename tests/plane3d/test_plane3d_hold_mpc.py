@@ -103,3 +103,51 @@ def test_the_planner_charges_what_the_env_charges_plus_the_energy_spent():
     assert spent > 0.0
     assert charged == pytest.approx(replay, rel=1e-9)
     assert replay == pytest.approx(-float(reward) + price * spent, rel=1e-6)
+
+
+# -- The receding planner (``HoldMPC``): single shooting on ``hold_model`` ------
+#
+# Contract: a plan of ``stages`` moves, each held ``block`` steps, is charged
+# what the plant charges for flying it (K8's replay cost: minus the reward,
+# plus the energy spent at the energy price), summed over the steps that fall
+# inside the window; steps past the window's end cost nothing, as no plant
+# runs past it (the shared solver's G9).
+
+_MOVES = jnp.array([[0.2, 0.0, 0.3], [-0.4, 0.05, 0.1], [0.0, -0.02, -0.2]])
+
+
+def _replayed(env, plan, model, s, moves, block, steps):
+    """What the plant charges for flying ``moves``, each held ``block`` steps,
+    over ``steps`` steps from ``s``."""
+    total = 0.0
+    for k in range(steps):
+        u = moves[k // block]
+        _, s1, r, _, _ = env.step_env(jax.random.PRNGKey(k), s, u, plan)
+        total += float(model.replay_cost(s, s1, r))
+        s = s1
+    return total
+
+
+def _receding(stages=3, block=2):
+    from target_gym.plane3d.hold_mpc import HoldMPC
+
+    env, params = tg.make(RACETRACK, scenario="moderate_wind")
+    plan = plan_params(get(RACETRACK), params)
+    return env, plan, HoldMPC(env, plan, stages=stages, block=block)
+
+
+def test_a_plan_is_charged_what_the_plant_charges_for_flying_it():
+    env, plan, mpc = _receding()
+    _, s = env.reset_env(jax.random.PRNGKey(3), plan)
+    for t in range(30):
+        s = env.step_env(jax.random.PRNGKey(t), s, jnp.array([-0.2, 0.1, 0.5]), plan)[1]
+    want = _replayed(env, plan, mpc.model, s, _MOVES, 2, 6)
+    assert float(mpc.objective(_MOVES, s)) == pytest.approx(want, rel=1e-4)
+
+
+def test_steps_past_the_window_cost_nothing():
+    env, plan, mpc = _receding()
+    _, s = env.reset_env(jax.random.PRNGKey(3), plan)
+    s = s.replace(time=jnp.asarray(int(plan.max_steps_in_episode) - 3, s.time.dtype))
+    want = _replayed(env, plan, mpc.model, s, _MOVES, 2, 3)
+    assert float(mpc.objective(_MOVES, s)) == pytest.approx(want, rel=1e-4)
