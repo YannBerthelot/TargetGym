@@ -171,3 +171,32 @@ def test_the_expert_holds_its_margin_under_the_days_limit():
         a1, m1 = ctrl.step(margined, m1, obs(lime, 1.8), np)
         a2, m2 = ctrl.step(plain, m2, obs(lime, 1.4), np)
         np.testing.assert_allclose(np.asarray(a1), np.asarray(a2), rtol=1e-12)
+
+
+def _tuner():
+    import importlib.util
+    import pathlib
+
+    path = (
+        pathlib.Path(__file__).resolve().parents[2]
+        / "scripts"
+        / "tune_industrial_experts.py"
+    )
+    spec = importlib.util.spec_from_file_location("tune_industrial_experts", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_scaling_rule_is_half_the_ideal_band_and_jantzens_integrator():
+    """docs/proposals/v1-cement-kiln.md, the expert's two scaling factors:
+    half-width = half of the 1.0 to 1.5 % ideal band; from a step test fitted
+    as k = -0.002 per K (free-lime fraction), tau = 1200 s, theta = 600 s, SIMC
+    tight (tau_c = theta) gives Kc = 1200 / (0.002 x 1200) = 500 K per unit and
+    tau_I = min(1200, 4 x 1200) = 1200 s, so K_I = 500 / 1200 K/s per unit, and
+    step = K_I x 0.0025 x 30 / 2 = 0.015625 K a sample."""
+    halfwidth, step = _tuner().kiln_scaling_rule(
+        k=-0.002, tau=1200.0, theta=600.0, dt=30.0
+    )
+    assert halfwidth == pytest.approx(0.0025, rel=1e-12)
+    assert step == pytest.approx(0.015625, rel=1e-9)
