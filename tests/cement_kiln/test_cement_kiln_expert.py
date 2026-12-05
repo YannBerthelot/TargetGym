@@ -60,8 +60,10 @@ def _setpoint_move(lime, trend):
 
 
 def _lime(level):
-    """Free lime in pp at ``level`` half-widths from the 1.2 pp target."""
-    return 1.2 + 100.0 * level * tg.make_expert("cement_kiln").params.lime_halfwidth
+    """Free lime in pp at ``level`` half-widths from the setpoint: the 1.2 pp
+    limit the observation reads, less the expert's margin (v1, 2026-12-05)."""
+    p = tg.make_expert("cement_kiln").params
+    return 1.2 - 100.0 * p.lime_margin + 100.0 * level * p.lime_halfwidth
 
 
 @pytest.mark.parametrize(
