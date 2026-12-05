@@ -29,15 +29,26 @@ _FT, _KT, _DEG = 0.3048, 1852.0 / 3600.0, 3.141592653589793 / 180.0
 UNSOURCED = ("airspeed_drift", "pitch_demand_dead_band")
 
 _ASE = (
-    "ICAO Doc 9574 and FAA AC 91-85B: a group's mean altimetry system error "
-    "within 80 ft"
+    "FAA AC 91-85B, App. A, A.5.2.1: a group's mean altimetry system error "
+    "'should not exceed 80 ft' (https://www.faa.gov/documentLibrary/media/"
+    "Advisory_Circular/AC_91-85B.pdf); 14 CFR 91 App. G: 'may not exceed 80 feet'"
 )
 _ASI = (
-    "EASA CS 25.1323(b), 14 CFR 25.1323(b): airspeed system error within 3 % "
-    "of CAS or 5 kt, the greater; 3 % of the hold's 150 m/s TAS at 5 000 m"
+    "14 CFR 25.1323(c): airspeed system error 'may not exceed three percent or "
+    "five knots, whichever is greater' (https://www.ecfr.gov/current/title-14/"
+    "section-25.1323); 3 % of the hold's 150 m/s TAS at 5 000 m"
 )
-_GPS = "GPS SPS Performance Standard, 5th ed. (2020): horizontal error <= 8 m (95 %)"
-_ROLL = "Airbus A320 FCTM, normal law: full lateral stick commands 15 deg/s of roll"
+_GPS = (
+    "GPS SPS Performance Standard, 5th ed. (2020), Table 3.8-3: '<= 8 m 95% "
+    "Horizontal Error' (https://www.gps.gov/sites/default/files/2025-07/"
+    "2020-SPS-performance-standard.pdf); 8 / 2.45 m an axis"
+)
+_ROLL = (
+    "A320 family FCOM, quoted by NTSB DCA19LA134: roll at a 'maximum rate of "
+    "15 deg/second when the sidestick is at the stop' (https://data.ntsb.gov/Docket/"
+    "Document/docBLOB?ID=10016489&FileExtension=pdf&FileName=DCA19LA134+-+Ops+HP+"
+    "Group+Factual+-+FINAL-Rel.pdf); the bank demand's 90 deg in 6 s"
+)
 _IRS = (
     "Honeywell Laseref VI (special missions): 'Attitude 0.05 degree 2 sigma' "
     "(https://www.honeywellaerospace.com/us/en/learn/products/sensors/laseref-vi-"

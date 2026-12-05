@@ -72,9 +72,10 @@ owner accepts the band prices as ours, as on cstr's band (2026-11-29).
 `transfer/catalogues/plane3d_racetrack.py`, its magnitudes from sources where a
 search found any (every page fetched twice):
 
-- **Sourced:** altimeter bias 80 ft (ICAO Doc 9574, AC 91-85B); airspeed bias
-  3 % (CS 25.1323(b)); GPS noise 3.3 m (GPS SPS PS 2020); bank-demand rate
-  90 deg in 6 s (A320 FCTM); passenger mass +1.1 % (EASA 2009 survey); airframe
+- **Sourced:** altimeter bias 80 ft (FAA AC 91-85B A.5.2.1, 14 CFR 91 App. G);
+  airspeed bias 3 % (14 CFR 25.1323(c)); GPS noise 3.3 m (GPS SPS PS 2020,
+  Table 3.8-3); bank-demand rate 90 deg in 6 s (A320 FCOM's 15 deg/s, quoted by
+  NTSB DCA19LA134); passenger mass +1.1 % (EASA 2009 survey); airframe
   drag +0.65 % as zero-lift drag +1.3 % (Boeing, ICAO 2002); empty-mass growth
   +0.57 % on test plants (same).
 - **Weak:** static-port delay 2 s (a 1994 patent's lag can; NASA's YF-12A);
