@@ -1476,7 +1476,9 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         # The follower's own gust; the lead's sits in ``gust_history``.
         disturbance_fields=("gust_own",),
-        noise_fields=("turbulence_sigma",),
+        # The air's turbulence, and the wind estimate's error that puts the
+        # station given off the true one.
+        noise_fields=("turbulence_sigma", "wind_estimate_sigma"),
         fingerprint_sources=(
             "plane/dynamics.py",
             "plane3d/dynamics.py",
