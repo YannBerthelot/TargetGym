@@ -1,11 +1,11 @@
 {
- "commit": "",
+ "commit": "b8af4c1bf50d2b092ae3dfc03bf251313d36e465",
  "dirty": false,
- "env": "cement_kiln-v5",
- "expert": "6b3e9ba293d70d9d",
+ "env": "cement_kiln-v6",
+ "expert": "0b45431dbf0a5240",
  "fingerprint": "0a04bb245c0301e8",
  "format": 1,
- "generated": "2026-12-05T20:15:12+00:00",
+ "generated": "2026-12-06T14:17:23+00:00",
  "kind": "expert",
  "params": {
   "sensor_noise_scale": 1.0
