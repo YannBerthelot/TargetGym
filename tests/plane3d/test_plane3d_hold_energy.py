@@ -116,3 +116,22 @@ def test_a_cut_to_idle_at_the_end_saves_almost_nothing_once_charged():
     uncharged = -uncharged  # cost is minus the reward
     assert np.all(uncharged < 0)  # the cut burns less fuel inside the window
     assert np.all(np.abs(charged) <= 0.2 * np.abs(uncharged))
+
+
+# Contract (base.canonical_reset; record_v1's doing-nothing line, the hidden
+# plants' actuator memory): the hold's actuators start where the reset left
+# them, its trim (``trim_action``: the throttle and pitch that hold the
+# established level, wings level). So holding them is level flight: a minute
+# of it in still air stays inside the 100 ft band.
+
+
+def test_doing_nothing_holds_the_trim_the_reset_left():
+    env, params = tg.make(RACETRACK, scenario="calm")
+    _, s = env.reset_env(jax.random.PRNGKey(5), params)
+    held = env.initial_action(s, params)
+    np.testing.assert_array_equal(np.asarray(s.actuator_held), np.asarray(held))
+    np.testing.assert_allclose(held, env.trim_action(s, params))
+    level = float(s.target_altitude)
+    for t in range(60):
+        s = env.step_env(jax.random.PRNGKey(t), s, held, params)[1]
+    assert abs(float(s.z) - level) < 100 * 0.3048

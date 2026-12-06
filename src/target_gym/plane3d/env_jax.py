@@ -754,6 +754,13 @@ class Plane3DRacetrack(_Airplane3DBase):
         the window (``plane3d.hold.stored_value``)."""
         return hold.stored_value(state, params)
 
+    def initial_action(self, state, params):
+        """Where the reset leaves the actuators: the trim that holds the
+        established level, wings level (``trim_action``), which doing nothing
+        holds and a hidden plant's actuator starts from (aircraft family's
+        finding of 2026-12-05)."""
+        return self.trim_action(state, params)
+
     def _terms(self, state, params, tripped=None):
         return hold.reward_terms(state, params, tripped=tripped)
 
