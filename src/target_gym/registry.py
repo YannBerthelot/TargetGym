@@ -648,7 +648,10 @@ _SPECS: tuple[EnvSpec, ...] = (
         group="aircraft",
         env_factory=_plane_energy,
         params_cls=_LazyParams("target_gym.plane.env", "PlaneParams"),
-        make_pid=_pid("make_plane_pid_controller", module="target_gym.plane.experts"),
+        # TECS with AIM 4-4-10's level-off on each clearance (owner, 2026-12-06).
+        make_pid=_pid(
+            "make_plane_energy_pid_controller", module="target_gym.plane.experts"
+        ),
         make_mpc=None,
         baselines_note=(
             "No oracle ships until the 2D oracle is rebuilt for the Amendment 2 "
