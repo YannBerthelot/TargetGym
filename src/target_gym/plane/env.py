@@ -815,6 +815,42 @@ def airspeed(state, params, xp=jnp):
     return xp.sqrt((state.x_dot - wind_x) ** 2 + (state.z_dot - wind_z) ** 2)
 
 
+def energy_price(tas, z, params):
+    """The fuel the engines burn for a joule of thrust work at true airspeed
+    ``tas`` and height ``z``: fuel per newton-second (``fuel_flow``) over the
+    airspeed, kg/J."""
+    return fuel_flow(1.0, tas, z, params) / tas
+
+
+def stored_value(state, params):
+    """The flight energy the aircraft holds, on the score's scale (owner,
+    2026-12-06, relayed: the end energy is charged both ways, protocol item 1):
+    the window's mass times ``g z + V^2 / 2``, ``V`` the true airspeed with the
+    gust taken out (the gust is the air's), at ``energy_price`` for the
+    window's level and assigned speed, and at the economy term's
+    ``economy_weight / economy_scale`` a kilogram of fuel. As the racetrack's
+    (``plane3d.hold.stored_value``)."""
+    calm = state.replace(
+        gust_x=jnp.zeros_like(state.gust_x), gust_z=jnp.zeros_like(state.gust_z)
+    )
+    v = airspeed(calm, params)
+    level = state.target_altitude
+    assigned = target_airspeed(state.replace(z=level), params)
+    price = energy_price(assigned, level, params)
+    per_kg = params.economy_weight / params.economy_scale
+    return (
+        per_kg * price * params.initial_mass * (params.gravity * state.z + 0.5 * v**2)
+    )
+
+
+def plane_evaluation() -> dict:
+    """What plane's evaluation reads (``evaluation.Evaluation``): the flight
+    energy the window ends with against what it began with, charged or
+    credited once (``stored_value``), as the racetrack's and pH's. The charge
+    needs a step before the window, so the first step is unscored."""
+    return dict(unscored_steps=1, edge_charge="stored_value", edge_credit=True)
+
+
 def compute_reward_v1(state: PlaneState, params: PlaneParams, xp=jnp):
     """Log-scaled altitude tracking, optionally coupled to an airspeed hold.
 

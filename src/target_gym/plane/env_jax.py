@@ -33,6 +33,7 @@ from target_gym.plane.env import (
     compute_reward,
     compute_reward_terms,
     get_obs,
+    stored_value,
     target_airspeed,
     wind_on,
 )
@@ -228,6 +229,16 @@ class Airplane2D(
         params = self.default_params if params is None else params
         lever = (state.power - params.idle_power) / (1.0 - params.idle_power)
         return jnp.stack([2.0 * lever - 1.0, state.theta / PITCH_DEMAND_MAX])
+
+    def initial_action(self, state, params):
+        """Where the actuators start (``base.canonical_reset``): the trim the
+        reset flies, so a hidden plant's actuator memory starts there too."""
+        return self.trim_action(state, params)
+
+    def stored_value(self, state, params):
+        """The flight energy on the score's scale, which plane's evaluation
+        charges across the window (``plane.env.stored_value``)."""
+        return stored_value(state, params)
 
     def compute_reward(self, state, params):
         return compute_reward(state, params)
