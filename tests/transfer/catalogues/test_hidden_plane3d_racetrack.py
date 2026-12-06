@@ -78,3 +78,23 @@ def test_the_reward_is_the_indicated_terms():
         float(total), rel=1e-6
     )
     assert isinstance(plant, IndicatedParams) and jnp.isfinite(total)
+
+
+def test_the_cap_reads_the_airspeed_drift_too():
+    # The rule agreed with the aircraft session (2026-12-06): the limits read
+    # true + bias + drift. A drift of d m/s a second reads d t high after t s:
+    # 600 s at 1 kt in 1 200 s is half a knot, 0.2572 m/s of airspeed.
+    d = 1852.0 / 3600.0 / 1200.0
+    env, plant, _, state = _established(airspeed_drift=d)
+    state = state.replace(time=jnp.asarray(600, state.time.dtype))
+    tas = airspeed_3d(state, plant)
+    obs = env.get_obs(state, plant)
+    # The same state read without the drift carries the same reading noise.
+    plain = env.get_obs(state, plant.replace(airspeed_drift=0.0))
+    indicated = calibrated_airspeed(state.z, tas + 0.2572)
+    cap = hold.holding_cap(state.target_altitude, plant)
+    want = (jnp.maximum(indicated - cap, 0.0) / plant.speed_band) ** 2
+    assert float(obs[23] - plain[23]) == pytest.approx(0.2572, rel=1e-3)
+    assert float(env.reward_terms(state, plant)["running"]) == pytest.approx(
+        float(want), rel=1e-3, abs=1e-9
+    )

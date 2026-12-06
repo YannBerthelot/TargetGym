@@ -28,17 +28,29 @@ class IndicatedParams(PlaneParams3D):
     altimeter_error: float = 0.0
     #: Indicated over true airspeed, less 1.
     airspeed_error: float = 0.0
+    #: The airspeed reading's drift, m/s a second since the window began.
+    airspeed_drift: float = 0.0
+
+
+def _drift(state, params):
+    """The airspeed reading's drift so far, m/s."""
+    return params.airspeed_drift * state.time * params.delta_t
 
 
 def _indicated(state, params):
     """``state`` as the instruments show it: ``altimeter_error`` higher, its
-    airspeed ``1 + airspeed_error`` times the true one, the wind as it is."""
+    airspeed ``1 + airspeed_error`` times the true one plus the drift so far,
+    the wind as it is (the rule agreed with the aircraft session: the limits
+    read the true value with the bias and the drift, not the noise or delay)."""
     wx, wy, wz = (
         params.wind_x + state.gust_x,
         params.wind_y + state.gust_y,
         params.wind_z + state.gust_z,
     )
-    k = 1.0 + params.airspeed_error
+    air = jnp.sqrt(
+        (state.x_dot - wx) ** 2 + (state.y_dot - wy) ** 2 + (state.z_dot - wz) ** 2
+    )
+    k = 1.0 + params.airspeed_error + _drift(state, params) / jnp.maximum(air, 1.0)
     return state.replace(
         z=state.z + params.altimeter_error,
         x_dot=wx + k * (state.x_dot - wx),
@@ -55,12 +67,18 @@ class IndicatedHold(Plane3DRacetrack):
         return widen(super().default_params, IndicatedParams)
 
     def _off(self, params):
-        return (params.altimeter_error != 0.0) | (params.airspeed_error != 0.0)
+        return (
+            (params.altimeter_error != 0.0)
+            | (params.airspeed_error != 0.0)
+            | (params.airspeed_drift != 0.0)
+        )
 
     def _observe(self, state, params):
         obs = super()._observe(state, params)
         read = obs.at[2].add(params.altimeter_error)
-        read = read.at[23].multiply(1.0 + params.airspeed_error)
+        read = read.at[23].set(
+            read[23] * (1.0 + params.airspeed_error) + _drift(state, params)
+        )
         return pick(self._off(params), read, obs)
 
     def _limits(self, state, params, tripped=None):

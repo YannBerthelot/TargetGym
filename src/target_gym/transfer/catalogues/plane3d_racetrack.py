@@ -86,9 +86,9 @@ ENTRIES = (
     ),  # fmt: skip
     Entry(
         "airspeed_drift",
-        "generic",
-        "drift",
-        23,
+        "deviation",
+        "shift",
+        "airspeed_drift",
         thirds(1.0 * _KT / 1200.0),
         "UNSOURCED, ours: a pitot or total-temperature probe drifting a knot "
         "over the 20 min window (water in a line, a probe heater's cycling)",
