@@ -1,6 +1,6 @@
 # Wind Turbine: the task card
 
-A v1 candidate, not frozen yet; its development stamp is wind_turbine-v6.
+Frozen as `TargetGym/wind_turbine-v1` on 2026-12-06 at commit `c90a4bb081` (wind_turbine-v6).
 
 wind_turbine-v1 was first frozen on 2026-12-01. No release shipped that version, so it was frozen again in place on 2026-12-06 on a fixed plant, and every line was recorded again (owner, 2026-12-02 and 2026-12-04). The certified-evaluation study had found the expert's expected cost decided by rare cascades of overspeed trips that the 10 scored seeds a scenario never drew: a reset in a rotor wind over 32.5 m/s started at fine pitch, since the balancing pitch was sought only up to 30 deg, and tripped again at every restart. The reset now balances to feather; a trip keeps the turbine down for its 2 h restart, so a window holds at most one; and a smooth overspeed supervisor from about 1.10 times rated, reading the rotor in the free wind, feathers whatever the controller sends, so no controller tried reaches the trip.
 
@@ -84,3 +84,12 @@ The rest stay unsourced (owner, 2026-11-30: the callout, frozen with the bracket
 - Operation below rated wind (Regions 1.5 and 2) outside the near-rated transition, and a lidar's preview of the wind ahead.
 - The turbulence's full spectrum. The hub's turbulence is a first-order fit with the IEC Kaimal integral time scale; under the Kaimal spectrum itself the expert's cost doubles (certified-evaluation study, 2026-12-03). A realism question for the 0.10.0 batch, not a change in this version.
 - Doing nothing reproduced across software stacks. With the pitch held, the overspeed supervisor is the only feedback on the rotor, and that loop carries float rounding far: the line's cost moves by up to 17 % between the recording stack (Python 3.14, JAX 0.11.2) and CI's records stack (Python 3.13, JAX 0.6.2), while the expert's moves by 5e-5 at most. CI holds it to its record at the usual 1e-3 on the recording stack, and to its trips on the other (owner, 2026-12-04).
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/wind_turbine-v1")
+```
