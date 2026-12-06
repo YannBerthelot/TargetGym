@@ -46,10 +46,12 @@ import numpy as np
 #: 20 to 11 000 on its steps, hvac 1.2 to 2.6. Over RQMC, at equal work:
 #: antithetic pairs 2026x on distillation's normal days, 0.3 to 1 on its steps,
 #: 0.1 to 0.6 on cstr and the reactor, 0.5 to 7 on hvac; hvac's weather in KL
-#: order 17 to 22x (1x on shoulder_season). wind_turbine as frozen holds trip
-#: cascades that RQMC's few replicates can miss outright, so it stays MC until
-#: its re-freeze lands, then takes "seed_set" (owner, 2026-12-05).
+#: order 17 to 22x (1x on shoulder_season). wind_turbine's expected cost is set
+#: by rare trip cascades that RQMC's few replicates can miss outright, so since
+#: its re-freeze (PR 373) it is reported on its record's seeds (owner,
+#: 2026-12-05).
 AUTO = {
+    "wind_turbine": "seed_set",
     "cstr": "rqmc",
     "reactor": "rqmc",
     "hvac": "rqmc+kl",

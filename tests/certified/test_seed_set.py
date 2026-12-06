@@ -68,3 +68,20 @@ def test_a_seed_replays_the_rest_of_its_episode():
         task, ref, state, obs, t, scenario, memory=memory, seed_set=seed
     )
     assert v.mean == pytest.approx(want, rel=1e-5) and v.se == 0.0
+
+
+# wind_turbine's expected cost is set by rare trip cascades that RQMC's few
+# replicates can miss, so after its re-freeze (PR 373) ``auto`` reports it on
+# the record's seeds (owner, 2026-12-05). The record's expert J is the oracle,
+# recorded by ``tg.score`` on another stack (py3.14, JAX 0.11.2), hence the
+# records marker; the expert does not trip, so the stacks agree closely.
+@pytest.mark.medium
+@pytest.mark.records
+def test_wind_turbines_auto_value_is_its_record():
+    rec = json.loads((RECORDS / "wind_turbine.json").read_text())
+    v = certified.value("wind_turbine", tg.make_reference("wind_turbine"))
+    for row in rec["lines"]["expert"]["scenarios"]:
+        got = v.scenarios[row["scenario"]]
+        assert got.method == "seed_set" and got.se == 0.0
+        assert got.episodes == len(rec["seeds"])
+        assert got.mean == pytest.approx(row["J_reference"], rel=1e-4)
