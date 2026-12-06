@@ -31,8 +31,15 @@ of operating time. `v.scenarios` then holds each scenario's own value. Lower is
 better, as for `J` everywhere in TargetGym.
 
 The policy takes the forms `tg.score` takes, `policy(obs) -> action` or the
-experts' `reset` and `step`, and it runs compiled, every episode at once. A
-policy that keeps Python state, or reads the simulator's state, is refused.
+experts' `reset` and `step`, and it runs compiled, every episode at once.
+
+A policy that runs on the host also works, such as an MPC solved in SciPy or one
+that keeps Python state or reads the simulator's state (`tg.FullState`). It
+runs one episode at a time, as `tg.score` runs it, so it is much slower. It
+takes `method="mc"` or `"seed_set"` only, because the other methods script the
+draws inside a compiled rollout. Under `"auto"` it gets `"seed_set"` where
+the task uses it, and `"mc"` otherwise. `gap` runs it on the plant and on the
+design model with the same seeds, so its gap is paired as for any policy.
 
 ## Probing during training
 
@@ -110,7 +117,7 @@ window, plus what is left of the edge charge, in `value`'s units. Pass the
 policy's own memory there as `memory=`. `values_at` takes a batch of states
 with a leading axis and runs them in one compiled program, which is how to
 check a critic on thousands of states. Averaged over reset states at `t = 0`,
-it is `value`.
+it is `value`. Both run the policy compiled; a host policy is refused here.
 
 **What V(s) conditions on.** It is the value given the whole simulator state,
 hidden parts included: filter and disturbance states, a hidden plant's

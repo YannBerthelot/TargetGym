@@ -223,14 +223,16 @@ def _value(name: str, env):
 
 
 def run(
-    name, scenario, kind_or_policy, seeds, steps=None, terms=False, params=None
-) -> dict:
+    name, scenario, kind_or_policy, seeds, steps=None, terms=False, params=None,
+    env=None,
+) -> dict:  # fmt: skip
     """``{"seeds", "costs", "trips"}``: each seed's mean cost per step over the run
     and whether it tripped; with ``terms``, each reward term's mean per step too.
-    ``kind_or_policy`` is a :func:`policy` kind or any ``benchmark`` policy."""
+    ``kind_or_policy`` is a :func:`policy` kind or any ``benchmark`` policy;
+    ``env`` as :func:`stream` takes it."""
     from target_gym.benchmark import run_policy, task_info
 
-    s, params = stream(name, scenario, steps, params)
+    s, params = stream(name, scenario, steps, params, env)
     pol = (
         policy(name, scenario, kind_or_policy, steps, params)
         if isinstance(kind_or_policy, str)

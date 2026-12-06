@@ -218,19 +218,46 @@ def _form(policy, jit: bool):
     return "compiled", _Pure(policy)
 
 
-def host_episode(spec, params, policy, seed) -> dict:
+def host_episode(spec, params, policy, seed, env=None) -> dict:
     """One episode of a host ``policy`` on ``params`` and ``seed``, reset first:
     its ``cost`` as the charter reads it, its ``trip`` (1 if it tripped), its
     actuators' ``travel`` and ``reversals``, and its cost by ``terms``: each
     reward term's mean a step over the scored window, and the edge charge where
-    the task has one, which add up to the cost."""
+    the task has one, which add up to the cost. ``env`` runs that environment
+    instead of the task's own (a hidden plant)."""
     from target_gym import eval as E
     from target_gym.api import as_policy
 
     own = as_policy(policy)
     if callable(getattr(own, "reset", None)):
         own.reset()
-    return _episode_record(spec, E.run_episode(spec, params, own, seed=int(seed)))
+    return _episode_record(
+        spec, E.run_episode(spec, params, own, seed=int(seed), env=env)
+    )
+
+
+def host_run(name, scenario, policy, seeds, params=None, env=None) -> dict:
+    """``{"costs", "trips"}`` per seed of a host ``policy`` on a scored run
+    (``scoring_runs``), one at a time as it keeps its own memory; ``params``
+    and ``env`` as ``scoring_runs.stream`` takes them."""
+    from target_gym import scoring_runs
+    from target_gym.api import as_policy
+    from target_gym.benchmark import CallablePolicy
+    from target_gym.runners.runners import reads_state
+
+    costs, trips = [], []
+    for seed in seeds:
+        own = as_policy(policy)
+        if callable(getattr(own, "reset", None)):
+            own.reset()
+        call = own if reads_state(own) else (lambda o, s, own=own: own(o))
+        adapter = CallablePolicy(
+            lambda _t, call=call: call, name="policy", oracle=reads_state(own)
+        )
+        out = scoring_runs.run(name, scenario, adapter, [seed], params=params, env=env)
+        costs += out["costs"]
+        trips += out["trips"]
+    return {"costs": costs, "trips": trips}
 
 
 def _episode_record(spec, e) -> dict:
@@ -308,24 +335,7 @@ def _scenario_run(
                 start=getattr(policy, "start", None),
             )
             return {"costs": out["costs"], "trips": out["trips"]}
-        from target_gym.benchmark import CallablePolicy
-
-        costs, trips = [], []
-        for seed in seeds:  # one at a time: the policy keeps its own memory
-            from target_gym.api import as_policy
-            from target_gym.runners.runners import reads_state
-
-            own = as_policy(policy)
-            if callable(getattr(own, "reset", None)):
-                own.reset()
-            call = own if reads_state(own) else (lambda o, s, own=own: own(o))
-            adapter = CallablePolicy(
-                lambda _t, call=call: call, name="policy", oracle=reads_state(own)
-            )
-            out = scoring_runs.run(name, scenario, adapter, [seed])
-            costs += out["costs"]
-            trips += out["trips"]
-        return {"costs": costs, "trips": trips}
+        return host_run(name, scenario, policy, seeds)
     if isinstance(policy, FullState):
         # A FullState that reads the state only at the reset (the experts' form
         # with ``start``) runs compiled, as on the host doing nothing on

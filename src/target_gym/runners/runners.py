@@ -102,7 +102,7 @@ def _action_bounds(env, params) -> tuple[np.ndarray, np.ndarray]:
 
 
 def one_episode(
-    spec, params, policy: Callable, seed: int = 0, task=None, record=None
+    spec, params, policy: Callable, seed: int = 0, task=None, record=None, env=None
 ) -> dict:
     """``benchmark.run_policy``'s one-episode run of ``policy`` on
     ``PRNGKey(seed)``, the loop every helper here runs.
@@ -114,11 +114,12 @@ def one_episode(
     ``task`` overrides the :class:`~target_gym.benchmark.TaskInfo`
     (``eval.run_episode``'s band), and ``record`` names per-step quantities to
     keep, as ``run_policy`` has it. The result's ``read_state`` says whether
-    the policy was given the state.
+    the policy was given the state. ``env`` runs that environment instead of
+    the task's own (a hidden plant, ``target_gym.transfer``).
     """
     from target_gym.benchmark import CallablePolicy, run_policy, task_info
 
-    env = spec.make_env()
+    env = spec.make_env() if env is None else env
     wants_state = reads_state(policy)
     call = policy if wants_state else (lambda obs, state: policy(obs))
     adapter = CallablePolicy(lambda _task: call, name="policy", oracle=wants_state)

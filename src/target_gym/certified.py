@@ -339,6 +339,62 @@ def _compiled(policy):
     return policy
 
 
+def _host(policy) -> bool:
+    """Whether ``tg.score`` runs ``policy`` on the host, one episode at a time
+    (a ``FullState`` reading the state only at the reset runs compiled)."""
+    from target_gym.api import FullState
+    from target_gym.scorecard import _form
+
+    inner = policy.policy if isinstance(policy, FullState) else None
+    if all(callable(getattr(inner, m, None)) for m in ("reset", "step", "start")):
+        return False
+    return _form(policy, True)[0] == "host"
+
+
+def _host_method(task, method, scenario):
+    """A host policy's method: no scripted draws, so ``"mc"`` or
+    ``"seed_set"``; under ``"auto"`` the task's if it is one of them."""
+    picked = _method(task, method, scenario)
+    if picked in ("mc", "seed_set"):
+        return picked
+    if method == "auto":
+        return "mc"
+    raise ValueError(
+        f"a policy run on the host takes 'mc' or 'seed_set', not {method!r}: "
+        "the other methods script the draws inside a compiled rollout"
+    )
+
+
+def _host_runs(task, scenario, policy, plant, seeds):
+    """Each seed's cost and trip for a host ``policy``, as ``tg.score`` runs
+    it, on the design model or ``plant``."""
+    from target_gym import scorecard, scoring_runs
+    from target_gym.api import make_reference
+    from target_gym.registry import get
+
+    spec, env = get(task), None if plant is None else plant.env
+    if task in scoring_runs.PROTOCOLS:
+        params = spec.make_test_params()
+        params = params if plant is None else plant.apply(params)
+        out = scorecard.host_run(task, scenario, policy, seeds, params, env)
+        return np.asarray(out["costs"], float), np.asarray(out["trips"]) > 0
+    params = make_reference(task).params(scenario)
+    params = params if plant is None else plant.apply(params)
+    runs = [scorecard.host_episode(spec, params, policy, s, env=env) for s in seeds]
+    return (
+        np.asarray([r["cost"] for r in runs], float),
+        np.asarray([r["trip"] for r in runs]) > 0,
+    )
+
+
+def _host_seeds(task, method, episodes, replicates, seed, seeds):
+    if method == "seed_set":
+        return list(seed_set(task))
+    if seeds is not None:
+        return [int(s) for s in seeds]
+    return list(_draw(0, "mc", episodes, replicates, seed)[1])
+
+
 def _episodes(task, scenario, policy, plant):
     """``(run, draws)`` for one scenario: ``run(u, seeds)`` gives each seed's
     cost as ``tg.score`` reads it, the reset scripted by ``u``'s rows (full
@@ -567,8 +623,8 @@ def value(
     weighted by operating time (``scenarios`` then holds each). A mapping
     gives each scenario its own policy, as ``tg.score`` takes one. ``plant``
     runs it on a hidden plant instead of the design model. ``episodes`` per
-    scenario; ``seeds``, with ``"mc"``, runs exactly those."""
-    method = _method(task, method, scenario)
+    scenario; ``seeds``, with ``"mc"``, runs exactly those. A policy run on the
+    host takes ``"mc"`` or ``"seed_set"``, one episode at a time."""
     if scenario is None:
         values = {
             s: value(task, _of(policy, s), s, plant=plant, method=method,
@@ -576,6 +632,12 @@ def value(
             for s in weights(task)
         }  # fmt: skip
         return suite(task, values)
+    if _host(_of(policy, scenario)):
+        method = _host_method(task, method, scenario)
+        ss = _host_seeds(task, method, episodes, replicates, seed, seeds)
+        c, t = _host_runs(task, scenario, _of(policy, scenario), plant, ss)
+        return _on_seeds(c, t) if method == "seed_set" else _estimate(c, t, "mc", 1)
+    method = _method(task, method, scenario)
     if method == "seed_set":
         run, _ = _episodes(task, scenario, _compiled(_of(policy, scenario)), plant)
         return _on_seeds(*run(None, list(seed_set(task))))
@@ -614,8 +676,8 @@ def gap(
     the design model, each seed's episode on both (common random numbers), so
     the error is that of the difference. Over the suite when ``scenario`` is
     None. A plant whose reset makes other draws than the design's breaks the
-    pairing and is refused under RQMC."""
-    method = _method(task, method, scenario)
+    pairing and is refused under RQMC. A policy run on the host takes ``"mc"``
+    or ``"seed_set"``, one episode at a time on each."""
     if scenario is None:
         values = {
             s: gap(task, _of(policy, s), plant, s, method=method, episodes=episodes,
@@ -623,6 +685,16 @@ def gap(
             for s in weights(task)
         }  # fmt: skip
         return suite(task, values)
+    if _host(_of(policy, scenario)):
+        method = _host_method(task, method, scenario)
+        ss = _host_seeds(task, method, episodes, replicates, seed, None)
+        h, t = _host_runs(task, scenario, _of(policy, scenario), plant, ss)
+        d, _ = _host_runs(task, scenario, _of(policy, scenario), None, ss)
+        diff = h - d
+        return (
+            _on_seeds(diff, t) if method == "seed_set" else _estimate(diff, t, "mc", 1)
+        )
+    method = _method(task, method, scenario)
     if method == "seed_set":
         pol = _compiled(_of(policy, scenario))
         seeds = list(seed_set(task))
