@@ -227,6 +227,16 @@ What changed against the table above:
   extreme gust. By term, both on seeds 200 to 203 (the card's breakdown): 66 %
   of the saving is production the reference leaves and 42 % the tower's fatigue.
   The MPC spends 36 % more pitch travel, -8 % of the saving.
+- **Item 6.** `tests/energy/wind_turbine/`, `tests/test_failure_cost_bound.py`
+  and `tests/test_env_conformance.py` for wind_turbine, on bob at ce82b336
+  (2026-12-06): 216 passed and 4 skipped by design, the same four as the first
+  freeze.
+- **Item 7.** `target_gym.benchmark_speed`, batch 256, one core on bob
+  (2026-12-06): 0.0712 M steps/s, so a 2400-step window's share of the batch is
+  34 ms.
+- **Item 9.** `scripts/freeze_v1.py wind_turbine` on the clean commit c90a4bb0
+  (2026-12-06), `data/v1/wind_turbine.json`: `TargetGym/wind_turbine-v1`, plant
+  d7ed0fd6f183aa34, scoring 17aec201deaa5a68, reference c73b147c5a8b97b3.
 
 ## Left for v2
 
