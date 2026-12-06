@@ -10,7 +10,7 @@ trips. canary: each line's cost per seed on the scoring seeds, with the stack, t
 compare across Python and JAX versions. endprobe: the score's edge charge must
 make a fuel cut at the window's end cost more than it saves (v1 item 2, no
 gameable end): the expert, and the expert with its fuel at the minimum over the
-window's last 10, 30, 60 or 120 steps (``CUTS``), on the scoring seeds.
+window's last 2 to 120 steps (``CUTS``), on the scoring seeds.
 Run from a checkout with PYTHONPATH=src:scripts.
 """
 
@@ -110,8 +110,8 @@ class _CutAtEnd:
         return action, (inner, t + 1)
 
 
-#: The cuts' lengths, steps of 30 s: 5 min to the hour the score burns in.
-CUTS = (10, 30, 60, 120)
+#: The cuts' lengths, steps of 30 s: 1 min to the hour the score burns in.
+CUTS = (2, 4, 6, 10, 30, 60, 120)
 
 
 def endprobe(out: pathlib.Path) -> None:
