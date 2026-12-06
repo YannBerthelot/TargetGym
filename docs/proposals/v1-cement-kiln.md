@@ -69,22 +69,39 @@ step's clinker is worth about EUR 61.9.
   lime, whatever the day's limit. On about 72 % of windows any policy starts
   over the limit and needs 25 to 30 min to come under it. The score reads from
   step 120 (an hour, about two transport delays).
-- **The zone rule's outcome.** At every margin from 0 to 0.5 % under the limit
-  (the zone's centre), the expert makes off-spec clinker on at least 3 of the 10
-  placement seeds (110, 115, 116) after the burn-in; the rule keeps the centre,
-  0.5 %, with those three unheld.
+- **The zone rule's outcome.** With the grid-scaled expert, at every margin
+  from 0 to 0.5 % under the limit (the zone's centre) the expert made off-spec
+  clinker on at least 3 of the 10 placement seeds (110, 115, 116) after the
+  burn-in. With the rule-scaled expert (below) the rule again keeps the centre,
+  0.5 %: it holds 111 and 118, and 110, 115, 116 and 117 go over the limit from
+  every candidate (unheld).
 - **The expert's scaling.** The two scaling factors of the fuzzy supervisor
   were picked by a grid on cost (audit of 2026-11-02), not by a written recipe.
+  They are now set by the two rules below.
 
 - **Room on the money score** (observation-only MPC planned at the whole value,
   seeds 200 to 209, trip-free; `scripts/prototypes/process_energy_probes/
   kiln_room.py`, raw episodes in `results/kiln_room/`):
+
+  Against the grid-scaled expert (2026-12-05):
 
   | Re-plan, seeds | Scored at the whole value | Scored at the bracket's low end |
   |---|---|---|
   | every 10 steps, 200 to 209 | +5.3 % [+1.6, +8.7] | +3.6 % [+3.1, +4.0] |
   | every 10 steps, 200 to 203 | +9.0 % [-0.1, +16.1] | |
   | every step, 200 to 203 | +11.7 % [-1.2, +21.3] | |
+
+  Against the rule-scaled expert, frozen as the reference (2026-12-06; the
+  MPC's episodes are the same, only the reference changed):
+
+  | Re-plan, seeds | Scored at the whole value | Scored at the bracket's low end |
+  |---|---|---|
+  | every step, 200 to 209 | +12.2 % [+6.2, +17.5] | |
+  | every 10 steps, 200 to 209 | +9.6 % [+5.3, +13.4] | +3.8 % [+3.3, +4.2] |
+
+  The rule-scaled expert costs more than the grid's (it makes off-spec clinker
+  on 9 of the 10 scoring seeds, EUR 0 to 2,800 a window), so the room grew. The
+  room holds at both ends of the bracket, the owner's condition for the freeze.
 
   The room was +95 % in the old dimensionless score: that score charged the
   squared free-lime error, which the money score does not. What is left is the
@@ -142,13 +159,21 @@ Then the margin is placed again by the zone rule, the expert re-frozen, and the
 room re-checked on seeds 200 to 209 before any record. If the room's interval
 is not clear of zero, the build stops and the figures go to the owner.
 
+What the rules gave (2026-12-06, `tune_industrial_experts.py --kiln-scaling`):
+free lime moves -0.0304 % per K of setpoint, with tau 103 s and theta 155 s
+(medians over seeds 100 to 109). SIMC then gives Kc = 1,089 per unit of
+free-lime fraction and tau_I = 103 s, so K_I = 10.6 K per s per unit, and
+`step` = 10.6 x 0.0025 x 30 / 2 = 0.398 K a sample (the grid had 0.1 K on a
+0.4 % half-width). The zone rule keeps the margin at 0.5 %, and the room
+re-check above is clear of zero.
+
 ## The rest of the build
 
 | Item | State |
 |---|---|
 | 3 expert | Swain and Subudhi's rule base over the burning-zone PI, margin 0.5 %, frozen as the reference |
-| 4 baselines | nothing, expert, observation-only MPC (4 seeds), PPO, SAC |
-| 5 room | observation-only MPC re-planning every 10 steps (5 min), checked against every step on seeds 200 to 203 |
+| 4 baselines | nothing, expert, observation-only MPC (10 seeds, every step), PPO, SAC |
+| 5 room | observation-only MPC re-planning every step (owner, 2026-12-05), +12.2 % [+6.2, +17.5] on seeds 200 to 209 |
 | 6 checks | published figure: specific heat about 3.3 GJ/t; tripping never pays; expert beats nothing; determinism; jit and vmap |
 | 7 speed | 0.15 s an episode in a batch (probe) |
 | certified | plain MC; the certified evaluator's RQMC cannot script the kiln's reset (its 4,000-step steady-profile march unrolls into 4.66 M equations) |
