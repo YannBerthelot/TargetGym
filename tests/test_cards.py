@@ -105,6 +105,23 @@ def test_a_card_says_the_job_the_score_and_the_baselines(recorded, tmp_path):
         assert f"- {item}" in text
 
 
+def test_a_card_says_the_seeds_of_a_line_run_on_fewer_and_its_mpc(recorded, tmp_path):
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    rec["lines"]["mpc"]["seeds"] = [200, 201, 202, 203]
+    path.write_text(json.dumps(rec))
+    inputs = {**INPUTS, "mpc": "The MPC re-plans every second."}
+    text = cards.card(TASK, inputs, records=recorded, manifests=tmp_path / "none")
+    assert (
+        "MPC on the observation ran on seeds 200 to 203 of each scenario alone, "
+        "against the expert on the same windows." in text
+    )
+    assert "The MPC re-plans every second." in text
+    plain = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "MPC on the observation ran on" in plain
+    assert "re-plans" not in plain
+
+
 def test_a_card_says_which_prices_are_sourced(recorded, tmp_path):
     text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
     scored = tg.make(TASK)[1]
@@ -254,6 +271,37 @@ def test_a_breakdown_the_record_does_not_bear_out_is_refused(
     inputs = {**INPUTS, "breakdown": {"source": "a probe", "terms": terms}}
     with pytest.raises(SystemExit, match=says):
         cards.card(TASK, inputs, records=recorded, manifests=tmp_path / "none")
+
+
+def test_a_breakdown_of_a_line_run_on_fewer_seeds_takes_the_expert_on_them(
+    recorded, tmp_path
+):
+    """A line run on fewer seeds (record_v1.LINE_SEEDS) is compared with the
+    expert on its own windows, as its saving is: the expert's column sums to
+    the line's J_reference there, not to the expert's J over every seed."""
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    # On seeds 200 and 201 the expert costs 3.5; over every seed, 3.
+    rec["lines"]["mpc"].update(seeds=[200, 201], J_reference=3.5)
+    path.write_text(json.dumps(rec))
+    on_its_seeds = {
+        "Plan not taken": {"expert": 2.5, "mpc": 1.262},
+        "Effluent": {"expert": 1.0, "mpc": 1.369},
+    }
+    inputs = {**INPUTS, "breakdown": {"source": "a probe", "terms": on_its_seeds}}
+    text = cards.card(TASK, inputs, records=recorded, manifests=tmp_path / "none")
+    assert "| Total | 3.5 | 2.631 | +100.0 % |" in text
+    assert (
+        "Both columns are on seeds 200 to 201, the ones MPC on the observation "
+        "ran on." in text
+    )
+    with pytest.raises(SystemExit, match="sum to 3,"):
+        cards.card(
+            TASK,
+            {**INPUTS, "breakdown": BREAKDOWN},
+            records=recorded,
+            manifests=tmp_path / "none",
+        )
 
 
 def test_a_price_that_is_no_parameter_is_refused(recorded, tmp_path):

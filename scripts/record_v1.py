@@ -7,6 +7,8 @@ session runs when it freezes its task.
 Each line is scored by ``tg.score`` against the frozen reference, on the
 scoring seeds 200 to 209 of every scenario, and read with its statistic
 (``scoring.headline``): the saving with its 95 % interval, per scenario too.
+The MPC runs on the first four of them (``LINE_SEEDS``), against the reference
+on the same windows, and its line names them.
 
 - ``nothing``: the actuators held where the reset left them;
 - ``expert``: the frozen reference, ``tg.make_reference``;
@@ -75,6 +77,13 @@ EPISODES = ROOT / ".v1_episodes"
 #: What a line's summary keeps of ``tg.score``'s result.
 KEPT = ("saving", "saving_ci", "probability_of_improvement", "ties", "worst")
 KEPT += ("run_savings", "beats_reference", "scenarios", "read_state", "days")
+
+
+#: How many of the record's seeds a line runs on, the first of each scenario's,
+#: where not all: the MPC, which takes hours a window, runs on 4 (owner,
+#: 2026-12-05, "4 MPC seeds per scenario"). Room needs only an interval above
+#: zero, which 4 seeds give.
+LINE_SEEDS = {"mpc": 4}
 
 
 def scenario_params(task: str, scenario: str):
@@ -354,11 +363,15 @@ def record(
         if line in rec["lines"] and not again:
             print(f"{line}: recorded, kept")
             continue
+        own = rec["seeds"][: LINE_SEEDS.get(line, len(rec["seeds"]))]
         try:
-            rec["lines"][line] = record_line(task, line, seeds, runs, steps, assemble)
+            got = record_line(task, line, own, runs, steps, assemble)
         except LookupError as missing:  # an MPC the task does not ship yet
             print(f"{line}: {missing}")
             continue
+        if own != rec["seeds"]:
+            got["seeds"] = own
+        rec["lines"][line] = got
         # Each line's own commit: one resumed later may run other controller code.
         rec["commit"] = rec["lines"][line]["commit"] = _git("rev-parse", "HEAD") or None
         path.parent.mkdir(parents=True, exist_ok=True)

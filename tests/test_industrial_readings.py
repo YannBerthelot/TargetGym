@@ -92,10 +92,10 @@ OUTSIDE = {
         level=jnp.float32(1.0), time_high=jnp.float32(12.0)
     ),
     "cement_kiln": lambda s: s.replace(T_solid=s.T_solid + 1000.0),
-    # Past the overspeed level the safety system has feathered: the trip
-    # (wind_turbine/env.py, ``feathered``).
+    # Past the overspeed level the safety system has feathered, on the step
+    # the turbine goes down: the trip (wind_turbine/env.py, ``check_is_terminal``).
     "wind_turbine": lambda s: s.replace(
-        omega=3.0 * s.omega, feathered=jnp.float32(1.0)
+        omega=3.0 * s.omega, feathered=jnp.float32(1.0), down_steps=jnp.int32(1)
     ),
 }
 #: Tasks with no trip at all (charter rule 14): battery's limits are priced or
