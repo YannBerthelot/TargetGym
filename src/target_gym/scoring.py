@@ -108,6 +108,7 @@ JOB_SCORED = frozenset(
         "distillation",
         "hvac",
         "ph_neutralization",
+        "unstable_cstr",
         "wind_turbine",
     }
 )
@@ -136,7 +137,6 @@ TRACKED_TERMS = {
         _HEADING[:2] + ("wingmen",),
     ),
     "first_order": _ONE,
-    "unstable_cstr": _ONE,
     "four_tank": (("precision_floor", "e_floor", 2),),
     "cement_kiln": _ONE,
     "boiler_drum": (

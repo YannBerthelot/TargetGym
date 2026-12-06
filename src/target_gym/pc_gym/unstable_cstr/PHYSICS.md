@@ -183,15 +183,39 @@ params traced and constant).
 
 ## 6. Score (rule 15)
 
-The job [L1, p. 3]: hold each zone's temperature at its setpoint, within a
-short time, since the grade rides on it. Tracking is the job:
+The job [L1, p. 3]: make polymer on grade. The grade rides on each zone's
+temperature, so a second with the zone more than `T_band` off its setpoint
+loses that second's design production, made off grade or, the reactor gone
+cold, not made at all. A trip loses a day of it. The unit is kg of polymer
+throughout, so no price is needed: the owner's pick of 2026-12-06 ("One more
+search, else kg"), after no open off-grade discount was found.
 
 ```
-reward = -((T_sp - T) / 1 K)^2,   and 7200 x 96800 on a trip
+cost = 0.959 kg a second off the band,   and 86 400 x 0.959 kg = 82.9 t on a trip
 ```
 
 | parameter | value | source |
 | --- | --- | --- |
+| design production | 0.959 kg/s | the feed, 8 kg/s [L3], times the conversion the adiabatic energy balance allows at 513 K: c_p (T_sp - T_feed) M_w / (-dH) = 12.0 % (`design_production`) |
+| `T_band` | 1.0 K | ours, bracketed: a zone held to +-0.75 to 1 C kept the melt index to +-0.1 g/10 min, and +-2.5 to 3 C let it move +-0.3 (US 5,965,674, Table 1, Example 3); no on-grade tolerance was found |
+| `restart_steps` | 86 400 | a day: "it takes one day to change the mixer" after a decomposition on a 205 t/d autoclave line (Hydrocarbon Engineering, 6 Sep 2021) |
+| `failure_cost` | 0.959 kg | a step's design production |
+| `e_floor` | 1.0 K | ours: a zone thermocouple's useful resolution, the planner's unit |
+| `precision_floor` | 1.0 K | version 1 only |
+
+Why not off-grade polymer alone: a reactor lost to the cold feed makes almost no
+polymer, so it would make almost no off-grade polymer either, and doing nothing
+(the initiator held, the reactor falling cold) would then beat any controller.
+Charging the second's design production closes that, as cstr charges its lost
+nameplate beside its off-spec product. Inside the band nothing is charged or
+credited: production rises 0.6 % a kelvin, which the grade, not the score, bounds.
+
+Not modelled: the polymer's value (no open discount for off-grade LDPE was found;
+a grade-change study's model prices put it 29 to 40 % below prime, Larsson et
+al., IEEE CDC-ECC 2011, Tables II and III, gas-phase HDPE, no source given), the
+initiator's cost, and the vent's ethylene.
+
+--- | --- | --- |
 | `e_floor` | 1.0 K | ours: a zone thermocouple's useful resolution, the documented minimum the score resolves |
 | `e_tol` | 0 | no band found |
 | `tracking_exponent` | 2 | ours |

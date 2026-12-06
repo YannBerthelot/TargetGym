@@ -677,9 +677,15 @@ def test_the_compressors_plan_backs_its_zone_edge_off_the_band():
 
 @pytest.mark.parametrize(
     "name, budget",
-    [(name, 0.25) for name in FOUR + AIRCRAFT]
+    [(name, 0.25) for name in FOUR + AIRCRAFT if name != "unstable_cstr"]
     + [(name, 0.25) for name in ("boiler_drum", "cement_kiln")]
     + [
+        # In kg of polymer (owner, 2026-12-06): what the plan's expected off-grade
+        # step rises when the zone is half its 1 K resolution off, within its 1 K
+        # band: 0.958974359 kg (8 x 2500 x 160 x 28.05 / 93.6e6) times
+        # Phi(-0.5) + Phi(-1.5) - 2 Phi(-1) = 0.3085375387 + 0.0668072013
+        # - 0.3173105078 = 0.0580342322.
+        ("unstable_cstr", 0.958974359 * 0.0580342322),
         # In the score's dollars: half the 1.7 kW resolution for one 0.25 s
         # step at the energy price, 39 $/MWh (owner, 2026-11-30).
         ("wind_turbine", 850.0e-6 * 0.25 / 3600.0 * 39.0),
