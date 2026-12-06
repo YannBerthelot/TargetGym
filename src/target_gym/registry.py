@@ -300,6 +300,13 @@ def _plane():
     return Airplane2D()
 
 
+def _plane_evaluation():
+    from target_gym.evaluation import Evaluation
+    from target_gym.plane.env import plane_evaluation
+
+    return Evaluation(**plane_evaluation())
+
+
 def _plane_energy():
     from target_gym.plane.env_jax import PlaneEnergy
 
@@ -612,6 +619,8 @@ _SPECS: tuple[EnvSpec, ...] = (
         name="plane",
         group="aircraft",
         env_factory=_plane,
+        # The end energy charged both ways (owner, 2026-12-06, relayed).
+        evaluation=_plane_evaluation,
         params_cls=_LazyParams("target_gym.plane.env", "PlaneParams"),
         make_pid=_pid("make_plane_pid_controller", module="target_gym.plane.experts"),
         make_mpc=None,
