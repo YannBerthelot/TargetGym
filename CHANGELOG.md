@@ -9,6 +9,42 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### wind_turbine made certifiable, frozen again in place as `TargetGym/wind_turbine-v1` (2026-12-06)
+
+The certified-evaluation study (2026-12-02) found the expert's expected cost
+decided by rare cascades of overspeed trips that the 10 scored seeds a scenario
+never drew. The plant is fixed and every line recorded again (owner, 2026-12-02
+to 2026-12-05).
+
+- A reset in a strong rotor wind balances the rotor at feather. It started at
+  fine pitch and tripped again at every restart.
+- A trip keeps the turbine down for its 2 h restart, so a window holds at most
+  one.
+- A smooth overspeed supervisor from about 1.10 times rated, reading the rotor
+  in the free wind, feathers whatever the controller sends. Its level is the
+  observation's eighth channel. No line in the record trips.
+- The reference, S1's baseline controller, was frozen again on the fixed plant.
+  It costs 6.13e-5 $ a step on the scoring seeds, with no trip.
+- Every line was recorded again on Python 3.14.10 and JAX 0.11.2. The
+  observation-only MPC saves 64.9 % [53.1 %, 71.4 %] over the reference, on
+  seeds 200 to 203 of each scenario: a window takes it 5 to 11 h on one CPU
+  (`record_v1.LINE_SEEDS`). Doing nothing, PPO and SAC cost far more than the
+  reference.
+- A 1 s re-plan of the MPC, its 30 moves each held 4 steps, was tried and
+  dropped. It cost 1.2 to 27 times the expert's on seed 200 of each scenario,
+  most of it tower fatigue, and ran no faster.
+- CI holds doing nothing to its record on the stack that recorded it (the
+  `own_stack` marker and job). Its cost moves by up to 17 % between software
+  stacks, so on CI's records stack it is held to its trips.
+- A card's breakdown of a line run on fewer seeds sets it against the expert on
+  that line's seeds.
+
+Upgrade notes: `wind_turbine`'s observation gains a channel, the supervisor's
+level (7 to 8), and its dynamics and rewards change at every step the supervisor
+acts and at every reset in a strong wind. wind_turbine-v6 is re-stamped in place,
+since no release shipped it. The earlier v1 manifest and records are
+superseded.
+
 ### distillation joins the scored suite, frozen as `TargetGym/distillation-v1` (2026-11-30)
 
 The owner's picks of 2026-11-23 and 2026-11-29 on the column's score (PR 228),

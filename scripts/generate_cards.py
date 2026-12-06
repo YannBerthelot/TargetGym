@@ -217,7 +217,13 @@ def _breakdown(task: str, breakdown: dict, rec: dict | None, unit: str) -> list[
     for x in lines:
         if x not in recorded:
             raise SystemExit(f"{task}: the breakdown has {x}, which the record lacks")
+    # A line run on fewer seeds is set against the expert on its own windows, as
+    # its saving is: there the expert costs the line's J_reference.
+    seeds = recorded[other].get("seeds")
+    for x in lines:
         J = recorded[x]["J"]
+        if x == "expert" and seeds:
+            J = recorded[other]["J_reference"]
         if abs(totals[x] - J) > TOTAL_RTOL * abs(J):
             raise SystemExit(
                 f"{task}: the breakdown's {x} terms sum to {totals[x]:.4g}, the "
@@ -227,7 +233,13 @@ def _breakdown(task: str, breakdown: dict, rec: dict | None, unit: str) -> list[
     out = [
         f"Where the saving comes from: each cost term's mean a step, in {unit}, each "
         f"scenario weighted as J weights it ({breakdown['source']}). Each column "
-        f"sums to its line's recorded J, to within {100 * TOTAL_RTOL:g} %.",
+        f"sums to its line's recorded J, to within {100 * TOTAL_RTOL:g} %."
+        + (
+            f" Both columns are on seeds {seeds[0]} to {seeds[-1]}, the ones "
+            f"{NAMES[other]} ran on."
+            if seeds
+            else ""
+        ),
         "",
         f"| Term | {NAMES['expert']} | {NAMES[other]} | Share of the saving |",
         "|---|---|---|---|",

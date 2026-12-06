@@ -41,6 +41,9 @@ scenarios by their hours a year: normal 0.494, near_rated 0.288, gusty_class_a
 The rainflow count charges open ranges as half cycles at every step, so the
 window leaves no fatigue uncounted.
 
+The table is the first freeze's (2026-12-01). The task was frozen again in place
+on a fixed plant; "The re-freeze", below, gives what changed.
+
 | Item | Status | Evidence |
 |---|---|---|
 | 1 | pass | The job above. `docs/cards/wind_turbine.md`. |
@@ -187,6 +190,43 @@ picked prices and saves 68.8 % (60.0 to 74.4) on all ten seeds.
 S5's tower damper [S5, Eq. 6], added around the expert, saves 13 % (against
 S5's published 8 % of tower damage). Its gain was tuned by hand on one scoring
 piece, so it is a bound, not a rung.
+
+## The re-freeze (2026-12-06)
+
+No release shipped the first freeze, so wind_turbine-v1 was frozen again in
+place (owner, 2026-12-02 to 2026-12-05). The certified-evaluation study had
+found the expert's expected cost decided by rare cascades of overspeed trips
+that the scored seeds never drew. The plant is `wind_turbine-v6` at fingerprint
+d7ed0fd6f183aa34:
+- the reset balances the rotor at feather;
+- a trip keeps the turbine down for its 2 h restart, so a window holds at most
+  one;
+- a smooth overspeed supervisor from about 1.10 times rated, reading the rotor
+  in the free wind, feathers whatever the controller sends, and its level is the
+  observation's eighth channel (`PHYSICS.md`).
+
+What changed against the table above:
+
+- **Item 3.** The ladder's `published` rung was frozen again on the fixed plant
+  (commit 1e1f8bd8). On the scoring seeds it costs 6.13e-5 $ a step, with no
+  trip.
+- **Item 4.** Every line was recorded again on bob, on Python 3.14.10 and JAX
+  0.11.2. Doing nothing, the expert, PPO and SAC ran at 3b53af6f. The MPC's 24
+  windows, seeds 200 to 203 of each scenario, ran at 3b53af6f and ce82b336,
+  which carry the same oracle code stamp, and were assembled at ce82b336. The
+  savings over the reference, with their 95 % intervals:
+
+  | Line | Saving | Interval | Trips |
+  |---|---|---|---|
+  | Doing nothing | -4037.5 % | [-5723.3 %, -2681.0 %] | 0 |
+  | MPC on the observation | +64.9 % | [+53.1 %, +71.4 %] | 0 |
+  | PPO, 30 runs | -5687.3 % | [-6892.2 %, -4729.8 %] | 0 |
+  | SAC, 30 runs | -44244.3 % | [-116818.7 %, -15902.8 %] | 0 |
+
+- **Item 5.** The MPC saves 60.8 % to 72.3 % on each scenario and 96.5 % on the
+  extreme gust. By term, both on seeds 200 to 203 (the card's breakdown): 66 %
+  of the saving is production the reference leaves and 42 % the tower's fatigue.
+  The MPC spends 36 % more pitch travel, -8 % of the saving.
 
 ## Left for v2
 

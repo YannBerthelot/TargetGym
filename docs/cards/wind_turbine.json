@@ -1,7 +1,7 @@
 {
   "job": "A wind farm's turbine controller runs a 5 MW turbine above rated wind: it delivers the power the wind makes available, up to the rating or a curtailment's level, and spends as little as it can of the tower's fatigue life and the pitch system's wear doing so.",
   "decision": "Every 0.25 s the agent commands the blade pitch and the generator torque, which the actuators follow at up to 8 deg/s and 15 kN m/s. It reads the rotor speed, the pitch, the generator torque, the electrical power, the rating, the nacelle's fore-aft acceleration, the nacelle anemometer and the overspeed supervisor's level; never the wind the rotor sees, the tower's deflection or the window's mean wind.",
-  "history": "wind_turbine-v1 was first frozen on 2026-12-01. No release shipped that version, so it was frozen again in place on 2026-12-0X on a fixed plant, and every line was recorded again (owner, 2026-12-02 and 2026-12-04). The certified-evaluation study had found the expert's expected cost decided by rare cascades of overspeed trips that the 10 scored seeds a scenario never drew: a reset in a rotor wind over 32.5 m/s started at fine pitch, since the balancing pitch was sought only up to 30 deg, and tripped again at every restart. The reset now balances to feather; a trip keeps the turbine down for its 2 h restart, so a window holds at most one; and a smooth overspeed supervisor from about 1.10 times rated, reading the rotor in the free wind, feathers whatever the controller sends, so no controller tried reaches the trip.",
+  "history": "wind_turbine-v1 was first frozen on 2026-12-01. No release shipped that version, so it was frozen again in place on 2026-12-06 on a fixed plant, and every line was recorded again (owner, 2026-12-02 and 2026-12-04). The certified-evaluation study had found the expert's expected cost decided by rare cascades of overspeed trips that the 10 scored seeds a scenario never drew: a reset in a rotor wind over 32.5 m/s started at fine pitch, since the balancing pitch was sought only up to 30 deg, and tripped again at every restart. The reset now balances to feather; a trip keeps the turbine down for its 2 h restart, so a window holds at most one; and a smooth overspeed supervisor from about 1.10 times rated, reading the rotor in the free wind, feathers whatever the controller sends, so no controller tried reaches the trip.",
   "unit": "USD",
   "prices": [
     {
@@ -74,5 +74,27 @@
     "The turbulence's full spectrum. The hub's turbulence is a first-order fit with the IEC Kaimal integral time scale; under the Kaimal spectrum itself the expert's cost doubles (certified-evaluation study, 2026-12-03). A realism question for the 0.10.0 batch, not a change in this version.",
     "Doing nothing reproduced across software stacks. With the pitch held, the overspeed supervisor is the only feedback on the rotor, and that loop carries float rounding far: the line's cost moves by up to 17 % between the recording stack (Python 3.14, JAX 0.11.2) and CI's records stack (Python 3.13, JAX 0.6.2), while the expert's moves by 5e-5 at most. CI holds it to its record at the usual 1e-3 on the recording stack, and to its trips on the other (owner, 2026-12-04)."
   ],
+  "mpc": "The MPC on the observation solves every 0.25 s step over 30 s. A window takes it 5 to 11 h on one CPU, so it ran on 4 seeds a scenario (owner, 2026-12-05). A 1 s re-plan, its 30 moves each held for 4 steps, was tried on seed 200 of each scenario and dropped: it cost 1.2 to 27 times the expert's, most of it tower fatigue, and ran no faster, since a stage holding 4 steps makes each solve about 4 to 5 times dearer.",
+  "breakdown": {
+    "source": "the reference on the host, by scorecard.host_episode, and the MPC's 24 saved windows, at commit ce82b336 on bob, the machine that recorded the MPC line",
+    "terms": {
+      "Production lost": {
+        "expert": 3.53564e-05,
+        "mpc": 6.3188e-06
+      },
+      "Tower fatigue": {
+        "expert": 2.29646e-05,
+        "mpc": 4.6637e-06
+      },
+      "Pitch wear": {
+        "expert": 9.4085e-06,
+        "mpc": 1.28088e-05
+      },
+      "Trips": {
+        "expert": 0.0,
+        "mpc": 0.0
+      }
+    }
+  },
   "unsourced_accepted": "owner, 2026-11-30: the callout, frozen with the bracketed prices picked"
 }
