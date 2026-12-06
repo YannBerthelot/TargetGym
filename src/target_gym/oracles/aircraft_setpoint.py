@@ -80,9 +80,14 @@ _READ_3D = {"x_dot": 0, "y_dot": 1, "z": 2, "z_dot": 3, "theta": 4, "theta_dot":
 #: [ACS]; the orbit and the figure-8 are scored on error alone, so their
 #: spans (ours) only bound the plan.
 _LEVEL, _SPEED, _HEADING, _PATH = 65.0 * _FT, 10.0 * _KT, 10.0 * _DEG, 500.0
+#: The share of a band the record's levers may use (owner, 2026-12-06).
+BACK_OFF = 0.5
 
 _2D = Task(
-    levers=(Lever(6, _LEVEL), Lever(9, _SPEED)),
+    # Backed off to half the bands (owner, 2026-12-06: "Yes, MPC backs off to
+    # half band"): at the full band the plan rides the edge on a model without
+    # turbulence, and a gust then pays the band (plane's worst zone, -0.3 %).
+    levers=(Lever(6, BACK_OFF * _LEVEL), Lever(9, BACK_OFF * _SPEED)),
     filtered=_FLIGHT_2D,
     read=_READ_2D,
     known={"target_altitude": 6},
@@ -184,6 +189,9 @@ class SetpointMPC:
         steps = jnp.arange(stages * block)
         key = jax.random.PRNGKey(0)  # the plan's params draw no noise
         priced = energy and float(getattr(plan, "economy_weight", 0.0)) > 0
+        # Where the score charges the end energy (``env.stored_value``), the
+        # plan spends that very store; else the fuel price of the energy.
+        store = getattr(env, "stored_value", None) if energy else None
         expert_step = self.expert.step
 
         def objective(z, s0, memory):
@@ -196,7 +204,9 @@ class SetpointMPC:
                 _, s1, reward, _, _ = env.step_env(key, s, action, plan)
                 s1 = jax.tree_util.tree_map(lambda a, b: a.astype(b.dtype), s1, s)
                 paid = -reward
-                if priced:
+                if store is not None:
+                    paid = paid + store(s, plan) - store(s1, plan)
+                elif priced:
                     spent = s.m * (_energy(s, plan)[0] - _energy(s1, plan)[0])
                     paid = paid + price * spent
                 return (s1, m), jnp.where(s0.time + k < end, paid, 0.0)
