@@ -103,12 +103,27 @@ hard to reduce is in sections 1 to 5: lags of hours, unmeasured gas and batch ch
 quality read only after forming.
 
 **Crown wear.** A patent's model of a silica crown over an oxy-fuel furnace gives
-corrosion of 5.14 and 10.32 cm per year at a 1450 C crown surface [S34]. Its dependence on
-temperature is "very sensitive" and given in no number [S35]. A campaign runs "up to 16
-years and more" before the rebuild [S36]; one float rebuild cost 35 MEUR in 2008, for a
-furnace expected to last 18 years [S37]. Wear against crown temperature in air-fired
-furnaces, an activation energy, and campaign life against crown temperature: not found.
-So crown wear has no family price.
+corrosion of 2.55 cm per year at a 1450 C crown surface, 5.14 at 1520 C and 10.32 at
+1535 C [S34, Table 1], set by the gas's NaOH over its equilibrium level rather than by the
+temperature. Its dependence on temperature is "very sensitive" and given in no number
+[S35]. In air-fired superstructures, which approach 1600 C, corrosion is "more dependent
+on the position in the furnace and concentration of alkali than the temperature" [S48,
+pp. 13-14]. NaOH under about 15 ppm does not react with silica at 1400 to 1700 C, and
+silica's limiting temperature under stress and cycling is 1600 C [TR5]. The one
+temperature law found is a 24 h laboratory test in sodium carbonate vapour (ASTM C987):
+recession grew linearly with temperature from 1250 to 1450 C [S47, p. iv and Fig. 23], 100
+K under the crown's range, with a vapour source that heats with the brick. The same report
+finds silica aged in air growing more and losing its secondary phases from 1600 C,
+severely at 1650 C [S47]. A campaign runs "up to 16 years and more" before the rebuild
+[S36]; one float rebuild cost 35 MEUR in 2008, for a furnace expected to last 18 years
+[S37].
+
+So the sourced mechanism, alkali vapour, attacks a hotter crown less, up to the brick's
+own limit near 1600 to 1620 C [S13; S47; TR5]. Wear against crown temperature in air-fired
+furnaces, an activation energy, and campaign life against crown temperature: not found
+(searched again 2026-12-05, every figure above read twice). Crown wear has no family
+price, and the crown is a limit, not a price (owner, 2026-12-06): the plant's override
+holds the hottest face 5 K under 1620 C.
 
 **Quality, read late.** Float lines inspect the cut glass at the cold end: scanners
 detect core bubbles, stones and scratches [S38; S39, seen once]. Their unit (per area or
@@ -336,3 +351,5 @@ defects: not found.
 - [S44] US9103799B2, batch camera, https://patents.google.com/patent/US9103799B2/en
 - [S45] US6673730, float glass fining by the time-temperature integral, reboil from refiner firing, https://patents.google.com/patent/US6673730B1/en
 - [S46] US6871514B2, critical path residence, https://patents.google.com/patent/US6871514B2/en
+- [S47] Karakus et al., ORNL/TM-13757 (1999), silica and other refractories in oxy-fuel glass furnaces, https://www.osti.gov/servlets/purl/4204
+- [S48] EERC 2001-EERC-09-05, refractories for glass furnaces, https://www.osti.gov/servlets/purl/790130

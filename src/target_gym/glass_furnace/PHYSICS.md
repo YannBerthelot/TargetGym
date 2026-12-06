@@ -148,7 +148,10 @@ the fuel drop toward the defect limit, worth 2 to 4 % of fuel in the family [S1;
 **Limits by kind (rule 14).** Fining: a zone, priced as lost glass. Defects: priced by the
 plates they reject, with no mark. Canal: a zone, held by
 the refiner's cooling loop. Crown at 1620 C [S13]: protected by the plant's override, the
-owner's pick and a known deviation (the record finds wear, not protection). The 1400 C
+owner's pick and a known deviation (the record finds wear, not protection). The crown is a
+limit, not a price (owner, 2026-12-06): no source prices a kelvin of crown, and the sourced
+mechanism, alkali vapour, attacks a hotter crown less up to the brick's own limit near
+1600 to 1620 C (REALITY.md, section 7). The 1400 C
 low side is not modelled: it never binds, since the hottest face sits far above it.
 
 ### Cold review, item by item (rule 13)
@@ -157,7 +160,7 @@ low side is not modelled: it never binds, since the hottest face sits far above 
 |---|---|---|---|
 | 1 | The agent moves the valve; operators move crown and bottom setpoints, with firing following the crown [S4] | Known deviation, for the owner | The agent must also do a crown loop's fast work against gas swings, which a setpoint action would hand to an inner loop |
 | 2 | Quality is read as the fining share, 0.3 h late with 0.005 noise; real lines count defects at the cold end [S38], with no unit or resolution found | Known deviation | The loss variable is nearly observed; only the transit and noise hide the margin |
-| 3 | Crown: a protected override on the true hottest face; the record finds wear, unpriced | Known deviation (owner's pick); wear measured as is | Running hot costs only fuel. Hours over 1600 and 1610 C are reported (`glass_slow_eval.py`) |
+| 3 | Crown: a protected override on the true hottest face; the record finds wear, unpriced | Known deviation (owner's pick); wear measured as is; a limit, not a price (owner, 2026-12-06: no sourced wear law, REALITY.md section 7) | Running hot costs only fuel. Hours over 1600 and 1610 C are reported (`glass_slow_eval.py`) |
 | 4 | Lost glass at 600 EUR/t, a step on the canal and fining at that moment, on the charged pull | Known deviation; the price is the owner's | The step makes full back-off optimal; the challenge found any price from 300 to 700 EUR/t gives the same back-off |
 | 5 | The fining criterion is a flow-weighted mean share of 0.5, where bubbles leave only with complete fining [S12; S31] | Known deviation; fixed before any run, as asked | Looser than the source; defects from the fastest streamlines are averaged away |
 | 6 | The canal is held by a cooling loop the task builds; no source shows that loop | Known deviation | The canal never binds; overheating costs fuel only, and cooling is free |
