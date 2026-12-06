@@ -458,6 +458,13 @@ def _ph_evaluation():
     return Evaluation(**ph_neutralization_evaluation())
 
 
+def _racetrack_evaluation():
+    from target_gym.evaluation import Evaluation
+    from target_gym.plane3d.scenarios import racetrack_evaluation
+
+    return Evaluation(**racetrack_evaluation())
+
+
 def _hvac_evaluation():
     from target_gym.evaluation import Evaluation
     from target_gym.hvac.scenarios import hvac_evaluation
@@ -806,6 +813,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         # v6: Amendment 2 (plane3d/PHYSICS.md): protected limits, air data,
         # established start, a turbulence zone, the holding pattern's own legs, turns and speed, scored on the RVSM, AIM and ACS bands.
         scenarios=_scenarios("racetrack_suite", module="target_gym.plane3d.scenarios"),
+        evaluation=_racetrack_evaluation,
         # v7: Amendment 3 (plane3d/PHYSICS.md): the protected 30 deg bank and
         # a scenario suite with steady winds.
         # v8: the altitude band is the ACS holding tolerance, +-100 ft, at the
