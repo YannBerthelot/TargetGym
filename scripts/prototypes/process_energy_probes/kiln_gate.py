@@ -2,7 +2,7 @@
 
     python kiln_gate.py census OUT        # 4 x 1,024 reference episodes: trips
     python kiln_gate.py canary OUT        # nothing and expert on 200-209, this stack
-    python kiln_gate.py endprobe OUT      # the expert with its fuel cut in the last hour
+    python kiln_gate.py endprobe OUT      # the expert with its fuel cut at the end
 
 census: the frozen reference by plain MC on fresh seeds (10,000,000 on), as
 ``tg.score`` reads them: trips, cost, the top 1 % share. A record waits on zero
@@ -10,7 +10,7 @@ trips. canary: each line's cost per seed on the scoring seeds, with the stack, t
 compare across Python and JAX versions. endprobe: the score's edge charge must
 make a fuel cut at the window's end cost more than it saves (v1 item 2, no
 gameable end): the expert, and the expert with its fuel at the minimum over the
-last 120 steps, on the scoring seeds.
+window's last 10, 30, 60 or 120 steps (``CUTS``), on the scoring seeds.
 Run from a checkout with PYTHONPATH=src:scripts.
 """
 
@@ -33,16 +33,19 @@ def _stack():
     return {"python": platform.python_version(), "jax": jax.__version__}
 
 
-def _costs(policy, seeds, params=None):
+def _costs(policy, seeds):
+    """Each seed's cost and trip as ``tg.score`` reads them (its scenario path)."""
     import target_gym as tg
     from target_gym import scorecard
     from target_gym.registry import get
 
     spec = get(TASK)
-    params = tg.make_reference(TASK).params("normal") if params is None else params
-    out = scorecard.rollouts(spec, params, policy, seeds, terms=True)
-    trips = np.asarray(out["tripped"]).any(axis=1)
-    return scorecard.episode_costs(spec, out), trips
+    params = tg.make_reference(TASK).params("normal")
+    form, policy = scorecard._form(policy, True)
+    out = scorecard._scenario_run(
+        TASK, spec, "normal", params, form, policy, list(seeds), False
+    )
+    return np.asarray(out["costs"]), np.asarray(out["trips"], bool)
 
 
 def census(out: pathlib.Path) -> None:
@@ -87,7 +90,7 @@ class _CutAtEnd:
     """The expert, with its fuel at the minimum over the last ``steps`` steps
     of a ``length``-step window."""
 
-    def __init__(self, expert, length=700, steps=120):
+    def __init__(self, expert, steps, length=700):
         self.expert, self.start = expert, length - steps
 
     def reset(self, n_envs=None):
@@ -107,15 +110,21 @@ class _CutAtEnd:
         return action, (inner, t + 1)
 
 
+#: The cuts' lengths, steps of 30 s: 5 min to the hour the score burns in.
+CUTS = (10, 30, 60, 120)
+
+
 def endprobe(out: pathlib.Path) -> None:
     import target_gym as tg
 
     ref = tg.make_reference(TASK)
     plain, _ = _costs(ref, SCORING)
-    cut, trips = _costs(_CutAtEnd(ref), SCORING)
-    row = dict(expert=plain.tolist(), cut=cut.tolist(), cut_trips=int(trips.sum()),
-               cut_pays_on=[s for s, a, b in zip(SCORING, plain, cut) if b < a])  # fmt: skip
-    print(json.dumps(row))
+    row = {"expert": plain.tolist()}
+    for steps in CUTS:
+        cut, trips = _costs(_CutAtEnd(ref, steps), SCORING)
+        row[f"cut_{steps}"] = dict(cost=cut.tolist(), trips=int(trips.sum()),
+                                   pays_on=[s for s, a, b in zip(SCORING, plain, cut) if b < a])  # fmt: skip
+        print(steps, json.dumps(row[f"cut_{steps}"]), flush=True)
     (out / "endprobe.json").write_text(json.dumps(row, indent=1))
 
 
