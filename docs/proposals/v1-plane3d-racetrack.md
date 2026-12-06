@@ -110,6 +110,21 @@ this build have landed.
 The MPC line is 28 episodes, 7 to 12 core-hours. Its 1 s solves were 7 to
 15 s on loaded smithers and flanders.
 
+## Owner's picks of 2026-12-06
+
+- The unsourced figures are accepted, noted on the card (`unsourced_accepted`).
+- On hidden plants the bands read indicated altitude and speed, and the fuel
+  the true state (agreed with the aircraft session, one writer per file).
+- Item 5 is not amended: the transfer gap is reported, not counted.
+- The end-energy charge goes into PR 251's branch; `charter.FLAGSHIP` and
+  `EXPERT_REFERENCE` are edited on this branch and land with PRs 239 and 251
+  after the 0.8.0 tag. Until the reference is frozen, the record written and
+  the generated pages regenerated, 13 tests read red here: 9 in
+  `tests/test_flagship.py` (the task's status on its page, the README's table,
+  the results page and chart, the stale lists, the recorder's default),
+  `test_reference.py::test_every_scored_task_ships_a_frozen_reference` and
+  `test_current_rows.py`'s scored-page check.
+
 ## What touches shared files
 
 - `registry.py` (the racetrack entry's `evaluation`), `charter.py` (`FLAGSHIP`,

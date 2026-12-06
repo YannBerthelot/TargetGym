@@ -66,7 +66,9 @@ DEFAULT_TIE = 1e-3
 #: Rows that are test fixtures, not tasks.
 FIXTURES = ("first_order",)
 #: Tasks whose reference is the shipped expert (reference_ladder ``--expert``).
-EXPERT_REFERENCE = ("reactor",)
+#: plane3d_racetrack's is its L1 guidance over TECS at green dot, tuned by
+#: ArduPilot's guide (docs/proposals/v1-plane3d-racetrack.md, item 3).
+EXPERT_REFERENCE = ("reactor", "plane3d_racetrack")
 #: Tasks whose oracle may not be run, with the reason J3 prints. pH's oracle was
 #: rebuilt for the job score on the shared solver (#199), so it is measured.
 MPC_NOT_MEASURED: dict[str, str] = {
@@ -94,8 +96,12 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: picker 2026-11-30, "Wind, on its session's picks"; docs/proposals/v1-wind-turbine.md).
 #: distillation joined once its observation-only MPC beat the frozen cascade
 #: with an interval above zero on PR 228's score (owner, picker 2026-11-29;
-#: +6.6 % on 2026-11-30).
-FLAGSHIP = ("reactor", "hvac", "cstr", "wind_turbine", "distillation")
+#: +6.6 % on 2026-11-30). plane3d_racetrack joins under the v1 task protocol
+#: once its record is in, landing with PRs 239 and 251 after the 0.8.0 tag
+#: (owner, picker 2026-12-05; docs/proposals/v1-plane3d-racetrack.md).
+FLAGSHIP = (
+    "reactor", "hvac", "cstr", "wind_turbine", "distillation", "plane3d_racetrack",
+)  # fmt: skip
 
 #: What each scored task's ceiling reads that its policy does not observe (owner,
 #: picker 2026-11-25, "Report foresight, name it plainly"): the ceiling stays the
