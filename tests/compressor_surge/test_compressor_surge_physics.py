@@ -13,6 +13,7 @@ Everything here runs the env's own functions: the closed forms with
 ``enable_x64`` unless a test says float32.
 """
 
+import dataclasses
 import functools
 import math
 
@@ -55,9 +56,18 @@ ISA_DENSITY = 1.2250  # kg/m^3
 ISA_SOUND_SPEED = 340.294  # m/s
 
 
+class MapMachine(CompressorSurge):
+    """The map's own machine read by ideal transmitters. This file's numbers
+    are the map's, and its hand-built states carry no transmitter history; the
+    hidden line and the lags have their own tests
+    (test_compressor_surge_hidden_line.py)."""
+
+    readings = tuple(dataclasses.replace(r, lag=0.0) for r in CompressorSurge.readings)
+
+
 @pytest.fixture(scope="module")
 def params():
-    return CompressorSurgeParams()
+    return CompressorSurgeParams(line_shift_max=0.0)
 
 
 # ---------------------------------------------------------------------------
@@ -321,8 +331,10 @@ def test_gravdahl_fig_2_10_throttle_is_stable(params):
         p, u = _throttle_params(params, gain)
         flow, head = _flow_scale(p), _head_scale(p)
         phi = brentq(
-            lambda f: flow * f
-            - float(consumer_flow(head * float(characteristic(f, p, np)), u, p, np)),
+            lambda f: (
+                flow * f
+                - float(consumer_flow(head * float(characteristic(f, p, np)), u, p, np))
+            ),
             0.3,
             0.8,
             xtol=1e-15,
@@ -519,9 +531,7 @@ def test_monotonicity(params):
     the pressure and raises the compressor flow and the surge margin;
     lowering the demand lowers the margin."""
     with enable_x64():
-        eq = lambda N, x, u: float(
-            equilibrium_phi(N, x, u, params, 30, xp=np)
-        )  # noqa: E731
+        eq = lambda N, x, u: float(equilibrium_phi(N, x, u, params, 30, xp=np))  # noqa: E731
 
         def point(N, x, u):
             phi = eq(N, x, u)
@@ -545,9 +555,7 @@ def test_dead_head_speed(params):
     """The shutoff head, rho01 (U_r N)^2 Psi_c(0), equals the consumers'
     static head at N = 0.825: below that speed a compressor pushing no flow
     cannot lift the header to where the consumers take any."""
-    shutoff = lambda N: _head_scale(params, N) * float(
-        characteristic(0.0, params, np)
-    )  # noqa: E731
+    shutoff = lambda N: _head_scale(params, N) * float(characteristic(0.0, params, np))  # noqa: E731
     N = brentq(lambda n: shutoff(n) - params.dp_out, 0.5, 1.0, xtol=1e-14)
     assert N == pytest.approx(0.825, abs=5e-4)
 
@@ -588,7 +596,7 @@ def test_rk4_is_stable_on_the_reachable_set(params):
     branch, puts h |lambda| at 1.94 at the 10 ms substep, under RK4's
     real-axis limit of 2.785; every eigenvalue's RK4 amplification is below
     1 (float32 rollout, float64 Jacobians)."""
-    env = CompressorSurge()
+    env = MapMachine()
     action = jnp.array([1.0, 1.0])
 
     def episode(key):
@@ -740,8 +748,9 @@ def test_a_short_excursion_does_not_trip(params):
     line within one period (stepping ``compute_next_state``), and the env does
     not trip: the trip counts surges [C5] (deviation D4, fixed in version 4)."""
     phi_eq = 1.05 * 2.0 * params.W
-    m, dp = _flow_scale(params) * phi_eq, _head_scale(params) * float(
-        characteristic(phi_eq, params, np)
+    m, dp = (
+        _flow_scale(params) * phi_eq,
+        _head_scale(params) * float(characteristic(phi_eq, params, np)),
     )
     u = m / float(consumer_flow(dp, 1.0, params, np))
     p = params.replace(demand_sigma=0.0)
@@ -759,9 +768,7 @@ def test_a_short_excursion_does_not_trip(params):
     states = _run(p, kicked, action, period_steps)
     if not (np.asarray(states.m_c)[-1] / _flow_scale(p) > 2.0 * p.W):
         pytest.fail("the excursion lasted longer than a Helmholtz period")
-    _, _, _, _, info = CompressorSurge().step_env(
-        jax.random.PRNGKey(0), kicked, action, p
-    )
+    _, _, _, _, info = MapMachine().step_env(jax.random.PRNGKey(0), kicked, action, p)
     assert not bool(info["tripped"])
 
 

@@ -116,7 +116,7 @@ def _draw_side(ax, state, params, x_scale):
         ax,
         bx,
         top + 0.27,
-        "side view, sway ×" f"{0.06 / x_scale * 100:.0f}",
+        f"side view, sway ×{0.06 / x_scale * 100:.0f}",
         color=rk.DIM,
         size=5.5,
     )

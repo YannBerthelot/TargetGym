@@ -3,7 +3,8 @@
 Contract, from the sources the plant check cites:
 
 - the observation carries the day's plan, the hours until each ramp starts and 0
-  once it has, as the dispatch an operator gets in advance (OAPS, section 1);
+  once it has, as the dispatch an operator gets in advance (OAPS, section 1), a day
+  ahead at most;
 - Tavg costs nothing within 1.6 K of its program, the black rods' dead band (IAEA
   NP-T-3.23, annex II-5.1), and the linear price past it;
 - the axial-offset band (0.05 around the reference, IAEA NP-T-3.23, annex II-4.3)
@@ -11,8 +12,8 @@ Contract, from the sources the plant check cites:
 - Tavg under the criticality floor is a limit with a time to act: the run ends only
   once it has lasted ``floor_allowed``.
 
-Prices by hand: Tavg, 1.25 x 0.0023 x $80/MWh x 1000 MW = $230/h per K, $0.3194 per K
-over a 5 s sub-step.
+Prices by hand: Tavg at spot (owner, 2026-11-28), 0.0023 x $80/MWh x 1000 MW = $184/h
+per K, $0.2556 per K over a 5 s sub-step.
 """
 
 import jax
@@ -25,6 +26,7 @@ from target_gym.reactor.env import (
     compute_next_state,
     compute_reward_terms,
 )
+from target_gym.reactor.scenarios import WINDOW_DAY
 
 
 def reset(seed=0):
@@ -36,7 +38,12 @@ def reset(seed=0):
 
 
 def test_the_observation_carries_the_hours_to_each_ramp():
-    env, p, obs, s = reset()
+    """On a load-follow day's window, its ramps 0.5 to 2 h out, inside the day the
+    dispatch reads ahead (the default window's ramp lies past it since the 24 h cap
+    of 2026-11-29, tested in test_reactor_dispatch_hours.py)."""
+    env = Reactor()
+    p = ReactorParams(carried_days_range=(0.0, 0.0), **WINDOW_DAY)
+    obs, s = env.reset_env(jax.random.PRNGKey(0), p)
     assert obs.shape == (16,)
     np.testing.assert_allclose(obs[8], float(s.ramp_down_at) / 3600.0, rtol=1e-6)
     np.testing.assert_allclose(obs[9], float(s.ramp_up_at) / 3600.0, rtol=1e-6)
@@ -56,7 +63,7 @@ def tavg_off_by(s, kelvin):
 
 @pytest.mark.parametrize(
     "off, expected",
-    [(1.0, 0.0), (1.59, 0.0), (2.6, 0.31944), (-1.59, 0.0), (-2.6, 0.31944)],
+    [(1.0, 0.0), (1.59, 0.0), (2.6, 0.25556), (-1.59, 0.0), (-2.6, 0.25556)],
 )  # negative: hot, charged alike (the physics review's finding 1)
 def test_tavg_costs_only_past_the_rods_dead_band(off, expected):
     env, p, obs, s = reset()

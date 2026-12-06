@@ -13,7 +13,10 @@ A fenced block is executed unless its first line is ``# doc: skip`` -- used for
 snippets that write files, install packages, or need a GPU. A block whose first
 line is ``# doc: agent`` needs the opt-in agent group (stable-baselines3 and
 torch): it is marked ``agent``, skips without the group, and CI's agent job
-runs it with the group installed.
+runs it with the group installed. A block whose first line is ``# doc: records``
+builds a scored task's frozen reference (``tg.score``, ``tg.make_reference``):
+it is marked ``records``, so it runs where the records' own tests run, and a
+plant changed since the last freeze fails the records job, not the suite.
 
 The commands the docs show are checked too: every ``make`` target, script,
 script flag and ``python -m`` module they name must exist.
@@ -39,6 +42,7 @@ FENCE = re.compile(r"^```(\w*)\n(.*?)^```", re.MULTILINE | re.DOTALL)
 SHELL = {"bash", "sh", "shell", "text", ""}
 INLINE = re.compile(r"`([^`\n]+)`")
 AGENT = "# doc: agent"
+RECORDS = "# doc: records"
 
 
 def _pages() -> list[pathlib.Path]:
@@ -55,16 +59,30 @@ def _runnable_blocks(path: pathlib.Path) -> list[str]:
     ]
 
 
+def _marks(code: str) -> list:
+    """The tiers a documented example runs in, from its first line."""
+    # An example that saves a video writes a file through ffmpeg.
+    marks = [pytest.mark.medium] if "save_video" in code else []
+    if code.lstrip().startswith(AGENT):
+        marks.append(pytest.mark.agent)
+    if code.lstrip().startswith(RECORDS):
+        marks.append(pytest.mark.records)
+    return marks
+
+
+def test_an_example_on_the_frozen_references_is_a_records_test():
+    marks = _marks("# doc: records -- builds the frozen reference\nimport x\n")
+    assert pytest.mark.records in marks
+    assert pytest.mark.records not in _marks("import target_gym\n")
+
+
 def _doc_cases() -> list[tuple[str, str]]:
     cases = []
     for md in _pages():
         name = md.relative_to(ROOT).as_posix()
         for i, code in enumerate(_runnable_blocks(md)):
             # An example that saves a video writes a file through ffmpeg.
-            marks = [pytest.mark.medium] if "save_video" in code else []
-            if code.lstrip().startswith(AGENT):
-                marks.append(pytest.mark.agent)
-            cases.append(pytest.param(code, id=f"{name}:{i}", marks=marks))
+            cases.append(pytest.param(code, id=f"{name}:{i}", marks=_marks(code)))
     return cases
 
 
@@ -78,8 +96,7 @@ def test_environment_reference_is_in_sync_with_the_registry():
         cwd=ROOT,
     )
     assert result.returncode == 0, (
-        f"{result.stdout}{result.stderr}\n"
-        "Run: python scripts/generate_env_reference.py"
+        f"{result.stdout}{result.stderr}\nRun: python scripts/generate_env_reference.py"
     )
 
 
@@ -263,6 +280,20 @@ def test_every_task_has_a_page_in_the_nav():
         if not re.search(rf"\benvironments/{re.escape(name)}\.md\b", nav):
             problems.append(f"{name}: not in the mkdocs.yml nav")
     assert not problems, "\n".join(problems)
+
+
+def test_a_task_page_says_when_its_task_is_extra():
+    """An Extra task is kept in the repository and never scored (charter rule
+    5). Its page tells the reader so with the registry's reason, and no
+    benchmark task's page carries the note."""
+    from target_gym.registry import REGISTRY
+
+    for name, spec in REGISTRY.items():
+        text = (DOCS / "environments" / f"{name}.md").read_text()
+        said = "not part of the benchmark" in text
+        assert said == (spec.extra is not None), name
+        if spec.extra is not None:
+            assert spec.extra in text, name
 
 
 def test_the_colab_notebook_still_runs():

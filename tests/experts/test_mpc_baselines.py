@@ -19,10 +19,15 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from target_gym.charter import charter_recorded
 from target_gym.provenance import fingerprints, load_recorded_baselines
 from target_gym.registry import REGISTRY, specs_in_group
 
 MPC_ENVS = [name for name, spec in REGISTRY.items() if spec.has_mpc]
+#: The tasks whose recorded rows are held current: the scored suite (owner,
+#: 2026-11-24) less the tasks frozen as v1, whose v1 record replaces them (owner,
+#: 2026-11-29). A row outside them is kept in the repository and not checked.
+SCORED_MPC_ENVS = [name for name in MPC_ENVS if name in charter_recorded()]
 CLOSED_LOOP_STEPS = 3
 
 #: Planners too heavy to compile in the fast job even at the smallest size.
@@ -117,14 +122,14 @@ def test_registered_mpc_builds_and_controls(name):
         obs = env.get_obs(state, params)
         action = np.atleast_1d(np.asarray(mpc.step(obs, state), dtype=float))
 
-        assert (
-            action.shape == expected
-        ), f"{name}: MPC returned {action.shape}, action space is {expected}"
+        assert action.shape == expected, (
+            f"{name}: MPC returned {action.shape}, action space is {expected}"
+        )
         assert np.all(np.isfinite(action)), f"{name}: non-finite action at step {i}"
         low, high = _bounds(space, action.shape)
-        assert np.all(action >= low - 1e-6) and np.all(
-            action <= high + 1e-6
-        ), f"{name}: action {action} outside [{low}, {high}] at step {i}"
+        assert np.all(action >= low - 1e-6) and np.all(action <= high + 1e-6), (
+            f"{name}: action {action} outside [{low}, {high}] at step {i}"
+        )
 
         _, state, reward, terminated, _ = step(key, state, jnp.asarray(action), params)
         assert np.isfinite(float(reward)), f"{name}: non-finite reward at step {i}"
@@ -132,9 +137,9 @@ def test_registered_mpc_builds_and_controls(name):
             break
 
     for leaf in jax.tree_util.tree_leaves(state):
-        assert np.all(
-            np.isfinite(np.asarray(leaf))
-        ), f"{name}: MPC drove the plant to a non-finite state"
+        assert np.all(np.isfinite(np.asarray(leaf))), (
+            f"{name}: MPC drove the plant to a non-finite state"
+        )
 
 
 def test_every_environment_without_an_mpc_says_why():
@@ -144,9 +149,9 @@ def test_every_environment_without_an_mpc_says_why():
         for name, spec in REGISTRY.items()
         if not spec.has_mpc and not spec.baselines_note
     ]
-    assert (
-        not undocumented
-    ), f"environments with no MPC and no baselines_note: {undocumented}"
+    assert not undocumented, (
+        f"environments with no MPC and no baselines_note: {undocumented}"
+    )
 
 
 # ─── The quality contract ───────────────────────────────
@@ -215,7 +220,7 @@ PID_SHORTFALL_TOLERANCE = 0.10
 
 
 @pytest.mark.records
-@pytest.mark.parametrize("name", MPC_ENVS)
+@pytest.mark.parametrize("name", SCORED_MPC_ENVS)
 def test_recorded_baseline_still_describes_this_tree(name):
     """A recorded measurement must not be believed after the code moved.
 
@@ -256,7 +261,7 @@ def test_recorded_baseline_still_describes_this_tree(name):
 
 
 @pytest.mark.records
-@pytest.mark.parametrize("name", MPC_ENVS)
+@pytest.mark.parametrize("name", SCORED_MPC_ENVS)
 def test_mpc_controls_at_least_as_well_as_the_pid(name):
     """The MPC is presented as an upper bound; hold it to that.
 
@@ -316,7 +321,8 @@ def test_mpc_controls_at_least_as_well_as_the_pid(name):
 
 @pytest.mark.records
 @pytest.mark.parametrize(
-    "name", [n for n in MPC_ENVS if REGISTRY[n].has_pid and REGISTRY[n].oracle_data]
+    "name",
+    [n for n in SCORED_MPC_ENVS if REGISTRY[n].has_pid and REGISTRY[n].oracle_data],
 )
 def test_an_oracle_under_the_rule_beats_its_expert_on_every_seed(name):
     """The owner's gate (2026-11-04): an oracle built under the oracle rule

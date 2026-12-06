@@ -72,6 +72,9 @@ ISA_TABLE = [
     (0.0, 1.22500, 340.294),
     (5_000.0, 0.73643, 320.545),
     (11_000.0, 0.36392, 295.070),
+    # Above the tropopause: 216.65 K, pressure falling as exp(-dz / 6 341.6 m).
+    # FL370, the plane's top cruise level, is 11 278 m.
+    (12_000.0, 0.31083, 295.070),
 ]
 
 
@@ -171,7 +174,7 @@ def test_thrust_exceeds_drag_at_cruise(params):
             rho=rho,
         )
     )
-    assert thrust > drag, f"thrust {thrust/1e3:.1f} kN < drag {drag/1e3:.1f} kN"
+    assert thrust > drag, f"thrust {thrust / 1e3:.1f} kN < drag {drag / 1e3:.1f} kN"
 
 
 # ---------------------------------------------------------------------------
@@ -214,9 +217,9 @@ def test_lift_collapses_beyond_stall(params):
     break_region = [
         _CL(a, 0.3, params) for a in np.linspace(aoa_peak, aoa_peak + 15.0, 40)
     ]
-    assert (
-        min(break_region) < 0.45 * cl_peak
-    ), f"no stall break: lift only fell to {min(break_region)/cl_peak:.0%} of peak"
+    assert min(break_region) < 0.45 * cl_peak, (
+        f"no stall break: lift only fell to {min(break_region) / cl_peak:.0%} of peak"
+    )
     # the flat-plate branch tops out at CL = 1 (sin 2a at 45 deg), so lift must
     # never return to anything like the attached-flow peak
     beyond = [_CL(a, 0.3, params) for a in np.linspace(aoa_peak + 5.0, 90.0, 30)]
@@ -710,27 +713,27 @@ def test_stall_transition_sharpness_is_set_by_the_lift_peak(params):
     k = np.log(99.0) / params.aoa_stall_width
 
     separated_at_stall = 1.0 / (1.0 + np.exp((centre - params.aoa_stall) * k))
-    assert (
-        separated_at_stall < 0.02
-    ), f"{separated_at_stall:.1%} separated at the stall angle would eat CL_max"
+    assert separated_at_stall < 0.02, (
+        f"{separated_at_stall:.1%} separated at the stall angle would eat CL_max"
+    )
 
     # CL_max must survive the blend: the peak is the attached-flow limit
     peak = max(_CL(a, 0.3, params) for a in np.arange(0.0, 25.0, 0.05))
     # The swept wing's slope at M 0.3 over Mach 0, DATCOM's: A^2 (0.91 + 0.1615)
     # + 4 = 100.30, sqrt = 10.015, so 12.411 / 12.015 = 1.033.
     attached_limit = params.CL_max * 1.033
-    assert peak == pytest.approx(
-        attached_limit, rel=0.02
-    ), f"blend moved the lift peak: {peak:.3f} vs attached limit {attached_limit:.3f}"
+    assert peak == pytest.approx(attached_limit, rel=0.02), (
+        f"blend moved the lift peak: {peak:.3f} vs attached limit {attached_limit:.3f}"
+    )
 
 
 def test_stall_transition_width_is_physically_plausible(params):
     """A clean transport wing breaks over a few degrees -- not instantly."""
     k = np.log(99.0) / params.aoa_stall_width
     width_10_to_90 = 2 * np.log(9.0) / k
-    assert (
-        2.0 <= width_10_to_90 <= 5.0
-    ), f"stall transition spans {width_10_to_90:.1f} deg; a real wing shows 2-5"
+    assert 2.0 <= width_10_to_90 <= 5.0, (
+        f"stall transition spans {width_10_to_90:.1f} deg; a real wing shows 2-5"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -782,9 +785,9 @@ def test_glide_ratio_becomes_a_flat_plate_past_stall(params):
     ld_plate = _CL(45.0, 0.3, params) / _CD(45.0, 0.3, params)
 
     assert ld_cruise > 8.0, f"cruise L/D is {ld_cruise:.1f}; a jet is well above 8"
-    assert ld_plate == pytest.approx(
-        1.0, abs=0.25
-    ), f"a separated wing at 45 deg has L/D 1 by construction, got {ld_plate:.2f}"
+    assert ld_plate == pytest.approx(1.0, abs=0.25), (
+        f"a separated wing at 45 deg has L/D 1 by construction, got {ld_plate:.2f}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -942,9 +945,9 @@ def test_cruise_fuel_flow_matches_an_a320(params):
     speed = 0.78 * float(compute_speed_of_sound_from_altitude(z))
     kg_per_hour = float(fuel_flow(thrust_cruise, speed, z, params)) * 3600.0
 
-    assert (
-        2000.0 < kg_per_hour < 3200.0
-    ), f"cruise fuel flow {kg_per_hour:.0f} kg/h; an A320 burns 2400-2600"
+    assert 2000.0 < kg_per_hour < 3200.0, (
+        f"cruise fuel flow {kg_per_hour:.0f} kg/h; an A320 burns 2400-2600"
+    )
 
 
 def test_burning_fuel_lightens_the_aircraft():
@@ -1043,3 +1046,23 @@ def test_the_lever_at_its_stop_settles_at_idle_not_at_zero():
 
 def test_the_top_of_the_lever_is_full_power():
     assert _engine_after(1.0, 40, 0.05) == pytest.approx(1.0, abs=2e-3)
+
+
+# --- The standard atmosphere above the tropopause -----------------------------
+# U.S. Standard Atmosphere 1976: 19 330 Pa at 12 000 m, 22 632 Pa at 11 000 m.
+
+
+def test_calibrated_airspeed_reads_the_pressure_above_the_tropopause():
+    """Mach 0.8 at 12 000 m: a = sqrt(1.4 * 287.05 * 216.65) = 295.07 m/s, so
+    TAS = 236.06 m/s. Impact pressure = 19 330 * (1.128 ** 3.5 - 1) = 10 136 Pa,
+    and CAS = 340.29 * sqrt(5 * ((10 136 / 101 325 + 1) ** (2 / 7) - 1)) =
+    126.4 m/s. With the tropopause's pressure held above it (22 632 Pa) the
+    same arithmetic gives 136.4 m/s."""
+    from target_gym.plane.dynamics import calibrated_airspeed, scheduled_airspeed
+
+    # rtol: four-figure table pressure through a square root.
+    assert float(calibrated_airspeed(12000.0, 236.06)) == pytest.approx(126.4, rel=1e-3)
+    # The schedule is its inverse: that CAS, with no Mach cap, is that TAS.
+    assert float(scheduled_airspeed(12000.0, 126.4, 2.0)) == pytest.approx(
+        236.06, rel=1e-3
+    )

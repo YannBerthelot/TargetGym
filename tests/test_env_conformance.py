@@ -166,9 +166,9 @@ def test_reset_varies_with_seed(spec):
         for s in range(8)
     ]
     stacked = jnp.stack(obs)
-    assert not jnp.allclose(
-        stacked, stacked[0]
-    ), "every seed produced an identical observation"
+    assert not jnp.allclose(stacked, stacked[0]), (
+        "every seed produced an identical observation"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -439,6 +439,38 @@ def test_disturbance_magnitude_is_independent_of_key_splitting(spec):
     )
 
 
+def test_a_task_that_declares_no_disturbance_does_not_read_its_step_keys(spec):
+    """``disturbance_fields`` (registry.EnvSpec) is what puts a task under the
+    two disturbance checks here, so a task that leaves it empty promises that
+    its plant draws nothing as it runs. Two runs from one reset on different
+    step keys then walk the same states, up to the first trip: a restart is a
+    fresh draw of the plant and may differ. patrol, patrol_range_bearing and
+    wake_surf drew gusts and declared none until 2026-11-23, which skipped
+    both checks for them."""
+    if spec.disturbance_fields:
+        pytest.skip(f"{spec.name} declares its disturbance: checked above")
+    env, params = spec.make_env(), spec.make_test_params()
+    _, start = env.reset_env(jax.random.PRNGKey(0), params)
+    action = _zero_action(env, params)
+
+    @jax.jit
+    def run(seed):
+        def body(state, key):
+            _, state, _, _, info = env.step_env(key, state, action, params)
+            leaves = jax.tree_util.tree_leaves(state)
+            return state, (leaves, info.get("tripped", jnp.bool_(False)))
+
+        keys = jax.random.split(jax.random.PRNGKey(seed), 40)
+        return jax.lax.scan(body, start, keys)[1]
+
+    (one, tripped_one), (two, tripped_two) = run(1), run(2)
+    tripped = np.asarray(tripped_one) | np.asarray(tripped_two)
+    before = int(np.argmax(tripped)) if tripped.any() else len(tripped)
+    assert before > 0, "tripped on the first step: nothing to compare"
+    for a, b in zip(one, two):
+        np.testing.assert_array_equal(np.asarray(a)[:before], np.asarray(b)[:before])
+
+
 def test_distinct_keys_give_distinct_stochastic_trajectories(spec):
     """Where an env is stochastic, the key must actually influence the outcome."""
     if not spec.disturbance_fields:
@@ -532,9 +564,9 @@ def test_reward_is_bounded_over_an_episode(spec):
         if bool(terminated):
             break
     limit = 10.0 * max(1.0, float(params.max_steps_in_episode))
-    assert (
-        np.max(np.abs(rewards)) <= limit
-    ), f"reward magnitude {np.max(np.abs(rewards))}"
+    assert np.max(np.abs(rewards)) <= limit, (
+        f"reward magnitude {np.max(np.abs(rewards))}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -581,6 +613,19 @@ def test_env_is_vmappable_over_seeds(spec):
     assert np.all(np.isfinite(np.asarray(rewards)))
     assert jnp.asarray(terminated).shape == (n,)
 
+    # Each row is that seed's own episode: the batch gives what one seed at a
+    # time gives. Tolerances as in the jit test above, for the same reordering.
+    one = jax.jit(lambda k, s, a: env.step_env(k, s, a, params))
+    for i in range(n):
+        state_i = jax.tree_util.tree_map(lambda leaf: leaf[i], states)
+        obs_i, _, reward_i, terminated_i, _ = one(keys[i], state_i, action[i])
+        scale = float(jnp.max(jnp.abs(obs_i)))
+        np.testing.assert_allclose(
+            obs2[i], obs_i, atol=1e-4 + 1e-6 * scale, err_msg=f"seed row {i}"
+        )
+        assert float(rewards[i]) == pytest.approx(float(reward_i), rel=1e-4, abs=1e-4)
+        assert bool(terminated[i]) == bool(terminated_i)
+
 
 def test_env_runs_under_lax_scan(spec):
     """The env must compose with ``lax.scan``, which is how rollouts are done."""
@@ -595,9 +640,20 @@ def test_env_runs_under_lax_scan(spec):
         _, s2, r, _, _ = env.step_env(sub, s, action, params)
         return (s2, k), r
 
-    (_, _), rewards = jax.lax.scan(body, (state, key), None, length=10)
+    (last, _), rewards = jax.lax.scan(body, (state, key), None, length=10)
     assert rewards.shape == (10,)
     assert np.all(np.isfinite(np.asarray(rewards)))
+
+    # The scanned rollout is the rollout: ten steps taken one call at a time,
+    # on the same keys, cost the same. The jit tolerance per step, times ten
+    # for the steps the reordering can compound over.
+    one = jax.jit(lambda k, s: env.step_env(k, s, action, params))
+    s, k = state, key
+    for i in range(10):
+        k, sub = jax.random.split(k)
+        _, s, r, _, _ = one(sub, s)
+        assert float(rewards[i]) == pytest.approx(float(r), rel=1e-3, abs=1e-3), i
+    assert int(last.time) == int(s.time)
 
 
 # ---------------------------------------------------------------------------
@@ -937,14 +993,19 @@ def test_no_new_write_only_state_fields():
 # three oracles' steps discard the target from their task data: no plant depends
 # on its target, and the cost reads it from ``task[0]`` itself. The reactor's
 # reactivity reads four of its slow states; ``_slow_rates`` takes all six.
+# hvac's oracle prices the lost work P(edge) - P(edge -+ d) by the performance
+# curve's Taylor terms at each edge, and the curve's constant cancels in that
+# difference. The planner's-rows tests in tests/hvac/test_hvac_observing_mpc.py
+# check the terms against the whole curve, constant included.
 KNOWN_DISCARDED_UNPACKS = {
+    ("hvac/oracle.py", "c1, c2, c3, _ = PERFORMANCE_CURVE"),
     ("plane/dynamics.py", "_, z, theta = positions"),
     ("plane/env.py", "_, z, theta = positions"),
     ("plane/oracle.py", "_, z, theta = positions"),
     ("plane3d/dynamics.py", "_, _, z, theta, phi = positions"),
     ("plane3d/env.py", "_, _, z, theta, phi = positions"),
     ("energy/wind_turbine/oracle.py", "_, v_mean, v_turb, now, gust_t0, _ = task"),
-    ("compressor_surge/oracle.py", "_, demand, clock, drift, ramp = task"),
+    ("compressor_surge/oracle.py", "_, demand, clock, drift, ramp, shift = task"),
     ("reactor/env.py", "T_f, T_h, T_c, _, _, Xe = slow"),
 }
 
@@ -1162,6 +1223,14 @@ KNOWN_OPEN_LOOP_UNSTABLE: dict[str, str] = {
         "stepping the env, test_unstable_cstr_env.py::"
         "test_unforced_error_grows_at_the_saddle_rate"
     ),
+    "reactor": (
+        "an uncontrolled axial xenon transient (owner, 2026-11-27): at baseload, "
+        "its default, the unforced axial offset drifts from the reset's xenon "
+        "tilt, and over 600 steps the iodine estimate I_hat's increments grow "
+        "28x and the offset clock ao_far's 72x, against 2.8x and 0 on edf_daily, "
+        "whose early load ramp hid it; the release plan's 0.10.0 realism batch "
+        "reviews axial damping across the fuel cycle"
+    ),
 }
 
 
@@ -1180,6 +1249,17 @@ KNOWN_SEAMS = {
     "battery": "state-of-charge-dependent power limit binding near soc 0.115",
     "reactor": "fuel-temperature feedback near 718 K",
     "glass_furnace": "advance_blanket: mass floored at 0 -- the blanket running out",
+    # Not a seam: established operation sits on the map's 10 % control line,
+    # where the machine's fade to its own surge line ends (``on_the_map``), so
+    # d m_c / d line_shift there is float32 noise of about 1e-8 either side,
+    # which the jump ratio reads as 1.0 (2026-11-24 diagnosis).
+    "compressor_surge": "line_shift -> m_c at the established point, the end of "
+    "the map's fade: float32 noise, not a join",
+    # v_mean -> x_tower, jump 1.00 at a mean wind of 4.58 m/s from the reset's
+    # 13.1, the rotor still at rated speed and pitched for 13 m/s: the effective
+    # tip-speed ratio passes 14.5, where ROSCO's tables end (owner, 2026-11-29).
+    "wind_turbine": "Cp/Ct table held flat past tip-speed ratio 14.5, unreachable "
+    "above rated",
 }
 SEAM_LIMIT = 0.5
 

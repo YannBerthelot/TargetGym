@@ -16,17 +16,19 @@ uv run pre-commit install    # optional: runs the CI checks on each commit
 ## Running the checks
 
 ```bash
-make ci          # everything CI runs: ruff, black --check, docs, small and medium tests
-make test        # small tests only, in parallel (the same as a plain `pytest`)
+make ci          # everything CI runs: ruff, ruff format --check, docs, small and medium tests
+make test        # small tests only, on 2 processes (`make test WORKERS=8` for more)
 make test-all    # every tier, including the large closed-loop controller checks
 make mypy        # type-check the enforced modules
 make coverage    # tests with the coverage threshold
 ```
 
-The suite runs under [pytest-xdist](https://pytest-xdist.readthedocs.io/).
-`tests/conftest.py` holds each worker to one compute thread so they do not
-compete for cores, and forces a headless SDL and matplotlib backend. Pass
-`-n0` when you want readable output from a single test, or `--pdb`.
+A plain `pytest` runs in one process. Each worker of
+[pytest-xdist](https://pytest-xdist.readthedocs.io/) is a JAX process of
+several GB, so ask for them by number (`-n 2`) and keep `-n auto` for a
+machine with the memory: CI passes it. `tests/conftest.py` holds each worker
+to one compute thread so they do not compete for cores, and forces a headless
+SDL and matplotlib backend.
 
 Note that `--durations` under `-n auto` reports wall time inflated by worker
 contention. Profile with `-n0` before concluding a test is slow.
@@ -65,8 +67,8 @@ GitHub Release with that entry as its notes.
 
 ## Style
 
-`ruff` and `black`, both enforced in CI and configured in `pyproject.toml`.
-`make format` applies both. The ruff rule set is deliberately narrow (real
+`ruff` lints and formats (`ruff format`), both enforced in CI and configured in
+`pyproject.toml`. `make format` applies both. The ruff rule set is deliberately narrow (real
 defects, import errors and import ordering) so that anything it reports is
 worth acting on; the reasoning for what is excluded is in `pyproject.toml`
 next to the `select` list.
@@ -235,6 +237,12 @@ scores) and the oracle's (the MPC's), and each part has a fingerprint of its
 own, so retuning an expert re-records only the PIDs, in minutes, and
 rebuilding an oracle only the MPCs.
 
+Only the scored suite's records are held current: the five tasks of
+`target_gym.charter.FLAGSHIP`. The rows of a task outside it stay in the
+repository, no page prints them, and neither the `records` check nor the
+`re-record` label touches them. Name such a task with `--envs` to record it
+by hand.
+
 The easy way is to let CI do it. Add the `re-record` label to your pull
 request: one job per stale environment records its stale parts on GitHub's
 runners and commits the rows, the table and the pages to your branch, and the
@@ -303,6 +311,33 @@ Two things to know before starting a run. It writes each environment's own
 file, so runs recording different environments cannot clobber each other, but
 two runs recording the same environment race, and the last one wins. And gains
 changes invalidate records, so tune first, record second.
+
+### The frozen references
+
+`tg.make_reference(name)` builds a scored task's reference from
+`src/target_gym/data/reference/<task>.json`: the kept rung's numbers, frozen
+from the reference ladder. Freeze them again whenever the ladder would build
+another rung, that is, whenever the charter's reference record goes stale. Run
+it from a git checkout, since the exits it counts are on J2's seeds for the
+commit:
+
+```bash
+uv run python scripts/reference_ladder.py --freeze
+```
+
+With no task named it freezes the scored suite (`charter.FLAGSHIP`): each
+ladder task's kept rung, and the reactor's expert. `--tasks` and `--expert` name
+others.
+
+Each ladder task is one climb, then the kept rung on the scoring seeds twice:
+as the ladder built it, and rebuilt from the file it is about to write. The
+file is written only if the two cost the same on every seed. A file frozen on
+another plant is refused by `make_reference`, and its `records` tests fail.
+
+A re-freeze that changes a task's kept rung or one of its setpoints changes the
+comparator every saving is quoted against, and the command says so. Announce it
+in the CHANGELOG, per task, as a change of the comparator: the old and the new
+rung and setpoints, and the reason (a plant fix, a recipe change, new seeds).
 
 ### Frozen scoring constants
 
