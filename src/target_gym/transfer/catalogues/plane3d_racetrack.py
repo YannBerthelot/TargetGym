@@ -9,7 +9,11 @@ says so (``UNSOURCED``) and waits on the owner. Levels: a source's one figure
 sets level 3, levels 1 and 2 at a third and two thirds of it (``thirds``).
 
 ``ENTRIES`` holds the generic instrument and actuator errors; ``PARAMETERS``
-the mass and drag errors a hold meets, run apart (``transfer.register``).
+the mass and drag errors a hold meets, run apart (``transfer.register``). The
+altimeter's and the airspeed system's errors are fields of the hidden plant
+(``transfer.hidden.plane3d_racetrack``), not readings' biases, so the hold's
+level band and speed limit read them as the crew and ATC do (owner,
+2026-12-06, "Bands on indicated values").
 Observation channels (``get_obs_racetrack``): 2 height, 4 pitch, 6 bank, 11
 and 12 position from the pattern's centre, 23 true airspeed. Actions: 0
 throttle, 1 pitch demand, 2 bank demand, each on [-1, 1].
@@ -36,7 +40,7 @@ _ASE = (
 _ASI = (
     "14 CFR 25.1323(c): airspeed system error 'may not exceed three percent or "
     "five knots, whichever is greater' (https://www.ecfr.gov/current/title-14/"
-    "section-25.1323); 3 % of the hold's 150 m/s TAS at 5 000 m"
+    "section-25.1323), as a fraction of the airspeed"
 )
 _GPS = (
     "GPS SPS Performance Standard, 5th ed. (2020), Table 3.8-3: '<= 8 m 95% "
@@ -63,9 +67,23 @@ _STATIC = (
 )
 
 ENTRIES = (
-    Entry("altimeter_bias", "generic", "bias", 2, thirds(80.0 * _FT), _ASE),
+    Entry(
+        "altimeter_bias",
+        "deviation",
+        "shift",
+        "altimeter_error",
+        thirds(80.0 * _FT),
+        _ASE,
+    ),  # fmt: skip
     Entry("static_port_delay", "generic", "delay", 2, thirds(2.0), _STATIC),
-    Entry("airspeed_bias", "generic", "bias", 23, thirds(0.03 * 150.0), _ASI),
+    Entry(
+        "airspeed_bias",
+        "deviation",
+        "shift",
+        "airspeed_error",
+        thirds(0.03),
+        _ASI,
+    ),  # fmt: skip
     Entry(
         "airspeed_drift",
         "generic",
@@ -139,3 +157,9 @@ PARAMETERS = (
         splits=("test",),
     ),
 )
+
+
+def hidden_env():
+    from target_gym.transfer.hidden.plane3d_racetrack import IndicatedHold
+
+    return IndicatedHold()

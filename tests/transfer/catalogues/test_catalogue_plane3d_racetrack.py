@@ -3,7 +3,9 @@
 Contract (``transfer.plants``, ``transfer.perturbations.Entry``): a sensor
 entry names an observation channel, an actuator entry an action, a field entry
 a field of the design params; every entry cites a source or states its
-rationale. The parameter errors load as a catalogue of their own
+rationale; a deviation names a field the hidden plant adds (the altimeter's
+and the airspeed system's errors, read by the hold's limits). The parameter
+errors load as a catalogue of their own
 (``transfer.register``). At level 0 a plant is the design model bit for bit;
 at level 3 every dev plant resets to a finite observation.
 """
@@ -29,7 +31,10 @@ def test_every_entry_names_something_the_plant_has(entries):
     register(TASK, entries)
     try:
         env, params = tg.make(TASK)
+        hidden = C.hidden_env()
+        added = {f.name for f in dataclasses.fields(hidden.default_params)}
         fields = {f.name for f in dataclasses.fields(params)}
+        added -= fields
         n_obs = env.observation_space(params).shape[0]
         n_act = env.action_space(params).shape[0]
         for e in catalogue(TASK):
@@ -38,6 +43,8 @@ def test_every_entry_names_something_the_plant_has(entries):
                 assert 0 <= e.target < n_obs, e.name
             elif e.op in ACTUATOR_OPS:
                 assert 0 <= e.target < n_act, e.name
+            elif e.kind == "deviation":
+                assert e.target in added, e.name
             else:
                 assert e.target in fields, e.name
     finally:
