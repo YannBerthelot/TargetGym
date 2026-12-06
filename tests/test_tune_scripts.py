@@ -114,6 +114,37 @@ def test_every_energy_recipe_fixes_its_own_tests_length(name):
     assert industrial._params(name).max_steps_in_episode == industrial.TEST_STEPS[name]
 
 
+#: The stack the stored gains were tuned on: the lock's JAX and numpy for
+#: Python 3.12 and 3.13. Elsewhere the fit moves with the numerics: on
+#: 2026-11-25 numpy 2.4.6 (py3.11) moved pH's Ti by 6e-6 (2e-8 relative) and
+#: JAX 0.11.2 (py3.14) moved distillation's Kp_T by 7e-4 relative, cstr's Kv
+#: by 9e-5 and boiler_drum's Kp_level by 1e-5. Off this stack a recipe must
+#: still land within ACROSS_STACKS of what is stored (owner, 2026-11-25).
+RECORDED_STACK = ("0.6.2", "2.5.2")
+ACROSS_STACKS = 1e-3
+
+
+#: On the recorded stack a recipe gives its entry to the 6 decimals ``write``
+#: keeps (1.5e-6 covers the rounding). The column's gains also move with the
+#: runner's CPU, by a share of each gain: its fits stop at least_squares' default
+#: tolerance, and numpy's AVX-512 paths and OpenBLAS's kernel round them
+#: differently. An AVX2-only runner (EPYC 7763) gave Kp_T 0.140781 on push run
+#: 45696120007 (2026-11-25) and Ti_T 23.166453688 on run 46257884970 and every
+#: push after it (2026-11-29), against the stored 0.140777 and 23.167039; bob
+#: gives both bit for bit with numpy's AVX-512 paths off and OpenBLAS on its Zen
+#: kernel. Over the numerics a runner can have, the gains move by at most 2.7e-5
+#: of their value (bob, 2026-11-29). 1e-4 covers that; a change to the recipe
+#: moves them by more: fits run to convergence move Kp_D by 4.2e-4.
+ON_STACK_REL = {"distillation": 1e-4}
+
+
+def _on_recorded_stack() -> bool:
+    import jax
+    import numpy
+
+    return (jax.__version__, numpy.__version__) == RECORDED_STACK
+
+
 @pytest.mark.medium
 # battery left with v4: its expert plans a baseline from the reported energy
 # and has no tuned gains (energy/battery/PHYSICS.md, section 9).
@@ -123,7 +154,8 @@ def test_an_energy_recipe_reproduces_what_is_stored(name):
     out = industrial.TUNERS[name]()
     for key, value in out.items():
         if not isinstance(value, dict):
-            assert stored[key] == pytest.approx(value, rel=1e-6), key
+            rel = 1e-6 if _on_recorded_stack() else ACROSS_STACKS
+            assert stored[key] == pytest.approx(value, rel=rel), key
 
 
 @pytest.mark.medium
@@ -135,7 +167,14 @@ def test_a_recipe_reproduces_what_is_stored(name):
     out = process.TUNERS[name]()
     for key, value in out.items():
         if not isinstance(value, dict):
-            assert float(value) == pytest.approx(stored[key], abs=1.5e-6), key
+            if _on_recorded_stack():
+                assert float(value) == pytest.approx(
+                    stored[key], rel=ON_STACK_REL.get(name, 0.0), abs=1.5e-6
+                ), key
+            else:
+                assert float(value) == pytest.approx(stored[key], rel=ACROSS_STACKS), (
+                    key
+                )
 
 
 def _no_store(*args, **kwargs):

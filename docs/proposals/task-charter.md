@@ -1,5 +1,8 @@
 # Task charter
 
+> **2026-11-27:** the [task protocol](../task-protocol.md) replaces this charter's gates
+> for accepting a task. The charter stays as history.
+
 These are the rules every TargetGym task follows, adopted by the owner. They replace
 every earlier task rule, and the docs and tests that enforce them change to match. Where
 each task stands is in [task-status.md](task-status.md). How the rules came about, and
@@ -9,8 +12,11 @@ where each old rule number went, is in [charter-history.md](charter-history.md).
 
 TargetGym is a collection of industrial-like control tasks for benchmarking RL agents
 against good classical controllers. Its tasks are ones where such a controller still
-leaves room, so that we can see what reaches it. Each task stands for a family of
-plants, not one plant. The README states the benchmark's one claim:
+leaves room, so that we can see what reaches it. Room need not be large: a task whose
+reference is close to its ceiling is kept when the room is beyond seed noise and worth
+something at the plant's real scale (J5). On a furnace that burns fuel all year, one
+percent is a large sum. Each task stands for a family of plants, not one plant. The
+README states the benchmark's one claim:
 
 > Beating the reference on a task means handling the kind of difficulty that plants of
 > its family present (its named property, its limits and its operating job) under a
@@ -41,7 +47,8 @@ standard through its signature (B3).
 - **Reference:** the controller the domain's recipe builds (J1). It is a textbook
   recipe, not a claim about what plants run.
 - **Ceiling:** the best cost an oracle finds with the true model, the true state and the
-  future. It cheats on purpose. It is a limit, never a claim that an agent could reach it.
+  future. It cheats on purpose. It is the best known plan: an achieved cost, not a bound
+  no controller can pass, and never a claim that an agent could reach it.
 - **Cost:** the score of B5 per step, in the source's units, unavoidable cost included,
   as industry reports its savings. `J` is a task's expected cost per step over its
   weighted scenarios (J4).
@@ -49,7 +56,9 @@ standard through its signature (B3).
   defined only when `J_reference` is above its measurement noise; otherwise the task is
   solved (J5).
 - **Room:** the reference's cost divided by the ceiling's. It is reported as unbounded
-  when the ceiling's cost is within its measurement noise of 0.
+  when the ceiling's cost is within its measurement noise of 0. The ceiling reads hidden
+  facts no policy observes, so part of the room may be out of reach; each scored task's
+  page names those facts (owner, 2026-11-25).
 - **Null policy:** the simple policies in `null_policies.py` at the tag: constants, target
   echo, static table, table plus integrator.
 - **Trip:** an end of operation, by the plant's protection or by a timed limit's overrun
@@ -216,10 +225,24 @@ weakened. Room must not come from a weak controller.
   Where the family runs a different procedure for some scenarios (slow ramps against
   fast ramps, say), the reference switches between them by a rule written before any
   run.
-- *Zones:* on a zone, the setpoint is the edge the economics push toward, moved k
-  standard deviations of the controlled variable inside, and never past the zone's
-  centre. The deviation is measured on the bump-test seeds in the normal-day scenario.
-  k = 2, the usual give-away practice, fixed before any room is seen.
+- *Zones priced as give-away:* where leaving a zone costs give-away, the setpoint is the
+  edge the economics push toward, moved k standard deviations of the controlled variable
+  inside, and never past the zone's centre. The deviation is measured on the bump-test
+  seeds in the normal-day scenario. k = 2, the usual give-away practice, fixed before any
+  room is seen.
+- *Zones priced as a violation:* where the score charges every step outside a zone at
+  the price of a violation, not of give-away, a rung's setpoint is not 2 sigma inside the
+  edge: each rung, on its own, holds the first, counting from the edge the economics push
+  toward, of that edge and ten equal steps to the zone's centre at which it leaves the
+  zone on none of the ladder's seeds, in any scenario, each candidate run from episodes
+  established on it. A seed a rung cannot hold from any candidate does not constrain that
+  rung's placement: it is listed in the record and the rung pays for its exits there; if
+  no candidate holds every seed that some candidate holds, or no seed can be held at all,
+  the rung's setpoint is the centre and the record says so. The ladder keeps the cheapest
+  rung that trips no seed and leaves the zone on none of the seeds it can hold, and the
+  task's episodes start on that rung's setpoint, so an agent and the reference run the
+  same episodes. Where a rung's target is a schedule, a candidate shifts the whole
+  schedule (Amendment 7).
 
 When a reference copied from practice acts on something the score leaves free, or
 ignores something it charges, the disagreement is a finding about the score (B5) before
@@ -234,45 +257,80 @@ more than half the seeds, and the sweep (B7) holds. Every run goes in an append-
 log, with its trip counts. This is a sanity gate, never a statement about plant
 reliability. Other noise levels are reported only.
 
+A null that beats the reference by under 1 % of the reference's cost is reported "not
+held" instead of failing, on a seed's cost where J2 counts null wins and on a
+scenario's median in the sweep; a win of 1 % or more fails as before, and the task's
+page lists the scenarios not held (shared rules, owner, 2026-11-27). Any stored
+artefact a gate reads that fails its own staleness check, such as a null table fitted
+to another expert, is rebuilt by its recipe before the gates run; nothing current is
+touched.
+
 **J3. Room and context.** Every task's page shows four lines: the best null policy, the
 reference, an MPC with the true model and the schedules operators know but no future
 disturbances, and the ceiling. The reference is the headline's anchor (J4); the other
-three are context, never anchors. Room is published per scenario and on `J`, from an
+three are context, never anchors. Where the room is under 1.2, a fifth line says what
+it is worth per plant and year, in money and in energy, from sources (J5). Room is
+published per scenario and on `J`, from an
 oracle run on the tagged plant and shown converged. A task whose oracle can't be run says
-"not measured". The MPC line backs its limits off by the oracle smoothing protocol's
+"not measured". The ceiling is the cheapest converged plan known per seed: the
+foresight runs from the hold, the reference and, where the task has an MPC, the MPC's
+moves, and the MPC line's own run. It is converged when its kept plans had no capped
+or failed solve, the two best foresight starts agree within 1 % of the kept `J`, and,
+where the task has a floor, the kept `J` is within 3 % above it. The MPC line joins the
+cheapest-plan choice, not the agreement test (shared rules, owner, 2026-11-27). The MPC line backs its limits off by the oracle smoothing protocol's
 K11: where its plan, blind to the disturbance ahead, would ride a trip level the
 correcting actuator can't defend in time, by the disturbance that builds over that
 actuator's window (K11h, K11a; Amendment 6). Room is reported, never gated, and nothing here estimates what an agent
 could reach.
 
-**J4. The headline.** A task's scenarios are strata, each run on fixed scoring seeds,
-their number set at the tag and kept apart from J2's. Its expected cost per step is
-`J = sum over scenarios of w_s times the mean cost over that scenario's seeds`, with
-`w_s` the scenario's weight. Means are used, not trimmed means, since a bad seed costs
-real money. The headline is the saving over the reference, `1 - J_agent / J_reference`,
-with a 95 % interval from a bootstrap that resamples seeds within each scenario, keeping
-agent and reference paired. Beside it the page publishes the saving in money per hour,
-each scenario's saving, the worst scenario, the trip rate per scenario, and the
-probability of improvement: the weighted share of seeds where the agent costs less. An
-agent beats the reference when the interval lies above 0 and it trips no more than the
-reference in any scenario. Across the flagship, the benchmark reports the probability of
-improvement and the median of the tasks' savings, with the trip rate beside them. Each
-domain weighs equally: a task counts one over the number of flagship tasks in its
-domain. Intervals come from the agent's training runs.
+**J4. The headline.** A task's scenarios are strata, each run on the ten scoring seeds
+200 to 209, the same in every scenario and looked at once: no rule adds seeds after a
+look (owner, 2026-11-27, "Fixed seeds, run-level bootstrap"). They are kept apart from
+J2's and from the validation seeds 300 to 349, on which an agent's checkpoints and
+hyperparameters are chosen. Its expected cost per step is `J = sum over scenarios of w_s
+times the mean cost over that scenario's seeds`, with `w_s` the scenario's weight; a cost
+may be negative. Means are used, not trimmed means, since a bad seed costs real money.
+The headline is the saving over the reference, `1 - J_agent / J_reference`, defined while
+`J_reference` is above 0. An agent is scored as 30 training runs, each on the scoring
+seeds of every scenario: `J_agent` is their mean, and its 95 % interval comes from a
+two-level bootstrap, over the runs and then over the seeds within each scenario, keeping
+agent and reference paired, one draw of seed indices serving every run and every
+scenario that shares the seeds. Each run's own saving is published beside it. One policy
+on its own gets a 95 % t interval on its paired per-seed costs, which a simulation checks
+declares a policy with no real saving cheaper 2.5 % of the time. Beside the headline the
+page publishes the saving in money per hour, each scenario's saving, the worst scenario,
+the trip rate per scenario, the actuators' travel and reversals over the reference's,
+and the probability of improvement: the weighted share of seeds where the agent costs
+less than the reference by more than the task's noise floor, the gap between one
+controller's costs through two code paths, published per task; a seed within it is a
+tie. An agent beats the reference when the interval lies above 0 and it trips no more
+than the reference in any scenario. Across the flagship, the benchmark reports the
+probability of improvement and the median of the tasks' savings, with the trip rate
+beside them. Each domain weighs equally: a task counts one over the number of flagship
+tasks in its domain. docs/rl-protocol.md sets out the same protocol for a researcher.
 
-**J5. Solved tasks and the flagship.** When the reference costs 0 on most seeds, the task
-first searches its family's sources for a cost operators really pay, such as fuel,
-energy or wear. If none is found, it stays in the core pool as solved, with no headline,
-outside the flagship. The flagship is chosen from the core pool by reading the room
-table, and each choice has a written reason.
+**J5. Solved tasks, nearly saturated tasks and the flagship.** When the reference costs
+0 on most seeds, the task first searches its family's sources for a cost operators really
+pay, such as fuel, energy or wear. If none is found, it is solved and goes to Extra with
+that reason. The flagship is chosen from the core pool by reading the room table, and
+each choice has a written reason.
+
+*Nearly saturated tasks.* A task whose room is small is neither solved nor dropped for
+that. Its page states the room with an interval on paired seeds, and what the room is
+worth in money and in energy per plant and year, from sources (J3's fifth line). Where
+the interval includes 1, the task is treated as solved. `glass_furnace` stays in the
+benchmark whatever its room: no room on it is a finding about the model, to be looked
+into, not a verdict on the task (Amendment 7).
 
 **J6. Cost.** It is measured by `benchmark_speed`, on CPU at batch 256. No task's step
 time may exceed 3 times the median over tasks, and no reset or step may run a solver
 loop over 100 iterations. A task over the line looks for a simple way to become much
 cheaper. If there is none, it goes to Extra.
 
-**J7. Learning check.** One PPO run per accepted task, with fixed hyperparameters. It is
-reported, never gating, to show the task can be learned and to catch simulator exploits.
+**J7. Learning check.** One PPO run per accepted task, with fixed hyperparameters, every
+flagship task among them. It trains on the measured reward and is read on validation
+seeds. It is reported, never gating, to show the task can be learned and to catch
+simulator exploits.
 
 ## Showing a task
 

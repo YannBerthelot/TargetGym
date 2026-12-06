@@ -6,8 +6,9 @@ only expert rows, and rebuilding an oracle only oracle rows. Both cover the
 environment's own non-controller modules, the shared physics, the parameter
 values, the scored burn-in and the fixed settle. On top, the expert part
 covers experts/pid.py, the task's expert modules and its gains entries; the
-oracle part experts/mpc.py, the task's oracle modules, its noise fields, and
-any expert code or gains the oracle still reads. An oracle on the shared
+oracle part experts/mpc.py, the state estimator (``target_gym.estimation``), the
+task's oracle modules, its noise fields, and any expert code or gains the
+oracle still reads. An oracle on the shared
 solver (``oracle_data``, the build plan's PR C1) has the solver's modules in
 place of experts/mpc.py, and the values of its horizon and widths files. No
 controller edit moves the environment's version stamp.
@@ -43,12 +44,13 @@ def _moved(spec, change) -> set[str]:
     "name,rel,parts",
     [
         ("cstr", "pc_gym/cstr/oracle.py", {"oracle"}),
-        # cstr's oracle is on the shared solver, plane3d_circle's is not. The
+        # hvac's oracle is on the shared solver, plane3d_circle's is not. The
         # pH task's joined it in #199 and declares the solver since 2026-11-15.
-        ("cstr", "experts/mpc.py", set()),
+        # (hvac since cstr-v8, which ships no planner: owner, 2026-11-24.)
+        ("hvac", "experts/mpc.py", set()),
         ("plane3d_circle", "experts/mpc.py", {"oracle"}),
         ("ph_neutralization", "experts/mpc.py", set()),
-        ("cstr", "oracles/shooting.py", {"oracle"}),
+        ("hvac", "oracles/shooting.py", {"oracle"}),
         ("plane3d_circle", "oracles/shooting.py", set()),
         ("ph_neutralization", "oracles/shooting.py", {"oracle"}),
         ("cstr", "pc_gym/cstr/experts.py", {"expert"}),
@@ -62,6 +64,12 @@ def _moved(spec, change) -> set[str]:
         # Oracles that still read expert code: their part moves with it.
         ("patrol", "experts/pid.py", {"expert", "oracle", "stamp"}),
         ("formation", "patrol/oracle.py", {"oracle"}),
+        # The state estimator an observation-only MPC plans from, which a
+        # task's oracle module may import: the oracle part alone, on the
+        # shared solver or not.
+        ("hvac", "estimation.py", {"oracle"}),
+        ("ph_neutralization", "estimation.py", {"oracle"}),
+        ("plane3d_circle", "estimation.py", {"oracle"}),
     ],
 )
 def test_an_edit_stales_only_the_parts_that_read_the_file(
@@ -73,9 +81,7 @@ def test_an_edit_stales_only_the_parts_that_read_the_file(
         text = read(path, *args, **kwargs)
         return text + "\n_edited = 1\n" if path == target else text
 
-    change = lambda: monkeypatch.setattr(
-        pathlib.Path, "read_text", edited
-    )  # noqa: E731
+    change = lambda: monkeypatch.setattr(pathlib.Path, "read_text", edited)  # noqa: E731
     assert _moved(REGISTRY[name], change) == parts
 
 
@@ -104,7 +110,7 @@ def test_a_retune_stales_only_the_parts_that_read_the_key(
 
 
 @pytest.mark.parametrize(
-    "rel", ["oracle_horizons/cstr.json", "oracle_widths/cstr.json"]
+    "rel", ["oracle_horizons/hvac.json", "oracle_widths/hvac.json"]
 )
 def test_an_oracles_data_stales_its_part_by_value_only(monkeypatch, rel):
     """A new value in the horizon or widths file moves the oracle part; a
@@ -120,7 +126,7 @@ def test_an_oracles_data_stales_its_part_by_value_only(monkeypatch, rel):
             lambda path, *a, **k: text if path == target else read(path, *a, **k),
         )
 
-    spec = REGISTRY["cstr"]
+    spec = REGISTRY["hvac"]
     assert _moved(spec, lambda: write({"generated": "later", "cpu": "other"})) == set()
     assert _moved(spec, lambda: write({"P": 1, "sites": {"new": 1}})) == {"oracle"}
 
@@ -189,14 +195,15 @@ def test_migration_moves_each_row_to_both_fingerprints_and_keeps_the_rest(
         "mpc_returns": [2.0],
         "cpu": "x",
     }
-    records.write("baseline_returns", "cstr", old)
-    records.write("protocol_results", "cstr", {"fingerprint": "f1", "pid": {}})
+    # hvac since cstr-v8, which ships no oracle to fingerprint (owner, 2026-11-24).
+    records.write("baseline_returns", "hvac", old)
+    records.write("protocol_results", "hvac", {"fingerprint": "f1", "pid": {}})
     assert _load().main(["migrate"]) == 0
-    spec = REGISTRY["cstr"]
+    spec = REGISTRY["hvac"]
     want = {
         "expert_fingerprint": provenance.expert_fingerprint(spec),
         "oracle_fingerprint": provenance.oracle_fingerprint(spec),
     }
     rest = {k: v for k, v in old.items() if k != "fingerprint"}
-    assert records.load_row("baseline_returns", "cstr") == {**rest, **want}
-    assert records.load_row("protocol_results", "cstr") == {"pid": {}, **want}
+    assert records.load_row("baseline_returns", "hvac") == {**rest, **want}
+    assert records.load_row("protocol_results", "hvac") == {"pid": {}, **want}

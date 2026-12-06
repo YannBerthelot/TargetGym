@@ -14,7 +14,12 @@ charter Amendment 3, the job score), run by
   as the CSTR holds its event: a later upset or swing is not seen); the pH by
   ``planner_pH``, the env's value with the titration curve's slope;
 - objective: the reagent both valves use, in litres, the reward's only term with
-  a slope (T2);
+  a slope (T2), on the steps the evaluation scores (all but the first), and the
+  evaluation's charge for the tanks' capacity (``env.stored_value``): its change
+  over each scored step at the reagent's price, which sums to what the window
+  lost, charged, or gained, credited (owner, 2026-11-28, v1 task pages, item 2).
+  The charge is the evaluation's, not the reward's, so K8's replay adds it to the
+  reward's cost (``replay_cost``);
 - limit: the discharge inside the permit on every visited state, elastic at the
   excursion's price per hundredth of a pH (T3), as the ceiling's margin
   (``ceiling_margins``). Inside it neither the excursion, the diversion (the
@@ -30,10 +35,18 @@ charter Amendment 3, the job score), run by
 
 Its horizon is the protocol's on the two-stage plant
 (``data/oracle_horizons/ph_neutralization.json``).
+
+The task's ceiling is not a solve (owner, 2026-11-23): it is ``perfect_hold``, the
+discharge held exactly on the permit's low edge against the episode's own influent
+and buffer, in closed form.
 """
+
+import functools
+import math
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 from jax.tree_util import Partial as partial
 
 from target_gym import reward as R
@@ -47,8 +60,14 @@ from target_gym.pc_gym.ph_neutralization.env import (
     solve_pH,
     staged_velocity,
     steady_base_flow,
+    stored_capacity,
+    stored_value,
     titration_residual,
 )
+from target_gym.pc_gym.ph_neutralization.scenarios import (
+    ph_neutralization_evaluation,
+)
+from target_gym.utils import ou_decay
 
 # ---------------------------------------------------------------------------
 # pH neutralisation
@@ -96,6 +115,17 @@ MM = 1000.0
 INVARIANTS = (0, 1, 2, 3, 5, 6)
 
 
+#: The first step the evaluation scores (``scenarios.ph_neutralization_evaluation``).
+FIRST_SCORED = ph_neutralization_evaluation()["unscored_steps"]
+
+
+class _Tanks:
+    """The two stages' invariants in M, as ``env.stored_value`` reads a state."""
+
+    def __init__(self, x):
+        self.Wa_s1, self.Wb_s1, self.Wa, self.Wb = (x[i] / MM for i in range(4))
+
+
 def ph_step(env, p, x, u, t, task):
     """One step of the planner's model from ``x`` = (stage 1's and stage 2's
     invariants, the basin's litres and invariants, the trim's flow; invariants in
@@ -103,10 +133,10 @@ def ph_step(env, p, x, u, t, task):
     ``(x_next, q3 + q3_trim, the discharge's pH)``, as ``compute_next_state``
     steps the plant with the noise zeroed. ``t`` steps into the plan, the buffer
     is on its mean path from the solve's ``q2``."""
-    q1, Wa1, q2_0 = task
+    q1, Wa1, q2_0 = task[:3]
     q3 = p.q3_min + 0.5 * (u[0] + 1.0) * (p.q3_max - p.q3_min)  # T1
     q3t = 0.5 * (u[1] + 1.0) * p.q3_trim_max
-    decay = 1.0 - BUFFER_OU_THETA * p.delta_t
+    decay = ou_decay(BUFFER_OU_THETA, float(p.delta_t), xp=math)
     q2 = p.q2_nominal + (q2_0 - p.q2_nominal) * decay ** (t + 1)
     x = x.at[INVARIANTS,].divide(MM)
     Wa_1, Wb_1, Wa, Wb, basin, Wa_b, Wb_b = x[:7]
@@ -141,15 +171,22 @@ def ph_model(env, p) -> TaskModel:
 
     def step(d, x, u, t):
         x1, reagent, pH = ph_step(env, p, x, u, t, d["task"])
-        cost = R.priced_cost(per_mL_s * reagent, 1.0)
-        return x1, cost, pH[None] / PH_UNIT, pH[None], ()
+        scored = d["task"][3] + t >= FIRST_SCORED
+        spent = stored_value(_Tanks(x), p) - stored_value(_Tanks(x1), p)
+        cost = jnp.where(scored, R.priced_cost(per_mL_s * reagent, 1.0) + spent, 0.0)
+        # Tracked: what the plant's probe reports, its own bisection (K8 compares
+        # it with the replay). The limit keeps the polished root, whose slope the
+        # solver needs; the two differ by at most the bisection's half-width,
+        # 7e-6 pH, under the margin's 1e-3 back-off.
+        read = solve_pH(x1[2] / MM, x1[3] / MM, p)
+        return x1, cost, pH[None] / PH_UNIT, read[None], ()
 
     return TaskModel(
         nx=8, nu=2, step=step,
         state_x=lambda s: jnp.stack([
             s.Wa_s1, s.Wb_s1, s.Wa, s.Wb, s.basin, s.Wa_basin, s.Wb_basin, s.q3_trim,
         ]).at[INVARIANTS,].multiply(MM),
-        data=lambda s: (influent_flow(s, p), p.Wa1 * acid_scale(s, p), s.q2),
+        data=lambda s: (influent_flow(s, p), p.Wa1 * acid_scale(s, p), s.q2, s.time),
         hold=lambda s: jnp.stack(
             [raw_of(s.q3, p.q3_min, p.q3_max), raw_of(s.q3_trim, 0.0, p.q3_trim_max)]
         ),
@@ -163,6 +200,10 @@ def ph_model(env, p) -> TaskModel:
         ),
         tie_budget=float(abs(dq3)) * per_mL_s,
         rest=lambda x: x[7] / p.q3_trim_max,
+        replay_cost=lambda s, s1, r: jnp.where(
+            s.time >= FIRST_SCORED,
+            -r + stored_value(s, p) - stored_value(s1, p), 0.0,
+        ),
     )  # fmt: skip
 
 
@@ -188,3 +229,95 @@ def ceiling_margins(state, p):
     pH = planner_pH(state.Wa, state.Wb, p)
     m = jnp.stack([pH - p.permit_low, p.permit_high - pH]) / PH_UNIT - 0.1
     return m, p.excursion_price * p.delta_t
+
+
+# ---------------------------------------------------------------------------
+# The ceiling: the perfect hold on the permit's low edge
+# ---------------------------------------------------------------------------
+
+
+def hold_flow(pH, q1, q2, acid, params):
+    """The base flow (mL/s) whose steady mix with ``q1`` of influent at ``acid`` times
+    its nominal strength and ``q2`` of buffer sits at ``pH``: the env's closed-form
+    inverse titration curve (``steady_base_flow``) at that influent flow."""
+    return steady_base_flow(pH, q2, params.replace(q1=q1), Wa1=params.Wa1 * acid)
+
+
+@functools.lru_cache(maxsize=None)
+def _hold_run(env):
+    """The jitted episode that reads what enters the plant at each step."""
+
+    def run(params, state, keys):
+        centre = 0.5 * (params.permit_low + params.permit_high)
+
+        def step(state, key):
+            # The influent as this step reads it. The buffer flow is drawn inside the
+            # step, from its last value and the key alone, so no dose moves it: the
+            # plant is held near the permit's centre meanwhile, where nothing trips.
+            q1, acid = influent_flow(state, params), acid_scale(state, params)
+            q3 = hold_flow(centre, q1, state.q2, acid, params)
+            raw = 2.0 * (q3 - params.q3_min) / (params.q3_max - params.q3_min) - 1.0
+            action = jnp.stack([jnp.clip(raw, -1.0, 1.0), -1.0])
+            _, after, _, _, _ = env.step_env(key, state, action, params)
+            return after, hold_flow(params.permit_low, q1, after.q2, acid, params)
+
+        return jax.lax.scan(step, state, keys)[1]
+
+    return jax.jit(run)
+
+
+def start_inventory(state, params):
+    """The base the two tanks hold above the permit's low edge, in litres of the
+    base stream: what a policy that never leaves the permit can spend once.
+
+    At a fixed pH the charge balance is affine in the invariants, and invariants mix
+    by volume, so a tank whose content has residual ``g`` at the edge holds
+    ``V g / g3`` of base beyond what its water needs there, ``g3`` the base stream's
+    residual. Negative where a tank starts below the edge."""
+    return float(stored_capacity(state, params, params.permit_low))
+
+
+def perfect_hold(env, params, reset_key, step_keys) -> dict:
+    """The task's ceiling (owner, 2026-11-23 and 2026-11-24): the discharge held
+    exactly on the permit's low edge, the cheap one, through one episode, less the
+    base the tanks hold above that edge at its start.
+
+    The episode is the one its keys name: ``reset_key`` and ``step_keys``, one per
+    step, which the caller draws as the scoring runner does (``reset_keys[0]`` and
+    ``step_keys[:, 0]`` of ``benchmark.episode_keys(PRNGKey(seed), 1, T)``). This
+    module draws nothing itself, so it imports no scoring code.
+
+    At every step the base flow is the one whose mix with what enters stage 1 during
+    that step (the influent's flow and acid strength, the buffer flow the step
+    draws) sits on the edge. Mixing is linear in the invariants and so is the charge
+    balance at a fixed pH, so tanks that start on the edge stay on it under these
+    flows (tested on the plant). Nothing is planned.
+
+    An episode starts on the reference's set point, above the edge, so the tanks
+    hold base the edge does not need (``start_inventory``). The reagent a policy
+    adds, plus what the tanks hold at the start, less what they hold at the end, is
+    what the outflow carries; outflow inside the permit carries at least its water's
+    need on the edge, and tanks inside the permit hold none below it. So no policy
+    that never leaves the permit costs less than the hold less that inventory (owner,
+    2026-11-24: counted in the ceiling).
+
+    Returns ``flow``, the hold's base flow per step (mL/s); ``hold``, its mean cost
+    per step (the ``reagent`` term; the hold is charged no other); ``inventory``,
+    the start's base above the edge in litres; ``cost``, the ceiling: ``hold`` less
+    the inventory's price spread over the episode; and ``feasible``, whether stage
+    1's valve passes every flow.
+    """
+    _, state = env.reset_env(reset_key, params)
+    flow = np.asarray(_hold_run(env)(params, state, step_keys), float)
+    price = float(params.reagent_price)
+    hold = float(flow.mean()) * price * float(params.delta_t) / 1000.0
+    inventory = start_inventory(state, params)
+    return {
+        "flow": flow,
+        "hold": hold,
+        "inventory": inventory,
+        "cost": hold - price * inventory / len(flow),
+        "feasible": bool(
+            np.all((flow >= float(params.q3_min)) & (flow <= float(params.q3_max)))
+        ),
+    }

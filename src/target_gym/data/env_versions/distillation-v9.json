@@ -1,5 +1,5 @@
 {
-  "fingerprint": "108b3aa807df2798",
-  "note": "A reading's interval counts control steps (no shipped reading has both an interval and sub-steps), and utils.py lost two unused rollout helpers. No step, reward or observation of a shipped task changes.",
-  "stamped": "2026-11-14T14:45:07+00:00"
+  "fingerprint": "0935dc33ecb27577",
+  "note": "Re-stamped in place, the version is unreleased (owner, 2026-11-14): the score prices the distillate's give-away at its premium over the bottoms [D8] and sells off-spec distillate a grade down [D9] (draft PR 228, adopted by the owner, picker 2026-11-29). The bottoms' spec stays a binding product spec [D4, Table 1], its second pass charged in a term of its own, reprocess, so that the reference's placement rule counts the distillate's exits alone. The plant, its scenarios and its readings are unchanged.",
+  "stamped": "2026-11-29T11:08:02+00:00"
 }

@@ -24,10 +24,11 @@ RECORD_CHECKS = {
     "tests/test_reward_contract.py": {
         "test_recorded_protocol_row_still_describes_this_tree",
         "test_mpc_does_not_beat_a_measured_floor",
-        "test_the_recorded_mpc_cost_is_what_the_mpc_measures_now",
     },
     "tests/test_charter_records.py": {
         "test_each_charter_task_has_a_current_valid_record",
+        "test_a_scored_task_has_its_lines_measured_and_is_accepted",
+        "test_the_ceiling_never_costs_more_than_the_oracle_on_the_same_seed",
     },
 }
 

@@ -11,7 +11,13 @@ planner's model is exact:
   steam's generation at 3.5 kg/kWh: 2 s / 3.5 / 1000 * 80 = GBP 0.0457 per
   kg/s off the plan past the meter's 0.047 kg/s;
 - hvac: kelvin-hours outside the band at the work-loss price, 0.25 h *
-  0.02 * 0.10 * 150 * 31.8 = EUR 2.385 per K per step, and the electricity;
+  0.02 * 0.10 * 150 * 31.8 = EUR 2.385 per K per step, and the electricity.
+  The reward carries no stored heat. The evaluation charges, once, what the
+  store is short at the scored window's end against its start, at the dearest
+  heat price, and credits nothing (owner, 2026-11-27, the RL research review's
+  H2). A windowed plan pays each step's reward cost inside the window, and the
+  shortfall once at its end, as a surrogate hinge that K8's replay leaves out:
+  ``planned[end] = -r_end + max(store[first - 1] - store[end], 0)``;
 - wind_turbine: lost production and pitch wear (the tower's fatigue is not
   planned, PHYSICS.md; the comparison leaves it out on both sides);
 - battery: the plan is the baselines, and the oracle's cost of them is what
@@ -110,14 +116,167 @@ def test_hvac_plan_costs_what_the_env_charges():
     np.testing.assert_allclose(planned, replayed, rtol=1e-9)
 
 
+def _windowed(moves, start=36, start_store=None, **state):
+    """Each step of ``moves`` from the seed-100 reset at step ``start`` with
+    ``state`` set, the plan windowed on steps 38 and 39: what the plan pays,
+    what of it K8's replay compares, the reward's cost of the env's step, and the
+    env's value of the store after it."""
+    from target_gym.hvac.oracle import ceiling_data, hvac_model
+
+    spec = REGISTRY["hvac"]
+    env, p = spec.make_env(), spec.make_test_params()
+    resets, steps = episode_keys(jax.random.PRNGKey(100), 1, len(moves))
+    keys = steps[:, 0]
+    with enable_x64():
+        p64 = float64(p)
+        st = float64(env.reset_env(resets[0], p)[1]).replace(time=start, **state)
+        tm = hvac_model(env, p64, window=(38, 40), start_store=start_store)
+        d = {
+            "task": float64(ceiling_data(env, p64, st, keys, run_as=as_called)),
+            "widths": jnp.zeros(5),
+        }
+        x, planned, compared = tm.state_x(st), [], []
+        for t, u in enumerate(moves):
+            x, c, y = tm.step(d, x, jnp.asarray(u, jnp.float64), t)[:3]
+            y = jnp.asarray(y)
+            planned.append(float(c + hinge_costs(tm.hinges, y)))
+            compared.append(float(c + hinge_costs(tm.hinges, y, surrogates=False)))
+        s, charged, store = st, [], []
+        for t, u in enumerate(moves):
+            _, s, r, _, _ = env.step_env(keys[t], s, jnp.asarray(u, jnp.float64), p64)
+            charged.append(-float(r))
+            store.append(float(env.stored_value(s, p64)))
+    return planned, compared, charged, store
+
+
+def test_hvac_ceiling_plans_on_the_scored_window_alone():
+    """Owner, 2026-11-25 (review finding 1): the ceiling plans on what the task
+    scores, the steps of its scored window, and nothing before or after; a store
+    left fuller earns nothing (2026-11-27, H2). A window of steps 38 and 39 from a
+    plan at step 36, full supply into a cold slab: the plan pays the reward's
+    cost on its third and fourth steps only."""
+    planned, _, charged, store = _windowed([[1.0]] * 5, T_core=19.5)
+    assert store[3] > store[1]  # the store ends the window fuller
+    assert planned[:2] == [0.0, 0.0] and planned[4] == 0.0
+    np.testing.assert_allclose(planned[2:4], charged[2:4], rtol=1e-9)
+
+
+def test_hvac_plan_pays_the_stores_shortfall_once_at_the_windows_end():
+    """The evaluation's edge charge (2026-11-27, H2): the store's value at the
+    dearest heat price after step 37 less its value after step 39, the window's
+    last, when that is positive, paid on that step; K8's replay compares the
+    reward's cost alone. The supply shut on a warm slab drains the store."""
+    planned, compared, charged, store = _windowed([[-1.0]] * 5, T_core=30.0)
+    shortfall = store[1] - store[3]
+    # The store ends the window emptier, by EUR 0.008 (0.37 MJ) over its 30 min:
+    # the morning's gains cover most of the building's loss.
+    assert shortfall > 1e-3
+    np.testing.assert_allclose(planned[2], charged[2], rtol=1e-9)
+    np.testing.assert_allclose(planned[3], charged[3] + shortfall, rtol=1e-9)
+    np.testing.assert_allclose(compared[2:4], charged[2:4], rtol=1e-9)
+
+
+@pytest.mark.parametrize("window_start", [10.0, 90.0])
+def test_hvac_plan_started_inside_the_window_pays_against_the_windows_start(
+    window_start,
+):
+    """A receding plan solved inside the window charges its end against the
+    store's value at the window's start, which the oracle read as it passed: a
+    plan from step 39, the window's last, pays the store's drop from that value
+    (EUR 90 is above the slab's EUR 65 at 30 C, EUR 10 below it)."""
+    planned, _, charged, store = _windowed(
+        [[-1.0]], start=39, start_store=lambda: window_start, T_core=30.0
+    )
+    short = max(window_start - store[0], 0.0)
+    np.testing.assert_allclose(planned[0], charged[0] + short, rtol=1e-9)
+
+
+def test_hvac_plan_inside_the_window_needs_the_windows_start():
+    with pytest.raises(ValueError, match="window"):
+        _windowed([[-1.0]], start=39, T_core=30.0)
+
+
+def test_hvac_receding_oracle_reads_the_store_as_it_passes_the_windows_start():
+    """The receding oracle, run on a six-step episode windowed on steps 2 and 3:
+    past the window's start it plans against the store's value there, every solve
+    converges, and no replay trips. Its replay does not match its plan to
+    rounding: the slab heat is smoothed at its measured width (0.38 K since
+    9d311189), and K8 reports that gap without bounding it, so it is not asserted
+    here (owner, picker 2026-11-29, "Drop the 1e-6 line"). The exact replay, at
+    width 0, is ``test_the_exact_rewrites_replay_on_the_env[hvac-False]``."""
+    from target_gym.experts.mpc import plan_params
+    from target_gym.hvac.oracle import WindowOracle
+
+    spec = REGISTRY["hvac"]
+    env = spec.make_env()
+    p = spec.make_test_params(max_steps_in_episode=6)
+    oracle = WindowOracle(env, plan_params(spec, p), "hvac", window=(2, 4))
+    obs, s = env.reset_env(jax.random.PRNGKey(100), p)
+    states = []
+    for t in range(6):
+        states.append(s)
+        u = jnp.atleast_1d(jnp.asarray(oracle.step(obs, s), jnp.float32))
+        obs, s, _, _, _ = env.step_env(jax.random.PRNGKey(t), s, u, p)
+    with enable_x64():
+        planned_from = oracle.model.state_x(float64(states[3]))
+        at_start = env.stored_value(float64(states[2]), oracle.params)
+    assert float(planned_from[2]) == pytest.approx(float(at_start), rel=1e-12)
+    report = oracle.solver_report()
+    assert report["solver_failures"] == 0 and report["solver_capped"] == 0
+    assert report["solver_replay_trips"] == 0
+
+
+def test_hvac_oracles_plan_on_the_tasks_scored_window():
+    """The registry's oracle (the ceiling and the receding line) is windowed on
+    the task's evaluation: a step in the burn-in costs the plan nothing."""
+    from target_gym.hvac.oracle import make_hvac_mpc
+
+    spec = REGISTRY["hvac"]
+    env, p = spec.make_env(), spec.make_test_params()
+    tm = make_hvac_mpc(env, p).model
+    st = env.reset_env(jax.random.PRNGKey(0), p)[1].replace(T_core=19.5)
+    d = {"task": (st.time, st.weather_dev, None), "widths": jnp.zeros(5)}
+    _, c, y = tm.step(d, tm.state_x(st), jnp.ones(1), 0)[:3]
+    assert float(c) == 0.0
+    assert float(hinge_costs(tm.hinges, jnp.asarray(y))) == 0.0
+
+
+#: An occupied 15-minute step of the member's work, EUR: 0.25 h x 0.10 people/m^2
+#: x 150 m^2 x EUR 31.8 an hour = 119.25.
+STEP_WORK = 0.25 * 0.10 * 150.0 * 31.8
+#: The room's lost work past each band edge, as shares of an hour's work per
+#: kelvin to the k, from the curve's printed coefficients (Seppanen, Fisk and Lei
+#: 2006, Fig. 2: P = 0.1647524 T - 0.0058274 T^2 + 0.0000623 T^3 - 0.4685328),
+#: expanded by hand in the distance d past the edge.
+#: Below 21 C, P(21) - P(21 - d) = P'(21) d - P''(21)/2 d^2 + c3 d^3:
+#:   P'(21) = 0.1647524 - 0.2447508 + 0.0824229 = 0.0024245,
+#:   -P''(21)/2 = 0.0058274 - 3 x 0.0000623 x 21 = 0.0019025, c3 = 0.0000623.
+#: Above 26 C, P(26) - P(26 + d) = -P'(26) d - P''(26)/2 d^2 - c3 d^3:
+#:   -P'(26) = -(0.1647524 - 0.3030248 + 0.1263444) = 0.011928,
+#:   -P''(26)/2 = 0.0058274 - 3 x 0.0000623 x 26 = 0.000968; the cubic's -c3 is
+#:   negative and a hinge cannot carry it (PR 333), so the rows stop at d^2.
+BELOW_EDGE = (0.0024245, 0.0019025, 0.0000623)
+ABOVE_EDGE = (0.011928, 0.000968)
+
+
 def test_hvac_comfort_hinges_are_priced_at_the_work_loss():
+    """The owner's published curve (2026-11-28, PR 333): the room's lost work past
+    each band edge as the curve's terms in the distance past it, three below and
+    two above, at an occupied step's work; the floor's kelvin-hours at 2 % of it
+    (``comfort_price``, EUR 2.385 a step); then the store's shortfall, in euros at
+    one euro each, which the env never charges (a surrogate)."""
     from target_gym.hvac.oracle import hvac_model
 
     spec = REGISTRY["hvac"]
     hinges = hvac_model(spec.make_env(), spec.make_test_params()).hinges
+    shares = BELOW_EDGE + ABOVE_EDGE
+    floor = 0.25 * 0.02 * 0.10 * 150.0 * 31.8
+    # Decimal products in float64: a few ulps apart at most.
     assert [h.weight for h in hinges] == pytest.approx(
-        [0.25 * 0.02 * 0.10 * 150.0 * 31.8] * 3
+        [STEP_WORK * w for w in shares] + [floor, 1.0], rel=1e-9
     )
+    assert [h.power for h in hinges] == [1, 2, 3, 1, 2, 1, 1]
+    assert [h.surrogate for h in hinges] == [False] * 6 + [True]
 
 
 def test_wind_plan_costs_what_the_env_charges_bar_the_tower():
@@ -169,45 +328,212 @@ def test_wind_receding_plan_charges_the_episodes_own_curtailment():
     np.testing.assert_allclose(planned, replayed, rtol=1e-9)
 
 
-def test_wind_plan_on_its_own_turning_points_costs_what_the_env_charges():
-    """The outer loop's contract (Loew and Bottasso 2022, online rainflow): with
-    the tower's turning points frozen at the plan's own, the planned fatigue is
-    the env's half-cycle count, so the whole score, tower included, is what the
-    env charges. The env closes a half-cycle at each turning point of the base
-    moment, 0.5 (range / 1 MN m)^m at the tower's price per unit of design
-    damage (env.compute_reward_terms)."""
-    from target_gym.energy.wind_turbine.env import tower_base_moment
+def test_wind_plan_pays_for_power_the_converter_will_not_deliver():
+    """The converter holds power at the set point (owner, 2026-11-23), so the
+    env charges nothing above it: it is never delivered. The model keeps its
+    torque free and pays for power above the set point instead, a surrogate
+    priced at ten times the energy price (ours: an exact penalty needs only to
+    exceed what shedding power can buy, and at one times it the review's
+    ceiling stayed within 0.04 % of the set point), so that a plan stays where
+    model and env agree. Three steps of full torque rise from the reset, which
+    sits on the set point: the env's power stays on it, the model's passes it,
+    and the plan pays 10 x 39 $/MWh, ten times the energy price (owner's pick,
+    2026-11-30), for every MWh of the excess."""
+    from target_gym.energy.wind_turbine.env import electrical_power
+    from target_gym.energy.wind_turbine.oracle import ceiling_data, wind_model
+
+    spec = REGISTRY["wind_turbine"]
+    env, p = spec.make_env(), spec.make_test_params()
+    moves = [[0.0, 1.0]] * 3
+    resets, steps = episode_keys(jax.random.PRNGKey(100), 1, len(moves))
+    keys = steps[:, 0]
+    with enable_x64():
+        p64 = float64(p)
+        st = float64(env.reset_env(resets[0], p)[1])
+        tm = wind_model(env, p64)
+        d = {"task": float64(ceiling_data(env, p64, st, keys, run_as=as_called)),
+             "widths": jnp.zeros(5)}  # fmt: skip
+        x, s_env, excess, paid = tm.state_x(st), st, 0.0, 0.0
+        for t, u in enumerate(moves):
+            u = jnp.asarray(u, jnp.float64)
+            x, c, y, power = tm.step(d, x, u, t)[:4]
+            with_it = float(hinge_costs(tm.hinges, jnp.asarray(y)))
+            without = float(hinge_costs(tm.hinges, jnp.asarray(y), surrogates=False))
+            paid += with_it - without
+            _, s_env, _, _, _ = env.step_env(keys[t], s_env, tm.action(s_env, u), p64)
+            set_point = float(s_env.target_power)
+            excess += max(float(power[0]) - set_point, 0.0)
+            delivered = float(electrical_power(s_env.omega, s_env.torque, p64))
+            assert delivered <= set_point * (1.0 + 1e-9)
+    assert excess > 1.0e5  # W: the model's torque did pass the limit
+    mwh = excess * float(p.delta_t) / 3600.0 / 1.0e6
+    assert paid == pytest.approx(10.0 * 39.0 * mwh, rel=1e-9)
+
+
+def _wind_plant_run(env, p, state, keys, moves):
+    """The float32 plant's own run of ``moves`` as the recorder replays a plan:
+    each move from the pitch and torque the plant is at (``wind_model``'s
+    action). (Torque, power, set point) after every step."""
+    from target_gym.energy.wind_turbine.oracle import wind_model
+
+    act = wind_model(env, p, rest=False).action
+    s, out = state, []
+    for t, u in enumerate(np.asarray(moves, np.float32)):
+        _, s, _, _, _ = env.step_env(keys[t], s, act(s, jnp.asarray(u)), p)
+        out.append([float(s.torque), float(s.power), float(s.target_power)])
+    return np.array(out).T
+
+
+def test_wind_trimmed_plan_runs_on_the_plant_without_the_converter_clipping():
+    """The env runs a ceiling's plan open loop, each move from the torque the
+    plant is at. Where the plant ends a step over the set point the converter
+    clips its torque, the moves that follow start from the clipped torque, and
+    the rotor is braked less than planned from then on. The solver's model
+    reads Cp and Ct smoothed (K2), so a plan resting on the set point there
+    ends 0.8 to 11 kW of 5 MW over it on the plant's exact tables (the plans
+    measured, 2026-11-24): those 3.8 kW and more over tripped the plant (normal
+    seed 102 on every re-solve, near_rated seed 101).
+
+    The owner chose (2026-11-24): the plan's torque is trimmed on the exact
+    tables to the set point less 0.001 % of it (``trim_plan``). Off the cap the
+    float32 plant follows a float64 plan (measured on that seed over 2400
+    steps: no step clipped, speed 1.2e-5 of rated apart).
+
+    Forty steps from the reset, which sits on the set point, inside S1's torque
+    limit as a solver's plan is (47.4 kN m, 4.3 kN m over the reset's). The plan
+    raises the torque 375 N m a step for ten steps (0.1 of the 3.75 kN m reach,
+    S1's 15 kN m/s over 0.25 s) to 3.75 kN m over, holds it, dips 4.5 kN m in
+    four steps, comes back and holds, with the pitch moving a little both ways.
+    On over half the steps it asks for more than the converter delivers (the
+    rotor slows under the load, so the cap's torque rises toward the plan's).
+
+    - Untrimmed, the plant clips: its torque ends over 1 kN m under the plan's.
+    - Trimmed, the pitch moves are the plan's, and the plant ends every step on
+      the torque the trimmed plan says, within 0.5 N m (float32 against
+      float64: 43 kN m at 6e-8 a step, forty steps): the converter clipped
+      nothing.
+    - Where the plan asked for more than the cap, the plant delivers within
+      0.002 % of the set point: the trim takes off no more than it has to."""
     from target_gym.energy.wind_turbine.oracle import (
         ceiling_data,
-        turning_points,
+        trim_plan,
         wind_model,
     )
 
-    moves = np.random.default_rng(0).uniform(-1.0, 1.0, (40, 2))
+    spec = REGISTRY["wind_turbine"]
+    env, p = spec.make_env(), spec.make_test_params()
+    moves = np.array(
+        [[0.05, 0.1]] * 10
+        + [[-0.05, 0.0]] * 10
+        + [[0.0, -0.3]] * 4
+        + [[0.0, 0.3]] * 4
+        + [[0.02, 0.0]] * 12
+    )
+    resets, steps = episode_keys(jax.random.PRNGKey(100), 1, len(moves))
+    keys = steps[:, 0]
+    st = env.reset_env(resets[0], p)[1]
+    data = ceiling_data(env, p, st, keys)
+    with enable_x64():
+        p64 = float64(p)
+        x0 = wind_model(env, p64, rest=False).state_x(float64(st))
+        trimmed = np.asarray(trim_plan(env, p64, float64(data), x0, jnp.asarray(moves)))
+    reach = 15000.0 * 0.25  # N m of torque a step at S1's rate limit
+    asked = float(st.torque) + np.cumsum(moves[:, 1]) * reach
+    planned = float(st.torque) + np.cumsum(trimmed[:, 1]) * reach
+
+    clipped, _, _ = _wind_plant_run(env, p, st, keys, moves)
+    assert np.max(asked - clipped) > 1000.0
+
+    torque, power, set_point = _wind_plant_run(env, p, st, keys, trimmed)
+    np.testing.assert_allclose(trimmed[:, 0], moves[:, 0], atol=1e-12)
+    np.testing.assert_allclose(torque, planned, atol=0.5)
+    more = asked - planned > 1.0
+    assert more.sum() > 20
+    assert np.all(power[more] >= set_point[more] * (1.0 - 2.0e-5))
+
+
+def test_wind_trim_leaves_a_plan_under_the_cap_as_it_is():
+    """A plan that never asks for more than the set point is not the trim's
+    business: from the reset with the torque 20 % under the set point's, forty
+    small moves stay under it, and come back unchanged."""
+    from target_gym.energy.wind_turbine.oracle import (
+        ceiling_data,
+        trim_plan,
+        wind_model,
+    )
+
+    spec = REGISTRY["wind_turbine"]
+    env, p = spec.make_env(), spec.make_test_params()
+    moves = np.random.default_rng(0).uniform(-1.0, 1.0, (40, 2)) * [1.0, 0.2]
+    resets, steps = episode_keys(jax.random.PRNGKey(100), 1, len(moves))
+    keys = steps[:, 0]
+    st = env.reset_env(resets[0], p)[1]
+    st = st.replace(torque=0.8 * st.torque)
+    data = ceiling_data(env, p, st, keys)
+    _, power, set_point = _wind_plant_run(env, p, st, keys, moves)
+    assert np.all(power < 0.95 * set_point)
+    with enable_x64():
+        p64 = float64(p)
+        x0 = wind_model(env, p64, rest=False).state_x(float64(st))
+        trimmed = np.asarray(trim_plan(env, p64, float64(data), x0, jnp.asarray(moves)))
+    np.testing.assert_allclose(trimmed, moves, atol=1e-9)
+
+
+def test_wind_plan_on_its_own_rainflow_rows_costs_what_the_env_charges():
+    """The outer loop's contract (Loew and Bottasso 2022, online rainflow): with
+    the tower's rows frozen at the plan's own turning points, the planned
+    fatigue is the env's rainflow count (ASTM E1049, owner 2026-11-23), so the
+    whole score, tower included, is what the env charges. Rainflow pairs up the
+    record's turning points; each pair's range is charged at its two ends, about
+    their midpoint where both are in the plan, which is exact at the plan the
+    rows were counted on (oracle.rainflow_rows).
+
+    Since the converter holds power at the set point (owner, 2026-11-23), the
+    model and the env agree only under that limit, so the moves start with the
+    torque 20 % under it and move it a fifth as fast as the pitch; the run
+    checks that it stays under."""
+    from target_gym.energy.wind_turbine.env import tower_base_moment
+    from target_gym.energy.wind_turbine.oracle import (
+        ceiling_data,
+        rainflow_rows,
+        wind_model,
+    )
+
+    moves = np.random.default_rng(0).uniform(-1.0, 1.0, (40, 2)) * [1.0, 0.2]
+
+    def start(s):
+        return s.replace(torque=0.8 * s.torque)
+
     spec = REGISTRY["wind_turbine"]
     env = spec.make_env()
     p = spec.make_test_params()
     resets, steps = episode_keys(jax.random.PRNGKey(100), 1, len(moves))
     with enable_x64():
         p64 = float64(p)
-        st = float64(env.reset_env(resets[0], p)[1])
+        st = start(float64(env.reset_env(resets[0], p)[1]))
         tm = wind_model(env, p64)
         task = float64(ceiling_data(env, p64, st, steps[:, 0], run_as=as_called))
         d = {"task": task, "widths": jnp.zeros(5)}
-        x, moments = tm.state_x(st), []
+        x, moments, above = tm.state_x(st), [], []
         for t, u in enumerate(moves):
-            x = tm.step(d, x, jnp.asarray(u), t)[0]
+            x, _, y = tm.step(d, x, jnp.asarray(u), t)[:3]
             moments.append(float(tower_base_moment(x[3], p64)))
-    frozen = turning_points(
-        float(st.moment), float(st.moment_turn), float(st.moment_dir), moments
+            above.append(float(y[4]))  # W over the set point
+    assert max(above) < 0.0  # under the converter's limit throughout
+    frozen = rainflow_rows(
+        np.asarray(st.moment_stack, float),
+        int(st.moment_depth),
+        float(st.moment),
+        np.asarray(moments),
+        float(p.fatigue_exponent),
     )
-    assert frozen[0].sum() >= 2  # the moves swing the tower
+    assert (frozen[1] > 0).sum() >= 4  # the moves swing the tower
 
     def data_of(env, p, st, keys):
         return (*ceiling_data(env, p, st, keys, run_as=as_called), frozen)
 
     planned, replayed, terms = plan_and_replay(
-        "wind_turbine", wind_model, data_of, moves.tolist()
+        "wind_turbine", wind_model, data_of, moves.tolist(), start=start
     )
     assert terms["tower"] > 0.0 and terms["lost"] > 0.0
     np.testing.assert_allclose(planned, replayed, rtol=1e-9)
@@ -397,8 +723,12 @@ def test_wind_pitch_window_is_the_rate_limits_time_to_take_back_a_2_sigma_gust()
 
 
 def _hold_backoff(spec, p, grid, window):
-    """K11h's term from the float64 env, by central differences on the mean wind:
-    the worst over the grid and j <= window of 2 s_j |d omega_j / d v|."""
+    """K11h's term from the float64 env, by backward differences on the mean
+    wind: the worst over the grid and j <= window of 2 s_j |d omega_j / d v|.
+    The converter holds power at the set point the reset sits on: a fall in the
+    wind leaves its clip idle, where the plan's model and the plant share their
+    dynamics, and a rise meets it within 1e-3 m/s at 25 m/s, so a central
+    difference would straddle the kink."""
     worst, h = 0.0, 1e-3
     with enable_x64():
         for v in grid:
@@ -412,7 +742,7 @@ def _hold_backoff(spec, p, grid, window):
                     out.append(float(s.omega))
                 return np.array(out)
 
-            gain = np.abs(omegas(h) - omegas(-h)) / (2.0 * h)
+            gain = np.abs(omegas(0.0) - omegas(-h)) / h
             sigma = float(p.turbulence_iref) * (0.75 * v + 5.6)
             T = float(p.kaimal_factor) * float(p.turbulence_lambda1) / v
             a = np.exp(-float(p.delta_t) / T)
@@ -428,8 +758,9 @@ def test_wind_oracle_backs_the_overspeed_level_off_by_a_held_gust_over_the_windo
     """The planned overspeed bound (the limit less the solver's back-off) is the
     overspeed level less K11's smoothing gap and K11h's term, from the params the
     oracle is built on: the registered task, and gusty_class_a's Iref of 0.16,
-    which backs it off further. Central differences against the exact derivative:
-    1e-3 relative."""
+    which backs it off further. Backward differences of 1e-3 m/s, on the side
+    where the converter's clip is idle, against the exact derivative: 1e-3
+    relative."""
     from target_gym.api import make_oracle
     from target_gym.energy.wind_turbine.env import omega_rated
     from target_gym.oracles.controller import widths_row
@@ -468,10 +799,16 @@ def test_wind_receding_plan_sees_the_extreme_gust_the_env_applies():
     scenario's turbulence gives at the mean wind, env.py ``gust``). The
     planner's copy of the params has no turbulence (``plan_params``), which gave
     the plan a gust of size 0. Gust from 1 s; each step, the plan's departure
-    from its mean path is the env's gust departure, v_wind - v_mean - v_turb,
-    to float64 rounding."""
+    from its mean path (the hub's turbulence decaying through the rotor's
+    filter) is the env's gust departure, the rotor's wind less the mean and the
+    turbulence the rotor sees, to float64 rounding."""
     from target_gym.api import make_oracle
-    from target_gym.energy.wind_turbine.oracle import wind_step
+    from target_gym.energy.wind_turbine.env import rotor_blend
+    from target_gym.energy.wind_turbine.oracle import (
+        filter_lags,
+        rotor_ahead,
+        wind_step,
+    )
 
     spec = REGISTRY["wind_turbine"]
     env = spec.make_env()
@@ -483,16 +820,29 @@ def test_wind_receding_plan_sees_the_extreme_gust_the_env_applies():
         p64 = float64(run)
         st = float64(env.reset_env(resets[0], run)[1])
         task, x, s = m.data(st), m.state_x(st), st
-        decay = jnp.exp(
-            -p64.delta_t / (p64.kaimal_factor * p64.turbulence_lambda1 / st.v_mean)
-        )
+        lags = filter_lags(st)
         planned, applied = [], []
         for t in range(40):
             v_plan = wind_step(
                 env, oracle.params, x[:6], jnp.zeros(2), t, task, jnp.zeros(5)
             )[1]
-            planned.append(float(v_plan - st.v_mean - st.v_turb * decay ** (t + 1)))
+            mean_path = rotor_ahead(st.v_turb, lags, t + 1, st.v_mean, p64)
+            planned.append(float(v_plan - st.v_mean - mean_path))
             s = env.step_env(steps[t, 0], s, env.initial_action(s, p64), p64)[1]
-            applied.append(float(s.v_wind - s.v_mean - s.v_turb))
+            seen = rotor_blend(s.v_lag_fast, s.v_lag_slow, s.v_turb, s.v_mean, p64)
+            applied.append(float(s.v_wind - s.v_mean - seen))
     assert max(abs(a) for a in applied) > 1.0  # the gust is on, metres a second
     np.testing.assert_allclose(planned, applied, atol=1e-9)
+
+
+def test_the_ceiling_script_plans_hvac_on_its_scored_window():
+    """The recorded ceiling builds the plan's model itself, so it windows it on
+    the task's scored steps as the registry's oracle does: days 4 to 10."""
+    import importlib
+    import pathlib
+    import sys
+
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts"))
+    record_ceilings = importlib.import_module("record_ceilings")
+    assert record_ceilings.model_kwargs("hvac") == {"window": (3 * 96, 10 * 96)}
+    assert record_ceilings.model_kwargs("wind_turbine") == {"rest": False}

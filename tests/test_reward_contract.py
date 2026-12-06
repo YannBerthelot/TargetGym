@@ -23,6 +23,7 @@ import pytest
 from target_gym import records
 from target_gym import reward as R
 from target_gym.base import restart_key
+from target_gym.charter import charter_recorded
 from target_gym.provenance import BASELINES_PATH
 from target_gym.registry import REGISTRY
 
@@ -31,6 +32,11 @@ SRC = ROOT / "src" / "target_gym"
 
 SPECS = list(REGISTRY.values())
 IDS = [s.name for s in SPECS]
+#: The tasks whose recorded rows are held current: the scored suite (owner,
+#: 2026-11-24) less the tasks frozen as v1, whose v1 record replaces them (owner,
+#: 2026-11-29). A row outside them is kept in the repository and not checked.
+HELD = charter_recorded()
+SCORED = pytest.mark.parametrize("spec", [REGISTRY[n] for n in HELD], ids=HELD)
 
 # Parameters the reward reads, whose value must be traceable in PHYSICS.md.
 REWARD_PARAM_PREFIXES = ("e_floor", "e_tol", "c_hold", "rho_floor")
@@ -193,12 +199,12 @@ def test_version2_reward_has_no_log_shape_and_no_precision_floor(spec):
         ):
             found += 1
             body = ast.unparse(node)
-            assert (
-                "log_scaled_reward" not in body
-            ), f"{spec.name}: {node.name} uses the log shape"
-            assert (
-                "precision_floor" not in body
-            ), f"{spec.name}: {node.name} reads precision_floor"
+            assert "log_scaled_reward" not in body, (
+                f"{spec.name}: {node.name} uses the log shape"
+            )
+            assert "precision_floor" not in body, (
+                f"{spec.name}: {node.name} reads precision_floor"
+            )
     assert found >= 1, f"{spec.name}: no compute_reward_terms function"
 
 
@@ -327,8 +333,9 @@ def _recorded_protocol_row(spec, parts=("expert", "oracle")) -> dict:
 
 
 @pytest.mark.records
+@SCORED
 def test_recorded_protocol_row_still_describes_this_tree(spec):
-    """Every shipped PID has a protocol row taken against this tree, whether
+    """Every scored task's PID has a protocol row taken against this tree, whether
     or not its floor is measured. The floor check below skips the three
     documented minima, so without this their fingerprints would go
     unchecked."""
@@ -355,6 +362,7 @@ def _sampling_slack(spec, row) -> float:
 
 
 @pytest.mark.records
+@SCORED
 def test_mpc_does_not_beat_a_measured_floor(spec):
     """Floor sanity: where ``e_floor`` is a measured or certified floor (not a
     documented minimum on a deterministic plant), the shipped MPC's long-run
@@ -377,23 +385,6 @@ def test_mpc_does_not_beat_a_measured_floor(spec):
         f"{spec.name}: MPC tracking cost {tracking:.4g} below the floor "
         f"{float(p.rho_floor_tracking):.4g}"
     )
-
-
-@pytest.mark.records
-@pytest.mark.large
-def test_the_recorded_mpc_cost_is_what_the_mpc_measures_now():
-    """The recorded floor check above is only as good as the recording. Re-run
-    the protocol on the cheapest measured plant (pH neutralisation, about 5 s)
-    with the recorded seed count and require the same tracking cost, so a
-    change to the evaluator that the fingerprint cannot see still fails
-    somewhere. The tolerance allows for floating-point differences between the
-    machine that recorded and the one checking, nothing more."""
-    from target_gym.eval import evaluate_controller
-
-    spec = REGISTRY["ph_neutralization"]
-    row = _recorded_protocol_row(spec, parts=("oracle",))
-    m = evaluate_controller(spec.name, "mpc", seeds=int(row["seeds"]))
-    assert m["tracking"] == pytest.approx(row["mpc"]["tracking"], rel=1e-3)
 
 
 def _assert_tree_equal(a, b):
