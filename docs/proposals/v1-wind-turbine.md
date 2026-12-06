@@ -41,6 +41,9 @@ scenarios by their hours a year: normal 0.494, near_rated 0.288, gusty_class_a
 The rainflow count charges open ranges as half cycles at every step, so the
 window leaves no fatigue uncounted.
 
+The table is the first freeze's (2026-12-01). The task was frozen again in place
+on a fixed plant; "The re-freeze", below, gives what changed.
+
 | Item | Status | Evidence |
 |---|---|---|
 | 1 | pass | The job above. `docs/cards/wind_turbine.md`. |
@@ -143,7 +146,20 @@ scoring seeds.
   window take far longer than its 6.5 h. The tower's rainflow rows are counted
   online (Loew and Bottasso, WES 7, 1605, 2022), before each solve, on the plan
   it warm starts from. The rotor speed is backed off the trip by the scenario's
-  turbulence.
+  turbulence. It solves every step and records 4 seeds a scenario, 200 to 203
+  (owner, 2026-12-05).
+- **A 1 s re-plan was tried and dropped (2026-12-05).** The same 30 s as 30
+  moves held 4 steps each, solved once a second, on seed 200 of each scenario
+  (commit 8a580786): no trip, but it cost 1.2 to 27 times the expert's on every
+  scenario (saving -13.6 overall; normal -19.5, gusty_class_a -21.6,
+  extreme_gust -0.17, near_rated -5.6, near_cut_out -26.3, curtailment -18.8),
+  where solving every step saves +0.60 on near_rated and +0.96 on extreme_gust
+  on the same windows. The loss is the tower: its fatigue cost 60 times the
+  every-step plan's on near_rated, 92 % of the cost on normal. Nor was it faster:
+  6.2 to 6.8 h a window against 6.4 to 10.9 h. A quarter of the solves, but a
+  stage holding 4 steps carries their states and slacks, so its block of the
+  solver's system is about 2.5 times wider (53 against 20) and each solve costs
+  about 4 to 5 times more.
 - **Filter.** The shared estimator (`estimation.Estimator`) on ten fields: the
   rotor speed, the pitch, the torque, the tower's position and velocity, the
   induced velocity, the turbulence, its rotor filter's two lags and the
@@ -174,6 +190,53 @@ picked prices and saves 68.8 % (60.0 to 74.4) on all ten seeds.
 S5's tower damper [S5, Eq. 6], added around the expert, saves 13 % (against
 S5's published 8 % of tower damage). Its gain was tuned by hand on one scoring
 piece, so it is a bound, not a rung.
+
+## The re-freeze (2026-12-06)
+
+No release shipped the first freeze, so wind_turbine-v1 was frozen again in
+place (owner, 2026-12-02 to 2026-12-05). The certified-evaluation study had
+found the expert's expected cost decided by rare cascades of overspeed trips
+that the scored seeds never drew. The plant is `wind_turbine-v6` at fingerprint
+d7ed0fd6f183aa34:
+- the reset balances the rotor at feather;
+- a trip keeps the turbine down for its 2 h restart, so a window holds at most
+  one;
+- a smooth overspeed supervisor from about 1.10 times rated, reading the rotor
+  in the free wind, feathers whatever the controller sends, and its level is the
+  observation's eighth channel (`PHYSICS.md`).
+
+What changed against the table above:
+
+- **Item 3.** The ladder's `published` rung was frozen again on the fixed plant
+  (commit 1e1f8bd8). On the scoring seeds it costs 6.13e-5 $ a step, with no
+  trip.
+- **Item 4.** Every line was recorded again on bob, on Python 3.14.10 and JAX
+  0.11.2. Doing nothing, the expert, PPO and SAC ran at 3b53af6f. The MPC's 24
+  windows, seeds 200 to 203 of each scenario, ran at 3b53af6f and ce82b336,
+  which carry the same oracle code stamp, and were assembled at ce82b336. The
+  savings over the reference, with their 95 % intervals:
+
+  | Line | Saving | Interval | Trips |
+  |---|---|---|---|
+  | Doing nothing | -4037.5 % | [-5723.3 %, -2681.0 %] | 0 |
+  | MPC on the observation | +64.9 % | [+53.1 %, +71.4 %] | 0 |
+  | PPO, 30 runs | -5687.3 % | [-6892.2 %, -4729.8 %] | 0 |
+  | SAC, 30 runs | -44244.3 % | [-116818.7 %, -15902.8 %] | 0 |
+
+- **Item 5.** The MPC saves 60.8 % to 72.3 % on each scenario and 96.5 % on the
+  extreme gust. By term, both on seeds 200 to 203 (the card's breakdown): 66 %
+  of the saving is production the reference leaves and 42 % the tower's fatigue.
+  The MPC spends 36 % more pitch travel, -8 % of the saving.
+- **Item 6.** `tests/energy/wind_turbine/`, `tests/test_failure_cost_bound.py`
+  and `tests/test_env_conformance.py` for wind_turbine, on bob at ce82b336
+  (2026-12-06): 216 passed and 4 skipped by design, the same four as the first
+  freeze.
+- **Item 7.** `target_gym.benchmark_speed`, batch 256, one core on bob
+  (2026-12-06): 0.0712 M steps/s, so a 2400-step window's share of the batch is
+  34 ms.
+- **Item 9.** `scripts/freeze_v1.py wind_turbine` on the clean commit c90a4bb0
+  (2026-12-06), `data/v1/wind_turbine.json`: `TargetGym/wind_turbine-v1`, plant
+  d7ed0fd6f183aa34, scoring 17aec201deaa5a68, reference c73b147c5a8b97b3.
 
 ## Left for v2
 
