@@ -17,6 +17,7 @@ import jax.numpy as jnp
 from target_gym import reward as R
 from target_gym.plane.env import check_is_terminal, compute_reward_terms
 from target_gym.plane.env_jax import Airplane2D
+from target_gym.transfer.hidden import pick
 
 #: The terms that are bands, read on the instruments; the rest stay true.
 BANDS = ("tracking", "running", "level_off")
@@ -63,27 +64,33 @@ def indicated_terms(state, params, tripped):
 
 
 class IndicatedBandsPlane(Airplane2D):
-    """``Airplane2D`` whose bands read the instruments (module docstring). The
-    step and its physics are the design model's; only the reward and its
-    terms take the indicated bands, where the plant's instruments read off.
+    """``Airplane2D`` whose bands read the instruments (module docstring), in
+    the racetrack's shape (``transfer.hidden.plane3d_racetrack.IndicatedHold``):
+    the terms picked on the plant's params between the design's and the
+    indicated ones, and the reward likewise. The step and its physics are the
+    design model's.
 
     At level 0 the physics, observations and actions are the design model's
     bit for bit, and the reward is the design's to float32 rounding, not to
-    the bit: the second reading of the terms in the graph changes how XLA
-    fuses the economy term's transcendentals (fuel flow, air density), and
-    their approximations move the reward by up to about 20 float32 steps.
-    A barrier or a branch does not stop it (tried, 2026-12-06)."""
+    the bit: reading the terms a second time changes how XLA compiles the 2D
+    economy term's transcendentals (fuel flow, air density), by up to 4
+    float32 steps on plane's rollouts (2.4e-7 at a reward near 1). The 3D
+    hold, in the same shape, is exact; a branch or an optimization barrier
+    did not help here (tried, 2026-12-06)."""
 
-    def reward_terms(self, state, params, tripped=None):
+    def _limits(self, state, params, tripped=None):
+        design = compute_reward_terms(state, params, tripped=tripped)
         if tripped is None:
             tripped, _ = check_is_terminal(state, params)
-        design = compute_reward_terms(state, params, tripped=tripped)
-        read = indicated_terms(state, params, tripped)
-        on = reads_off(params)
-        return {k: jnp.where(on, read[k].astype(v.dtype), v) for k, v in design.items()}
+        deviated = indicated_terms(state, params, tripped)
+        return pick(reads_off(params), deviated, design)
+
+    def reward_terms(self, state, params, tripped=None):
+        return self._limits(state, params, tripped)
 
     def compute_reward(self, state, params):
         design = super().compute_reward(state, params)
-        tripped, _ = check_is_terminal(state, params)
-        read = R.total(indicated_terms(state, params, tripped)).astype(design.dtype)
-        return jnp.where(reads_off(params), read, design)
+        deviated = R.select(
+            params.reward_version, design, R.total(self._limits(state, params))
+        )
+        return pick(reads_off(params), deviated, design)
