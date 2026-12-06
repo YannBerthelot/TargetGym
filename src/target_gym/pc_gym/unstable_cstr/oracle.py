@@ -13,8 +13,9 @@ charter Amendment 3), run by ``target_gym.oracles.controller.Oracle``:
   expectation over the zone read to the thermocouple's resolution (``e_floor``),
   so smooth (T2): design production x [Phi((e - band) / e_floor) + Phi((-e -
   band) / e_floor)], least at the setpoint, steepest at the band's edges, the
-  score's step as the resolution shrinks; a surrogate hinge, which K8's replay
-  leaves for the env's own step;
+  score's step as the resolution shrinks; and, flat as that is a few kelvin
+  out, a step's design production a kelvin beyond the band; surrogate hinges,
+  which K8's replay leaves for the env's own step;
 - limit: the trip temperature on every visited state, elastic at the trip cost
   per kelvin (T3).
 
@@ -24,6 +25,7 @@ Version 6 (2026-12-06): the objective follows the score to kg of polymer.
 import math
 
 import jax.numpy as jnp
+import numpy as np
 from jax.scipy.stats import norm
 
 from target_gym.oracles.controller import Oracle, TaskModel, raw_of
@@ -48,9 +50,10 @@ def autoclave_model(env, p) -> TaskModel:
         target, T_f, f, scale = d["task"]
         I_f = p.I_f_min + 0.5 * (u[0] + 1.0) * (p.I_f_max - p.I_f_min)  # T1
         y = advance(x, I_f, p, (T_f, f, scale), env.integration_method)
-        # The off-grade share, the surrogate hinge's argument; then the trip's T.
+        # The hinges' arguments, the off-grade share and the zone's distance from
+        # its setpoint; then the trip's T.
         share = off_grade(y[2] - target, p) / step_kg
-        return y, 0.0, jnp.stack([share, y[2]]), y[2:3], ()
+        return y, 0.0, jnp.stack([share, y[2] - target, y[2]]), y[2:3], ()
 
     def data(s):
         _, T_f, f, scale = events(s, p, s.time * p.delta_t)
@@ -65,7 +68,16 @@ def autoclave_model(env, p) -> TaskModel:
         resolution=(float(p.precision_floor),),
         # The score's off-grade step has no gradient: the plan pays its
         # expectation (``off_grade``) in its place, and K8's replay the env's.
-        hinges=(Hinge(weight=step_kg, surrogate=True),),
+        # That expectation is flat a few kelvin off the band, so the plan also
+        # pays a step's design production a kelvin beyond the band: the further
+        # off, the longer back to grade (a grade change starts 24 K away).
+        hinges=(
+            Hinge(weight=step_kg, surrogate=True),
+            Hinge(
+                weight=step_kg / float(p.e_floor), absolute=True,
+                tol=float(p.T_band), surrogate=True,
+            ),
+        ),
         limits=(Limit(hi=float(p.T_trip), price=float(trip_cost(p))),),
         # G10: what an error of half the resolution costs the plan in one step.
         tie_budget=float(off_grade(0.5 * p.e_floor, p) - off_grade(0.0, p)),
@@ -144,14 +156,44 @@ def observed(params) -> dict:
     return {"known": known, "random_walk": walk}
 
 
+def warm_up_steps(params) -> int:
+    """One residence time, in steps: what the filter is given to settle while
+    the pump holds (``WarmUp``)."""
+    p = params
+    return round(float(p.V) * float(p.rho) / float(p.feed_mass) / float(p.delta_t))
+
+
+class WarmUp:
+    """``planner`` (``step(obs, state)``) not asked for the first ``steps``
+    calls after a reset: the initiator pump stays where the observation shows it
+    (obs 1, percent of its span). Each reset holds its own plant's steady feed,
+    which the filter's mean reset does not know: planned from that mean, the
+    first moves under-fed the reactor out of the band within 13 s (2026-12-06)."""
+
+    def __init__(self, planner, steps: int):
+        self.planner, self.steps, self.calls = planner, int(steps), 0
+
+    def reset(self):
+        self.calls = 0
+        if callable(getattr(self.planner, "reset", None)):
+            self.planner.reset()
+
+    def step(self, obs, state):
+        self.calls += 1
+        if self.calls <= self.steps:
+            return np.array([float(obs[1]) / 50.0 - 1.0])
+        return self.planner.step(obs, state)
+
+
 def observation_only_mpc(env, params, plan):
     """The MPC that reads the observation only (v1 item 5), the line
     ``scripts/record_v1.py`` records: the registry's planner
     (``autoclave_model``) on ``plan`` with no event, fed the shared estimator's
     belief (``estimation.ObservationOnly``) through the zone thermocouple
-    (channel 0), late and noisy as it reads. ``params`` is the scenario's
-    configuration, whose noise the filter reads. A host policy:
-    ``policy.reset()``, then ``policy(obs)``."""
+    (channel 0), late and noisy as it reads, after the pump has held for one
+    residence time (``WarmUp``). ``params`` is the scenario's configuration,
+    whose noise the filter reads. A host policy: ``policy.reset()``, then
+    ``policy(obs)``."""
     from target_gym.estimation import Estimator, ObservationOnly
 
     model = without_events(plan)
@@ -159,7 +201,8 @@ def observation_only_mpc(env, params, plan):
         env, without_events(params), FILTERED, model=model, channels=(0,),
         **observed(params),
     )  # fmt: skip
-    return ObservationOnly(make_unstable_cstr_mpc(env, model), estimator)
+    planner = WarmUp(make_unstable_cstr_mpc(env, model), warm_up_steps(params))
+    return ObservationOnly(planner, estimator)
 
 
 #: The reward terms the ceiling's solver keeps (``pc_gym.foresight``): none,
