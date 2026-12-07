@@ -472,11 +472,12 @@ def test_every_loop_runs_the_benchmarks_episodes(name):
 def test_the_batched_oracle_runs_the_same_episodes():
     """``rollout_mpc_batch`` vmaps the gradient planner over seeds; each seed is
     the episode ``rollout`` runs with the host planner, up to the float
-    rounding a vmapped solve may differ by. ``distillation`` still has one: the
-    boiler left it for the shared solver."""
+    rounding a vmapped solve may differ by. ``plane3d_circle`` still has one,
+    with no PID warm start or guide, which the batched path would bypass;
+    distillation left it for the shared solver."""
     from target_gym.runners import runners as R
 
-    spec = REGISTRY["distillation"]
+    spec = REGISTRY["plane3d_circle"]
     params = spec.make_test_params(max_steps_in_episode=4)
     values, targets, rewards, trips = R.rollout_mpc_batch(spec, params, 2)
     for s in range(2):
@@ -489,6 +490,19 @@ def test_the_batched_oracle_runs_the_same_episodes():
         # episodes apart.
         np.testing.assert_allclose(r, rewards[s], rtol=1e-4)
         assert n_trips == trips[s]
+
+
+def test_the_batched_rollout_refuses_a_planner_it_cannot_vmap():
+    """``rollout_mpc_batch`` is only for ``GradientMPC``, whose solve is a pure
+    function of the warm start and the state. The shared solver's ``Oracle``
+    keeps host state between solves (its rungs and cold retries), so the batched
+    path refuses it by name. ``distillation`` plans on the shared solver."""
+    from target_gym.runners import runners as R
+
+    spec = REGISTRY["distillation"]
+    params = spec.make_test_params(max_steps_in_episode=4)
+    with pytest.raises(TypeError, match="GradientMPC"):
+        R.rollout_mpc_batch(spec, params, 2)
 
 
 def test_a_trip_steps_terms_are_the_ones_its_reward_charged():
