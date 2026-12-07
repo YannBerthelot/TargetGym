@@ -16,6 +16,8 @@ charter Amendment 3), run by ``target_gym.oracles.controller.Oracle``:
 Not run since the rebuild.
 """
 
+import math
+
 import jax.numpy as jnp
 
 from target_gym.oracles.controller import Oracle, TaskModel, raw_of
@@ -52,6 +54,75 @@ def autoclave_model(env, p) -> TaskModel:
 def make_unstable_cstr_mpc(env, params) -> Oracle:
     """Registry factory: the shared solver's oracle on ``autoclave_model``."""
     return Oracle(env, params, "unstable_cstr", autoclave_model)
+
+
+#: What the observation-only MPC's estimator tracks: the reactor (the initiator
+#: and the monomer hidden, the temperature read late through its thermocouple),
+#: the scenario's event sizes it does not know, and the feed wander's phase.
+FILTERED = (
+    "I", "M", "T", "sensor_history", "event_size[1]", "event_size[2]",
+    "event_size[3]", "feed_phase",
+)  # fmt: skip
+#: The scenarios' events, which neither the filter's model nor the plan carries:
+#: the controller does not know which upset the day brings, or when.
+EVENTS = ("setpoint_step", "feed_T_step", "efficiency_drop", "feed_flow_step")
+#: Seconds for "long ago" and "never", in float32's range.
+_LONG_AGO, _NEVER = -1.0e9, 1.0e9
+
+
+def without_events(p):
+    """``p`` with no scheduled event and the feed's wander held still: the filter
+    estimates both (``FILTERED``), and a plan holds them."""
+    return p.replace(**dict.fromkeys(EVENTS, 0.0), feed_T_wander_period=0.0)
+
+
+def observed(params) -> dict:
+    """The estimator's options at the scenario's ``params``
+    (``estimation.Estimator``): ``known`` writes the setpoint (obs 2) and the
+    initiator feed as it ran (obs 1) into the belief, the event present and
+    lasting at the size the belief holds; ``random_walk`` walks each event's
+    size by the scenario's size over the episode (variance size^2 spread over
+    its steps, none where the day has no such event) and the wander's phase a
+    turn a wander period."""
+    p = params
+    steps = float(p.max_steps_in_episode)
+    span = float(p.I_f_max - p.I_f_min)
+
+    def known(state, obs):
+        size = state.event_size.at[0].set(obs[2] - p.T_setpoint - state.grade)
+        return state.replace(
+            I_f=p.I_f_min + obs[1] / 100.0 * span,
+            target_T=obs[2],
+            event_at=jnp.full_like(state.event_at, _LONG_AGO),
+            event_until=jnp.full_like(state.event_until, _NEVER),
+            event_size=size,
+        )
+
+    walk = {
+        f"event_size[{i}]": abs(float(size)) / math.sqrt(steps)
+        for i, size in ((1, p.feed_T_step), (2, p.efficiency_drop), (3, p.feed_flow_step))
+    }
+    period = float(p.feed_T_wander_period)
+    walk["feed_phase"] = 2.0 * math.pi * float(p.delta_t) / period if period else 0.0
+    return {"known": known, "random_walk": walk}
+
+
+def observation_only_mpc(env, params, plan):
+    """The MPC that reads the observation only (v1 item 5), the line
+    ``scripts/record_v1.py`` records: the registry's planner
+    (``autoclave_model``) on ``plan`` with no event, fed the shared estimator's
+    belief (``estimation.ObservationOnly``) through the zone thermocouple
+    (channel 0), late and noisy as it reads. ``params`` is the scenario's
+    configuration, whose noise the filter reads. A host policy:
+    ``policy.reset()``, then ``policy(obs)``."""
+    from target_gym.estimation import Estimator, ObservationOnly
+
+    model = without_events(plan)
+    estimator = Estimator(
+        env, without_events(params), FILTERED, model=model, channels=(0,),
+        **observed(params),
+    )  # fmt: skip
+    return ObservationOnly(make_unstable_cstr_mpc(env, model), estimator)
 
 
 #: The reward terms the ceiling's solver keeps (``pc_gym.foresight``):
