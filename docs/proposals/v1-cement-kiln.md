@@ -23,7 +23,7 @@ assay.
 | `carbon` | the coal's CO2 at the EU allowance price |
 | `off_spec` | the clinker made while discharge free lime is over the day's limit, at its whole value |
 | `failure` | a trip: 24 h of the kiln's nominal clinker, once |
-| edge charge | the heat the kiln ends the window without, at the coal's fuel and carbon cost per joule; a fuller kiln earns nothing |
+| edge charge | the heat the kiln ends the window without, at the coal's fuel and carbon cost per joule, and a fuller kiln credited at the same value (owner, 2026-12-07) |
 
 The score reads every step after an hour's burn-in. Process CO2 and kiln speed
 are not charged.
@@ -65,6 +65,16 @@ step's clinker is worth about EUR 61.9.
 
 ## Found while building, for the owner
 
+- **A gameable end, closed (gate, 2026-12-06; owner, 2026-12-07).** With the
+  edge charge one way only, holding the fuel at its minimum over the window's
+  last 1 to 3 min paid on all ten scoring seeds, up to 0.5 % of a window: on 4
+  of 10 seeds (203, 206, 208, 209) the expert ends the window with more heat than
+  it started with, so a cut's lost heat was free. Elsewhere the heat a cut takes
+  out is 88 to 96 % of the coal and CO2 it saves; the rest would have left with
+  the exhaust. The owner picked "Charge both ways": a fuller kiln is credited at
+  the same value, so a cut keeps only that exhaust share, EUR 0.5 to 6 a window
+  (under 0.1 %), and filling the kiln at the end loses it
+  (`scripts/prototypes/process_energy_probes/kiln_end.py`).
 - **Burn-in.** The reset lines the kiln out at its nominal fuel, 1.72 % free
   lime, whatever the day's limit. On about 72 % of windows any policy starts
   over the limit and needs 25 to 30 min to come under it. The score reads from

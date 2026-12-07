@@ -16,7 +16,11 @@ Contract, from the owner's picks and the sourced price list
 - a trip costs 24 h of the kiln's nominal clinker at that value, once;
 - each window draws its free-lime limit uniformly in 1.0 to 2.0 %;
 - the heat the kiln holds (solids and lining above ambient) is valued at the
-  coal's fuel and carbon cost per joule, for the edge charge.
+  coal's fuel and carbon cost per joule, for the edge charge;
+- the window is charged that value both ways (owner, 2026-12-07, "Charge both
+  ways"): the heat it ends without against its start, and a fuller kiln
+  credited, so a fuel cut in the window's last minutes keeps at most the coal
+  that would have left with the exhaust, under 0.1 % of a window.
 
 Expected values are worked by hand from those figures below.
 """
@@ -140,12 +144,12 @@ def test_a_colder_kiln_holds_less_value(env, state, params):
     )
 
 
-def test_the_window_is_charged_the_heat_the_kiln_ends_without():
+def test_the_window_is_charged_the_heat_it_ends_without_and_credited_more():
     """The score reads the mean cost a step over the scored window, after an
     hour's burn-in (the reset lines the kiln out at its nominal fuel, 1.72 %
     free lime, whatever the day's limit), plus the kiln's heat value lost
-    across the window (a fuller kiln earns nothing), so a fuel cut at the
-    window's end pays for the heat it takes out."""
+    across the window, less the value a fuller kiln gained, so a fuel cut at
+    the window's end pays for the heat it takes out wherever the window ends."""
     from types import SimpleNamespace
 
     from target_gym import evaluation
@@ -159,6 +163,57 @@ def test_the_window_is_charged_the_heat_the_kiln_ends_without():
     store[-1] = 5000.0 - 580.0  # the window (steps 120 to 699) ends EUR 580 short
     short = SimpleNamespace(cost=cost, terms={"stored_value": store})
     assert evaluation.episode_cost(spec, short) == pytest.approx(10.0 + 1.0)
-    store[-1] = 5000.0 + 580.0  # a fuller kiln is not credited
+    store[-1] = 5000.0 + 580.0  # a fuller kiln is credited EUR 580
     fuller = SimpleNamespace(cost=cost, terms={"stored_value": store})
-    assert evaluation.episode_cost(spec, fuller) == pytest.approx(10.0)
+    assert evaluation.episode_cost(spec, fuller) == pytest.approx(10.0 - 1.0)
+
+
+class _CutAtEnd:
+    """The frozen expert, with its fuel at the minimum over the window's last
+    ``steps`` steps of 700."""
+
+    def __init__(self, expert, steps):
+        self.expert, self.start = expert, 700 - steps
+
+    def reset(self, n_envs=None):
+        t = jnp.zeros(() if n_envs is None else (n_envs,), jnp.int32)
+        return (self.expert.reset(n_envs), t)
+
+    def step(self, memory, obs):
+        inner, t = memory
+        action, inner = self.expert.step(inner, obs)
+        cut = jnp.where(t >= self.start, -1.0, action[..., 0])
+        return action.at[..., 0].set(cut), (inner, t + 1)
+
+
+@pytest.mark.medium
+@pytest.mark.parametrize("steps", [2, 6])  # 1 and 3 min
+def test_a_fuel_cut_at_the_windows_end_keeps_only_the_exhaust_share(steps):
+    """Seed 209 is one on which the frozen expert ends the window with more heat
+    than it started with (the end probe of 2026-12-06). There a cut's lost heat
+    went uncharged and a 1 to 3 min cut kept all the coal it saved, up to 0.5 %
+    of the window. Charged both ways, a cut keeps only the coal whose heat the
+    kiln would not have stored (the exhaust's and the shell's share): bounded
+    here by 15 % of the coal and CO2 it saves (the probe measured 4.5 to 12 %
+    over 2 to 6 steps on seeds 200 to 209) and by 0.1 % of the window's cost."""
+    import target_gym as tg
+    from target_gym import evaluation, scorecard
+    from target_gym.registry import REGISTRY
+
+    spec, ref = REGISTRY["cement_kiln"], tg.make_reference("cement_kiln")
+    params = ref.params("normal")
+
+    def run(policy):
+        r = scorecard.rollouts(spec, params, policy, [209], terms=True)
+        w = evaluation.scored_window(spec, r["reward"].shape[1])
+        coal = sum(np.asarray(r[f"term:{k}"])[0, w].sum() for k in ("fuel", "carbon"))
+        return float(scorecard.episode_costs(spec, r)[0]), float(coal), w
+
+    cost, coal, w = run(ref)
+    cost_cut, coal_cut, _ = run(_CutAtEnd(ref, steps))
+    scored = w.stop - w.start
+    gain = (cost - cost_cut) * scored  # EUR over the window
+    saved = coal - coal_cut  # EUR of coal and CO2 the cut did not buy
+    assert saved > 0.0
+    assert gain <= 0.15 * saved
+    assert gain < 1e-3 * cost * scored

@@ -1,5 +1,5 @@
 {
-  "fingerprint": "060795b8e8f59c40",
-  "note": "v6 is unreleased; initial_action added (the raw action that holds the coal feed and kiln speed, for record_v1's nothing line); the plant's dynamics are unchanged",
-  "stamped": "2026-12-06T14:22:35+00:00"
+  "fingerprint": "1b59414f4cc95bf0",
+  "note": "v6 is unreleased; the window's edge charge credits a fuller kiln (owner, 2026-12-07, Charge both ways): a scoring change, the plant's dynamics are unchanged",
+  "stamped": "2026-12-07T10:55:57+00:00"
 }

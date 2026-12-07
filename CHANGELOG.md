@@ -16,8 +16,9 @@ The owner un-paused the kiln for v1 (2026-12-05). Breaking for `cement_kiln`:
 - **The score is money.** A step costs the kiln burner's coal and its CO2 at
   2024 prices, and the clinker made while discharge free lime is over the day's
   limit at its whole value; a trip costs 24 h of clinker. Read over every step
-  after an hour's burn-in, with the kiln's heat as the window's edge charge.
-  Upgrade: the reward terms are now `fuel`, `carbon`, `off_spec` and `failure`,
+  after an hour's burn-in, with the kiln's heat as the window's edge charge,
+  both ways: the heat it ends without is charged and a fuller kiln credited
+  (owner, 2026-12-07). Upgrade: the reward terms are now `fuel`, `carbon`, `off_spec` and `failure`,
   in EUR; `tracking` and `running` are gone.
 - **The observation's index 7 is the day's limit,** drawn in 1.0 to 2.0 % a
   window (was a target in 0.8 to 1.8 %).
