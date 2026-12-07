@@ -832,6 +832,47 @@ def plant_step(s, fuel, charge, cullet, thickness, cooling, g, p, lhv=0.0):
     return new, books
 
 
+#: The along-tank Courant number a step may reach: ``carried``'s flux limiter is
+#: total-variation-diminishing up to 1 (Sweby). A step whose current passes it is split
+#: into equal pieces (``guarded_step``). Issue 310: a valve held full open on seed 209
+#: ran the surface current from 27 to 85 m/h, past 1 from step 2054, and the plant to
+#: NaN at step 2153.
+COURANT_LIMIT = 1.0
+#: The most pieces a step is split into: half a cell a piece up to a current eight
+#: times the limit's.
+MAX_PIECES = 16
+
+
+def courant(u, dt, g):
+    """The largest along-tank Courant number of the current ``u`` (layers, interior
+    faces) over a step ``dt``: how many upwind cells it carries glass, as ``carried``
+    reads it."""
+    a = layout(g)
+    return jnp.max(jnp.abs(u) * dt / jnp.where(u > 0, a.dx[:-1], a.dx[1:]))
+
+
+def pieces(c):
+    """The equal pieces a step of Courant number ``c`` is split into: one under the
+    limit, else about half a cell a piece, at most ``MAX_PIECES``."""
+    split = jnp.clip(jnp.ceil(2.0 * c), 2.0, MAX_PIECES)
+    return jnp.where(c > COURANT_LIMIT, split, 1.0).astype(jnp.int32)
+
+
+def guarded_step(s, fuel, charge, cullet, thickness, cooling, g, p, lhv=0.0):
+    """``plant_step``'s fields, the step split into equal ``pieces`` with the inputs held
+    when its current passes ``COURANT_LIMIT``; under it, the plain step."""
+    new, books = plant_step(s, fuel, charge, cullet, thickness, cooling, g, p, lhv)
+    n = pieces(courant(books["u"], p.delta_t, g))
+    split = n > 1
+    short = p.replace(delta_t=p.delta_t / n)
+
+    def piece(_, x):
+        return plant_step(x, fuel, charge, cullet, thickness, cooling, g, short, lhv)[0]
+
+    pieced = jax.lax.fori_loop(0, jnp.where(split, n, 0), piece, s)
+    return jax.tree.map(lambda a, b: jnp.where(split, a, b), pieced, new)
+
+
 def stored_energy(s, g, p):
     a = layout(g)
     rc = p.rho_glass * p.c_glass

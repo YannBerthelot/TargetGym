@@ -379,7 +379,8 @@ class GlassFurnace(
 
     def __init__(self, integration_method: str = "euler_1"):
         # The plant steps its own explicit scheme at a step its advection's Courant
-        # number allows (``physical.plant_step``); no other family is offered.
+        # number allows, split into pieces when the current passes it
+        # (``physical.guarded_step``); no other family is offered.
         if integration_method != "euler_1":
             raise ValueError(
                 f"glass_furnace steps euler_1 only, not {integration_method}"
@@ -417,7 +418,7 @@ class GlassFurnace(
         plant_p = p.plant.replace(
             delta_t=p.delta_t, sulfate_batch=p.sulfate * (1.0 + sulfate)
         )
-        plant, _ = P.plant_step(
+        plant = P.guarded_step(
             state.plant, fuel, charge, p.cullet + cullet, p.thickness * (1.0 + thick),
             state.cooling, p.grid, plant_p, lhv=gas_factor(walk, time, state, p),
         )  # fmt: skip
