@@ -9,6 +9,43 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### plane joins the scored suite, frozen as `TargetGym/plane-v1` (2026-12-07)
+
+The airliner's v1 build under the task protocol, on the owner's picks of
+2026-12-06 and 2026-12-07.
+
+- `plane` is a scored task (`tg.FLAGSHIP`). Its reference is its shipped
+  expert, frozen in the package. Its tie is its measured noise floor, a
+  relative gap of 2.9e-2, set by the severe-turbulence scenario alone
+  (`data/charter/noise_floor/plane.json`); the card reads the room from the
+  headline interval.
+- Its v1 record holds five lines on seeds 200 to 209, all on Python 3.14.10 and
+  JAX 0.11.2. The observation-only MPC, which moves the expert's level and
+  speed set points within half their bands, saves 0.32 % [0.26 %, 0.39 %] over
+  the reference on seeds 200 to 203 of each scenario. Doing nothing costs
+  336 % more. PPO and SAC lose by orders of magnitude, PPO with 501 trips over
+  its 30 runs.
+- `plane`'s window ends with its flight energy charged or credited at the
+  fuel it is worth (`stored_value`, both ways), and its actuators start at
+  trim. Neither moves a step, reward or observation of the design model.
+  `plane-v7`, `plane_energy-v10` and `plane_sine-v6` were re-stamped in place,
+  since no release shipped them.
+- `plane_energy`'s expert levels off as AIM 4-4-10 asks (at most 1,500 ft/min
+  in the last 1,000 ft). `plane_energy` stays under review.
+- `target_gym.oracles.aircraft_setpoint` is the aircraft family's
+  observation-only MPC. `plane` has a hidden-plant catalogue
+  (`transfer.catalogues.plane`), whose plants read the bands on the
+  instruments' indicated values, and `certified.AUTO` gains plane: RQMC, with
+  antithetic pairs on six of its nine scenarios.
+- The plant has no drag rise high in the envelope, the task's documented
+  deviation (plane/PHYSICS.md, D5). The cost index and four other prices are
+  unsourced, accepted by the owner and listed on the card.
+
+Upgrade notes: `gymnasium.make("TargetGym/plane-v1")` gives the episode its
+score runs. A change to the task now becomes `plane-v2` beside it. Code that
+loops over `tg.FLAGSHIP` now gets `plane` too. `score_policy`'s worked example
+moved to `plane_energy`.
+
 ## [0.8.0] - unreleased (beta)
 
 0.8.0 is a beta, and the first release with a scored suite. A scored task is

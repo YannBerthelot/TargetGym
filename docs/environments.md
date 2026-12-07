@@ -4,7 +4,7 @@ Twenty-five environments, every one a *target MDP*: the objective is
 to reach and hold a subset of the state space against disturbances, not to reach
 a goal and stop.
 
-Five of them are scored: `reactor`, `hvac`, `cstr`, `wind_turbine` and `distillation`. A scored task has a measured reference and ceiling on its page,
+Six of them are scored: `reactor`, `hvac`, `cstr`, `wind_turbine`, `distillation` and `plane`. A scored task has a measured reference and ceiling on its page,
 and its results are on [Baseline results](baseline-results.md). The others run
 the same way but have no published result: the **Status** column says whether
 a task is under review, Extra (kept with its reason, never scored) or a test
@@ -45,7 +45,7 @@ To pick one by what you want to test, see
 
 | Environment | Cite as | Status | Observation | Action | Tracked | PID | MPC | Physics |
 |---|---|---|---|---|---|---|---|---|
-| `plane` | `plane-v7` | Under review, not scored | (12,) | (2,) | altitude (m) | yes | no | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
+| `plane` | `plane-v7` | Scored | (12,) | (2,) | altitude (m) | yes | no | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 | `plane_energy` | `plane_energy-v10` | Under review, not scored | (12,) | (2,) | altitude (m) | yes | no | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 | `plane_sine` | `plane_sine-v6` | Under review, not scored | (12,) | (2,) | altitude (m) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 | `plane3d_heading` | `plane3d_heading-v9` | Under review, not scored | (19,) | (3,) | altitude (m) | yes | no | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane3d/PHYSICS.md) |
