@@ -566,10 +566,13 @@ def sample(
     episodes pair with the design's (:func:`paired`), and one design run serves
     every plant."""
     method = _method(task, method, scenario)
-    if "+" in method or method == "seed_set":
-        raise ValueError(f"sample runs mc or rqmc, not {method!r}")
+    if "+" in method:
+        raise ValueError(f"sample runs mc, rqmc or seed_set, not {method!r}")
     policy = _compiled(policy)
     run, draws = _episodes(task, scenario, policy, plant)
+    if method == "seed_set":  # the record's seeds, exact for those episodes
+        c, t = run(None, list(seed_set(task)))
+        return Episodes(np.asarray(c, float), np.asarray(t), method, 1, 0, ())
     if method == "mc":
         u, seeds = _draw(0, "mc", episodes, replicates, seed)
         c, t = run(None, seeds)
@@ -583,6 +586,8 @@ def sample(
 
 def estimate(e: Episodes) -> Value:
     """The value and its standard error from :func:`sample`."""
+    if e.method == "seed_set":
+        return _on_seeds(e.costs, e.tripped)
     return _estimate(e.costs, e.tripped, e.method, e.replicates)
 
 
@@ -594,6 +599,8 @@ def paired(hidden: Episodes, design: Episodes) -> Value:
         hidden.costs.shape != design.costs.shape
     ):
         raise ValueError("the two runs are not on the same points and draws")
+    if hidden.method == "seed_set":
+        return _on_seeds(hidden.costs - design.costs, hidden.tripped)
     return _estimate(
         hidden.costs - design.costs, hidden.tripped, hidden.method, hidden.replicates
     )

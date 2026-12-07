@@ -59,6 +59,8 @@ def _row(v) -> dict:
     """A suite's ``Value`` as data, each scenario's beside it."""
     row = {"mean": v.mean, "se": v.se, "trip_rate": v.trip_rate}
     row["episodes"] = v.episodes
+    if v.sample_se is not None:  # seed_set: se 0 on its seeds, this as an estimate
+        row["sample_se"] = v.sample_se
     if v.scenarios:
         row["scenarios"] = {s: _row(x) for s, x in v.scenarios.items()}
     return row
