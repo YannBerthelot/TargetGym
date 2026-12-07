@@ -65,6 +65,12 @@ step's clinker is worth about EUR 61.9.
 
 ## Found while building, for the owner
 
+- **PPO reaches most of the room (v1 record, 2026-12-07).** At the protocol's
+  204,800 steps, PPO saves +10.1 % [+4.8, +16.0] over the frozen expert, and
+  all 30 runs save between 2.5 and 12.7 % with no trip (147 s of training each).
+  The observation-only MPC saves +12.3 % [+6.2, +17.6]. The room left past a
+  plain learner is about 2 points. The weak point is the rule-scaled expert,
+  which makes off-spec clinker on 9 of the 10 scoring seeds at the whole value.
 - **A gameable end, closed (gate, 2026-12-06; owner, 2026-12-07).** With the
   edge charge one way only, holding the fuel at its minimum over the window's
   last 1 to 3 min paid on all ten scoring seeds, up to 0.5 % of a window: on 4
