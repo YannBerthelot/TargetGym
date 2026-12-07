@@ -178,6 +178,7 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | distillation, feed steps | rqmc | 20 to 11 000 | pairs 0.3 to 1: not used |
 | hvac | rqmc+kl | 1.2 to 2.6 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
 | wind_turbine | seed_set | about 1: see below | |
+| glass_furnace | mc | 2.2 to 4.4: not used, a held reading (below) | pairs 1.3 to 1.6: not used |
 
 **A published seed set.** `method="seed_set"` gives the value on the task's
 scoring seeds (its record's, 200 to 209 in every scenario), the number
@@ -195,6 +196,11 @@ others reach under 1 % of their expectation in seconds to minutes.
 `value_at(..., seed_set=i)` replays exactly the rest of seed `i`'s own episode;
 it is that path's remaining cost, not an expectation, so check critics with
 the default MC instead.
+
+**A held reading.** RQMC scripts the reset's draws, its reading noise among
+them, and that breaks a reading the plant holds between samples. glass_furnace
+holds one, its batch line, sampled every 30 min, so its `auto` is MC until that
+is fixed: 6 to 14 episodes give 1 % of a scenario's value.
 
 The figures come from `scripts/certified_compare.py` (the reference, 1 024
 episodes each way, per scenario) and `scripts/certified_anti_compare.py` (256

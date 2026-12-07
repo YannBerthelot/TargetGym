@@ -49,13 +49,18 @@ import numpy as np
 #: order 17 to 22x (1x on shoulder_season). wind_turbine's expected cost is set
 #: by rare trip cascades that RQMC's few replicates can miss outright, so since
 #: its re-freeze (PR 373) it is reported on its record's seeds (owner,
-#: 2026-12-05).
+#: 2026-12-05). glass_furnace measured RQMC 2.2 to 4.4 and pairs 1.3 to 1.6
+#: over it (flanders, 2026-12-07), but RQMC's scripted reset breaks a held
+#: reading (found on wake_surf, 2026-12-05), and glass holds its batch line
+#: between 30 min samples, so it stays on MC until that is fixed (the
+#: coordinating session, 2026-12-07): 6 to 14 episodes for 1 % a scenario.
 AUTO = {
     "wind_turbine": "seed_set",
     "cstr": "rqmc",
     "reactor": "rqmc",
     "hvac": "rqmc+kl",
     "distillation": {"normal": "rqmc+anti", "*": "rqmc"},
+    "glass_furnace": "mc",
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.
