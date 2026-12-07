@@ -1,0 +1,161 @@
+"""glass_furnace's hidden-plant catalogue. Time in seconds, the task's ``delta_t``
+unit (a step is 120 s, so a delay rounds to whole 2 min steps).
+
+The couples are platinum-rhodium (REALITY.md section 1: in platinum thimbles), graded
+by IEC 60584-1 as the BIPM's thermocouple guide quotes it (``iec_60584``). The design
+model's readings are read at the scored configuration's reset: crown 1554.6 C, bay
+floor 1317.8 C, floor 1301.1 C, canal 1100.3 C, pull 5.79 kg/s design.
+
+Left out, with the reason: the fuel valve's lag and rate (valves answer in 1 to 2 s,
+McMillan 2012, as cstr's catalogue cites, under the 120 s step); a couple's drift
+within the 7-day window (type B lost about 12 K in 10 000 h at 1600 K, Glawe and
+Szaniszlo 1971: 0.2 K a week; its accumulated offset is ``crown_couple_aged``);
+parameter spreads (``ours.json`` gives no family range for glass, and PHYSICS.md's
+unsourced numbers carry none); the cullet ratio (held by the batch plant's own loops,
+no accuracy found); the cooling share and the planned pull (computed, not measured).
+
+Unsourced magnitudes are flagged ``UNSOURCED`` in their source and listed in
+``UNSOURCED``, for the owner to accept or drop.
+"""
+
+from target_gym.transfer.catalogues import VALVE_DEAD_BAND, VALVE_LEVELS, thirds
+from target_gym.transfer.hidden.glass_furnace import ReversalGlassFurnace
+from target_gym.transfer.perturbations import Entry
+
+_BIPM = (
+    "BIPM/CCT Guide on Secondary Thermometry, Thermocouple Thermometry 1 (2025), "
+    "type B p. 48, types R and S pp. 54-55: R/S class 1 1.0 C or 1 + 0.003 (t - "
+    "1100), class 2 1.5 C or 0.0025 t, B class 3 4.0 C or 0.005 t "
+    "(https://bipm.org/documents/20126/41773843/Thermocouple_Thermometry_Part1.pdf)"
+)
+#: The fining share and the defects come from the cold end's scanners, after the bath
+#: and the lehr: the design reads them 18 min late (PHYSICS.md, cold-end transit).
+_TRANSIT = (
+    "a lehr 'up to 200 meter' (Grenzebach, The Annealing Lehr for Quality Glass: "
+    "https://grenzebach.com/en/markets/glass/production-technologies/annealing-lehr) "
+    "behind a 50 m bath, at 7.5 m/min (PHYSICS.md's line speeds): 250 m in 33 min, "
+    "15 min past the design's 18 min at level 3"
+)
+
+
+def iec_60584(celsius):
+    """Levels 0 to 3 for a platinum-rhodium couple at ``celsius`` (above 1100 C):
+    type R or S class 1, class 2, then type B class 3."""
+    t = abs(celsius)
+    return (0.0, 1.0 + 0.003 * (t - 1100.0), 0.0025 * t, 0.005 * t)
+
+
+ENTRIES = (
+    Entry("crown_couple_bias", "generic", "bias", 0, iec_60584(1554.6), _BIPM),
+    Entry("floor_bay_couple_bias", "generic", "bias", 1, iec_60584(1317.8), _BIPM),
+    Entry("floor_couple_bias", "generic", "bias", 2, iec_60584(1301.1), _BIPM),
+    Entry(
+        "crown_couple_aged",
+        "generic",
+        "bias",
+        0,
+        thirds(12.0),
+        "a type B couple drifted about -12 K over 10 000 h at 1600 K (Glawe and "
+        "Szaniszlo, NASA TM X-67813, 1971, abstract: https://ntrs.nasa.gov/api/"
+        "citations/19710015775/downloads/19710015775.pdf): the offset of a couple a "
+        "year in service; either sign, the source's read low",
+        splits=("test",),
+    ),
+    Entry(
+        "crown_thimble_delay",
+        "generic",
+        "delay",
+        0,
+        thirds(195.0),
+        "a couple in a triple ceramic tube answers with t50 195 s, t90 500 s "
+        "(Endress+Hauser TI00251T, Omnigrad S TAF12T, 'Response time', p. 5: https://"
+        "www.lenntech.com/Data-sheets/Endress-Hauser-Omnigrad-S-TAF11-TAF12x-TAF16-EN"
+        "-L.pdf): its half-response time as a delay at level 3",
+    ),
+    Entry(
+        "canal_pyrometer_bias",
+        "generic",
+        "bias",
+        3,
+        thirds(0.003 * 1100.3 + 1.0),
+        "a molten-glass pyrometer's uncertainty, 0.3 % of reading + 1 C below 1500 C "
+        "(Advanced Energy IMPAC IS 50-LO/GL, Pyrometer Overview, p. 20: https://www."
+        "advancedenergy.com/getmedia/337cf3b5-5065-44c8-8712-094a377863c9/ENG-"
+        "Pyrometer-Overview-261-022823.pdf)",
+    ),
+    Entry(
+        "pull_scale_bias",
+        "generic",
+        "bias",
+        8,
+        thirds(0.001 * 5.79),
+        "a float batch house's dosing precision, under 0.1 % of the scale's nominal "
+        "(Drescher, Advanced batch house technology for float glass, Glass Sci. "
+        "Technol. 75, 2002, p. 2: https://oa.tib.eu/renate/server/api/core/bitstreams/"
+        "c2a8ada1-23af-405e-a2b4-c6b65fc8b2e1/content), on the 5.79 kg/s pull",
+    ),
+    Entry(
+        "fining_transit",
+        "generic",
+        "delay",
+        4,
+        thirds(900.0),
+        _TRANSIT,
+        draw="cold_end_transit",
+    ),
+    Entry(
+        "defects_transit",
+        "generic",
+        "delay",
+        12,
+        thirds(900.0),
+        f"{_TRANSIT}; the same scanners as the fining share",
+        draw="cold_end_transit",
+    ),
+    Entry(
+        "fining_reading_bias",
+        "generic",
+        "bias",
+        4,
+        thirds(0.005),
+        "UNSOURCED: one reading scatter (0.005 of share) at level 3; the design's "
+        "scatter is itself ours (PHYSICS.md, quality reading noise)",
+    ),
+    Entry(
+        "batch_line_bias",
+        "generic",
+        "bias",
+        11,
+        thirds(0.5),
+        "UNSOURCED: half a metre at level 3; the camera system reports the line "
+        "normalised to its range, with no accuracy (REALITY.md [S23])",
+    ),
+    Entry(
+        "fuel_valve_dead_band",
+        "generic",
+        "dead_band",
+        0,
+        VALVE_LEVELS,
+        f"levels 1 % (spec), 5 % (new valves), 8 % (found); {VALVE_DEAD_BAND}",
+    ),
+    Entry(
+        "crown_reversal_ripple",
+        "deviation",
+        "shift",
+        "reversal_ripple",
+        thirds(15.0),
+        "PARTLY SOURCED: PHYSICS.md deviation 9; a crown cycled through 25 to 30 C "
+        "with the flame's periodic changes (Balandis and Nizeviciene, Sci. Sintering "
+        "43, 2011, pp. 301-302: https://epubl.ktu.edu/object/elaba:3184407/3184407.pdf), "
+        "not named as the reversal; half of 30 C at level 3. "
+        "The triangle over a 50 min cycle is ours",
+        signed=False,
+    ),
+)
+
+#: Entries whose magnitude has no source yet, for the owner.
+UNSOURCED = ("fining_reading_bias", "batch_line_bias", "crown_reversal_ripple")
+
+
+def hidden_env():
+    return ReversalGlassFurnace()
