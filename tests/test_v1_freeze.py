@@ -95,6 +95,49 @@ SMOOTH_RTOL = 3e-5
 STEP_RTOL = 1e-3
 MEASURED = {"hvac", "cstr"}
 FLIPS = {("cstr", "nothing")}
+#: Lines held to their record on the stack that recorded it, and on any other to
+#: their trips and scenarios only (owner, 2026-12-04, "Strict on its own stack").
+#: wind_turbine's doing nothing holds the pitch, so its overspeed supervisor is
+#: the only feedback on the rotor; that loop carries float rounding far, and the
+#: line's cost moved by 0.3 % to 17 % from Python 3.14 and JAX 0.11.2 to 3.13
+#: and 0.6.2 while the expert's moved by 5e-5 at most.
+OWN_STACK = {("wind_turbine", "nothing")}
+
+
+def _own_stack(line: dict) -> bool:
+    """Whether this process runs the Python (major and minor) and the JAX that
+    recorded ``line``."""
+    import jax
+
+    ran = line.get("stack", {})
+    here = ".".join(sys.version.split()[0].split(".")[:2])
+    there = ".".join(str(ran.get("python", "")).split(".")[:2])
+    return here == there and jax.__version__ == ran.get("jax")
+
+
+def _rescore(task: str, line: str, costs: bool) -> None:
+    """``line`` of ``task`` scored again through ``tg.score`` on its seeds (the
+    line's own, else the record's) by the record command's own line builder: each
+    scenario's costs (when ``costs``) and its trips as the v1 record says."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
+    record_v1 = importlib.import_module("record_v1")
+    rec = v1.record(task)
+    want = {row["scenario"]: row for row in rec["lines"][line]["scenarios"]}
+    seeds = rec["lines"][line].get("seeds", rec["seeds"])
+    got = record_v1.record_line(task, line, seeds=seeds)
+    for row in got["scenarios"]:
+        was = want[row["scenario"]]
+        for key in ("J_policy", "J_reference") if costs else ():
+            rtol = _rescore_rtol(task, line, key)
+            assert row[key] == pytest.approx(was[key], rel=rtol), (
+                row["scenario"],
+                key,
+            )
+        assert (row["policy_trips"], row["reference_trips"]) == (
+            was["policy_trips"],
+            was["reference_trips"],
+        ), row["scenario"]
+    assert set(want) == {row["scenario"] for row in got["scenarios"]}
 
 
 def _rescore_rtol(task: str, line: str, key: str) -> float:
@@ -117,25 +160,28 @@ def test_a_frozen_tasks_lines_score_as_its_v1_record_says(task, line):
     line builder, cost per scenario what the v1 record says, with the same trips:
     a change to the evaluation's code, the rollout or the reference's stepping
     shows here. A change inside the MPC alone does not (owner, picker 2026-11-29,
-    "Re-aim it at v1 tasks")."""
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
-    record_v1 = importlib.import_module("record_v1")
-    rec = v1.record(task)
-    want = {row["scenario"]: row for row in rec["lines"][line]["scenarios"]}
-    got = record_v1.record_line(task, line, seeds=rec["seeds"])
-    for row in got["scenarios"]:
-        was = want[row["scenario"]]
-        for key in ("J_policy", "J_reference"):
-            rtol = _rescore_rtol(task, line, key)
-            assert row[key] == pytest.approx(was[key], rel=rtol), (
-                row["scenario"],
-                key,
-            )
-        assert (row["policy_trips"], row["reference_trips"]) == (
-            was["policy_trips"],
-            was["reference_trips"],
-        ), row["scenario"]
-    assert set(want) == {row["scenario"] for row in got["scenarios"]}
+    "Re-aim it at v1 tasks"). A line in ``OWN_STACK`` is held here to its trips
+    and scenarios unless this is the stack that recorded it; its costs are held
+    on that stack (``test_a_frozen_line_scores_as_recorded_on_its_own_stack``)."""
+    own = _own_stack(v1.record(task)["lines"][line])
+    _rescore(task, line, costs=(task, line) not in OWN_STACK or own)
+
+
+#: Doing nothing on wind_turbine took about 4 min on one bob core.
+@pytest.mark.own_stack
+@pytest.mark.medium
+@pytest.mark.parametrize("task, line", sorted(OWN_STACK))
+def test_a_frozen_line_scores_as_recorded_on_its_own_stack(task, line):
+    """A line in ``OWN_STACK``, on the Python and the JAX that recorded it, costs
+    per scenario what its v1 record says, at the usual tolerance, with the same
+    trips. Elsewhere it skips: CI runs it in the own-stack job, on Python 3.14
+    from the lock, which fails on a skip."""
+    if task not in FROZEN:
+        pytest.skip(f"{task} is not frozen")
+    line_rec = v1.record(task)["lines"][line]
+    if not _own_stack(line_rec):
+        pytest.skip(f"{task}'s {line} was recorded on {line_rec.get('stack')}")
+    _rescore(task, line, costs=True)
 
 
 @pytest.mark.parametrize("task", sorted(FROZEN))

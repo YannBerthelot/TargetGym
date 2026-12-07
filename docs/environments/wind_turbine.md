@@ -2,7 +2,7 @@
 
 <p align="center"><img src="../../videos/wind_turbine/pid_output.gif" width="480px"/></p>
 
-Run a 5 MW wind turbine above rated wind with blade pitch and generator torque: deliver the power the wind makes available, up to the rating, while sparing the tower and the pitch system. Pitching to hold speed changes the thrust, which swings the tower. The policy reads rotor speed, pitch, torque, power, the current rating, the nacelle's fore-aft acceleration and the nacelle wind speed. Each step is charged, in dollars, the production lost against the available power, the tower's fatigue damage and the pitch travel. Overspeed at 1.20 times rated speed trips the turbine, which is charged as a restart.
+Run a 5 MW wind turbine above rated wind with blade pitch and generator torque: deliver the power the wind makes available, up to the rating, while sparing the tower and the pitch system. Pitching to hold speed changes the thrust, which swings the tower. The policy reads rotor speed, pitch, torque, power, the current rating, the nacelle's fore-aft acceleration and the nacelle wind speed, and the level of the overspeed supervisor. Each step is charged, in dollars, the production lost against the available power, the tower's fatigue damage and the pitch travel. Overspeed at 1.20 times rated speed trips the turbine, which is charged as a restart and stays down for the rest of the window. From about 1.10 times rated the control system's supervisor takes the pitch toward feather, smoothly, so that no controller reaches the trip.
 
 ```python
 import target_gym as tg
@@ -13,7 +13,7 @@ env, params = tg.make("wind_turbine")
 | | |
 |---|---|
 | Action space | `Box((2,))`, all actions in [-1, 1] |
-| Observation space | `Box((7,))` |
+| Observation space | `Box((8,))` |
 | Tracked variable(s) | electrical power (MW) |
 | Episode length | 2400 steps of 0.25 s (10 min) |
 | Cite as | `wind_turbine-v6` |
@@ -32,7 +32,7 @@ actuator range inside the environment.
 
 ## Observation space
 
-7 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[3]` against `obs[4]`.
+8 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[3]` against `obs[4]`.
 
 | # | meaning |
 |---|---|
@@ -43,6 +43,7 @@ actuator range inside the environment.
 | 4 | the current rating's power (MW) |
 | 5 | nacelle fore-aft acceleration (m/s^2) |
 | 6 | nacelle anemometer wind speed (m/s) |
+| 7 | the overspeed supervisor's level s, 0 to 1 |
 
 ## Rewards
 
@@ -62,11 +63,11 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Starting state
 
-`reset` samples the initial condition and the target; state has 40 fields.
+`reset` samples the initial condition and the target; state has 42 fields.
 
 ## Episode end
 
-**Termination.** None by default. Leaving the operating envelope trips the plant: the step that leaves it is charged the trip cost and sets `info["tripped"]` and `info["trip_cost"]`, and the plant restarts as `reset_env` would while the episode clock keeps running. Episodic use is optional: with `continuing = False` the plant is lost and `terminated` is raised on that step instead. A trip is the safety system's feather [S4]: no other limit trips. See [Reward shaping](../reward-shaping.md#failure).
+**Termination.** None by default. Leaving the operating envelope trips the plant: the step that leaves it is charged the trip cost and sets `info["tripped"]` and `info["trip_cost"]`, and the plant restarts as `reset_env` would while the episode clock keeps running. Episodic use is optional: with `continuing = False` the plant is lost and `terminated` is raised on that step instead. A trip is the safety system's feather [S4]: no other limit trips. It is the step the turbine goes down; the steps it stays down are not trips. See [Reward shaping](../reward-shaping.md#failure).
 
 **Truncation.** After 2400 steps.
 
@@ -134,6 +135,10 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `v_ref` | 50 | m/s |
 | `gust` | 0 | - |
 | `overspeed_factor` | 1.2 | - |
+| `supervisor` | 1 | - |
+| `supervisor_speed` | 1.1 | - |
+| `supervisor_width` | 0.005 | - |
+| `supervisor_sensitivity` | 2.552e+07 | W/rad |
 | `rating` | 1 | - |
 | `derate_to` | 1 | - |
 | `derate_hold` | 1e+09 | s |

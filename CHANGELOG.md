@@ -29,13 +29,14 @@ describes a task of 0.8.0. What a scored number can and cannot tell you is on
 | `hvac` | `TargetGym/hvac-v1` | [hvac](https://yannberthelot.github.io/TargetGym/latest/cards/hvac/) | +20.5 % [+16.5, +24.4] |
 | `cstr` | `TargetGym/cstr-v1` | [cstr](https://yannberthelot.github.io/TargetGym/latest/cards/cstr/) | +14.1 % [+10.2, +17.7] |
 | `reactor` | `TargetGym/reactor-v1` | [reactor](https://yannberthelot.github.io/TargetGym/latest/cards/reactor/) | +68.6 % [+53.2, +71.7] |
-| `wind_turbine` | `TargetGym/wind_turbine-v1` | [wind_turbine](https://yannberthelot.github.io/TargetGym/latest/cards/wind_turbine/) | +68.8 % [+60.0, +74.4] |
+| `wind_turbine` | `TargetGym/wind_turbine-v1` | [wind_turbine](https://yannberthelot.github.io/TargetGym/latest/cards/wind_turbine/) | +64.9 % [+53.1, +71.4] (seeds 200 to 203) |
 | `distillation` | `TargetGym/distillation-v1` | [distillation](https://yannberthelot.github.io/TargetGym/latest/cards/distillation/) | +6.6 % [+6.6, +6.7] |
 
 The room is the saving over the frozen reference of an MPC that reads only the
 observation, on the scoring seeds 200 to 209, with a 95 % interval. It is an
 upper bound on what a deployed controller would gain, since the MPC plans on the
-task's own model. PPO and SAC, 30 runs each of about 200,000 steps, lose to the
+task's own model. wind_turbine's MPC ran on seeds 200 to 203 of each scenario,
+since a window takes it 5 to 11 h on one CPU. PPO and SAC, 30 runs each of about 200,000 steps, lose to the
 reference on every frozen task; their lines are on the cards.
 
 - **`tg.FLAGSHIP`** names the scored tasks.
@@ -75,7 +76,7 @@ each task's `PHYSICS.md`.
 | `reactor` | v3 | v10 | (4,) to (16,) | (1,) to (3,) | scored, `TargetGym/reactor-v1` |
 | `hvac` | v2 | v6 | (7,) to (12,) | (1,) | scored, `TargetGym/hvac-v1` |
 | `cstr` | v3 | v8 | (3,) to (5,) | (1,) to (2,) | scored, `TargetGym/cstr-v1` |
-| `wind_turbine` | v2 | v6 | (5,) to (7,) | (2,) | scored, `TargetGym/wind_turbine-v1` |
+| `wind_turbine` | v2 | v6 | (5,) to (8,) | (2,) | scored, `TargetGym/wind_turbine-v1` |
 | `distillation` | v3 | v9 | (7,) to (8,) | (2,) | scored, `TargetGym/distillation-v1` |
 | `ph_neutralization` | v2 | v6 | (3,) to (8,) | (1,) to (2,) | under review |
 | `compressor_surge` | v2 | v5 | (7,) to (8,) | (2,) | under review |
@@ -139,7 +140,29 @@ The largest single changes, by task:
   cooling saturates. The concentration is no longer observed.
 - **`wind_turbine`** reads the NREL 5 MW turbine's power curve from ROSCO's
   table, has a tower fore-aft mode and rate-limited torque, and is priced on
-  lost production, tower and pitch fatigue at published costs.
+  lost production, tower and pitch fatigue at published costs. It was made
+  certifiable before the release (2026-12-06): the certified-evaluation study
+  found its expected cost decided by rare cascades of overspeed trips that the
+  scoring seeds never drew.
+  - A reset in a strong rotor wind balances the rotor at feather; it started at
+    fine pitch and tripped again at every restart.
+  - A trip keeps the turbine down for its 2 h restart, so a window holds at
+    most one.
+  - A smooth overspeed supervisor from about 1.10 times rated, reading the
+    rotor in the free wind, feathers whatever the controller sends. Its level
+    is the observation's eighth channel.
+  - The reference, S1's baseline controller, was frozen again on the fixed
+    plant: 6.13e-5 $ a step on the scoring seeds, with no trip. Every line was
+    recorded again, and no line in the record trips.
+  - CI holds doing nothing to its record on the stack that recorded it (the
+    `own_stack` marker and job): its cost moves by up to 17 % between software
+    stacks, so on CI's records stack it is held to its trips.
+
+  Upgrade notes: `wind_turbine`'s observation gains a channel, the supervisor's
+  level (7 to 8), and its dynamics and rewards change at every step the supervisor
+  acts and at every reset in a strong wind. wind_turbine-v6 is re-stamped in place,
+  since no release shipped it. The earlier v1 manifest and records are
+  superseded.
 - **`ph_neutralization`** has two actions, the base valve and a trim valve, a
   probe with 10 s of lag and 10 s of dead time, and a permit of pH 6 to 9.
 - **`distillation`** has tray hydraulics, analysers that report a 5-minute-old
@@ -291,6 +314,28 @@ The largest single changes, by task:
   `utils.stationary_innovation`.
 - `target_gym.null_policies`, policies that do no real control, for reference
   rows.
+- `target_gym.certified`, a policy's expected cost on a scored task with its
+  standard error
+  ([Certified evaluation](https://yannberthelot.github.io/TargetGym/latest/certified-evaluation/)).
+  - `value` and `gap` give the value on the design model and the sim-to-real
+    gap on a hidden plant, paired seed for seed.
+  - `method="auto"` picks each task's measured best estimator: RQMC,
+    antithetic pairs on distillation's normal days, hvac's weather in KL order,
+    and wind_turbine's published seed set.
+  - `Evaluator` and `StateEvaluator` compile once, then take new weights,
+    seeds, states or a whole population per call without compiling, for
+    metrics during training or targets inside it.
+  - `value_at` and `values_at` give the value of a state.
+  - Policies run on the host (an MPC solved in SciPy, a `tg.FullState`) work
+    in `value` and `gap` with `"mc"` or `"seed_set"`, one episode at a time.
+- `target_gym.transfer`, the zero-shot transfer track
+  ([Transfer track](https://yannberthelot.github.io/TargetGym/latest/transfer-track/)).
+  - Every scored task has hidden plants: dev and test splits, eight plants at
+    each of levels 1 to 3.
+  - The plants draw sourced sensor and actuator errors, parameter spreads, and
+    documented deviations; a class of error appears only in the test split.
+  - Each task's record (`data/transfer/<task>.json`) holds the reference, the
+    expert and the null policies on every plant.
 - `wake_surf`, an A320 surfing an A320's wake 3 km in trail.
 - A `py.typed` marker, so type checkers read TargetGym's annotations.
 - Docs: [Comparing an agent with the reference](https://yannberthelot.github.io/TargetGym/latest/comparing/),

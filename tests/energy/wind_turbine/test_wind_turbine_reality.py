@@ -413,9 +413,11 @@ def test_the_extreme_operating_gust_has_the_iec_amplitude_and_duration():
 # the pitch system feathers independently of the main controller. 20 m/s, a
 # grid loss (torque command 0), pitch command held at balance. Tolerance: once
 # the speed passes the level, pitch rises at 8 deg/s (within one step) to
-# 90 deg, and speed falls monotonically after feather starts.
+# 90 deg, and speed falls monotonically after feather starts. The overspeed
+# supervisor below the trip (owner, 2026-12-02) would feather first and keep the
+# rotor from the level, so it is off here: this is the safety system alone.
 def test_overspeed_feathers_the_blades_whatever_the_controller_sends():
-    p = _quiet(20.0)
+    p = _quiet(20.0, supervisor=0.0)
     s = _reset(p)
     hold = 2.0 * s.pitch / p.pitch_max - 1.0
     action = jnp.stack([hold, jnp.asarray(-1.0)])

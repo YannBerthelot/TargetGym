@@ -23,7 +23,10 @@ tower is S1's first fore-aft mode (0.3240 Hz, 1 % structural damping) on the
 modal mass of S16. Pitch and generator torque move toward their commands at
 S1's rate limits. Above about 20 % overspeed [S17] the safety system feathers
 the blades at the pitch rate, whatever the controller sends [S4], and the
-turbine is lost to a shutdown and restart.
+turbine is down until its restart, 2 h, longer than a window: at most one trip
+a window. Below it, from about 10 % overspeed [S29], the control system's
+supervisor blends a feather into the controller's commands, smoothly in the
+rotor's speed and acceleration, so that no controller reaches the trip.
 
 Task
 ----
@@ -36,6 +39,7 @@ from typing import Tuple
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 from flax import struct
 from jax.scipy.ndimage import map_coordinates
 from jax.tree_util import Partial as partial
@@ -156,8 +160,25 @@ class WindTurbineParams(EnvParams):
     # ---- Safety system ----
     #: Overspeed level as a multiple of rated speed: "approximately 20 %
     #: above the rated speed of the generator" [S17]. Past it the pitch
-    #: system feathers independently of the controller [S4]: a trip.
+    #: system feathers independently of the controller [S4]: a trip. The
+    #: turbine stays down, feathered, for its restart (``restart_steps``).
     overspeed_factor: float = 1.20
+    #: The control system's overspeed supervisor below it: 1 on, 0 off. Past
+    #: the highest permissible operating speed, "for instance 10% above the
+    #: nominal value", the control system takes the turbine out of operation
+    #: before the safety system acts [S29]. Here it pitches toward feather, the
+    #: generator loaded to the set point, blended into the controller's commands
+    #: by s = sigmoid(h / eps) (``supervisor_level``; owner, 2026-12-02).
+    supervisor: float = 1.0
+    #: Its speed, as a multiple of rated [S29].
+    supervisor_speed: float = 1.10
+    #: eps, as a fraction of rated speed (ours): s is 5e-5 at 1.05 times rated,
+    #: at zero acceleration, and over 0.9999 at 1.15.
+    supervisor_width: float = 0.005
+    #: |dP/dtheta| at fine pitch, W/rad: S1's published sensitivity, 2 I w0
+    #: zeta wn / (N KP(0)) [S1 Table 7-2, pp. 22-25], the least along Region 3
+    #: (it doubles by 6.3 deg), so the slowest the pitch brakes the rotor.
+    supervisor_sensitivity: float = 25.52e6
 
     # ---- Episode ----
     #: Fraction of rated power the turbine is asked for (ROSCO's rating R,
@@ -275,6 +296,10 @@ PARAM_UNITS = {
     "reset_callout": "$",
     "pitch_travel_design": "deg per step",
     "overspeed_factor": "-",
+    "supervisor": "-",
+    "supervisor_speed": "-",
+    "supervisor_width": "-",
+    "supervisor_sensitivity": "W/rad",
     "rating": "-",
     "reward_version": "-",
     "restart_steps": "steps",
@@ -323,8 +348,14 @@ class WindTurbineState(EnvState):
     v_point: float = 0.0
     v_point_fast: float = 0.0
     v_point_slow: float = 0.0
-    #: 1 once the safety system has fed the blades to feather (a trip).
+    #: 1 while the turbine is down after a trip: the safety system has fed the
+    #: blades to feather and holds them there until the restart.
     feathered: float = 0.0
+    #: Steps the turbine has been down, the trip's own step the first; 0 when up.
+    down_steps: jax.Array = 0
+    #: The overspeed supervisor's level s for the next step (``supervisor_level``),
+    #: which the agent reads.
+    supervision: float = 0.0
     #: When this episode's gust and curtailment start, s (-1 for none).
     gust_t0: float = -1.0
     derate_t0: float = -1.0
@@ -448,14 +479,17 @@ def induction(omega, v_wind, pitch_deg, params: WindTurbineParams):
 
 def balance_pitch(omega, v_wind, power, params: WindTurbineParams):
     """The feather-side pitch leaving ``power`` (W) in the wind at this speed,
-    to 0.01 deg: scanning up from fine pitch by 0.1 deg, then by 0.01 deg in
-    the cell found. Two short scans, since every step's restart runs it."""
-    coarse = jnp.arange(301.0) * 0.1
-    _, available = aerodynamic_torque(omega, v_wind, coarse, params)
-    top = coarse[jnp.argmax(available < power)]
-    fine = jnp.maximum(top - 0.1, 0.0) + jnp.arange(11.0) * 0.01
-    _, available = aerodynamic_torque(omega, v_wind, fine, params)
-    return fine[jnp.argmax(available < power)]
+    to 0.01 deg: scanning up from fine pitch to feather by 1 deg, then by 0.1
+    and 0.01 deg in the cell found. To feather, on the tables carried there
+    (PHYSICS.md D3): a reset's rotor wind reaches 36 m/s, where 30 deg still
+    leaves more than rated. Short scans, since every step's restart runs it."""
+    low = 0.0
+    for step, count in ((1.0, 91.0), (0.1, 11.0), (0.01, 11.0)):
+        grid = low + jnp.arange(count) * step
+        _, available = aerodynamic_torque(omega, v_wind, grid, params)
+        top = grid[jnp.argmax(available < power)]
+        low = jnp.maximum(top - step, 0.0)
+    return top
 
 
 def electrical_power(omega, torque, params: WindTurbineParams):
@@ -701,6 +735,139 @@ def compute_velocity(
     return jnp.stack(out), None
 
 
+def rotor_acceleration(state: "WindTurbineState", params: WindTurbineParams):
+    """d omega / dt at ``state``, rad/s^2, in the free wind the rotor last saw:
+    the tower top held still. A turbine's controllers act on a speed with the
+    structure's motion filtered out of it [S1 Sec. 7.1; S2 Sect. 2.1]; read
+    through the tower top's velocity, the supervisor closed a loop through the
+    tower and rang it at its first mode (2026-12-04)."""
+    position = jnp.stack(
+        [
+            state.omega,
+            state.pitch,
+            state.torque,
+            state.x_tower,
+            jnp.zeros_like(state.v_tower),
+            state.w_induced,
+        ]
+    )
+    return compute_velocity(position, (0.0, 0.0), state.v_wind, params)[0][0]
+
+
+def supervisor_margin(omega, acceleration, params: WindTurbineParams):
+    """The overspeed supervisor's h, rad/s, at rotor speed ``omega`` (rad/s)
+    accelerating at ``acceleration`` (rad/s^2): omega + a^2 / (2 alpha) less
+    ``supervisor_speed`` times rated. a is the acceleration made smooth, eps
+    softplus(acceleration / eps) per second (eps ``supervisor_width`` times
+    rated speed), and alpha the slowest the pitch brakes the rotor at its rate:
+    S1's sensitivity at fine pitch (``supervisor_sensitivity``) over the rated
+    speed and the drivetrain's inertia. So a^2 / (2 alpha) is how far the rotor
+    runs on while the pitch, turned toward feather now, takes back its
+    acceleration."""
+    p = params
+    rated = omega_rated(p)
+    width = p.supervisor_width * rated
+    alpha = (
+        p.supervisor_sensitivity
+        / rated
+        * jnp.radians(p.pitch_rate_max)
+        / drivetrain_inertia(p)
+    )
+    lead = width * jax.nn.softplus(acceleration / width)
+    return omega + lead**2 / (2.0 * alpha) - p.supervisor_speed * rated
+
+
+#: The supervisor's look-ahead, steps: 4 s, longer than the pitch takes from
+#: fine pitch to its balance in the strongest wind a reset draws (36 deg at 8
+#: deg/s).
+SUPERVISOR_STEPS = 16
+#: The extreme operating gust's rise envelope per unit of V_gust, on a 0.05 s grid
+#: of lead times: the most the gust's shape (``gust``) climbs within each lead,
+#: from any point of it, never falling as the lead grows.
+_LEAD = 0.05
+_SHAPE = -0.37 * (
+    np.sin(3.0 * np.pi * np.arange(0.0, EOG_SECONDS, _LEAD) / EOG_SECONDS)
+    * (1.0 - np.cos(2.0 * np.pi * np.arange(0.0, EOG_SECONDS, _LEAD) / EOG_SECONDS))
+)
+_LATER = np.arange(_SHAPE.size)[:, None] + np.arange(_SHAPE.size + 1)[None, :]
+GUST_RISE = np.maximum.accumulate(
+    np.max(_SHAPE[np.minimum(_LATER, _SHAPE.size - 1)] - _SHAPE[:, None], axis=0)
+)
+
+
+def gust_rise(lead, v_mean, params: WindTurbineParams):
+    """The most the extreme operating gust at mean wind ``v_mean`` can raise the
+    wind within ``lead`` s from any point of it, m/s (``GUST_RISE``)."""
+    lead = jnp.asarray(lead)
+    # In the lead's own dtype: a float64 table under a float32 lead (or the
+    # reverse, under x64) meets a compiled interp of the other's shape.
+    table = jnp.asarray(GUST_RISE, lead.dtype)
+    index = jnp.arange(GUST_RISE.size, dtype=lead.dtype) * _LEAD
+    return gust_magnitude(v_mean, params) * jnp.interp(lead, index, table)
+
+
+def run_on(state: "WindTurbineState", params: WindTurbineParams):
+    """The highest speed the rotor reaches, rad/s, if its pitch turns toward
+    feather now at its rate and the generator loads to the set point, in the
+    free wind the rotor sees now (the tower top held still, as in
+    ``rotor_acceleration``), its wake held where it is, rising as fast as the
+    extreme operating gust can (``gust_rise``, the design gust of the turbine's
+    class at this mean wind [S13]): the rotor's own torque balance over
+    ``SUPERVISOR_STEPS`` steps, read as a smooth maximum (a log-sum-exp at a
+    tenth of the supervisor's width, at most 0.3 of it over the maximum)."""
+    p = params
+    inertia = drivetrain_inertia(p)
+    # The free wind, the tower top held still (``rotor_acceleration``).
+    w_qs, _ = induction(state.omega, state.v_wind, state.pitch, p)
+    v_eff = state.v_wind - p.dynamic_inflow * (state.w_induced - w_qs)
+
+    def ahead(carry, rise):
+        omega, pitch, torque = carry
+        tau, _ = aerodynamic_torque(omega, v_eff + rise, pitch, p)
+        load = jnp.minimum(torque, power_limit_torque(omega, state.target_power, p))
+        omega = jnp.maximum(omega + p.delta_t * (tau - p.N_gear * load) / inertia, 1e-3)
+        pitch = jnp.minimum(pitch + p.pitch_rate_max * p.delta_t, p.pitch_max)
+        torque = jnp.minimum(torque + p.torque_rate_max * p.delta_t, p.torque_max)
+        return (omega, pitch, torque), omega
+
+    start = (state.omega, state.pitch, state.torque)
+    leads = p.delta_t * jnp.arange(1.0, SUPERVISOR_STEPS + 1.0)
+    _, omegas = jax.lax.scan(ahead, start, gust_rise(leads, state.v_mean, p))
+    scale = 0.1 * p.supervisor_width * omega_rated(p)
+    speeds = jnp.concatenate([jnp.reshape(state.omega, (1,)), omegas])
+    return scale * jax.nn.logsumexp(speeds / scale)
+
+
+def supervisor_level(state: "WindTurbineState", params: WindTurbineParams):
+    """The overspeed supervisor's level s in [0, 1] at ``state``: how far the
+    next step's commands are taken toward its protection (``compute_next_state``).
+    s = sigmoid(h / eps), eps ``supervisor_width`` times rated speed, 0 with the
+    supervisor off. h is the larger, smoothly, of two run-ons past the
+    supervisor's speed, each of which misses a case the other holds (2026-12-02):
+
+    - ``supervisor_margin``: speed and acceleration, braked no faster than S1's
+      sensitivity at fine pitch allows. It holds a gust that rises while the
+      pitch turns (the extreme operating gust after its dip), but at a tip-speed
+      ratio near 4, in strong wind at fine pitch, turning toward feather first
+      raises Cp, and a rotor slowed by feathering and then sent to fine pitch at
+      20 to 25 m/s ran on to 1.21 to 1.37 times rated on it alone.
+    - ``run_on``: the rotor's own torque balance under the feather, which reads
+      that rise of Cp, in a wind rising as fast as the design gust can. Held
+      where it was, a rotor slowed and pitched fine as the extreme gust began to
+      rise ran on to 1.21 to 1.30 times rated (21 m/s, the gust's rise 9 m/s in
+      2.5 s).
+
+    On speed alone, a controller driving the pitch to fine at 25 m/s reaches
+    1.29 times rated with the supervisor at 1.10."""
+    p = params
+    width = p.supervisor_width * omega_rated(p)
+    bound = supervisor_margin(state.omega, rotor_acceleration(state, p), p)
+    ahead = run_on(state, p) - p.supervisor_speed * omega_rated(p)
+    scale = 0.1 * width
+    h = scale * jnp.logaddexp(bound / scale, ahead / scale)
+    return jnp.where(p.supervisor > 0.5, jax.nn.sigmoid(h / width), 0.0)
+
+
 def _ramp(command, now, rate, dt):
     """The constant rate that moves an actuator toward ``command`` at most at
     ``rate``, ending on it if it is within reach this step [S1 Table 7-2]."""
@@ -723,6 +890,11 @@ def compute_next_state(
     torque_cmd = convert_raw_action_to_range(
         action_raw[1], min_action=0.0, max_action=p.torque_max
     )
+    # The overspeed supervisor blends its protection into the commands: feather,
+    # and the generator loaded to the set point (``supervisor_level``).
+    level = supervisor_level(state, p)
+    pitch_cmd = (1.0 - level) * pitch_cmd + level * p.pitch_max
+    torque_cmd = (1.0 - level) * torque_cmd + level * p.torque_max
     # The safety system, once tripped, feathers whatever the controller sends [S4].
     tripped = state.feathered > 0.5
     pitch_cmd = jnp.where(tripped, p.pitch_max, pitch_cmd)
@@ -819,54 +991,57 @@ def compute_next_state(
         p.fatigue_exponent,
     )
     v_mean_z, v_mean, v_mean_lo, v_mean_hi = mean_wind(state, key, p)
+    down = tripped | over
 
-    return (
-        state.replace(
-            omega=omega,
-            pitch=pitch,
-            torque=torque,
-            x_tower=new[3],
-            v_tower=new[4],
-            w_induced=new[5],
-            a_tower=accel,
-            v_wind=v_wind,
-            v_hub=v_hub,
-            v_point=v_point,
-            v_point_fast=point_fast,
-            v_point_slow=point_slow,
-            v_turb=v_turb,
-            v_lag_fast=lag_fast,
-            v_lag_slow=lag_slow,
-            v_mean=v_mean,
-            v_mean_z=v_mean_z,
-            v_mean_lo=v_mean_lo,
-            v_mean_hi=v_mean_hi,
-            torque_cmd=torque_cmd,
-            power=electrical_power(omega, torque, p),
-            target_power=set_point,
-            feathered=jnp.where(tripped | over, 1.0, 0.0),
-            moment=moment,
-            moment_dir=direction,
-            moment_stack=stack,
-            moment_depth=depth,
-            damage=damage,
-            pitch_travel=jnp.abs(pitch - state.pitch),
-            time=state.time + 1,
-        ),
-        None,
+    stepped = state.replace(
+        omega=omega,
+        pitch=pitch,
+        torque=torque,
+        x_tower=new[3],
+        v_tower=new[4],
+        w_induced=new[5],
+        a_tower=accel,
+        v_wind=v_wind,
+        v_hub=v_hub,
+        v_point=v_point,
+        v_point_fast=point_fast,
+        v_point_slow=point_slow,
+        v_turb=v_turb,
+        v_lag_fast=lag_fast,
+        v_lag_slow=lag_slow,
+        v_mean=v_mean,
+        v_mean_z=v_mean_z,
+        v_mean_lo=v_mean_lo,
+        v_mean_hi=v_mean_hi,
+        torque_cmd=torque_cmd,
+        power=electrical_power(omega, torque, p),
+        target_power=set_point,
+        feathered=jnp.where(down, 1.0, 0.0),
+        down_steps=jnp.where(down, state.down_steps + 1, 0),
+        moment=moment,
+        moment_dir=direction,
+        moment_stack=stack,
+        moment_depth=depth,
+        damage=damage,
+        pitch_travel=jnp.abs(pitch - state.pitch),
+        time=state.time + 1,
     )
+    return stepped.replace(supervision=supervisor_level(stepped, p)), None
 
 
 # Deliberately not jitted: callers that want it fused jit ``step_env``.
 def get_obs(state: WindTurbineState, params: WindTurbineParams):
-    """``[omega_rpm, pitch_deg, torque_pct, P_MW, rating_P_MW, a_fa, v_nacelle]``.
+    """``[omega_rpm, pitch_deg, torque_pct, P_MW, rating_P_MW, a_fa, v_nacelle,
+    supervisor]``.
 
     The turbine controller's readings: rotor speed, pitch, generator torque and
     power [S1 Sec. 7]; the rating's power, a set point known ahead [S9 Ex. 29];
     the nacelle accelerometer's fore-aft reading, m/s^2 [S3, S5]; the nacelle
     anemometer, m/s [S6], which stands a few metres behind the rotor and reads
     the hub's point wind as the rotor sees it: the rotor's wind and the
-    small-scale turbulence the disc averages away.
+    small-scale turbulence the disc averages away; and the overspeed
+    supervisor's level s, which the controller has (``supervisor_level``), so
+    the agent can tell when its commands are taken over (target-mdp.md, A2).
     """
     p = params
     return jnp.array(
@@ -878,13 +1053,15 @@ def get_obs(state: WindTurbineState, params: WindTurbineParams):
             state.target_power / 1.0e6,
             state.a_tower,
             state.v_hub,
+            state.supervision,
         ]
     )
 
 
 def check_is_terminal(state: WindTurbineState, params: WindTurbineParams, xp=jnp):
-    """A trip is the safety system's feather [S4]: no other limit trips."""
-    terminated = state.feathered > 0.5
+    """A trip is the safety system's feather [S4]: no other limit trips. It
+    is the step the turbine goes down; the steps it stays down are not trips."""
+    terminated = (state.feathered > 0.5) & (state.down_steps == 1)
     truncated = state.time >= params.max_steps_in_episode
     return terminated, truncated
 
@@ -928,7 +1105,9 @@ def compute_reward_terms(
 ):
     """The score's terms in dollars, each >= 0: production lost against what
     the wind made available, the tower's fatigue and the pitch system's wear,
-    each at its share of the turbine's cost over its design life.
+    each at its share of the turbine's cost over its design life. A trip
+    charges its restart once (``reward.with_trip``), and the steps the turbine
+    is down after it cost nothing more: the restart's price covers them.
 
     ``tripped`` marks a measured copy (``base.measured_reward``): its trip comes
     from the true state, and its power from the meter.
@@ -947,6 +1126,8 @@ def compute_reward_terms(
         * state.pitch_travel
         / (p.pitch_travel_design * life),
     }
+    down = state.feathered > 0.5
+    terms = {k: xp.where(down, 0.0, v) for k, v in terms.items()}
     return R.with_trip(terms, tripped, R.trip_cost(p), xp)
 
 
