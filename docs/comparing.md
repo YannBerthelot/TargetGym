@@ -1,7 +1,7 @@
 # Comparing an agent with the reference
 
-Five tasks are scored, `tg.FLAGSHIP`: `reactor`, `hvac`, `cstr`, `wind_turbine`
-and `distillation`. On each, a
+The scored tasks are `tg.FLAGSHIP`: `reactor`, `hvac`, `cstr`, `wind_turbine`,
+`distillation` and `unstable_cstr`. On each, a
 result is a saving over the task's **reference**,
 `1 - J_agent / J_reference`, where `J` is the cost per step over every scenario of
 the task, each weighted by its share of operating time. `tg.score` computes it the
