@@ -42,11 +42,12 @@
     }
   ],
   "not_modelled": [
-    "A source for the cost index. Airbus's 'Getting to Grips with the Cost Index' (Issue II, 1998) has an A320 table, not read; one operator flies CI 6 or 12, and one forum user puts the A320 QRH's long-range-cruise CI at 40 kg/min. The project's 30 sits inside that range, and the room rests on it: it is fuel against time.",
-    "The drag rise high in the envelope. The plant meets Airbus's ECON curve but not its zero-climb curve above FL330 (Safety First #21, p. 6), so its thrust margin there is larger than the A320-233's.",
+    "A source for the cost index. Airbus's 'Getting to Grips with the Cost Index' (Issue II, 1998) has an A320 table, reachable only as unofficial copies; operators fly CI 6 to 40 kg/min (one flies 6 or 12, and one forum user puts the A320 QRH's long-range-cruise CI at 40). The project's 30 sits inside that range, and the room rests on it: it is fuel against time. The owner froze the task with it unsourced (2026-12-07).",
+    "The drag rise high in the envelope, plane's documented deviation: the plant's polar has no lift-dependent drag rise, so above 33 000 ft it meets neither Airbus's ECON curve nor its zero-climb curve (Safety First #21, p. 6), and its drag and thrust margin there differ from the A320-233's (plane/PHYSICS.md, D5; owner, 2026-12-07).",
     "The minimum speed. The plant does not hold VLS, 1.23 to 1.28 times the 1 g stall (Airbus Safety First #24); the speed band keeps every line far above it.",
     "The arrival time. A window prices time by the cost index alone; ATC's sequencing and the flight's schedule are outside it.",
     "The centre of gravity and the fuel's place. A window flies its scenario's mass, which the burn lightens; the centre of gravity stays at 29 % MAC."
   ],
-  "mpc": "The MPC plans two set points of the expert's own loops, the level and the speed it holds, each within half its band (32.5 ft and 5 kt either side; owner, 2026-12-06), on the closed loop from the shared estimator's belief, re-planning every 16 s over 96 s and pricing the energy a plan ends with at the score's store. So its saving is a lower bound on what control of the thrust lever and the pitch demand could reach."
+  "mpc": "The MPC plans two set points of the expert's own loops, the level and the speed it holds, each within half its band (32.5 ft and 5 kt either side; owner, 2026-12-06), on the closed loop from the shared estimator's belief, re-planning every 16 s over 96 s and pricing the energy a plan ends with at the score's store. So its saving is a lower bound on what control of the thrust lever and the pitch demand could reach. Its noise floor, 2.9 %, comes from the severe zone alone (weight 0.0001; every other scenario stays under 2.5e-5), so the probability of improvement counts the MPC's per-seed gains as ties: read the room from the headline's interval (owner, 2026-12-07).",
+  "unsourced_accepted": "owner, 2026-12-07: accepted, noted: the cost index (30 kg/min), the two band prices, the crash cost and its restart time; on the hidden plants, the airspeed drift and the pitch demand's dead band"
 }

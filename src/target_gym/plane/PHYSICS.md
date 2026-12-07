@@ -894,6 +894,16 @@ manoeuvre, and flying into the ground is the physical failure. Before the blend
 a departed wing produced no force at all, fell at 300 m/s and tumbled without
 damping, and nothing stopped a planner exploring there.
 
+**❌ D5 — no drag rise above FL330 (plane's documented deviation, owner 2026-12-07).**
+The polar is parabolic, `cd0 + k CL^2`, with no lift-dependent drag rise. Read
+against Airbus's chart for the A320-233 at 70 t [SF21 p. 6], the plant lands the
+300 ft/min ceiling, green dot and ECON at cost index 0 low in the envelope, but
+above 33 000 ft it meets neither the ECON curve nor the zero-climb curve: its
+residual climb at maximum climb thrust is 97 to 142 ft/min where the chart's is 0
+from 39 000 ft down, so its drag and thrust margin there differ from the
+A320-233's. The card names it as plane's deviation from the family; the hidden
+plants do not carry it (`transfer.catalogues.plane`).
+
 ## 6. Validation method
 
 Structural claims are tested from first principles; parameter claims against the

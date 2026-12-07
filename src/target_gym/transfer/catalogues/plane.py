@@ -26,9 +26,10 @@ Left out, with the reason:
 - an altimeter drift: cruise flies flight levels on the standard setting, so no
   QNH change reaches the reading.
 
-No documented deviation is carried yet. The candidate is the A320's drag rise
-above FL330, where the model meets Airbus's ECON curve but not its zero-climb
-curve (Safety First #21, p. 6; plane/PHYSICS.md, Amendment 5).
+plane's documented deviation is the drag rise above FL330 the plant's polar
+lacks: above 33 000 ft it meets neither Airbus's ECON curve nor its zero-climb
+curve (Safety First #21, p. 6; plane/PHYSICS.md, D5; owner, 2026-12-07). The
+card names it; the hidden plants do not carry it.
 """
 
 from target_gym.transfer.catalogues import RANGE, thirds
