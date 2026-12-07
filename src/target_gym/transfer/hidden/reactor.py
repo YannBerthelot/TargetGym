@@ -66,7 +66,8 @@ class BoronMeterReactor(Reactor):
     def get_obs(self, state, params=None):
         params = self.default_params if params is None else params
         obs = super().get_obs(state, params)
-        draw = getattr(state, "boron_meter_draw", 0.0)
+        # The reset hands the design state in before it carries the meter.
+        draw = state.boron_meter_draw if isinstance(state, BoronMeterState) else 0.0
         # At 0 the factor is exactly 1, so the reading is the design model's.
         return obs.at[BORON].multiply(1.0 + params.boron_meter_noise * draw)
 

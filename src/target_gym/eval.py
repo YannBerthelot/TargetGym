@@ -564,7 +564,9 @@ def scored_burn_in(name: str, params) -> int:
     return min(burn_in, int(params.max_steps_in_episode) // 2)
 
 
-def run_episode(spec, params, policy, seed: int = 0, band=None, record=None) -> Episode:
+def run_episode(
+    spec, params, policy, seed: int = 0, band=None, record=None, env=None
+) -> Episode:
     """One episode of a registered environment as an ``Episode`` record: the
     benchmark's one-episode run on ``PRNGKey(seed)`` (``runners.one_episode``).
 
@@ -574,18 +576,20 @@ def run_episode(spec, params, policy, seed: int = 0, band=None, record=None) -> 
     provides one. ``band`` is a per-output error tolerance for the
     time-in-band KPI, in the observation's units (defaults to the task's own,
     ``benchmark.task_info``'s ``e_floor``). ``record`` is ``run_policy``'s: named
-    per-step quantities of the state, kept in the episode's ``terms``.
+    per-step quantities of the state, kept in the episode's ``terms``. ``env``
+    runs that environment instead of the task's own (a hidden plant).
     """
     import dataclasses
 
     from target_gym.benchmark import episodes_of, task_info
     from target_gym.runners.runners import one_episode
 
-    task = task_info(spec.name, spec.make_env(), params, 1)
+    env = spec.make_env() if env is None else env
+    task = task_info(spec.name, env, params, 1)
     if band is not None:
         e_floor = np.broadcast_to(np.asarray(band, float), task.e_floor.shape)
         task = dataclasses.replace(task, e_floor=e_floor.copy())
-    rollout = one_episode(spec, params, policy, seed, task=task, record=record)
+    rollout = one_episode(spec, params, policy, seed, task=task, record=record, env=env)
     episode = episodes_of(rollout)[0]
     return dataclasses.replace(episode, read_state=rollout["read_state"])
 

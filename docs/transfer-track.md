@@ -53,7 +53,10 @@ summed values with its interval. Use `dev` plants to develop, and report
 - **Splits.** Each split holds eight plants per level, drawn from its seed:
   `dev` from 20261202, `test` from 1485577074. `test` also holds at least one
   kind of error `dev` lacks, so tuning to the `dev` plants does not carry over
-  for free.
+  for free. On the reactor that class is the boration valve's dead band (1, 5
+  and 8 % of span, sourced), so its test plants cost much more than its dev
+  plants: the reference's median gap is +77 % at level 3, and +360 % on the
+  worst plant. That is by design, an error class held out from `dev`.
 - **The test plants are public, and held out by convention.** Both seeds are
   in the package, so anyone can rebuild every plant: that is what makes a
   result reproducible. They are not a secret. Tune and choose on `dev` only,
@@ -68,10 +71,16 @@ summed values with its interval. Use `dev` plants to develop, and report
     purpose (its `PHYSICS.md` says which), present in the hidden plant.
 
   The tables are on each task's page: [hvac](transfer/hvac.md),
-  [cstr](transfer/cstr.md), [reactor](transfer/reactor.md) and
+  [cstr](transfer/cstr.md), [reactor](transfer/reactor.md),
+  [wind_turbine](transfer/wind_turbine.md) and
   [distillation](transfer/distillation.md).
 - **Same job.** A hidden plant keeps the task's observation and action spaces,
   its scenarios and its score. Only the plant changes.
+- **wind_turbine's record is on its seed set.** Its design and plant values
+  are on the task's 60 scoring seeds (10 per scenario), exact for those
+  episodes, so `se` is 0 and the record keeps each value's `sample_se`. Each
+  gap is paired with the design on the same seeds, which is why a gap's
+  `sample_se` is about 0.3 to 1 % of the design value while a value's is 6 %.
 
 ## What it cannot tell you
 

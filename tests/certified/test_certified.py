@@ -16,7 +16,8 @@ Contract:
   is the record.
 - ``certified.gap(task, policy, plant)`` is the value on the plant less the
   value on the design model, paired seed for seed.
-- Policies run compiled; one that runs on the host is refused.
+- Policies run compiled; one that runs on the host takes ``"mc"`` or
+  ``"seed_set"`` only (tests/certified/test_host_policies.py).
 - ``scorecard.rollouts(env=...)`` with the design env is the same run; with
   ``uniforms``, each episode's reset reads its own row (``scripted_draws``).
 
@@ -125,12 +126,6 @@ def test_value_leaves_the_callers_compiled_functions_cached():
         "cstr", tg.make_reference("cstr"), "normal", method="rqmc", episodes=16
     )
     assert f._cache_size() == 1
-
-
-def test_a_policy_run_on_the_host_is_refused():
-    probe = tg.FullState(lambda obs, state: np.zeros(2))
-    with pytest.raises(TypeError):
-        certified.value("cstr", probe, "normal", episodes=4, method="mc")
 
 
 # --- on the scored runs (compiles at full length) ------------------------------

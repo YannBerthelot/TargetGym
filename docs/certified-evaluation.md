@@ -31,8 +31,15 @@ of operating time. `v.scenarios` then holds each scenario's own value. Lower is
 better, as for `J` everywhere in TargetGym.
 
 The policy takes the forms `tg.score` takes, `policy(obs) -> action` or the
-experts' `reset` and `step`, and it runs compiled, every episode at once. A
-policy that keeps Python state, or reads the simulator's state, is refused.
+experts' `reset` and `step`, and it runs compiled, every episode at once.
+
+A policy that runs on the host also works, such as an MPC solved in SciPy or one
+that keeps Python state or reads the simulator's state (`tg.FullState`). It
+runs one episode at a time, as `tg.score` runs it, so it is much slower. It
+takes `method="mc"` or `"seed_set"` only, because the other methods script the
+draws inside a compiled rollout. Under `"auto"` it gets `"seed_set"` where
+the task uses it, and `"mc"` otherwise. `gap` runs it on the plant and on the
+design model with the same seeds, so its gap is paired as for any policy.
 
 ## Probing during training
 
@@ -110,7 +117,7 @@ window, plus what is left of the edge charge, in `value`'s units. Pass the
 policy's own memory there as `memory=`. `values_at` takes a batch of states
 with a leading axis and runs them in one compiled program, which is how to
 check a critic on thousands of states. Averaged over reset states at `t = 0`,
-it is `value`.
+it is `value`. Both run the policy compiled; a host policy is refused here.
 
 **What V(s) conditions on.** It is the value given the whole simulator state,
 hidden parts included: filter and disturbance states, a hidden plant's
@@ -170,7 +177,7 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | distillation, normal days | rqmc+anti | about 1 (instrument noise) | pairs 2 000 |
 | distillation, feed steps | rqmc | 20 to 11 000 | pairs 0.3 to 1: not used |
 | hvac | rqmc+kl | 1.2 to 2.6 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
-| wind_turbine | seed_set, once its re-freeze lands (mc until then) | about 1: see below | |
+| wind_turbine | seed_set | about 1: see below | |
 
 **A published seed set.** `method="seed_set"` gives the value on the task's
 scoring seeds (its record's, 200 to 209 in every scenario), the number
@@ -180,9 +187,10 @@ policies compared on it are paired on the same seeds. wind_turbine's value
 comes from turbulence through kinked costs (rainflow cycles, pitch travel,
 lost power), where no variance trick measured better than about 1x, so its
 `auto` is this mode: its value on the 60 published scoring seeds, exact for
-those episodes, and about ±17 % per scenario as an estimate of the expected
-value. For the expectation itself, use `method="mc"`: about 3 000 episodes for
-1 %. Every task offers the mode; `auto` uses it on wind_turbine only, since the
+those episodes. As an estimate of the expected value it carries its
+`sample_se`: about ±17 % per scenario on the plant before its re-freeze. For
+the expectation itself, use `method="mc"`: about 3 000 episodes for 1 % on
+that plant. Every task offers the mode; `auto` uses it on wind_turbine only, since the
 others reach under 1 % of their expectation in seconds to minutes.
 `value_at(..., seed_set=i)` replays exactly the rest of seed `i`'s own episode;
 it is that path's remaining cost, not an expectation, so check critics with

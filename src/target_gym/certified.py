@@ -46,10 +46,12 @@ import numpy as np
 #: 20 to 11 000 on its steps, hvac 1.2 to 2.6. Over RQMC, at equal work:
 #: antithetic pairs 2026x on distillation's normal days, 0.3 to 1 on its steps,
 #: 0.1 to 0.6 on cstr and the reactor, 0.5 to 7 on hvac; hvac's weather in KL
-#: order 17 to 22x (1x on shoulder_season). wind_turbine as frozen holds trip
-#: cascades that RQMC's few replicates can miss outright, so it stays MC until
-#: its re-freeze lands, then takes "seed_set" (owner, 2026-12-05).
+#: order 17 to 22x (1x on shoulder_season). wind_turbine's expected cost is set
+#: by rare trip cascades that RQMC's few replicates can miss outright, so since
+#: its re-freeze (PR 373) it is reported on its record's seeds (owner,
+#: 2026-12-05).
 AUTO = {
+    "wind_turbine": "seed_set",
     "cstr": "rqmc",
     "reactor": "rqmc",
     "hvac": "rqmc+kl",
@@ -339,6 +341,62 @@ def _compiled(policy):
     return policy
 
 
+def _host(policy) -> bool:
+    """Whether ``tg.score`` runs ``policy`` on the host, one episode at a time
+    (a ``FullState`` reading the state only at the reset runs compiled)."""
+    from target_gym.api import FullState
+    from target_gym.scorecard import _form
+
+    inner = policy.policy if isinstance(policy, FullState) else None
+    if all(callable(getattr(inner, m, None)) for m in ("reset", "step", "start")):
+        return False
+    return _form(policy, True)[0] == "host"
+
+
+def _host_method(task, method, scenario):
+    """A host policy's method: no scripted draws, so ``"mc"`` or
+    ``"seed_set"``; under ``"auto"`` the task's if it is one of them."""
+    picked = _method(task, method, scenario)
+    if picked in ("mc", "seed_set"):
+        return picked
+    if method == "auto":
+        return "mc"
+    raise ValueError(
+        f"a policy run on the host takes 'mc' or 'seed_set', not {method!r}: "
+        "the other methods script the draws inside a compiled rollout"
+    )
+
+
+def _host_runs(task, scenario, policy, plant, seeds):
+    """Each seed's cost and trip for a host ``policy``, as ``tg.score`` runs
+    it, on the design model or ``plant``."""
+    from target_gym import scorecard, scoring_runs
+    from target_gym.api import make_reference
+    from target_gym.registry import get
+
+    spec, env = get(task), None if plant is None else plant.env
+    if task in scoring_runs.PROTOCOLS:
+        params = spec.make_test_params()
+        params = params if plant is None else plant.apply(params)
+        out = scorecard.host_run(task, scenario, policy, seeds, params, env)
+        return np.asarray(out["costs"], float), np.asarray(out["trips"]) > 0
+    params = make_reference(task).params(scenario)
+    params = params if plant is None else plant.apply(params)
+    runs = [scorecard.host_episode(spec, params, policy, s, env=env) for s in seeds]
+    return (
+        np.asarray([r["cost"] for r in runs], float),
+        np.asarray([r["trip"] for r in runs]) > 0,
+    )
+
+
+def _host_seeds(task, method, episodes, replicates, seed, seeds):
+    if method == "seed_set":
+        return list(seed_set(task))
+    if seeds is not None:
+        return [int(s) for s in seeds]
+    return list(_draw(0, "mc", episodes, replicates, seed)[1])
+
+
 def _episodes(task, scenario, policy, plant):
     """``(run, draws)`` for one scenario: ``run(u, seeds)`` gives each seed's
     cost as ``tg.score`` reads it, the reset scripted by ``u``'s rows (full
@@ -508,10 +566,13 @@ def sample(
     episodes pair with the design's (:func:`paired`), and one design run serves
     every plant."""
     method = _method(task, method, scenario)
-    if "+" in method or method == "seed_set":
-        raise ValueError(f"sample runs mc or rqmc, not {method!r}")
+    if "+" in method:
+        raise ValueError(f"sample runs mc, rqmc or seed_set, not {method!r}")
     policy = _compiled(policy)
     run, draws = _episodes(task, scenario, policy, plant)
+    if method == "seed_set":  # the record's seeds, exact for those episodes
+        c, t = run(None, list(seed_set(task)))
+        return Episodes(np.asarray(c, float), np.asarray(t), method, 1, 0, ())
     if method == "mc":
         u, seeds = _draw(0, "mc", episodes, replicates, seed)
         c, t = run(None, seeds)
@@ -525,6 +586,8 @@ def sample(
 
 def estimate(e: Episodes) -> Value:
     """The value and its standard error from :func:`sample`."""
+    if e.method == "seed_set":
+        return _on_seeds(e.costs, e.tripped)
     return _estimate(e.costs, e.tripped, e.method, e.replicates)
 
 
@@ -536,6 +599,8 @@ def paired(hidden: Episodes, design: Episodes) -> Value:
         hidden.costs.shape != design.costs.shape
     ):
         raise ValueError("the two runs are not on the same points and draws")
+    if hidden.method == "seed_set":
+        return _on_seeds(hidden.costs - design.costs, hidden.tripped)
     return _estimate(
         hidden.costs - design.costs, hidden.tripped, hidden.method, hidden.replicates
     )
@@ -567,8 +632,8 @@ def value(
     weighted by operating time (``scenarios`` then holds each). A mapping
     gives each scenario its own policy, as ``tg.score`` takes one. ``plant``
     runs it on a hidden plant instead of the design model. ``episodes`` per
-    scenario; ``seeds``, with ``"mc"``, runs exactly those."""
-    method = _method(task, method, scenario)
+    scenario; ``seeds``, with ``"mc"``, runs exactly those. A policy run on the
+    host takes ``"mc"`` or ``"seed_set"``, one episode at a time."""
     if scenario is None:
         values = {
             s: value(task, _of(policy, s), s, plant=plant, method=method,
@@ -576,6 +641,12 @@ def value(
             for s in weights(task)
         }  # fmt: skip
         return suite(task, values)
+    if _host(_of(policy, scenario)):
+        method = _host_method(task, method, scenario)
+        ss = _host_seeds(task, method, episodes, replicates, seed, seeds)
+        c, t = _host_runs(task, scenario, _of(policy, scenario), plant, ss)
+        return _on_seeds(c, t) if method == "seed_set" else _estimate(c, t, "mc", 1)
+    method = _method(task, method, scenario)
     if method == "seed_set":
         run, _ = _episodes(task, scenario, _compiled(_of(policy, scenario)), plant)
         return _on_seeds(*run(None, list(seed_set(task))))
@@ -614,8 +685,8 @@ def gap(
     the design model, each seed's episode on both (common random numbers), so
     the error is that of the difference. Over the suite when ``scenario`` is
     None. A plant whose reset makes other draws than the design's breaks the
-    pairing and is refused under RQMC."""
-    method = _method(task, method, scenario)
+    pairing and is refused under RQMC. A policy run on the host takes ``"mc"``
+    or ``"seed_set"``, one episode at a time on each."""
     if scenario is None:
         values = {
             s: gap(task, _of(policy, s), plant, s, method=method, episodes=episodes,
@@ -623,6 +694,16 @@ def gap(
             for s in weights(task)
         }  # fmt: skip
         return suite(task, values)
+    if _host(_of(policy, scenario)):
+        method = _host_method(task, method, scenario)
+        ss = _host_seeds(task, method, episodes, replicates, seed, None)
+        h, t = _host_runs(task, scenario, _of(policy, scenario), plant, ss)
+        d, _ = _host_runs(task, scenario, _of(policy, scenario), None, ss)
+        diff = h - d
+        return (
+            _on_seeds(diff, t) if method == "seed_set" else _estimate(diff, t, "mc", 1)
+        )
+    method = _method(task, method, scenario)
     if method == "seed_set":
         pol = _compiled(_of(policy, scenario))
         seeds = list(seed_set(task))
@@ -769,7 +850,7 @@ class StateEvaluator:
 
             init = (ob, state, mem, jnp.float32(0.0), before, jnp.bool_(False))
             out, _ = jax.lax.scan(body, init, jnp.arange(H))
-            _, last, _, cost, ahead, tripped = out
+            last_obs, last, last_memory, cost, ahead, tripped = out
             charge = jnp.float32(0.0)
             if stock is not None:
                 # Before the window the store at its start still lies ahead;
@@ -1092,7 +1173,7 @@ class Evaluator:
             env, P, a, b, T, stock, credit, keyed = _to_go(self.task, scenario, None)
         else:
             parts = [_to_go(self.task, scenario, p) for p in plants]
-            env, _, a, b, T, stock, credit, keyed = parts[0]
+            env, first_params, a, b, T, stock, credit, keyed = parts[0]
             P = jax.tree.map(lambda *x: jnp.stack(x), *[q[1] for q in parts])
         one_params = P if plants is None else jax.tree.map(lambda x: x[0], P)
         log = reset_draws(env, one_params) if points == "rqmc" else []

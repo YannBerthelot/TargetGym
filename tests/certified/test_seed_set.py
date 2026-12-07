@@ -68,3 +68,37 @@ def test_a_seed_replays_the_rest_of_its_episode():
         task, ref, state, obs, t, scenario, memory=memory, seed_set=seed
     )
     assert v.mean == pytest.approx(want, rel=1e-5) and v.se == 0.0
+
+
+# wind_turbine's expected cost is set by rare trip cascades that RQMC's few
+# replicates can miss, so after its re-freeze (PR 373) ``auto`` reports it on
+# the record's seeds (owner, 2026-12-05). The record's expert J is the oracle,
+# recorded by ``tg.score`` on another stack (py3.14, JAX 0.11.2), hence the
+# records marker; the expert does not trip, so the stacks agree closely.
+@pytest.mark.medium
+@pytest.mark.records
+def test_wind_turbines_auto_value_is_its_record():
+    rec = json.loads((RECORDS / "wind_turbine.json").read_text())
+    v = certified.value("wind_turbine", tg.make_reference("wind_turbine"))
+    for row in rec["lines"]["expert"]["scenarios"]:
+        got = v.scenarios[row["scenario"]]
+        assert got.method == "seed_set" and got.se == 0.0
+        assert got.episodes == len(rec["seeds"])
+        assert got.mean == pytest.approx(row["J_reference"], rel=1e-4)
+
+
+# ``sample`` on the seed set (what a transfer record runs per plant): its
+# episodes are the record's seeds, so ``estimate`` is ``value``'s seed-set
+# value, and ``paired`` on two of them is the paired gap on those seeds.
+@pytest.mark.medium
+def test_sample_on_the_seed_set_estimates_and_pairs_as_value_and_gap():
+    ref = tg.make_reference("distillation")
+    e = certified.sample("distillation", ref, "normal", method="seed_set")
+    v = certified.estimate(e)
+    want = certified.value("distillation", ref, "normal", method="seed_set")
+    assert v.method == "seed_set" and v.se == 0.0 and v.episodes == 10
+    assert v.mean == want.mean and v.sample_se == want.sample_se
+    same = certified.Plant(REGISTRY["distillation"].make_env(), lambda p: p)
+    h = certified.sample("distillation", ref, "normal", plant=same, method="seed_set")
+    g = certified.paired(h, e)
+    assert g.method == "seed_set" and g.mean == 0.0 and g.se == 0.0

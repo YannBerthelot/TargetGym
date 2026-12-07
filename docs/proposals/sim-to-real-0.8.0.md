@@ -33,6 +33,7 @@ the owner's picks of 2026-12-02:
 ## 2. API (fixed here, so the sessions can build against it)
 
 ```python
+# doc: skip -- illustrative, names an API sketch with no policy defined
 from target_gym import certified, transfer
 
 v = certified.value("cstr", policy)                  # Value(mean, se, episodes, method, scenarios)
