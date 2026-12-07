@@ -985,6 +985,31 @@ def get_obs_range_bearing(state: PatrolState, xp=jnp):
     )
 
 
+# ─── The spawn ──────────────────────────────────────────
+
+
+def clear_spawn(slot, lead, noise, clearance):
+    """Where a follower spawns: ``slot + noise``, per axis x, y, z (``slot`` and
+    ``lead`` are triples, ``noise`` the drawn offset), unless that is nearer
+    ``lead`` than ``clearance``; then the offset is shortened along its own
+    direction until the spawn is exactly ``clearance`` from the lead. The draw
+    is the same either way, so a reset makes the same draws, and where the rule
+    does not bind the spawn is the drawn sum itself, ``slot[i] + noise[i]``, so
+    it is bit for bit what it was (the rule only selects). Needs the slot at
+    least ``clearance`` from the lead (the scored slots are 38 m out or more)."""
+    drawn = tuple(slot[i] + noise[i] for i in range(3))
+    d = jnp.stack([slot[i] - lead[i] for i in range(3)])
+    nn = jnp.dot(noise, noise)
+    dn = jnp.dot(d, noise)
+    # |d + k noise| = clearance at the smaller root k of a quadratic, in (0, 1)
+    # whenever the drawn spawn (k = 1) is inside and the slot (k = 0) is not.
+    gap = jnp.dot(d, d) - clearance**2
+    k = (-dn - jnp.sqrt(jnp.maximum(dn**2 - nn * gap, 0.0))) / jnp.maximum(nn, 1e-12)
+    inside = jnp.dot(d + noise, d + noise) < clearance**2
+    k = jnp.clip(k, 0.0, 1.0)
+    return tuple(jnp.where(inside, slot[i] + k * noise[i], drawn[i]) for i in range(3))
+
+
 # ─── Action decoding (shared with Plane3D convention) ───
 
 
