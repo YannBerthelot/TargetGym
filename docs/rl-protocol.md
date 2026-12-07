@@ -268,6 +268,7 @@ A driver takes `T` from this table and computes `gamma` from it:
 | cstr | 15 s | not measured | none | open | open |
 | wind_turbine | 0.25 s | not measured | none | open | open |
 | distillation | 60 s | not measured | none | open | open |
+| unstable_cstr | 1 s | not measured | none | open | open |
 
 The two tasks that left the scored suite on 2026-11-29 had their rows measured
 the same way: on `compressor_surge` (0.1 s steps) `T` is its slow mode of 1599

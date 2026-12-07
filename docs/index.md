@@ -19,7 +19,7 @@ hide:
 [gallery](environments.md) with its own page and clip.
 
 **Of them, these are scored:** `reactor`, `hvac`, `cstr`, `wind_turbine`,
-`distillation`. Each has a measured reference to beat and a ceiling, and their
+`distillation`, `unstable_cstr`. Each has a measured reference to beat and a ceiling, and their
 numbers are in [Baseline results](baseline-results.md). The others run the same
 way and are not scored yet: each one's page says where it stands.
 

@@ -1,11 +1,8 @@
 # Unstable CSTR
 
-!!! note "Extra task"
-    Unstable CSTR is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: measures state knowledge, not control (2026-11-15, owner's decision): J2 passed, but on 4 of its 5 scenarios the true-state oracle tracks exactly (cost 2e-12 to 2e-10, every solve converged), so its room of about 180 is the value of a perfect state reading; only grade_change tests control (pc_gym/unstable_cstr/PHYSICS.md, Status).
-
 <p align="center"><img src="../../videos/unstable_cstr/pid_output.gif" width="480px"/></p>
 
-Hold the temperature of an LDPE autoclave at its setpoint with the initiator feed, at an operating point that is unstable without control. The policy reads the temperature, its own initiator feed and the setpoint. Conversion and the initiator in the reactor are hidden. Each step is charged the squared temperature error, counted in units of 1 K. A reactor that reaches 573 K trips, which is charged as a restart; a reactor that cools down pays only the tracking cost.
+Hold the temperature of an LDPE autoclave at its setpoint with the initiator feed, at an operating point that is unstable without control. The policy reads the temperature, its own initiator feed and the setpoint. Conversion and the initiator in the reactor are hidden. Each second the zone is more than 1 K from its setpoint is charged that second's design production, 0.959 kg of polymer, whether the polymer is made off grade or, the reactor gone cold, not made at all. A reactor that reaches 573 K trips, which is charged a day of design production, the restart's 82.9 t.
 
 ```python
 import target_gym as tg
@@ -20,7 +17,7 @@ env, params = tg.make("unstable_cstr")
 | Tracked variable(s) | T (K) |
 | Episode length | 1800 steps of 1 s (30 min) |
 | Cite as | `unstable_cstr-v7` |
-| Status | Extra, never scored |
+| Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/unstable_cstr/PHYSICS.md) |
 
 ## Action space
@@ -50,7 +47,7 @@ Every environment in this suite scores on one contract. The reward is
 minus the sum of non-negative costs: a tracking cost where the task
 holds a target, a running cost for what the plant consumes or fails to
 deliver, and a failure cost for trips out of the operating envelope.
-This task's terms are `tracking`, `failure`, reported
+This task's terms are `off_grade`, `failure`, reported
 each step in `info["reward_terms"]`.
 The reward is never positive, and its scale differs
 by orders of magnitude between plants. Some plants are
@@ -68,9 +65,24 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 1800 steps.
 
+## Reference and ceiling
+
+What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
+
+| Line | What it is | Cost per step | Trips |
+|---|---|---|---|
+| Best null policy | the cheapest of the simple policies | not current | |
+| Reference | the controller to beat | not current | |
+| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
+| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
+
+Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
+
+The ceiling reads what the policy does not observe: the initiator and the ethylene in the reactor; the zone's temperature now, where the policy reads a thermocouple that lags and scatters; the feed's temperature and flow and the initiator's efficiency; when the scenario's event comes (the grade change, the warmer feed, the weaker initiator or the larger throughput) and its size. Part of the room may be out of reach of a policy that reads only the observations.
+
 ## Baselines
 
-Not measured. A PID and an MPC ship and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
+The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
 
 ## Arguments
 
@@ -113,13 +125,11 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `efficiency_drop` | 0 | - |
 | `feed_flow_step` | 0 | - |
 | `event_hold` | 1e+09 | s |
-| `reward_version` | 3 | - |
+| `reward_version` | 4 | - |
+| `T_band` | 1 | K |
 | `e_floor` | 1 | K |
-| `e_tol` | 0 | K |
-| `tracking_exponent` | 2 | - |
-| `failure_cost` | 96800 | reward |
-| `restart_steps` | 7200 | steps |
-| `rho_floor_tracking` | 0 | reward |
+| `failure_cost` | 0.958974 | kg |
+| `restart_steps` | 86400 | steps |
 | `rho_floor` | 0 | reward |
 | `precision_floor` | 1 | K |
 

@@ -6,9 +6,22 @@ its cold feed, its temperature held by the initiator fed into it, at an
 operating point that is open-loop unstable. `REALITY.md` here is the record;
 its "Amendment 3" section lists the family's sources [L1] to [L4].
 
-## Status: Extra (charter rule 5), 2026-11-15
+## Status: scored, in kg of polymer (2026-12-06)
 
-The owner's decision: the task leaves the core pool for 0.8.0. It is out of the
+The owner's decision of 2026-12-06 ("One more search, else kg"): the task is
+scored on the operator's job, polymer on grade, in kg (section 6), and joins the
+scored suite (`charter.FLAGSHIP`). The reason it was Extra does not hold on that
+score: the observation-only MPC, which reads only what a policy reads, beats the
+frozen reference by +83.0 % [+76.6, +89.1] on 4 seeds a scenario with no trip,
+so the room is within reach of the observations and is not the value of a
+perfect state reading. No open price for off-grade LDPE was found, so the score
+counts kilograms, not money; the 1 K band is the project's own, bracketed by a
+patent (section 6).
+
+The earlier statuses, kept for the record.
+
+**Extra (charter rule 5), 2026-11-15.** The owner's decision: the task leaves
+the core pool for 0.8.0. It is out of the
 headline (J4) and the capability claims; its plant, expert, oracle and tests
 stay, and its step 5 records (docs/proposals/re-record-pass.md) stand as its
 Extra record. In code it is `EnvSpec.extra` on the registry entry, so
@@ -114,10 +127,11 @@ sources.
 Hold the temperature of an LDPE autoclave at its setpoint with the initiator
 feed, at an operating point that is unstable without control. The policy reads
 the temperature, its own initiator feed and the setpoint. Conversion and the
-initiator in the reactor are hidden. Each step is charged the squared
-temperature error, counted in units of 1 K. A reactor that reaches 573 K
-trips, which is charged as a restart; a reactor that cools down pays only the
-tracking cost.
+initiator in the reactor are hidden. Each second the zone is more than 1 K
+from its setpoint is charged that second's design production, 0.959 kg of
+polymer, whether the polymer is made off grade or, the reactor gone cold, not
+made at all. A reactor that reaches 573 K trips, which is charged a day of
+design production, the restart's 82.9 t.
 
 | obs | meaning |
 |---|---|

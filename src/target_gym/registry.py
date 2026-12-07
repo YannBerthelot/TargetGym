@@ -1345,16 +1345,12 @@ _SPECS: tuple[EnvSpec, ...] = (
         # high-temperature trip, temperature as the job, scenarios.
         # v6: the cold monomer feed wanders 1 K around its 353 K over 10 min
         # (size and period ours), so the normal day moves the unstable point.
-        # v7: re-record pass, 2026-11-12: long strata (#173), stream fixes.
+        # v7: re-record pass, 2026-11-12: long strata (#173), stream fixes;
+        # re-stamped in place 2026-12-06 for the score in kg of polymer.
+        # Extra from 2026-11-15 (its room was the value of a perfect state
+        # reading) until its observation-only MPC showed room in kg (owner,
+        # 2026-12-06; charter.FLAGSHIP).
         version=7,
-        extra=(
-            "measures state knowledge, not control (2026-11-15, owner's "
-            "decision): J2 passed, but on 4 of its 5 scenarios the true-state "
-            "oracle tracks exactly (cost 2e-12 to 2e-10, every solve converged), "
-            "so its room of about 180 is the value of a perfect state reading; "
-            "only grade_change tests control (pc_gym/unstable_cstr/PHYSICS.md, "
-            "Status)"
-        ),
         tuned_gains_key="unstable_cstr",
         oracle_data=_shared_oracle("unstable_cstr"),
         scenarios=_scenarios(

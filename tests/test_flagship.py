@@ -67,6 +67,10 @@ ORDER = (
     "cstr",
     "wind_turbine",
     "distillation",
+    # Scored in kg of polymer once its observation-only MPC beat the frozen
+    # reference with an interval above zero (owner, 2026-12-06, "One more
+    # search, else kg"; +83.0 % [+76.6, +89.1] on 4 seeds a scenario).
+    "unstable_cstr",
 )
 SCORED = set(ORDER)
 OTHERS = set(registry.REGISTRY) - SCORED

@@ -75,9 +75,7 @@ LABELS = {
 CAPABILITIES = {
     "first_order": (),  # a sanity fixture: it runs, and moves no spoke
     "cstr": ("basic", "nonlinearity"),
-    # Extra (owner, 2026-11-15): its room measures a perfect state reading,
-    # not control, so it moves no spoke (pc_gym/unstable_cstr/PHYSICS.md).
-    "unstable_cstr": (),
+    "unstable_cstr": ("nonlinearity", "partial_observability", "disturbance"),
     "ph_neutralization": ("nonlinearity", "disturbance"),
     "four_tank": (),  # Extra: a lab rig (pc_gym/four_tank/PHYSICS.md, Status)
     "distillation": ("coupling", "delay"),

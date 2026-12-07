@@ -94,7 +94,10 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: picker 2026-11-30, "Wind, on its session's picks"; docs/proposals/v1-wind-turbine.md).
 #: distillation joined once its observation-only MPC beat the frozen cascade
 #: with an interval above zero on PR 228's score (owner, picker 2026-11-29;
-#: +6.6 % on 2026-11-30).
+#: +6.6 % on 2026-11-30). unstable_cstr left Extra and joined, scored in kg of
+#: polymer, once its observation-only MPC beat the frozen reference with an
+#: interval above zero (owner, 2026-12-06, "One more search, else kg"; +83.0 %
+#: [+76.6, +89.1] on 4 seeds a scenario).
 #:
 #: A task joins with the owner's pick by appending its name here, on a line of
 #: its own, and one entry in each place that reads the set: the same name in
@@ -121,6 +124,7 @@ FLAGSHIP = (
     "cstr",
     "wind_turbine",
     "distillation",
+    "unstable_cstr",
 )
 
 #: What each scored task's ceiling reads that its policy does not observe (owner,
@@ -169,6 +173,18 @@ CEILING_READS = {
         "the composition on every stage of the column",
         "the feed's composition",
         "when the feed's rate and composition steps come, and their sizes",
+    ),
+    # pc_gym/unstable_cstr/env.py: I and M in the state (the policy reads the
+    # zone's thermocouple, the initiator pump and the setpoint), the feed's
+    # temperature on its drawn wander phase, and the scenario's event_at and
+    # event_size drawn on the seed's keys.
+    "unstable_cstr": (
+        "the initiator and the ethylene in the reactor",
+        "the zone's temperature now, where the policy reads a thermocouple that "
+        "lags and scatters",
+        "the feed's temperature and flow and the initiator's efficiency",
+        "when the scenario's event comes (the grade change, the warmer feed, the "
+        "weaker initiator or the larger throughput) and its size",
     ),
 }
 
