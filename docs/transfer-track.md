@@ -76,6 +76,11 @@ summed values with its interval. Use `dev` plants to develop, and report
   [distillation](transfer/distillation.md).
 - **Same job.** A hidden plant keeps the task's observation and action spaces,
   its scenarios and its score. Only the plant changes.
+- **wind_turbine's record is on its seed set.** Its design and plant values
+  are on the task's 60 scoring seeds (10 per scenario), exact for those
+  episodes, so `se` is 0 and the record keeps each value's `sample_se`. Each
+  gap is paired with the design on the same seeds, which is why a gap's
+  `sample_se` is about 0.3 to 1 % of the design value while a value's is 6 %.
 
 ## What it cannot tell you
 
