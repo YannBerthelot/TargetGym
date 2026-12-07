@@ -8,8 +8,9 @@ wrapper, score unchanged"), not from the code:
 - it never touches the scored return: a policy's return read through the
   wrapper (``info["raw_reward"]``) is the one the env gives without it, to the
   bit, and ``score_policy`` and the charter records read the raw reward; on
-  plane3d_racetrack and plane to 2 float32 steps (owner, 2026-12-07, "Bound
-  these two at 2 ulp", ``RAW_REWARD_TOL``);
+  plane3d_racetrack, plane and glass_furnace to 2 float32 steps (owner,
+  2026-12-07, "Bound these two at 2 ulp" and "Add glass to the 2 ulp list",
+  ``RAW_REWARD_TOL``);
 - stated range: a plant inside its documented ranges gives scaled observations
   in [-1, 1], so the shipped expert's short rollout on each of the five suite
   tasks stays there;
@@ -32,7 +33,8 @@ STEPS = 100
 
 #: The tasks whose raw reward through the wrapper may differ from the env's by
 #: 2 float32 steps, and that bound (owner, 2026-12-07, "Bound these two at 2
-#: ulp"); every other task is held to the bit. Their states through the wrapper
+#: ulp", then "Add glass to the 2 ulp list" for glass_furnace); every other
+#: task is held to the bit. Their states through the wrapper
 #: are bit-identical, but XLA's compilation sets the reward's float32 rounding:
 #: plane3d_racetrack's reward recomputed from the same states in a third
 #: program differs from the env's in 43 of 100 steps (one step in 13 of 100
@@ -41,10 +43,18 @@ STEPS = 100
 #: racetrack's bound is relative (its rewards sit near its 0.65 kg/s of fuel);
 #: plane's is absolute, 2 float32 steps at 1.0, the fuel term's scale, since
 #: its rewards just under 1 have half that step (the aircraft session measured
-#: up to 2.46e-7 relative, 2.38e-7 absolute, through its plant path).
+#: up to 2.46e-7 relative, 2.38e-7 absolute, through its plant path);
+#: glass_furnace's, below, is the glass build session's.
 RAW_REWARD_TOL = {
     "plane3d_racetrack": {"rtol": 2.4e-7, "atol": 0.0},
     "plane": {"rtol": 0.0, "atol": 2.4e-7},
+    # glass_furnace: one float32 step on 18 of 100 steps through the wrapper (at
+    # most 3.8e-6 on rewards near 45 EUR, 8.5e-8 relative, 2026-12-07). Any second
+    # use of the reward inside the compiled step, even returning it twice, changes
+    # how XLA's CPU compiler emits a reduction in it; the plain replay is
+    # bit-identical and the dynamics are identical. Relative, since its rewards sit
+    # near 45 EUR, never near zero (owner, 2026-12-07, "Add glass to the 2 ulp list").
+    "glass_furnace": {"rtol": 2.4e-7, "atol": 0.0},
 }
 EXACT = {"rtol": 0.0, "atol": 0.0}
 
