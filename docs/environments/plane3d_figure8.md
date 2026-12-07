@@ -97,7 +97,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `actuator_lag` | 0 | delta_t units |
 | `gravity` | 9.81 | m/s^2 |
 | `initial_mass` | 73500 | kg |
-| `thrust_output_at_sea_level` | 240000 | N |
+| `thrust_output_at_sea_level` | 197840 | N |
 | `air_density_at_sea_level` | 1.225 | kg/m^3 |
 | `frontal_surface` | 12.6 | m^2 |
 | `wings_surface` | 122.6 | m^2 |
@@ -105,6 +105,8 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `C_z0` | 0.9 | - |
 | `initial_fuel_quantity` | 19088 | kg |
 | `specific_fuel_consumption` | 0.0175 | kg/(kN.s) |
+| `fuel_static` | 1.04e-05 | kg/(N.s) |
+| `fuel_speed_slope` | 3.38e-08 | kg/(N.m) |
 | `power_response_rate` | 0.588235 | 1/s |
 | `idle_power` | 0.05 | - |
 | `stick_response_rate` | 16.6667 | 1/s |
@@ -201,7 +203,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `hold_design_bank` | 0.436332 | rad |
 | `cost_index` | 30 | kg/min |
 | `economy_weight` | 0 | - |
-| `economy_scale` | 1.242 | kg/s |
+| `economy_scale` | 1.231 | kg/s |
 | `heading_clearance_period` | 0 | s |
 | `protected_bank` | 0.523599 | rad |
 | `holding_split_altitude` | 4267.2 | m |

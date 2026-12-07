@@ -1,8 +1,5 @@
 # 3D holding pattern
 
-!!! note "Under review"
-    3D holding pattern is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
-
 <p align="center"><img src="../../videos/plane3d_racetrack/pid_output.gif" width="480px"/></p>
 
 Fly a holding pattern, two straight legs joined by half circles, at a target altitude with the 3D airliner. The observation gives the signed cross-track error, the tangent heading and the curvature at the nearest point of the pattern, so the work is in the transitions between straight and turning flight. What the hold costs is the fuel it burns, at whatever speed the aircraft flies under the maximum holding airspeed.
@@ -20,7 +17,7 @@ env, params = tg.make("plane3d_racetrack")
 | Tracked variable(s) | altitude (m) |
 | Episode length | 1200 steps of 1 s (20 min) |
 | Cite as | `plane3d_racetrack-v10` |
-| Status | Under review, not scored |
+| Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane3d/PHYSICS.md) |
 
 ## Action space
@@ -83,11 +80,26 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 1200 steps.
 
+## Reference and ceiling
+
+What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
+
+| Line | What it is | Cost per step | Trips |
+|---|---|---|---|
+| Best null policy | the cheapest of the simple policies | not current | |
+| Reference | the controller to beat | not current | |
+| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
+| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
+
+Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
+
+The ceiling reads what the policy does not observe: the steady wind aloft its scenario sets. Part of the room may be out of reach of a policy that reads only the observations.
+
 ## Baselines
 
-Not measured. A PID ships and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
+The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
 
-No oracle ships until the 3D oracle is rebuilt for the Amendment 2 score (the holding pattern's bands and its fuel, plane3d/PHYSICS.md): the shipped model plans the earlier cost, so the room is not measured (charter rule 9).
+No MPC is registered: the one the v1 record runs plans two set points of the expert's own loops from the estimator's belief (plane3d/oracle_hold.py, scripts/record_v1.py), and saves 2.95 % [2.66 %, 3.24 %] of the expert's fuel; the card gives every line (docs/cards/plane3d_racetrack.md).
 
 ## Arguments
 
@@ -105,7 +117,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `actuator_lag` | 0 | delta_t units |
 | `gravity` | 9.81 | m/s^2 |
 | `initial_mass` | 73500 | kg |
-| `thrust_output_at_sea_level` | 240000 | N |
+| `thrust_output_at_sea_level` | 197840 | N |
 | `air_density_at_sea_level` | 1.225 | kg/m^3 |
 | `frontal_surface` | 12.6 | m^2 |
 | `wings_surface` | 122.6 | m^2 |
@@ -113,6 +125,8 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `C_z0` | 0.9 | - |
 | `initial_fuel_quantity` | 19088 | kg |
 | `specific_fuel_consumption` | 0.0175 | kg/(kN.s) |
+| `fuel_static` | 1.04e-05 | kg/(N.s) |
+| `fuel_speed_slope` | 3.38e-08 | kg/(N.m) |
 | `power_response_rate` | 0.588235 | 1/s |
 | `idle_power` | 0.05 | - |
 | `stick_response_rate` | 16.6667 | 1/s |

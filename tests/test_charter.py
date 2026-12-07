@@ -273,10 +273,14 @@ def test_a_moved_fingerprint_stales_that_part_alone():
     assert charter.stale_parts(_record(), _current(mpc="new")) == ["mpc"]
 
 
-def test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_reactor(tmp_path):
+def test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_expert_references(
+    tmp_path,
+):
+    """The expert-reference tasks have no ladder row: the reactor, and since the
+    owner's pick of 2026-12-05 the racetrack (``charter.EXPERT_REFERENCE``)."""
     for stem in ("cstr", "first_order", "_shared"):
         (tmp_path / f"{stem}.py").write_text("")
-    assert charter.charter_tasks(tmp_path) == ["cstr", "reactor"]
+    assert charter.charter_tasks(tmp_path) == ["cstr", "plane3d_racetrack", "reactor"]
 
 
 def test_charter_tasks_leave_out_extra_tasks(tmp_path):
@@ -286,7 +290,7 @@ def test_charter_tasks_leave_out_extra_tasks(tmp_path):
     have ladder rows."""
     for stem in ("cstr", "four_tank", "battery", "unstable_cstr", "boiler_drum"):
         (tmp_path / f"{stem}.py").write_text("")
-    assert charter.charter_tasks(tmp_path) == ["cstr", "reactor"]
+    assert charter.charter_tasks(tmp_path) == ["cstr", "plane3d_racetrack", "reactor"]
 
 
 def test_the_log_only_grows(tmp_path):

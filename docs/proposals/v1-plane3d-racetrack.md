@@ -37,14 +37,14 @@ second, over a 20 min window, weighted over seven scenarios.
 
 | Item | Plan | State |
 |---|---|---|
-| 1 Job | As above, on the card. | Drafted, `v1-plane3d-racetrack.card.json` |
+| 1 Job | As above, on the card. | Done, on the card (`docs/cards/plane3d_racetrack.json`) |
 | 2 Prices | Fuel is the unit; the end energy at the sourced fuel law. The bands and the cap carry our own price per band width; they act as limits ("Prices", below). | Built; band prices for the owner |
-| 3 Expert | The shipped expert, L1 guidance over TECS at green dot (or 5 kt under the cap), tuned by ArduPilot's guide on seeds 100 to 109. Frozen as an expert-kind reference, as the reactor's: `charter.EXPERT_REFERENCE` gains the task, then `scripts/reference_ladder.py --freeze`. | To do |
-| 4 Baselines | `scripts/record_v1.py plane3d_racetrack`: nothing, expert, MPC (4 seeds a scenario), PPO, SAC. `charter.FLAGSHIP` gains the task. | Record plan below |
+| 3 Expert | The shipped expert, L1 guidance over TECS at green dot (or 5 kt under the cap), tuned by ArduPilot's guide on seeds 100 to 109. Frozen as an expert-kind reference, as the reactor's: `charter.EXPERT_REFERENCE` gains the task, then `scripts/reference_ladder.py --freeze`. | Frozen (`data/reference/plane3d_racetrack.json`) |
+| 4 Baselines | `scripts/record_v1.py plane3d_racetrack`: nothing, expert, MPC (4 seeds a scenario), PPO, SAC. `charter.FLAGSHIP` gains the task. | Recorded, 2026-12-07 (below) |
 | 5 Room | `SetpointMPC` (`plane3d/oracle_hold.py`), on the shared estimator, through `plane3d/oracle.py`'s `observation_only_mpc`. Probe: 2.97 % [2.86, 3.09] energy-corrected, 28 episodes, no trip. | Built, tested |
 | 6 Checks | The conformance suite and the shared check files on the task; the trip bound with the ground as its one trip. | Run on the record's commit |
 | 7 Speed | 256 episodes in 12 s on two cores (probe), well under 1 s an episode. | Measured |
-| 8 Card | `docs/cards/plane3d_racetrack.json` from the draft, generated with the record. | Draft |
+| 8 Card | `docs/cards/plane3d_racetrack.json` from the draft, generated with the record. | Generated |
 | 9 Freeze | `scripts/freeze_v1.py plane3d_racetrack` on the record's clean commit. | After the record |
 
 ## Prices
@@ -109,6 +109,29 @@ this build have landed.
 
 The MPC line is 28 episodes, 7 to 12 core-hours. Its 1 s solves were 7 to
 15 s on loaded smithers and flanders.
+
+## The v1 record (2026-12-07)
+
+Recorded through labd on bob at cbd76288 (`plane3d_racetrack-v10`; plant
+6329362e1aa9a1fa, scoring 65398b8a55d4d0f7, reference 108055ac8753d9bf), after
+the noise floor (2.8e-4) was committed. The gate passed first: the census with no
+trip in 7 x 4096 episodes, and the canary's worst gap 1.1e-6 (nothing) and 3.1e-4
+(expert) between Python 3.13 and 3.14, with the same trips.
+
+| Line | J (kg a second) | Saving | Interval | Trips |
+|---|---|---|---|---|
+| Nothing | 4673 | -719159 % | | 0 |
+| Expert | 0.6497 | 0 | | 0 |
+| MPC, seeds 200 to 203 | 0.6267 | +2.95 % | [+2.66 %, +3.24 %] | 0 |
+| PPO, 30 runs | 2.03e5 | far below | | 573 |
+| SAC, 30 runs | 2.17e4 | far below | | 65 |
+
+By scenario the MPC saves 3.45 % (normal), 3.27 % (calm), 3.56 % (worst zone),
+2.66 % (30 kt), 2.30 % (high hold, 50 kt), 0.78 % (low hold, 50 kt) and 0.51 %
+(design wind, low hold). The probe's 2.97 % holds. PPO and SAC ran on CPU, 8
+cores through labd, since GPU 3 took none of ours that day; they trip the
+plant on every scenario, which the record reports and the protocol does not
+count against the task.
 
 ## Owner's picks of 2026-12-06
 

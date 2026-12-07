@@ -198,6 +198,7 @@ only.
 | [`cstr`](docs/environments/cstr.md) | A jacketed exothermic reactor run for what it makes | `TargetGym/cstr-v1` | [card](docs/cards/cstr.md) | +14.1 % |
 | [`wind_turbine`](docs/environments/wind_turbine.md) | A 5 MW turbine above rated wind, sparing its tower and pitch system | `TargetGym/wind_turbine-v1` | [card](docs/cards/wind_turbine.md) | +68.8 % |
 | [`distillation`](docs/environments/distillation.md) | A 40-tray binary column held on spec with the least boilup | `TargetGym/distillation-v1` | [card](docs/cards/distillation.md) | +6.6 % |
+| [`plane3d_racetrack`](docs/environments/plane3d_racetrack.md) | An A320 holding over a fix on the least fuel | `TargetGym/plane3d_racetrack-v1` | [card](docs/cards/plane3d_racetrack.md) | +3.0 % |
 
 The room is how much an MPC that reads only the observation saves over the
 reference, on the scoring seeds; each card gives its interval and every other
@@ -221,7 +222,7 @@ page, and `first_order` is a test fixture.
 
 | Family | Tasks |
 |---|---|
-| **Aircraft** | `plane`, `plane_energy`, `plane_sine`, `plane3d_heading`, `plane3d_circle`, `plane3d_racetrack`, `plane3d_figure8`, `patrol`, `patrol_range_bearing`, `wake_surf`, `formation` |
+| **Aircraft** | `plane`, `plane_energy`, `plane_sine`, `plane3d_heading`, `plane3d_circle`, `plane3d_figure8`, `patrol`, `patrol_range_bearing`, `wake_surf`, `formation` |
 | **Process Control** | `first_order`, `four_tank`, `unstable_cstr`, `ph_neutralization` |
 | **Industrial / Energy** | `glass_furnace`, `cement_kiln`, `boiler_drum`, `compressor_surge` |
 | **Renewable Energy** | `battery` |

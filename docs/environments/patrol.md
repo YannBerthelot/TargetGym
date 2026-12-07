@@ -106,6 +106,8 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `C_z0` | 0.9 | - |
 | `initial_fuel_quantity` | 3000 | kg |
 | `specific_fuel_consumption` | 0.0229433 | kg/(kN.s) |
+| `fuel_static` | 0 | kg/(N.s) |
+| `fuel_speed_slope` | 0 | kg/(N.m) |
 | `power_response_rate` | 0.905981 | 1/s |
 | `idle_power` | 0.05 | - |
 | `stick_response_rate` | 16.6667 | 1/s |
@@ -202,7 +204,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `hold_design_bank` | 0.436332 | rad |
 | `cost_index` | 30 | kg/min |
 | `economy_weight` | 0 | - |
-| `economy_scale` | 1.242 | kg/s |
+| `economy_scale` | 1.231 | kg/s |
 | `heading_clearance_period` | 0 | s |
 | `protected_bank` | 1.16937 | rad |
 | `holding_split_altitude` | 4267.2 | m |

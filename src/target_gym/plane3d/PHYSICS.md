@@ -15,6 +15,28 @@ Status: ✅ validated · ⚠️ defensible but approximate · ❌ known deviatio
 
 ---
 
+## Status: `plane3d_racetrack` is scored, in kg of fuel (2026-12-07)
+
+The owner picked the racetrack for the scored suite (`charter.FLAGSHIP`) under
+the v1 task protocol (picker 2026-12-05; docs/proposals/v1-plane3d-racetrack.md).
+The A320 holds at the assigned level on the published pattern, and the score is
+the fuel it burns a second (the fuel law, section "The A320's fuel law on the 3D
+aircraft"), with the bands of Amendments 2 to 4 and the maximum holding airspeed
+charged over it. The owner's answer to that section's open question: the flight
+energy the window ends with, speed and height, is charged or credited once at
+the fuel the engines burn for a joule of thrust work (`hold.stored_value`), so
+slowing down is not free fuel. The reference is the shipped expert, held at
+green dot (`charter.EXPERT_REFERENCE`).
+
+On the v1 record (`plane3d_racetrack-v10`, commit cbd76288), the MPC that reads
+only the observation saves 2.95 % [2.66 %, 3.24 %] of the expert's fuel, with no
+trip: 3.3 to 3.6 % in still air and one zone, 2.7 % in a 30 kt wind, 2.3 % on
+the high hold in 50 kt, and 0.5 to 0.8 % on the low holds, whose reference already
+flies 5 kt under the 230 kt cap. It plans two set points of the expert's own
+loops, the speed and how far outside the pattern it flies, so its saving is a
+lower bound on what control of the demands could reach. PPO and SAC lose to the
+expert on every scenario. `plane3d_heading` stays registered and unscored.
+
 ## Status: `plane3d_circle` and `plane3d_figure8` are Extra, 2026-11-24
 
 The owner's decision on the aircraft five-task review: the circle and the
@@ -620,8 +642,9 @@ episode: 30 kt 15.5, low hold 50 kt 44.6, design wind 29.7, high hold 33.4.
 `plane3d_heading` costs 0 on every scenario: no family cost was found that the
 reference pays (rule 23: fuel in a cruise hold gives about 1.02, as on `plane`),
 so it is listed as solved and stays in the core pool. The racetrack's cost is all
-wind: in still air the fixed reference is solved. Room is not measured: no oracle
-ships for either task until the 3D oracle is rebuilt for the band score.
+wind: in still air the fixed reference is solved. Room was not measured then for
+either task. The racetrack's has been measured since its fuel score (Status, at the
+top of this page); the heading task's has not.
 
 **Reference ladder row (for `scripts/reference_ladder.py`, not edited here).** Both
 tasks need a row with three loops on the 3D plant: altitude (CV `z`, MV pitch

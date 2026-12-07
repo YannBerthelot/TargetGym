@@ -789,9 +789,11 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         make_mpc=None,
         baselines_note=(
-            "No oracle ships until the 3D oracle is rebuilt for the Amendment 2 "
-            "score (the holding pattern's bands and its fuel, plane3d/PHYSICS.md): the shipped model plans the "
-            "earlier cost, so the room is not measured (charter rule 9)."
+            "No MPC is registered: the one the v1 record runs plans two set "
+            "points of the expert's own loops from the estimator's belief "
+            "(plane3d/oracle_hold.py, scripts/record_v1.py), and saves 2.95 % "
+            "[2.66 %, 3.24 %] of the expert's fuel; the card gives every line "
+            "(docs/cards/plane3d_racetrack.md)."
         ),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
         # Stressed: heavier gusts, in a zone from the first step.
