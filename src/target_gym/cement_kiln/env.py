@@ -103,8 +103,8 @@ class CementKilnParams(EnvParams):
     #: Restart time priced into a trip (``reward.trip_cost``; 24 h at 30 s steps).
     #: Unsourced, kept by the owner on 2026-12-05 ("Keep 24 h, noted unsourced"):
     #: FLSmidth's start-up patent brackets a restart's heat from a 3 h stop to the
-    #: 30 h preheat after re-bricking (US 4,910,684), and tripping never pays at
-    #: either end (PHYSICS.md, Score).
+    #: 30 h preheat after re-bricking (US 4,910,684). Tripping never pays at 24 h
+    #: or 30 h; at the 3 h end it could (PHYSICS.md, Score).
     restart_steps: int = 2880
     #: Tracking cost per step at the floor, in the reward's units.
     #: The oracle's best hold: the lowest per-seed hold cost the shipped MPC
