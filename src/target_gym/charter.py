@@ -101,7 +101,11 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: ``tests/test_flagship.py``'s ``ORDER``; ``extra=None`` in the registry (and out
 #: of ``tests/test_charter.py``'s Extra list); its name in ``EXPERT_REFERENCE``
 #: if its reference is its shipped expert, or ``tests/test_reference.py`` reads
-#: it as a ladder task; what its ceiling reads in
+#: it as a ladder task; if it joins ``EXPERT_REFERENCE``, its name in the
+#: expected lists of the two tests that hard-code the tasks the recorder can
+#: run, ``tests/test_charter.py``'s
+#: ``test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_reactor`` and
+#: ``test_charter_tasks_leave_out_extra_tasks``; what its ceiling reads in
 #: ``CEILING_READS``, with a few of its words in
 #: ``tests/test_ceiling_foresight.py``'s ``NAMED``; its observation ranges in
 #: ``scaled.SCALES``; its tags in ``suite.CAPABILITIES`` and their row in
