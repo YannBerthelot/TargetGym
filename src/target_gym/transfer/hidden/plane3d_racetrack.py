@@ -12,6 +12,7 @@ read the GNSS, and the fuel the true state. At no error the plant is the design
 model bit for bit.
 """
 
+import jax
 import jax.numpy as jnp
 from flax import struct
 
@@ -81,10 +82,9 @@ class IndicatedHold(Plane3DRacetrack):
         )
         return pick(self._off(params), read, obs)
 
-    def _limits(self, state, params, tripped=None):
+    def _indicated_terms(self, state, params, tripped=None):
         """The terms with the level band and the cap on indicated values, the
         path, track and fuel on the true state; a trip charged as the design's."""
-        design = hold.reward_terms(state, params, tripped=tripped)
         if tripped is None:
             tripped, _ = check_is_terminal_3d(state, params)
         clear = jnp.zeros((), bool)
@@ -97,15 +97,21 @@ class IndicatedHold(Plane3DRacetrack):
             "running": seen["running"],
             "economy": true["economy"],
         }
-        deviated = R.with_trip(deviated, tripped, R.trip_cost(params))
-        return pick(self._off(params), deviated, design)
+        return R.with_trip(deviated, tripped, R.trip_cost(params))
 
     def _terms(self, state, params, tripped=None):
-        return self._limits(state, params, tripped)
+        design = hold.reward_terms(state, params, tripped=tripped)
+        deviated = self._indicated_terms(state, params, tripped)
+        return pick(self._off(params), deviated, design)
 
     def compute_reward(self, state, params):
-        design = super().compute_reward(state, params)
+        # The design reward as the design model computes it, closed off from
+        # the pick: fused into it, JAX 0.11.2 on CPU rounded its last bit apart
+        # from the design model's own program (level 0 under the expert).
+        design = jax.lax.optimization_barrier(super().compute_reward(state, params))
         deviated = R.select(
-            params.reward_version, design, R.total(self._limits(state, params))
+            params.reward_version,
+            design,
+            R.total(self._indicated_terms(state, params)),
         )
         return pick(self._off(params), deviated, design)
