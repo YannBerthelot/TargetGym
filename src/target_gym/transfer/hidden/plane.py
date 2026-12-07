@@ -1,5 +1,7 @@
-"""plane on a hidden plant: the bands read on what the instruments show (owner,
-2026-12-06, "Bands on indicated values").
+"""The 2D airliner on a hidden plant: the bands read on what the instruments
+show (owner, 2026-12-06, "Bands on indicated values"), on plane and on
+plane_energy and plane_sine, which fly the same airframe and score the same
+bands (lens program, 2026-12-07).
 
 RVSM's altitude band is the autopilot's "about the acquired altitude" [RVSM
 A.4.1.4, plane/REALITY.md]: the altitude the altimeter shows, which the
@@ -16,7 +18,7 @@ import jax.numpy as jnp
 
 from target_gym import reward as R
 from target_gym.plane.env import check_is_terminal, compute_reward_terms
-from target_gym.plane.env_jax import Airplane2D
+from target_gym.plane.env_jax import Airplane2D, PlaneEnergy, PlaneSine
 from target_gym.transfer.hidden import pick
 
 #: The terms that are bands, read on the instruments; the rest stay true.
@@ -63,12 +65,12 @@ def indicated_terms(state, params, tripped):
     return {k: (read[k] if k in BANDS else v) for k, v in true.items()}
 
 
-class IndicatedBandsPlane(Airplane2D):
-    """``Airplane2D`` whose bands read the instruments (module docstring), in
-    the racetrack's shape (``transfer.hidden.plane3d_racetrack.IndicatedHold``):
-    the terms picked on the plant's params between the design's and the
-    indicated ones, and the reward likewise. The step and its physics are the
-    design model's.
+class IndicatedBands:
+    """Mixin for a 2D airliner env whose bands read the instruments (module
+    docstring), in the racetrack's shape
+    (``transfer.hidden.plane3d_racetrack.IndicatedHold``): the terms picked on
+    the plant's params between the design's and the indicated ones, and the
+    reward likewise. The step and its physics are the design model's.
 
     At level 0 the physics, observations and actions are the design model's
     bit for bit, and the reward is the design's to float32 rounding, not to
@@ -95,3 +97,17 @@ class IndicatedBandsPlane(Airplane2D):
             params.reward_version, design, R.total(self._limits(state, params))
         )
         return pick(reads_off(params), deviated, design)
+
+
+class IndicatedBandsPlane(IndicatedBands, Airplane2D):
+    """plane with its bands on the instruments."""
+
+
+class IndicatedBandsPlaneEnergy(IndicatedBands, PlaneEnergy):
+    """plane_energy with its bands on the instruments: its clearances and
+    their score are plane_energy's own."""
+
+
+class IndicatedBandsPlaneSine(IndicatedBands, PlaneSine):
+    """plane_sine with its bands on the instruments: its sinusoid and its
+    score are plane_sine's own."""

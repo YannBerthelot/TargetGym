@@ -49,7 +49,7 @@ _ASE = (
 _ASI = (
     "14 CFR 25.1323(c): airspeed system error 'may not exceed three percent or "
     "five knots, whichever is greater' (https://www.ecfr.gov/current/title-14/"
-    "section-25.1323); 3 % of the cruise's 231 m/s TAS"
+    "section-25.1323); 3 % of {flight}'s {tas:g} m/s TAS"
 )
 _IRS = (
     "Honeywell Laseref VI (special missions): 'Attitude 0.05 degree 2 sigma' "
@@ -71,41 +71,56 @@ _BOEING_DRAG = (
     "zero-lift drag, about half the drag in cruise, 1.3 %"
 )
 
-ENTRIES = (
-    Entry("altimeter_bias", "generic", "bias", 1, thirds(80.0 * _FT), _ASE),
-    Entry("static_port_delay", "generic", "delay", 1, thirds(2.0), _STATIC),
-    Entry("airspeed_bias", "generic", "bias", 10, thirds(0.03 * CRUISE_TAS), _ASI),
-    Entry(
-        "airspeed_drift",
-        "generic",
-        "drift",
-        10,
-        thirds(1.0 * _KT / WINDOW),
-        "UNSOURCED, ours: a pitot or total-temperature probe drifting a knot "
-        "over the 30 min window (water in a line, a probe heater's cycling)",
-    ),
-    Entry("pitch_attitude_bias", "generic", "bias", 3, thirds(0.05 * _DEG), _IRS),
-    Entry(
-        "airframe_drag",
-        "spread",
-        "range",
-        "cd0",
-        RANGE,
-        _BOEING_DRAG,
-        bounds=(0.02, 0.02 * 1.013),
-    ),
-    Entry(
-        "pitch_demand_dead_band",
-        "generic",
-        "dead_band",
-        1,
-        thirds(0.01),
-        "UNSOURCED, ours: 1 % of the pitch demand's span (0.3 deg) of play "
-        "between the autopilot's command and the elevator; FAA AC 25.629-1C "
-        "treats freeplay qualitatively, and no airliner figure was found",
-        splits=("test",),
-    ),
-)
+
+def entries(tas: float, flight: str = "the cruise") -> tuple:
+    """The 2D airliner's entries on a flight at ``tas`` m/s true airspeed
+    (``flight`` names it in the airspeed source): the airspeed bias is 3 % of
+    it. plane_energy and plane_sine take these on their own airspeeds."""
+    return (
+        Entry("altimeter_bias", "generic", "bias", 1, thirds(80.0 * _FT), _ASE),
+        Entry("static_port_delay", "generic", "delay", 1, thirds(2.0), _STATIC),
+        Entry(
+            "airspeed_bias",
+            "generic",
+            "bias",
+            10,
+            thirds(0.03 * tas),
+            _ASI.format(flight=flight, tas=tas),
+        ),
+        Entry(
+            "airspeed_drift",
+            "generic",
+            "drift",
+            10,
+            thirds(1.0 * _KT / WINDOW),
+            "UNSOURCED, ours: a pitot or total-temperature probe drifting a knot "
+            "over the 30 min window (water in a line, a probe heater's cycling)",
+        ),
+        Entry("pitch_attitude_bias", "generic", "bias", 3, thirds(0.05 * _DEG), _IRS),
+        Entry(
+            "airframe_drag",
+            "spread",
+            "range",
+            "cd0",
+            RANGE,
+            _BOEING_DRAG,
+            bounds=(0.02, 0.02 * 1.013),
+        ),
+        Entry(
+            "pitch_demand_dead_band",
+            "generic",
+            "dead_band",
+            1,
+            thirds(0.01),
+            "UNSOURCED, ours: 1 % of the pitch demand's span (0.3 deg) of play "
+            "between the autopilot's command and the elevator; FAA AC 25.629-1C "
+            "treats freeplay qualitatively, and no airliner figure was found",
+            splits=("test",),
+        ),
+    )
+
+
+ENTRIES = entries(CRUISE_TAS)
 
 
 def hidden_env():
