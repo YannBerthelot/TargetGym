@@ -187,7 +187,8 @@ Effect: easier.
 
 **D2. Ideal pumps.** Flow is k v at once; k varies slightly with the operating
 point on the rig [S1; S2, p. 123], and unequal pumps break the linear model
-[S6]. Effect: easier.
+[S6]. Effect: easier. The hidden plants move the gains toward the rig's P-
+identification (`transfer.hidden.four_tank`, docs/transfer/four_tank.md).
 
 **D3. The level readings are a stand-in.** A radar's figures, ours; the rig's
 sensor type, noise and lag are not found.

@@ -323,7 +323,8 @@ Amendment 3 and pass.
 - **No thermal model**: the cells sit at 25 degC.
 - **Losses are lumped on charge** (CAISO's form), and the cell sees the meter's
   power; the 0.25 mOhm is an AC figure used for the DC drop.
-- **No capacity fade and no wear cost.**
+- **No capacity fade and no wear cost.** The hidden plants hold the fade
+  (`transfer.hidden.battery`, docs/transfer/battery.md).
 - **No K factor** (Schedule 3's scaling by the worst performance score).
 - **Baselines are one value per period**, where a PN may change within it at 1
   min resolution (NESO-GUIDE p. 36).

@@ -22,7 +22,16 @@ from target_gym.transfer import catalogue, make_plant
 from target_gym.transfer.hidden import widen
 from target_gym.transfer.perturbations import ACTUATOR_OPS, SENSOR_OPS
 
-TASKS = ("cstr", "distillation", "hvac", "reactor", "wind_turbine")
+TASKS = (
+    "cstr",
+    "distillation",
+    "hvac",
+    "reactor",
+    "wind_turbine",
+    "boiler_drum",
+    "four_tank",
+    "battery",
+)
 
 
 def _fields(params):
