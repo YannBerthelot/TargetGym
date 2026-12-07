@@ -99,7 +99,9 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: A task joins with the owner's pick by appending its name here, on a line of
 #: its own, and one entry in each place that reads the set: the same name in
 #: ``tests/test_flagship.py``'s ``ORDER``; ``extra=None`` in the registry (and out
-#: of ``tests/test_charter.py``'s Extra list); what its ceiling reads in
+#: of ``tests/test_charter.py``'s Extra list); its name in ``EXPERT_REFERENCE``
+#: if its reference is its shipped expert, or ``tests/test_reference.py`` reads
+#: it as a ladder task; what its ceiling reads in
 #: ``CEILING_READS``, with a few of its words in
 #: ``tests/test_ceiling_foresight.py``'s ``NAMED``; its observation ranges in
 #: ``scaled.SCALES``; its tags in ``suite.CAPABILITIES`` and their row in
