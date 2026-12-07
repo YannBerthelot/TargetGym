@@ -30,7 +30,8 @@ reactor, a cement kiln, a grid battery and a wind turbine.
 
 **0.8.0 is a beta.** Each task of the scored suite is scored against a
 reference controller frozen in the package. To compare an agent with it, start
-with [Comparing an agent with the reference](docs/comparing.md).
+with [Comparing an agent with the reference](docs/comparing.md), and read
+[Known limits](docs/known-limits.md) before quoting a number.
 
 - **A scored suite.** Each scored task has a measured reference to beat and a
   ceiling. The others run the same way and are not scored yet, so no result is
@@ -344,6 +345,7 @@ method and lists what each model is validated against.
 | | |
 |---|---|
 | **[Comparing an agent with the reference](docs/comparing.md)** | `tg.score`: the saving over each scored task's reference, and how to read it |
+| **[Known limits](docs/known-limits.md)** | What a 0.8.0 number can and cannot tell you |
 | **[Getting started](docs/getting-started.md)** | Episodes, vectorised rollouts, the registry, Gymnasium |
 | **[Using the PIDs](docs/using-the-pids.md)** | Running the baseline, scoring against it, using it in training |
 | **[Environment reference](docs/environments.md)** | All 25: shapes, tracked variables, baselines, contracts |

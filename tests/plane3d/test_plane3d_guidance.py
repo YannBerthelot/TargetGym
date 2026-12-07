@@ -175,7 +175,18 @@ def _wrapped(angle):
 
 
 @pytest.mark.large
-@pytest.mark.parametrize("seed", _seeds(200, 201))
+@pytest.mark.parametrize(
+    "seed",
+    [
+        *_seeds(200, 201, seeds=(200, 201)),
+        pytest.param(
+            202,
+            marks=_finding(
+                "heading off by 0.368 rad against 0.0087: https://github.com/YannBerthelot/TargetGym/issues/372"
+            ),
+        ),
+    ],
+)
 def test_the_heading_expert_holds_altitude_and_heading(seed):
     _, seen, tripped, params = _fly("plane3d_heading", seed)
     assert not tripped

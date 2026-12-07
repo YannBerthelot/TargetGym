@@ -3,7 +3,7 @@
 Reference plant: a **regenerative side-port fired float-glass furnace**, about 500 t/day,
 natural gas, its melter, waist and working end in one long section. Registered as
 `glass_furnace-v6` (attempt 3 of the rebuild, charter Amendments 1 to 3; v5 made fining
-a time-temperature integral; v6, not yet released, also charges the defects a
+a time-temperature integral; v6, first released in 0.8.0, also charges the defects a
 temperature move makes, section 10 of `REALITY.md`).
 
 **Status.** Scored, by the owner's picks of 2026-12-06: its observation-only MPC
