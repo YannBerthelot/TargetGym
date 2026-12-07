@@ -94,7 +94,10 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: picker 2026-11-30, "Wind, on its session's picks"; docs/proposals/v1-wind-turbine.md).
 #: distillation joined once its observation-only MPC beat the frozen cascade
 #: with an interval above zero on PR 228's score (owner, picker 2026-11-29;
-#: +6.6 % on 2026-11-30).
+#: +6.6 % on 2026-11-30). glass_furnace joined the same way, its observation-only
+#: MPC 1.18 % under the frozen cascade, 95 % interval 0.76 to 1.60 %, on seeds 200
+#: to 209 (owner, picker 2026-12-06, "Run seeds 204 to 209"; measured 2026-12-07),
+#: its crown a limit, not a price (owner, picker 2026-12-06).
 #:
 #: A task joins with the owner's pick by appending its name here, on a line of
 #: its own, and one entry in each place that reads the set: the same name in
@@ -119,6 +122,7 @@ FLAGSHIP = (
     "cstr",
     "wind_turbine",
     "distillation",
+    "glass_furnace",
 )
 
 #: What each scored task's ceiling reads that its policy does not observe (owner,
