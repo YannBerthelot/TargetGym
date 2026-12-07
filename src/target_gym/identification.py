@@ -387,13 +387,23 @@ def pick_fit(fits):
     """C5 as decided for noise: ``(fit, spread, explained)``. The median model,
     unless the spread passes the 1.5 that costs little by more than the
     measured noise stretches any spread (ours), the ratio of the median gain
-    plus and minus its 3 sigma. Then the highest gain, with its own model."""
+    plus and minus its 3 sigma. Then the highest gain, with its own model.
+
+    The spread and the highest gain are over the fits that read a gain: one whose
+    3 sigma interval holds zero reads none (H16, on the fit), as a zero response
+    or a ramp a first-order model follows with a lag far past the window, where
+    only k / tau shows. Its k would set a spread or be kept as the highest; in the
+    median it cannot pull far, so the median stays over every fit."""
     gains = np.abs([f["k"] for f in fits])
-    spread = float(gains.max() / gains.min()) if gains.min() else math.inf
+    read = [i for i, f in enumerate(fits) if gains[i] > f["k_3sigma"]] or range(
+        len(fits)
+    )
+    some = gains[list(read)]
+    spread = float(some.max() / some.min()) if some.min() else math.inf
     mid, half = np.median(gains), np.median([f["k_3sigma"] for f in fits])
     explained = float((mid + half) / (mid - half)) if mid > half else math.inf
     if spread > SPREAD * explained:
-        return fits[int(np.argmax(gains))], spread, explained
+        return fits[read[int(np.argmax(some))]], spread, explained
     keys = "k", _LAG[fits[0]["model"]], "theta"
     median = {key: float(np.median([f[key] for f in fits])) for key in keys}
     return {**fits[0], **median}, spread, explained
