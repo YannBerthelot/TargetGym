@@ -14,9 +14,9 @@ coal and its CO2 against clinker made over the day's free-lime limit, in EUR a
 step (section Score, docs/proposals/v1-cement-kiln.md). It joins the scored
 suite (`charter.FLAGSHIP`) because the observation-only MPC, which reads only
 what a policy reads, beats the frozen expert with an interval above zero at
-both ends of the off-spec price bracket, with no trip: at the whole value as
-the v1 record gives it, and +3.4 % [+2.8, +3.9] at the low end (seeds 200 to
-209, re-planning every step).
+both ends of the off-spec price bracket, with no trip: +12.3 % [+6.2, +17.6]
+at the whole value (the v1 record) and +3.4 % [+2.8, +3.9] at the low end, on
+seeds 200 to 209, re-planning every step.
 Two prices stay unsourced by the owner's leave: off-spec clinker at its whole
 value and the 24 h restart.
 

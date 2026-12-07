@@ -113,8 +113,9 @@ step's clinker is worth about EUR 61.9.
   | every 10 steps, 200 to 209 | +9.6 % [+5.3, +13.4] | +3.8 % [+3.3, +4.2] |
 
   With the window's edge charged both ways (owner, 2026-12-07), re-planning
-  every step: +3.4 % [+2.8, +3.9] at the bracket's low end (seeds 200 to 209,
-  no trip); the whole value's figure is the v1 record's MPC line.
+  every step on seeds 200 to 209, no trip: +12.3 % [+6.2, +17.6] at the whole
+  value (the v1 record's MPC line, bob, 87a43a02) and +3.4 % [+2.8, +3.9] at
+  the bracket's low end.
 
   The rule-scaled expert costs more than the grid's (it makes off-spec clinker
   on 9 of the 10 scoring seeds, EUR 0 to 2,800 a window), so the room grew. The
