@@ -52,7 +52,14 @@ from target_gym.patrol.env import (
     wake_sink,
 )
 from target_gym.patrol.rendering import _render
-from target_gym.plane.dynamics import LATERAL, LONGITUDINAL, POSITION, instruments
+from target_gym.plane.dynamics import (
+    BANK_DEMAND_MAX,
+    LATERAL,
+    LONGITUDINAL,
+    PITCH_DEMAND_MAX,
+    POSITION,
+    instruments,
+)
 from target_gym.plane.stream_events import (
     fuel_for,
     in_stream,
@@ -90,6 +97,19 @@ def spawn_point(slot, lead, noise, params):
     at step 0 (owner, 2026-12-05, "Fix now, test first")."""
     clearance = params.min_separation + params.follower_spawn_noise
     return clear_spawn(slot, (lead.x, lead.y, lead.z), noise, clearance)
+
+
+def trim_action(aircraft):
+    """The action that holds ``aircraft``'s throttle, attitude and bank, in the
+    patrol's [-1, 1] units (``decode_action``)."""
+    return jnp.stack(
+        [
+            2.0 * aircraft.power - 1.0,
+            aircraft.theta / PITCH_DEMAND_MAX,
+            aircraft.phi / BANK_DEMAND_MAX,
+        ],
+        axis=-1,
+    )
 
 
 class _PlanePatrolBase(
@@ -132,6 +152,13 @@ class _PlanePatrolBase(
         self._lead_memory = jax.tree.map(
             lambda x: jnp.asarray(x, jnp.float32), Plane3DGuidanceState()
         )
+
+    def initial_action(self, state, params):
+        """Where the reset leaves the follower's controls, which doing nothing
+        holds: its throttle at its power, its pitch demand at its attitude, its
+        bank demand at its bank (``make_cruise_state``; the spawn matches the
+        lead's velocity and heading, untrimmed)."""
+        return trim_action(state.follower)
 
     @property
     def default_params(self) -> PatrolParams:
