@@ -73,8 +73,9 @@ class IndicatedBandsPlane(Airplane2D):
     At level 0 the physics, observations and actions are the design model's
     bit for bit, and the reward is the design's to float32 rounding, not to
     the bit: reading the terms a second time changes how XLA compiles the 2D
-    economy term's transcendentals (fuel flow, air density), by up to 4
-    float32 steps on plane's rollouts (2.4e-7 at a reward near 1). The 3D
+    economy term's transcendentals (fuel flow, air density), by up to 2
+    float32 steps at the economy's scale of 1.0 (2.4e-7; owner, 2026-12-07,
+    "Bound these two at 2 ulp"). The 3D
     hold, in the same shape, is exact; a branch or an optimization barrier
     did not help here (tried, 2026-12-06)."""
 

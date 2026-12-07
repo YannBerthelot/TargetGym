@@ -53,10 +53,12 @@ def test_every_unsourced_magnitude_is_flagged_for_the_owner():
 
 
 def test_level_zero_is_the_design_model():
-    # Physics and actions bit for bit; the reward to float32 rounding, since
-    # the hidden env's second reading of the terms changes how XLA compiles
-    # the 2D economy term's transcendentals (transfer.hidden.plane): up to 4
-    # float32 steps of 6e-8 at a reward near 1 on these rollouts. Bound: 5e-7.
+    # Physics and actions bit for bit; the reward to 2 float32 steps (owner,
+    # 2026-12-07, "Bound these two at 2 ulp"), since the hidden env's second
+    # reading of the terms changes how XLA compiles the 2D economy term's
+    # transcendentals (transfer.hidden.plane). The rounding happens in the
+    # sum, at the economy's scale of 1.0, where 2 steps are 2.4e-7: the bound
+    # is absolute, since a relative 2.4e-7 is 4 steps on a reward just under 1.
     spec = get(TASK)
     _, params = tg.make(TASK, scenario="normal")
     env, _ = make_plant(TASK, "dev", 0, 0)
@@ -68,7 +70,7 @@ def test_level_zero_is_the_design_model():
         np.asarray(got["actions"]), np.asarray(want["actions"])
     )
     np.testing.assert_allclose(
-        np.asarray(got["reward"]), np.asarray(want["reward"]), rtol=5e-7, atol=0
+        np.asarray(got["reward"]), np.asarray(want["reward"]), rtol=0, atol=2.4e-7
     )
 
 
