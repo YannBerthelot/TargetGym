@@ -265,6 +265,9 @@ subject is gone (owner's approval, Amendment 3).
 **D1. One zone.** The industrial autoclave has five to eight zones with
 initiator injected into several [L1; L2] and imperfect mixing, which makes it
 more stable [L4]. One perfectly mixed zone is [L4]'s perfectly mixed member.
+The transfer track's hidden plants carry it, Chan et al.'s mixing model as
+Caliani et al. fit it [L1] (`transfer/hidden/unstable_cstr.py`, `tail_share`
+and `recycle`).
 
 **D2. No polymer quality.** Molecular weight and branching, which the grade
 specifies, are not modelled; the setpoint stands for them.
