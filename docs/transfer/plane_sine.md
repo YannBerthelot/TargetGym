@@ -4,6 +4,8 @@ A hidden plant of `plane_sine` is the design model with the errors below drawn i
 
 plane_sine flies `plane`'s airframe with the same instruments and actuators, on its sinusoid between 3 000 and 8 000 m, so its catalogue is [plane's](plane.md). Only the airspeed bias moves: it is 3 % of plane_sine's own true airspeed, 196 m/s, the mean of 64 of its resets (172 to 219 m/s), where plane's is of its 231 m/s cruise. Each magnitude was set from its source before any controller ran on it. A source that gives one figure sets level 3, with levels 1 and 2 at one and two thirds of it. Two entries have no source and say so; the owner accepted them as they are (2026-12-07).
 
+Reference: shipped expert. The plants are measured with `plane_sine`'s shipped expert, frozen as its reference (`data/reference/plane_sine.json`, lens program, 2026-12-07). `plane_sine` is under review, not scored.
+
 ## The bands read the instruments
 
 As on plane, the altitude and speed bands are read on what the altimeter and the airspeed indicator show, the true value plus the instrument's bias and drift, and the fuel on the true state (owner, 2026-12-06). The plant keeps plane_sine's own target and score. At level 0 its physics, observations and actions are the design model's bit for bit, and its reward is the design model's to within 2 float32 steps (2.4e-7).

@@ -4,7 +4,11 @@ reads them.
 
 Contract (``transfer.plants``, ``transfer.perturbations.Entry``, the owner's
 pick of 2026-12-06, "Bands on indicated values", and the lens program of
-2026-12-07):
+2026-12-07): the shared conformance checks of ``test_catalogues.py``, called
+here, but for its "deviation" class. plane leaves its documented deviation, the
+drag rise above FL330, out of its plants (owner, 2026-12-07, pick 6), and
+plane_energy and plane_sine fly the same airframe with the same catalogue, so
+they take the same exception (the pilot's ruling, 2026-12-07). Also:
 
 - a sensor entry names an observation channel, an actuator entry an action, a
   field entry a field of the design params; every entry cites a source or says
@@ -22,8 +26,6 @@ pick of 2026-12-06, "Bands on indicated values", and the lens program of
 
 import dataclasses
 import importlib
-import pathlib
-import re
 
 import jax
 import numpy as np
@@ -34,6 +36,7 @@ from target_gym import scorecard
 from target_gym.registry import get
 from target_gym.transfer import apply, catalogue, make_plant
 from target_gym.transfer.perturbations import ACTUATOR_OPS, SENSOR_OPS
+from tests.transfer.catalogues import test_catalogues as shared
 
 TASKS = ("plane", "plane_energy", "plane_sine")
 BANDS = ("tracking", "running", "level_off")
@@ -49,6 +52,7 @@ def _module(task):
 
 @pytest.mark.parametrize("task", TASKS)
 def test_every_entry_names_something_the_plant_has(task):
+    # The shared check of the same name, less its "deviation" class.
     env, params = tg.make(task)
     fields = {f.name for f in dataclasses.fields(params)}
     n_obs = env.observation_space(params).shape[0]
@@ -94,13 +98,8 @@ def test_level_zero_is_the_design_model(task):
 
 
 @pytest.mark.parametrize("task", TASKS)
-def test_every_level_three_plant_resets_finite(task):
-    keys = jax.random.split(jax.random.PRNGKey(0), 8)
-    env, _ = make_plant(task, "dev", 0, 3)
-    reset = jax.jit(jax.vmap(env.reset_env, in_axes=(0, None)))
-    for index in range(8):
-        obs, _ = reset(keys, make_plant(task, "dev", index, 3)[1])
-        assert np.isfinite(np.asarray(obs)).all(), index
+def test_every_plant_starts_from_a_finite_state(task):
+    shared.test_every_plant_starts_from_a_finite_state(task)
 
 
 def _plant_and_state(task, index=1, level=3):
@@ -150,11 +149,7 @@ def test_a_plant_reading_off_pays_the_indicated_terms(task):
 
 @pytest.mark.parametrize("task", TASKS)
 def test_the_docs_page_lists_exactly_the_catalogue(task):
-    # docs/transfer/<task>.md is what a reader checks a plant against: it names
-    # every entry the catalogue carries, and no other, in its order.
-    page = pathlib.Path(__file__).parents[3] / "docs" / "transfer" / f"{task}.md"
-    rows = re.findall(r"^\| `(\w+)` \|", page.read_text(), re.M)
-    assert rows == [e.name for e in catalogue(task)]
+    shared.test_the_docs_page_lists_exactly_the_catalogue(task)
 
 
 @pytest.mark.parametrize("task", TASKS)
@@ -168,22 +163,4 @@ def test_the_hidden_env_is_the_task_s_own_env(task):
 
 @pytest.mark.parametrize("task", TASKS)
 def test_a_reset_makes_the_design_models_draws(task, monkeypatch):
-    # The evaluator replaces the reset's draws (RQMC) and pairs plant and
-    # design episodes on them, so a level-3 plant's reset draws exactly the
-    # design model's, in order (tests/transfer/catalogues/test_catalogues.py
-    # holds the five scored tasks to this; plane leaves out the deviation
-    # class that file also asks for, by the owner's pick of 2026-12-07).
-    from target_gym.transfer.hidden import widen
-    from tests.transfer.catalogues.test_catalogues import _reset_draws
-
-    design, params = tg.make(task)
-    hidden = _module(task).hidden_env()
-    bound = {e.target: e.magnitude[3] for e in catalogue(task) if e.kind == "deviation"}
-    plant = widen(params, type(hidden.default_params), **bound)
-    key = jax.random.PRNGKey(7)
-    want = _reset_draws(design, params, key, monkeypatch)
-    got = _reset_draws(hidden, plant, key, monkeypatch)
-    assert want and [n for n, _ in got] == [n for n, _ in want]
-    for (_, a), (_, b) in zip(got, want):
-        for x, y in zip(a, b):
-            np.testing.assert_array_equal(x, y)
+    shared.test_a_reset_makes_the_design_models_draws(task, monkeypatch)

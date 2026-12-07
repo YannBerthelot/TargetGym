@@ -4,6 +4,8 @@ A hidden plant of `plane_energy` is the design model with the errors below drawn
 
 plane_energy flies `plane`'s airframe with the same instruments and actuators, on its level and speed clearances between FL110 and FL240, so its catalogue is [plane's](plane.md). Only the airspeed bias moves: it is 3 % of plane_energy's own true airspeed, 194 m/s, the mean of 64 of its resets (175 to 211 m/s), where plane's is of its 231 m/s cruise. Each magnitude was set from its source before any controller ran on it. A source that gives one figure sets level 3, with levels 1 and 2 at one and two thirds of it. Two entries have no source and say so; the owner accepted them as they are (2026-12-07).
 
+Reference: shipped expert. The plants are measured with `plane_energy`'s shipped expert, frozen as its reference (`data/reference/plane_energy.json`, lens program, 2026-12-07). `plane_energy` is under review, not scored.
+
 ## The bands read the instruments
 
 As on plane, the altitude and speed bands are read on what the altimeter and the airspeed indicator show, the true value plus the instrument's bias and drift, and the fuel on the true state (owner, 2026-12-06). The plant keeps plane_energy's own target and score. At level 0 its physics, observations and actions are the design model's bit for bit, and its reward is the design model's to within 2 float32 steps (2.4e-7).
