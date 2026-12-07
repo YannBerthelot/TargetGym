@@ -44,8 +44,12 @@ from target_gym.utils import convert_raw_action_to_range
 LINE = 12
 #: Substeps of the tail's batch, about 0.25 s each at its longest, as the design's.
 TAIL_SUBSTEPS = 40
-#: Fixed-point sweeps of the steady state at a reset.
-SWEEPS = 40
+#: Rounds of Aitken's extrapolation on the steady state's recycle at a reset:
+#: two hold an open-loop zone to its setpoint for 300 s at Caliani's mixing,
+#: where forty plain sweeps did (2026-12-07). A reset is traced with jit off
+#: under RQMC (``certified.scripted_reset``), which unrolls every loop in it, and
+#: a trip's restart runs it in every step, so it stays short.
+AITKEN_ROUNDS = 2
 
 
 @struct.dataclass
@@ -104,7 +108,8 @@ def _zone(x, I_f, T_f, f, scale, recycled, r, p, method):
 def lined_out(T, T_f, p):
     """The mixed plant's steady state at zone temperature ``T`` with the feed at
     ``T_f``: ``(I, M, I_f)``. The design's closed form on the zone's mixed inlet
-    and residence, swept to the recycle it makes."""
+    and residence, at the recycle it makes: a fixed point of the tail's batch,
+    found by Aitken's extrapolation (``AITKEN_ROUNDS``)."""
     r, theta, transit = _shares(p)
     r = jnp.where(jnp.round(transit / p.delta_t) > 0, r, 0.0)  # as ``_next``
     tau = theta * residence(p) / (1.0 + r)
@@ -122,12 +127,17 @@ def lined_out(T, T_f, p):
         I = kt * lam**2 / (2.0 * p.f_eff * kd)
         return jnp.stack([I, M, jnp.asarray(T, M.dtype)]), I_r
 
-    def sweep(_, recycled):
+    def sweep(recycled):
         return _batch(zone(recycled)[0], transit, p.f_eff, p)
 
-    start = jnp.stack([jnp.zeros(()), p.rho / p.mw, jnp.asarray(T, jnp.float32)])
-    recycled = jax.lax.fori_loop(0, SWEEPS, sweep, start)
-    (I, M, _), I_r = zone(recycled)
+    x = jnp.stack([jnp.zeros(()), p.rho / p.mw, jnp.asarray(T, jnp.float32)])
+    for _ in range(AITKEN_ROUNDS):
+        x1 = sweep(x)
+        x2 = sweep(x1)
+        bend = x2 - 2.0 * x1 + x
+        far = jnp.abs(bend) > 1e-12
+        x = jnp.where(far, x2 - (x2 - x1) ** 2 / jnp.where(far, bend, 1.0), x2)
+    (I, M, _), I_r = zone(sweep(x))
     I_f = (1.0 + r) * I * (1.0 + kd * tau) - r * I_r
     return I, M, I_f
 
