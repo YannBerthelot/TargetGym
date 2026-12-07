@@ -159,6 +159,7 @@ scenario (`scripts/record_charter.py --tasks <task> --noise-floor`, stored in
 | hvac | 1.1e-6 | 6e-8 |
 | cstr | 2.0e-3 | 3e-8 |
 | wind_turbine | 3.2e-5 | 2e-5 |
+| unstable_cstr | 0 | 0 |
 | compressor_surge | 0.19 | 0.02 |
 | ph_neutralization | 2.2e-7 | 4e-8 |
 

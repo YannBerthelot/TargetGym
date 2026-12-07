@@ -9,6 +9,33 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### unstable_cstr joins the scored suite in kg of polymer, frozen as `TargetGym/unstable_cstr-v1` (2026-12-07)
+
+The owner's picks of 2026-12-06 ("One more search, else kg"; item 5, "No
+amendment, report the gap"). The task was Extra from 2026-11-15, since its room
+was the value of a perfect state reading. On the operator's job, polymer on
+grade, the observation-only MPC finds room that the observations reach.
+
+- `unstable_cstr` is the sixth scored task (`tg.FLAGSHIP`), frozen as
+  `TargetGym/unstable_cstr-v1`. Its reference is the reference ladder's
+  `feedforward` rung, frozen in the package.
+- Its score is in kg of polymer a step. Each second with the zone more than
+  1 K from its setpoint loses the second's design production, 0.959 kg. A trip
+  vents the reactor and loses a day of it, 82.9 t. No open price for off-grade
+  LDPE was found, so the score counts kilograms, not money. The 1 K band is the
+  project's own, bracketed by a patent (its `PHYSICS.md`, section 6).
+- Every line was recorded on Python 3.14.10 and JAX 0.11.2. The
+  observation-only MPC saves 83.0 % [76.6 %, 89.1 %] over the reference on seeds
+  200 to 203 of each scenario, with no trip. Doing nothing, PPO and SAC cost far
+  more than the reference and trip.
+- Its noise floor is 0: the host `pid` slot and the jitted expert cost the same
+  on every scoring seed.
+
+Upgrade notes: `unstable_cstr`'s reward is now the kg of polymer lost a step,
+and its reference, records and card are new. unstable_cstr-v7 is re-stamped in
+place, since no release shipped it. Its charter-era records are
+superseded by the v1 record.
+
 ### wind_turbine made certifiable, frozen again in place as `TargetGym/wind_turbine-v1` (2026-12-06)
 
 The certified-evaluation study (2026-12-02) found the expert's expected cost
