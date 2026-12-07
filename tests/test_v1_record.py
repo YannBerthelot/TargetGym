@@ -152,6 +152,14 @@ def test_the_record_scores_doing_nothing_and_the_expert(stand_in_reference, tmp_
 
 def test_an_mpc_line_runs_four_seeds_a_scenario():
     assert record_v1.LINE_SEEDS == {"mpc": 4}
+    assert record_v1.line_seeds("hvac", "mpc", 10) == 4
+    assert record_v1.line_seeds("hvac", "expert", 10) == 10
+
+
+def test_the_kilns_mpc_line_runs_every_seed_by_the_owners_pick():
+    """The owner's pick for cement_kiln (2026-12-06, "10 seeds, every step"):
+    its MPC line runs all ten scoring seeds, not the default four."""
+    assert record_v1.line_seeds("cement_kiln", "mpc", 10) == 10
 
 
 @pytest.mark.medium
