@@ -885,10 +885,11 @@ with `psi` from the velocities read and any trip taken from the true state.
 band and the maximum holding airspeed are flown and judged on the indicated
 height and airspeed, which carry the altimetry system's and the airspeed
 system's errors (owner, 2026-12-06). The design model has neither error, so its
-bands read the true state. The racetrack's hidden plant
-(`transfer.hidden.plane3d_racetrack`, docs/transfer/plane3d_racetrack.md) draws
-both and reads its limits on the indicated values; at no error it is this
-model bit for bit.
+bands read the true state. Each task's hidden plant
+(`transfer.hidden.plane3d_racetrack`, `plane3d_heading`, `plane3d_circle` and
+`plane3d_figure8`; docs/transfer/) draws them and reads its limits on the
+indicated values: the level band and the speed limit, and on the figure-8 the
+path's height; at no error it is this model bit for bit.
 
 ## The stream (docs/proposals/long-strata.md, S1, S1b and R8)
 
