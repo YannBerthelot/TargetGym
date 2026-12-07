@@ -1,6 +1,6 @@
 # Cement Kiln: the task card
 
-A v1 candidate, not frozen yet; its development stamp is cement_kiln-v6.
+Frozen as `TargetGym/cement_kiln-v1` on 2026-12-07 at commit `0fd650584f` (cement_kiln-v6).
 
 cement_kiln-v6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change.
 
@@ -64,3 +64,12 @@ The rest stay unsourced (owner, 2026-12-05: off-spec clinker at its whole value,
 - The window's last minutes. The heat the kiln holds is charged and credited at the coal's price, but part of a cut's coal would have left with the exhaust: a fuel cut over the last 1 to 3 min keeps EUR 0.3 to 6.4 a window (under 0.07 %); longer cuts cost or trip.
 - Process CO2 from the feed's carbonate, which no move changes, and the kiln speed, which costs nothing here.
 - The hot meal enters at the design model's 800 C; sourced plants run 850 to 900 C, which the hidden-plant catalogue carries as a documented deviation.
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/cement_kiln-v1")
+```

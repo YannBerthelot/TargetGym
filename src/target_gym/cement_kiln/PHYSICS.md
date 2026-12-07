@@ -7,18 +7,20 @@ Contract for `target_gym.cement_kiln`. Method: `docs/PHYSICS_METHODOLOGY.md`.
 
 Status: ✅ validated · ⚠️ defensible but approximate · ❌ known deviation
 
-## Status: scored, in euros (2026-12-07)
+## Status: scored, in euros, frozen as `TargetGym/cement_kiln-v1` (2026-12-07)
 
 The owner un-paused the kiln for v1 on 2026-12-05 and picked its score: the
 coal and its CO2 against clinker made over the day's free-lime limit, in EUR a
 step (section Score, docs/proposals/v1-cement-kiln.md). It joins the scored
 suite (`charter.FLAGSHIP`) because the observation-only MPC, which reads only
 what a policy reads, beats the frozen expert with an interval above zero at
-both ends of the off-spec price bracket, with no trip: +12.3 % [+6.2, +17.6]
+both ends of the off-spec price bracket, with no trip: +12.3 % [+6.2, +17.5]
 at the whole value (the v1 record) and +3.4 % [+2.8, +3.9] at the low end, on
 seeds 200 to 209, re-planning every step.
 Two prices stay unsourced by the owner's leave: off-spec clinker at its whole
 value and the 24 h restart.
+Its v1 record (docs/cards/cement_kiln.md) holds the room, PPO at +10.1 %
+[+4.8, +16.0] with no trip, and SAC far worse than the expert, with 59 trips.
 
 The earlier status, kept for the record: the kiln row was paused by the owner
 on 2026-11-06, after the exact calcination landed (#160).
