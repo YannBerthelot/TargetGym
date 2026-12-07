@@ -84,6 +84,16 @@ KEPT += ("run_savings", "beats_reference", "scenarios", "read_state", "days")
 #: 2026-12-05, "4 MPC seeds per scenario"). Room needs only an interval above
 #: zero, which 4 seeds give.
 LINE_SEEDS = {"mpc": 4}
+#: A task's own sizes where the owner picked more seeds for a line, as
+#: ``{"task": {"mpc": 10}}`` with the pick beside it: each build adds its own
+#: entry (``charter.FLAGSHIP``'s checklist).
+TASK_LINE_SEEDS: dict[str, dict[str, int]] = {}
+
+
+def line_seeds(task: str, line: str, seeds: int) -> int:
+    """How many of the record's ``seeds`` seeds ``line`` of ``task`` runs on."""
+    own = TASK_LINE_SEEDS.get(task, {})
+    return min(seeds, own.get(line, LINE_SEEDS.get(line, seeds)))
 
 
 def scenario_params(task: str, scenario: str):
@@ -363,7 +373,7 @@ def record(
         if line in rec["lines"] and not again:
             print(f"{line}: recorded, kept")
             continue
-        own = rec["seeds"][: LINE_SEEDS.get(line, len(rec["seeds"]))]
+        own = rec["seeds"][: line_seeds(task, line, len(rec["seeds"]))]
         try:
             got = record_line(task, line, own, runs, steps, assemble)
         except LookupError as missing:  # an MPC the task does not ship yet

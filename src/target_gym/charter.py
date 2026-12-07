@@ -108,10 +108,11 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: its name in ``docs/index.md``'s list; its status in its ``PHYSICS.md``; its
 #: noise floor (``scripts/record_charter.py --noise-floor``), committed before
 #: anything of its v1 record runs, since the record's scoring part holds the tie
-#: tolerance the floor sets and a line stamped without it is started afresh; and
-#: its v1 record and card (``scripts/record_v1.py``). Then the generated pages:
-#: ``scripts/generate_env_pages.py`` and ``generate_env_reference.py`` (the
-#: results page is built with the docs).
+#: tolerance the floor sets and a line stamped without it is started afresh; a
+#: ``TASK_LINE_SEEDS`` entry in ``scripts/record_v1.py`` if the owner picked more
+#: than 4 MPC seeds; and its v1 record and card (``scripts/record_v1.py``). Then
+#: the generated pages: ``scripts/generate_env_pages.py`` and
+#: ``generate_env_reference.py`` (the results page is built with the docs).
 FLAGSHIP = (
     "reactor",
     "hvac",
