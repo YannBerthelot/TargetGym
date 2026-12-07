@@ -284,11 +284,14 @@ def mirrored():
 
 def scripted_reset(env):
     """``reset(u, key, params)``: ``env.reset_env`` with its draws read from
-    ``u``; draws ``scripted_draws`` does not script stay on ``key``."""
+    ``u``; draws ``scripted_draws`` does not script stay on ``key``. The
+    observation is read after the script, from the state, as every step reads
+    it: a held reading's noise is the state's at the reset as at step 1."""
 
     def reset(u, key, params):
         with scripted_draws(u, inline=True):
-            return env.reset_env(key, params)
+            _, state = env.reset_env(key, params)
+        return env.get_obs(state, params), state
 
     return reset
 
@@ -1207,10 +1210,10 @@ class Evaluator:
                 with scripted_draws(
                     u[:width].at[e_r].set(X[0]), raw=flags, inline=True
                 ):
-                    obs, state = env.reset_env(k_reset, p)
+                    _, state = env.reset_env(k_reset, p)
+                obs = env.get_obs(state, p)  # as in scripted_reset
             elif points == "rqmc":
-                with scripted_draws(u, inline=True):
-                    obs, state = env.reset_env(k_reset, p)
+                obs, state = scripted_reset(env)(u, k_reset, p)
             else:
                 obs, state = env.reset_env(k_reset, p)
             mem = pol.reset(theta)
