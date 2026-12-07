@@ -1,0 +1,56 @@
+# glass_furnace to v1
+
+One page against the nine items of the v1 task protocol (`docs/task-protocol.md`),
+in the format of `docs/proposals/v1-task-pages.md`, written on 2026-12-07 by the
+session that builds the task to v1. glass_furnace is one of the next five v1 tasks
+(owner, picker 2026-12-05, "Reopen, room probe first"): a room probe through the
+pre-flight gate first, then a build only if the interval is above zero.
+
+**Job.** An operator keeps a 500 t/day float furnace's glass fined and at forming
+temperature where it leaves for the tin bath, on the least gas, against unannounced
+swings in the gas's heating value, planned pull changes and the batch's wander. Every
+2 minutes the agent sets the gas valve.
+
+**Score.** EUR a step over a fixed 7-day episode (5040 steps of 120 s), in five
+scenarios (normal 0.7, pull_up and pull_down 0.05 each, gas_rich and gas_lean 0.1
+each): the gas at 60.5 EUR/MWh [S21], and the glass lost at 600 EUR/t (ours, the
+owner's pick) when the canal is under 1100 C or the fining share under its pass
+mark, or rejected at the cold end for its defects. No trip: the crown is protected by
+the plant's override, a limit, not a price (owner, 2026-12-06).
+
+| Item | Status | Evidence |
+|---|---|---|
+| 1 | pass | `PHYSICS.md` section 2, "Task"; `REALITY.md`. |
+| 2 | pending | The unit is real (EUR); the gas price is sourced [S21]. The lost-glass price is ours: the owner decides whether it freezes unsourced. Nothing at the end to game: the furnace runs on past the cut and no reading tells a policy where it is. |
+| 3 | pass | The ladder's cascade, frozen as `data/reference/glass_furnace.json` (stamp ac79b942): median 49.66 EUR a step against the PI's 73.06 and feedforward's 63.59 (`scripts/reference_ladder.py --freeze`, smithers, 2026-12-05). |
+| 4 | pending | The v1 record: nothing, expert, PPO and SAC on bob through labd; the MPC line assembled from its saved episodes on smithers. |
+| 5 | pass | The observation-only MPC (`oracle.observation_only_mpc`): 1.18 % under the cascade, 95 % interval 0.76 to 1.60 %, on seeds 200 to 209 of every scenario, no trip, ahead on all 10 seeds (2026-12-07; probe notes, sections 3 and 3b). |
+| 6 | pending | Figure: `test_glass_physical.py::test_conductivity_is_liu_at_1400_c`. Tripping: nothing trips, so the check is empty, as on hvac and distillation. Expert over doing nothing: 49.36 against 52.74 on the normal day (canary, seeds 200 to 209). Determinism, `jit`, `vmap`: `tests/test_env_conformance.py`. |
+| 7 | pending | `target_gym.benchmark_speed`, batch 256, one core on bob. |
+| 8 | pending | `docs/cards/glass_furnace.json`; the card follows the record. |
+| 9 | pending | `scripts/freeze_v1.py glass_furnace` once the record holds every line. |
+
+## The pre-flight gate (2026-12-05)
+
+- **Census:** 4096 episodes a scenario under the cascade, no trip, the top 1 % of
+  episodes carrying 1.1 to 1.25 % of the value.
+- **Canary:** doing nothing and the cascade on Python 3.14 / JAX 0.11.2 against
+  3.13 / 0.6.2, seeds 200 to 209: worst gap 2.8e-4 (doing nothing), 2.1e-6 (the
+  cascade).
+- **MPC, seed 200 of every scenario:** no trip; 4 h knots kept the room, 8 h knots
+  lost it on the normal day.
+
+## Sim-to-real (owner's addition, 2026-12-06)
+
+On generic instrument and actuator errors (a probe catalogue registered at run time on
+`s2r/integration`), the cascade's gap is 0 to 0.53 % at levels 1 to 3 on four dev
+plants, with no trip. The MPC on plant 1, one seed of the normal day, loses its room
+at levels 2 and 3 (gaps +0.52 and +0.55 EUR a step against the cascade's +0.13 and
++0.24): a signal, not a measurement.
+
+## Left for v2
+
+- A published price for lost glass, and published defect rates.
+- Crown wear, if a source ever prices it.
+- The batch and the cullet as decisions; the air preheat, the stack, the level loop,
+  the tweel and the waist coolers.
