@@ -4,7 +4,7 @@ Twenty-five environments, every one a *target MDP*: the objective is
 to reach and hold a subset of the state space against disturbances, not to reach
 a goal and stop.
 
-Five of them are scored: `reactor`, `hvac`, `cstr`, `wind_turbine` and `distillation`. A scored task has a measured reference and ceiling on its page,
+Six of them are scored: `reactor`, `hvac`, `cstr`, `wind_turbine`, `distillation` and `glass_furnace`. A scored task has a measured reference and ceiling on its page,
 and its results are on [Baseline results](baseline-results.md). The others run
 the same way but have no published result: the **Status** column says whether
 a task is under review, Extra (kept with its reason, never scored) or a test
@@ -92,7 +92,7 @@ To pick one by what you want to test, see
 
 | Environment | Cite as | Status | Observation | Action | Tracked | PID | MPC | Physics |
 |---|---|---|---|---|---|---|---|---|
-| `glass_furnace` | `glass_furnace-v6` | Under review, not scored | (13,) | (1,) | fining share read at the cold end | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/glass_furnace/PHYSICS.md) |
+| `glass_furnace` | `glass_furnace-v6` | Scored | (13,) | (1,) | fining share read at the cold end | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/glass_furnace/PHYSICS.md) |
 | `reactor` | `reactor-v10` | Scored | (16,) | (3,) | Tavg (K) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/reactor/PHYSICS.md) |
 | `hvac` | `hvac-v6` | Scored | (12,) | (1,) | zone air temperature (deg C) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/hvac/PHYSICS.md) |
 | `cement_kiln` | `cement_kiln-v5` | Under review, not scored | (8,) | (2,) | discharge free lime (%) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/cement_kiln/PHYSICS.md) |

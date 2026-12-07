@@ -195,6 +195,7 @@ published for these only.
 | [`cstr`](docs/environments/cstr.md) | Process Control | A jacketed exothermic reactor |
 | [`wind_turbine`](docs/environments/wind_turbine.md) | Renewable Energy | A 5 MW turbine above rated wind, sparing its tower and pitch system |
 | [`distillation`](docs/environments/distillation.md) | Process Control | A 40-tray binary column held on spec with the least boilup |
+| [`glass_furnace`](docs/environments/glass_furnace.md) | Industrial / Energy | A 500 t/day float furnace keeping its glass fined on the least gas |
 
 ### Registered, not scored
 
@@ -207,7 +208,7 @@ page, and `first_order` is a test fixture.
 |---|---|
 | **Aircraft** | `plane`, `plane_energy`, `plane_sine`, `plane3d_heading`, `plane3d_circle`, `plane3d_racetrack`, `plane3d_figure8`, `patrol`, `patrol_range_bearing`, `wake_surf`, `formation` |
 | **Process Control** | `first_order`, `four_tank`, `unstable_cstr`, `ph_neutralization` |
-| **Industrial / Energy** | `glass_furnace`, `cement_kiln`, `boiler_drum`, `compressor_surge` |
+| **Industrial / Energy** | `cement_kiln`, `boiler_drum`, `compressor_surge` |
 | **Renewable Energy** | `battery` |
 
 **[Full environment reference →](docs/environments.md)** with each task's

@@ -172,6 +172,17 @@ CEILING_READS = {
         "the feed's composition",
         "when the feed's rate and composition steps come, and their sizes",
     ),
+    # glass_furnace/oracle.py with a seed: the true state and the episode's keys, so
+    # every walk innovation ahead and both events drawn at reset. The policy reads
+    # four couples and the cold end's fining and defects, the pull now and 8 h
+    # ahead, the cullet and the batch line (env_jax.OBS_NAMES).
+    "glass_furnace": (
+        "the glass's temperature and fining through the tank",
+        "the gas's heating value, the blanket's thickness and the sulfate, now and "
+        "ahead",
+        "when the gas swing comes and which way",
+        "when the pull changes, past its 8 h notice",
+    ),
 }
 
 SCORED, UNDER_REVIEW, EXTRA, FIXTURE = "scored", "under review", "extra", "fixture"

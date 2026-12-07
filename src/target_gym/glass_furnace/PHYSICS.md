@@ -6,6 +6,11 @@ natural gas, its melter, waist and working end in one long section. Registered a
 a time-temperature integral; v6, not yet released, also charges the defects a
 temperature move makes, section 10 of `REALITY.md`).
 
+**Status.** Scored, by the owner's picks of 2026-12-06: its observation-only MPC
+(`oracle.observation_only_mpc`) costs 1.18 % less than the frozen cascade, 95 % interval
+0.76 to 1.60 %, on seeds 200 to 209 of every scenario, with no trip (measured
+2026-12-07); the crown is a limit, not a price (section 1, REALITY.md section 7).
+
 This document is the task's contract. The plant record it rests on is `REALITY.md`
 (sources S1 to S44); the cold review is `COLD_REVIEW.md`; the design, the measurements and
 every decision are in `docs/proposals/glass-furnace-task.md`, from "Attempt 3" on. Method:
