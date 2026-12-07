@@ -41,7 +41,7 @@ def test_every_scored_task_ships_a_frozen_reference():
 
 def test_a_task_with_no_frozen_reference_is_refused_with_those_that_have_one():
     with pytest.raises(KeyError, match="hvac"):
-        tg.make_reference("plane")
+        tg.make_reference("first_order")
 
 
 def test_an_unregistered_task_is_refused():
