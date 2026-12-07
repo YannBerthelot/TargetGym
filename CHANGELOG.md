@@ -9,6 +9,26 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### cement_kiln joins the scored suite, frozen as `TargetGym/cement_kiln-v1` (2026-12-07)
+
+The kiln's v1 build under the task protocol, on the owner's picks of 2026-12-05
+to 2026-12-07.
+
+- `cement_kiln` is a scored task (`tg.FLAGSHIP`). Its reference is its shipped
+  expert, frozen in the package. Its tie is its measured noise floor, a
+  relative gap of 1.4e-5 (`data/charter/noise_floor/cement_kiln.json`).
+- Its v1 record holds five lines on seeds 200 to 209, all on Python 3.14.10 and
+  JAX 0.11.2. The observation-only MPC, run on every seed and every step
+  (owner, 2026-12-06), saves 12.3 % [6.2 %, 17.5 %] over the reference. PPO
+  saves 10.1 % [4.8 %, 16.0 %] with no trip. Doing nothing costs 194 % more,
+  and SAC 866 % more, with 59 trips in its 300 episodes.
+- The room held at both ends of the off-spec bracket: 12.3 % at the clinker's
+  whole value, and 3.4 % [2.8 %, 3.9 %] at the strength-loss low end.
+
+Upgrade notes: `gymnasium.make("TargetGym/cement_kiln-v1")` gives the episode
+its score runs. A change to the task now becomes `cement_kiln-v2` beside it.
+Code that loops over `tg.FLAGSHIP` now gets the kiln too.
+
 ### cement_kiln-v6: a score in euros on the day's free-lime limit (2026-12-05, unreleased)
 
 The owner un-paused the kiln for v1 (2026-12-05). Breaking for `cement_kiln`:
