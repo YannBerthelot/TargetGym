@@ -4,33 +4,39 @@
  "unit": "kg of fuel a second",
  "prices": [
   {
-   "field": "stored_value",
-   "trades": "the flight energy the window ends with against what it began with (speed and height), charged or credited once at the fuel the engines burn for a joule of thrust work, so slowing down is not free fuel (owner, 2026-12-05)",
-   "unit": "kg/J",
-   "source": "the A320's fuel per newton-second, 3.38e-8 V + 1.04e-5 sqrt(T/T0) kg/(N s): Mattingly's law in Roux and Scholz's SI form (Hammami 2021, HAW Hamburg, eq. 2.1 and 2.2), over the true airspeed"
+   "field": "fuel_static",
+   "trades": "the fuel a newton-second of thrust burns, times sqrt(T/T0), plus fuel_speed_slope times the true airspeed: the A320's fuel law. Over the true airspeed it prices a joule of flight energy, at which the energy (speed and height) the window ends with against what it began with is charged or credited once, so slowing down is not free fuel (owner, 2026-12-05)",
+   "unit": "kg/(N s)",
+   "source": "Mattingly's law in Roux and Scholz's SI form (Hammami 2021, HAW Hamburg, eq. 2.1 and 2.2)"
+  },
+  {
+   "field": "fuel_speed_slope",
+   "trades": "the fuel law's rise with true airspeed, in the same energy price",
+   "unit": "kg/(N m)",
+   "source": "Mattingly's law in Roux and Scholz's SI form (Hammami 2021, HAW Hamburg, eq. 2.1 and 2.2)"
   },
   {
    "field": "e_floor_altitude",
    "trades": "a level more than 100 ft off the assigned one, the holding tolerance, against the fuel a climb or descent trades: (excess / 100 ft)^2 kg a second. The band's width is cited [ACS IR.III.B.S4]; its price per width is ours. Height is charged at the energy price besides, so leaving the band buys no fuel.",
-   "unit": "kg/s per band width squared",
+   "unit": "m, the band's width; 1 kg/s per width squared",
    "source": null
   },
   {
    "field": "e_floor_path",
    "trades": "the pattern flown more than 0.75 NM wide, three quarters of the terminal CDI's 1 NM [ACS, AIM], against the bank a wider turn saves: (excess / 0.75 NM)^2 kg a second, ours. A squared charge starts flat at the band's edge, so a policy sits past it only where widening still pays: 6 to 13 m, if widening saves the 1 to 2 % of the fuel a kilometre that turns 300 m wider showed (plane3d/PHYSICS.md).",
-   "unit": "kg/s per band width squared",
+   "unit": "m, the band's width; 1 kg/s per width squared",
    "source": null
   },
   {
    "field": "e_floor_heading",
    "trades": "a track more than 10 deg off the pattern's [ACS IR.III.B.S4]: (excess / 10 deg)^2 kg a second, ours.",
-   "unit": "kg/s per band width squared",
+   "unit": "rad, the band's width; 1 kg/s per width squared",
    "source": null
   },
   {
    "field": "speed_band",
    "trades": "speed over the maximum holding airspeed, 230 KIAS to 14 000 ft and 265 above [AIM 5-3-8, IFH ch. 10]: (excess / 10 kt)^2 kg a second, the width AIM 4-4-12's tolerance, the price ours. Under it nothing: the sources give no minimum, and the room lies under the assigned speed.",
-   "unit": "kg/s per 10 kt squared",
+   "unit": "m/s, the width; 1 kg/s per width squared",
    "source": null
   },
   {
