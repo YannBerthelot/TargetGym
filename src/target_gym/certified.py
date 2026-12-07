@@ -60,6 +60,10 @@ AUTO = {
     # antithetic pairs over it 7.1x on normal days, 12.3x on bad days (the
     # probes' noise cancels in a pair) and 1.8x on buffer loss.
     "ph_neutralization": "rqmc+anti",
+    # compressor_surge (bob, 2026-12-07): RQMC is worth 9.7 to 90 MC rollouts;
+    # antithetic pairs over it 4.7x on normal days, 1.2x on slow approaches
+    # and 0.18x on fast ones.
+    "compressor_surge": {"normal": "rqmc+anti", "*": "rqmc"},
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.
