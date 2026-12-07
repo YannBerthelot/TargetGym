@@ -177,6 +177,7 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | distillation, normal days | rqmc+anti | about 1 (instrument noise) | pairs 2 000 |
 | distillation, feed steps | rqmc | 20 to 11 000 | pairs 0.3 to 1: not used |
 | hvac | rqmc+kl | 1.2 to 2.6 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
+| ph_neutralization | rqmc+anti | 1.2 to 2.9 | pairs 7.1 on normal days, 12.3 on bad days (the probes' noise), 1.8 on buffer loss |
 | wind_turbine | seed_set | about 1: see below | |
 
 **A published seed set.** `method="seed_set"` gives the value on the task's

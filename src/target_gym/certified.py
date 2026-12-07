@@ -56,6 +56,10 @@ AUTO = {
     "reactor": "rqmc",
     "hvac": "rqmc+kl",
     "distillation": {"normal": "rqmc+anti", "*": "rqmc"},
+    # ph_neutralization (bob, 2026-12-07): RQMC is worth 1.2 to 2.9 MC rollouts;
+    # antithetic pairs over it 7.1x on normal days, 12.3x on bad days (the
+    # probes' noise cancels in a pair) and 1.8x on buffer loss.
+    "ph_neutralization": "rqmc+anti",
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.
