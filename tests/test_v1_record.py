@@ -152,6 +152,20 @@ def test_the_record_scores_doing_nothing_and_the_expert(stand_in_reference, tmp_
 
 def test_an_mpc_line_runs_four_seeds_a_scenario():
     assert record_v1.LINE_SEEDS == {"mpc": 4}
+    assert record_v1.line_seeds("hvac", "mpc", 10) == 4
+    assert record_v1.line_seeds("hvac", "expert", 10) == 10
+
+
+def test_a_tasks_own_line_size_overrides_the_default(monkeypatch):
+    """A task whose owner picked more MPC seeds than the default four names them
+    in ``TASK_LINE_SEEDS``, one entry per task that its build adds: that task's
+    line runs them, never more than the record has, and every other task keeps
+    the default."""
+    monkeypatch.setitem(record_v1.TASK_LINE_SEEDS, "stand_in", {"mpc": 10})
+    assert record_v1.line_seeds("stand_in", "mpc", 10) == 10
+    assert record_v1.line_seeds("stand_in", "mpc", 6) == 6
+    assert record_v1.line_seeds("stand_in", "expert", 10) == 10
+    assert record_v1.line_seeds("hvac", "mpc", 10) == 4
 
 
 @pytest.mark.medium
