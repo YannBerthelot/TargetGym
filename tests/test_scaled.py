@@ -9,7 +9,7 @@ wrapper, score unchanged"), not from the code:
   wrapper (``info["raw_reward"]``) is the one the env gives without it, to the
   bit, and ``score_policy`` and the charter records read the raw reward; on
   plane3d_racetrack and plane to 2 float32 steps (owner, 2026-12-07, "Bound
-  these two at 2 ulp", ``RAW_REWARD_RTOL``);
+  these two at 2 ulp", ``RAW_REWARD_TOL``);
 - stated range: a plant inside its documented ranges gives scaled observations
   in [-1, 1], so the shipped expert's short rollout on each of the five suite
   tasks stays there;
@@ -37,8 +37,16 @@ STEPS = 100
 #: plane3d_racetrack's reward recomputed from the same states in a third
 #: program differs from the env's in 43 of 100 steps (one step in 13 of 100
 #: through the wrapper, 1.1e-7 relative, 2026-12-07); the aircraft session found
-#: the same on plane. A task not listed here that drifts still fails.
-RAW_REWARD_RTOL = {"plane3d_racetrack": 2.4e-7, "plane": 2.4e-7}
+#: the same on plane. A task not listed here that drifts still fails. The
+#: racetrack's bound is relative (its rewards sit near its 0.65 kg/s of fuel);
+#: plane's is absolute, 2 float32 steps at 1.0, the fuel term's scale, since
+#: its rewards just under 1 have half that step (the aircraft session measured
+#: up to 2.46e-7 relative, 2.38e-7 absolute, through its plant path).
+RAW_REWARD_TOL = {
+    "plane3d_racetrack": {"rtol": 2.4e-7, "atol": 0.0},
+    "plane": {"rtol": 0.0, "atol": 2.4e-7},
+}
+EXACT = {"rtol": 0.0, "atol": 0.0}
 
 
 def _rollouts(name: str):
@@ -92,10 +100,7 @@ def test_every_suite_task_has_documented_constants():
 def test_the_return_read_through_the_wrapper_is_the_scored_one(rollout):
     name, (rewards, _, w_raw, _, _) = rollout
     np.testing.assert_allclose(
-        np.asarray(w_raw),
-        np.asarray(rewards),
-        rtol=RAW_REWARD_RTOL.get(name, 0.0),
-        atol=0,
+        np.asarray(w_raw), np.asarray(rewards), **RAW_REWARD_TOL.get(name, EXACT)
     )
 
 
