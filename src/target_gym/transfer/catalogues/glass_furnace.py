@@ -14,8 +14,8 @@ parameter spreads (``ours.json`` gives no family range for glass, and PHYSICS.md
 unsourced numbers carry none); the cullet ratio (held by the batch plant's own loops,
 no accuracy found); the cooling share and the planned pull (computed, not measured).
 
-Unsourced magnitudes are flagged ``UNSOURCED`` in their source and listed in
-``UNSOURCED``, for the owner to accept or drop.
+Two magnitudes are unsourced and the ripple's shape is ours; the owner accepted
+all three (2026-12-07), listed in ``UNSOURCED``.
 """
 
 from target_gym.transfer.catalogues import VALVE_DEAD_BAND, VALVE_LEVELS, thirds
@@ -118,7 +118,7 @@ ENTRIES = (
         "bias",
         4,
         thirds(0.005),
-        "UNSOURCED: one reading scatter (0.005 of share) at level 3; the design's "
+        "unsourced, accepted by the owner (2026-12-07): one reading scatter (0.005 of share) at level 3; the design's "
         "scatter is itself ours (PHYSICS.md, quality reading noise)",
     ),
     Entry(
@@ -127,7 +127,7 @@ ENTRIES = (
         "bias",
         11,
         thirds(0.5),
-        "UNSOURCED: half a metre at level 3; the camera system reports the line "
+        "unsourced, accepted by the owner (2026-12-07): half a metre at level 3; the camera system reports the line "
         "normalised to its range, with no accuracy (REALITY.md [S23])",
     ),
     Entry(
@@ -144,7 +144,8 @@ ENTRIES = (
         "shift",
         "reversal_ripple",
         thirds(15.0),
-        "PARTLY SOURCED: PHYSICS.md deviation 9; a crown cycled through 25 to 30 C "
+        "amplitude sourced, shape and phase ours (owner, 2026-12-07): PHYSICS.md "
+        "deviation 9; a crown cycled through 25 to 30 C "
         "with the flame's periodic changes (Balandis and Nizeviciene, Sci. Sintering "
         "43, 2011, pp. 301-302: https://epubl.ktu.edu/object/elaba:3184407/3184407.pdf), "
         "not named as the reversal; half of 30 C at level 3. "
@@ -153,7 +154,7 @@ ENTRIES = (
     ),
 )
 
-#: Entries whose magnitude has no source yet, for the owner.
+#: Entries the owner accepted with an unsourced magnitude or shape (2026-12-07).
 UNSOURCED = ("fining_reading_bias", "batch_line_bias", "crown_reversal_ripple")
 
 
