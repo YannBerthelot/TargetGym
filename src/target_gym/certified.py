@@ -850,7 +850,7 @@ class StateEvaluator:
 
             init = (ob, state, mem, jnp.float32(0.0), before, jnp.bool_(False))
             out, _ = jax.lax.scan(body, init, jnp.arange(H))
-            _, last, _, cost, ahead, tripped = out
+            last_obs, last, last_memory, cost, ahead, tripped = out
             charge = jnp.float32(0.0)
             if stock is not None:
                 # Before the window the store at its start still lies ahead;
@@ -1173,7 +1173,7 @@ class Evaluator:
             env, P, a, b, T, stock, credit, keyed = _to_go(self.task, scenario, None)
         else:
             parts = [_to_go(self.task, scenario, p) for p in plants]
-            env, _, a, b, T, stock, credit, keyed = parts[0]
+            env, first_params, a, b, T, stock, credit, keyed = parts[0]
             P = jax.tree.map(lambda *x: jnp.stack(x), *[q[1] for q in parts])
         one_params = P if plants is None else jax.tree.map(lambda x: x[0], P)
         log = reset_draws(env, one_params) if points == "rqmc" else []
