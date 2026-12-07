@@ -19,6 +19,21 @@ The design model's probes lag and report late, with noise, and stay that fast: a
 | `trim_valve_dead_band` | generic | Dead band on the stage-2 trim valve | 0.01 | 0.05 | 0.08 | of span | test only | levels 1 % (spec), 5 % (new valves), 8 % (found); spec ≤1.0 % and new valves '5% and higher' (Nelson and Davey, EnTech, Pulp & Paper Canada, 1 Dec 1999, 'Dynamic performance': [pulpandpapercanada.com](https://www.pulpandpapercanada.com/control-valve-se-lection-how-big-an-issue-1000107186/)); 'the actual dead band was 8%' (McMillan, Control Global, 6 Nov 2012: [controlglobal.com](https://www.controlglobal.com/control/distributed-control/article/11380510/is-your-control-valve-an-imposter)) |
 | `coated_electrodes` | deviation | Shift of `coating_lag` | 49 | 98 | 147 | s | dev, test | PHYSICS.md D1: a 1 mm coating 'can increase the T86 response time ... from 6 s to 5 min' (McMillan, pH Measurement Best Practices, 79th ISA Instrumentation and Automation Symposium, 2024, [emersonautomationexperts.com](https://emersonautomationexperts.com/wp-content/uploads/2024/10/MKOPSC-Symposium-2024-IAS-McMillan-pH-Best-Practices-Paper.pdf), p. 8); T86 is two time constants (McMillan, Control Global, 5 Nov 2025, [controlglobal.com](https://www.controlglobal.com/control-talk-column/article/55328201/mastering-ph-sensor-design-installation-and-maintenance-for-accurate-measurements)), so the coating adds (300 - 6) / 2 = 147 s of lag at level 3 |
 
+## The reference on these plants
+
+The record (`data/transfer/ph_neutralization.json`, rqmc, 256 episodes in 8 replicates a scenario, on rqmc until the record takes rqmc+anti) runs the reference on the design model, where it costs 0.06989 ± 8.9e-05 a step, and on every plant. The gap is the plant's cost less the design's on the same random numbers, as a share of the design's; the worst is the worst decile of the eight plants. On the level 1 dev plants the reference trips on 0.00% of episodes on its worst plant (the gate allows 1 in 30), and no null policy beats it at the median.
+
+| Split | Level | Median gap | Worst gap | Trips |
+|---|---|---|---|---|
+| dev | 1 | +0.34 % | +0.75 % | 0.00% |
+| dev | 2 | +0.80 % | +1.56 % | 0.00% |
+| dev | 3 | +1.94 % | +3.18 % | 0.00% |
+| test | 1 | +0.14 % | +0.68 % | 0.00% |
+| test | 2 | +0.77 % | +1.83 % | 0.00% |
+| test | 3 | +2.92 % | +19.16 % | 0.00% |
+
+No plant trips. The gap grows with the level on both splits. The worst test plant at level 3, +19 %, combines a 6.8 % dead band on the reagent valve with electrodes coated to a 120 s lag and a discharge probe reading 0.16 pH low. A plant with nearly the same biases, a 6.0 % dead band and a 63 s coating, costs +4.8 %: the reference's loop meets a sticking valve through a slow probe.
+
 ## Left out, and why
 
 Electrode drift within an episode (the one rate found, 0.002 pH a day under lab conditions, moves a reading 2e-4 pH in a 2 h window; McMillan, Control Global, 5 Nov 2025); valve lag and rate (valves answer in 1 to 2 s, McMillan 2012, under the 5 s step; their slow answer to small steps is the dead band's); every spread (no source gives a family range for any of the task's numbers: ours.json, owner 2026-11-12); a second buffer species (D2: no source sizes one); the upsets and the permit (the scenarios' and the job's). The filter-start fix pending for the observation-only MPC changes that controller's estimator only, not the plant, so it moves no entry here.
