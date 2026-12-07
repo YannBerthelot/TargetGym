@@ -881,6 +881,15 @@ on the true state, so it stays a full-state bound. `reward`, trips and the score
 read the true state. `info["measured_reward"]` is the same cost on the readings,
 with `psi` from the velocities read and any trip taken from the true state.
 
+**Left out on purpose: limits on indicated values.** On a real hold the level
+band and the maximum holding airspeed are flown and judged on the indicated
+height and airspeed, which carry the altimetry system's and the airspeed
+system's errors (owner, 2026-12-06). The design model has neither error, so its
+bands read the true state. The racetrack's hidden plant
+(`transfer.hidden.plane3d_racetrack`, docs/transfer/plane3d_racetrack.md) draws
+both and reads its limits on the indicated values; at no error it is this
+model bit for bit.
+
 ## The stream (docs/proposals/long-strata.md, S1, S1b and R8)
 
 As a continuing plant (`target_gym.stream`) the 3D tasks fly a sequence of
