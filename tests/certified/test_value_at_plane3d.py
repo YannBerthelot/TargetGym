@@ -6,9 +6,11 @@ the expected remaining scored cost from simulator state ``s`` before step
 ``t``, plus the remaining edge charge, over the window's length. Averaged over
 reset states at t = 0 it is ``value``. The racetrack's window charges and
 credits the flight energy it ends with against what it began with
-(``plane3d.hold.stored_value``), so both sides carry that charge there. Its
-wind scenario checks that a scenario's params reach the state's runs as they
-reach ``value``'s. The heading, circle and figure-8 run on their frozen
+(``plane3d.hold.stored_value``), so both sides carry that charge there; the
+expert ends its windows with about the energy it began with, so the charge is
+under this test's resolution (dropping it from ``value_at`` passed). Its wind
+scenario checks that a scenario's params reach the state's runs as they reach
+``value``'s (``value_at`` on the normal scenario's params failed it). The heading, circle and figure-8 run on their frozen
 references, their shipped experts.
 """
 
