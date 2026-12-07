@@ -80,3 +80,7 @@ class CoatedPH(PHNeutralization):
         if coated is None:
             return obs
         return pick(lag > 0, obs.at[jnp.array(PROBES)].set(coated), obs)
+
+    # The plant now, with no instrument (``base.true_obs``): the coating is the
+    # probes', so it is the design's, and reading it draws no sensor noise.
+    get_obs.__wrapped__ = PHNeutralization.get_obs.__wrapped__
