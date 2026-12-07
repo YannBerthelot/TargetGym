@@ -904,6 +904,14 @@ from 39 000 ft down, so its drag and thrust margin there differ from the
 A320-233's. The card names it as plane's deviation from the family; the hidden
 plants do not carry it (`transfer.catalogues.plane`).
 
+**Hidden plants (lens program, 2026-12-07).** plane, plane_energy and plane_sine
+share one catalogue of the airframe's instrument and actuator errors
+(`transfer.catalogues.plane`, with the airspeed bias on each task's own
+airspeed), and one hidden env, `transfer.hidden.plane`: the altitude and speed
+bands read on what the instruments show, the fuel on the true state (owner,
+2026-12-06). It holds no physics the design model leaves out; D5 stays off the
+plants. At its defaults it is the design model, its reward to 2 float32 steps.
+
 ## 6. Validation method
 
 Structural claims are tested from first principles; parameter claims against the

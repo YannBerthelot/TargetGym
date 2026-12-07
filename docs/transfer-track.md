@@ -10,7 +10,9 @@ differ from their models.
 
 It runs on the six scored tasks: `hvac`, `cstr`, `reactor`, `wind_turbine`,
 `distillation` and `plane`. Each value on it is a [certified value](certified-evaluation.md),
-with its standard error.
+with its standard error. Tasks under review get hidden plants too, so a policy
+can be checked on them before they are scored:
+`plane_energy` and `plane_sine`.
 
 ## Scoring a policy on hidden plants
 
@@ -76,7 +78,8 @@ summed values with its interval. Use `dev` plants to develop, and report
   The tables are on each task's page: [hvac](transfer/hvac.md),
   [cstr](transfer/cstr.md), [reactor](transfer/reactor.md),
   [wind_turbine](transfer/wind_turbine.md),
-  [distillation](transfer/distillation.md) and [plane](transfer/plane.md).
+  [distillation](transfer/distillation.md), [plane](transfer/plane.md),
+  [plane_energy](transfer/plane_energy.md) and [plane_sine](transfer/plane_sine.md).
 - **Same job.** A hidden plant keeps the task's observation and action spaces,
   its scenarios and its score. Only the plant changes.
 - **wind_turbine's record is on its seed set.** Its design and plant values
