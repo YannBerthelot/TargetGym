@@ -120,6 +120,20 @@ SCALES = {
         high=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 355.4, 1.2),
         reward=3.206,
     ),
+    # Free lime and its day's limit in percent, 0 to lime_max 5 (the trip);
+    # the burning zone from T_bz_min 1620 K, below which the kiln has gone cold,
+    # to T_bz_max 1900 K, the ring limit; the gas at the kiln inlet and the
+    # back-end material on the same 300 to 1900 K span as any temperature the
+    # kiln holds, from ambient to the ring limit; the raw-meal feed 0.5 to 1.5
+    # times raw_meal_nominal 53.82 kg/s (env.py's clip, 26.91 to 80.73); fuel
+    # and speed in percent of their ranges. Reward: one 30 s step of coal at the
+    # nominal fuel_nominal 1.78 kg/s of fuel_lhv 26 MJ/kg, priced as
+    # coal_cost_per_joule: coal 4.156e-9 plus its CO2 6.130e-9 EUR/J, EUR 14.281.
+    "cement_kiln": Scale(
+        low=(0.0, 1620.0, 300.0, 300.0, 26.91, 0.0, 0.0, 0.0),
+        high=(5.0, 1900.0, 1900.0, 1900.0, 80.73, 100.0, 100.0, 5.0),
+        reward=14.281,
+    ),
 }
 
 

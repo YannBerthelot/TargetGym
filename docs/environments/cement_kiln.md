@@ -1,11 +1,8 @@
 # Cement Kiln
 
-!!! note "Under review"
-    Cement Kiln is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
-
 <p align="center"><img src="../../videos/cement_kiln/pid_output.gif" width="480px"/></p>
 
-Hold the free lime in the clinker leaving a 3000 t/day rotary kiln with fuel and kiln speed. Free lime answers a fuel change only as material travels the kiln, half of it after about one residence time; kiln speed moves that delay itself; and eight readings stand in for 64 dynamic states. Overheating the kiln or letting it go cold trips it.
+Hold the free lime in the clinker leaving a 3000 t/day rotary kiln under the day's limit with the least coal, using fuel and kiln speed. Free lime answers a fuel change only as material travels the kiln, half of it after about one residence time; kiln speed moves that delay itself; and eight readings stand in for 64 dynamic states. Overheating the kiln or letting it go cold trips it.
 
 ```python
 import target_gym as tg
@@ -19,8 +16,8 @@ env, params = tg.make("cement_kiln")
 | Observation space | `Box((8,))` |
 | Tracked variable(s) | discharge free lime (%) |
 | Episode length | 700 steps of 30 s (5.83 h) |
-| Cite as | `cement_kiln-v5` |
-| Status | Under review, not scored |
+| Cite as | `cement_kiln-v6` |
+| Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/cement_kiln/PHYSICS.md) |
 
 ## Action space
@@ -46,7 +43,7 @@ actuator range inside the environment.
 | 4 | `raw_meal` feed rate (kg/s), the disturbance |
 | 5 | fuel, percent of its range |
 | 6 | kiln speed, percent of its range |
-| 7 | target free lime (%) |
+| 7 | the day's free-lime limit (%), drawn in 1.0 to 2.0 % a window |
 
 ## Rewards
 
@@ -56,7 +53,7 @@ Every environment in this suite scores on one contract. The reward is
 minus the sum of non-negative costs: a tracking cost where the task
 holds a target, a running cost for what the plant consumes or fails to
 deliver, and a failure cost for trips out of the operating envelope.
-This task's terms are `tracking`, `running`, `failure`, reported
+This task's terms are `fuel`, `carbon`, `off_spec`, `failure`, reported
 each step in `info["reward_terms"]`.
 The reward is never positive, and its scale differs
 by orders of magnitude between plants. Some plants are
@@ -74,9 +71,24 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 700 steps.
 
+## Reference and ceiling
+
+What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
+
+| Line | What it is | Cost per step | Trips |
+|---|---|---|---|
+| Best null policy | the cheapest of the simple policies | not current | |
+| Reference | the controller to beat | not current | |
+| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
+| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
+
+Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
+
+The ceiling reads what the policy does not observe: the solid's and the wall's temperature in every zone of the kiln; the calcined fraction and the free lime in every zone. Part of the room may be out of reach of a policy that reads only the observations.
+
 ## Baselines
 
-Not measured. A PID and an MPC ship and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
+The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
 
 ## Arguments
 
@@ -98,7 +110,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `tracking_exponent` | 2 | - |
 | `c_hold` | 1.824 | kg/s |
 | `running_weight` | 1 | - |
-| `failure_cost` | 14112 | reward |
+| `failure_cost` | 61.938 | EUR |
 | `restart_steps` | 2880 | steps |
 | `rho_floor_tracking` | 0.00956484 | reward |
 | `rho_floor` | 0.00956484 | reward |
@@ -149,4 +161,12 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `T_bz_min` | 1620 | K |
 | `lime_max` | 0.05 | - |
 | `fuel_weight` | 0 | - |
+| `coal_price_usd` | 113 | USD/t |
+| `coal_price_basis` | 2.51208e+10 | J/t |
+| `usd_per_eur` | 1.0824 | USD/EUR |
+| `co2_factor` | 9.46e-11 | t/J |
+| `co2_price` | 64.8 | EUR/t |
+| `clinker_value` | 58.8 | EUR/t |
+| `off_spec_value` | 58.8 | EUR/t |
+| `off_spec_per_percent` | 0 | EUR/t per % |
 

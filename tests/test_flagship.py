@@ -62,6 +62,7 @@ ORDER = (
     "cstr",
     "wind_turbine",
     "distillation",
+    "cement_kiln",
 )
 SCORED = set(ORDER)
 OTHERS = set(registry.REGISTRY) - SCORED
@@ -104,9 +105,9 @@ def test_a_scored_task_is_registered_and_neither_extra_nor_a_fixture():
         ("ph_neutralization", "under review"),
         ("compressor_surge", "under review"),
         # The owner, 2026-11-24: glass_furnace joins when its four pieces are
-        # done, cement_kiln ships as it is, not scored.
+        # done. cement_kiln joined under the v1 protocol (owner, 2026-12-05).
         ("glass_furnace", "under review"),
-        ("cement_kiln", "under review"),
+        ("cement_kiln", "scored"),
         ("plane", "under review"),
         ("four_tank", "extra"),
         ("battery", "extra"),

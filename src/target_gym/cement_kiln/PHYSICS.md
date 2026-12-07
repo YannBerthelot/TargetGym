@@ -135,8 +135,7 @@ omitting the clinker-formation term entirely.
 ### Task: `cement_kiln`
 
 Hold the free lime in the clinker leaving a 3000 t/day rotary kiln under the
-day's limit at least coal, with fuel and kiln speed (v6, the v1 job:
-docs/proposals/v1-cement-kiln.md). Free lime answers a fuel change only as material travels the
+day's limit with the least coal, using fuel and kiln speed. Free lime answers a fuel change only as material travels the
 kiln, half of it after about one residence time; kiln speed moves that delay
 itself; and eight readings stand in for 64 dynamic states. Overheating the kiln
 or letting it go cold trips it.

@@ -94,7 +94,10 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: picker 2026-11-30, "Wind, on its session's picks"; docs/proposals/v1-wind-turbine.md).
 #: distillation joined once its observation-only MPC beat the frozen cascade
 #: with an interval above zero on PR 228's score (owner, picker 2026-11-29;
-#: +6.6 % on 2026-11-30).
+#: +6.6 % on 2026-11-30). cement_kiln joined under the v1 task protocol once its
+#: observation-only MPC beat the frozen expert with an interval above zero at
+#: both ends of the off-spec price bracket (owner, picks of 2026-12-05;
+#: docs/proposals/v1-cement-kiln.md).
 #:
 #: A task joins with the owner's pick by appending its name here, on a line of
 #: its own, and one entry in each place that reads the set: the same name in
@@ -116,6 +119,7 @@ FLAGSHIP = (
     "cstr",
     "wind_turbine",
     "distillation",
+    "cement_kiln",
 )
 
 #: What each scored task's ceiling reads that its policy does not observe (owner,
@@ -164,6 +168,16 @@ CEILING_READS = {
         "the composition on every stage of the column",
         "the feed's composition",
         "when the feed's rate and composition steps come, and their sizes",
+    ),
+    # cement_kiln/oracle.py ``kiln_model``: state_x is the solid's and the wall's
+    # temperature, the calcined fraction and the free lime in every zone (the
+    # policy reads the burning zone's hottest charge, the gas at the inlet, the
+    # back-end material and the discharge free lime). The planner reads the
+    # raw-meal feed's deviation now and carries it on its mean path, and the
+    # day's free-lime limit as observed, so it reads no future draws.
+    "cement_kiln": (
+        "the solid's and the wall's temperature in every zone of the kiln",
+        "the calcined fraction and the free lime in every zone",
     ),
 }
 
