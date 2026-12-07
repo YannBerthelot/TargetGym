@@ -66,7 +66,12 @@ DEFAULT_TIE = 1e-3
 #: Rows that are test fixtures, not tasks.
 FIXTURES = ("first_order",)
 #: Tasks whose reference is the shipped expert (reference_ladder ``--expert``).
-EXPERT_REFERENCE = ("reactor",)
+#: cement_kiln has no ladder row: its frozen reference is its rule-scaled expert
+#: (owner, 2026-12-05; docs/proposals/v1-cement-kiln.md).
+EXPERT_REFERENCE = (
+    "reactor",
+    "cement_kiln",
+)
 #: Tasks whose oracle may not be run, with the reason J3 prints. pH's oracle was
 #: rebuilt for the job score on the shared solver (#199), so it is measured.
 MPC_NOT_MEASURED: dict[str, str] = {
