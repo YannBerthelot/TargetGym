@@ -9,6 +9,25 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### cement_kiln on hidden plants, with a certified value (2026-12-07)
+
+- `transfer.catalogue("cement_kiln")` lists eleven errors, each sourced or
+  marked as ours: five readings' biases, the lab's free-lime delay, the coal
+  feed's lag and, on test plants only, its dead band; the secondary air's and
+  the hot meal's sourced spreads; and the hot meal 50 to 100 K hotter than the
+  design's 800 C, held by `transfer.hidden.cement_kiln`.
+- A hidden kiln is lined out where it can run: where its nominal coal would
+  leave it past a trip (a cooler drawn near 800 C leaves over 5 % free lime),
+  its reset lines it out at the coal that gives the design reset's free lime.
+  Elsewhere its reset is the design's own.
+- Its transfer record (`data/transfer/cement_kiln.json`) gives the
+  reference's gap at the median plant: +25 % on dev and +33 % on test at level
+  1, with no trip, and +59 % and +155 % at level 3, where the reference trips
+  in 1 to 40 % of the episodes on 10 of the 16 plants (the task page says
+  where).
+- `certified.value` runs it on plain MC (`AUTO`): 1 % of the value in about
+  50 episodes, with no trip in a census of 4,096.
+
 ### cement_kiln joins the scored suite, frozen as `TargetGym/cement_kiln-v1` (2026-12-07)
 
 The kiln's v1 build under the task protocol, on the owner's picks of 2026-12-05

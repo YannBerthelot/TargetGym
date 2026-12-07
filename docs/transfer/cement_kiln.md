@@ -30,3 +30,38 @@ Observations: 0 free lime (%), 1 burning-zone pyrometer (K), 2 exhaust thermocou
 ## Left out, and why
 
 The kiln drive's rate (no published limit in operation: its 60 s is a start-up ramp, Blaiklock, World Cement, May 2011); a coal's lot-to-lot heating value and the feed's short-term scatter (not found); the raw meal's burnability (free lime moves 0.33 points per point of lime saturation at 1400 C, Miller via the CII manual p. 28, but mapping it onto `A_clinker` takes a fit not made); the shell's heat loss (the CII manual's 25 to 35 kcal/kg, p. 54, not yet compared with the model's).
+
+## The reference on these plants
+
+The reference is the kiln's shipped expert, run on every plant from the same
+reset as the design model, plain Monte Carlo, 256 episodes a plant
+(`data/transfer/cement_kiln.json`). It costs EUR 15.54 a step on the design
+model. The gap is its extra cost on a plant.
+
+| Split, level | Gap at the median plant | Gap on the worst plant | Plants where it trips |
+| --- | --- | --- | --- |
+| dev, 1 | +24.7 % | +47.9 % | none |
+| test, 1 | +33.4 % | +47.9 % | none |
+| dev, 2 | +44.2 % | +103 % | none |
+| test, 2 | +64.5 % | +90.8 % | 1 of 8, in 1 % of episodes |
+| dev, 3 | +59.2 % | +379 % | 3 of 8, in 1 to 40 % of episodes |
+| test, 3 | +155 % | +672 % | 7 of 8, in 1 to 14 % of episodes |
+
+On the level-1 dev plants it never trips, and no null policy beats it, so the
+record's gates pass. At level 3 every trip is raw clinker, free lime over the
+5 % trip; none is the 1900 K ring limit or a cold burning zone (64 episodes on
+each plant that trips, 2026-12-07). They fall on two kinds of plant:
+
+- a cooler drawn at 880 to 940 C leaves the kiln at 3 to 5 % free lime at its
+  reset, close to the trip (dev plant 0, at 4.99 %, trips in 40 % of its
+  episodes);
+- a cooler drawn at 1140 to 1155 C leaves it hot and nearly free of lime at
+  reset, and the expert's moves down from there overshoot into raw clinker
+  (test plants 3 and 6, 14 and 9 % of episodes).
+
+Both under the level's errors on the free-lime loop: half an hour more on the
+assay, its 0.15-point bias, and a 3 min lag on the coal, with on test plants
+an 8 % dead band on the coal feed.
+
+A plant whose nominal coal would start it past a trip is lined out at the
+coal that gives the design reset's free lime, so no plant starts tripped.
