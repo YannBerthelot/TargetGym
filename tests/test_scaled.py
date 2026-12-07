@@ -7,7 +7,9 @@ wrapper, score unchanged"), not from the code:
   constants taken from each plant's documented ranges;
 - it never touches the scored return: a policy's return read through the
   wrapper (``info["raw_reward"]``) is the one the env gives without it, to the
-  bit, and ``score_policy`` and the charter records read the raw reward;
+  bit, and ``score_policy`` and the charter records read the raw reward; on
+  plane3d_racetrack and plane to 2 float32 steps (owner, 2026-12-07, "Bound
+  these two at 2 ulp", ``RAW_REWARD_RTOL``);
 - stated range: a plant inside its documented ranges gives scaled observations
   in [-1, 1], so the shipped expert's short rollout on each of the five suite
   tasks stays there;
@@ -27,6 +29,16 @@ from target_gym import scaled
 from target_gym.charter import FLAGSHIP
 
 STEPS = 100
+
+#: The tasks whose raw reward through the wrapper may differ from the env's by
+#: 2 float32 steps, and that bound (owner, 2026-12-07, "Bound these two at 2
+#: ulp"); every other task is held to the bit. Their states through the wrapper
+#: are bit-identical, but XLA's compilation sets the reward's float32 rounding:
+#: plane3d_racetrack's reward recomputed from the same states in a third
+#: program differs from the env's in 43 of 100 steps (one step in 13 of 100
+#: through the wrapper, 1.1e-7 relative, 2026-12-07); the aircraft session found
+#: the same on plane. A task not listed here that drifts still fails.
+RAW_REWARD_RTOL = {"plane3d_racetrack": 2.4e-7, "plane": 2.4e-7}
 
 
 def _rollouts(name: str):
@@ -79,7 +91,12 @@ def test_every_suite_task_has_documented_constants():
 @pytest.mark.medium
 def test_the_return_read_through_the_wrapper_is_the_scored_one(rollout):
     name, (rewards, _, w_raw, _, _) = rollout
-    np.testing.assert_array_equal(np.asarray(w_raw), np.asarray(rewards))
+    np.testing.assert_allclose(
+        np.asarray(w_raw),
+        np.asarray(rewards),
+        rtol=RAW_REWARD_RTOL.get(name, 0.0),
+        atol=0,
+    )
 
 
 @pytest.mark.medium
