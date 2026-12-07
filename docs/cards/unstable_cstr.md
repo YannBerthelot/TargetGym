@@ -1,6 +1,6 @@
 # Unstable CSTR: the task card
 
-A v1 candidate, not frozen yet; its development stamp is unstable_cstr-v7.
+Frozen as `TargetGym/unstable_cstr-v1` on 2026-12-07 at commit `15f2d62441` (unstable_cstr-v7).
 
 ## The job
 
@@ -58,3 +58,12 @@ A task waits until every one does (items 2 and 3, the owner's reading of 2026-11
 - A published on-grade tolerance on the zone's temperature. The 1 K band is the project's own. A patent brackets it: a zone held to +-0.75 to 1 C kept the melt index to +-0.1 g/10 min, and +-2.5 to 3 C let it move +-0.3 (US 5,965,674, Table 1, Example 3).
 - Credit for conversion inside the band. Production rises 0.6 % a kelvin, which the grade, not the score, bounds: inside the band nothing is charged or credited.
 - The initiator's cost, the ethylene vented on a trip, and the reactor's other zones: one perfectly mixed zone stands for the autoclave.
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/unstable_cstr-v1")
+```
