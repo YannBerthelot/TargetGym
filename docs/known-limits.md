@@ -50,8 +50,8 @@ reported here and fixed together in the first batch of `<task>-v2` versions.
   at the end of a scored window. On `cstr`, pushing the feed to its top for the
   last 15 min gains about 0.9 % of the cost, since the reactor overheats only
   after the window; the observation has no clock. On `wind_turbine`, torque at
-  its top for the window's last 5 s gains 0.33 points of the reference's cost
-  in the near-rated scenario. On `distillation`, a plan that knows the state
+  its top for the window's last 5 s gains 0.36 points of the reference's cost,
+  all of it in the near-rated scenario. On `distillation`, a plan that knows the state
   draws about 1.4 kmol of purity down in the last 50 min, about 0.1 % of the
   score. The cards quantify each task's.
 
@@ -70,7 +70,11 @@ reported here and fixed together in the first batch of `<task>-v2` versions.
 The frozen records were run on CPU, with the Python and JAX versions each
 record names. A run on another machine, another JAX version or a GPU agrees up
 to floating-point rounding, which can move a seed's cost slightly; in a study
-of the wind turbine's MPC, a GPU episode came within 4 % of the CPU one.
+of the wind turbine's MPC, a GPU episode came within 4 % of the CPU one. One
+line moves more: the cost of doing nothing on `wind_turbine` moves by up to
+17 % between software stacks, since with the pitch held only the overspeed
+supervisor acts on the rotor and that loop carries rounding far. Its card says
+how CI checks it.
 
 ## Tasks outside the scored suite
 

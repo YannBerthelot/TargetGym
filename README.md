@@ -197,12 +197,13 @@ five only.
 | [`reactor`](docs/environments/reactor.md) | A pressurised water reactor following a day's load plan | `TargetGym/reactor-v1` | [card](docs/cards/reactor.md) | +68.6 % |
 | [`hvac`](docs/environments/hvac.md) | An office heated through a concrete slab | `TargetGym/hvac-v1` | [card](docs/cards/hvac.md) | +20.5 % |
 | [`cstr`](docs/environments/cstr.md) | A jacketed exothermic reactor run for what it makes | `TargetGym/cstr-v1` | [card](docs/cards/cstr.md) | +14.1 % |
-| [`wind_turbine`](docs/environments/wind_turbine.md) | A 5 MW turbine above rated wind, sparing its tower and pitch system | `TargetGym/wind_turbine-v1` | [card](docs/cards/wind_turbine.md) | +68.8 % |
+| [`wind_turbine`](docs/environments/wind_turbine.md) | A 5 MW turbine above rated wind, sparing its tower and pitch system | `TargetGym/wind_turbine-v1` | [card](docs/cards/wind_turbine.md) | +64.9 % |
 | [`distillation`](docs/environments/distillation.md) | A 40-tray binary column held on spec with the least boilup | `TargetGym/distillation-v1` | [card](docs/cards/distillation.md) | +6.6 % |
 
 The room is how much an MPC that reads only the observation saves over the
-reference, on the scoring seeds; each card gives its interval and every other
-baseline. It is an upper bound on what a deployed controller would gain, not a
+reference, on the scoring seeds (on wind_turbine, seeds 200 to 203 of each
+scenario, since a window takes its MPC 5 to 11 h on one CPU); each card gives
+its interval and every other baseline. It is an upper bound on what a deployed controller would gain, not a
 ceiling on the score. PPO and SAC, 30 runs each of about 200,000 steps, lose to
 the reference on every frozen task.
 

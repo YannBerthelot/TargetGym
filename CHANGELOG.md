@@ -36,8 +36,9 @@ The room is the saving over the frozen reference of an MPC that reads only the
 observation, on the scoring seeds 200 to 209, with a 95 % interval. It is an
 upper bound on what a deployed controller would gain, since the MPC plans on the
 task's own model. wind_turbine's MPC ran on seeds 200 to 203 of each scenario,
-since a window takes it 5 to 11 h on one CPU. PPO and SAC, 30 runs each of about 200,000 steps, lose to the
-reference on every frozen task; their lines are on the cards.
+since a window takes it 5 to 11 h on one CPU. PPO and SAC, 30 runs each of
+about 200,000 steps, lose to the reference on every frozen task; their lines
+are on the cards.
 
 - **`tg.FLAGSHIP`** names the scored tasks.
 - **`gymnasium.make("TargetGym/<task>-v1")`** gives a frozen task's scored

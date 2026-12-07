@@ -225,7 +225,7 @@ README_ROOM = {
     "reactor": 0.686,
     "hvac": 0.205,
     "cstr": 0.141,
-    "wind_turbine": 0.688,
+    "wind_turbine": 0.649,
     "distillation": 0.066,
 }
 
