@@ -489,3 +489,214 @@ class GlassOracle:
 def make_glass_furnace_mpc(env, params, seed=None, **kwargs):
     """The oracle for one episode: with ``seed``, full foresight of it."""
     return GlassOracle(env, params, seed=seed, **kwargs)
+
+
+# The observation-only MPC (v1 item 5): the line ``scripts/record_v1.py`` records as
+# ``mpc``. It is the planner above without foresight, handed a particle filter's
+# estimate in place of the true state, and run on the host.
+#
+# - The filter is 512 copies of the plant on paths of the walks of their own, started
+#   from the task's reset law on a key no episode runs on, weighed on the crown, floor
+#   and canal couples (1 K), the fining share and the defects, and the batch line
+#   (0.5 m), and resampled under half the effective count. It is told what the
+#   controller knows exactly: the pull and cullet charged (observations 8 and 10), and a
+#   planned pull change once the pull planned ahead (observation 9) announces it, its
+#   start read off the ramp (``PullAnnouncement``). Before that no copy expects one. A
+#   gas swing is never announced: each copy keeps the onset its reset drew, and the
+#   readings weigh them.
+# - The planner gets the filter's weighted mean, a new plan each knot, the fining mark
+#   priced at the spread of the filter's own copies on sampled paths of the walks (64
+#   of them). It plans a gas swing only once most of the weight says it has started, at
+#   their weighted onset (``planned_gas_onset``).
+#
+# Ours, all of it tuning: the particle counts, the couples' weights, the 0.5 rule on the
+# gas onset. Measured 2026-12-05 to 12-07 on seeds 200 to 209 (4 h knots, 512
+# particles): 1.18 % under the frozen cascade, 95 % interval 0.76 to 1.60 %, 4.3 to 7.3
+# h an episode on one smithers lane.
+
+#: An event that is not expected: its start, h, beyond any episode.
+NEVER = 1.0e9
+#: The filter's own key: no episode runs on it.
+OWN = jax.random.fold_in(jax.random.PRNGKey(0), 2)
+#: Readings weighed, and the scatter each is weighed at (ours: 1 K a couple, the
+#: fining scatter, 0.5 m on the batch line).
+CHANNELS = np.array([0, 1, 2, 3, 4, 11, 12])
+SCATTER = np.array([1.0, 1.0, 1.0, 1.0, E.FINING_SCATTER, 0.5, E.FINING_SCATTER])
+PULL, CULLET = E.WALKS.index("pull"), E.WALKS.index("cullet")
+PARTICLES, PRICED = 512, 64
+
+
+class PullAnnouncement:
+    """When a planned pull change starts, h, from the reading of the pull planned
+    ``pull_notice_h`` ahead: ``planned_pull(hours + notice)``, which leaves the base
+    pull only once the change is announced. Its share of the ramp then gives the
+    start. ``update`` returns None until then."""
+
+    def __init__(self, params):
+        self.p, self.start = params, None
+
+    def update(self, hours: float, planned_ahead: float):
+        p = self.p
+        size = float(p.pull_change)
+        if self.start is None and size != 0.0:
+            share = (float(planned_ahead) / float(p.pull) - 1.0) / size
+            if share > 1e-5:  # float32's resolution of the reading, about 1e-6
+                ahead = hours + float(p.pull_notice_h)
+                self.start = ahead - min(share, 1.0) * float(p.pull_ramp_h)
+        return self.start
+
+
+def planned_gas_onset(onsets, logw, hours):
+    """The gas swing's onset the planner plans on: the weighted mean onset of the
+    copies whose swing has started by ``hours``, once they hold most of the weight;
+    otherwise none (``NEVER``)."""
+    w = jax.nn.softmax(logw)
+    started = onsets <= hours
+    share = jnp.sum(jnp.where(started, w, 0.0))
+    mean = jnp.sum(jnp.where(started, w * onsets, 0.0)) / jnp.maximum(share, 1e-12)
+    return jnp.where(share >= 0.5, mean, NEVER)
+
+
+class ReadingsFilter:
+    """A particle filter on the plant itself under the scenario's ``params``. A carry
+    is ``(particles, log weights, key)``; ``pull_start`` is what the readings have
+    announced of a pull change (``NEVER`` before)."""
+
+    def __init__(self, env, params, n=PARTICLES):
+        self.env, self.p, self.n = env, params, n
+        p, quiet = params, params.replace(sensor_noise_scale=0.0)
+
+        def told(states, y, pull_start):  # what the controller knows exactly
+            events = states.events.at[:, 0].set(pull_start)
+            until = states.event_until.at[:, 0].set(pull_start + p.event_hold_h)
+            states = states.replace(events=events, event_until=until)
+            planned = jax.vmap(
+                lambda s: E.planned_pull(E.event_hours(s.time, s, p), s, p)
+            )(states)
+            walk = states.walk.at[:, PULL].set(y[8] / planned - 1.0)
+            walk = walk.at[:, CULLET].set(y[10] - p.cullet)
+            return states.replace(
+                walk=walk, pull=jnp.full(n, y[8]), cullet=jnp.full(n, y[10])
+            )
+
+        def weigh(states, logw, key, y):
+            read = jax.vmap(lambda s: env.get_obs(s, quiet))(states)
+            miss = (y[CHANNELS] - read[:, CHANNELS]) / SCATTER
+            logw = logw - 0.5 * jnp.sum(miss**2, axis=1)
+            w = jax.nn.softmax(logw)
+            count = 1.0 / jnp.sum(w**2)
+            key, k_pick = jax.random.split(key)
+            at = (jax.random.uniform(k_pick) + jnp.arange(n)) / n
+            pick = jnp.clip(jnp.searchsorted(jnp.cumsum(w), at), 0, n - 1)
+            again = count < n / 2
+            states = jax.tree.map(lambda a: jnp.where(again, a[pick], a), states)
+            return (states, jnp.where(again, jnp.zeros(n), logw), key), count
+
+        def start(key, y, pull_start):
+            k_reset, key = jax.random.split(key)
+            reset = lambda k: env.reset_env(k, p)[1]  # noqa: E731
+            states = jax.vmap(reset)(jax.random.split(k_reset, n))
+            states = told(states, y, pull_start)
+            return weigh(states, jnp.zeros(n), key, y)[0]
+
+        def step(carry, fuel, y, pull_start):
+            states, logw, key = carry
+            key, k_step = jax.random.split(key)
+            action = E.to_action(fuel, p)
+            one = lambda k, s: env.step_env(k, s, action, p)[1]  # noqa: E731
+            states = jax.vmap(one)(jax.random.split(k_step, n), states)
+            return weigh(told(states, y, pull_start), logw, key, y)
+
+        def averaged(carry, hours):  # one state: the weighted mean, gas onset planned
+            states, logw, _ = carry
+            w = jax.nn.softmax(logw)
+            mean = lambda a: jnp.tensordot(w, a, 1).astype(a.dtype)  # noqa: E731
+            whole = lambda a: jnp.issubdtype(a.dtype, jnp.floating)  # noqa: E731
+            out = jax.tree.map(lambda a: mean(a) if whole(a) else a[0], states)
+            onset = planned_gas_onset(states.events[:, 1], logw, hours)
+            return out.replace(
+                events=out.events.at[1].set(onset),
+                event_until=out.event_until.at[1].set(onset + p.event_hold_h),
+            )
+
+        def shown(carry, key, k):  # k copies drawn by weight
+            states, logw, _ = carry
+            at = (jax.random.uniform(key) + jnp.arange(k)) / k
+            pick = jnp.searchsorted(jnp.cumsum(jax.nn.softmax(logw)), at)
+            return jax.tree.map(lambda a: a[jnp.clip(pick, 0, n - 1)], states)
+
+        self.start, self.step = jax.jit(start), jax.jit(step)
+        self.averaged = jax.jit(averaged)
+        self.shown = jax.jit(shown, static_argnums=2)
+
+
+class ReadingsPlanner(GlassOracle):
+    """The library's planner on the filter's mean, pricing the spread of ``priced``
+    of the filter's copies on sampled paths. ``carry`` is the filter's, set by the
+    policy before each step."""
+
+    def __init__(self, env, plan, filt, priced=PRICED, **kwargs):
+        super().__init__(env, plan, **kwargs)
+        self.filt, self.carry, lead = filt, None, self.lead
+        mean_p = plan.replace(walk_sd=(0.0,) * len(E.WALKS))
+        told_keys = jax.random.split(jax.random.PRNGKey(0), lead)
+
+        def spread(some, state, key):
+            valve = jnp.full(lead, state.fuel)
+            told = _scan(env, mean_p, state, told_keys, valve)[1][2]
+            keys = jax.vmap(lambda k: jax.random.split(k, lead))(
+                jax.random.split(key, priced)
+            )
+            path = lambda s, ks: _scan(env, plan, s, ks, valve)[1][2]  # noqa: E731
+            return jnp.sqrt(jnp.mean((jax.vmap(path)(some, keys) - told) ** 2, 0))
+
+        self.priced, self.price = priced, jax.jit(spread)
+
+    def _without_foresight(self, state, t, n):
+        key = jax.random.fold_in(self.carry[2], n)
+        some = self.filt.shown(self.carry, key, self.priced)
+        self._spread = np.asarray(self.price(some, state, jax.random.fold_in(key, 1)))
+        return super()._without_foresight(state, t, n)
+
+
+class ReadingsMPC:
+    """The observation-only MPC as a host policy: the filter updated on each
+    reading and the valve last asked, the planner stepped on its mean."""
+
+    def __init__(self, env, params, plan, particles=PARTICLES, priced=PRICED, **kw):
+        self.p, self.hour = params, float(params.delta_t) / 3600.0
+        self.filt = ReadingsFilter(env, params, particles)
+        self.planner = ReadingsPlanner(env, plan, self.filt, priced, **kw)
+        self.reset()
+
+    def reset(self):
+        self.planner.reset()
+        self.planner.plans, self.planner.kept = [], 0
+        self.carry, self.asked, self.t, self.fewest = None, None, 0, np.inf
+        self.pull = PullAnnouncement(self.p)
+
+    def __call__(self, obs):
+        y = jnp.asarray(obs, jnp.float32)
+        hours = self.t * self.hour
+        start = self.pull.update(hours, float(y[9]))
+        known = jnp.float32(NEVER if start is None else start)
+        if self.carry is None:
+            self.carry = self.filt.start(OWN, y, known)
+        else:
+            self.carry, count = self.filt.step(self.carry, self.asked, y, known)
+            self.fewest = min(self.fewest, float(count))
+        self.planner.carry = self.carry
+        n = len(self.planner.plans)
+        a = self.planner.step(None, self.filt.averaged(self.carry, hours))
+        if len(self.planner.plans) > n and len(self.planner.plans) % 6 == 0:
+            jax.clear_caches()  # each plan compiles its own horizon
+        self.asked = jnp.float32(E.to_fuel(a, self.p))
+        self.t += 1
+        return np.full((1,), a, np.float32)
+
+
+def observation_only_mpc(env, params, plan, **kwargs):
+    """The line ``record_v1.py`` records as ``mpc``: ``params`` the scenario's
+    configuration, noise included, which the filter runs; ``plan`` the planner's
+    (``experts.mpc.plan_params``)."""
+    return ReadingsMPC(env, params, plan, **kwargs)
