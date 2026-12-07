@@ -87,7 +87,11 @@ LINE_SEEDS = {"mpc": 4}
 #: A task's own sizes where the owner picked more seeds for a line, as
 #: ``{"task": {"mpc": 10}}`` with the pick beside it: each build adds its own
 #: entry (``charter.FLAGSHIP``'s checklist).
-TASK_LINE_SEEDS: dict[str, dict[str, int]] = {}
+TASK_LINE_SEEDS: dict[str, dict[str, int]] = {
+    # glass_furnace's room is read on all ten (owner, picker 2026-12-06, "Run seeds
+    # 204 to 209"): on 200 to 203 alone its interval touched zero.
+    "glass_furnace": {"mpc": 10},
+}
 
 
 def line_seeds(task: str, line: str, seeds: int) -> int:

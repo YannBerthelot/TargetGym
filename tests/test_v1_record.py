@@ -168,6 +168,13 @@ def test_a_tasks_own_line_size_overrides_the_default(monkeypatch):
     assert record_v1.line_seeds("hvac", "mpc", 10) == 4
 
 
+def test_glass_furnaces_mpc_line_runs_the_owners_ten_seeds():
+    """The owner's pick of 2026-12-06, "Run seeds 204 to 209": glass_furnace's room
+    is read on seeds 200 to 209 of every scenario, so its MPC line keeps all ten."""
+    assert record_v1.line_seeds("glass_furnace", "mpc", 10) == 10
+    assert record_v1.line_seeds("glass_furnace", "expert", 10) == 10
+
+
 @pytest.mark.medium
 def test_a_line_sized_to_fewer_seeds_runs_the_first_and_says_so(
     stand_in_reference, tmp_path, monkeypatch
