@@ -43,9 +43,11 @@ import numpy as np
 #: with the reference (bob, 2026-12-02 and 03; scripts/certified_compare.py and
 #: certified_anti_compare.py). How many MC rollouts one RQMC rollout is worth:
 #: cstr 100 to 119 000, the reactor 9 to 107, distillation 1 on normal days and
-#: 20 to 11 000 on its steps, hvac 1.2 to 2.6. Over RQMC, at equal work:
-#: antithetic pairs 2026x on distillation's normal days, 0.3 to 1 on its steps,
-#: 0.1 to 0.6 on cstr and the reactor, 0.5 to 7 on hvac; hvac's weather in KL
+#: 20 to 11 000 on its steps, hvac 1.2 to 2.6, plane 1.8 to 620 000. Over
+#: RQMC, at equal work: antithetic pairs 2026x on distillation's normal days,
+#: 0.3 to 1 on its steps, 0.1 to 0.6 on cstr and the reactor, 0.5 to 7 on hvac,
+#: 1.9 to 396 on six of plane's scenarios and 0.2 to 0.3 on its calm,
+#: severe_zone and wave_headwind_loss (bob, 2026-12-07); hvac's weather in KL
 #: order 17 to 22x (1x on shoulder_season). wind_turbine's expected cost is set
 #: by rare trip cascades that RQMC's few replicates can miss outright, so since
 #: its re-freeze (PR 373) it is reported on its record's seeds (owner,
@@ -56,6 +58,12 @@ AUTO = {
     "reactor": "rqmc",
     "hvac": "rqmc+kl",
     "distillation": {"normal": "rqmc+anti", "*": "rqmc"},
+    "plane": {
+        "calm": "rqmc",
+        "severe_zone": "rqmc",
+        "wave_headwind_loss": "rqmc",
+        "*": "rqmc+anti",
+    },
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.
