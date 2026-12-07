@@ -177,6 +177,7 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | distillation, normal days | rqmc+anti | about 1 (instrument noise) | pairs 2 000 |
 | distillation, feed steps | rqmc | 20 to 11 000 | pairs 0.3 to 1: not used |
 | hvac | rqmc+kl | 1.2 to 2.6 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
+| unstable_cstr | rqmc | 1.8 to 4.5 on its events; the normal day cost 0 in 1 024 episodes (one costly episode in the 4 096 of its census, 0.01 % of the value) | pairs 0.6 to 2.5: not used |
 | wind_turbine | seed_set | about 1: see below | |
 
 **A published seed set.** `method="seed_set"` gives the value on the task's

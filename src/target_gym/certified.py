@@ -56,6 +56,10 @@ AUTO = {
     "reactor": "rqmc",
     "hvac": "rqmc+kl",
     "distillation": {"normal": "rqmc+anti", "*": "rqmc"},
+    # unstable_cstr (bob, 2026-12-07): RQMC is worth 1.8 to 4.5 MC rollouts on
+    # its events; its normal day cost nothing in 1 024 episodes either way.
+    # Antithetic pairs 0.6 to 2.5x, inside 8 replicates' noise: not used.
+    "unstable_cstr": "rqmc",
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.
