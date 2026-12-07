@@ -9,7 +9,8 @@ on **hidden plants** that differ from it the way real plants of the family
 differ from their models.
 
 It runs on the five scored tasks: `hvac`, `cstr`, `reactor`, `wind_turbine` and
-`distillation`. Each value on it is a [certified value](certified-evaluation.md),
+`distillation`. Three Extra tasks have hidden plants too, on references frozen
+from their charter's kept rung: `boiler_drum`, `four_tank` and `battery`. Each value on it is a [certified value](certified-evaluation.md),
 with its standard error.
 
 ## Scoring a policy on hidden plants
@@ -73,7 +74,9 @@ summed values with its interval. Use `dev` plants to develop, and report
   The tables are on each task's page: [hvac](transfer/hvac.md),
   [cstr](transfer/cstr.md), [reactor](transfer/reactor.md),
   [wind_turbine](transfer/wind_turbine.md) and
-  [distillation](transfer/distillation.md).
+  [distillation](transfer/distillation.md), and of the Extra tasks
+  [boiler_drum](transfer/boiler_drum.md), [four_tank](transfer/four_tank.md)
+  and [battery](transfer/battery.md).
 - **Same job.** A hidden plant keeps the task's observation and action spaces,
   its scenarios and its score. Only the plant changes.
 - **wind_turbine's record is on its seed set.** Its design and plant values

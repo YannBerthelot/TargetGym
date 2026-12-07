@@ -143,6 +143,9 @@ per batch:
 | distillation | 0.8 s |
 | reactor | 0.2 s (one run is exact) |
 | wind_turbine | 2.3 s |
+| boiler_drum | 0.06 s |
+| four_tank | 0.05 s |
+| battery | 0.5 s |
 
 ## How many episodes
 
@@ -178,6 +181,10 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | distillation, feed steps | rqmc | 20 to 11 000 | pairs 0.3 to 1: not used |
 | hvac | rqmc+kl | 1.2 to 2.6 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
 | wind_turbine | seed_set | about 1: see below | |
+| boiler_drum | rqmc | 12 to 210; its normal and low-load days cost exactly 0 | pairs 0.2 to 0.5: not used |
+| four_tank | rqmc | 1.7 | pairs 0.7: not used |
+| battery, price spike and negative price | rqmc+anti | 6 to 38 | pairs 4.8 and 21 |
+| battery, other days | rqmc | 2.7 to 9 | pairs 0.2 to 1.2: not used |
 
 **A published seed set.** `method="seed_set"` gives the value on the task's
 scoring seeds (its record's, 200 to 209 in every scenario), the number
@@ -192,6 +199,12 @@ those episodes. As an estimate of the expected value it carries its
 the expectation itself, use `method="mc"`: about 3 000 episodes for 1 % on
 that plant. Every task offers the mode; `auto` uses it on wind_turbine only, since the
 others reach under 1 % of their expectation in seconds to minutes.
+
+**The Extra tasks** boiler_drum, four_tank and battery are not scored, but
+their values are certified the same way, on references frozen from their
+charter's kept rung (the boiler's cascade, a PI on the other two). On the
+boiler and on four_tank an episode is fixed by its reset, so RQMC does the
+work; the boiler's first compile takes about 12 minutes on two cores.
 `value_at(..., seed_set=i)` replays exactly the rest of seed `i`'s own episode;
 it is that path's remaining cost, not an expectation, so check critics with
 the default MC instead.
