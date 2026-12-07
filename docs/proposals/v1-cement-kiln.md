@@ -112,6 +112,10 @@ step's clinker is worth about EUR 61.9.
   | every step, 200 to 209 | +12.2 % [+6.2, +17.5] | |
   | every 10 steps, 200 to 209 | +9.6 % [+5.3, +13.4] | +3.8 % [+3.3, +4.2] |
 
+  With the window's edge charged both ways (owner, 2026-12-07), re-planning
+  every step: +3.4 % [+2.8, +3.9] at the bracket's low end (seeds 200 to 209,
+  no trip); the whole value's figure is the v1 record's MPC line.
+
   The rule-scaled expert costs more than the grid's (it makes off-spec clinker
   on 9 of the 10 scoring seeds, EUR 0 to 2,800 a window), so the room grew. The
   room holds at both ends of the bracket, the owner's condition for the freeze.
