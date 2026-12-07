@@ -222,7 +222,7 @@ page, and `first_order` is a test fixture.
 
 | Family | Tasks |
 |---|---|
-| **Aircraft** | `plane`, `plane_energy`, `plane_sine`, `plane3d_heading`, `plane3d_circle`, `plane3d_racetrack`, `plane3d_figure8`, `patrol`, `patrol_range_bearing`, `wake_surf`, `formation` |
+| **Aircraft** | `plane_energy`, `plane_sine`, `plane3d_heading`, `plane3d_circle`, `plane3d_racetrack`, `plane3d_figure8`, `patrol`, `patrol_range_bearing`, `wake_surf`, `formation` |
 | **Process Control** | `first_order`, `four_tank`, `unstable_cstr`, `ph_neutralization` |
 | **Industrial / Energy** | `glass_furnace`, `cement_kiln`, `boiler_drum`, `compressor_surge` |
 | **Renewable Energy** | `battery` |
