@@ -42,7 +42,7 @@ def cement_kiln_evaluation() -> dict:
     a window the kiln ends fuller than it started let a cut of 1 to 3 min burn
     the surplus for free (up to 0.5 % of a window, the end probe of 2026-12-06);
     both ways, a cut keeps only the coal whose heat the kiln would not have
-    stored, EUR 0.5 to 6 a window (under 0.1 %), and filling the kiln at the end
+    stored, EUR 0.3 to 6.4 a window (under 0.1 %), and filling the kiln at the end
     loses that share.
 
     The burn-in (120 steps, about two transport delays) is there because the

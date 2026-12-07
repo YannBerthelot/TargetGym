@@ -72,9 +72,12 @@ step's clinker is worth about EUR 61.9.
   it started with, so a cut's lost heat was free. Elsewhere the heat a cut takes
   out is 88 to 96 % of the coal and CO2 it saves; the rest would have left with
   the exhaust. The owner picked "Charge both ways": a fuller kiln is credited at
-  the same value, so a cut keeps only that exhaust share, EUR 0.5 to 6 a window
-  (under 0.1 %), and filling the kiln at the end loses it
-  (`scripts/prototypes/process_energy_probes/kiln_end.py`).
+  the same value, so a cut keeps only that exhaust share, and filling the kiln
+  at the end loses it (`scripts/prototypes/process_energy_probes/kiln_end.py`).
+  Re-measured on the scoring seeds (2026-12-07): a 1 min cut keeps EUR 0.3 to
+  1.4 (5 to 8 % of the coal and CO2 it saves), 2 min EUR 0.9 to 3.7 (7 to 10
+  %), 3 min up to EUR 6.4 (8 to 12 %, and costs on two seeds), at most 0.065 %
+  of a window; 5 min pays on one seed only, and longer cuts trip.
 - **Burn-in.** The reset lines the kiln out at its nominal fuel, 1.72 % free
   lime, whatever the day's limit. On about 72 % of windows any policy starts
   over the limit and needs 25 to 30 min to come under it. The score reads from

@@ -317,7 +317,7 @@ to ±10 °C (Hegde, Indian Cement Review, 13 Dec 2022). The design model keeps 8
   charged once for what the window ends without against its start, and a
   fuller kiln credited at the same value (owner, 2026-12-07, "Charge both
   ways"). A fuel cut in the last minutes keeps only the coal whose heat the
-  kiln would not have stored: EUR 0.5 to 6 a window, under 0.1 %.
+  kiln would not have stored: EUR 0.3 to 6.4 a window, under 0.1 %.
 - **Not charged.** Process CO2 (the feed fixes it), kiln speed, and actuator
   wear: no published rate limit for the coal feeder or the kiln drive in
   operation was found.
