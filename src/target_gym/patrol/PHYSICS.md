@@ -178,7 +178,8 @@ wake can be flown, as NASA's pilots flew it.
 What it leaves out: the tail and fin (no yaw or pitch moment), the follower's
 effect on the vortex, the roll-up itself, the gust carrying the pair, and a
 wingman's own wake, which only the unscored ranks behind it would meet.
-`wake_strength` 0 turns it off.
+`wake_strength` 0 turns it off. The transfer track's hidden plants for `patrol` and `patrol_range_bearing`
+carry the wake with the air (`transfer/hidden/patrol.py`, `wake_carried`).
 
 ### The range-and-bearing variant
 
