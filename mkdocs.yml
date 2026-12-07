@@ -107,6 +107,7 @@ nav:
           - transfer/reactor.md
           - transfer/wind_turbine.md
           - transfer/distillation.md
+          - transfer/plane.md
       - Known limits: known-limits.md
       - Continuing tasks: continuing-tasks.md
       - Using the PIDs: using-the-pids.md

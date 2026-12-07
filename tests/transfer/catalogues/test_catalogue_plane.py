@@ -125,3 +125,14 @@ def test_a_plant_reading_off_pays_the_indicated_terms():
     terms = indicated_terms(new, plant, False)
     total = sum(float(v) for v in terms.values())
     assert float(reward) == pytest.approx(-total, rel=1e-6)
+
+
+def test_the_docs_page_lists_exactly_the_catalogue():
+    # docs/transfer/plane.md is what a reader checks a plant against: it names
+    # every entry the catalogue carries, and no other, in its order.
+    import pathlib
+    import re
+
+    page = pathlib.Path(__file__).parents[3] / "docs" / "transfer" / "plane.md"
+    rows = re.findall(r"^\| `(\w+)` \|", page.read_text(), re.M)
+    assert rows == [e.name for e in catalogue(TASK)]
