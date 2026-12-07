@@ -36,8 +36,13 @@ section 5.4), run by ``target_gym.oracles.controller.Oracle``:
   until they stop changing. With no rows (the registry's receding slot) the
   fatigue is not planned. The receding slot keeps the speed's resting target
   at rated (G12); the ceiling plans the score alone;
-- limit: the rotor speed under the safety system's overspeed level on every
-  visited state, elastic at the trip cost per unit (T3);
+- limit: on every visited state, the rotor speed under the safety system's
+  overspeed level less K11h's hold, and the overspeed supervisor's margin h
+  (``env.supervisor_margin``, on the model's own acceleration) where its level s
+  is under ``SUPERVISOR_LEVEL``, as one row, their smooth maximum, elastic at the
+  trip cost per unit (T3). The model leaves the supervisor's blend out, which
+  moves no command there by more than that share of the way to feather. The
+  hold is the trip's alone;
 - the converter's power limit: the env loads the rotor with no more torque than
   delivers the set point (``env.compute_velocity``). The model keeps its torque
   free and pays for power above the set point at ten times the energy price, a
@@ -78,6 +83,7 @@ from target_gym.energy.wind_turbine.env import (
     rotor_area,
     rotor_blend,
     rotor_filter,
+    supervisor_margin,
     tower_base_moment,
     tower_cost,
     tower_damping,
@@ -372,6 +378,12 @@ def rainflow_rows(stack, depth, moment, moments, exponent):
     return centres, scales, float(constant)
 
 
+#: The supervisor's level a plan keeps under (ours): its blend then moves a
+#: command by under 0.1 % of the way to its protection, so the model, which
+#: leaves the blend out, stays the plant's.
+SUPERVISOR_LEVEL = 1.0e-3
+
+
 def wind_model(
     env, p, rest: bool = True, hold: float = 0.0, disturbances=None
 ) -> TaskModel:
@@ -397,6 +409,16 @@ def wind_model(
     # $ per W above the set point for a step: the plan's price for power the
     # converter will not deliver.
     per_excess = 10.0 * per_W * float(p.energy_price)
+    supervised = float(p.supervisor) > 0.5
+    width = float(p.supervisor_width) * float(rated)
+    # h where s is SUPERVISOR_LEVEL, and the trip's speed less K11h's hold: the
+    # hold is the trip's alone (an unforecast gust carried over the supervisor's
+    # onset costs production, not a trip). Stacked on the supervisor's margin it
+    # put the ceiling under rated on normal, 0.98 times, and the MPC held the
+    # rotor there (2026-12-03).
+    edge = width * float(np.log(SUPERVISOR_LEVEL / (1.0 - SUPERVISOR_LEVEL)))
+    trip = float(p.overspeed_factor * rated) - hold
+    smooth = 0.1 * width
 
     def step(d, x, u, t):
         task = d["task"]
@@ -415,8 +437,18 @@ def wind_model(
             cost = jnp.where(t == 0, per_damage * constant, 0.0).astype(x.dtype)
         else:
             rows, cost = jnp.zeros(2, x.dtype), jnp.zeros((), x.dtype)
+        # The limit's quantity, held at or under 0: the larger, smoothly, of the
+        # speed past the trip less its hold and the supervisor's margin past its
+        # edge.
+        excess = x1[0] - trip
+        if supervised:
+            # In the free wind, as the plant's supervisor reads it.
+            still = x1.at[4].set(0.0)
+            accel = velocity(still, jnp.zeros(2), v_wind, d["widths"], p)[0][0]
+            onset = supervisor_margin(x1[0], accel, p) - edge
+            excess = smooth * jnp.logaddexp(excess / smooth, onset / smooth)
         y = jnp.stack(
-            [available - power, x1[1] - x[1], rows[0], rows[1], power - rating, x1[0]]
+            [available - power, x1[1] - x[1], rows[0], rows[1], power - rating, excess]
         )
         return x1, cost, y, power[None], ()
 
@@ -447,7 +479,7 @@ def wind_model(
             Hinge(weight=per_excess, surrogate=True),
         ),
         limits=(
-            Limit(hi=p.overspeed_factor * rated - hold, price=float(trip_cost(p))),
+            Limit(hi=0.0, price=float(trip_cost(p))),
         ),
         move_rows=lambda x, v, steps: reach(p, x[1:3], v, steps),
         move_scale=lambda steps: (1.0, 1.0),
@@ -686,8 +718,15 @@ def observation_only_mpc(env, params, plan):
     from target_gym.estimation import Estimator, ObservationOnly
     from target_gym.oracles import controller
 
+    # The plant's instruments, the first seven channels: the last, the
+    # supervisor's level, is a function of the state the filter estimates.
     estimator = Estimator(
-        env, params, FILTERED, model=plan, known=_known_events(float(params.P_rated))
+        env,
+        params,
+        FILTERED,
+        model=plan,
+        known=_known_events(float(params.P_rated)),
+        channels=tuple(range(7)),
     )
     # The shared Oracle reads its horizon from the horizon file as it is built:
     # it is built here with the observing horizon in place of the file's P,

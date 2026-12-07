@@ -28,15 +28,14 @@ disturbances, rather than to reach a goal state once. The environments model
 real plants, including an A320-like aircraft, a glass furnace, a nuclear
 reactor, a cement kiln, a grid battery and a wind turbine.
 
-**0.8.0 is a beta.** Five tasks are scored, each against a reference
-controller frozen in the package. To compare an agent with it, start with
-[Comparing an agent with the reference](docs/comparing.md), and read
+**0.8.0 is a beta.** Each task of the scored suite is scored against a
+reference controller frozen in the package. To compare an agent with it, start
+with [Comparing an agent with the reference](docs/comparing.md), and read
 [Known limits](docs/known-limits.md) before quoting a number.
 
-- **Five scored tasks.** `reactor`, `hvac`, `cstr`, `wind_turbine` and
-  `distillation` are scored: each has a measured reference to beat and a
-  ceiling. The other twenty run the same way and are not scored yet, so no
-  result is published for them. See [Environments](#environments).
+- **A scored suite.** Each scored task has a measured reference to beat and a
+  ceiling. The others run the same way and are not scored yet, so no result is
+  published for them. [Environments](#environments) lists both.
 - **Baselines included.** Every environment ships a tuned PID, and all but six
   an MPC with full state access: a line for context, which can lose to the
   reference, not a bound. For the scored tasks both are recorded in
@@ -107,7 +106,7 @@ baselines are scored on, as `gymnax.make` does, and `reset` and `step` follow
 the [gymnax](https://github.com/RobertTLange/gymnax) API. Keyword arguments
 change single fields, as in `tg.make("hvac", max_steps_in_episode=500)`, and
 `tg.make("hvac", scenario="cold_snap")` gives one of the task's scenarios.
-`tg.list_envs()` gives the 25 names, and `tg.FLAGSHIP` the five that are scored.
+`tg.list_envs()` gives the 25 names, and `tg.FLAGSHIP` the scored ones.
 
 The expert's memory is its PID's integral and last error. You carry it as
 you carry `state`, so the same `expert.step` also runs under `jit`, `vmap`
@@ -180,9 +179,9 @@ are covered in [docs/getting-started.md](docs/getting-started.md).
 
 ## Environments
 
-25 tasks are registered, and every one of them runs through `tg.make`. Five
-are scored. Of the other twenty, ten are under review, nine are kept as
-Extra and one is a test fixture.
+25 tasks are registered, and every one of them runs through `tg.make`. Those
+in the scored suite have published results. Each of the others is under
+review, kept as Extra or a test fixture, and its page says which.
 
 ### The scored suite
 
@@ -190,7 +189,7 @@ A scored task is frozen as `TargetGym/<task>-v1`: its plant, its score and its
 reference controller are fixed in the package, and a change to any of them
 becomes `<task>-v2` beside it. Its card says what the job is, what each
 trade-off costs and how each baseline did. Results are published for these
-five only.
+only.
 
 | Task | Plant | Gymnasium ID | Card | Room |
 |---|---|---|---|---|

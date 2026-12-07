@@ -96,12 +96,29 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: picker 2026-11-30, "Wind, on its session's picks"; docs/proposals/v1-wind-turbine.md).
 #: distillation joined once its observation-only MPC beat the frozen cascade
 #: with an interval above zero on PR 228's score (owner, picker 2026-11-29;
-#: +6.6 % on 2026-11-30). plane3d_racetrack joins under the v1 task protocol
-#: once its record is in, landing with PRs 239 and 251 after the 0.8.0 tag
-#: (owner, picker 2026-12-05; docs/proposals/v1-plane3d-racetrack.md).
+#: +6.6 % on 2026-11-30). plane3d_racetrack joined under the v1 task protocol
+#: with its record, landing with PRs 239 and 251 after the 0.8.0 tag (owner,
+#: picker 2026-12-05; docs/proposals/v1-plane3d-racetrack.md).
+#:
+#: A task joins with the owner's pick by appending its name here, on a line of
+#: its own, and one entry in each place that reads the set: the same name in
+#: ``tests/test_flagship.py``'s ``ORDER``; ``extra=None`` in the registry (and out
+#: of ``tests/test_charter.py``'s Extra list); what its ceiling reads in
+#: ``CEILING_READS``; its observation ranges in ``scaled.SCALES``; its tags in
+#: ``suite.CAPABILITIES``; its row in ``docs/rl-protocol.md``'s discount table;
+#: its row in the README's scored suite (out of the table below it) and its name
+#: in ``docs/index.md``'s list; its noise floor (``scripts/record_charter.py
+#: --noise-floor``); and its v1 record and card (``scripts/record_v1.py``). Then
+#: the generated pages: ``scripts/generate_env_pages.py``,
+#: ``generate_env_reference.py`` and ``generate_baseline_table.py``.
 FLAGSHIP = (
-    "reactor", "hvac", "cstr", "wind_turbine", "distillation", "plane3d_racetrack",
-)  # fmt: skip
+    "reactor",
+    "hvac",
+    "cstr",
+    "wind_turbine",
+    "distillation",
+    "plane3d_racetrack",
+)
 
 #: What each scored task's ceiling reads that its policy does not observe (owner,
 #: picker 2026-11-25, "Report foresight, name it plainly"): the ceiling stays the

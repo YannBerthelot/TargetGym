@@ -153,8 +153,11 @@ def test_no_step_of_a_turbulent_run_ends_above_the_set_point(env, wind):
 
 @pytest.mark.parametrize("ratio, trips", [(1.15, False), (1.19, False), (1.21, True)])
 def test_overspeed_past_twenty_percent_of_rated_trips(env, ratio, trips):
+    """The safety system's level alone: the overspeed supervisor, which would
+    pull a rotor at 1.21 back under it within the step, is off."""
+    alone = PARAMS.replace(supervisor=0.0)
     state = _reset(env).replace(omega=jnp.asarray(ratio * RATED))
-    tripped, _ = W.check_is_terminal(_step(state), PARAMS)
+    tripped, _ = W.check_is_terminal(_step(state, alone), alone)
     assert bool(tripped) is trips
 
 
@@ -246,7 +249,7 @@ def test_a_sine_moment_closes_two_half_cycles_of_its_range_per_period(env):
 def test_the_observation_carries_the_rating_accelerometer_and_anemometer(env):
     state = _reset(env)
     obs = np.asarray(env.get_obs(state, PARAMS))
-    assert obs.shape == (7,)
+    assert obs.shape == (8,)
     assert obs[4] == pytest.approx(5.0)
     # The anemometer's field: the hub's point wind as it reaches the rotor.
     assert obs[6] == pytest.approx(float(state.v_hub), rel=1e-6)

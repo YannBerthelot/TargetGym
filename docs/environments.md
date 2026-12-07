@@ -109,5 +109,5 @@ To pick one by what you want to test, see
 
 | Environment | Cite as | Status | Observation | Action | Tracked | PID | MPC | Physics |
 |---|---|---|---|---|---|---|---|---|
-| `wind_turbine` | `wind_turbine-v6` | Scored | (7,) | (2,) | electrical power (MW) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/energy/wind_turbine/PHYSICS.md) |
+| `wind_turbine` | `wind_turbine-v6` | Scored | (8,) | (2,) | electrical power (MW) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/energy/wind_turbine/PHYSICS.md) |
 | `battery` | `battery-v6` | Extra, never scored | (17,) | (1,) | delivered power (MW) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/energy/battery/PHYSICS.md) |

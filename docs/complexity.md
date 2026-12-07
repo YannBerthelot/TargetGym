@@ -79,6 +79,6 @@ are the observation and action lengths, and the episode is the scored one.
 
 | Task | Name | Status | What it asks | Obs | Act | Episode |
 |---|---|---|---|---|---|---|
-| [Wind Turbine](environments/wind_turbine.md) | `wind_turbine` | Scored | Run a 5 MW wind turbine above rated wind with blade pitch and generator torque: deliver the power the wind makes available, up to the rating, while sparing the tower and the pitch system. | 7 | 2 | 2400 steps, 10 min |
+| [Wind Turbine](environments/wind_turbine.md) | `wind_turbine` | Scored | Run a 5 MW wind turbine above rated wind with blade pitch and generator torque: deliver the power the wind makes available, up to the rating, while sparing the tower and the pitch system. | 8 | 2 | 2400 steps, 10 min |
 | [Battery](environments/battery.md) | `battery` | Extra, never scored | Run a grid battery that sells a frequency service: keep its reported stored energy inside the window the market requires at the start of each 30 min period, at the least cost of energy. | 17 | 1 | 14400 steps, 4 h |
 <!-- END generated table -->

@@ -643,6 +643,42 @@ jobs:
     steps:
     - run: test "${{ needs.large-test.result }}" = "success"
 
+  own-stack:
+    # The frozen lines held to their v1 record on the stack that recorded them,
+    # tests/test_v1_freeze.py's OWN_STACK (owner, 2026-12-04, "Strict on its own
+    # stack"): wind_turbine's doing nothing, whose supervisor-held rotor carries
+    # float rounding far, so the records job holds it to its trips alone. Its
+    # record ran on Python 3.14 and JAX 0.11.2, which the lock gives 3.14. The
+    # test skips on another stack, so a skip here means the stack did not
+    # install, and fails the job.
+    name: own stack
+    needs: records
+    if: ${{ !cancelled() && github.base_ref != 'feat/sensor-noise' && needs.records.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      UV_PYTHON: "3.14"
+      JAX_PLATFORMS: cpu
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        persist-credentials: false
+    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      with:
+        version: ${{ env.UV_VERSION }}
+        enable-cache: true
+        cache-dependency-glob: "uv.lock"
+    - name: Install dependencies
+      run: uv sync --frozen --group dev
+    - name: Hold the own-stack lines to their record
+      run: |
+        set -o pipefail
+        uv run pytest tests/test_v1_freeze.py -q -n 0 -m "own_stack and not records" -rs | tee "$RUNNER_TEMP/own_stack.log"
+        if grep -q " skipped" "$RUNNER_TEMP/own_stack.log"; then
+          echo "::error::an own-stack test skipped: this job did not run the stack that recorded its line"
+          exit 1
+        fi
+
   records:
     # The checks a `re-record` fixes, apart from the rest of the suite. They
     # fail whenever a change leaves a recorded baseline or protocol row stale,

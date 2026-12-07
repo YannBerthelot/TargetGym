@@ -11,6 +11,7 @@ from target_gym.base import (
     canonical_reset,
     finish_step,
     measured_obs,
+    restart_key,
 )
 from target_gym.energy.wind_turbine.env import (
     RAINFLOW_DEPTH,
@@ -29,6 +30,7 @@ from target_gym.energy.wind_turbine.env import (
     omega_rated,
     rotor_blend,
     rotor_thrust,
+    supervisor_level,
     tower_base_moment,
     tower_stiffness,
     turbulence_sigma,
@@ -45,8 +47,8 @@ class WindTurbine(
 ):
     """NREL 5 MW reference turbine above rated wind, with its tower.
 
-    Observation (7,): [omega_rpm, pitch_deg, torque_pct, P_MW, rating_P_MW,
-    a_fa_m_s2, v_nacelle_m_s]
+    Observation (8,): [omega_rpm, pitch_deg, torque_pct, P_MW, rating_P_MW,
+    a_fa_m_s2, v_nacelle_m_s, supervisor]
     Action      (2,): [pitch_raw, torque_raw] in [-1, 1]
     """
 
@@ -103,7 +105,7 @@ class WindTurbine(
     )
 
     def __init__(self, integration_method: str = "rk4_4"):
-        self.obs_shape = (7,)
+        self.obs_shape = (8,)
         self.integration_method = integration_method
 
     @property
@@ -132,15 +134,39 @@ class WindTurbine(
             action, state, params, key, integration_method=self.integration_method
         )
         # A trip is part of the kernel: the step is charged the trip cost and
-        # the plant restarts at once, or is lost (``terminated``) with
-        # ``params.continuing = False`` (``base.finish_step``).
+        # the turbine stays down (``restart_plant``), or is lost (``terminated``)
+        # with ``params.continuing = False`` (``base.finish_step``).
         new_state, reward, terminated, info = finish_step(
             self, key, state, proposal, params
         )
+        # Its restart's time over, it restarts as the kernel would restart it.
+        back = (new_state.feathered > 0.5) & (
+            new_state.down_steps >= params.restart_steps
+        )
+        restarted = self._restarted(key, new_state, params)
+        new_state = jax.tree_util.tree_map(
+            lambda a, b: jnp.where(back, a, b), restarted, new_state
+        )
+        info["last_state"] = new_state
         # The plant's own actuators set the rates, so the applied action is
         # where they went.
         info["applied_action"] = self.initial_action(proposal, params)
         return self.get_obs(new_state, params), new_state, reward, terminated, info
+
+    def restart_plant(self, key, state, params):
+        """A trip's restart (``base.failure_kernel``): none yet. An overspeed
+        trip needs a manual reset [S21], so the turbine stays down, feathered,
+        for ``restart_steps`` (2 h, longer than a window) and ``step_env``
+        restarts it then: one trip a window at most (owner, 2026-12-02)."""
+        del key, params
+        return state
+
+    def _restarted(self, key, state, params):
+        """The turbine restarted from ``state`` as the failure kernel restarts a
+        plant: a fresh reset in the world as it is (``OUTSIDE_WORLD``)."""
+        fresh = self.reset_env(restart_key(key, state.time), params)[1]
+        world = {f: getattr(state, f) for f in self.OUTSIDE_WORLD}
+        return fresh.replace(time=state.time, sensor_key=state.sensor_key, **world)
 
     def initial_action(self, state, params):
         """The raw action that holds the pitch and torque where they are."""
@@ -263,7 +289,9 @@ class WindTurbine(
             derate_until=derate_t0 + params.derate_hold,
             gust_c0=jnp.zeros((), jnp.int32),
             derate_c0=jnp.zeros((), jnp.int32),
+            down_steps=jnp.zeros((), jnp.int32),
         )
+        state = state.replace(supervision=supervisor_level(state, params))
         return self.get_obs(state), state
 
     def start_event(self, state, key, params: WindTurbineParams):

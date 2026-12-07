@@ -3,14 +3,16 @@ Words and J5).
 
 Contract, from the owner's decisions of 2026-11-24 and not from the code:
 
-- the scored suite is reactor, hvac, cstr, wind_turbine and distillation,
-  stated in one place (``charter.FLAGSHIP``, also ``tg.FLAGSHIP``): the first suite of
+- the scored suite is the tasks of ``ORDER`` below, stated in one place
+  (``charter.FLAGSHIP``, also ``tg.FLAGSHIP``): the first suite of
   2026-11-24 less compressor_surge and ph_neutralization, parked on 2026-11-28,
   which left it when the v1 records replaced the charter's (owner, picker
   2026-11-29, "v1 records replace them"), with wind_turbine, which joined under
   the v1 task protocol (owner, picker 2026-11-30), and with distillation, which
   joined once its observation-only MPC beat the frozen cascade with an interval
-  above zero (owner, picker 2026-11-29);
+  above zero (owner, picker 2026-11-29). A task that joins later appends its
+  name to ``ORDER`` with the owner's pick, so the list is stated here and not
+  read off the code, and a task that drops out fails the test;
 - every other task ships registered, not scored: it runs through ``tg.make``,
   its page says it is under review and its charter lines are not measured, it
   is out of the results and moves no radar spoke, and its records are not held
@@ -49,11 +51,19 @@ from target_gym import charter, registry, suite, v1
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 
-#: The owner's choice of 2026-11-24, less the two tasks parked on 2026-11-28
-#: (owner, 2026-11-29), wind_turbine, which joined under the v1 task
-#: protocol (owner, 2026-11-30), and distillation once its room cleared zero
-#: (owner, 2026-11-29).
-SCORED = {"reactor", "hvac", "cstr", "wind_turbine", "distillation"}
+#: The scored tasks, in the order the README's table gives them: the owner's
+#: choice of 2026-11-24, less the two tasks parked on 2026-11-28 (owner,
+#: 2026-11-29), wind_turbine, which joined under the v1 task protocol (owner,
+#: 2026-11-30), and distillation once its room cleared zero (owner, 2026-11-29).
+#: A task that joins appends its name on a line of its own, with its pick.
+ORDER = (
+    "reactor",
+    "hvac",
+    "cstr",
+    "wind_turbine",
+    "distillation",
+)
+SCORED = set(ORDER)
 OTHERS = set(registry.REGISTRY) - SCORED
 #: The scored tasks whose records are held current: those not frozen as v1.
 HELD = SCORED - set(v1.frozen())
@@ -77,8 +87,7 @@ def _names(text: str) -> list[str]:
 
 
 def test_the_flagship_is_the_tasks_of_the_owners_decisions():
-    assert len(charter.FLAGSHIP) == 5
-    assert set(charter.FLAGSHIP) == SCORED
+    assert charter.FLAGSHIP == ORDER
     assert tg.FLAGSHIP == charter.FLAGSHIP
 
 
@@ -108,7 +117,7 @@ def test_a_task_has_the_status_its_place_gives_it(name, status):
     assert charter.status(name) == status
 
 
-def test_every_task_has_one_status_and_three_are_scored():
+def test_every_task_has_one_status_and_only_the_flagship_is_scored():
     statuses = {name: charter.status(name) for name in registry.REGISTRY}
     assert set(statuses.values()) <= {"scored", "under review", "extra", "fixture"}
     assert {n for n, s in statuses.items() if s == "scored"} == SCORED

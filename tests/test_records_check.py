@@ -74,3 +74,26 @@ def test_the_tests_wait_for_the_record_checks():
     for name in testing:
         needs = jobs[name].get("needs", [])
         assert "records" in ([needs] if isinstance(needs, str) else needs), name
+
+
+def test_a_stack_sensitive_line_is_held_on_its_own_stack_in_its_own_job():
+    """wind_turbine's doing-nothing line is held to its v1 record on the stack
+    that recorded it, and on the records job's stack to its trips and its
+    scenarios only (owner, 2026-12-04, "Strict on its own stack"): a job of its
+    own runs the ``own_stack`` tests on Python 3.14 from the lock, after
+    ``records``, and fails on a skip, which would mean that stack did not
+    install."""
+    import yaml
+
+    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+    own = [
+        name
+        for name, job in jobs.items()
+        if any("own_stack" in step.get("run", "") for step in job.get("steps", []))
+    ]
+    assert own == ["own-stack"], own
+    job = jobs["own-stack"]
+    assert job["env"]["UV_PYTHON"] == "3.14"
+    run = "\n".join(step.get("run", "") for step in job["steps"])
+    assert '-m "own_stack and not records"' in run
+    assert "skipped" in run

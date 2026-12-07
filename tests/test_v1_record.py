@@ -11,7 +11,10 @@ Contract, from the protocol and the brief of 2026-11-28:
   scenario's model, and that is the same comparison as one policy everywhere;
 - the record command scores each line with ``tg.score`` on the scoring seeds,
   and the expert beats doing nothing (item 6);
-- each line names the Python and the JAX it ran on (owner, 2026-11-30).
+- each line names the Python and the JAX it ran on (owner, 2026-11-30);
+- an MPC line runs on the first 4 of the record's seeds of each scenario, against
+  the expert on the same windows, and says which (owner, 2026-12-05, "4 MPC
+  seeds per scenario"); every other line runs on all of them.
 
 The end-to-end tests run on cstr, a scored task, against a stand-in reference,
 the shipped expert frozen on today's plant into a temporary folder, so they do not
@@ -145,6 +148,29 @@ def test_the_record_scores_doing_nothing_and_the_expert(stand_in_reference, tmp_
     again = v1.record("cstr", tmp_path / "rec")
     assert again["lines"].keys() == {"nothing", "expert"}
     assert "mpc not recorded" in v1.ready(again, rec["parts"])
+
+
+def test_an_mpc_line_runs_four_seeds_a_scenario():
+    assert record_v1.LINE_SEEDS == {"mpc": 4}
+
+
+@pytest.mark.medium
+def test_a_line_sized_to_fewer_seeds_runs_the_first_and_says_so(
+    stand_in_reference, tmp_path, monkeypatch
+):
+    """Stood in by doing nothing on the first of two seeds: its line holds what
+    scoring it on that seed alone gives, and names the seed; the expert's line,
+    on both, names none, and the record keeps both as its seeds."""
+    monkeypatch.setattr(record_v1, "LINE_SEEDS", {"nothing": 1})
+    rec = record_v1.record(
+        "cstr", ["nothing", "expert"], seeds=SEEDS, root=tmp_path / "rec"
+    )
+    nothing, expert = rec["lines"]["nothing"], rec["lines"]["expert"]
+    assert rec["seeds"] == list(SEEDS)
+    assert nothing["seeds"] == [SEEDS[0]] and "seeds" not in expert
+    alone = record_v1.record_line("cstr", "nothing", seeds=SEEDS[:1])
+    assert nothing["scenarios"] == alone["scenarios"]
+    assert nothing["J"] == alone["J"]
 
 
 @pytest.mark.medium
