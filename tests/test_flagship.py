@@ -18,6 +18,10 @@ Contract, from the owner's decisions of 2026-11-24 and not from the code:
 - a scored task frozen as v1 is checked against its v1 record: its charter
   record, baseline rows and protocol row are kept and no longer held current,
   and the recorders leave them alone (2026-11-29);
+- the results page has a charter-lines row for each scored task with a record:
+  one with no charter record matching the tree has its row from its v1 record,
+  when that record matches the tree, and the row says which record it came from
+  (the pilot, 2026-12-07, once cement_kiln froze with only its v1 record);
 - ``tg.list_envs()`` still gives every registered name;
 - the old-format rows of the tasks outside the suite stay in the repository,
   and no page prints a number from them;
@@ -34,6 +38,7 @@ from __future__ import annotations
 
 import importlib.util
 import inspect
+import json
 import math
 import os
 import pathlib
@@ -313,6 +318,71 @@ def test_the_results_page_has_a_row_for_scored_tasks_only(results, as_if_current
     assert linked and linked <= SCORED
     assert plain == SCORED
     assert set(_names(unscored)) == OTHERS
+
+
+def _v1_line(J: float, trips: tuple[int, int], seeds=None) -> dict:
+    """A v1 line of cost ``J`` a step whose two scenarios trip ``trips`` times."""
+    rows = [
+        {"scenario": s, "J_policy": J, "policy_trips": n}
+        for s, n in zip(("normal", "upset"), trips)
+    ]
+    return {"J": J, "scenarios": rows, **({"seeds": seeds} if seeds else {})}
+
+
+@pytest.fixture
+def only_v1_records(tmp_path, monkeypatch):
+    """No task has a charter record, and v1 records are read from a folder the
+    test fills: ``write(task, parts)`` writes ``task``'s."""
+    load, record = charter.load, v1.record
+    empty, folder = tmp_path / "charter", tmp_path / "v1_records"
+    folder.mkdir()
+    monkeypatch.setattr(charter, "load", lambda task, root=empty: load(task, root))
+    monkeypatch.setattr(v1, "record", lambda task, root=folder: record(task, root))
+
+    def write(task: str, parts: dict) -> None:
+        lines = {
+            "nothing": _v1_line(12.5, (2, 1)),
+            "expert": _v1_line(0.25, (0, 0)),
+            "mpc": _v1_line(0.125, (0, 0), seeds=[200, 201, 202, 203]),
+        }
+        rec = {"task": task, "parts": parts, "seeds": list(range(200, 210))}
+        (folder / f"{task}.json").write_text(json.dumps({**rec, "lines": lines}))
+
+    return write
+
+
+def _charter_rows(page: str) -> dict[str, dict]:
+    if "\n## Charter lines\n" not in page:
+        return {}
+    section = page.split("\n## Charter lines\n")[1].split("\n## ")[0]
+    return {row["task"]: row for row in _table(section)}
+
+
+def test_a_scored_task_with_only_a_v1_record_has_its_charter_row_from_it(
+    results, only_v1_records
+):
+    # Doing nothing costs 12.5 a step and trips 2 + 1 times, the frozen expert
+    # 0.25 and the MPC 0.125 on its four seeds, neither tripping. The record
+    # holds no ceiling and no J2.
+    only_v1_records("hvac", v1.manifest("hvac")["parts"])
+    rows = _charter_rows(results.outputs()[results.PAGE])
+    assert set(rows) == {"hvac"}
+    row = rows["hvac"]
+    assert row["record"].startswith("v1")
+    assert "200 to 209" in row["record"] and "MPC 200 to 203" in row["record"]
+    assert (row["best null"], row["reference"], row["MPC"]) == (
+        "12.5 (3)",
+        "0.25 (0)",
+        "0.125 (0)",
+    )
+    assert row["ceiling"] == row["accepted (J2)"] == "—"
+
+
+def test_a_v1_record_the_tree_has_moved_from_publishes_no_row(results, only_v1_records):
+    # The pages publish only rows that match the tree (owner, 2026-11-25).
+    parts = {**v1.manifest("hvac")["parts"], "plant": "another plant"}
+    only_v1_records("hvac", parts)
+    assert _charter_rows(results.outputs()[results.PAGE]) == {}
 
 
 def test_the_readme_chart_draws_scored_tasks_only(results, as_if_current):

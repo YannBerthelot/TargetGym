@@ -12,7 +12,10 @@ rows"), not from the code:
   are read against the expert's, so a row whose expert part is stale shows
   nothing;
 - a charter record's parts are judged by ``charter.stale_parts``: a stale
-  part's line reads "not current" and gives no number.
+  part's line reads "not current" and gives no number;
+- a scored task with no charter record matching the tree has its row from its
+  v1 record, which says so, only while that record's parts match the tree's
+  (the pilot, 2026-12-07, once cement_kiln froze with only its v1 record).
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ import re
 
 import pytest
 
-from target_gym import charter, provenance, records
+from target_gym import charter, provenance, records, v1
 from target_gym.registry import REGISTRY
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -224,7 +227,7 @@ def test_the_returns_table_lists_only_current_rows(results_page):
 
 def test_the_charter_table_gives_no_cost_for_a_stale_part(results_page):
     """A record with no current part has no row; a stale part reads "not
-    current"."""
+    current". A row from a v1 record shows only a record of the tree's parts."""
     if "\n## Charter lines\n" not in results_page:
         return
     section = _section(results_page, "Charter lines")
@@ -232,6 +235,9 @@ def test_the_charter_table_gives_no_cost_for_a_stale_part(results_page):
     for cells in re.findall(r"^\| (\w+) \| (.+) \|$", section, re.M):
         name, values = cells[0], [c.strip() for c in cells[1].split("|")]
         if name not in REGISTRY:
+            continue
+        if values[-1].startswith("v1"):
+            assert v1.record(name)["parts"] == v1.manifest(name)["parts"], name
             continue
         stale = charter.stale_parts(charter.load(name), charter.current(name))
         assert set(stale) != set(charter.PARTS), name
