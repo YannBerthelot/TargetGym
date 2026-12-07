@@ -125,14 +125,17 @@ def needs_more(reference, other) -> bool:
     return bool(lo <= 0.0 <= hi)
 
 
-def stream(name: str, scenario: str, steps: int | None = None, params=None):
+def stream(name: str, scenario: str, steps: int | None = None, params=None, env=None):
     """The stream pinned to ``scenario`` with no burn-in, ending after ``steps``
-    (the protocol's by default), and its params: ``params``, or the scored ones."""
+    (the protocol's by default), and its params: ``params``, or the scored ones.
+    ``env`` streams that environment instead of the task's own (a hidden
+    plant, ``target_gym.transfer``)."""
     from target_gym import scenarios
     from target_gym.stream import StreamEnv, _event_rate, _per_step
 
     spec = _spec(name)
-    env, suite = spec.make_env(), scenarios.suite(spec)
+    env = spec.make_env() if env is None else env
+    suite = scenarios.suite(spec)
     params = spec.make_test_params() if params is None else params
     pin = [s.name for s in suite].index(scenario)
     scored = scored_steps(name) if steps is None else int(steps)
@@ -220,14 +223,16 @@ def _value(name: str, env):
 
 
 def run(
-    name, scenario, kind_or_policy, seeds, steps=None, terms=False, params=None
-) -> dict:
+    name, scenario, kind_or_policy, seeds, steps=None, terms=False, params=None,
+    env=None,
+) -> dict:  # fmt: skip
     """``{"seeds", "costs", "trips"}``: each seed's mean cost per step over the run
     and whether it tripped; with ``terms``, each reward term's mean per step too.
-    ``kind_or_policy`` is a :func:`policy` kind or any ``benchmark`` policy."""
+    ``kind_or_policy`` is a :func:`policy` kind or any ``benchmark`` policy;
+    ``env`` as :func:`stream` takes it."""
     from target_gym.benchmark import run_policy, task_info
 
-    s, params = stream(name, scenario, steps, params)
+    s, params = stream(name, scenario, steps, params, env)
     pol = (
         policy(name, scenario, kind_or_policy, steps, params)
         if isinstance(kind_or_policy, str)
@@ -270,19 +275,32 @@ def _reset_values(stream, params, seeds, value) -> np.ndarray:
 
 
 def run_functional(
-    name, scenario, act, memory, seeds, steps=None, params=None, start=None
+    name,
+    scenario,
+    act,
+    memory,
+    seeds,
+    steps=None,
+    params=None,
+    start=None,
+    env=None,
+    uniforms=None,
 ) -> dict:
     """:func:`run` for a policy written as ``act(memory, obs) -> (action, memory)``
     in JAX (a ``Controller``'s step), compiled once and run on every seed at once:
     the same seeds, worlds and costs as :func:`run`, much faster. ``start(memory,
     state) -> memory``, where given, reads each run's state once, at its reset, for
-    a policy that reads where the plant starts, such as doing nothing."""
+    a policy that reads where the plant starts, such as doing nothing.
+
+    ``env`` streams that environment instead of the task's own. ``uniforms``,
+    ``(n, d)``, gives each run's reset its row to read its draws from
+    (``certified.scripted_draws``): the world a run draws at its reset."""
     import jax
     import jax.numpy as jnp
 
     from target_gym.benchmark import episode_keys
 
-    s, params = stream(name, scenario, steps, params)
+    s, params = stream(name, scenario, steps, params, env)
     T = scored_steps(name) if steps is None else int(steps)
     keys = jnp.stack(
         [episode_keys(jax.random.PRNGKey(int(x)), 1, 1)[0][0] for x in seeds]
@@ -290,8 +308,13 @@ def run_functional(
 
     value = _value(name, s)
 
-    def one(key):
-        obs, state = s.reset_env(key, params)
+    def one(key, u=None):
+        if u is None:
+            obs, state = s.reset_env(key, params)
+        else:
+            from target_gym.certified import scripted_reset
+
+            obs, state = scripted_reset(s)(u, key, params)
         before = jnp.float32(0.0) if value is None else value(state, params)
         m = memory if start is None else start(memory, state)
 
@@ -307,7 +330,10 @@ def run_functional(
         after = jnp.float32(0.0) if value is None else value(last, params)
         return cost.mean(), tripped.any(), before, after
 
-    cost, tripped, before, after = jax.jit(jax.vmap(one))(keys)
+    if uniforms is None:
+        cost, tripped, before, after = jax.jit(jax.vmap(one))(keys)
+    else:
+        cost, tripped, before, after = jax.jit(jax.vmap(one))(keys, uniforms)
     cost = np.asarray(cost, float) + edge(name, before, after, T)
     return {
         "seeds": [int(x) for x in seeds],

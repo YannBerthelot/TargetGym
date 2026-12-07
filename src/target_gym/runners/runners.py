@@ -102,7 +102,7 @@ def _action_bounds(env, params) -> tuple[np.ndarray, np.ndarray]:
 
 
 def one_episode(
-    spec, params, policy: Callable, seed: int = 0, task=None, record=None
+    spec, params, policy: Callable, seed: int = 0, task=None, record=None, env=None
 ) -> dict:
     """``benchmark.run_policy``'s one-episode run of ``policy`` on
     ``PRNGKey(seed)``, the loop every helper here runs.
@@ -114,11 +114,12 @@ def one_episode(
     ``task`` overrides the :class:`~target_gym.benchmark.TaskInfo`
     (``eval.run_episode``'s band), and ``record`` names per-step quantities to
     keep, as ``run_policy`` has it. The result's ``read_state`` says whether
-    the policy was given the state.
+    the policy was given the state. ``env`` runs that environment instead of
+    the task's own (a hidden plant, ``target_gym.transfer``).
     """
     from target_gym.benchmark import CallablePolicy, run_policy, task_info
 
-    env = spec.make_env()
+    env = spec.make_env() if env is None else env
     wants_state = reads_state(policy)
     call = policy if wants_state else (lambda obs, state: policy(obs))
     adapter = CallablePolicy(lambda _task: call, name="policy", oracle=wants_state)
@@ -224,20 +225,26 @@ def rollout_mpc_batch(spec, params, n_seeds: int):
     ``s`` is the episode :func:`rollout` runs on it.
 
     Only for ``GradientMPC``, whose ``_optimize(actions_init, state)`` is a
-    pure function and vmaps as it stands; the Newton and sampling planners
-    keep host state between solves and are parallelised by process instead.
+    pure function and vmaps as it stands; the shared solver's ``Oracle`` and
+    the other planners keep host state between solves and are parallelised by
+    process instead. Any other planner raises ``TypeError``.
 
     Returns ``(values, targets, rewards, trips)``: the first three with a
     leading seed axis, matching :func:`rollout`, and the trips per seed
     (``info["tripped"]``; a trip never ends the window).
     """
     from target_gym.benchmark import run_policy, task_info
-    from target_gym.experts.mpc import plan_params
+    from target_gym.experts.mpc import GradientMPC, plan_params
 
     env = spec.make_env()
-    planner = _BatchedPlanner(
-        spec.make_mpc(env, plan_params(spec, params), disturbances=params)
-    )
+    mpc = spec.make_mpc(env, plan_params(spec, params), disturbances=params)
+    if not isinstance(mpc, GradientMPC):
+        kind = f"{type(mpc).__module__}.{type(mpc).__qualname__}"
+        raise TypeError(
+            f"rollout_mpc_batch vmaps a GradientMPC; {spec.name} plans with "
+            f"{kind}, which keeps state between solves: run rollout per seed"
+        )
+    planner = _BatchedPlanner(mpc)
     task = task_info(spec.name, env, params, n_seeds)
     out = run_policy(planner, env, params, task, seeds=range(n_seeds))
     return (
