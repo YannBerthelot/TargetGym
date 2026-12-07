@@ -1,0 +1,26 @@
+{
+  "job": "An operator runs a 500 t/day float furnace for what it sells: the glass fined and at forming temperature where it leaves for the tin bath, on the least gas, against unannounced swings in the gas's heating value, planned pull changes and the batch's wander.",
+  "decision": "Every 2 minutes the agent sets the gas valve, 0.25 to 0.75 kg/s, under a protected override that holds the hottest crown face 5 K under 1620 C. It reads four couples (the crown, two on the floor, the canal), the fining share and the defects at the cold end, about 18 minutes after the glass leaves, the refiner's cooling, its own valve, the pull charged and the pull planned 8 h ahead, the cullet and the batch line; never the glass's temperature and fining through the tank, the gas's heating value, the blanket's thickness or the sulfate.",
+  "unit": "EUR",
+  "prices": [
+    {
+      "field": "gas_price",
+      "trades": "the gas burnt, against glass that leaves unfined, under the canal's 1100 C or with defects",
+      "unit": "EUR/MWh",
+      "source": "Eurostat, EU non-household gas prices, second half of 2025: 60.5 EUR/MWh (Eurostat news, 8 May 2026, https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260508-3; REALITY.md [S21])"
+    },
+    {
+      "field": "lost_glass_price",
+      "trades": "a tonne of glass lost: the step's whole charged pull when the canal is under 1100 C or the fining share under its pass mark, and the plates the cold end rejects for their defects, against the gas that keeps it",
+      "unit": "EUR/t",
+      "source": null
+    }
+  ],
+  "not_modelled": [
+    "A price on crown wear. The crown is a limit, not a price (owner, 2026-12-06): no source prices a kelvin of crown, and the sourced mechanism, alkali vapour, attacks a hotter silica crown less up to the brick's own limit near 1600 to 1620 C (REALITY.md, section 7). The plant's override holds the hottest face 5 K under 1620 C.",
+    "A published price for lost glass. 600 EUR/t is the owner's pick near a market figure; market-research quotes for float glass in Germany and France in 2025 run about USD 640 to 690 a tonne, and any price from 300 to 700 EUR/t gives the same back-off (PHYSICS.md, cold review 4).",
+    "Published defect rates: the defects a kelvin of block rise and a share of reboil give off are ours (PHYSICS.md, cold review 15).",
+    "The batch and the cullet as decisions, the air preheat and the stack, the level loop, the tweel and the waist coolers (PHYSICS.md, cold review 9 and 10).",
+    "A charge at the window's end. The furnace runs on past the cut, and no reading tells a policy where the cut is; the MPC charges its plans a 24 h tail past it (oracle.TAIL_HOURS)."
+  ]
+}
