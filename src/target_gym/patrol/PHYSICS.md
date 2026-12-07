@@ -381,7 +381,8 @@ prototype; this one on none, at wind errors of 0.5, 1 and 2 m/s, where it stayed
 
 **Known deviations from the record.** The wind estimate's error is held over a
 window, where the sources show it moving without giving a rate (owner, 2026-11-23:
-held). The cabin's vibration in the wake is not modelled. No oracle ships:
+held). The transfer track's hidden plants move it (`transfer/hidden/wake_surf.py`,
+`wind_estimate_drift`). The cabin's vibration in the wake is not modelled. No oracle ships:
 it waits for the corrected A320, as do the savings, which are shares of its drag.
 
 | obs | meaning |
