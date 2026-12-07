@@ -107,6 +107,10 @@ nav:
           - transfer/reactor.md
           - transfer/wind_turbine.md
           - transfer/distillation.md
+          - transfer/plane3d_racetrack.md
+          - transfer/plane3d_heading.md
+          - transfer/plane3d_circle.md
+          - transfer/plane3d_figure8.md
       - Known limits: known-limits.md
       - Continuing tasks: continuing-tasks.md
       - Using the PIDs: using-the-pids.md
