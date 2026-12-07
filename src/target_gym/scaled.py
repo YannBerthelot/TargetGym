@@ -120,6 +120,38 @@ SCALES = {
         high=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 355.4, 1.2),
         reward=3.206,
     ),
+    # The hold's 25 channels (get_obs_racetrack). Ground velocity within 250
+    # m/s either way: the 265 kt cap's true airspeed at FL260, about 202 m/s,
+    # plus the design wind, 67 kt (34 m/s). Height 500 m either side of the
+    # hold's levels, target_altitude_range 3 000 to 8 000 m; climb within 20 m/s
+    # (about 4 000 ft/min). Pitch from the A320's -15 to +30 deg protection;
+    # pitch rate within 0.1 rad/s; bank within the env's 60 deg trip
+    # (bank_limit) and roll rate within 30 deg/s, twice the FCOM's 15 deg/s at
+    # full stick; the flight-path angle within 0.2 rad; headings on the circle.
+    # Offsets from the pattern's centre within 20 km: its largest turn, about
+    # 9 km at the design bank and the high cap's TAS, plus its longest half
+    # leg, 90 s at that TAS over 2, about 9 km. The turn radius 4 to 10 km, from
+    # green dot at FL100 to the high cap at FL260; the legs' direction on
+    # pattern_heading_range. Throttle 0 to 1; the elevator's 15 deg and the
+    # ailerons' 25 deg of travel (plane/dynamics.py). Cross-track within two
+    # path bands, 1.5 NM; curvature within one over the 4 km tightest turn; the
+    # half leg 4 to 9.5 km, 60 s at the low hold's green dot to 90 s at the
+    # high cap. The assigned and the flown airspeed 100 to 220 m/s, under green
+    # dot at FL100 (about 133 m/s) to past the high cap at FL260, gusts either
+    # side. The load factor on load_factor_min to load_factor_max, -1 to 2.5 g.
+    # Reward: one second of the hold's fuel, about 0.65 kg at green dot (2.3 t/h,
+    # the A320 fuel law), the score's unit.
+    "plane3d_racetrack": Scale(
+        low=(-250.0, -250.0, 2500.0, -20.0, -0.2618, -0.1, -1.0472, -0.5236)
+        + (-0.2, -3.1416, 3000.0, -20000.0, -20000.0, 4000.0, 0.0, 0.0)
+        + (-0.2618, -0.4363, -2778.0, -3.1416, -2.5e-4, 4000.0, 100.0, 100.0)
+        + (-1.0,),
+        high=(250.0, 250.0, 8500.0, 20.0, 0.5236, 0.1, 1.0472, 0.5236)
+        + (0.2, 3.1416, 8000.0, 20000.0, 20000.0, 10000.0, 6.2832, 1.0)
+        + (0.2618, 0.4363, 2778.0, 3.1416, 2.5e-4, 9500.0, 220.0, 220.0)
+        + (2.5,),
+        reward=0.65,
+    ),
 }
 
 

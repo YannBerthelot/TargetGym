@@ -167,6 +167,11 @@ CEILING_READS = {
         "the feed's composition",
         "when the feed's rate and composition steps come, and their sizes",
     ),
+    # plane3d/oracle_hold.py: the set-point MPC plans on the plant's physics at
+    # the scenario's params, its turbulence zeroed, from the estimator's belief;
+    # the steady wind along x is a param, which the policy reads only through
+    # its ground speed against its airspeed and heading.
+    "plane3d_racetrack": ("the steady wind aloft its scenario sets",),
 }
 
 SCORED, UNDER_REVIEW, EXTRA, FIXTURE = "scored", "under review", "extra", "fixture"

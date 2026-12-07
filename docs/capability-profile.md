@@ -105,7 +105,7 @@ Each tag comes from the task's PHYSICS.md (line numbers in brackets).
 | `plane_sine` | moving target | A sinusoid, as a frequency probe (193). |
 | `plane3d_heading` | coupling | Banking costs lift: altitude and heading share the controls. |
 | `plane3d_circle` | none | Extra since 2026-11-24 (owner's decision): no airliner duty, and solved after its wings-level start, so it is in no aggregate. Its reason is in `plane3d/PHYSICS.md`, Status. |
-| `plane3d_racetrack` | moving target | A path. |
+| `plane3d_racetrack` | moving target, economic, disturbance | A pattern of legs and turns (167); what the hold costs is the fuel it burns (171); steady winds of 30 to 67 kt and a turbulence zone (578 to 584). |
 | `plane3d_figure8` | none | Extra since 2026-11-24 (owner's decision): no airliner duty and no sourced manoeuvre, and solved after its wings-level start, so it is in no aggregate. Its reason is in `plane3d/PHYSICS.md`, Status. |
 | `patrol` | none | Extra since 2026-11-24 (owner's decision): solved, its reference already holds the source's 10 ft after the start, so it is in no aggregate. Its reason is in `patrol/PHYSICS.md`, Status. |
 | `patrol_range_bearing` | none | Extra since 2026-11-24 (owner's decision), with `patrol`: its job seen through a sensor a third of whose cost has no source, so it is in no aggregate. Its reason is in `patrol/PHYSICS.md`, Status. |
