@@ -62,6 +62,7 @@ ORDER = (
     "cstr",
     "wind_turbine",
     "distillation",
+    "plane",  # owner, 2026-12-07: its room cleared zero at half the bands
 )
 SCORED = set(ORDER)
 OTHERS = set(registry.REGISTRY) - SCORED
@@ -107,7 +108,7 @@ def test_a_scored_task_is_registered_and_neither_extra_nor_a_fixture():
         # done, cement_kiln ships as it is, not scored.
         ("glass_furnace", "under review"),
         ("cement_kiln", "under review"),
-        ("plane", "under review"),
+        ("plane_energy", "under review"),
         ("four_tank", "extra"),
         ("battery", "extra"),
         ("first_order", "fixture"),
@@ -332,9 +333,9 @@ def test_the_readme_chart_draws_scored_tasks_only(results, as_if_current):
 
 def test_a_task_outside_the_suite_moves_no_spoke():
     high = {"score": 0.9, "transient_ratio": 3.0, "oracle_transient_ratio": 3.0}
-    tags = suite.CAPABILITIES["plane"]
+    tags = suite.CAPABILITIES["plane_energy"]
     assert tags
-    profile = suite.profile({"plane": high})
+    profile = suite.profile({"plane_energy": high})
     for which in ("hold", "reach"):
         assert all(math.isnan(profile[which][axis]) for axis in tags)
 

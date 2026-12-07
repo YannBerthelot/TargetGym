@@ -94,7 +94,10 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: picker 2026-11-30, "Wind, on its session's picks"; docs/proposals/v1-wind-turbine.md).
 #: distillation joined once its observation-only MPC beat the frozen cascade
 #: with an interval above zero on PR 228's score (owner, picker 2026-11-29;
-#: +6.6 % on 2026-11-30).
+#: +6.6 % on 2026-11-30). plane joined once its observation-only MPC, held to
+#: half the RVSM and AIM bands, beat the frozen TECS expert with an interval
+#: above zero, the end energy charged both ways (owner, 2026-12-07, relayed by
+#: the pilot; +0.32 % [+0.26, +0.39] on seeds 200 to 203).
 #:
 #: A task joins with the owner's pick by appending its name here, on a line of
 #: its own, and one entry in each place that reads the set: the same name in
@@ -116,6 +119,7 @@ FLAGSHIP = (
     "cstr",
     "wind_turbine",
     "distillation",
+    "plane",
 )
 
 #: What each scored task's ceiling reads that its policy does not observe (owner,
@@ -165,6 +169,11 @@ CEILING_READS = {
         "the feed's composition",
         "when the feed's rate and composition steps come, and their sizes",
     ),
+    # oracles/aircraft_setpoint.py: the set-point MPC plans on the plant's own
+    # step at the scenario's params, its turbulence zeroed and no wave foretold,
+    # from the estimator's belief; the mass is a param (initial_mass, which
+    # heavy_high and light_low set), and the observation carries no mass.
+    "plane": ("the aircraft's mass, which its scenario sets",),
 }
 
 SCORED, UNDER_REVIEW, EXTRA, FIXTURE = "scored", "under review", "extra", "fixture"

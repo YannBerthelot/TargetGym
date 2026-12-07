@@ -100,7 +100,7 @@ Each tag comes from the task's PHYSICS.md (line numbers in brackets).
 | `compressor_surge` | safety, nonlinearity, disturbance | Trips below the surge line (9); the Moore-Greitzer cubic characteristic; the consumers' demand ramps. |
 | `wind_turbine` | disturbance, economic, safety | The rotor-effective wind is hidden in turbulence (87); an imbalance price (198); trips on over- and under-speed (107). |
 | `battery` | none | Extra since 2026-11-15 (owner's decision): it failed acceptance (J2), so it is in no aggregate. Its reason is in `energy/battery/PHYSICS.md`, Status. |
-| `plane` | disturbance | The gusts are hidden, which is the point (180). |
+| `plane` | economic, disturbance | What the cruise costs is its fuel and time by the cost index (666); the gusts are hidden, which is the point (180), in a turbulence zone, severe turbulence or a mountain wave (Amendment 5). |
 | `plane_energy` | moving target, coupling | A ladder of altitudes with airspeed scored too, which removes the spare degree of freedom (193, 194). |
 | `plane_sine` | moving target | A sinusoid, as a frequency probe (193). |
 | `plane3d_heading` | coupling | Banking costs lift: altitude and heading share the controls. |

@@ -10,6 +10,21 @@ cannot silently drift from the code.
 
 Status legend: ✅ validated · ⚠️ defensible but approximate · ❌ known deviation
 
+## Status: scored, in seconds of the reference cruise (2026-12-07)
+
+The owner picked plane to build for v1 on 2026-12-06 and, on its room, to join
+the scored suite (`charter.FLAGSHIP`) on 2026-12-07. Its job is the cruise:
+hold the assigned level inside RVSM's +-65 ft and the assigned speed inside
+AIM's +-10 kt through turbulence and mountain waves, for the least fuel and
+time by the cost index (the economy term, in seconds of the reference cruise).
+The end of the window's flight energy is charged both ways at the fuel it
+costs (`env.stored_value`, the evaluation's edge charge), so no end is
+gameable. The observation-only MPC, which reads only what a policy reads and
+moves the expert's set points within half the bands, beats the frozen TECS
+expert with an interval above zero, with no trip: +0.32 % [+0.26, +0.39] on
+seeds 200 to 203 of all nine scenarios (2026-12-06). The cost index, 30
+kg/min, is ours and unsourced: the room rests on it.
+
 ---
 
 ## 1. Model scope
