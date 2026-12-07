@@ -291,6 +291,28 @@ The largest single changes, by task:
   `utils.stationary_innovation`.
 - `target_gym.null_policies`, policies that do no real control, for reference
   rows.
+- `target_gym.certified`, a policy's expected cost on a scored task with its
+  standard error
+  ([Certified evaluation](https://yannberthelot.github.io/TargetGym/latest/certified-evaluation/)).
+  - `value` and `gap` give the value on the design model and the sim-to-real
+    gap on a hidden plant, paired seed for seed.
+  - `method="auto"` picks each task's measured best estimator: RQMC,
+    antithetic pairs on distillation's normal days, hvac's weather in KL order,
+    and wind_turbine's published seed set.
+  - `Evaluator` and `StateEvaluator` compile once, then take new weights,
+    seeds, states or a whole population per call without compiling, for
+    metrics during training or targets inside it.
+  - `value_at` and `values_at` give the value of a state.
+  - Policies run on the host (an MPC solved in SciPy, a `tg.FullState`) work
+    in `value` and `gap` with `"mc"` or `"seed_set"`, one episode at a time.
+- `target_gym.transfer`, the zero-shot transfer track
+  ([Transfer track](https://yannberthelot.github.io/TargetGym/latest/transfer-track/)).
+  - Every scored task has hidden plants: dev and test splits, eight plants at
+    each of levels 1 to 3.
+  - The plants draw sourced sensor and actuator errors, parameter spreads, and
+    documented deviations; a class of error appears only in the test split.
+  - Each task's record (`data/transfer/<task>.json`) holds the reference, the
+    expert and the null policies on every plant.
 - `wake_surf`, an A320 surfing an A320's wake 3 km in trail.
 - A `py.typed` marker, so type checkers read TargetGym's annotations.
 - Docs: [Comparing an agent with the reference](https://yannberthelot.github.io/TargetGym/latest/comparing/),
