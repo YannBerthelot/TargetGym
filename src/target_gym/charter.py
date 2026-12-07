@@ -104,13 +104,16 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: its own, and one entry in each place that reads the set: the same name in
 #: ``tests/test_flagship.py``'s ``ORDER``; ``extra=None`` in the registry (and out
 #: of ``tests/test_charter.py``'s Extra list); what its ceiling reads in
-#: ``CEILING_READS``; its observation ranges in ``scaled.SCALES``; its tags in
-#: ``suite.CAPABILITIES``; its row in ``docs/rl-protocol.md``'s discount table;
-#: its row in the README's scored suite (out of the table below it) and its name
-#: in ``docs/index.md``'s list; its noise floor (``scripts/record_charter.py
-#: --noise-floor``); and its v1 record and card (``scripts/record_v1.py``). Then
-#: the generated pages: ``scripts/generate_env_pages.py``,
-#: ``generate_env_reference.py`` and ``generate_baseline_table.py``.
+#: ``CEILING_READS``, with a few of its words in
+#: ``tests/test_ceiling_foresight.py``'s ``NAMED``; its observation ranges in
+#: ``scaled.SCALES``; its tags in ``suite.CAPABILITIES`` and their row in
+#: ``docs/capability-profile.md``; its row in ``docs/rl-protocol.md``'s discount
+#: table; its row in the README's scored suite (out of the table below it) and
+#: its name in ``docs/index.md``'s list; its status in its ``PHYSICS.md``; its
+#: noise floor (``scripts/record_charter.py --noise-floor``); and its v1 record
+#: and card (``scripts/record_v1.py``). Then the generated pages:
+#: ``scripts/generate_env_pages.py`` and ``generate_env_reference.py`` (the
+#: results page is built with the docs).
 FLAGSHIP = (
     "reactor",
     "hvac",
