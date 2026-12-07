@@ -150,9 +150,12 @@ def test_make_reference_costs_what_the_ladders_rung_cost_on_the_scoring_seeds(
 ):
     # The oracle is the export's run of the ladder's own kept rung on the scoring
     # seeds. Two of them, in every scenario: one is enough to tell another
-    # controller, and every scenario reads its own parameters. The same run on
-    # another machine's CPU agrees to 3e-7 of a cost or better (the outside
-    # review's determinism check, 2026-11-27), hence the 1e-5.
+    # controller, and every scenario reads its own parameters. On the locked
+    # stack, Python 3.13 with JAX 0.6.2, where CI's records job runs this, the
+    # same run on another machine's CPU agrees to 3e-7 of a cost or better (the
+    # outside review's determinism check, 2026-11-27), hence the 1e-5. It holds
+    # on that stack only: on Python 3.14 with JAX 0.11.2, one of hvac's
+    # shoulder-season seeds moved by 1.02e-5 (2026-12-02).
     frozen = reference.load(name)
     controller, _ = reference.build(name)
     seeds = tuple(frozen["anchor"]["seeds"][:2])

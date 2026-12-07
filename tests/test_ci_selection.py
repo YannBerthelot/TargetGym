@@ -307,6 +307,85 @@ def test_sharded_coverage_is_combined_and_gated_once():
     assert "coverage combine" in runs and "coverage report" in runs
 
 
+def _evaluate(text, github, condition=False):
+    """A workflow value with its ``${{ }}`` expressions evaluated as GitHub
+    does, for the operators this workflow uses: ``&&`` and ``||`` return an
+    operand, as Python's ``and`` and ``or`` do. An ``if:`` (``condition``) is
+    an expression even without ``${{ }}``."""
+    import json
+    import re
+    import types
+
+    def expression(source):
+        source = re.sub(r"!(?!=)", " not ", source)
+        source = source.replace("&&", " and ").replace("||", " or ")
+        names = {
+            "github": types.SimpleNamespace(**github),
+            "needs": types.SimpleNamespace(
+                records=types.SimpleNamespace(result="success")
+            ),
+            "matrix": types.SimpleNamespace(shard=1),  # one shard's steps
+            "fromJSON": json.loads,
+            "cancelled": lambda: False,
+            "always": lambda: True,
+        }
+        return eval(source, {"__builtins__": {}}, names)
+
+    text = str(text).strip()
+    whole = re.fullmatch(r"\$\{\{(.*)\}\}", text, re.S)
+    if whole:
+        return expression(whole.group(1))
+    if condition and "${{" not in text:
+        return expression(text)
+    return re.sub(r"\$\{\{(.*?)\}\}", lambda m: str(expression(m.group(1))), text)
+
+
+@pytest.mark.parametrize(
+    "github",
+    [
+        {"ref": "refs/pull/362/merge", "base_ref": "main", "head_ref": "release"},
+        {"ref": "refs/heads/main", "base_ref": "", "head_ref": ""},
+    ],
+    ids=["pull request into main", "push to main"],
+)
+def test_main_runs_the_integration_push_setup(github):
+    """Owner, picker 2026-12-01, "Main runs int's setup": int's suite fills an
+    unsharded runner, so a pull request into main and a push to main run as
+    the push to int does. 3.13 and 3.14 run the small tier in four shards with
+    compiled programs freed, 3.11 and 3.12 the light job, the medium tier three
+    shards, and 'tests pass' gates the combined coverage. Main deselects no
+    test."""
+    jobs = _workflow_jobs()
+    test, medium, light, gate = (
+        jobs[name] for name in ("test", "medium", "light", "tests-pass")
+    )
+
+    assert _evaluate(test["if"], github, condition=True)
+    assert _evaluate(test["strategy"]["matrix"]["python-version"], github) == [
+        "3.13",
+        "3.14",
+    ]
+    assert _evaluate(test["strategy"]["matrix"]["shard"], github) == [1, 2, 3, 4]
+    assert _evaluate(test["timeout-minutes"], github) == 60
+    assert _evaluate(test["env"]["FREE_COMPILED_PROGRAMS"], github) == "1"
+    assert "-n 2" in _evaluate(test["env"]["INTEGRATION_ARGS"], github)
+    assert _evaluate(medium["if"], github, condition=True)
+    assert _evaluate(medium["strategy"]["matrix"]["shard"], github) == [1, 2, 3]
+    assert _evaluate(medium["env"]["FREE_COMPILED_PROGRAMS"], github) == "1"
+    assert _evaluate(light["if"], github, condition=True)
+    assert _evaluate(gate["if"], github, condition=True)
+    combine = [s for s in gate["steps"] if "coverage combine" in s.get("run", "")]
+    assert combine and _evaluate(combine[0]["if"], github, condition=True)
+    runs = [
+        _evaluate(s["run"], github)
+        for job in (test, medium, light)
+        for s in job["steps"]
+        if "pytest" in s.get("run", "")
+    ]
+    assert not any("--deselect" in run for run in runs)
+    assert "--deselect" not in _evaluate(test["env"]["INTEGRATION_ARGS"], github)
+
+
 def test_a_solo_test_never_shares_a_runner_with_another_worker():
     """Owner, 2026-11-25: a test whose compile fills a runner (the four-wingman
     formation rollout, about 11 GB of a 16 GB runner) runs alone. Every
@@ -586,3 +665,40 @@ def test_tests_pass_fails_when_any_job_it_needs_did_not_pass(
     event, test, medium, light, passes
 ):
     assert _gate_passes(event, test, medium, light) is passes
+
+
+@pytest.mark.parametrize(
+    "github",
+    [
+        {"ref": "refs/heads/int/amendment3", "base_ref": "", "event_name": "push"},
+        {"ref": "refs/heads/main", "base_ref": "", "event_name": "push"},
+    ],
+    ids=["push to int", "push to main"],
+)
+def test_the_large_tier_runs_in_shards_and_reports_as_one_check(github):
+    """Run 46648063528 (int, 2026-12-01): the large tier, unsplit on four
+    workers with no compiled program freed, shut its runner down at 12 min
+    and died again at 51 min. It runs as the medium tier does: in shards,
+    each on two workers with compiled programs freed and its solo tests
+    alone. One job keeps the name release.yml's slow check looks for, and
+    passes only when every shard did."""
+    jobs = _workflow_jobs()
+    large = jobs["large-test"]
+    gates = [job for job in jobs.values() if job.get("name") == "large tests"]
+
+    assert _evaluate(large["if"], {"head_ref": "", **github}, condition=True)
+    assert len(large["strategy"]["matrix"]["shard"]) >= 2
+    assert "TG_SHARD" in large["env"]
+    assert _evaluate(large["env"]["FREE_COMPILED_PROGRAMS"], github) == "1"
+    runs = " ".join(
+        _evaluate(s["run"], github)
+        for s in large["steps"]
+        if "pytest" in s.get("run", "")
+    )
+    assert "-n auto" not in runs and "-n 2" in runs
+    assert '-m "large and not solo and not records"' in runs
+    assert '-n 0 -m "large and solo and not records"' in runs
+    assert len(gates) == 1 and gates[0]["needs"] in ("large-test", ["large-test"])
+    assert "needs.large-test.result" in " ".join(
+        s.get("run", "") for s in gates[0]["steps"]
+    )

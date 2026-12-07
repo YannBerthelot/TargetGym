@@ -135,7 +135,6 @@ def test_without_a_plan_the_oracle_is_the_seat_laws():
 
 
 @pytest.mark.large
-@pytest.mark.xfail(strict=True, reason="PR 9: its laws fly the old lead's PID")
 def test_the_oracle_holds_the_whole_formation():
     """A full test episode: no trip, and over the scored second half the lead
     holds its altitude and every wingman its slot to within a few floors,

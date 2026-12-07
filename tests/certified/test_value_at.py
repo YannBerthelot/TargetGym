@@ -1,0 +1,154 @@
+"""State values (``certified.value_at``, ``values_at``).
+
+Contract (docs/certified-evaluation.md, "The value of a state"): V(s, t) is the
+expected remaining scored cost from simulator state ``s`` before step ``t`` to
+the window's end, in ``value``'s units. That is the per-step costs from step
+``t`` on that fall inside the scored window, plus the remaining edge charge,
+all over the window's length N. Given the full state, the only randomness left
+is the step keys. So:
+
+- at the episode's end it is 0;
+- averaged over reset states at t = 0, it is ``value``;
+- V(s_t) = E[c_t [t in window] / N + V(s_{t+1})] wherever the edge charge
+  cannot change between the two (no charge, or before the window);
+- on the reactor's stream, whose steps take no key, V(s) is one deterministic
+  run: any seed gives the same mean, se 0, on the design model and on a plant;
+- its last step's value is that step's cost plus its stock change, over N,
+  worked out by hand from one ``step_env``.
+"""
+
+from __future__ import annotations
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+import target_gym as tg
+from target_gym import certified, scoring_runs
+from target_gym.evaluation import scored_window
+from target_gym.registry import REGISTRY
+
+
+def _run(env, params, policy, key, steps, step_key=True):
+    """The reference from a reset on ``key`` for ``steps`` steps: the state,
+    observation and memory before step ``steps``."""
+    obs, state = env.reset_env(key, params)
+    memory = policy.reset()
+    if callable(getattr(policy, "start", None)):
+        memory = policy.start(memory, state)
+
+    def body(c, k):
+        obs, state, memory = c
+        action, memory = policy.step(memory, obs)
+        obs, state, *_ = env.step_env(k if step_key else None, state, action, params)
+        return (obs, state, memory), None
+
+    keys = jax.random.split(jax.random.fold_in(key, 7), max(steps, 1))[:steps]
+    (obs, state, memory), _ = jax.lax.scan(body, (obs, state, memory), keys)
+    return state, obs, memory
+
+
+def _design(task, scenario):
+    ref = tg.make_reference(task)
+    return REGISTRY[task].make_env(), ref.params(scenario), ref
+
+
+def test_a_host_policy_is_refused():
+    env, params, _ = _design("cstr", "normal")
+    obs, state = env.reset_env(jax.random.PRNGKey(0), params)
+    with pytest.raises(TypeError):
+        certified.value_at(
+            "cstr", tg.FullState(lambda o, s: np.zeros(2)), state, obs, 0, "normal"
+        )
+
+
+@pytest.mark.medium
+def test_at_the_episodes_end_nothing_is_left():
+    env, params, ref = _design("cstr", "normal")
+    T = int(params.max_steps_in_episode)
+    state, obs, memory = _run(env, params, ref, jax.random.PRNGKey(1), 5)
+    v = certified.value_at("cstr", ref, state, obs, T, "normal", memory=memory)
+    assert v.mean == 0.0 and v.se == 0.0
+
+
+@pytest.mark.medium
+@pytest.mark.parametrize("task", ["cstr", "hvac"])  # hvac: a warm-up and a store
+def test_over_reset_states_it_averages_to_the_value(task):
+    env, params, ref = _design(task, "normal")
+    keys = jax.random.split(jax.random.PRNGKey(3), 64)
+    obs, states = jax.vmap(env.reset_env, in_axes=(0, None))(keys, params)
+    rows = certified.values_at(task, ref, states, obs, 0, "normal", episodes=4, seed=5)
+    means = np.array([r.mean for r in rows])
+    v = certified.value(task, ref, "normal", method="mc", episodes=256, seed=6)
+    se = np.hypot(means.std(ddof=1) / np.sqrt(means.size), v.se)
+    assert abs(means.mean() - v.mean) < 4 * se
+
+
+@pytest.mark.medium
+@pytest.mark.parametrize("task, t", [("cstr", 300), ("hvac", 100)])
+def test_a_state_is_worth_its_next_step_and_the_states_after(task, t):
+    # hvac at step 100 is in its warm-up (window from 288): the step costs
+    # nothing and its edge charge still lies ahead, the same for both states.
+    scenario = "normal"
+    env, params, ref = _design(task, scenario)
+    state, obs, memory = _run(env, params, ref, jax.random.PRNGKey(11), t)
+    here = certified.value_at(
+        task, ref, state, obs, t, scenario, memory=memory, episodes=256, seed=1
+    )
+    action, memory1 = ref.step(memory, obs)
+    keys = jax.random.split(jax.random.PRNGKey(12), 64)
+    step = jax.vmap(env.step_env, in_axes=(0, None, None, None))
+    obs1, state1, reward, _, _ = step(keys, state, action, params)
+    window = scored_window(REGISTRY[task], int(params.max_steps_in_episode))
+    n = window.stop - window.start
+    cost = -np.asarray(reward) * (window.start <= t < window.stop) / n
+    after = certified.values_at(
+        task, ref, state1, obs1, t + 1, scenario,
+        memory=jax.tree.map(lambda m: jnp.stack([m] * 64), memory1),
+        episodes=4, seed=2,
+    )  # fmt: skip
+    nxt = cost + np.array([r.mean for r in after])
+    se = np.hypot(here.se, nxt.std(ddof=1) / np.sqrt(nxt.size))
+    # cstr's steps draw nothing the reference feels, so both sides are exact and
+    # differ only by float32 order over up to 960 summed costs (about 1e-6 rel).
+    assert abs(here.mean - nxt.mean()) < 4 * se + 1e-6 * abs(here.mean)
+
+
+def _stream(scenario="baseload", plant=None):
+    params = REGISTRY["reactor"].make_test_params()
+    env = None if plant is None else plant.env
+    params = params if plant is None else plant.apply(params)
+    s, p = scoring_runs.stream("reactor", scenario, params=params, env=env)
+    return s, p
+
+
+@pytest.mark.medium
+@pytest.mark.parametrize("on_plant", [False, True])
+def test_on_the_reactors_stream_a_state_holds_its_future(on_plant):
+    from target_gym import transfer
+
+    plant = None
+    if on_plant:
+        plant = transfer.plant(transfer.list_plants("reactor", "dev", 1)[0])
+    s, p = _stream(plant=plant)
+    ref = tg.make_reference("reactor")
+    state, obs, memory = _run(s, p, ref, jax.random.PRNGKey(4), 200, False)
+    kw = dict(memory=memory, plant=plant, episodes=2)
+    a = certified.value_at("reactor", ref, state, obs, 200, "baseload", seed=0, **kw)
+    b = certified.value_at("reactor", ref, state, obs, 200, "baseload", seed=9, **kw)
+    assert a.mean == b.mean and a.se == 0.0 and b.se == 0.0
+
+
+@pytest.mark.medium
+def test_the_reactors_last_step_is_worth_its_cost_and_stock_change():
+    s, p = _stream()
+    ref = tg.make_reference("reactor")
+    T = scoring_runs.scored_steps("reactor")
+    state, obs, memory = _run(s, p, ref, jax.random.PRNGKey(4), T - 1, False)
+    v = certified.value_at("reactor", ref, state, obs, T - 1, "baseload", memory=memory)
+    action, _ = ref.step(memory, obs)
+    _, last, reward, _, _ = s.step_env(None, state, action, p)
+    stock = scoring_runs._value("reactor", s)
+    by_hand = (-float(reward) + float(stock(state, p)) - float(stock(last, p))) / T
+    assert v.mean == pytest.approx(by_hand, rel=1e-5, abs=1e-9)
