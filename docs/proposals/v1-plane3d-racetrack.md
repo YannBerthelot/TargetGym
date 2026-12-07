@@ -45,7 +45,7 @@ second, over a 20 min window, weighted over seven scenarios.
 | 6 Checks | The conformance suite and the shared check files on the task; the trip bound with the ground as its one trip. | Run on the record's commit |
 | 7 Speed | 256 episodes in 12 s on two cores (probe), well under 1 s an episode. | Measured |
 | 8 Card | `docs/cards/plane3d_racetrack.json` from the draft, generated with the record. | Generated |
-| 9 Freeze | `scripts/freeze_v1.py plane3d_racetrack` on the record's clean commit. | After the record |
+| 9 Freeze | `scripts/freeze_v1.py plane3d_racetrack` on the record's clean commit. | Frozen as `TargetGym/plane3d_racetrack-v1` at 39bdd157, 2026-12-07 |
 
 ## Prices
 

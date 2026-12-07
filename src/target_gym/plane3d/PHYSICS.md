@@ -15,7 +15,7 @@ Status: ✅ validated · ⚠️ defensible but approximate · ❌ known deviatio
 
 ---
 
-## Status: `plane3d_racetrack` is scored, in kg of fuel (2026-12-07)
+## Status: `plane3d_racetrack` is scored, in kg of fuel, frozen as `TargetGym/plane3d_racetrack-v1` (2026-12-07)
 
 The owner picked the racetrack for the scored suite (`charter.FLAGSHIP`) under
 the v1 task protocol (picker 2026-12-05; docs/proposals/v1-plane3d-racetrack.md).

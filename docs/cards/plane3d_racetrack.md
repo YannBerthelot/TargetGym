@@ -1,6 +1,6 @@
 # 3D holding pattern: the task card
 
-A v1 candidate, not frozen yet; its development stamp is plane3d_racetrack-v10.
+Frozen as `TargetGym/plane3d_racetrack-v1` on 2026-12-07 at commit `39bdd1574c` (plane3d_racetrack-v10).
 
 ## The job
 
@@ -67,3 +67,12 @@ The rest stay unsourced (owner, 2026-12-06: accepted, noted: the band and cap pr
 - The turns a crew flies. A crew turns at the AIM's 25 deg or standard rate on the published pattern; the score lets a policy fly the turns up to the 0.75 NM band wide at less bank, which is where part of the room lies (about 22 deg at the 95th percentile against the expert's 30).
 - The aircraft's mass in a window: 73.5 t in every scenario; green dot moves with the mass only in a stream. Entries and exits: every window starts established on the inbound leg.
 - Little room on the low holds: their reference already flies 225 kt, 5 kt under the 230 kt cap, so the MPC saves 0.5 to 0.8 % there.
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/plane3d_racetrack-v1")
+```
