@@ -176,10 +176,11 @@ def test_zvd_expert_lands_a_clean_move_and_holds_it(env):
     _, (r, tripped, theta) = jax.lax.scan(body, (obs, s, expert.init_state), None, 1200)
     landed = np.asarray(r) == 0.0
     first = int(np.argmax(landed))
-    # The recipe's trapezoid at 90 % of the drive's top speed and ramp, plus
+    # The recipe's trapezoid at 90 % of the drive's top speed and 75 % of its
+    # ramp (Siemens' P6 rule), plus
     # ZVD's one period, plus three time constants of the recipe's position
     # loop, whose gain is a quarter of the speed loop's frequency.
-    v, a = 0.9 * float(p.v_max), 0.9 * 2 * float(p.actuator_rate) * float(p.v_max)
+    v, a = 0.9 * float(p.v_max), 0.75 * 2 * float(p.actuator_rate) * float(p.v_max)
     settle = 3.0 / (float(p.drive_freq) / 4.0)
     budget = D / v + v / a + 2 * np.pi * np.sqrt(L / G) + settle
     assert landed.any() and 0.05 * (first + 1) <= budget

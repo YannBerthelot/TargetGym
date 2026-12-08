@@ -4,8 +4,11 @@ The recipe ([S08], section 3.3, and the spec's page 5):
 
 1. The move is planned as a trapezoid in speed, behind an artificial saturator
    and rate limiter "equal to, or more conservative than" the drive's, so the
-   drive's own limits never bend the shaped command. Here 90 % of the drive's
-   top speed and ramp (ours: the margin leaves the position loop room).
+   drive's own limits never bend the shaped command. The ramp is 75 % of the
+   drive's, as Siemens sets a sway-controlled trolley's acceleration ("approx.
+   75% of the maximum acceleration", SIMOCRANE CeSAR standalone operating
+   instructions 12/2014, parameter P6); the speed 90 % of the top speed (ours:
+   the margin leaves the position loop room).
 2. The plan passes a ZVD shaper at the period the measured rope gives,
    T = 2 pi sqrt(L / g): impulses 1/4, 1/2, 1/4 at 0, T/2 and T. ZVD keeps
    residual sway under 5 % for frequency errors up to 0.28 (Robertson, ACC
@@ -106,7 +109,7 @@ def zvd_expert(params=None, swing_damping: bool = False) -> Controller:
     return Controller(
         ShapedMoveParams(
             v_plan=0.9 * float(p.v_max),
-            a_plan=0.9 * ramp,
+            a_plan=0.75 * ramp,
             Kp=float(p.drive_freq) / 4.0,
             swing_gain=2.0 * zeta,
             zeta=zeta,
