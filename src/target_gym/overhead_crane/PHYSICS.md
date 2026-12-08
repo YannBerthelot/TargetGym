@@ -183,3 +183,24 @@ drive's speed noise and the hoist encoder's step; the expert's 90 % speed
 margin, its position gain at a quarter of the speed loop's frequency and its
 0.25 swing damping ratio; and the 30-ton crane's drive figures for a crane of
 this class.
+
+---
+
+<!-- BEGIN GENERATED FACTS -->
+
+<!-- Written by scripts/generate_physics_facts.py. Do not edit by hand:
+     `make ci-docs` fails if this block does not match the code. Prose
+     about *why* these numbers are what they are belongs outside it. -->
+
+### Facts, generated from the code
+
+| environment | steps | step (s) | episode | action | obs | float state |
+| --- | --- | --- | --- | --- | --- | --- |
+| `overhead_crane` | 1200 | 0.05 | 60 s | 1 in [-1, 1] | 5 | 10 |
+
+`float state` counts the scalar and array float fields the state carries,
+`time` excluded; the gap between it and `obs` is what the controller cannot
+see. Episode lengths are the scored configuration's (`env.default_params`),
+which is what the recorded baselines use.
+
+<!-- END GENERATED FACTS -->
