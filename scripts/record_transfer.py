@@ -35,7 +35,9 @@ GATE_TRIPS = 1 / 30
 
 
 def _v1(task):
-    return json.loads((DATA / "v1_records" / f"{task}.json").read_text())
+    """Task ``task``'s v1 record, None before its v1 freeze."""
+    path = DATA / "v1_records" / f"{task}.json"
+    return json.loads(path.read_text()) if path.is_file() else None
 
 
 def lines(task: str, nulls: bool) -> dict:
@@ -43,8 +45,12 @@ def lines(task: str, nulls: bool) -> dict:
     from target_gym import null_policies
 
     out = {"reference": tg.make_reference(task)}
-    rec = _v1(task)["lines"]["expert"]
-    if rec["J"] != rec["J_reference"]:
+    rec = _v1(task)
+    if rec is None:  # before a v1 freeze: the expert unless it is the reference
+        other = out["reference"].rung != "expert"
+    else:
+        other = rec["lines"]["expert"]["J"] != rec["lines"]["expert"]["J_reference"]
+    if other:
         out["expert"] = tg.make_expert(task)
     if nulls:
         sys.path.insert(0, str(ROOT / "scripts"))
@@ -83,6 +89,18 @@ def run(a) -> None:
         design, values, gaps = {}, [{} for _ in plants], [{} for _ in plants]
         for s in certified.weights(a.task):
             pol = policy[s] if isinstance(policy, dict) else policy
+            method = certified._method(a.task, a.method, s)
+            if "+" in method:  # pairs or KL order: the compiled evaluator, paired
+                ev = certified.Evaluator(
+                    a.task, pol, None, scenarios=[s], method=method,
+                    plants=[transfer.plant(pid) for pid in plants],
+                    episodes=a.episodes, replicates=a.replicates,
+                )(None, seed=a.seed)  # fmt: skip
+                design[s] = ev["scenarios"][s]
+                for i, row in enumerate(ev["plants"]):
+                    values[i][s] = row["value"].scenarios[s]
+                    gaps[i][s] = row["gap"].scenarios[s]
+                continue
             d = certified.sample(a.task, pol, s, **kw)
             design[s] = certified.estimate(d)
             for i, pid in enumerate(plants):
@@ -139,7 +157,9 @@ def merge(a) -> None:
     commit = subprocess.run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT
     ).stdout.strip()
-    out = {"task": a.task, "commit": commit, "v1_parts": _v1(a.task)["parts"]}
+    out = {"task": a.task, "commit": commit}
+    if _v1(a.task) is not None:
+        out["v1_parts"] = _v1(a.task)["parts"]
     out["design"], out["splits"], gathered = {}, {}, {}
     for path in parts:  # a split and level may come in several parts (--lines)
         part = json.loads(path.read_text())
