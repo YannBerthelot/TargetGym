@@ -36,14 +36,16 @@ As on plane: a slower engine (the design engine already takes the certification'
 
 Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: doing nothing costs 96 000 times as much, and every constant demand at least 2 million times as much. No episode trips at levels 2 and 3 either, on either split.
 
-The gap to the design model, as a share of the reference's design value (0.002668), at the median plant and over the worst decile:
+The gap to the design model, as a share of the reference's design value (0.002684), at the median plant and over the worst decile:
 
 | Level | dev median | dev worst | test median | test worst |
 | --- | --- | --- | --- | --- |
-| 1 | +1.9 % | +34.6 % | -0.6 % | +41.4 % |
-| 2 | +29.1 % | +43.7 % | +32.6 % | +50.9 % |
-| 3 | +43.7 % | +61.6 % | +45.8 % | +100.1 % |
+| 1 | +1.6 % | +33.9 % | -1.3 % | +41.5 % |
+| 2 | +28.5 % | +42.5 % | +31.9 % | +49.9 % |
+| 3 | +43.3 % | +61.0 % | +45.0 % | +102.3 % |
 
-Each gap is measured to within 0.9 % of the design value, and to within 1.2, 1.5 and 3.6 % on three level 3 test plants.
+Each gap is measured to within 1.0 % of the design value, and to within 1.1, 1.9 and 4.3 % on three level 3 test plants.
 
-The gaps are far larger than plane's (+0.3 % at level 3), and the altimeter's static-port delay sets them. It is drawn up to 2 s and rounded to whole steps, so each plant's altimeter is 0, 1 or 2 steps late. Over all 48 plants, the median gap is +1.5 % with no delay, +41 % with 1 s and +86 % with 2 s. plane's cruise holds one altitude, where a late altimeter costs little; plane_energy's reference climbs, descends and levels off to its clearances, so every capture is late by the lag. These gaps are upper estimates: the lag's only figure is a lag can's, and a modern airliner's air data modules sit beside their probes on short lines, so its lag is likely shorter (owner, 2026-12-08). They are the shipped expert's response to that error, not a hidden-env defect: no plant starts past a trip, and none trips.
+The record was run again on 2026-12-08, after the fix that lets the scripted reset read its plant's state. Over its 176 plant values and gaps, the largest move was 2.4 standard errors (the reference's gap on dev plant 0 at level 2), as chance gives over that many, and no gate changed.
+
+The gaps are far larger than plane's (+0.3 % at level 3), and the altimeter's static-port delay sets them. It is drawn up to 2 s and rounded to whole steps, so each plant's altimeter is 0, 1 or 2 steps late. Over all 48 plants, the median gap is +1.4 % with no delay, +41 % with 1 s and +86 % with 2 s. plane's cruise holds one altitude, where a late altimeter costs little; plane_energy's reference climbs, descends and levels off to its clearances, so every capture is late by the lag. These gaps are upper estimates: the lag's only figure is a lag can's, and a modern airliner's air data modules sit beside their probes on short lines, so its lag is likely shorter (owner, 2026-12-08). They are the shipped expert's response to that error, not a hidden-env defect: no plant starts past a trip, and none trips.
