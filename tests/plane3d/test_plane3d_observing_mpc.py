@@ -130,3 +130,85 @@ def test_the_racetrack_keeps_its_own_mpc():
     env, params = tg.make("plane3d_racetrack")
     with pytest.raises(LookupError):
         _builders("plane3d_heading").observation_only_mpc(env, params, params)
+
+
+# -- Through a hard turn entry (pilot, 2026-12-08) --------------------------------
+#
+# Contract: the belief stays the flight the readings show whatever the controller
+# flies, not only under the expert, finite and within 10 m of the plant's
+# position (the GNSS's 0.27 m on circle; the figure-8's offsets, read exactly).
+# figure8's offsets to the curve and its distance to it are four readings that
+# fewer noise sources drive, and each also carries the float32 rounding of the
+# coordinates it is a difference of, about 0.004 m at the curve's 37 km. Left
+# out, the compiled update divided by a singular matrix: under a 0.6 bank demand
+# from the reset, seeds 5 to 7 went NaN within two steps (bob, 2026-12-08), and
+# the line's planner then held its plan for the whole episode.
+
+
+@pytest.mark.parametrize("task", ["plane3d_circle", "plane3d_figure8"])
+def test_the_belief_holds_through_a_hard_turn_entry(task):
+    env, params = tg.make(task, scenario="normal")
+    est = _builders(task).observing_filter(env, params, plan_params(get(task), params))
+    action = np.array([0.1, 0.0, 0.6], np.float32)
+    for seed in range(8):
+        key = jax.random.PRNGKey(seed)
+        obs, s = env.reset_env(key, params)
+        belief = est.reset(obs)
+        for t in range(30):
+            obs, s, _, _, _ = env.step_env(
+                jax.random.fold_in(key, t), s, action, params
+            )
+            belief = est.update(belief, action, obs)
+            assert np.all(np.isfinite(np.asarray(est.vector(belief.state)))), (seed, t)
+        miss = np.hypot(float(belief.state.x - s.x), float(belief.state.y - s.y))
+        assert miss < 10.0, (seed, miss)
+
+
+# -- How the MPC engages (pilot, 2026-12-08) ---------------------------------------
+#
+# Contract: the planner engages from where the reset leaves the actuators, the
+# trim that holds the established level (``trim_action``), as a deployed MPC
+# takes over from the autopilot, and its first solve converges before the first
+# action is sent. From all-zero demands and a step's 200 iterations, circle's
+# full-state planner cost 72 a step over its first 120 s against the
+# reference's 19; from the trim, 0.48, and 0.35 with a first solve ten times as
+# long, which a further 800 iterations improve by 0.07 a step and move the first
+# action by 0.002 (seed 200, bob, 2026-12-08).
+#
+# With a step of 1e-4 and one iteration a solve, the first action is the warm
+# start to within 2e-3 (the first solve's ten iterations move it at most 1e-3),
+# and the belief's trim is the plant's to within the readings' error: 0.02.
+
+
+@pytest.mark.parametrize("task", TASKS)
+def test_the_mpc_engages_from_the_trim(task):
+    env, params = tg.make(task, scenario="normal")
+    policy = _builders(task).observation_only_mpc(
+        env, params, plan_params(get(task), params),
+        horizon=2, n_iter=1, lr=1e-4, lr_end=1e-4,
+    )  # fmt: skip
+    policy.reset()
+    obs, s = env.reset_env(jax.random.PRNGKey(0), params)
+    np.testing.assert_allclose(
+        np.asarray(policy(obs)), np.asarray(env.trim_action(s, params)), atol=0.02
+    )
+
+
+@pytest.mark.large
+def test_the_first_solve_has_converged():
+    # A first solve twice as long sends the same first action, to 0.01 of the
+    # demand's range [-1, 1], at the scored horizon and step budget.
+    task = "plane3d_circle"
+    env, params = tg.make(task, scenario="normal")
+    plan = plan_params(get(task), params)
+    obs, _ = env.reset_env(jax.random.PRNGKey(200), params)
+    first = []
+    for longer in (1, 2):
+        policy = _builders(task).observation_only_mpc(env, params, plan)
+        if longer == 2:
+            policy = _builders(task).observation_only_mpc(
+                env, params, plan, first_iter=2 * policy.policy.first_iter
+            )
+        policy.reset()
+        first.append(np.asarray(policy(obs)))
+    np.testing.assert_allclose(first[1], first[0], atol=0.01)

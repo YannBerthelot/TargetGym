@@ -11,6 +11,16 @@ task's next vector: their model flies the vector in hand.
 The filter is the racetrack's (``plane3d.oracle_hold.observing_filter``) on each
 task's observation: its belief starts from the first observation, which reads
 every flight field, and the task's targets are written from the observation.
+Channels that are differences of float32 coordinates (``Task.offsets``, the
+figure-8's offsets to its curve) carry those coordinates' rounding as their own
+noise, which keeps the compiled update's matrix invertible where fewer noise
+sources drive them than there are channels.
+
+The planner engages from the trim the reset leaves (``trim_action``), held over
+its horizon and refined by a first solve ``first_iter`` iterations long, ten
+steps' worth by default, as a deployed MPC takes over from the autopilot before
+sending its first demand (pilot, 2026-12-08: from all-zero demands and a step's
+budget, circle's turn entry cost 72 a step against the reference's 19).
 """
 
 from __future__ import annotations
@@ -18,6 +28,7 @@ from __future__ import annotations
 import math
 from typing import Callable, NamedTuple
 
+import jax
 import jax.numpy as jnp
 
 from target_gym.plane.dynamics import STICK_TRAVEL
@@ -36,14 +47,16 @@ FLIGHT = {
 
 class Task(NamedTuple):
     """One task's filter: its environment class, the fields filtered, where the
-    observation reads them, ``known(state, obs)`` for what it gives exactly, and
-    ``start(mean, obs)`` for what the first observation alone fixes."""
+    observation reads them, ``known(state, obs)`` for what it gives exactly,
+    ``start(mean, obs)`` for what the first observation alone fixes, and the
+    ``offsets``: channels computed as differences of float32 coordinates."""
 
     kind: type
     fields: tuple
     reads: dict
     known: Callable
     start: Callable | None = None
+    offsets: tuple = ()
 
 
 def _check(env, task: Task) -> None:
@@ -97,6 +110,18 @@ def observing_filter(env, params, plan, task: Task):
             ]
             return Belief(mean, jnp.diag(jnp.stack(spread)))
 
+        def _measurement_noise(self, state):
+            # Each offset is a difference of coordinates rounded to their float32
+            # spacing (about 0.004 m at 37 km): an error of spacing^2 / 6 of its
+            # own, which the readings, shared by every offset, leave out.
+            r = super()._measurement_noise(state)
+            if not task.offsets:
+                return r
+            size = jnp.maximum(jnp.abs(state.x), jnp.abs(state.y)).astype(jnp.float32)
+            spacing = jnp.nextafter(size, jnp.float32(jnp.inf)) - size
+            idx = jnp.asarray([self.channels.index(c) for c in task.offsets])
+            return r.at[idx, idx].add(spacing**2 / 6.0)
+
     phi = math.exp(
         -CRUISE_TAS * float(params.delta_t) / float(params.turbulence_scale_length)
     )
@@ -107,14 +132,34 @@ def observing_filter(env, params, plan, task: Task):
     )  # fmt: skip
 
 
-def observation_only_mpc(env, params, plan, task: Task, **kwargs):
-    """``make_plane3d_mpc`` on ``plan``, the planner's params, fed
-    :func:`observing_filter`'s belief. ``params`` is the run's own
-    configuration, noise included, which the filter reads its noise from;
-    ``kwargs`` go to the planner. A host policy: ``policy.reset()``, then
-    ``policy(obs)``."""
+class _Engage:
+    """The planner's first plan (its ``initial_plan_fn``): the trim at the
+    belief, held over the horizon, then ``first_iter`` iterations of its own
+    descent. The planner shifts a first plan as it does the last step's, so the
+    plan leads with its own first action."""
+
+    def __init__(self, env, mpc, first_iter: int):
+        self.env, self.horizon = env, mpc.horizon
+        self._solve = jax.jit(lambda p, s: mpc._descend(p, s, first_iter))
+
+    def __call__(self, state, params):
+        trim = jnp.asarray(self.env.trim_action(state, params), jnp.float32)
+        plan = self._solve(jnp.broadcast_to(trim, (self.horizon, trim.size)), state)
+        return jnp.concatenate([plan[:1], plan[:-1]])
+
+
+def observation_only_mpc(env, params, plan, task: Task, first_iter=None, **kwargs):
+    """``make_plane3d_mpc`` on ``plan``, the planner's params, engaged from the
+    trim with a first solve ``first_iter`` iterations long (ten steps' by
+    default; ``policy.policy.first_iter``), fed :func:`observing_filter`'s
+    belief. ``params`` is the run's own configuration, noise included, which
+    the filter reads its noise from; ``kwargs`` go to the planner. A host
+    policy: ``policy.reset()``, then ``policy(obs)``."""
     from target_gym.estimation import ObservationOnly
     from target_gym.plane3d.oracle import make_plane3d_mpc
 
     estimator = observing_filter(env, params, plan, task)
-    return ObservationOnly(make_plane3d_mpc(env, model(plan), **kwargs), estimator)
+    mpc = make_plane3d_mpc(env, model(plan), **kwargs)
+    mpc.first_iter = 10 * mpc.n_iter if first_iter is None else int(first_iter)
+    mpc.initial_plan_fn = _Engage(env, mpc, mpc.first_iter)
+    return ObservationOnly(mpc, estimator)

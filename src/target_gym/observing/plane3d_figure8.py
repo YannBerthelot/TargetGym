@@ -3,7 +3,8 @@ records: the 3D planner on full control, fed the shared estimator's belief
 (``observing._plane3d``). The figure-8 reads its position only as the offset
 to the nearest point of a curve whose orientation the reset draws; the reset
 puts the aircraft on the curve's tip, on its tangent, which the first
-observation reads.
+observation reads. Its offsets and distance to the curve carry their
+coordinates' float32 rounding (``_plane3d.Task.offsets``).
 """
 
 import jax.numpy as jnp
@@ -40,6 +41,7 @@ TASK = _plane3d.Task(
     dict(_plane3d.FLIGHT, power=16, stick=17, aileron=18),
     _known,
     _start,
+    offsets=(12, 13, 14, 19),  # the offsets to the curve and the distance to it
 )
 
 
