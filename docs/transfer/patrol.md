@@ -40,3 +40,7 @@ The design model leaves the lead's wake on the lead's track (patrol/PHYSICS.md, 
 ## Left out, and why
 
 The lead's own instruments (the lead is scripted and reaches the wingman only over the datalink); the slot, the heading tolerance and the route (the job's definition, which the score fixes); a camera's image age on test plants (the datalink's delay already ages those channels, and a channel takes one delay).
+
+## What the record shows
+
+The shipped expert passes both gates on the level 1 dev plants: no plant trips, and no null policy beats it at the median plant (`data/transfer/patrol.json`). At levels 2 and 3 it trips on the plants whose datalink delay rounds to one step: from 0.5 s on, a 1 s old lead. On those plants a quarter to a half of the episodes trip; on the others at most 4 %. Removing the delays alone takes the tripping dev plants to no trip, and the delays alone trip 39 % of episodes. The expert flies the lead's reported position as current. The same reports carry the relative velocity, so a policy can project the position over the delay: that is room a transfer-aware policy has here.
