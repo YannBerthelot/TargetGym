@@ -1,16 +1,16 @@
 {
- "commit": "6bb7481b30538ff4afc74b9616ea21a5564ae631",
+ "commit": "a2ad741b5cc367ebfa1b856858bf9ace6c54906f",
  "dirty": false,
  "env": "overhead_crane-v2",
- "expert": "1ac62f5ccddc2582",
- "fingerprint": "3dd177704cd28855",
+ "expert": "feb486c677ecbecb",
+ "fingerprint": "91379a3290440dff",
  "format": 1,
- "generated": "2026-12-08T13:09:35+00:00",
+ "generated": "2026-12-08T15:08:49+00:00",
  "kind": "expert",
  "params": {
   "sensor_noise_scale": 1.0
  },
  "rung": "expert",
- "stamp": "f6e2891699e907fb",
+ "stamp": "43b807967608cea3",
  "task": "overhead_crane"
 }
