@@ -63,22 +63,61 @@ def _slots(o, name):
     return o[i], o[i + 1], o[i + 2]
 
 
-def _observe(name, params):
+def _variance(env, field, scale):
+    """One reading's variance at ``scale``: its scatter, and its digital step as
+    a uniform rounding error (``step**2 / 12``); none at scale 0, where nothing
+    is measured (``base._noisy``)."""
+    r = next(r for r in env.readings if getattr(r, "field", None) == field)
+    return 0.0 if scale == 0 else (scale * r.sigma) ** 2 + r.step**2 / 12.0
+
+
+def _fix_gains(env, params):
+    """The gains range_bearing's belief weighs the lead's relative fix by, east,
+    north and up: a steady-state Kalman filter on a random walk. A fix is read
+    through both aircraft's position readings (the lead's ADS-B fix on its 5.1 m
+    grid, its Mode S altitude on 25 ft); a step is what the lead's broadcast
+    velocity and the follower's own leave unknown over ``delta_t``. The whole
+    fix where nothing is measured."""
+    scale, dt = float(params.sensor_noise_scale), float(params.delta_t)
+    gains = []
+    for axis in ("x", "y", "z"):
+        r = _variance(env, f"lead.{axis}", scale) + _variance(
+            env, f"follower.{axis}", scale
+        )
+        q = dt**2 * (
+            _variance(env, f"lead.{axis}_dot", scale)
+            + _variance(env, f"follower.{axis}_dot", scale)
+        )
+        prior = (q + np.sqrt(q * q + 4.0 * q * r)) / 2.0  # P = P R / (P + R) + Q
+        gains.append(1.0 if r == 0 else prior / (prior + r))
+    return np.asarray(gains, np.float32)
+
+
+def _observe(name, params, env):
     """``correct(predicted, obs, filt) -> (belief, filt)``: the model's one-step
     prediction with every measured quantity written over it (the follower's own
-    state, the lead's place and velocity, the slot). What no channel carries (the
-    lead's attitude and autopilot memory, the wake, the follower's inner loop)
-    stays the prediction's, from a design reset; the lead's engine and pitch start
-    as the follower's own (one type, both spawned in level trim). The route ahead
-    is unknown: the lead flies its current turn rate, filtered from its track."""
+    state, the lead's place and velocity, the slot). On range_bearing the lead's
+    place is weighed against the prediction instead (``_fix_gains``): its ADS-B
+    fix lands on a 5.1 m grid, which the broadcast velocity outdoes over a step.
+    What no channel carries (the lead's attitude and autopilot memory, the wake,
+    the follower's inner loop) stays the prediction's, from a design reset; the
+    lead's engine and pitch start as the follower's own (one type, both spawned
+    in level trim). The route ahead is unknown: the lead flies its current turn
+    rate, filtered from its track."""
     from target_gym.patrol.env import initial_wake
 
     place = _lead_patrol if name == "patrol" else _lead_range_bearing
+    gains = None if name == "patrol" else _fix_gains(env, params)
 
     def correct(pred, o, filt):
         first = filt["t"] == 0
         f = _own(pred.follower, o, _POWER[name])
         xy, z, v, vz = place(f, o)
+        if gains is not None:  # the fix weighed against the prediction
+            k = jnp.where(first, 1.0, gains)
+            ahead = jnp.array([pred.lead.x, pred.lead.y])
+            xy = ahead + k[:2] * (xy - ahead)
+            z = pred.lead.z + k[2] * (z - pred.lead.z)
         psi = jnp.arctan2(v[1], v[0])
         om = filt["om"] + OBS_K_OMEGA * (wrap_angle(psi - filt["psi"]) - filt["om"])
         om = jnp.where(first, 0.0, om)
@@ -175,7 +214,7 @@ class PatrolObservationMPC:
             )
             return jnp.where(cost(d, s, m) < bf, d, bd)
 
-        correct = _observe(name, params)
+        correct = _observe(name, params, env)
 
         def act(obs, m, plan_, belief, filt, a_prev):
             stepped = env.step_env(key, belief, a_prev, predictor)[1]
