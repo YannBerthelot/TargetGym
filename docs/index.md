@@ -7,7 +7,7 @@ hide:
 
 <p align="center">
   <b>Reach a setpoint. Hold it forever. Against disturbances.</b><br/>
-  25 JAX environments for <i>target MDPs</i>, the control problems industry actually has.
+  26 JAX environments for <i>target MDPs</i>, the control problems industry actually has.
 </p>
 
 <p align="center">
@@ -15,11 +15,11 @@ hide:
   <sub>One example task from each family, under PID control.</sub>
 </p>
 
-**25 environments**: 11 aircraft, 6 process control, 6 industrial / energy, 2 renewable energy. Every one of them is in the
+**26 environments**: 11 aircraft, 6 process control, 7 industrial / energy, 2 renewable energy. Every one of them is in the
 [gallery](environments.md) with its own page and clip.
 
 **Of them, these are scored:** `reactor`, `hvac`, `cstr`, `wind_turbine`,
-`distillation`. Each has a measured reference to beat and a ceiling, and their
+`distillation`, `overhead_crane`. Each has a measured reference to beat and a ceiling, and their
 numbers are in [Baseline results](baseline-results.md). The others run the same
 way and are not scored yet: each one's page says where it stands.
 
@@ -62,7 +62,7 @@ for t in range(200):
         break
 ```
 
-[Browse the 25 environments →](environments.md){ .md-button .md-button--primary }
+[Browse the 26 environments →](environments.md){ .md-button .md-button--primary }
 [Getting started →](getting-started.md){ .md-button }
 
 ---

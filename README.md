@@ -1,7 +1,7 @@
 <h1 align="center">TargetGym</h1>
 
 <h3 align="center">
-  25 JAX environments for setpoint tracking,<br/>
+  26 JAX environments for setpoint tracking,<br/>
   with tuned PID and MPC baselines.
 </h3>
 
@@ -106,7 +106,7 @@ baselines are scored on, as `gymnax.make` does, and `reset` and `step` follow
 the [gymnax](https://github.com/RobertTLange/gymnax) API. Keyword arguments
 change single fields, as in `tg.make("hvac", max_steps_in_episode=500)`, and
 `tg.make("hvac", scenario="cold_snap")` gives one of the task's scenarios.
-`tg.list_envs()` gives the 25 names, and `tg.FLAGSHIP` the scored ones.
+`tg.list_envs()` gives the 26 names, and `tg.FLAGSHIP` the scored ones.
 
 The expert's memory is its PID's integral and last error. You carry it as
 you carry `state`, so the same `expert.step` also runs under `jit`, `vmap`
@@ -179,7 +179,7 @@ are covered in [docs/getting-started.md](docs/getting-started.md).
 
 ## Environments
 
-25 tasks are registered, and every one of them runs through `tg.make`. Those
+26 tasks are registered, and every one of them runs through `tg.make`. Those
 in the scored suite have published results. Each of the others is under
 review, kept as Extra or a test fixture, and its page says which.
 
@@ -345,7 +345,7 @@ Tests assert consequences rather than formulas: ISA table values, L/D ratios,
 thermal time constants, energy balances, equilibria. A test that recomputes the
 implementation's own expression would pass on a wrong one.
 
-All 25 environments are covered by eighteen contracts, since aircraft variants
+All 26 environments are covered by nineteen contracts, since aircraft variants
 share a plant. A shared conformance suite additionally checks determinism, PRNG
 handling, `jit`/`vmap`/`scan` compatibility and numerical health over full
 episodes.

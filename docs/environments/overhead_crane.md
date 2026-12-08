@@ -1,0 +1,116 @@
+# Overhead crane
+
+<p align="center"><img src="../../videos/overhead_crane/pid_output.gif" width="480px"/></p>
+
+Move the load across the bay to its set-down spot and hold it there steady, so the slinger can land it: every 50 ms the agent sets the trolley drive's speed reference. Every step the load is not landed costs a step of the crane's time, and a swing past 0.5 m or the end stop trips the move.
+
+```python
+import target_gym as tg
+
+env, params = tg.make("overhead_crane")
+```
+
+| | |
+|---|---|
+| Action space | `Box((1,))`, all actions in [-1, 1] |
+| Observation space | `Box((5,))` |
+| Tracked variable(s) | trolley x (m) |
+| Episode length | 1200 steps of 0.05 s (60 s) |
+| Cite as | `overhead_crane-v1` |
+| Status | Scored |
+| Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/overhead_crane/PHYSICS.md) |
+
+## Action space
+
+Actions are normalised to `[-1, 1]` and mapped onto the plant's real
+actuator range inside the environment.
+
+| # | meaning | min | max |
+|---|---|---|---|
+| 0 | the drive's speed reference | -1 | 1 |
+
+## Observation space
+
+5 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[0]` against `obs[4]`.
+
+| # | meaning |
+|---|---|
+| 0 | trolley position from the laser range sensor (m) |
+| 1 | the drive's speed (m/s) |
+| 2 | rope length from the hoist encoder (m) |
+| 3 | rope angle from the sway camera (rad) |
+| 4 | the set-down spot (m) |
+
+## Rewards
+
+See the environment's `compute_reward`.
+
+Every environment in this suite scores on one contract. The reward is
+minus the sum of non-negative costs: a tracking cost where the task
+holds a target, a running cost for what the plant consumes or fails to
+deliver, and a failure cost for trips out of the operating envelope.
+This task's terms are `crane_time`, `failure`, reported
+each step in `info["reward_terms"]`.
+The reward is never positive, and its scale differs
+by orders of magnitude between plants. Some plants are
+priced in dollars or euros and the rest are dimensionless; the
+[per-plant summary](../reward-shaping.md#per-plant-summary) says which.
+See [Reward shaping](../reward-shaping.md) for how each cost is built.
+
+## Starting state
+
+`reset` samples the initial condition and the target; state has 12 fields.
+
+## Episode end
+
+**Termination.** None by default. Leaving the operating envelope trips the plant: the step that leaves it is charged the trip cost and sets `info["tripped"]` and `info["trip_cost"]`, and the plant restarts as `reset_env` would while the episode clock keeps running. Episodic use is optional: with `continuing = False` the plant is lost and `terminated` is raised on that step instead. See [Reward shaping](../reward-shaping.md#failure).
+
+**Truncation.** After 1200 steps.
+
+## Reference and ceiling
+
+What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
+
+| Line | What it is | Cost per step | Trips |
+|---|---|---|---|
+| Best null policy | the cheapest of the simple policies | not current | |
+| Reference | the controller to beat | not current | |
+| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
+| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
+
+Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
+
+The ceiling reads what the policy does not observe: the swing's rate, where the policy reads only the camera's angle; the drive's acceleration. Part of the room may be out of reach of a policy that reads only the observations.
+
+## Baselines
+
+A PID and an MPC ship with this environment, but no comparison has been recorded for them yet.
+
+## Arguments
+
+The scored configuration, which `tg.make` returns. A keyword argument changes one field, as in `tg.make("overhead_crane", max_steps_in_episode=...)`.
+
+| parameter | value | unit |
+|---|---|---|
+| `delta_t` | 0.05 | s |
+| `max_steps_in_episode` | 1200 | steps |
+| `sensor_noise_scale` | 1 | - |
+| `actuator_dead_band` | 0 | fraction of span |
+| `actuator_stiction` | 0 | fraction of span |
+| `action_noise` | 0 | fraction of span |
+| `actuator_rate` | 0.42 | fraction of span per delta_t unit |
+| `actuator_lag` | 0 | delta_t units |
+| `g` | 9.81 | m/s^2 |
+| `v_max` | 0.75 | m/s |
+| `drive_freq` | 3.7 | rad/s |
+| `drive_damping` | 0.75 | - |
+| `damping_ratio` | 0.01 | - |
+| `x_start` | 1 | m |
+| `band` | 0.04 | m |
+| `speed_band` | 0.02 | m/s |
+| `crane_hour` | 32.7308 | $/h |
+| `trip_distance` | 0.5 | m |
+| `failure_cost` | 0.000454594 | $ |
+| `restart_steps` | 7200 | steps |
+| `reward_version` | 2 | - |
+
