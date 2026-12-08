@@ -9,6 +9,17 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### Added
+
+- `overhead_crane` joins the scored suite as `TargetGym/overhead_crane-v1`: a
+  30-ton bridge crane moving its load to a set-down spot and holding it within
+  4 cm, steady enough to land, scored in dollars of crane time. The MPC on the
+  observation saves 17.3 % [+13.5, +23.4] over the reference (S08's shaped move
+  with the camera's swing damping) on seeds 200 to 203 of each scenario, with
+  no trip; PPO and SAC lose to it. Its hidden plants carry the sway camera's
+  delay on every split and the payload's rigging, a double pendulum, on the
+  test split only. See its [card](docs/cards/overhead_crane.md).
+
 ## [0.8.0] - unreleased (beta)
 
 0.8.0 is a beta, and the first release with a scored suite. A scored task is
