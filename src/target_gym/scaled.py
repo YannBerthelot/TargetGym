@@ -120,6 +120,16 @@ SCALES = {
         high=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 355.4, 1.2),
         reward=3.206,
     ),
+    # The trolley on its 0 to 16 m rail, as the target; its speed within the
+    # drive's 0.75 m/s; the rope 3 to 10 m (the lengths S08 tested); the rope's
+    # angle to the trip, a 0.5 m swing on the 3 m rope, asin(0.5 / 3) = 0.1674
+    # rad. Reward: one 50 ms step of crane time at $68,080 over 2 080 h,
+    # $4.5459e-4.
+    "overhead_crane": Scale(
+        low=(0.0, -0.75, 3.0, -0.1674, 0.0),
+        high=(16.0, 0.75, 10.0, 0.1674, 16.0),
+        reward=4.5459e-4,
+    ),
 }
 
 

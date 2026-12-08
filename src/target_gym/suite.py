@@ -82,6 +82,7 @@ CAPABILITIES = {
     "four_tank": (),  # Extra: a lab rig (pc_gym/four_tank/PHYSICS.md, Status)
     "distillation": ("coupling", "delay"),
     "boiler_drum": (),  # Extra, as solved (boiler_drum/PHYSICS.md, Status)
+    "overhead_crane": ("partial_observability", "economic"),
     "cement_kiln": ("delay", "partial_observability", "nonlinearity"),
     "glass_furnace": ("delay", "partial_observability"),
     "hvac": ("delay", "economic", "partial_observability"),

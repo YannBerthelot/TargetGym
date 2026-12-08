@@ -39,7 +39,7 @@ def crane_model(env, p) -> TaskModel:
         held = rate.reached(x[5:], u)
         y = advance(x[:5], p.v_max * x[5], p.v_max * held[0], L, p)
         hook = L * jnp.sin(y[3])
-        swing = (hook**2 + (L * jnp.cos(y[3]) * y[4]) ** 2 * L / p.g)
+        swing = hook**2 + (L * jnp.cos(y[3]) * y[4]) ** 2 * L / p.g
         out = jnp.stack([y[0] - target, swing, y[1], hook, y[0]])
         cost = jnp.zeros((), x.dtype)
         return jnp.concatenate([y, held]), cost, out, (y[0] + hook)[None], ()

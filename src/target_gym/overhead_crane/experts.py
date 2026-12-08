@@ -16,12 +16,16 @@ The recipe ([S08], section 3.3, and the spec's page 5):
 3. A P loop on the trolley's position sensor holds the shaped path and the
    final spot. Its gain puts the position loop four times slower than the
    drive's speed loop (ours, the common cascade rule): drive_freq / 4.
-4. Optional, off by default: [S08]'s disturbance rejection, the hook's offset
-   L theta from the camera fed back as a speed command that damps the swing.
-   Its gain gives the swing a damping ratio of 0.25, which takes a swing to
-   about 5 % in two periods, as S08's Fig. 13 shows the Logan crane doing
-   (ours, read off that figure's text); the shaper then targets that damped
-   mode.
+4. [S08]'s disturbance rejection: the hook's offset L theta from the camera
+   fed back as a speed command that damps the swing. Its gain gives the swing
+   a damping ratio of 0.25, which takes a swing to about 5 % in two periods, as
+   S08's Fig. 13 shows the Logan crane doing (ours, read off that figure's
+   text); the shaper then targets that damped mode.
+
+The shipped expert (``make_overhead_crane_expert``) is all four steps, the
+architecture S08 published (owner, 2026-12-08, "ZVD + P + swing damping").
+``zvd_expert(swing_damping=False)`` is steps 1 to 3 alone, the open-loop
+shaper with position feedback the spec first named.
 """
 
 from __future__ import annotations
@@ -64,7 +68,11 @@ def _trapezoid(t, D, v, a, xp):
     t = xp.clip(t, 0.0, end)
     up, cruise = t < ta, t < ta + tc
     down = end - t
-    pos = xp.where(up, 0.5 * a * t**2, xp.where(cruise, 0.5 * v * ta + v * (t - ta), D - 0.5 * a * down**2))
+    pos = xp.where(
+        up,
+        0.5 * a * t**2,
+        xp.where(cruise, 0.5 * v * ta + v * (t - ta), D - 0.5 * a * down**2),
+    )
     vel = xp.where(up, a * t, xp.where(cruise, v, a * down))
     return pos, xp.where(t >= end, 0.0, vel)
 
@@ -88,7 +96,9 @@ def shaped_move_step(p: ShapedMoveParams, m: ShapedMoveState, obs, xp=jnp):
         dp, dv = _trapezoid(t - delay * period, xp.abs(D), p.v_plan, p.a_plan, xp)
         pos, vel = pos + A * dp, vel + A * dv
     x_ref = x0 + sign * pos
-    v_cmd = sign * vel + p.Kp * (x_ref - obs[0]) + p.swing_gain * wn * L * xp.sin(obs[3])
+    v_cmd = (
+        sign * vel + p.Kp * (x_ref - obs[0]) + p.swing_gain * wn * L * xp.sin(obs[3])
+    )
     u = xp.clip(v_cmd / p.v_max, -1.0, 1.0)
     return xp.reshape(u, (1,)), ShapedMoveState(
         k=m.k + 1.0, x0=x0, target=target, L=L, started=xp.ones_like(m.started)
@@ -120,3 +130,9 @@ def zvd_expert(params=None, swing_damping: bool = False) -> Controller:
         ShapedMoveState(k=0.0, x0=0.0, target=0.0, L=1.0, started=0.0),
         shaped_move_step,
     )
+
+
+def make_overhead_crane_expert(params=None) -> Controller:
+    """The shipped expert, the registry's: the shaped move with S08's swing
+    damping."""
+    return zvd_expert(params, swing_damping=True)

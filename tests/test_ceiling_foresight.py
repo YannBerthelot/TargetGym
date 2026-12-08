@@ -32,6 +32,7 @@ NAMED = {
     "cstr": ("composition",),
     "wind_turbine": ("gust", "curtailment"),
     "distillation": ("every stage", "feed's composition"),
+    "overhead_crane": ("swing's rate",),
 }
 
 

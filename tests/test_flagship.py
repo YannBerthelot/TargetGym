@@ -67,6 +67,7 @@ ORDER = (
     "cstr",
     "wind_turbine",
     "distillation",
+    "overhead_crane",
 )
 SCORED = set(ORDER)
 OTHERS = set(registry.REGISTRY) - SCORED

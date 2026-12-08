@@ -113,7 +113,11 @@ def rhs(y, r, L, p):
     wd = p.drive_freq
     jerk = wd**2 * (r - v) - 2.0 * p.drive_damping * wd * a
     wn2 = p.g / L
-    alpha = -wn2 * jnp.sin(th) - a / L * jnp.cos(th) - 2.0 * p.damping_ratio * jnp.sqrt(wn2) * om
+    alpha = (
+        -wn2 * jnp.sin(th)
+        - a / L * jnp.cos(th)
+        - 2.0 * p.damping_ratio * jnp.sqrt(wn2) * om
+    )
     return jnp.stack([v, a, jerk, om, alpha])
 
 

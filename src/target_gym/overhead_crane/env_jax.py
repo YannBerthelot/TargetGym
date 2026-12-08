@@ -1,7 +1,6 @@
 from typing import Tuple
 
 import chex
-import jax
 import jax.numpy as jnp
 from gymnax.environments import environment, spaces
 
@@ -117,4 +116,6 @@ class OverheadCrane(environment.Environment[CraneState, CraneParams]):
 
     def state_space(self, params) -> spaces.Box:
         inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, len(CraneState.__dataclass_fields__), dtype=jnp.float32)
+        return spaces.Box(
+            -inf, inf, len(CraneState.__dataclass_fields__), dtype=jnp.float32
+        )

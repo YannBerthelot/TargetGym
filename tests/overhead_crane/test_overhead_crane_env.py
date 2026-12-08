@@ -21,7 +21,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from target_gym.overhead_crane.env import CraneParams, CraneState
+from target_gym.overhead_crane.env import CraneParams
 from target_gym.overhead_crane.env_jax import OverheadCrane
 from target_gym.overhead_crane.experts import zvd_expert
 
@@ -68,8 +68,12 @@ def test_small_swing_has_the_pendulum_period(env):
 def test_undamped_swing_conserves_energy(env):
     L = 6.0
     p = quiet(rope=(L, L))
-    theta, omega, _ = hold_still(env, p, state_at(env, p, theta=0.07, L=L), 1200)  # 0.42 m, inside the trip
-    energy = G * L * (1 - np.cos(np.asarray(theta))) + 0.5 * (L * np.asarray(omega)) ** 2
+    theta, omega, _ = hold_still(
+        env, p, state_at(env, p, theta=0.07, L=L), 1200
+    )  # 0.42 m, inside the trip
+    energy = (
+        G * L * (1 - np.cos(np.asarray(theta))) + 0.5 * (L * np.asarray(omega)) ** 2
+    )
     e0 = G * L * (1 - np.cos(0.07))
     # float32 over 6 000 RK4 substeps: rounding, not truncation, sets the error.
     np.testing.assert_allclose(energy, e0, rtol=1e-3)
@@ -155,9 +159,7 @@ def test_an_off_centre_pick_swings_the_load_by_the_drawn_amplitude(env):
     keys = jax.random.split(jax.random.PRNGKey(4), 256)
     _, s = jax.vmap(lambda k: env.reset_env(k, p))(keys)
     # Small-swing amplitude of the hook's offset, L sin(theta) and its rate.
-    amplitude = np.asarray(
-        s.L * jnp.sqrt(jnp.sin(s.theta) ** 2 + s.omega**2 * s.L / G)
-    )
+    amplitude = np.asarray(s.L * jnp.sqrt(jnp.sin(s.theta) ** 2 + s.omega**2 * s.L / G))
     assert amplitude.min() >= 0.05 - 1e-5 and amplitude.max() <= 0.3 + 1e-5
 
 

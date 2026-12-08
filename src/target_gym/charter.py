@@ -66,7 +66,7 @@ DEFAULT_TIE = 1e-3
 #: Rows that are test fixtures, not tasks.
 FIXTURES = ("first_order",)
 #: Tasks whose reference is the shipped expert (reference_ladder ``--expert``).
-EXPERT_REFERENCE = ("reactor",)
+EXPERT_REFERENCE = ("reactor", "overhead_crane")
 #: Tasks whose oracle may not be run, with the reason J3 prints. pH's oracle was
 #: rebuilt for the job score on the shared solver (#199), so it is measured.
 MPC_NOT_MEASURED: dict[str, str] = {
@@ -129,6 +129,7 @@ FLAGSHIP = (
     "cstr",
     "wind_turbine",
     "distillation",
+    "overhead_crane",
 )
 
 #: What each scored task's ceiling reads that its policy does not observe (owner,
@@ -177,6 +178,14 @@ CEILING_READS = {
         "the composition on every stage of the column",
         "the feed's composition",
         "when the feed's rate and composition steps come, and their sizes",
+    ),
+    # overhead_crane/env.py: the drive's acceleration a and the swing's rate
+    # omega are states the observation leaves out (it reads the trolley's
+    # position and speed, the rope and the camera's angle); the move is drawn at
+    # the reset and its target observed, so nothing ahead is drawn.
+    "overhead_crane": (
+        "the swing's rate, where the policy reads only the camera's angle",
+        "the drive's acceleration",
     ),
 }
 
