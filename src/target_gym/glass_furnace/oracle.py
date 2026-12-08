@@ -84,8 +84,13 @@ that lead (``forecast_spread``: sampled paths from the state of the episode's fi
 plan, the valve held, on keys of the planner's own). The margin is then where one more
 step toward the mark saves as much fuel as the glass it risks. The spread is read over
 the fining's dead time and a knot and held past them (ours): what comes out later, a
-later plan can still answer. The canal and the override's cap stay limits; when no
-valve meets them, the plan in force goes on.
+later plan can still answer. The canal and the override's cap stay limits. Each new
+plan is weighed against the rest of the plan in force, scored on the same state by the
+same bill and the same rows: the new plan stands unless the plan in force loses no glass
+and costs no more, and when the new plan loses glass, the plan in force goes on (the
+owner's ruling of 2026-12-08: on pull_up seed 202 a rule that kept the plan in force
+whenever a new plan missed any row, by about 1e-3, played one plan for the last 52 h
+while its replay showed the fining under the mark).
 """
 
 from __future__ import annotations
@@ -302,6 +307,7 @@ def kkt(grad, rows, jac, lo_gap, hi_gap):
 def solve(
     env, params, state, keys, knot_steps: int, start=None, max_iter=MAX_ITER, log=None,
     tail_hours=TAIL_HOURS, charge_tail=True, fining_spread=None, levers=False,
+    rival=None,
 ):  # fmt: skip
     """The plan from ``state`` over the steps ``keys`` cover, one valve per
     ``knot_steps`` and, with ``levers``, the boost, tilt and cullet share on their own
@@ -313,6 +319,10 @@ def solve(
     ``log(iteration, knots, objective, worst row)`` called after each iteration if
     given. The objective is the fuel bill over the episode and the tail, per episode
     step; the plan's ``cost`` is the episode's alone.
+
+    ``rival``, ``(valve per step, levers per step or None)``, is the rest of the plan in
+    force, scored as the plan is. It is returned instead, ``how`` "the plan in force
+    kept", when the plan loses glass or when it loses none and costs no more.
 
     With ``fining_spread`` (share, one per step of lead, its last value held past its
     end and through the tail, ``FINING_BACKOFF`` at least) the fining mark is priced and
@@ -355,15 +365,14 @@ def solve(
         shares = [jnp.repeat(q, w)[:n] for q, w in zip(parts, spans)]
         return jnp.asarray(lv_lo) + jnp.stack(shares, 1) * jnp.asarray(lv_hi - lv_lo)
 
-    def outs(z):
-        path = lever_path(z)
+    def judged(u, path):  # a plan's valve and levers per step
         end, (cost, run, fining, canal, headroom, at_risk) = _scan(
-            env, p, st, keys, valve(z), path
+            env, p, st, keys, u, path
         )
         run_t = jnp.zeros(1)
         if n_tail:
             _, (_, run_t, f_t, c_t, h_t, r_t) = _scan(
-                env, tail_p, end, tail_keys, jnp.full(n_tail, z[k - 1]),
+                env, tail_p, end, tail_keys, jnp.full(n_tail, u[-1]),
                 jnp.tile(path[-1], (n_tail, 1)),
             )  # fmt: skip
             fining, canal, headroom, at_risk = (jnp.concatenate(v) for v in (
@@ -387,6 +396,9 @@ def solve(
             jnp.mean(run),
             jnp.mean(run_t),
         )
+
+    def outs(z):
+        return judged(valve(z), lever_path(z))
 
     value = jax.jit(outs)
     jac = jax.jit(jax.jacfwd(lambda z: outs(z)[:2]))
@@ -480,14 +492,28 @@ def solve(
         if how == "final" and "z" in best:
             how = "best iterate that lost no glass"
         z = best.get("z", z)
-    _, rows, cost, lost, run, run_t = (
+    f_z, rows, cost, lost, run, run_t = (
         np.asarray(v, float) for v in value(jnp.asarray(z))
     )
     g, J = at(z, True)
     stat, active = kkt(g, rows, J, z - lo, hi - z)
-    made = dict(levers=np.asarray(lever_path(jnp.asarray(z)))) if levers else {}
+    u, path = valve(jnp.asarray(z)), lever_path(jnp.asarray(z))
+    if rival is not None:
+        # The plan in force, on the same bill and the same rows (``keeps``, so the two
+        # checks agree): it goes on if the plan loses glass, or if it loses none and
+        # costs no more.
+        u_r = jnp.asarray(rival[0])[:n]
+        path_r = held if rival[1] is None else jnp.asarray(rival[1])[:n]
+        f_r, rows_r, *rest_r = (
+            np.asarray(v, float) for v in jax.jit(judged)(u_r, path_r)
+        )
+        if not keeps(rows) or (keeps(rows_r) and float(f_r) <= float(f_z)):
+            u, path, rows, how = u_r, path_r, rows_r, "the plan in force kept"
+            cost, lost, run, run_t = rest_r
+            z = np.asarray(u_r)[::knot_steps]
+    made = dict(levers=np.asarray(path)) if levers else {}
     return (LeverPlan if levers else Plan)(
-        valve=np.asarray(valve(jnp.asarray(z))), knots=z[:k], cost=float(cost),
+        valve=np.asarray(u), knots=np.asarray(z)[:k], cost=float(cost),
         running=float(run), tail_running=float(run_t), lost_steps=int(lost), status=int(res.status),
         message=str(res.message), iterations=int(res.nit),
         capped=int(res.nit) >= max_iter, kkt=stat,
@@ -503,7 +529,7 @@ class GlassOracle:
     plan each knot, the fining mark priced (the module's docstring). ``spread`` hands
     it the fining forecast's spread per step of lead; left out, it is read from the
     model at each episode's first plan, on ``paths`` sampled paths. ``kept`` counts
-    the plans that went on because no valve met the limits.
+    the re-plans in which the plan in force went on.
     """
 
     oracle = True
@@ -555,18 +581,16 @@ class GlassOracle:
             rest = (last.valve[self.knot :], last.levers[self.knot :])
         else:
             rest = last.knots[1:]
+        rival = None
+        if again:  # the plan in force, weighed against the new plan
+            pad = lambda a: np.concatenate([a, np.repeat(a[-1:], n, 0)])[:n]  # noqa: E731
+            path = pad(last.levers[self.knot :]) if self.levers else None
+            rival = (pad(last.valve[self.knot :]), path)
         plan = solve(
             self.env, p, state, keys, self.knot, start=rest, fining_spread=self._spread,
-            levers=self.levers,
+            levers=self.levers, rival=rival,
         )  # fmt: skip
-        if again and plan.violation > 0.0:  # no valve meets the canal and the cap
-            self.kept += 1
-            pad = lambda a: np.concatenate([a, np.repeat(a[-1:], n, 0)])[:n]  # noqa: E731
-            kept = dict(levers=pad(rest[1])) if self.levers else {}
-            plan = plan._replace(
-                knots=last.knots[1:], valve=pad(last.valve[self.knot :]),
-                how="the plan in force kept", **kept,
-            )  # fmt: skip
+        self.kept += plan.how == "the plan in force kept"
         return plan
 
     def step(self, _obs, state):
@@ -622,6 +646,14 @@ CHANNELS = np.array([0, 1, 2, 3, 4, 11, 12])
 SCATTER = np.array([1.0, 1.0, 1.0, 1.0, E.FINING_SCATTER, 0.5, E.FINING_SCATTER])
 PULL, CULLET = E.WALKS.index("pull"), E.WALKS.index("cullet")
 PARTICLES, PRICED = 512, 64
+#: Roughening after a resample (Gordon, Salmond and Smith, IEE Proc. F 140, 1993,
+#: section 4.2): each copy's walks and gas onset jittered by a normal of sd
+#: ``ROUGHEN_K`` * (their range over the copies) * N^(-1/``ROUGHEN_DIMS``), their K and
+#: d the five walks and the onset. Without it the copies collapsed onto one history:
+#: on pull_up seed 202 the fining estimate sat up to 0.0043 off with a spread of 1e-4;
+#: replayed on the same readings, roughened, its daily rms error was 0.0004 to 0.0012
+#: (the pilot's ruling, 2026-12-08; notes glass-seed202-trace-2026-12-08.md).
+ROUGHEN_K, ROUGHEN_DIMS = 0.2, 6
 
 
 class PullAnnouncement:
@@ -655,10 +687,30 @@ def planned_gas_onset(onsets, logw, hours):
     return jnp.where(share >= 0.5, mean, NEVER)
 
 
+def roughened(states, key, n):
+    """``states``, ``n`` copies, after a resample: their walks and gas onsets jittered
+    (``ROUGHEN_K``). A walk the readings tell exactly has no range and takes none."""
+    k_walk, k_onset = jax.random.split(key)
+    shrink = ROUGHEN_K * n ** (-1.0 / ROUGHEN_DIMS)
+
+    def jitter(a, k):
+        sd = shrink * (jnp.max(a, 0) - jnp.min(a, 0))
+        return (a + sd * jax.random.normal(k, a.shape, a.dtype)).astype(a.dtype)
+
+    onset = jitter(states.events[:, 1], k_onset)
+    hold = states.event_until[:, 1] - states.events[:, 1]
+    return states.replace(
+        walk=jitter(states.walk, k_walk),
+        events=states.events.at[:, 1].set(onset),
+        event_until=states.event_until.at[:, 1].set(onset + hold),
+    )
+
+
 class ReadingsFilter:
     """A particle filter on the plant itself under the scenario's ``params``. A carry
     is ``(particles, log weights, key)``; ``pull_start`` is what the readings have
-    announced of a pull change (``NEVER`` before)."""
+    announced of a pull change (``NEVER`` before). After a resample the copies are
+    roughened (``ROUGHEN_K``)."""
 
     def __init__(self, env, params, n=PARTICLES):
         self.env, self.p, self.n = env, params, n
@@ -690,7 +742,9 @@ class ReadingsFilter:
             at = (jax.random.uniform(k_pick) + jnp.arange(n)) / n
             pick = jnp.clip(jnp.searchsorted(jnp.cumsum(w), at), 0, n - 1)
             again = count < n / 2
-            states = jax.tree.map(lambda a: jnp.where(again, a[pick], a), states)
+            key, k_rough = jax.random.split(key)
+            picked = roughened(jax.tree.map(lambda a: a[pick], states), k_rough, n)
+            states = jax.tree.map(lambda a, b: jnp.where(again, a, b), picked, states)
             return (states, jnp.where(again, jnp.zeros(n), logw), key), count
 
         def start(key, y, pull_start, supply):

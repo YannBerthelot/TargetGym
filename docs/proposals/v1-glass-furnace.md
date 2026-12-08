@@ -30,6 +30,22 @@ the plant's override, a limit, not a price (owner, 2026-12-06).
 | 8 | pass | `docs/cards/glass_furnace.md`, written from the record and `docs/cards/glass_furnace.json` (2026-12-08). |
 | 9 | pending | `scripts/freeze_v1.py glass_furnace` once the record holds every line. |
 
+## The MPC's filter (2026-12-08)
+
+The observation-only MPC's particle filter collapsed: after a resample its copies were near duplicates, and with walks that move over hours they stayed on one history. On pull_up seed 202 its fining estimate sat up to 0.0043 off while its own spread was about 1e-4, and the fining reading and the floor couples read 0.001 to 0.0036 and 0.2 to 0.44 K under its belief for days. The fix, ruled a defect fix by the pilot: Gordon, Salmond and Smith's roughening (IEE Proc. F 140, 1993, section 4.2), K = 0.2 on the five walks and the gas onset after each resample (`oracle.ROUGHEN_K`).
+
+Checked alongside the expert, 10 seeds a scenario on the levers' plant, the fining share's rms error over each episode (median and worst seed) and the share of steps within two of the filter's spreads (`scripts/glass_room/filter_check.py`, smithers, 2026-12-08):
+
+| Scenario | rms, plain | rms, roughened | within 2 spreads, plain | roughened |
+| --- | --- | --- | --- | --- |
+| normal | 0.0009 (0.0020) | 0.0008 (0.0017) | 0.33 | 0.42 |
+| gas_lean | 0.0030 (0.0150) | 0.0008 (0.0010) | 0.26 | 0.48 |
+| gas_rich | 0.0030 (0.0049) | 0.0008 (0.0015) | 0.27 | 0.39 |
+| pull_up | 0.0017 (0.0040) | 0.0012 (0.0018) | 0.29 | 0.33 |
+| pull_down | 0.0009 (0.0020) | 0.0012 (0.0051) | 0.35 | 0.33 |
+
+Roughening halves the error overall (median 0.0016 to 0.0009) and removes the gas swings' large misses, but on pull_down four seeds of ten came out worse (rms 0.0033 to 0.0051 against 0.0008 to 0.0017). A finding: the filter stays overconfident. Its fining is within two of its own spreads on 39 % of steps, not 95 %, because the rest of its error sits in the plant's own fields (the glass's temperature and fining through the tank), which a jitter on the walks does not reach.
+
 ## The pre-flight gate (2026-12-05)
 
 - **Census:** 4096 episodes a scenario under the cascade, no trip, the top 1 % of
