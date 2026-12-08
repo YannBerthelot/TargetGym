@@ -621,6 +621,8 @@ def port_shares(p, tilt=0.0):
     the charging end to -1 at the last port, ``tilt`` its slope (positive fires the
     charging end harder), normalised so the fuel's heat is unchanged."""
     base = jnp.asarray(p.port_shares)
+    if isinstance(tilt, (int, float)) and tilt == 0.0:  # a literal 0 adds no ops
+        return base / jnp.sum(base)
     ramp = jnp.linspace(1.0, -1.0, base.shape[0])
     shares = base * (1.0 + tilt * ramp)
     return shares / jnp.sum(shares)
@@ -779,7 +781,8 @@ def plant_step(
     R = R - 2.0 * p.U_side / a.wc * (T - Ta) / rc * dz_
     R = R.at[-1].add(-p.U_bottom * (T[-1] - Ta) / rc)
     joule = p.boost_efficiency * boost  # W into the glass, by cell share
-    R = R + joule * a.electrode / (rc * (a.dx * a.wc))
+    if not (isinstance(boost, (int, float)) and boost == 0.0):  # a literal 0: no ops
+        R = R + joule * a.electrode / (rc * (a.dx * a.wc))
 
     # Cooling air blows across the working end only (a float patent: no burners in the
     # neck, the working end blows air across the glass), evenly over its surface.

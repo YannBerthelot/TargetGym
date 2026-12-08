@@ -64,15 +64,21 @@ def test_a_plan_on_the_levers_keeps_their_ranges_and_costs_its_replay():
     )
 
 
-def test_the_oracle_hands_the_env_a_whole_action():
+@pytest.mark.parametrize("levers", [False, True])
+def test_the_oracle_hands_the_env_a_whole_action(levers):
+    # The registered oracle plans the valve, the levers at design; with ``levers`` it
+    # plans all four. Either way the env gets the four raw values its plan asks.
     env = SPEC.make_env()
     p = SPEC.make_test_params(max_steps_in_episode=30)
-    oracle = SPEC.make_mpc(env, p, seed=5, knot_hours=1.0 / 3.0)
+    oracle = O.GlassOracle(env, p, seed=5, knot_hours=1.0 / 3.0, levers=levers)
     reset, _ = O.episode_keys(5, 30)
     obs, state = env.reset_env(reset, p)
     action = np.asarray(oracle.step(obs, state))
     assert action.shape == (4,)
     plan = oracle.plans[0]
-    b, tilt, c = plan.levers[0]
-    want = E.to_action(plan.valve[0], p, boost=b, tilt=tilt, cullet=c)
+    if levers:
+        b, tilt, c = plan.levers[0]
+        want = E.to_action(plan.valve[0], p, boost=b, tilt=tilt, cullet=c)
+    else:
+        want = E.to_action(plan.valve[0], p)
     np.testing.assert_allclose(action, np.clip(np.asarray(want), -1, 1), atol=1e-6)

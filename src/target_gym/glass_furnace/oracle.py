@@ -165,8 +165,13 @@ class Plan(NamedTuple):
     violation: float  # worst limit violation, in the scaled rows
     active: int  # active limit rows
     how: str  # "final": SLSQP's last iterate; else how the plan played was had
-    #: (steps, 3): the boost (W), tilt and cullet share asked, per step (``LEVER_KNOTS``)
-    levers: np.ndarray = None
+
+
+#: A plan on the four levers: ``Plan``'s fields and ``levers``, (steps, 3), the boost
+#: (W), tilt and cullet share asked per step (``LEVER_KNOTS``).
+LeverPlan = NamedTuple(
+    "LeverPlan", [*Plan.__annotations__.items(), ("levers", np.ndarray)]
+)
 
 
 def rollout(env, params, state, keys, valve, levers=None):
@@ -480,13 +485,13 @@ def solve(
     )
     g, J = at(z, True)
     stat, active = kkt(g, rows, J, z - lo, hi - z)
-    return Plan(
+    made = dict(levers=np.asarray(lever_path(jnp.asarray(z)))) if levers else {}
+    return (LeverPlan if levers else Plan)(
         valve=np.asarray(valve(jnp.asarray(z))), knots=z[:k], cost=float(cost),
         running=float(run), tail_running=float(run_t), lost_steps=int(lost), status=int(res.status),
         message=str(res.message), iterations=int(res.nit),
         capped=int(res.nit) >= max_iter, kkt=stat,
-        violation=float(max(0.0, -rows.min())), active=active, how=how,
-        levers=np.asarray(lever_path(jnp.asarray(z))),
+        violation=float(max(0.0, -rows.min())), active=active, how=how, **made,
     )  # fmt: skip
 
 
@@ -505,7 +510,7 @@ class GlassOracle:
 
     def __init__(
         self, env, params, seed=None, knot_hours=KNOT_HOURS, spread=None,
-        paths=SPREAD_PATHS, levers=True,
+        paths=SPREAD_PATHS, levers=False,
     ):  # fmt: skip
         self.env, self.params, self.seed, self.levers = env, params, seed, levers
         hour = 3600.0 / float(params.delta_t)
@@ -544,7 +549,12 @@ class GlassOracle:
         again = self._valve is not None and t - self._t0 == self.knot
         # The plan in force, less the knot just played: where the solve starts.
         last = self.plans[-1] if again else None
-        rest = (last.valve[self.knot :], last.levers[self.knot :]) if again else None
+        if not again:
+            rest = None
+        elif self.levers:
+            rest = (last.valve[self.knot :], last.levers[self.knot :])
+        else:
+            rest = last.knots[1:]
         plan = solve(
             self.env, p, state, keys, self.knot, start=rest, fining_spread=self._spread,
             levers=self.levers,
@@ -552,9 +562,10 @@ class GlassOracle:
         if again and plan.violation > 0.0:  # no valve meets the canal and the cap
             self.kept += 1
             pad = lambda a: np.concatenate([a, np.repeat(a[-1:], n, 0)])[:n]  # noqa: E731
+            kept = dict(levers=pad(rest[1])) if self.levers else {}
             plan = plan._replace(
-                knots=last.knots[1:], valve=pad(rest[0]), levers=pad(rest[1]),
-                how="the plan in force kept",
+                knots=last.knots[1:], valve=pad(last.valve[self.knot :]),
+                how="the plan in force kept", **kept,
             )  # fmt: skip
         return plan
 
@@ -564,8 +575,12 @@ class GlassOracle:
         if stale or (self.seed is None and t - self._t0 >= self.knot):
             self._plan(state, t)
         i = t - self._t0
-        b, tilt, c = self.plans[-1].levers[i]
-        a = E.to_action(self._valve[i], self.params, boost=b, tilt=tilt, cullet=c)
+        levers = getattr(self.plans[-1], "levers", None)
+        if levers is None:  # the valve alone, the levers at design
+            a = E.to_action(self._valve[i], self.params)
+        else:
+            b, tilt, c = levers[i]
+            a = E.to_action(self._valve[i], self.params, boost=b, tilt=tilt, cullet=c)
         return np.clip(np.asarray(a), -1.0, 1.0)
 
 
@@ -710,9 +725,24 @@ class ReadingsFilter:
             pick = jnp.searchsorted(jnp.cumsum(jax.nn.softmax(logw)), at)
             return jax.tree.map(lambda a: a[jnp.clip(pick, 0, n - 1)], states)
 
-        self.start, self.step = jax.jit(start), jax.jit(step)
+        self._start, self._step = jax.jit(start), jax.jit(step)
         self.averaged = jax.jit(averaged)
         self.shown = jax.jit(shown, static_argnums=2)
+
+    def _supply(self, y, supply):
+        """The silo's supply, kg/s: as read, or the design share's of the pull."""
+        return jnp.float32(self.p.cullet) * y[8] if supply is None else supply
+
+    def start(self, key, y, pull_start, supply=None):
+        """The copies from the task's reset law, told what the controller knows."""
+        return self._start(key, y, pull_start, self._supply(y, supply))
+
+    def step(self, carry, asked, y, pull_start, supply=None):
+        """One step of the copies under ``asked``, the valve (kg/s, the levers at
+        design) or a whole raw action, then weighed on ``y``."""
+        if jnp.ndim(asked) == 0:
+            asked = E.to_action(asked, self.p)
+        return self._step(carry, asked, y, pull_start, self._supply(y, supply))
 
 
 class ReadingsPlanner(GlassOracle):
@@ -752,6 +782,7 @@ class ReadingsMPC:
     def __init__(self, env, params, plan, particles=PARTICLES, priced=PRICED, **kw):
         self.p, self.hour = params, float(params.delta_t) / 3600.0
         self.filt = ReadingsFilter(env, params, particles)
+        kw.setdefault("levers", True)  # it plans all four
         self.planner = ReadingsPlanner(env, plan, self.filt, priced, **kw)
         self.reset()
 
