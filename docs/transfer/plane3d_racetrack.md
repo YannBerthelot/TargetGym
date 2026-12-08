@@ -32,3 +32,19 @@ Two parameter errors a hold meets are run apart from the plants, with `transfer.
 ## Left out, and why
 
 An altimeter drift (the holds fly flight levels on the standard setting, so no QNH change reaches the reading); a slower engine (the design engine takes the certification's 5 s from flight idle to 95 % thrust, 14 CFR 33.73(b), so a slower one is not certifiable).
+
+## The record
+
+`data/transfer/plane3d_racetrack.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 128 episodes each, on `rqmc`, the evaluator's pick for this task. Its null policies are doing nothing, the constant demands and the table.
+
+Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: the closest, doing nothing, costs 7 549 times as much. No episode trips at levels 2 and 3 either, on either split.
+
+The gap to the design model, as a share of the reference's design value (0.6506), at the median plant and over the worst decile:
+
+| Level | dev median | dev worst | test median | test worst |
+| --- | --- | --- | --- | --- |
+| 1 | -0.05 % | +0.35 % | -0.15 % | +0.30 % |
+| 2 | -0.09 % | +0.73 % | -0.29 % | +0.67 % |
+| 3 | -0.09 % | +1.57 % | -0.41 % | +1.05 % |
+
+Each gap is measured to within 0.12 % of the design value. The gap follows the airspeed system's error. A plant whose indicator reads low flies faster than it shows and burns more: at level 3, dev plant 4, reading 2.5 % low, costs +1.57 %, and test plant 2, reading 2.3 % low, +1.05 %. A plant whose indicator reads high flies slower and burns less than the design model, down to -0.83 % (test plant 6, reading 2.6 % high). The static port's delay costs nothing here: dev plants 3 and 6, delayed two steps, cost -0.62 % and -0.56 %. Neither does the altimetry error, since the aircraft starts on the level its altimeter shows. Starting on the true level instead, as the first record of 2026-12-08 did, the worst dev plant cost +60.6 %.
