@@ -28,7 +28,7 @@ disturbances, rather than to reach a goal state once. The environments model
 real plants, including an A320-like aircraft, a glass furnace, a nuclear
 reactor, a cement kiln, a grid battery and a wind turbine.
 
-**0.8.0 is a beta.** Five tasks are scored, each against a reference
+**0.8.0 is a beta.** Six tasks are scored, each against a reference
 controller frozen in the package. To compare an agent with it, start with
 [Comparing an agent with the reference](docs/comparing.md), and read
 [Known limits](docs/known-limits.md) before quoting a number.
@@ -189,7 +189,7 @@ A scored task is frozen as `TargetGym/<task>-v1`: its plant, its score and its
 reference controller are fixed in the package, and a change to any of them
 becomes `<task>-v2` beside it. Its card says what the job is, what each
 trade-off costs and how each baseline did. Results are published for these
-five only.
+six only.
 
 | Task | Plant | Gymnasium ID | Card | Room |
 |---|---|---|---|---|
@@ -198,10 +198,12 @@ five only.
 | [`cstr`](docs/environments/cstr.md) | A jacketed exothermic reactor run for what it makes | `TargetGym/cstr-v1` | [card](docs/cards/cstr.md) | +14.1 % |
 | [`wind_turbine`](docs/environments/wind_turbine.md) | A 5 MW turbine above rated wind, sparing its tower and pitch system | `TargetGym/wind_turbine-v1` | [card](docs/cards/wind_turbine.md) | +64.9 % |
 | [`distillation`](docs/environments/distillation.md) | A 40-tray binary column held on spec with the least boilup | `TargetGym/distillation-v1` | [card](docs/cards/distillation.md) | +6.6 % |
+| [`overhead_crane`](docs/environments/overhead_crane.md) | A 30-ton bridge crane landing its load steady on the spot | `TargetGym/overhead_crane-v1` | [card](docs/cards/overhead_crane.md) | +17.3 % |
 
 The room is how much an MPC that reads only the observation saves over the
 reference, on the scoring seeds (on wind_turbine, seeds 200 to 203 of each
-scenario, since a window takes its MPC 5 to 11 h on one CPU); each card gives
+scenario, since a window takes its MPC 5 to 11 h on one CPU; on overhead_crane
+the same four, the default for a new record since 2026-12-05); each card gives
 its interval and every other baseline. It is an upper bound on what a deployed controller would gain, not a
 ceiling on the score. PPO and SAC, 30 runs each of about 200,000 steps, lose to
 the reference on every frozen task.
