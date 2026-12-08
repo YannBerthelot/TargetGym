@@ -102,9 +102,7 @@ def test_boost_puts_85_percent_of_its_power_into_the_glass(design):
     gained = float(P.stored_energy(on, P0.grid, p) - P.stored_energy(off, P0.grid, p))
     assert gained == pytest.approx(0.85 * 2.0e6 * p.delta_t, rel=1e-2)
     _, books_off = _step(s, fuel, cooling, p)
-    assert float(books["in"] - books_off["in"]) == pytest.approx(
-        0.85 * 2.0e6, rel=1e-6
-    )
+    assert float(books["in"] - books_off["in"]) == pytest.approx(0.85 * 2.0e6, rel=1e-6)
 
 
 def test_boost_heats_the_bottom_glass_under_ports_2_to_4_only(design):
@@ -159,7 +157,9 @@ def test_the_silo_fills_at_the_supply_and_empties_at_the_draw():
     start = float(state.silo)
     later = _run(state, p, a, 3)
     # supply 0.25 of the pull, draw 0.45 of it: 0.20 * 5.79 kg/s * 120 s a step
-    assert float(later.silo) == pytest.approx(start - 3 * 0.20 * p.pull * 120.0, rel=1e-5)
+    assert float(later.silo) == pytest.approx(
+        start - 3 * 0.20 * p.pull * 120.0, rel=1e-5
+    )
     obs = ENV.get_obs(later, p)
     assert float(obs[10]) == pytest.approx(0.45, rel=1e-6)
     assert float(obs[14]) == pytest.approx(float(later.silo) / 1000.0, rel=1e-6)
@@ -187,9 +187,10 @@ def test_cullet_drawn_beyond_supply_pays_the_gas_it_would_save_later():
     mwh_per_t = fuel0 * p.plant.LHV / p.pull / 3.6e9 * 1000.0
     per_t = 0.25 * mwh_per_t * (60.5 + 74.0 * 0.0561 * 3.6)
     tonnes = 0.10 * p.pull * 120.0 / 1000.0
-    extra_cost = E.compute_reward_terms(more, p)["running"] - E.compute_reward_terms(
-        same, p
-    )["running"]
+    extra_cost = (
+        E.compute_reward_terms(more, p)["running"]
+        - E.compute_reward_terms(same, p)["running"]
+    )
     assert float(extra_cost) == pytest.approx(per_t * tonnes, rel=2e-3)
 
 
@@ -203,9 +204,10 @@ def test_the_crown_is_charged_its_campaign_times_its_day_variance():
     swung = state.replace(crown_var=jnp.asarray(4.0))  # 2 K of a day's deviation
     per_step = 35e6 / (18.0 * 365.25 * 24.0) * 120.0 / 3600.0
     s_ref = 27.5 / (2.0 * math.sqrt(2.0))
-    charge = E.compute_reward_terms(swung, p)["running"] - E.compute_reward_terms(
-        calm, p
-    )["running"]
+    charge = (
+        E.compute_reward_terms(swung, p)["running"]
+        - E.compute_reward_terms(calm, p)["running"]
+    )
     assert float(charge) == pytest.approx(per_step * 4.0 / s_ref**2, rel=1e-5)
 
 

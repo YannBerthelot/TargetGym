@@ -303,6 +303,46 @@ defects: not found.
 - [TR13] US6796147B2, Stein Heurtey, filed 1999, https://patents.google.com/patent/US6796147B2/en
 - [TR14] Muller, Chmelar, Glass Worldwide, Sept-Oct 2012, pp. 52-53, as summarised by British Glass, https://britglass.org.uk/knowledge-base/digital-library-and-information-services/advances-float-glass-furnace-control
 
+## 11. The levers (2026-12-08)
+
+The owner added four levers (docs/proposals/glass-furnace-levers.md). What the sources
+say of each, as read on 2026-12-08:
+
+- **Electric boost.** Electrodes in the melt heat the glass directly; AGC fitted three
+  float lines from 2022 and calls it "twice as efficient" as gas [N1]. Container furnaces
+  boost up to 25 % of the melting power; a fossil-fired furnace runs near 45 %
+  efficiency and an electric one up to 85 %; one boost system measured 63 to 69 %, and
+  suppliers expect 80 to 90 % [N2]. Its share is set by convection and local heat, not
+  by energy prices [N2]. Boost power on a float furnace, in MW: not found.
+- **Firing profile.** The fuel goes "by fixed ratio per burner or per zone", changed by
+  hand or automatically [S2]; operators adjust individual port firing [S4]. A float
+  furnace's port split: not found (searched again).
+- **Cullet.** AGC's average is close to 30 %, aiming at 50 % by 2030 [N3]. A tonne of
+  cullet replaces 1.2 t of raw materials and saves 300 kg of direct CO2; makers pay at
+  most 50 to 80 EUR/t for building cullet [N4]; 10 points save 2.5 % of the energy
+  [S22; N4]. Batch raw materials: only assumed 2008 prices [N5].
+- **Air preheat.** The reversal is 15 to 30 minutes on most glass furnaces, capped by the
+  exhaust regenerator's refractories [N6], sometimes triggered on the flue temperature
+  [N7]. On a 380 t/d side-port furnace's model, the regenerator's efficiency falls from
+  76.0 % at 10 minutes to 72.9 % at 44, and the preheated air from about 1480 to 1397 K
+  [N8, Figs. 11 and 12, read off the figures]. No source prices a reversal.
+- **Crown.** An oxy-fired float crown lasts about 7 years, about five less than an
+  air-fired one [N9]. Crown swings of 25 to 30 K doubled one crown's corrosion [TR5].
+- **Carbon.** The EU ETS averaged 74 EUR/t in 2025 [N10].
+
+### Sources for section 11
+
+- [N1] AGC Glass Europe, electro-boosting, https://www.agc-glass.eu/index.php/en/sustainability/decarbonisation/electro-boosting
+- [N2] P. Barroso, Electrical boosting: assessment of the electric energy transfer in glass furnaces, MSc thesis, FEUP, https://repositorio-aberto.up.pt/bitstream/10216/152394/2/637974.pdf
+- [N3] AGC Glass Europe, recycling, https://www.agc-glass.eu/en/sustainability/environmental-achievements/recycling (seen in search, to re-read)
+- [N4] Deloitte for Glass for Europe, Economic study on recycling of building glass in Europe (2016), https://www.glassforeurope.com/wp-content/uploads/2018/04/Economic-study-on-recycling-of-building-glass-in-Europe-Deloitte.pdf
+- [N5] Glass International 2008 no. 6 p. 33, https://ilis.de/wp-content/uploads/pdf/en/glass_intl_2008_6_033.pdf (seen in search, to re-read)
+- [N6] A glass furnace patent giving 15 to 30 minutes (seen in search, to identify and re-read)
+- [N7] US3527445A, furnace reversal, https://patents.google.com/patent/US3527445A/en, and a furnace control patent with a 20-minute reversal (seen in search, to re-read)
+- [N8] M. H. Hamzeh, S. M. Sadrameli, Modeling and simulation of a side-port regenerative glass furnace, Iran. J. Chem. Chem. Eng. 23 (2004), https://www.ijcce.ac.ir/article_8142_649dd3c8fa74220a40d4b54e38ec9d21.pdf
+- [N9] US6313057B1, alkali resistant silica refractory, https://patents.google.com/patent/US6313057B1/en
+- [N10] ESMA, carbon markets report 2026, https://www.esma.europa.eu/sites/default/files/2026-07/ESMA50-481369926-34622_Carbon_markets_report_2026.pdf (seen in search, to re-read)
+
 ## Sources
 
 - [S1] G. Noboa, Glass Service, Glassman Sao Paulo 2019 slides, https://glassmanevents.com/content-images/main/01-Gabriel-Noboa-Glassman-Sao-Paulo-05122019.pdf

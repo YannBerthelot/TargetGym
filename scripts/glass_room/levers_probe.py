@@ -93,7 +93,9 @@ def main(line, scenario, seed, out, steps=None):
             violated=int(sum(q.violation > 0 for q in plans)),
         )  # fmt: skip
     pathlib.Path(out).write_text(json.dumps(record_v1._plain(rec), indent=1) + "\n")
-    print(json.dumps({k: rec[k] for k in ("line", "scenario", "seed", "cost", "wall_s")}))
+    print(
+        json.dumps({k: rec[k] for k in ("line", "scenario", "seed", "cost", "wall_s")})
+    )
 
 
 if __name__ == "__main__":

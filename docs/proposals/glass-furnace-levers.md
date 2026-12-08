@@ -220,6 +220,30 @@ current record stays in git as history until the new one replaces it.
    top).
 4. A CO2 price at 74 EUR/t: yes or not now.
 
+## The owner's picks and the build (2026-12-08)
+
+Picks: (a) "Model checkers, fix timer"; (b) "Price cycling, 1630 C limit"; (c) "Silo held
+by supply"; (d) "Yes, ETS 74 EUR/t". Boost and the tilt as proposed. The crown's square
+law and the boost's 2.4 MW are accepted unsourced.
+
+Where the build differs from the text above, and why:
+
+- **The timer stays at the plant's 25 minutes** (Hubert's 20 to 30 [S15], the plant's
+  value since v1), not the 20 minutes above, which came from a search summary.
+- **Cullet beyond the supply pays the gas it would save later**, 2.5 % of the design's
+  gas per 10 points, at the gas price and its CO2 (21 EUR/t), not 65 EUR/t. Since the
+  supply fixes the cullet used over time, the batch's price and its process CO2 cancel
+  out. At 65 EUR/t a tonne drawn early would have saved about 111 EUR (batch 75, its CO2
+  15, gas 21), so emptying the silo would have paid: a static saving the rule above
+  forbids.
+- **The crown is charged only for its cycling**, `(s / s_ref)^2` of a campaign: the
+  nominal campaign is the same for every policy and is left out of the score.
+- **Electricity is the gas price's own release and band** (Eurostat, H2 2025), so the
+  two prices compare like for like.
+- **The design tilt is 0**: on the normal day, held at the reference's fining setpoint
+  for 40 days, the least steady cost among tilts -0.3 to 0.3 is at 0
+  (`scripts/glass_slow_settle.py tilt`, bob, 2026-12-08). The design state is unchanged.
+
 ## New sources
 
 - [N1] AGC Glass Europe, electro-boosting, https://www.agc-glass.eu/index.php/en/sustainability/decarbonisation/electro-boosting (read once)
@@ -232,4 +256,4 @@ current record stays in git as history until the new one replaces it.
 - [N8] Hamzeh and Sadrameli, Modeling and simulation of a side-port regenerative glass furnace, Iran. J. Chem. Chem. Eng. 23 (2004), https://www.ijcce.ac.ir/article_8142_649dd3c8fa74220a40d4b54e38ec9d21.pdf, Figs. 5, 7, 11, 12 (read once)
 - [N9] US6313057B1, alkali resistant silica refractory, https://patents.google.com/patent/US6313057B1/en, background (read once)
 - [N10] ESMA, carbon markets report 2026, https://www.esma.europa.eu/sites/default/files/2026-07/ESMA50-481369926-34622_Carbon_markets_report_2026.pdf (search summary, to read)
-- [TR5] Science of Sintering 42 (2010) 295, silica crown corrosion, doi 10.2298/SOS1103295B (read once; already cited in REALITY.md)
+- [TR5] Balandis, Nizeviciene, Science of Sintering 43 (2011) 295-303, silica crown corrosion (read once; REALITY.md's [TR5])

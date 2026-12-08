@@ -92,12 +92,16 @@ def row() -> Row:
     tilt_raw = float(E.to_action(fuel0, p)[2])
 
     def cullet_raw(o, xp):
-        share = xp.clip(p.cullet + level_gain * (o[14] - silo0), p.cullet_min, p.cullet_max)
+        share = xp.clip(
+            p.cullet + level_gain * (o[14] - silo0), p.cullet_min, p.cullet_max
+        )
         return 2.0 * (share - p.cullet_min) / (p.cullet_max - p.cullet_min) - 1.0
 
     def raw(fuel, o, xp):
         valve = xp.clip((fuel - p.fuel_min) / per_raw - 1.0, -1.0, 1.0)
-        return xp.stack([valve, -1.0 + 0.0 * valve, tilt_raw + 0.0 * valve, cullet_raw(o, xp)])
+        return xp.stack(
+            [valve, -1.0 + 0.0 * valve, tilt_raw + 0.0 * valve, cullet_raw(o, xp)]
+        )
 
     def balance(o, xp):
         return raw(fuel_for(o), o, xp)

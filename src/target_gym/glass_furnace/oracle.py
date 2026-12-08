@@ -182,7 +182,9 @@ def rollout(env, params, state, keys, valve, levers=None):
 def design_levers(params, n):
     """``n`` steps of the levers at design: the boost off, the tilt and cullet share at
     their design values."""
-    one = jnp.stack([jnp.zeros(()), jnp.asarray(params.tilt), jnp.asarray(params.cullet)])
+    one = jnp.stack(
+        [jnp.zeros(()), jnp.asarray(params.tilt), jnp.asarray(params.cullet)]
+    )
     return jnp.tile(one.astype(jnp.float32), (n, 1))
 
 
@@ -249,9 +251,9 @@ def forecast_spread(env, params, state, n_steps: int, paths: int = SPREAD_PATHS)
     def spread(s):
         valve, levers = jnp.full(n_steps, s.fuel), held_levers(s, n_steps)
         told = _scan(env, mean_p, s, told_keys, valve, levers)[1][2]
-        came = jax.vmap(
-            lambda ks: _scan(env, params, s, ks, valve, levers)[1][2]
-        )(path_keys)
+        came = jax.vmap(lambda ks: _scan(env, params, s, ks, valve, levers)[1][2])(
+            path_keys
+        )
         return jnp.sqrt(jnp.mean((came - told) ** 2, axis=0))
 
     return jax.jit(spread)(state)
@@ -267,7 +269,9 @@ def lever_range(params):
     """(low, high), each (3,): the boost (W), tilt and cullet share's ranges."""
     p = params
     lo = np.array([0.0, -float(p.tilt_max), float(p.cullet_min)], np.float32)
-    hi = np.array([float(p.boost_max), float(p.tilt_max), float(p.cullet_max)], np.float32)
+    hi = np.array(
+        [float(p.boost_max), float(p.tilt_max), float(p.cullet_max)], np.float32
+    )
     return lo, hi
 
 
@@ -320,8 +324,12 @@ def solve(
     sizes = [k] + [-(-n // w) for w in spans]
     cut = np.cumsum(sizes)[:-1]
     lv_lo, lv_hi = lever_range(p)
-    lo = np.concatenate([np.full(k, float(p.fuel_min))] + [np.zeros(m) for m in sizes[1:]])
-    hi = np.concatenate([np.full(k, float(p.fuel_max))] + [np.ones(m) for m in sizes[1:]])
+    lo = np.concatenate(
+        [np.full(k, float(p.fuel_min))] + [np.zeros(m) for m in sizes[1:]]
+    )
+    hi = np.concatenate(
+        [np.full(k, float(p.fuel_max))] + [np.ones(m) for m in sizes[1:]]
+    )
     held = held_levers(st, n)
     n_tail = int(round(tail_hours * 3600.0 / float(p.delta_t)))
     tail_p = p.replace(walk_sd=(0.0,) * len(E.WALKS))
@@ -397,7 +405,9 @@ def solve(
     else:
         u0 = np.full(k, float(state.fuel)) if start is None else np.asarray(start)
         now = (np.asarray(held[0]) - lv_lo) / (lv_hi - lv_lo)
-        z0 = np.concatenate([u0] + [np.full(m, now[i]) for i, m in enumerate(sizes[1:])])
+        z0 = np.concatenate(
+            [u0] + [np.full(m, now[i]) for i, m in enumerate(sizes[1:])]
+        )
     z0 = np.clip(z0, lo, hi)
     scale = FIRST_STEP / max(float(np.max(np.abs(at(z0, True)[0]))), 1e-12)
     count = [0]
@@ -514,7 +524,9 @@ class GlassOracle:
         n = int(self.params.max_steps_in_episode)
         if self.seed is not None:
             keys = episode_keys(self.seed, n)[1][t:]
-            plan = solve(self.env, self.params, state, keys, self.knot, levers=self.levers)
+            plan = solve(
+                self.env, self.params, state, keys, self.knot, levers=self.levers
+            )
         else:
             plan = self._without_foresight(state, t, n - t)
         self.plans.append(plan)

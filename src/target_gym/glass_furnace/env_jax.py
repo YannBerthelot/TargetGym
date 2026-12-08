@@ -353,8 +353,10 @@ def cullet_worth(params):
     of it, at the gas price and its CO2."""
     fuel0 = design_state()[0] * P.mean_firing(params.plant)
     mwh_per_kg = fuel0 * params.plant.LHV / params.pull / 3.6e9
-    return params.cullet_saving * mwh_per_kg * (
-        params.gas_price + params.co2_price * params.gas_co2
+    return (
+        params.cullet_saving
+        * mwh_per_kg
+        * (params.gas_price + params.co2_price * params.gas_co2)
     )
 
 
@@ -578,7 +580,10 @@ class GlassFurnace(
             boost=boost, tilt=tilt,
         )  # fmt: skip
         crown_mean, crown_var = crown_moments(
-            state.crown_mean, state.crown_var, P.sensors(plant, p.grid, plant_p)["hot"], p
+            state.crown_mean,
+            state.crown_var,
+            P.sensors(plant, p.grid, plant_p)["hot"],
+            p,
         )
         # The refiner's own loop: PI on the canal, clamped to what the coolers can take.
         e = (
