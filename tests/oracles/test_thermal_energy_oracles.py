@@ -76,6 +76,17 @@ def as_called(fn, *args):
     return fn(*args)
 
 
+#: The wind planner leaves the overspeed supervisor's blend out by design: it
+#: keeps the supervisor's level under ``SUPERVISOR_LEVEL``, where the blend moves
+#: no command by more than that share of the way to feather (oracle.py). The
+#: level is a sigmoid, never exactly 0, so on the shipped plant a replay sits
+#: 1.8e-9 to 1.3e-4 off the plan. The exact checks below run with the supervisor
+#: off, where the model is the plant's, and
+#: ``test_wind_plan_keeps_the_supervisor_under_the_level_its_model_assumes``
+#: checks the condition on the shipped plant (owner, 2026-12-07).
+NO_SUPERVISOR = {"supervisor": 0.0}
+
+
 def test_boiler_plan_costs_what_the_env_charges():
     from target_gym.boiler_drum.oracle import boiler_model, ceiling_data
 
@@ -280,6 +291,8 @@ def test_hvac_comfort_hinges_are_priced_at_the_work_loss():
 
 
 def test_wind_plan_costs_what_the_env_charges_bar_the_tower():
+    """With the supervisor off: the planner leaves its blend out by design, so
+    the replay is exact only without it (``NO_SUPERVISOR``, owner, 2026-12-07)."""
     from target_gym.energy.wind_turbine.oracle import ceiling_data, wind_model
 
     planned, replayed, terms = plan_and_replay(
@@ -287,6 +300,7 @@ def test_wind_plan_costs_what_the_env_charges_bar_the_tower():
         wind_model,
         partial(ceiling_data, run_as=as_called),
         [[1.0, -1.0], [0.5, -1.0], [-1.0, 0.2], [0.0, 1.0], [0.3, 0.0]],
+        **NO_SUPERVISOR,
     )
     assert terms["lost"] > 0.0 and terms["pitch"] > 0.0
     np.testing.assert_allclose(planned, replayed - terms["tower"], rtol=1e-9)
@@ -302,12 +316,14 @@ def test_wind_receding_plan_charges_the_episodes_own_curtailment():
     under both ratings and lost production is priced on every step: the plan
     then charges what the env charges, to float64 rounding. Read at the params'
     rating of 1.0, it charges 0.1 of rated power more per step once the de-rate
-    starts."""
+    starts. The supervisor is off: the planner leaves its blend out by design,
+    so the replay is exact only without it (``NO_SUPERVISOR``, owner,
+    2026-12-07)."""
     from target_gym.energy.wind_turbine.oracle import wind_model
 
     spec = REGISTRY["wind_turbine"]
     env = spec.make_env()
-    still = dict(turbulence_iref=0.0, tower_share=0.0)
+    still = dict(turbulence_iref=0.0, tower_share=0.0, **NO_SUPERVISOR)
     run = spec.make_test_params(derate_to=0.9, derate_window=(1.0, 1.0), **still)
     moves = [[0.0, -1.0]] * 10  # torque stays above 0, inside the move rows
     resets, steps = episode_keys(jax.random.PRNGKey(100), 1, len(moves))
@@ -491,7 +507,9 @@ def test_wind_plan_on_its_own_rainflow_rows_costs_what_the_env_charges():
     Since the converter holds power at the set point (owner, 2026-11-23), the
     model and the env agree only under that limit, so the moves start with the
     torque 20 % under it and move it a fifth as fast as the pitch; the run
-    checks that it stays under."""
+    checks that it stays under. The supervisor is off: the planner leaves its
+    blend out by design, so the replay is exact only without it
+    (``NO_SUPERVISOR``, owner, 2026-12-07)."""
     from target_gym.energy.wind_turbine.env import tower_base_moment
     from target_gym.energy.wind_turbine.oracle import (
         ceiling_data,
@@ -506,7 +524,7 @@ def test_wind_plan_on_its_own_rainflow_rows_costs_what_the_env_charges():
 
     spec = REGISTRY["wind_turbine"]
     env = spec.make_env()
-    p = spec.make_test_params()
+    p = spec.make_test_params(**NO_SUPERVISOR)
     resets, steps = episode_keys(jax.random.PRNGKey(100), 1, len(moves))
     with enable_x64():
         p64 = float64(p)
@@ -533,8 +551,9 @@ def test_wind_plan_on_its_own_rainflow_rows_costs_what_the_env_charges():
         return (*ceiling_data(env, p, st, keys, run_as=as_called), frozen)
 
     planned, replayed, terms = plan_and_replay(
-        "wind_turbine", wind_model, data_of, moves.tolist(), start=start
-    )
+        "wind_turbine", wind_model, data_of, moves.tolist(), start=start,
+        **NO_SUPERVISOR,
+    )  # fmt: skip
     assert terms["tower"] > 0.0 and terms["lost"] > 0.0
     np.testing.assert_allclose(planned, replayed, rtol=1e-9)
 
@@ -751,6 +770,17 @@ def _hold_backoff(spec, p, grid, window):
     return worst
 
 
+def _speed_bound(model, st):
+    """The rotor speed under which ``model``'s one limit holds a plan, read from
+    the row's output on a step from ``st``. With the supervisor off the row is
+    the speed less a constant, so the bound is the speed less the row's value,
+    plus the row's ``hi``."""
+    (limit,) = model.limits
+    d = {"task": model.data(st), "widths": jnp.zeros(5)}
+    x1, _, y = model.step(d, model.state_x(st), jnp.zeros(2), 0)[:3]
+    return float(x1[0] - y[len(model.hinges)] + limit.hi)
+
+
 @pytest.mark.parametrize("scenario", [{}, {"turbulence_iref": 0.16}])
 def test_wind_oracle_backs_the_overspeed_level_off_by_a_held_gust_over_the_window(
     scenario,
@@ -760,17 +790,20 @@ def test_wind_oracle_backs_the_overspeed_level_off_by_a_held_gust_over_the_windo
     oracle is built on: the registered task, and gusty_class_a's Iref of 0.16,
     which backs it off further. Backward differences of 1e-3 m/s, on the side
     where the converter's clip is idle, against the exact derivative: 1e-3
-    relative."""
+    relative. The bound is read with the supervisor off, where the limit's row
+    is the speed past the overspeed level less the hold, alone
+    (``NO_SUPERVISOR``, owner, 2026-12-07)."""
     from target_gym.api import make_oracle
     from target_gym.energy.wind_turbine.env import omega_rated
     from target_gym.oracles.controller import widths_row
 
     spec = REGISTRY["wind_turbine"]
-    p = spec.make_test_params(**scenario)
+    p = spec.make_test_params(**scenario, **NO_SUPERVISOR)
     oracle = make_oracle("wind_turbine", p)  # the planner's copy has no turbulence
-    (limit,) = oracle.model.limits
     row = widths_row("wind_turbine")
-    planned = limit.hi - row["limit_backoffs"][0]
+    with enable_x64():
+        st = float64(spec.make_env().reset_env(jax.random.PRNGKey(0), p)[1])
+        planned = _speed_bound(oracle.model, st) - row["limit_backoffs"][0]
     level = float(p.overspeed_factor) * float(omega_rated(float64(p)))
     term = _hold_backoff(spec, p, WIND_GRID, 6)
     assert level - planned == pytest.approx(row["limit_gaps"][0] + term, rel=1e-3)
@@ -780,17 +813,124 @@ def test_wind_oracle_backs_the_overspeed_level_off_by_a_held_gust_over_the_windo
 def test_wind_ceiling_keeps_the_overspeed_level_itself():
     """K11h is the receding plan's: the ceiling knows the wind ahead, so its
     model's limit is the overspeed level (it backs off by its own
-    ``ceiling_backoffs``)."""
+    ``ceiling_backoffs``). Read with the supervisor off, where the limit's row is
+    the speed past the overspeed level alone (``NO_SUPERVISOR``, owner,
+    2026-12-07)."""
     from target_gym.energy.wind_turbine.env import omega_rated
     from target_gym.energy.wind_turbine.oracle import wind_model
 
     spec = REGISTRY["wind_turbine"]
+    env = spec.make_env()
+    p = spec.make_test_params(**NO_SUPERVISOR)
     with enable_x64():
-        p64 = float64(spec.make_test_params())
-        (limit,) = wind_model(spec.make_env(), p64, rest=False).limits
+        p64 = float64(p)
+        st = float64(env.reset_env(jax.random.PRNGKey(0), p)[1])
+        bound = _speed_bound(wind_model(env, p64, rest=False), st)
     level = float(p64.overspeed_factor) * float(omega_rated(p64))
     # float32 params read in float64 (rated speed's 1e-7), far under K11h's 0.1.
-    assert limit.hi == pytest.approx(level, rel=1e-6)
+    assert bound == pytest.approx(level, rel=1e-6)
+
+
+#: The level a wind plan holds the overspeed supervisor's margin term under:
+#: 1e-3 (``SUPERVISOR_LEVEL``, owner, 2026-12-07). Written out here, not read
+#: from the oracle, so that a change of the constant shows.
+PLANNED_LEVEL = 1.0e-3
+
+
+def test_wind_limit_row_is_zero_where_the_supervisor_margin_reaches_the_level():
+    """The limit's row holds the supervisor's margin h (``env.supervisor_margin``)
+    under the h at which its level sigmoid(h / eps) is 1e-3, eps
+    ``supervisor_width`` times rated (oracle.py, the limit;
+    ``env.supervisor_level``). In a still 25 m/s wind at the reset's pitch and
+    0.9 of its torque, the start speed between rated and the trip speed where the
+    row's output on a step crosses zero is found. The plant's step from there,
+    with the supervisor off (``NO_SUPERVISOR``) and the power under the set
+    point, where the converter is idle (oracle.py, the converter's power limit),
+    so that the model is the plant's, reaches a speed and acceleration whose
+    margin's level is 1e-3. A level of 0.5 moves the zero to where the level is
+    0.5; without the supervisor's part the row has no zero under the trip speed.
+    The model is the plant's to float64 rounding there, and the root is found to
+    1e-12 rad/s, a level error of about 2e-13: 1e-6 relative is loose."""
+    from scipy.optimize import brentq
+
+    from target_gym.energy.wind_turbine.env import (
+        omega_rated,
+        rotor_acceleration,
+        supervisor_margin,
+    )
+    from target_gym.energy.wind_turbine.oracle import wind_model
+    from target_gym.experts.mpc import plan_params
+
+    spec = REGISTRY["wind_turbine"]
+    env = spec.make_env()
+    quiet = plan_params(spec, spec.make_test_params())  # no action noise
+    with enable_x64():
+        _, p64, st = _wind_reset(spec, quiet, 25.0)
+        st = st.replace(torque=0.9 * st.torque)
+        model = wind_model(env, p64)
+        d, u = {"task": model.data(st), "widths": jnp.zeros(5)}, jnp.zeros(2)
+
+        def row(omega):
+            s = st.replace(omega=jnp.float64(omega))
+            return float(model.step(d, model.state_x(s), u, 0)[2][len(model.hinges)])
+
+        rated = float(omega_rated(p64))
+        start = st.replace(
+            omega=jnp.float64(
+                brentq(row, rated, float(p64.overspeed_factor) * rated, xtol=1e-12)
+            )
+        )
+        plant, key = p64.replace(**NO_SUPERVISOR), jax.random.PRNGKey(0)
+        s1 = env.step_env(key, start, model.action(start, u), plant)[1]
+        megawatts, rating = (float(v) for v in env.get_obs(s1, plant)[3:5])
+        h = supervisor_margin(s1.omega, rotor_acceleration(s1, plant), plant)
+        level = float(jax.nn.sigmoid(h / (float(p64.supervisor_width) * rated)))
+    assert megawatts < rating
+    assert level == pytest.approx(PLANNED_LEVEL, rel=1e-6)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="issue 377: the supervisor row leaves out the gust look-ahead "
+    "(env.run_on), which takes the level to 0.015 here; a strict xfail until "
+    "the oracle is fixed (owner, 2026-12-08)",
+)
+def test_wind_plan_keeps_the_supervisor_under_the_level_its_model_assumes():
+    """The planner leaves the overspeed supervisor's blend out (oracle.py, the
+    limit): its model is the plant's while the supervisor's level s
+    (``env.supervisor_level``) stays under ``SUPERVISOR_LEVEL``, 1e-3, on every
+    visited state. The receding oracle, through its public step, runs on the
+    shipped plant, supervisor on (owner, 2026-12-07), in the scored
+    extreme_gust scenario at 25 m/s: the extreme operating gust from 1 s, past
+    its peak. s stays under 1e-3 on every step, and nothing trips.
+
+    It does not yet: the row holds the margin term alone, and the look-ahead
+    takes s to 0.015 here (issue 377). Once the oracle holds s, raising the
+    level to 0.5 or dropping the row's supervisor part turns this red: they
+    took s to 0.38 and 0.74 at Iref 0.16 (2026-12-08)."""
+    from target_gym.api import make_oracle
+    from target_gym.energy.wind_turbine.env import supervisor_level
+
+    spec = REGISTRY["wind_turbine"]
+    env = spec.make_env()
+    run = spec.make_test_params(
+        gust=1.0, gust_window=(1.0, 1.0), v_mean_range=(25.0, 25.0),
+        max_steps_in_episode=60,
+    )  # fmt: skip
+    oracle = make_oracle("wind_turbine", run)
+    resets, steps = episode_keys(jax.random.PRNGKey(100), 1, 48)  # 12 s of keys
+    levels, trips = [], 0
+    with enable_x64():
+        p64 = float64(run)
+        s = float64(env.reset_env(resets[0], run)[1])
+        for t in range(32):  # the gust's peak is near step 26
+            a = oracle.step(env.get_obs(s, p64), s)
+            _, s, _, _, info = env.step_env(steps[t, 0], s, jnp.asarray(a), p64)
+            trips += int(bool(info["tripped"]))
+            levels.append(float(supervisor_level(s, p64)))
+    assert trips == 0
+    assert max(levels) < PLANNED_LEVEL
 
 
 def test_wind_receding_plan_sees_the_extreme_gust_the_env_applies():

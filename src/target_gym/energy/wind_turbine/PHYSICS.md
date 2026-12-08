@@ -474,10 +474,15 @@ tried, a ceiling planned one sigma of the speed reading (0.04 %) inside the over
 level tripped on replay; the recorder's wider back-off, the widths file's 0.57 %, is
 the remedy it already has for that. Since 2026-12-02 the limit is one row, the smooth
 maximum of two: the speed under the trip less K11h's hold, and the supervisor's margin h
-on the model's own acceleration (`env.supervisor_margin`) where its level s is under
-1e-3 (`oracle.SUPERVISOR_LEVEL`), about 1.06 x rated at rest. The model leaves the
-supervisor's blend out, which there moves no command by more than 0.1 % of the way to
-feather. The hold is the trip's alone: on the supervisor's margin as well it put the
+on the model's own acceleration (`env.supervisor_margin`) under the h at which its
+level is 1e-3 (`oracle.SUPERVISOR_LEVEL`), about 1.06 x rated at rest. The row bounds
+that margin term alone: the plant's level s is the smooth maximum of it and the gust
+look-ahead (`env.run_on`), which the row leaves out. The model leaves the supervisor's
+blend out, which moves a command s of the way to feather, so the model is the plant's
+only while s is small. Run in closed loop on the plant (2026-12-08), normal turbulence
+kept s under 4e-4 at 19 and 25 m/s; in the extreme operating gust the row held the
+margin term under the level while the look-ahead took s to 1.6e-3 at 19 m/s and 0.015
+at 25 m/s (Iref 0.14), 3.5e-3 and 0.11 at Iref 0.16. The hold is the trip's alone: on the supervisor's margin as well it put the
 ceiling at 0.98 x rated on normal, and the first probe's MPC held the rotor under rated
 and saved 50 % instead of 69 % (2026-12-03). The widths file still predates v5
 (`measure_oracle_widths.py` marks the wind entry stale).
