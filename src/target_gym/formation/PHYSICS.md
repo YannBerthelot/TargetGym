@@ -41,8 +41,9 @@ carry its value, and no change within the task removed them.
   flanders): 29 collisions in 4 096 episodes (0.71 %). They carry 99.99995 % of the
   value; from 4 096 episodes its relative error is 18.5 %, and 1 % needs about 1.4
   million episodes. RQMC gains 3.7x over MC on them, far short.
-- **Where:** every collision is between the two wingmen, at the route's leg changes
-  (steps 68 to 72, 128 to 132, 188 to 192), in a steady 30 deg turn after a reversal.
+- **Where:** every collision is between the two wingmen, 28 of 29 at the route's leg
+  changes (steps 69 to 72, 129 to 132, 189 to 192) and one in the first turn (step 9),
+  each in a steady 30 deg turn.
   The inside wingman slides toward the lead's track, the outside one swings wide and
   cuts back in, and they meet behind the lead.
 - **Tried, and why it was dropped:**
