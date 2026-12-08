@@ -19,13 +19,15 @@ from target_gym.plane3d.env import check_is_terminal_3d
 from target_gym.transfer.hidden import pick, widen
 from target_gym.transfer.hidden.plane3d_racetrack import (
     IndicatedParams,
+    OnIndicatedLevel,
     _drift,
     _indicated,
 )
 
 
-class Indicated:
-    """Mixin for a 3D task's env class: its limits on indicated values."""
+class Indicated(OnIndicatedLevel):
+    """Mixin for a 3D task's env class: its limits on indicated values, the
+    aircraft established on the level its altimeter shows."""
 
     #: The observation channel of the true airspeed, or None.
     AIRSPEED: int | None = None

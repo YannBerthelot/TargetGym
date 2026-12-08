@@ -48,7 +48,10 @@ def _established(**errors):
 
 
 def test_the_level_band_reads_the_indicated_height():
-    env, plant, obs, state = _established(altimeter_error=40.0)
+    env, plant, _, state = _established(altimeter_error=40.0)
+    # On the true level (the plant starts on the indicated one, owner 2026-12-08).
+    state = state.replace(z=state.target_altitude)
+    obs = env.get_obs(state, plant)
     terms = env.reward_terms(state, plant)
     design = hold.reward_terms(state, plant)
     assert float(obs[2] - state.z) == pytest.approx(40.0, abs=0.5)  # plus reading

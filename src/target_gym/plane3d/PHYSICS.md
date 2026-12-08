@@ -889,7 +889,9 @@ bands read the true state. Each task's hidden plant
 (`transfer.hidden.plane3d_racetrack`, `plane3d_heading`, `plane3d_circle` and
 `plane3d_figure8`; docs/transfer/) draws them and reads its limits on the
 indicated values: the level band and the speed limit, and on the figure-8 the
-path's height; at no error it is this model bit for bit.
+path's height. It starts the aircraft established where its altimeter shows
+the level, as a crew flying the level on the altimeter is (owner, 2026-12-08);
+at no error it is this model bit for bit.
 
 ## The stream (docs/proposals/long-strata.md, S1, S1b and R8)
 

@@ -8,8 +8,12 @@ the true values differ only by the readings' noise. Here an altimeter error and
 an airspeed error, drawn per plant (``transfer.catalogues.plane3d_racetrack``),
 reach the observation and the limits alike: the level band reads the indicated
 height, the holding cap the indicated speed's CAS; the path and track bands
-read the GNSS, and the fuel the true state. At no error the plant is the design
-model bit for bit.
+read the GNSS, and the fuel the true state. The aircraft starts established
+where its altimeter shows the level (``OnIndicatedLevel``): starting on the true
+level, an episode opened up to 21 m off what the crew sees, and with the static
+port's delay near its top the reference's climb back cost 61 % on one plant
+(the transfer record, 2026-12-08). At no error the plant is the design model
+bit for bit.
 """
 
 import jax
@@ -60,7 +64,19 @@ def _indicated(state, params):
     )
 
 
-class IndicatedHold(Plane3DRacetrack):
+class OnIndicatedLevel:
+    """Mixin for a 3D task's env class: the aircraft starts established where
+    its altimeter shows the level, ``altimeter_error`` below it, as a crew
+    flying the level on the altimeter is."""
+
+    def _established(self, key, base_kwargs, params, heading, speed=None):
+        level = base_kwargs["target_altitude"]
+        shown = dict(base_kwargs, target_altitude=level - params.altimeter_error)
+        out = super()._established(key, shown, params, heading, speed=speed)
+        return dict(out, target_altitude=level)
+
+
+class IndicatedHold(OnIndicatedLevel, Plane3DRacetrack):
     """The racetrack with its limits on indicated values (module docstring)."""
 
     @property

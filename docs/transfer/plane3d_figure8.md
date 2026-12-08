@@ -6,7 +6,7 @@ Each magnitude was set from its source before any controller ran on it. A source
 
 ## The documented deviation
 
-On the design model the path band reads the true position. The figure-8 climbs and descends, so its distance to the curve is read on the GNSS position across and the altimeter up (owner, 2026-12-06, "Bands on indicated values", applied to the 3D family by the pilot's ruling of 2026-12-07). Here an altimetry system error, drawn per plant, reaches the observation's height (observation 2), its offset to the curve's nearest point and its distance (observations 12 to 14 and 19), and the path band alike. At no error the plant is the design model bit for bit (`transfer.hidden.plane3d_figure8`, plane3d/PHYSICS.md, Readings).
+On the design model the path band reads the true position. The figure-8 climbs and descends, so its distance to the curve is read on the GNSS position across and the altimeter up (owner, 2026-12-06, "Bands on indicated values", applied to the 3D family by the pilot's ruling of 2026-12-07). Here an altimetry system error, drawn per plant, reaches the observation's height (observation 2), its offset to the curve's nearest point and its distance (observations 12 to 14 and 19), and the path band alike. The aircraft starts established where its altimeter shows the level, the altimetry error below or above the true level, as a crew flying the level on the altimeter is (owner, 2026-12-08). At no error the plant is the design model bit for bit (`transfer.hidden.plane3d_figure8`, plane3d/PHYSICS.md, Readings).
 
 ## Entries
 

@@ -6,7 +6,7 @@ Each magnitude was set from its source before any controller ran on it. A source
 
 ## The documented deviation
 
-On the design model the level band reads the true height. A crew holds the level on the altimeter and ATC judges it on the transponder's report of the same altimetry (owner, 2026-12-06, "Bands on indicated values", applied to the 3D family by the pilot's ruling of 2026-12-07). Here an altimetry system error, drawn per plant, reaches the observation's height (observation 2) and the level band alike; the path band reads the GNSS position. The band's floor is the barometric altimeter's 1 m resolution with no dead zone, so an altimetry error of a few metres costs far more than the reference's own hold. At no error the plant is the design model bit for bit (`transfer.hidden.plane3d_circle`, plane3d/PHYSICS.md, Readings).
+On the design model the level band reads the true height. A crew holds the level on the altimeter and ATC judges it on the transponder's report of the same altimetry (owner, 2026-12-06, "Bands on indicated values", applied to the 3D family by the pilot's ruling of 2026-12-07). Here an altimetry system error, drawn per plant, reaches the observation's height (observation 2) and the level band alike; the path band reads the GNSS position. The band's floor is the barometric altimeter's 1 m resolution with no dead zone, so an altimetry error of a few metres costs far more than the reference's own hold. The aircraft starts established where its altimeter shows the level, the altimetry error below or above the true level, as a crew flying the level on the altimeter is (owner, 2026-12-08). At no error the plant is the design model bit for bit (`transfer.hidden.plane3d_circle`, plane3d/PHYSICS.md, Readings).
 
 ## Entries
 
