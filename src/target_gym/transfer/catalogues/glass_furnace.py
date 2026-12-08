@@ -11,8 +11,10 @@ McMillan 2012, as cstr's catalogue cites, under the 120 s step); a couple's drif
 within the 7-day window (type B lost about 12 K in 10 000 h at 1600 K, Glawe and
 Szaniszlo 1971: 0.2 K a week; its accumulated offset is ``crown_couple_aged``);
 parameter spreads (``ours.json`` gives no family range for glass, and PHYSICS.md's
-unsourced numbers carry none); the cullet ratio (held by the batch plant's own loops,
-no accuracy found); the cooling share and the planned pull (computed, not measured).
+unsourced numbers carry none); the cooling share and the planned pull (computed, not
+measured); the boost's and the cullet feeder's own lags (power electronics and dosing
+answer within the 120 s step); the silo's load cells (its supply is read off the level's
+change, which a constant bias leaves alone).
 
 Two magnitudes are unsourced and the ripple's shape is ours; the owner accepted
 all three (2026-12-07), listed in ``UNSOURCED``.
@@ -137,6 +139,34 @@ ENTRIES = (
         0,
         VALVE_LEVELS,
         f"levels 1 % (spec), 5 % (new valves), 8 % (found); {VALVE_DEAD_BAND}",
+    ),
+    Entry(
+        "boost_meter_bias",
+        "generic",
+        "bias",
+        13,
+        thirds(0.005 * 2.4),
+        "a transformer-operated active-energy meter of class 0.5S, the widest class of "
+        "IEC 62053-22:2020 (0.1S, 0.2S, 0.5S; IEC webstore abstract: https://webstore."
+        "iec.ch/en/publication/29987), 0.5 % on the boost's 2.4 MW full scale",
+    ),
+    Entry(
+        "cullet_scale_bias",
+        "generic",
+        "bias",
+        10,
+        thirds(0.001 * 0.25),
+        "a float batch house's dosing precision, under 0.1 % of the scale's nominal "
+        "(Drescher 2002, as ``pull_scale_bias``), on the design's 0.25 cullet share",
+    ),
+    Entry(
+        "tilt_valve_dead_band",
+        "generic",
+        "dead_band",
+        2,
+        VALVE_LEVELS,
+        "the port valves that set the firing's tilt, at the fuel valve's levels: "
+        f"1 % (spec), 5 % (new valves), 8 % (found); {VALVE_DEAD_BAND}",
     ),
     Entry(
         "crown_reversal_ripple",
