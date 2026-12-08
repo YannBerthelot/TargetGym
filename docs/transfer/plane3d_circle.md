@@ -37,9 +37,11 @@ The gap to the design model, as a share of the reference's design value (4.370),
 
 | Level | dev median | dev worst | test median | test worst |
 | --- | --- | --- | --- | --- |
-| 1 | +0.74 % | +11.70 % | +1.61 % | +15.48 % |
-| 2 | +11.85 % | +13.88 % | +19.70 % | +28.75 % |
-| 3 | +14.80 % | +27.84 % | +28.29 % | +57.75 % |
+| 1 | +0.66 % | +11.74 % | +1.59 % | +15.57 % |
+| 2 | +11.86 % | +13.93 % | +19.72 % | +28.94 % |
+| 3 | +14.83 % | +27.91 % | +28.28 % | +57.89 % |
 
-Each gap is measured to within 0.5 % of the design value. The gap follows the static port's delay, which the 1 m band without a dead zone does not forgive. On the level 3 dev plants, the three whose delay rounds to no step cost -1.3 to +2.0 %, the three with one step +14 to +16 %, and the two with two steps +28 %. The altimetry error itself no longer costs, since the aircraft starts on the level its altimeter shows: dev plants 1 and 2, 1.1 m and 2.3 m off, are among the dearest, and dev plants 4 and 6, 15 m and 24 m off, cost nothing. On test the pitch demand's dead band, the class dev lacks, adds to it: test plant 7 has no delay step and a dead band of 0.76 % of span, and costs +12 %; test plant 2, one step and 0.96 % of span, costs +44 %. Starting on the true level instead, as the first record of 2026-12-08 did, the worst plants cost up to +312 %.
+Each gap is measured to within 0.5 % of the design value. The gap follows the static port's delay, which the 1 m band without a dead zone does not forgive. On the level 3 dev plants, the three whose delay rounds to no step cost -1.3 to +1.8 %, the three with one step +14 to +16 %, and the two with two steps +28 %. The altimetry error itself no longer costs, since the aircraft starts on the level its altimeter shows: dev plants 1 and 2, 1.1 m and 2.3 m off, are among the dearest, and dev plants 4 and 6, 15 m and 24 m off, cost nothing. On test the pitch demand's dead band, the class dev lacks, adds to it: test plant 7 has no delay step and a dead band of 0.76 % of span, and costs +13 %; test plant 2, one step and 0.96 % of span, costs +44 %. Starting on the true level instead, as the first record of 2026-12-08 did, the worst plants cost up to +312 %.
+
+Re-run on the fixed evaluator (2026-12-08), where under `rqmc` the scripted reset's first reading matches the state it scripts: the dev level 1 median moved from +0.74 % to +0.66 %, every other figure by under 0.2 point, and no gate moved.
 

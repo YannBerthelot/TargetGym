@@ -35,13 +35,15 @@ An altimeter drift (the flight levels are flown on the standard setting, so no Q
 
 Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: each costs at least 8.7 million times as much. No episode trips at levels 2 and 3 either, on either split.
 
-The gap to the design model, as a share of the reference's design value (0.5986), at the median plant and over the worst decile:
+The gap to the design model, as a share of the reference's design value (0.5989), at the median plant and over the worst decile:
 
 | Level | dev median | dev worst | test median | test worst |
 | --- | --- | --- | --- | --- |
-| 1 | +0.95 % | +5 631 % | +1.79 % | +2.46 % |
-| 2 | +5 633 % | +5 638 % | +5 636 % | +5 643 % |
-| 3 | +5 640 % | +22 599 % | +5 643 % | +5 654 % |
+| 1 | +0.75 % | +5 629 % | +1.70 % | +2.42 % |
+| 2 | +5 632 % | +5 635 % | +5 634 % | +5 640 % |
+| 3 | +5 637 % | +22 589 % | +5 641 % | +5 651 % |
 
-Each gap is measured to within 0.3 % of itself. The shipped expert's height loop is not robust to altimeter lag, and that is the finding of this record (pilot, 2026-12-08: the reference is not retuned). Every plant whose static port delay rounds to a whole step, 0.5 s or more, costs about 57 times the design value with one step (+5 631 to +5 654 %) and 227 times with two (dev plant 3 at level 3, 1.84 s: +22 599 %), without tripping. That is dev plant 3 at level 1 and every plant at levels 2 and 3 but test plants 2, 4 and 6. At level 3 those three, with delays of 0.09 to 0.40 s, cost +3.2 % and +3.6 %, and +13.8 % where the pitch demand's dead band, the class dev lacks, reaches 0.54 % of span. Lagging the height alone, as the first record of 2026-12-08 did, cost about +27 000 %; with no lag at all the same plants cost -4.6 % and +10 %. The delay is an upper estimate (Entries), so these gaps are too.
+Each gap over 50 % is measured to within 0.3 % of itself, the others to within 0.4 % of the design value. The shipped expert's height loop is not robust to altimeter lag, and that is the finding of this record (pilot, 2026-12-08: the reference is not retuned). Every plant whose static port delay rounds to a whole step, 0.5 s or more, costs about 57 times the design value with one step (+5 628 to +5 651 %) and 227 times with two (dev plant 3 at level 3, 1.84 s: +22 589 %), without tripping. That is dev plant 3 at level 1 and every plant at levels 2 and 3 but test plants 2, 4 and 6. At level 3 those three, with delays of 0.09 to 0.40 s, cost +3.1 % and +3.5 %, and +13.6 % where the pitch demand's dead band, the class dev lacks, reaches 0.54 % of span. Lagging the height alone, as the first record of 2026-12-08 did, cost about +27 000 %; with no lag at all the same plants cost -4.6 % and +10 %. The delay is an upper estimate (Entries), so these gaps are too.
+
+Re-run on the fixed evaluator (2026-12-08), where under `rqmc` the scripted reset's first reading matches the state it scripts: the expert reads that reading first, and the level 1 gaps fell systematically, on all eight test plants, the dev median from +0.95 % to +0.75 % and the test median from +1.79 % to +1.70 %. The earlier runs' standard errors there were up to 3.8 times as large. No gate moved.
 

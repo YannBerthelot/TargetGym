@@ -33,13 +33,15 @@ An altimeter drift (the flight levels are flown on the standard setting, so no Q
 
 Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: the closest, a constant half demand, costs 1 679 times as much. No episode trips at levels 2 and 3 either, on either split.
 
-The gap to the design model, as a share of the reference's design value (1.0254), at the median plant and over the worst decile:
+The gap to the design model, as a share of the reference's design value (1.0253), at the median plant and over the worst decile:
 
 | Level | dev median | dev worst | test median | test worst |
 | --- | --- | --- | --- | --- |
-| 1 | +0.00 % | +0.03 % | +0.01 % | +0.03 % |
-| 2 | +0.02 % | +0.05 % | +0.03 % | +0.06 % |
-| 3 | +0.03 % | +1.40 % | +0.10 % | +2.69 % |
+| 1 | +0.00 % | +0.03 % | +0.01 % | +0.04 % |
+| 2 | +0.02 % | +0.06 % | +0.03 % | +0.06 % |
+| 3 | +0.03 % | +1.13 % | +0.10 % | +2.47 % |
 
-The reference holds its heading, level and speed through every error but the longest static port delays. At level 3 the plants whose delay rounds to two steps, 1.5 s or more, cost +0.5 to +2.7 % (dev plants 1 and 4, test plants 2, 4 and 6); every other plant costs -0.01 to +0.13 %, whatever its altimetry or airspeed error. Those five gaps carry standard errors of 0.3 to 0.8 % of the design value, a third to a half of the gap; the others are measured to within 0.01 %. The delay is an upper estimate (Entries), so the tail is one too. Starting on the true level instead, as the first record of 2026-12-08 did, the worst plants cost up to +22 %.
+The reference holds its heading, level and speed through every error but the longest static port delays. At level 3 the plants whose delay rounds to two steps, 1.5 s or more, cost +0.5 to +2.5 % (dev plants 1 and 4, test plants 2, 4 and 6); every other plant costs -0.01 to +0.14 %, whatever its altimetry or airspeed error. Those five gaps carry standard errors of 0.2 to 0.9 % of the design value, a third to two thirds of the gap; the others are measured to within 0.01 %. The delay is an upper estimate (Entries), so the tail is one too. Starting on the true level instead, as the first record of 2026-12-08 did, the worst plants cost up to +22 %.
+
+Re-run on the fixed evaluator (2026-12-08), where under `rqmc` the scripted reset's first reading matches the state it scripts: the level 3 worst decile moved from +1.40 % to +1.13 % on dev and from +2.69 % to +2.47 % on test, within the standard errors of its delayed plants, every other figure by 0.01 point or less, and no gate moved.
 
