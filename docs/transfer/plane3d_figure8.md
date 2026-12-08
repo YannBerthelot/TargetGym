@@ -23,6 +23,25 @@ On the design model the path band reads the true position. The figure-8 climbs a
 | `static_port_delay_dz` | generic | Extra delay on the vertical offset to the curve (obs 14), drawn with `static_port_delay` | 0.6667 | 1.333 | 2 | s | dev, test | as `static_port_delay`: the lag delays every reading taken from the altimeter (pilot, 2026-12-08) |
 | `static_port_delay_distance` | generic | Extra delay on the distance to the curve (obs 19), drawn with `static_port_delay` | 0.6667 | 1.333 | 2 | s | dev, test | as `static_port_delay_dz` |
 
+The static port's delay is accepted as weakly sourced at 0 to 2 s (owner, 2026-12-08, "Accept, noted as weak"). No public source gives an airliner figure: the certified one would sit in ARINC 706, SAE AS8002 or MIL-P-26292, all paywalled. Modern airliners carry air data modules mounted beside their probes, so they likely lag less than the lag can the figure comes from, and the gaps the delay drives on this page are upper estimates.
+
 ## Left out, and why
 
 An altimeter drift (the flight levels are flown on the standard setting, so no QNH change reaches the reading); a slower engine (the design engine takes the certification's 5 s from flight idle to 95 % thrust, 14 CFR 33.73(b)); the mass and drag spreads the racetrack runs beside its catalogue (`plane3d_racetrack.PARAMETERS`); the airspeed system's errors (the figure-8 reads no airspeed and scores none). The GNSS noise reaches the offset to the curve, not the distance (observation 19): a reading the design model works out from the position is perturbed where it is read, as on the racetrack's guidance channels. The static port's lag is the exception: it delays every reading taken from the altimeter, so it reaches the height, the offset's vertical part and the distance together, with one draw (pilot, 2026-12-08).
+
+## The record
+
+`data/transfer/plane3d_figure8.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 128 episodes each, on `rqmc`, the evaluator's pick for this task. Its null policies are the constant demands and the table; doing nothing is not among them, since `record_v1`'s hold needs an `initial_action` that only the racetrack's environment defines.
+
+Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: each costs at least 8.7 million times as much. No episode trips at levels 2 and 3 either, on either split.
+
+The gap to the design model, as a share of the reference's design value (0.5986), at the median plant and over the worst decile:
+
+| Level | dev median | dev worst | test median | test worst |
+| --- | --- | --- | --- | --- |
+| 1 | +0.95 % | +5 631 % | +1.79 % | +2.46 % |
+| 2 | +5 633 % | +5 638 % | +5 636 % | +5 643 % |
+| 3 | +5 640 % | +22 599 % | +5 643 % | +5 654 % |
+
+Each gap is measured to within 0.3 % of itself. The shipped expert's height loop is not robust to altimeter lag, and that is the finding of this record (pilot, 2026-12-08: the reference is not retuned). Every plant whose static port delay rounds to a whole step, 0.5 s or more, costs about 57 times the design value with one step (+5 631 to +5 654 %) and 227 times with two (dev plant 3 at level 3, 1.84 s: +22 599 %), without tripping. That is dev plant 3 at level 1 and every plant at levels 2 and 3 but test plants 2, 4 and 6. At level 3 those three, with delays of 0.09 to 0.40 s, cost +3.2 % and +3.6 %, and +13.8 % where the pitch demand's dead band, the class dev lacks, reaches 0.54 % of span. Lagging the height alone, as the first record of 2026-12-08 did, cost about +27 000 %; with no lag at all the same plants cost -4.6 % and +10 %. The delay is an upper estimate (Entries), so these gaps are too.
+

@@ -6,7 +6,7 @@ Each magnitude was set from its source before any controller ran on it. A source
 
 ## The documented deviation
 
-On the design model the level band reads the true height. A crew holds the level on the altimeter and ATC judges it on the transponder's report of the same altimetry (owner, 2026-12-06, "Bands on indicated values", applied to the 3D family by the pilot's ruling of 2026-12-07). Here an altimetry system error, drawn per plant, reaches the observation's height (observation 2) and the level band alike; the path band reads the GNSS position. The band's floor is the barometric altimeter's 1 m resolution with no dead zone, so an altimetry error of a few metres costs far more than the reference's own hold. The aircraft starts established where its altimeter shows the level, the altimetry error below or above the true level, as a crew flying the level on the altimeter is (owner, 2026-12-08). At no error the plant is the design model bit for bit (`transfer.hidden.plane3d_circle`, plane3d/PHYSICS.md, Readings).
+On the design model the level band reads the true height. A crew holds the level on the altimeter and ATC judges it on the transponder's report of the same altimetry (owner, 2026-12-06, "Bands on indicated values", applied to the 3D family by the pilot's ruling of 2026-12-07). Here an altimetry system error, drawn per plant, reaches the observation's height (observation 2) and the level band alike; the path band reads the GNSS position. The band's floor is the barometric altimeter's 1 m resolution with no dead zone, so any error in the height the crew holds costs far more than the reference's own hold. The aircraft starts established where its altimeter shows the level, the altimetry error below or above the true level, as a crew flying the level on the altimeter is (owner, 2026-12-08). At no error the plant is the design model bit for bit (`transfer.hidden.plane3d_circle`, plane3d/PHYSICS.md, Readings).
 
 ## Entries
 
@@ -21,6 +21,25 @@ On the design model the level band reads the true height. A crew holds the level
 | `bank_demand_rate` | generic | Rate limit on the bank demand | 2 | 4 | 6 | s, full stroke | dev, test | roll at a "maximum rate of 15 deg/second when the sidestick is at the stop" (A320 FCOM, quoted by NTSB DCA19LA134: [ntsb.gov](https://data.ntsb.gov/Docket/Document/docBLOB?ID=10016489&FileExtension=pdf&FileName=DCA19LA134+-+Ops+HP+Group+Factual+-+FINAL-Rel.pdf)): the demand's 90 deg in 6 s |
 | `pitch_demand_dead_band` | generic | Dead band on the pitch demand | 0.003333 | 0.006667 | 0.01 | of span | test only | ours, not sourced: 0.3 deg of play between the autopilot's command and the elevator; FAA AC 25.629-1C treats freeplay qualitatively (accepted for the racetrack, owner 2026-12-06; for this task, the owner's to accept) |
 
+The static port's delay is accepted as weakly sourced at 0 to 2 s (owner, 2026-12-08, "Accept, noted as weak"). No public source gives an airliner figure: the certified one would sit in ARINC 706, SAE AS8002 or MIL-P-26292, all paywalled. Modern airliners carry air data modules mounted beside their probes, so they likely lag less than the lag can the figure comes from, and the gaps the delay drives on this page are upper estimates.
+
 ## Left out, and why
 
 An altimeter drift (the flight levels are flown on the standard setting, so no QNH change reaches the reading); a slower engine (the design engine takes the certification's 5 s from flight idle to 95 % thrust, 14 CFR 33.73(b)); the mass and drag spreads the racetrack runs beside its catalogue (`plane3d_racetrack.PARAMETERS`); the airspeed system's errors (the circle reads no airspeed and scores none).
+
+## The record
+
+`data/transfer/plane3d_circle.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 128 episodes each, on `rqmc`, the evaluator's pick for this task. Its null policies are the constant demands and the table; doing nothing is not among them, since `record_v1`'s hold needs an `initial_action` that only the racetrack's environment defines.
+
+Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: each costs at least 2.5 million times as much. No episode trips at levels 2 and 3 either, on either split.
+
+The gap to the design model, as a share of the reference's design value (4.370), at the median plant and over the worst decile:
+
+| Level | dev median | dev worst | test median | test worst |
+| --- | --- | --- | --- | --- |
+| 1 | +0.74 % | +11.70 % | +1.61 % | +15.48 % |
+| 2 | +11.85 % | +13.88 % | +19.70 % | +28.75 % |
+| 3 | +14.80 % | +27.84 % | +28.29 % | +57.75 % |
+
+Each gap is measured to within 0.5 % of the design value. The gap follows the static port's delay, which the 1 m band without a dead zone does not forgive. On the level 3 dev plants, the three whose delay rounds to no step cost -1.3 to +2.0 %, the three with one step +14 to +16 %, and the two with two steps +28 %. The altimetry error itself no longer costs, since the aircraft starts on the level its altimeter shows: dev plants 1 and 2, 1.1 m and 2.3 m off, are among the dearest, and dev plants 4 and 6, 15 m and 24 m off, cost nothing. On test the pitch demand's dead band, the class dev lacks, adds to it: test plant 7 has no delay step and a dead band of 0.76 % of span, and costs +12 %; test plant 2, one step and 0.96 % of span, costs +44 %. Starting on the true level instead, as the first record of 2026-12-08 did, the worst plants cost up to +312 %.
+
