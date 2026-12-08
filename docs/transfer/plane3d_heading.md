@@ -21,6 +21,8 @@ On the design model the level band and the speed band read the true height and a
 | `bank_demand_rate` | generic | Rate limit on the bank demand | 2 | 4 | 6 | s, full stroke | dev, test | roll at a "maximum rate of 15 deg/second when the sidestick is at the stop" (A320 FCOM, quoted by NTSB DCA19LA134: [ntsb.gov](https://data.ntsb.gov/Docket/Document/docBLOB?ID=10016489&FileExtension=pdf&FileName=DCA19LA134+-+Ops+HP+Group+Factual+-+FINAL-Rel.pdf)): the demand's 90 deg in 6 s |
 | `pitch_demand_dead_band` | generic | Dead band on the pitch demand | 0.003333 | 0.006667 | 0.01 | of span | test only | ours, not sourced: 0.3 deg of play between the autopilot's command and the elevator; FAA AC 25.629-1C treats freeplay qualitatively (accepted for the racetrack, owner 2026-12-06; for this task, the owner's to accept) |
 
+The static port's delay is accepted as weakly sourced at 0 to 2 s (owner, 2026-12-08, "Accept, noted as weak"). No public source gives an airliner figure: the certified one would sit in ARINC 706, SAE AS8002 or MIL-P-26292, all paywalled. Modern airliners carry air data modules mounted beside their probes, so they likely lag less than the lag can the figure comes from, and the gaps the delay drives on this page are upper estimates.
+
 ## Left out, and why
 
 An altimeter drift (the flight levels are flown on the standard setting, so no QNH change reaches the reading); a slower engine (the design engine takes the certification's 5 s from flight idle to 95 % thrust, 14 CFR 33.73(b)); the mass and drag spreads the racetrack runs beside its catalogue (`plane3d_racetrack.PARAMETERS`); GNSS noise (the heading task observes no position).

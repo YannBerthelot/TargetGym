@@ -23,6 +23,8 @@ On the design model the hold's level band and its speed limit read the true heig
 | `bank_demand_rate` | generic | Rate limit on the bank demand | 2 | 4 | 6 | s, full stroke | dev, test | roll at a "maximum rate of 15 deg/second when the sidestick is at the stop" (A320 FCOM, quoted by NTSB DCA19LA134: [ntsb.gov](https://data.ntsb.gov/Docket/Document/docBLOB?ID=10016489&FileExtension=pdf&FileName=DCA19LA134+-+Ops+HP+Group+Factual+-+FINAL-Rel.pdf)): the demand's 90 deg in 6 s |
 | `pitch_demand_dead_band` | generic | Dead band on the pitch demand | 0.003333 | 0.006667 | 0.01 | of span | test only | ours, not sourced: 0.3 deg of play between the autopilot's command and the elevator; FAA AC 25.629-1C treats freeplay qualitatively (owner, 2026-12-06: accepted, noted) |
 
+The static port's delay is accepted as weakly sourced at 0 to 2 s (owner, 2026-12-08, "Accept, noted as weak"). No public source gives an airliner figure: the certified one would sit in ARINC 706, SAE AS8002 or MIL-P-26292, all paywalled. Modern airliners carry air data modules mounted beside their probes, so they likely lag less than the lag can the figure comes from, and the gaps the delay drives on this page are upper estimates.
+
 ## Beside the catalogue: mass and drag
 
 Two parameter errors a hold meets are run apart from the plants, with `transfer.register` (`catalogues.plane3d_racetrack.PARAMETERS`), so the record's plants carry the instruments alone (owner, 2026-12-05): the aircraft's mass, under-declared by up to 1.1 % on passengers and bags (EASA's 2009 mass survey) and, on test only, 0.57 % of empty-mass growth over five years; and its zero-lift drag, up to 1.3 % above the model's in service (Boeing at ICAO, 2002).

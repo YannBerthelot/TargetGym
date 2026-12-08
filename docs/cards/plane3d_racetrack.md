@@ -59,7 +59,7 @@ The room, the best line's saving over the expert, is an upper bound on what a de
 | `restart_steps` | 3600 | 1 s steps | the ground, the one trip, at 1 h of flight priced at failure_cost a step: provisional, never reached from the holds' FL100 to FL260 | ours, not sourced |
 
 2 of 7 prices have a published source.
-The rest stay unsourced (owner, 2026-12-06: accepted, noted: the band and cap prices are ours; on the hidden plants, the airspeed drift (1 kt in 20 min) and the pitch demand's dead band (1 %) have no source, and the static-port delay (2 s) and the attitude bias (0.05 deg) are weakly sourced).
+The rest stay unsourced (owner, 2026-12-06: accepted, noted: the band and cap prices are ours; on the hidden plants, the airspeed drift (1 kt in 20 min) and the pitch demand's dead band (1 %) have no source, and the static-port delay (2 s) and the attitude bias (0.05 deg) are weakly sourced; owner, 2026-12-08: the static-port delay accepted again, noted as weak, at 0 to 2 s, after a search found no airliner figure (the certified one would sit in ARINC 706, SAE AS8002 or MIL-P-26292, all paywalled)).
 
 ## What it does not model
 
