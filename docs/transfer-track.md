@@ -48,7 +48,10 @@ summed values with its interval. Use `dev` plants to develop, and report
 ## The plants
 
 - **Levels.** Level `L`, 0 to 3, scales every error. Level 0 is the design
-  model exactly; level 3 is the full sourced range. Report a curve over levels
+  model exactly; level 3 is the full sourced range. Its gap is 0 bit for bit
+  on the locked stack (Python 3.11). On JAX 0.11 it is 0 to float32 rounding
+  (a few ulps of an episode's cost), since the plants and the design compile
+  as two programs. Report a curve over levels
   1 to 3 rather than one level.
 - **Splits.** Each split holds eight plants per level, drawn from its seed:
   `dev` from 20261202, `test` from 1485577074. `test` also holds at least one
