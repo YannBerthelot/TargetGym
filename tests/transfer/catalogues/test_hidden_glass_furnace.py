@@ -33,7 +33,9 @@ ULP_TOL = 1e-3
 @pytest.mark.parametrize("traced", [True, False])
 def test_no_swing_is_the_design_model_bit_for_bit(same_as_design, traced):
     design, params = tg.make("glass_furnace")
-    actions = jax.random.uniform(jax.random.PRNGKey(1), (6, 1), minval=-1, maxval=1)
+    # Sized from the action space, four since the levers (owner, 2026-12-08).
+    size = design.action_space(params).shape
+    actions = jax.random.uniform(jax.random.PRNGKey(1), (6, *size), minval=-1, maxval=1)
     hidden = widen(params, ReversalParams)
     same_as_design(design, params, ReversalGlassFurnace(), hidden, actions, traced)
 
@@ -45,7 +47,8 @@ def two_cycles():
     design, params = tg.make("glass_furnace")
     hidden, wide = ReversalGlassFurnace(), widen(params, ReversalParams)
     wide = wide.replace(reversal_ripple=RIPPLE)
-    action = np.zeros(1, np.float32)
+    # Sized from the action space (owner, 2026-12-08).
+    action = np.zeros(design.action_space(params).shape, np.float32)
 
     def run(env, p):
         key = jax.random.PRNGKey(4)

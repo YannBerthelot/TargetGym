@@ -20,6 +20,7 @@ import pytest
 
 import target_gym as tg
 from target_gym.benchmark import episode_keys, seed_params
+from target_gym.glass_furnace import env_jax as E
 from target_gym.glass_furnace import physical as P
 
 
@@ -30,7 +31,8 @@ def test_a_valve_held_full_open_stays_finite_through_the_window():
     n = int(params.max_steps_in_episode)
     resets, steps = episode_keys(jax.random.PRNGKey(209), 1, n)
     obs0, state0 = env.reset(resets[0], params)
-    full = jnp.ones((1,))
+    # The valve full open, the levers at design (owner, 2026-12-08).
+    full = E.to_action(jnp.asarray(params.fuel_max), params)
 
     def f(state, key):
         obs, state, reward, _, _ = env.step_env(key, state, full, params)
