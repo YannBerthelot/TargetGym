@@ -36,3 +36,7 @@ The design model leaves the lead's wake on the lead's track (patrol/PHYSICS.md, 
 ## Left out, and why
 
 The lead's attitude (the observation does not carry it); the slot and the route (the job's definition, which the score fixes).
+
+## What the record shows
+
+The shipped expert passes both gates on the level 1 dev plants: no plant trips, and no null policy beats it at the median plant (`data/transfer/patrol_range_bearing.json`). At levels 2 and 3 it trips, mostly where two errors meet: a datalink age that rounds to one step (0.5 s or more) and a slow engine (a throttle lag of 1.5 to 2 s at level 3). The three plants that trip most, on 28 to 38 % of episodes, pair both. Taking out the datalink delays alone brings them to 2 to 6 %, and taking out the actuator lags (throttle and bank demand) to 0 to 1 %; the range, bearing, attitude and altimeter biases and the carried wake change little. A plant with neither stays at 0 to 3 %. The expert holds its slot on reports a second old, or on a slower engine, but not on both.
