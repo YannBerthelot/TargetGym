@@ -10,11 +10,14 @@ the code:
 - Path and slot errors are computed from the readings behind them.
 - Setpoints, slot geometry and the turn schedule stay exact.
 - ``sensor_noise_scale = 0`` gives the stored state, whatever it holds.
-- ``patrol_range_bearing`` reads azimuth at 0.026 rad. The range is seen, not
-  read (the owner, 2026-11-10, in place of TCAS's 15 m): it is the true
-  geometry's, with no scatter and none from the position fixes. Elevation
-  has one altitude path with ``lead.z``, the 25 ft Mode S report, rounded and not
-  noised, so it scatters by ``25 ft / sqrt(12) / range``: 0.0088 rad at 250 m.
+- ``patrol_range_bearing`` reads the lead as ADS-B In does (the owner,
+  2026-12-08, "Design on ADS-B too"): the lead's GNSS fix, 0.27 m as
+  ``patrol``'s, reported in 5.1 m steps and its baro altitude in 25 ft steps
+  [patrol/REALITY.md, N1]. Range, azimuth and elevation are worked out from
+  those reports and the wingman's own fix, so straight behind at range R they
+  scatter, unrounded, by ``0.27 m x sqrt(2)``, ``0.27 m x sqrt(2) / R`` and
+  ``0.2 m x sqrt(2) / R``. Elevation has one altitude path with ``lead.z``, so
+  rounded it scatters by ``25 ft / sqrt(12) / range``: 0.0088 rad at 250 m.
 - A trip stays true: a measured copy is charged the trip it is told about.
 
 Figures are written out here, so a wrong table in the source fails.
@@ -127,9 +130,8 @@ OTHER_SCATTER = {
     "plane3d_circle": {11: 0.27, 12: 0.27},
     "plane3d_racetrack": {11: 0.27, 12: 0.27},
     "patrol": PATROL_RELATIVE,
-    # The range (10) is seen, so it has no scatter to compare a ratio with:
-    # ``test_range_and_azimuth_inherit_no_position_noise`` holds it exact.
-    "patrol_range_bearing": {11: 0.026},
+    # Range, azimuth and elevation scatter with the geometry:
+    # ``test_range_and_bearing_are_worked_out_from_the_two_fixes``.
     "formation": {
         16: 0.27 * ROOT2,  # the first wingman's error, in the lead's seat
         17: 0.27 * ROOT2,
@@ -402,17 +404,35 @@ def test_range_is_one_reading_in_both_its_channels():
     np.testing.assert_array_equal(draws[:, RANGE], draws[:, TRACKED_RANGE])
 
 
-def test_range_and_azimuth_inherit_no_position_noise():
-    """The range is the true geometry's on every draw: computed from the fixes
-    it would scatter by the two GNSS positions, 0.27 m x sqrt(2) = 0.38 m
-    (patrol/PHYSICS.md, readings). The azimuth's scatter is its channel's,
-    drawn apart from the fixes, so it is uncorrelated with the wingman's own
-    altitude reading."""
-    true, draws = _task(BO)[3], _unrounded_draws(BO)
-    np.testing.assert_allclose(draws[:, RANGE], true[RANGE], atol=1e-3)
-    np.testing.assert_allclose(
-        np.corrcoef(draws[:, AZIMUTH], draws[:, 2])[0, 1], 0.0, atol=0.08
-    )
+@pytest.mark.parametrize("metres", [60.0, 250.0])
+def test_range_and_bearing_are_worked_out_from_the_two_fixes(metres):
+    """Level and straight behind, at range R: the range's error is the two
+    fixes' along the line of sight, 0.27 m x sqrt(2); the azimuth's their error
+    across it over R; the elevation's the two altitudes' over R, 0.2 m x
+    sqrt(2) / R. Unrounded, so these are the scatters alone."""
+    _, params, state = _at_range(metres)
+    env = _unrounded(registry.get(BO).env_factory())
+    true = np.asarray(env.get_obs(state, params.replace(sensor_noise_scale=0.0)))
+    draws = _read(env, state, params)
+    root2 = np.sqrt(2.0)
+    expected = {
+        RANGE: 0.27 * root2,
+        AZIMUTH: 0.27 * root2 / metres,
+        ELEVATION: 0.2 * root2 / metres,
+    }
+    for channel, sigma in expected.items():
+        scatter = np.std(draws[:, channel] - true[channel])
+        assert scatter == pytest.approx(sigma, rel=SCATTER_REL), f"channel {channel}"
+
+
+def test_the_leads_fix_lands_on_adsb_resolution():
+    """ADS-B reports the lead's position in 5.1 m steps [N1]; the measured
+    copy the range and bearing come from holds the report."""
+    _, _, copies = _measured(BO)
+    for m in copies:
+        for x in (float(m.lead.x), float(m.lead.y)):
+            k = x / 5.1
+            assert abs(k - round(k)) < 1e-3
 
 
 def _at_range(metres):
@@ -558,10 +578,10 @@ def test_the_multi_agent_view_reads_at_the_params_it_is_given():
 @pytest.mark.large
 @pytest.mark.parametrize("seed", range(100, 104))
 def test_the_range_bearing_expert_survives_its_readings(seed):
-    """On its readings (azimuth, the lead's Mode S altitude; the range is seen,
-    not read, since 2026-11-10) the estimator's raw difference flies every
-    training seed without a trip. Under TCAS's 15 m of range noise, 21 m/s of
-    lead speed differenced raw, it tripped on all of them."""
+    """On its readings (the lead's ADS-B reports, 5.1 m and 25 ft steps, since
+    2026-12-08) the estimator flies every training seed without a trip. Under
+    TCAS's 15 m of range noise, 21 m/s of lead speed differenced raw, it
+    tripped on all of them."""
     env, params = tg.make(BO)
     ctrl = registry.get(BO).make_pid_controller()
     key = jax.random.PRNGKey(seed)

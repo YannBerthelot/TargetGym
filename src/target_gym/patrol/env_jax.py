@@ -47,7 +47,6 @@ from target_gym.patrol.env import (
     lead_cruise_speed,
     lead_leg,
     make_cruise_state,
-    separation,
     station_distance,
     wake_sink,
 )
@@ -75,11 +74,16 @@ from target_gym.video import SavesVideo
 _FOLLOWER = instruments(LONGITUDINAL + LATERAL + POSITION, "follower.")
 _LEAD_VELOCITY = instruments(("x_dot", "y_dot", "z_dot"), "lead.")
 _LEAD_FIX = instruments(POSITION, "lead.")
-#: The relative altitude TCAS gets from a Mode S report: the lead's baro
-#: altitude, coded in 25 ft steps. Rounding, not white noise: it is the one
+#: The lead's baro altitude as its Mode S and ADS-B reports give it, coded in
+#: 25 ft steps [patrol/REALITY.md, N1]. Rounding, not white noise: it is the one
 #: altitude path behind ``lead.z`` and the elevation channel, whose scatter at
 #: 250 m is ``25 ft / sqrt(12) / 250 m``, 0.0088 rad, falling as 1/range.
 _LEAD_MODE_S_ALTITUDE = FieldReading("lead.z", sigma=0.2, step=25 * 0.3048)
+#: The lead's position as ADS-B In receives it: the lead's GNSS fix, as
+#: ``patrol``'s, reported in 5.1 m steps [patrol/REALITY.md, N1].
+_LEAD_ADSB_FIX = tuple(
+    FieldReading(f"lead.{f}", sigma=0.27, step=5.1) for f in ("x", "y")
+)
 
 
 def _read_angles(state: PatrolState, params: PatrolParams) -> PatrolState:
@@ -444,17 +448,17 @@ class PlanePatrolRangeBearing(_PlanePatrolBase):
     task_type: str = "patrol"
     registry_name: str = "patrol_range_bearing"
 
-    # PHYSICS.md section on readings. Provisional, pending a real sensor.
-    # Elevation is no channel of its own: it inherits ``lead.z``. The lead's
-    # other readings reach only the measured reward. The range has no reading:
-    # the wingman sees the lead, and from vision knows how far it is (the
-    # owner, 2026-11-10), in place of TCAS's 15 m, set for slots 150 to 300 m out.
+    # PHYSICS.md section on readings. The wingman reads the lead as ADS-B In
+    # does (the owner, 2026-12-08): its position fix in 5.1 m steps and its baro
+    # altitude in 25 ft steps. Range, azimuth and elevation are worked out from
+    # them and the wingman's own fix, so they inherit both; the tracked value is
+    # that same range, not a second instrument. The lead's velocity is read too,
+    # and reaches only the measured reward.
     readings: tuple = (
         *_FOLLOWER,
-        *_LEAD_FIX,
+        *_LEAD_ADSB_FIX,
         _LEAD_MODE_S_ALTITUDE,
         *_LEAD_VELOCITY,
-        ChannelReading(11, sigma=0.026),  # azimuth, rad
     )
 
     def __init__(self, integration_method: str = "rk4_1"):
@@ -463,18 +467,6 @@ class PlanePatrolRangeBearing(_PlanePatrolBase):
 
     def _observe(self, state: PatrolState) -> jnp.ndarray:
         return get_obs_range_bearing(state, xp=jnp)
-
-    def get_obs(self, state: PatrolState, params: PatrolParams = None) -> jnp.ndarray:
-        # The range is seen on the true geometry: worked out from the position
-        # fixes, as the rest of the observation is, it would inherit their GNSS
-        # noise. The tracked value is that same range, not a second instrument.
-        obs = super().get_obs(state, params)
-        seen = separation(state).astype(obs.dtype)
-        return obs.at[10].set(seen).at[19].set(seen)
-
-    # ``true_obs`` reads the plant here. With no instrument in the way the two
-    # are one value already.
-    get_obs.__wrapped__ = PlanePatrol.get_obs.__wrapped__
 
 
 class WakeSurf(PlanePatrol):

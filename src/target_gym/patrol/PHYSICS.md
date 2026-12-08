@@ -27,6 +27,10 @@
 > which was set for an A320 slot 150 to 300 m out and left that follower 130 m off;
 > its estimator takes the lead's velocity as the raw difference (`t_rate` 0) and
 > filters the turn rate (`k_omega` 0.3), since its lead heading is an estimate.
+> Since 2026-12-08 that wingman reads the lead as ADS-B In does (the owner,
+> "Design on ADS-B too"), not by camera or TCAS: range and bearing are worked out
+> from the lead's reports, its fix in 5.1 m steps and its altitude in 25 ft steps
+> (Readings).
 >
 > The expert is a reference, not a bound: no deployed autopilot holds a wingman's
 > slot (D1), and it need not meet the 10 ft objective (the owner, 2026-11-10). It
@@ -64,9 +68,10 @@ code each is `EnvSpec.extra` on its registry entry, so
 - **No ceiling.** The shipped oracle loses to the reference (7 424 a step
   against 4.97). A stand-in planner over the reference hold costs 0.86, but
   63 % of that gap is the start and the rest is precision inside 10 ft.
-- **`patrol_range_bearing`** costs 2.1 times `patrol`, and a third of its
-  cost is one provisional azimuth figure (0.026 rad) with no source for a
-  wingman 40 to 80 m out.
+- **`patrol_range_bearing`** cost 2.1 times `patrol` on its earlier sensor,
+  a third of it one provisional azimuth figure (0.026 rad) with no source for
+  a wingman 40 to 80 m out. Since 2026-12-08 it reads the lead over ADS-B,
+  whose figures are sourced (Readings).
 
 What would bring them back: a plant record that finds a cost operators pay for
 station keeping. None of the AFF sources prices it; the fuel saving belongs to
@@ -184,11 +189,13 @@ carry the wake with the air (`transfer/hidden/patrol.py`, `wake_carried`).
 ### The range-and-bearing variant
 
 `PlanePatrolRangeBearing` replaces the full relative state with what the wingman
-sees and a TCAS-style sensor gives: **range, azimuth and elevation** to the lead, measured in the
-follower's body frame, plus the follower's own state and the commanded slot. It
-was `patrol_bearing_only` until 0.8.0. A bearings-only tracker is passive and must
-work out range from its own manoeuvres; this one measures range, by interrogating
-the lead, so that name claimed a problem the task does not pose.
+works out from the lead's ADS-B reports: **range, azimuth and elevation** to the lead,
+in the follower's body frame, plus the follower's own state and the commanded slot.
+It was `patrol_bearing_only` until 0.8.0. A bearings-only tracker is passive and must
+work out range from its own manoeuvres; this one has the lead's position, so that
+name claimed a problem the task does not pose. ADS-B also carries the lead's
+velocity; the observation leaves it out, so the task stays `patrol` without the
+lead's motion, not a copy of it.
 
 Range with azimuth and elevation is a *complete relative-position*
 measurement, so the follower always knows where the lead is. The genuinely
@@ -402,8 +409,9 @@ it waits for the corrected A320, as do the savings, which are shares of its drag
 
 ### Task: `patrol_range_bearing`
 
-The `patrol` task flown by sight and a TCAS-style sensor: the wingman sees range,
-azimuth and elevation to the lead instead of the lead's relative state. The
+The `patrol` task flown on ADS-B In alone: the wingman reads range, azimuth and
+elevation to the lead, worked out from the lead's position reports, instead of the
+lead's relative state. The
 lead's heading, which places the slot, is not measured and has to be inferred
 from how the bearing changes. The tracked value is the measured range,
 against the distance at which the slot sits from the lead.
@@ -644,35 +652,31 @@ The lead's readings on `patrol`:
 | `lead.z_dot` | 0.03 m/s | 1 ft/min | Lead IRS vertical speed over the datalink | No source: a placeholder | [NovAtel OEM7](https://docs.novatel.com/OEM7/Content/Technical_Specs_Receiver/SMART7_Performance_Specs.htm) |
 | `lead.psi` | 1.3e-4 rad at 230 m/s, as 0.03 / V | from the lead's velocities | Lead true track over the datalink | Confirmed | [NovAtel OEM7](https://docs.novatel.com/OEM7/Content/Technical_Specs_Receiver/SMART7_Performance_Specs.htm) |
 
-On `patrol_range_bearing` the follower has no datalink: it sees the lead, and a
-TCAS-style sensor reports its bearing and altitude. **These figures are
-provisional, marked pending a real sensor.** None has been sourced for a wingman
-40 to 80 m out:
+On `patrol_range_bearing` the follower reads the lead as ADS-B In does (the
+owner, 2026-12-08, "Design on ADS-B too"; until then a camera's range and TCAS's
+bearing, provisional). ADS-B gives the lead's position and velocity twice a second,
+in 5.1 m and 25 ft resolution [REALITY.md, N1]:
 
 | reading | sigma | step | instrument | status | source |
 | --- | --- | --- | --- | --- | --- |
-| range | none | none | Seen: the wingman judges the lead's distance by eye (the owner, 2026-11-10; it was TCAS II's, 15 m, set for slots 150 to 300 m out) | Assumed | none |
-| azimuth | 0.026 rad | none | TCAS II four-monopole direction-finding antenna | Corrected: the random part, provisional | [Harman 1984](https://archive.ll.mit.edu/mission/aviation/publications/publication-files/ms-papers/Harman_1984_CACA_MS-6526_WW-18698A.pdf) |
-| elevation | 0.0088 rad at 250 m, as 1 / range | through `lead.z` | TCAS relative altitude from Mode S reports | No source: provisional | none opened |
+| `lead.x`, `lead.y` | 0.27 m | 5.1 m | Lead GNSS fix as ADS-B reports it | Corrected (the fix), sourced (the resolution) | [NASA AFF](https://ntrs.nasa.gov/api/citations/20030005820/downloads/20030005820.pdf); [REALITY.md, N1] |
+| `lead.z` | 0.2 m | 25 ft | Lead baro altitude as ADS-B reports it | Sourced (the resolution) | [REALITY.md, N1] |
 
-Range and azimuth are taken on the true geometry, because computed from the
-fixes they would inherit GNSS-grade noise: the azimuth as a channel reading, the
-range as seen, with no scatter. The tracked value is that same range, not a
-second instrument.
+Range, azimuth and elevation have no draw of their own: they are worked out from
+the lead's reports and the wingman's own fix, so they inherit both. Straight
+behind at range R and before rounding, the range scatters by 0.27 m x sqrt(2),
+0.38 m, the azimuth by that over R and the elevation by 0.2 m x sqrt(2) over R. The
+5.1 m steps add 5.1 / sqrt(12), 1.5 m, on each horizontal axis, as the lead moves
+across them: 0.025 rad of azimuth at 60 m, near the TCAS figure this replaced. The
+25 ft steps give elevation 25 ft / sqrt(12) or 2.2 m over the range, 0.0088 rad at
+250 m, and leave a steady error of up to 3.8 m while the lead holds its altitude.
+The tracked value is that same range, not a second instrument. The datalink's age
+is the transfer track's (`docs/transfer/patrol_range_bearing.md`); the design
+model reads the reports when they are made.
 
-Elevation has no draw of its own. TCAS measures no angle: it takes the lead's
-altitude from a Mode S report coded in 25 ft steps. So on this task `lead.z` is
-that report, 0.2 m of baro scatter rounded to 25 ft, and elevation is computed
-from it. This is one altitude path: the rounding's own scatter, 25 ft / sqrt(12)
-or 2.2 m, over a 250 m range gives the 0.0088 rad, and it falls as 1 / range. It
-replaces the datalink table's 1 ft step for `lead.z`, which on this task would
-contradict elevation by a factor of ten. The 25 ft coding comes from no opened
-source. The rounding also leaves a steady error of up to 3.8 m while the lead
-holds its altitude.
-
-`lead.x`, `lead.y` and the lead's velocities are declared on this task too, with
-the figures above, but the observation does not show them. They reach only the
-measured reward, through the slot error and `lead.psi`.
+The lead's velocities are declared on this task too, with the figures above, but
+the observation does not show them. They reach only the measured reward, through
+the slot error and `lead.psi`.
 
 The figure the tracked altitude rests on is weak. No air data computer publishes
 its scatter, so 0.2 m comes from a ground test set, and the benchmark runs at
@@ -683,13 +687,14 @@ the vertical speed figure is a placeholder.
 The expert reads these values, and so does every tuner. The range-and-bearing
 estimator takes the lead's velocity as the filtered rate of the lead's position
 (`t_rate`): 20 s while the range carried TCAS's 15 m, whose raw difference was
-21 m/s of speed noise; 0, the raw difference, since the range comes from vision.
+21 m/s of speed noise; 0, the raw difference, since 2026-11-10. On ADS-B's 5.1 m
+steps the raw difference carries about 2.1 m/s, and the expert flies its training
+seeds without a trip on it.
 The difference's step of lag still leaves this expert short of the 10 ft limit: the
 expert protocol on noisy plants has to replace this estimator. The oracle plans and acts on the true state, so it stays
 a full-state bound. `reward`, trips and the score read the true state.
 `info["measured_reward"]` is the same cost on the field readings, with any trip
-taken from the true state. A channel reading stays out of it, so on
-`patrol_range_bearing` it does not see the 15 m of range noise.
+taken from the true state. A channel reading stays out of it.
 
 ## The stream (docs/proposals/long-strata.md, S1b)
 

@@ -929,8 +929,8 @@ def get_obs_full(state: PatrolState, xp=jnp):
 def get_obs_range_bearing(state: PatrolState, xp=jnp):
     """Partial (bearing + range) observation (21 values).
 
-    The wingman's sight of the lead (its range) and a TCAS-style sensor yield
-    only the range and the azimuth/elevation *bearing* to the lead — no lead
+    The lead's ADS-B reports, with the wingman's own fix, yield only the range
+    and the azimuth/elevation *bearing* to the lead — no lead
     velocity, heading or the decomposed slot error.  Recovering the slot then requires the follower to
     infer the lead's motion.  The tracked scalar is measured range against the
     commanded slot range.

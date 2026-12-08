@@ -1,15 +1,21 @@
 """patrol_range_bearing's hidden-plant catalogue. Time in seconds, the task's
 ``delta_t``.
 
-The wingman sees the lead by camera: range (obs 10, and again as the tracked
-value, obs 19), azimuth (obs 11) and elevation (obs 12), one image a step. Its
-own instruments and controls are the family's (``_wingman``): altimeter,
-attitude, throttle and bank lag. No datalink: the lead's state does not reach
-it.
+The wingman reads the lead as ADS-B In does (the owner, 2026-12-08): range
+(obs 10, and again as the tracked value, obs 19), azimuth (obs 11) and
+elevation (obs 12), worked out from the lead's position reports and its own
+fix. So the family's relative-position error and datalink age reach those
+channels: the relative GPS error as a range bias and, over the slot's nearest
+range, as a bearing bias; the datalink's age on all four together. Its own
+instruments and controls are the family's (``_wingman``): altimeter, attitude,
+throttle and bank lag.
 
-Left out, with the reason: the relative GPS and the datalink (this wingman has
-neither); the slot and the route (the job's definition).
+Left out, with the reason: the lead's relative heading and speed (the
+observation does not carry them); the slot and the route (the job's
+definition).
 """
+
+import math
 
 from target_gym.transfer.catalogues import thirds
 from target_gym.transfer.catalogues._wingman import (
@@ -18,61 +24,49 @@ from target_gym.transfer.catalogues._wingman import (
     BANK,
     DEG,
     FT,
+    LINK,
+    RGPS,
     THROTTLE,
     pitch_play,
 )
 from target_gym.transfer.hidden.patrol import CarriedWakeRangeBearing
 from target_gym.transfer.perturbations import Entry
 
-CAMERA = "ours: the lead seen by a camera"
-VISION = f"{CAMERA}; image processing up to one 1 s step old at level 3"
+#: The slot's nearest range: 34 m back and 17 m out, where a position error
+#: turns into the largest bearing error.
+NEAR = math.hypot(34.0, 17.0)
+BEARING = (
+    f"{RGPS}: 3 ft across the line of sight at the slot's nearest range, {NEAR:.0f} m"
+)
+#: The channels ADS-B's reports reach: range, azimuth, elevation, the range again.
+REPORTED = (10, 11, 12, 19)
 
 ENTRIES = (
     Entry(
-        "range_bias_10",
-        "generic",
-        "bias",
-        10,
-        thirds(1.2),
-        f"{CAMERA}: 2 % of the 60 m slot range at level 3, a size or stereo range",
-        draw="range_bias",
+        "range_bias_10", "generic", "bias", 10, thirds(3 * FT), RGPS, draw="range_bias"
     ),
     Entry(
         "range_bias_19",
         "generic",
         "bias",
         19,
-        thirds(1.2),
+        thirds(3 * FT),
         "the same range read again as the tracked value (one instrument)",
         draw="range_bias",
     ),
-    Entry(
-        "azimuth_bias",
-        "generic",
-        "bias",
-        11,
-        thirds(0.5 * DEG),
-        f"{CAMERA}: a boresight half a degree off at level 3",
-    ),
-    Entry(
-        "elevation_bias",
-        "generic",
-        "bias",
-        12,
-        thirds(0.5 * DEG),
-        f"{CAMERA}: a boresight half a degree off at level 3",
-    ),
+    Entry("azimuth_bias", "generic", "bias", 11, thirds(3 * FT / NEAR), BEARING),
+    Entry("elevation_bias", "generic", "bias", 12, thirds(3 * FT / NEAR), BEARING),
     *[
         Entry(
-            f"vision_delay_{ch}",
+            f"datalink_delay_{ch}",
             "generic",
             "delay",
             ch,
-            thirds(1.0),
-            VISION,
-            draw="vision",
+            thirds(1.1),
+            LINK,
+            draw="datalink",
         )
-        for ch in (10, 11, 12, 19)
+        for ch in REPORTED
     ],
     Entry("pitch_attitude_bias", "generic", "bias", 4, thirds(0.5 * DEG), AHRS),
     Entry("bank_attitude_bias", "generic", "bias", 6, thirds(0.5 * DEG), AHRS),
@@ -86,7 +80,8 @@ ENTRIES = (
         "wake_carried",
         (0.0, 1 / 3, 2 / 3, 1.0),
         "PHYSICS.md, the wake: the model leaves out the gust carrying the pair; "
-        "level 3 carries it whole, Taylor's frozen field as wake_surf flies it",
+        "Taylor's frozen field as wake_surf flies it; unsourced, accepted by the "
+        "owner (2026-12-08): level 3 carries it whole",
         signed=False,
     ),
     pitch_play(),

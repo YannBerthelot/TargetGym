@@ -424,7 +424,8 @@ HOLD = FormationHoldParams(
     law=1.0,
     # The range from vision, not TCAS's 15 m, so the lead's velocity is the
     # raw difference: the lowest mean RMS slot error of 0, 0.25, 0.5, 1, 2, 3,
-    # 5, 10 and 20 s on training seeds 100-103 (2026-11-10).
+    # 5, 10 and 20 s on training seeds 100-103 (2026-11-10). Kept on ADS-B's
+    # 5.1 m reports (2026-12-08), on which it flies those seeds without a trip.
     t_rate=0.0,
     # The lead's turn rate unfiltered, its heading's raw difference: filtered
     # (0.3 and 0.6), the formation's wingmen fell a step further behind a
