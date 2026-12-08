@@ -327,9 +327,12 @@ def test_cullet_ratio_is_read_as_charged():
     _, state = ENV.reset_env(jax.random.PRNGKey(0), P0)
     _, new, _, _, _ = ENV.step_env(jax.random.PRNGKey(1), state, _act(0.47), P0)
     c = ENV.get_obs(new, P0)[E.OBS_NAMES.index("cullet ratio")]
-    assert float(c) == pytest.approx(
-        P0.cullet + float(new.walk[E.WALKS.index("cullet")])
-    )
+    # The share charged: what the batch plant drew over the pull it charged. With the
+    # silo full at the start (125 t, against a step's draw of under 1 t) that is the
+    # share asked, the design's by default. Tolerance: float32's round trip through
+    # the raw action. (Contract changed with the silo, owner, 2026-12-08.)
+    assert float(c) == pytest.approx(float(new.drawn / new.pull), rel=1e-5)
+    assert float(c) == pytest.approx(P0.cullet, rel=1e-5)
 
 
 def test_walks_have_their_stated_spread_and_memory():
