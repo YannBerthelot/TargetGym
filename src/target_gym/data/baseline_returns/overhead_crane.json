@@ -1,7 +1,7 @@
 {
   "cpu": "AMD EPYC 9454 48-Core Processor",
   "expert_fingerprint": "feb486c677ecbecb",
-  "generated": "2026-12-08T17:30:42+00:00",
+  "generated": "2026-12-08T21:50:37+00:00",
   "mpc_returns": [
     -0.067735,
     -0.109557,
@@ -15,7 +15,7 @@
     -0.175473
   ],
   "mpc_trips": 0,
-  "oracle_fingerprint": "3e0ef9001050de2a",
+  "oracle_fingerprint": "8ed81235af6753b7",
   "pid_returns": [
     -0.107284,
     -0.133196,
@@ -28,7 +28,7 @@
     -0.201385,
     -0.206386
   ],
-  "seconds": 88.4,
+  "seconds": 82.5,
   "seeds": 10,
   "solver_calls": 3000,
   "solver_capped": 0,
