@@ -1,0 +1,28 @@
+{
+  "cpu": "AMD EPYC 9454 48-Core Processor",
+  "exception": null,
+  "expert_figure": {
+    "status": "no sourced figure"
+  },
+  "expert_fingerprint": "1ac62f5ccddc2582",
+  "generated": "2026-12-08T13:10:34+00:00",
+  "null_wins": [],
+  "nulls": {
+    "constant 0.0": {
+      "ratio": 0.00204129295447984,
+      "win_rate": 0.0
+    },
+    "constant 0.5": {
+      "ratio": 0.34694230809164867,
+      "win_rate": 0.0
+    },
+    "constant 1.0": {
+      "ratio": 0.007225901437896399,
+      "win_rate": 0.0
+    },
+    "table": {
+      "ratio": 0.34694230809164867,
+      "win_rate": 0.0
+    }
+  }
+}
