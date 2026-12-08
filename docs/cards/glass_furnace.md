@@ -52,7 +52,7 @@ The room, the best line's saving over the expert, is an upper bound on what a de
 | `lost_glass_price` | 600 | EUR/t | a tonne of glass lost: the step's whole charged pull when the canal is under 1100 C or the fining share under its pass mark, and the plates the cold end rejects for their defects, against the gas that keeps it | ours, not sourced |
 
 1 of 2 prices have a published source.
-The rest stay unsourced (owner, picker 2026-12-07: lost glass at 600 EUR/t, the owner's pick near a market figure. The only per-tonne quotes found are a market-research aggregator's, not re-fetched: float glass at USD 637 to 690 a tonne in Germany and France through 2025 (IMARC, imarcgroup.com/float-glass-price-trend). Any price from 300 to 700 EUR/t gives the same back-off (PHYSICS.md, cold review 4); hidden plants (owner, 2026-12-07): the fining reading's bias and the batch line's bias, accepted unsourced (docs/transfer/glass_furnace.md)).
+The rest stay unsourced (owner, picker 2026-12-07: lost glass at 600 EUR/t, the owner's pick near a market figure. The only per-tonne quotes found are a market-research aggregator's, not re-fetched: float glass at USD 637 to 690 a tonne in Germany and France through 2025 (IMARC, imarcgroup.com/float-glass-price-trend). Any price from 300 to 700 EUR/t gives the same back-off (PHYSICS.md, cold review 4); hidden plants (owner, 2026-12-07): the fining reading's bias and the batch line's bias, accepted unsourced (docs/transfer/glass_furnace.md); the levers (owner, 2026-12-08): the crown wear's square law, (s / 9.72 K)^2 of a campaign, the doubling at a 27.5 K swing sourced and the square ours; the boost's 2.4 MW, a tenth of the design firing, no float figure in MW found).
 
 ## What it does not model
 
