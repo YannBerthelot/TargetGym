@@ -42,7 +42,7 @@ SETPOINTS = jnp.array([24.0e3, 26.0e3, 22.0e3, 25.0e3])
 
 @pytest.mark.parametrize("tau", [0.0, 25.0, 60.0, 119.9])
 def test_in_the_controllers_model_no_schedule_ever_switches(tau):
-    from target_gym.compressor_surge.oracle import as_seen
+    from target_gym.observing.compressor_surge import as_seen
 
     seen = as_seen(P)
     assert float(scheduled_demand(LEVELS, tau, seen)) == pytest.approx(0.5)
@@ -62,15 +62,15 @@ def test_the_plants_own_schedule_does_switch():
     ],
 )
 def test_the_demand_level_walks_by_what_the_schedules_switches_add(demand_range, want):
-    from target_gym.compressor_surge.oracle import demand_walk
+    from target_gym.observing.compressor_surge import demand_walk
 
     assert demand_walk(P.replace(demand_range=demand_range)) == pytest.approx(want)
 
 
 @pytest.fixture(scope="module")
 def estimator():
-    from target_gym.compressor_surge.oracle import compressor_estimator
     from target_gym.experts.mpc import plan_params
+    from target_gym.observing.compressor_surge import compressor_estimator
     from target_gym.registry import get
 
     env = CompressorSurge()
@@ -85,7 +85,7 @@ def test_the_belief_carries_a_held_demand_switch_in_its_level(estimator):
     Held valves would surge the plant on seed 7's drop, and a trip's restart is
     no switch."""
     import target_gym as tg
-    from target_gym.compressor_surge.oracle import as_seen
+    from target_gym.observing.compressor_surge import as_seen
 
     env, est = estimator
     expert = tg.make_expert("compressor_surge")
@@ -107,8 +107,8 @@ def test_the_belief_carries_a_held_demand_switch_in_its_level(estimator):
 
 @pytest.mark.medium
 def test_the_policy_returns_a_finite_action_in_its_space():
-    from target_gym.compressor_surge.oracle import observation_only_mpc
     from target_gym.experts.mpc import plan_params
+    from target_gym.observing.compressor_surge import observation_only_mpc
     from target_gym.registry import get
 
     env = CompressorSurge()

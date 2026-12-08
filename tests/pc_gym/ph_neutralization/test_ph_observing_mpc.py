@@ -31,7 +31,7 @@ P = PHParams()
 
 @pytest.mark.parametrize("step", [0, 700, 1439])
 def test_the_belief_reads_the_metered_influent_and_holds_the_acid_still(step):
-    from target_gym.pc_gym.ph_neutralization.oracle import observed
+    from target_gym.observing.ph_neutralization import observed
 
     bad = P.replace(acid_upset_size=0.2, flow_swing=0.2)
     env = PHNeutralization()
@@ -47,14 +47,14 @@ def test_the_belief_reads_the_metered_influent_and_holds_the_acid_still(step):
     "size, want", [(0.0, 0.0), (0.2, np.sqrt(2 * 0.04 / 3 / 1440))]
 )
 def test_the_acid_walks_by_the_variance_the_scenarios_upsets_add(size, want):
-    from target_gym.pc_gym.ph_neutralization.oracle import observed
+    from target_gym.observing.ph_neutralization import observed
 
     walk = observed(P.replace(acid_upset_size=size))["random_walk"]
     assert walk["upset_levels[0]"] == pytest.approx(want, rel=1e-9, abs=1e-12)
 
 
 def test_the_invariants_carry_one_allowance_for_the_filters_own_error():
-    from target_gym.pc_gym.ph_neutralization.oracle import (
+    from target_gym.observing.ph_neutralization import (
         INVARIANT_ALLOWANCE,
         observed,
     )
@@ -88,7 +88,7 @@ def _slope(p):
 
 @pytest.mark.parametrize("buffer", [0.55, 0.0])
 def test_the_invariants_walk_is_the_same_allowance_in_ph_on_every_scenario(buffer):
-    from target_gym.pc_gym.ph_neutralization.oracle import (
+    from target_gym.observing.ph_neutralization import (
         INVARIANT_ALLOWANCE,
         observed,
     )
@@ -109,7 +109,7 @@ def test_on_buffer_loss_the_stated_spread_matches_the_error_once_settled():
 
     from target_gym.estimation import Estimator
     from target_gym.experts.mpc import plan_params
-    from target_gym.pc_gym.ph_neutralization.oracle import (
+    from target_gym.observing.ph_neutralization import (
         OBSERVED_CHANNELS,
         OBSERVED_FIELDS,
         observed,
@@ -162,7 +162,7 @@ class _FakeEstimator:
 
 
 def test_the_hedge_is_z_times_the_stated_discharge_spread_of_each_belief():
-    from target_gym.pc_gym.ph_neutralization.oracle import Hedge, hedged
+    from target_gym.observing.ph_neutralization import Hedge, hedged
 
     hedge = Hedge()
     est = hedged(_FakeEstimator([0.01, 0.04, 0.002]), hedge, z=2.5)
@@ -179,8 +179,9 @@ def test_a_hedge_reads_the_permit_limit_that_much_lower_and_nothing_else(h):
     import jax.numpy as jnp
 
     from target_gym.experts.mpc import plan_params
+    from target_gym.observing.ph_neutralization import Hedge, hedged_model
     from target_gym.oracles.controller import enable_x64, float64
-    from target_gym.pc_gym.ph_neutralization.oracle import Hedge, ph_model
+    from target_gym.pc_gym.ph_neutralization.oracle import ph_model
     from target_gym.registry import get
 
     spec = get("ph_neutralization")
@@ -191,7 +192,7 @@ def test_a_hedge_reads_the_permit_limit_that_much_lower_and_nothing_else(h):
         s = float64(s)
         plain, hedge = ph_model(env, p), Hedge()
         hedge.value = h
-        model = ph_model(env, p, hedge=hedge)
+        model = hedged_model(env, p, hedge)
         u = jnp.array([0.1, -0.6])
         x = plain.state_x(s)
         a = plain.step({"task": plain.data(s)}, x, u, 5)
@@ -222,7 +223,7 @@ class _Planner:
 
 
 def test_the_warm_up_holds_the_valves_the_observation_shows_then_plans():
-    from target_gym.pc_gym.ph_neutralization.oracle import WarmUp
+    from target_gym.observing.ph_neutralization import WarmUp
 
     planner = _Planner()
     policy = WarmUp(planner, steps=3)
