@@ -6,14 +6,20 @@ Contract: plane3d_heading, plane3d_circle and plane3d_figure8 carry the
 racetrack's entries for every instrument their observation reads, each with
 the racetrack's kind, op, magnitudes, source and splits; a sensor entry names
 the channel where that task's observation reads its instrument, and an
-instrument the task does not read is left out. The racetrack's own entries
+instrument the task does not read is left out. Where a task reads one
+instrument on several channels, each channel carries its own entry, drawn
+with the racetrack's (``draw``): the figure-8 lags its three height readings
+together (pilot, 2026-12-08). The racetrack's own entries
 are what the shared builder makes for its observation, so they did not move.
 """
 
 import jax
+import jax.numpy as jnp
+import numpy as np
 import pytest
 
 import target_gym as tg
+from target_gym import transfer
 from target_gym.plane3d.env import airspeed_3d, nearest_point_on_twisted_lemniscate
 from target_gym.transfer import catalogue
 from target_gym.transfer.catalogues import _plane3d, plane3d_racetrack
@@ -30,7 +36,7 @@ def test_the_racetracks_entries_are_what_the_shared_builder_makes():
 @pytest.mark.parametrize("task", FAMILY)
 def test_each_entry_is_the_racetracks_but_for_its_channel(task):
     for e in catalogue(task):
-        r = RACETRACK[e.name]
+        r = RACETRACK[e.draw or e.name]
         assert (e.kind, e.op, e.magnitude, e.source, e.splits) == (
             r.kind,
             r.op,
@@ -51,7 +57,8 @@ def test_each_entry_is_the_racetracks_but_for_its_channel(task):
     ],
 )
 def test_an_instrument_the_task_does_not_read_is_left_out(task, left_out):
-    assert {e.name for e in catalogue(task)} == set(RACETRACK) - left_out
+    drawn = {e.draw or e.name for e in catalogue(task)}
+    assert drawn == set(RACETRACK) - left_out
 
 
 def _quiet(task):
@@ -72,8 +79,10 @@ def test_a_sensor_entry_names_the_channel_reading_its_instrument(task):
         truth |= {"gps_noise_y": state.y - state.target_y}
     if task == "plane3d_figure8":
         # The offset to the curve's nearest point moves with the position read.
-        dx, dy, _, _, _ = nearest_point_on_twisted_lemniscate(state, params)
+        # So do its vertical part and the distance to the curve, with the height.
+        dx, dy, dz, distance, _ = nearest_point_on_twisted_lemniscate(state, params)
         truth |= {"gps_noise_x": dx, "gps_noise_y": dy}
+        truth |= {"static_port_delay_dz": dz, "static_port_delay_distance": distance}
     sensors = [e for e in catalogue(task) if isinstance(e.target, int)]
     sensors = [e for e in sensors if e.kind == "generic" and e.op != "rate"]
     sensors = [e for e in sensors if e.op != "dead_band"]
@@ -87,3 +96,43 @@ def test_the_heading_tasks_airspeed_reading_is_where_its_hidden_plant_reads_it()
     obs = env.get_obs(state, params)
     channel = _plane3d.READS["plane3d_heading"]["airspeed"]
     assert float(obs[channel]) == pytest.approx(float(airspeed_3d(state, params)))
+
+
+# The figure-8 reads its height three times: the height itself (observation 2),
+# the vertical part of its offset to the curve (14) and its distance to the
+# curve (19), the tracked output. A static port's lag delays every reading
+# taken from the altimeter, so the three lag together, by one draw (pilot,
+# 2026-12-08: "Lag all three altimeter-derived channels ... with one shared
+# draw").
+FIGURE8_HEIGHT_READINGS = (2, 14, 19)
+
+
+def _open_loop(env, params, steps=12):
+    """Observations under the same open-loop demands on any plant."""
+
+    def run(p):
+        obs, state = env.reset_env(jax.random.PRNGKey(0), p)
+
+        def body(carry, t):
+            state = carry
+            action = 0.2 * jnp.sin(0.3 * t) * jnp.ones(3)
+            key = jax.random.fold_in(jax.random.PRNGKey(1), t)
+            obs, state, _, _, _ = env.step_env(key, state, action, p)
+            return state, obs
+
+        return jax.lax.scan(body, state, jnp.arange(steps))[1]
+
+    return np.asarray(jax.jit(run)(params))
+
+
+def test_the_figure8s_static_lag_delays_every_height_reading_by_one_draw():
+    env, params = transfer.make_plant("plane3d_figure8", "dev", 5, level=3)
+    k = round(float(params.transfer["static_port_delay"]))  # whole 1 s steps
+    assert k >= 1  # a plant whose lag reaches a whole step
+    delays = [e.name for e in catalogue("plane3d_figure8") if e.op == "delay"]
+    prompt = params.replace(transfer={**params.transfer, **dict.fromkeys(delays, 0.0)})
+    lagged, current = _open_loop(env, params), _open_loop(env, prompt)
+    for c in FIGURE8_HEIGHT_READINGS:
+        np.testing.assert_array_equal(lagged[k:, c], current[:-k, c], err_msg=str(c))
+    others = [c for c in range(lagged.shape[1]) if c not in FIGURE8_HEIGHT_READINGS]
+    np.testing.assert_array_equal(lagged[:, others], current[:, others])
