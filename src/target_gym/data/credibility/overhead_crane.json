@@ -4,12 +4,12 @@
   "expert_figure": {
     "status": "no sourced figure"
   },
-  "expert_fingerprint": "1ac62f5ccddc2582",
-  "generated": "2026-12-08T13:10:34+00:00",
+  "expert_fingerprint": "feb486c677ecbecb",
+  "generated": "2026-12-08T17:29:23+00:00",
   "null_wins": [],
   "nulls": {
     "constant 0.0": {
-      "ratio": 0.00204129295447984,
+      "ratio": 0.0018761800826193151,
       "win_rate": 0.0
     },
     "constant 0.5": {
@@ -17,7 +17,7 @@
       "win_rate": 0.0
     },
     "constant 1.0": {
-      "ratio": 0.007225901437896399,
+      "ratio": 0.0018761800826193151,
       "win_rate": 0.0
     },
     "table": {

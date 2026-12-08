@@ -29,23 +29,23 @@ model. The gap is its extra cost on a plant.
 
 | Split, level | Gap at the median plant | Gap on the worst plant | Plants where it trips |
 | --- | --- | --- | --- |
-| dev, 1 | +0.66 % | +1.31 % | none |
-| test, 1 | +1.15 % | +1.68 % | none |
-| dev, 2 | +1.31 % | +3.36 % | none |
-| test, 2 | +2.27 % | +75.5 % | none |
-| dev, 3 | +2.34 % | +3.36 % | none |
-| test, 3 | +29.2 % | +2 120 % | 2 of 8, in 3.4 and 3.7 % of episodes |
+| dev, 1 | +0.65 % | +1.31 % | none |
+| test, 1 | +1.14 % | +1.68 % | none |
+| dev, 2 | +1.31 % | +3.35 % | none |
+| test, 2 | +2.26 % | +75.5 % | none |
+| dev, 3 | +2.33 % | +3.35 % | none |
+| test, 3 | +29.2 % | +2 305 % | 2 of 8, in 3.6 and 3.7 % of episodes |
 
 On the level-1 dev plants it never trips, and no null policy beats it, so the
 record's gates pass. The dev plants carry only the sway loop's delay, which the
 expert's damping loop rides out: one late camera frame costs 1.31 %, the
-200 ms bound 3.36 %.
+200 ms bound 3.35 %.
 
 The test plants' gap follows the payload's rigging, the double pendulum the
-expert's shaper and damping loop do not target. Slings up to 0.74 m cost at
+expert's shaper and damping loop do not target. Slings up to 0.75 m cost at
 most +3.2 %; 1.0 to 1.5 m cost +6.9 to +93 %; 2.1 and 2.3 m (test plants 7 and
-4 at level 3, payload-to-hook ratios 0.20 and 0.18) cost +1 504 and +2 120 %
-and trip in 3.7 and 3.4 % of their episodes. On those plants, 64 episodes a
+4 at level 3, payload-to-hook ratios 0.20 and 0.18) cost +1 594 and +2 305 %
+and trip in 3.7 and 3.6 % of their episodes. On those plants, 64 episodes a
 scenario (2026-12-08): every trip is the payload passing 0.5 m from the trolley
 while the hook stays within 0.4 m, on short moves and off-centre picks (1 to 4
 of 64); and where nothing trips, the load is landed over the window's last 10 s
