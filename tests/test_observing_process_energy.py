@@ -81,9 +81,12 @@ def test_four_tanks_belief_reads_the_setpoints_and_the_levels():
 
 @pytest.mark.medium
 def test_the_batterys_belief_reads_what_the_observation_shows():
-    from target_gym.energy.battery.env import N_PERIODS, period_of, requirements
-
-    from target_gym.energy.battery.env import contracted_power
+    from target_gym.energy.battery.env import (
+        N_PERIODS,
+        contracted_power,
+        period_of,
+        requirements,
+    )
 
     belief, obs, state, params = _first("battery")
     # The signal is drawn at the reset, so only reading it puts it in the belief.
@@ -105,3 +108,29 @@ def test_the_batterys_belief_reads_what_the_observation_shows():
     np.testing.assert_allclose(
         [float(out) / 3.6e9, float(back) / 3.6e9], np.asarray(obs[9:11]), rtol=1e-5
     )
+
+
+@pytest.mark.medium
+def test_the_boilers_belief_holds_an_upset_once_it_shows():
+    # An upset is read as it strikes (boiler_drum's obs 10 and 11): from then
+    # the belief caps the firing at what the plant can still deliver.
+    import record_v1
+
+    from target_gym.boiler_drum.env import actuator_caps, plan_seconds
+
+    spec = registry.get("boiler_drum")
+    params = record_v1.scenario_params("boiler_drum", "id_fan_runback")
+    env = spec.make_env()
+    module = importlib.import_module("target_gym.observing.boiler_drum")
+    policy = module.observation_only_mpc(env, params, plan_params(spec, params))
+    policy.reset()
+    obs, _ = env.reset_env(jax.random.PRNGKey(200), params)
+    policy(obs)
+    assert int(policy.belief.state.event_kind) == 0
+    struck = np.asarray(obs).copy()
+    struck[10] = 60.0  # the fans now hold firing to 60 % of its maximum
+    policy(struck)
+    belief = policy.belief.state
+    assert int(belief.event_kind) == 1
+    Q_cap, _ = actuator_caps(belief, plan_seconds(belief, params), params)
+    assert float(Q_cap) < float(params.Q_max)
