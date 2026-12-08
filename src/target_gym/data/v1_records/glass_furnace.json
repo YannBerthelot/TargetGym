@@ -1,0 +1,498 @@
+{
+ "commit": "6ff26e42e93d2f547a0034f79d6de0a4fb46d610",
+ "lines": {
+  "expert": {
+   "J": 49.38279409512262,
+   "J_reference": 49.38279409512262,
+   "beats_reference": false,
+   "commit": "6ff26e42e93d2f547a0034f79d6de0a4fb46d610",
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "saving": 0.0,
+   "saving_ci": [
+    0.0,
+    0.0
+   ],
+   "scenarios": [
+    {
+     "J_policy": 49.361970622047544,
+     "J_reference": 49.361970622047544,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "normal",
+     "weight": 0.7
+    },
+    {
+     "J_policy": 51.463632862908504,
+     "J_reference": 51.463632862908504,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "pull_up",
+     "weight": 0.05
+    },
+    {
+     "J_policy": 47.46704477552383,
+     "J_reference": 47.46704477552383,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "pull_down",
+     "weight": 0.05
+    },
+    {
+     "J_policy": 48.886141785288615,
+     "J_reference": 48.886141785288615,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "gas_rich",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 49.942665992388655,
+     "J_reference": 49.942665992388655,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "gas_lean",
+     "weight": 0.1
+    }
+   ],
+   "scoring_seconds": 76.4,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 1.0,
+   "worst": "normal"
+  },
+  "mpc": {
+   "J": 49.193115229924516,
+   "J_reference": 49.38279409512262,
+   "beats_reference": false,
+   "commit": "6ff26e42e93d2f547a0034f79d6de0a4fb46d610",
+   "episodes": {
+    "hosts": {
+     "scool-bob (AMD EPYC 9454 48-Core Processor)": 50
+    },
+    "one_host": true
+   },
+   "probability_of_improvement": 0.915,
+   "read_state": false,
+   "saving": 0.0038409909498587913,
+   "saving_ci": [
+    -0.016553417091029088,
+    0.02423707605948322
+   ],
+   "scenarios": [
+    {
+     "J_policy": 48.72475238974132,
+     "J_reference": 49.361970622047544,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.012909092248063803,
+     "scenario": "normal",
+     "weight": 0.7
+    },
+    {
+     "J_policy": 58.49801378598289,
+     "J_reference": 51.463632862908504,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.13668644306189837,
+     "scenario": "pull_up",
+     "weight": 0.05
+    },
+    {
+     "J_policy": 46.527448556839474,
+     "J_reference": 47.46704477552383,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.019794706477468726,
+     "scenario": "pull_down",
+     "weight": 0.05
+    },
+    {
+     "J_policy": 48.63354456197648,
+     "J_reference": 48.886141785288615,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.005167051726470029,
+     "scenario": "gas_rich",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 49.71160983766828,
+     "J_reference": 49.942665992388655,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.004626428127717297,
+     "scenario": "gas_lean",
+     "weight": 0.1
+    }
+   ],
+   "scoring_seconds": 30.6,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.010000000000000002,
+   "worst": "pull_up"
+  },
+  "nothing": {
+   "J": 77.63647939043196,
+   "J_reference": 49.38279409512262,
+   "beats_reference": false,
+   "commit": "6ff26e42e93d2f547a0034f79d6de0a4fb46d610",
+   "probability_of_improvement": 0.13999999999999999,
+   "read_state": true,
+   "saving": -0.5721362230109186,
+   "saving_ci": [
+    -0.6976945968581933,
+    -0.44683674026812037
+   ],
+   "scenarios": [
+    {
+     "J_policy": 52.7372611670267,
+     "J_reference": 49.361970622047544,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.06837835893592925,
+     "scenario": "normal",
+     "weight": 0.7
+    },
+    {
+     "J_policy": 199.19443196690273,
+     "J_reference": 51.463632862908504,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -2.8705862933836634,
+     "scenario": "pull_up",
+     "weight": 0.05
+    },
+    {
+     "J_policy": 67.16360188090611,
+     "J_reference": 47.46704477552383,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.4149522515785251,
+     "scenario": "pull_down",
+     "weight": 0.05
+    },
+    {
+     "J_policy": 58.32586553081633,
+     "J_reference": 48.886141785288615,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.19309610864747007,
+     "scenario": "gas_rich",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 215.69908328041197,
+     "J_reference": 49.942665992388655,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -3.3189341016213447,
+     "scenario": "gas_lean",
+     "weight": 0.1
+    }
+   ],
+   "scoring_seconds": 86.9,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "worst": "gas_lean"
+  },
+  "ppo": {
+   "J": 227.05260123740965,
+   "J_reference": 49.38279409512262,
+   "beats_reference": false,
+   "commit": "6ff26e42e93d2f547a0034f79d6de0a4fb46d610",
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "run_savings": [
+    -4.678639439005883,
+    -3.7925271432710446,
+    -0.8071775417005411,
+    -4.388064492165062,
+    -2.4331118877712865,
+    -1.7467837221055045,
+    -4.084127518852168,
+    -8.014037433140496,
+    -1.0723762970119393,
+    -0.6559381576604337,
+    -4.797028027142121,
+    -1.6486939650521886,
+    -0.8976034191429152,
+    -5.881757460707898,
+    -0.7464212287281933,
+    -7.723690855626025,
+    -7.061643994483003,
+    -7.7885387080407025,
+    -2.992974245638393,
+    -3.000242424285945,
+    -7.617836840143108,
+    -0.8732481399268857,
+    -3.9439534326394456,
+    -7.1941971965044775,
+    -5.054808350417399,
+    -6.085295104761517,
+    -0.8401799048284562,
+    -0.8565476138828656,
+    -0.6181816446492916,
+    -0.6386110675541763
+   ],
+   "saving": -3.597807908561312,
+   "saving_ci": [
+    -4.680911262453735,
+    -2.5740689428857353
+   ],
+   "scenarios": [
+    {
+     "J_policy": 228.1962970663265,
+     "J_reference": 49.361970622047544,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -3.622917079497684,
+     "scenario": "normal",
+     "weight": 0.7
+    },
+    {
+     "J_policy": 260.64707180232216,
+     "J_reference": 51.463632862908504,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -4.064684657934028,
+     "scenario": "pull_up",
+     "weight": 0.05
+    },
+    {
+     "J_policy": 177.98904758613324,
+     "J_reference": 47.46704477552383,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -2.749739391357949,
+     "scenario": "pull_down",
+     "weight": 0.05
+    },
+    {
+     "J_policy": 219.69179260087392,
+     "J_reference": 48.886141785288615,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -3.4939482760937812,
+     "scenario": "gas_rich",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 234.14208061470933,
+     "J_reference": 49.942665992388655,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -3.6882174982487514,
+     "scenario": "gas_lean",
+     "weight": 0.1
+    }
+   ],
+   "scoring_seconds": 1395.3,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "training": {
+    "algorithm": "PPO",
+    "library": "ajax",
+    "machine": {
+     "backend": "cpu",
+     "cores": 192,
+     "cpu": "x86_64",
+     "jax": "0.11.2"
+    },
+    "runs": 30,
+    "settings": {
+     "batch_size": 256,
+     "n_envs": 16,
+     "n_epochs": 4,
+     "n_steps": 64,
+     "normalize_observations": true,
+     "normalize_rewards": true
+    },
+    "steps": 204800,
+    "training_seconds": 241.4,
+    "version": "0.5.0"
+   },
+   "worst": "pull_up"
+  },
+  "sac": {
+   "J": 138.00088234649897,
+   "J_reference": 49.38279409512262,
+   "beats_reference": false,
+   "commit": "6ff26e42e93d2f547a0034f79d6de0a4fb46d610",
+   "probability_of_improvement": 0.0005,
+   "read_state": false,
+   "run_savings": [
+    -0.13137657067807695,
+    -0.6572771154664787,
+    -7.7222367966700585,
+    -0.6561182585598331,
+    -0.03172002792045814,
+    -0.6564971787043239,
+    -7.721882348522673,
+    -0.6583493501490107,
+    -7.722535306061866,
+    -0.6561216012907944,
+    -0.6561213023297978,
+    -7.721661577674045,
+    -0.6573361456557172,
+    -0.653260160842295,
+    -0.6561214772826585,
+    -0.6564049108602641,
+    -0.6561215192787815,
+    -0.6556446317325253,
+    -7.723144028195414,
+    -0.6561212785591792,
+    -0.6570147008249001,
+    -0.6561142586157456,
+    -0.6561980477172298,
+    -0.6561144956277747,
+    -0.6288512991885824,
+    -0.6505729408399359,
+    -0.6561212860679733,
+    -0.6561220845511389,
+    -0.6561214608185191,
+    -0.6561213691410663
+   ],
+   "saving": -1.7945134509942378,
+   "saving_ci": [
+    -2.9093046839136627,
+    -0.8475719613887468
+   ],
+   "scenarios": [
+    {
+     "J_policy": 137.63755328845096,
+     "J_reference": 49.361970622047544,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -1.788331818077277,
+     "scenario": "normal",
+     "weight": 0.7
+    },
+    {
+     "J_policy": 138.47336799789358,
+     "J_reference": 51.463632862908504,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -1.6907033237775133,
+     "scenario": "pull_up",
+     "weight": 0.05
+    },
+    {
+     "J_policy": 143.8151170454391,
+     "J_reference": 47.46704477552383,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -2.0297887244835753,
+     "scenario": "pull_down",
+     "weight": 0.05
+    },
+    {
+     "J_policy": 137.37702756249715,
+     "J_reference": 48.886141785288615,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -1.810142558720767,
+     "scenario": "gas_rich",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 138.02468036166954,
+     "J_reference": 49.942665992388655,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -1.763662644335101,
+     "scenario": "gas_lean",
+     "weight": 0.1
+    }
+   ],
+   "scoring_seconds": 1257.6,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "training": {
+    "algorithm": "SAC",
+    "library": "ajax",
+    "machine": {
+     "backend": "cpu",
+     "cores": 192,
+     "cpu": "x86_64",
+     "jax": "0.11.2"
+    },
+    "runs": 30,
+    "settings": {},
+    "steps": 204800,
+    "training_seconds": 15758.5,
+    "version": "0.5.0"
+   },
+   "worst": "pull_down"
+  }
+ },
+ "parts": {
+  "plant": "d5ce9f341ac9cdcc",
+  "reference": "09de42b067c92753",
+  "scoring": "dd7088d178db26df"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "glass_furnace-v6",
+ "task": "glass_furnace",
+ "weights": {
+  "gas_lean": 0.1,
+  "gas_rich": 0.1,
+  "normal": 0.7,
+  "pull_down": 0.05,
+  "pull_up": 0.05
+ }
+}

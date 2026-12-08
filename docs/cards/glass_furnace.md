@@ -1,0 +1,63 @@
+# Glass Furnace: the task card
+
+A v1 candidate, not frozen yet; its development stamp is glass_furnace-v6.
+
+## The job
+
+An operator runs a 500 t/day float furnace for what it sells: the glass fined and at forming temperature where it leaves for the tin bath, on the least gas, against unannounced swings in the gas's heating value, planned pull changes and the batch's wander.
+
+**The decision.** Every 2 minutes the agent sets the gas valve, 0.25 to 0.75 kg/s, under a protected override that holds the hottest crown face 5 K under 1620 C. It reads four couples (the crown, two on the floor, the canal), the fining share and the defects at the cold end, about 18 minutes after the glass leaves, the refiner's cooling, its own valve, the pull charged and the pull planned 8 h ahead, the cullet and the batch line; never the glass's temperature and fining through the tank, the gas's heating value, the blanket's thickness or the sulfate.
+
+## The score
+
+The cost is in EUR, averaged over each whole episode. The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
+
+| Scenario | Weight | What it is |
+|---|---|---|
+| `normal` | 0.700 | established operation: the walks only |
+| `gas_rich` | 0.100 | an unannounced 6 % rise in the gas's heating value |
+| `gas_lean` | 0.100 | an unannounced 6 % fall in the gas's heating value |
+| `pull_up` | 0.050 | a planned 10 % rise in pull, shown ahead by its notice |
+| `pull_down` | 0.050 | a planned 10 % fall in pull, shown ahead by its notice |
+
+## Baselines
+
+The expert is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
+
+Recorded on the scoring seeds at commit `6ff26e42e9` (glass_furnace-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+
+| Baseline | J (EUR a step) | Saving | Interval | `normal` | `gas_rich` | `gas_lean` | `pull_up` | `pull_down` | Trips |
+|---|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 77.64 | -57.2 % | [-69.8 %, -44.7 %] | -6.8 % | -19.3 % | -331.9 % | -287.1 % | -41.5 % | 0 |
+| Expert (the frozen reference) | 49.38 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 49.19 | +0.4 % | [-1.7 %, +2.4 %] | +1.3 % | +0.5 % | +0.5 % | -13.7 % | +2.0 % | 0 |
+| PPO, 30 runs | 227.1 | -359.8 % | [-468.1 %, -257.4 %] | -362.3 % | -349.4 % | -368.8 % | -406.5 % | -275.0 % | 0 |
+| SAC, 30 runs | 138 | -179.5 % | [-290.9 %, -84.8 %] | -178.8 % | -181.0 % | -176.4 % | -169.1 % | -203.0 % | 0 |
+
+PPO trained 30 runs of 204,800 steps in 241.4 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 15758.5 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The MPC on the observation is a particle filter on the plant (512 copies, weighed on the couples, the cold end's fining and defect readings and the batch line) under the library's planner without foresight: a new plan every 4 h knot, the fining mark priced at the filter's own spread (oracle.observation_only_mpc). Its line runs all ten seeds, 200 to 209, by the owner's pick (2026-12-06): on 200 to 203 alone its interval touched zero. An episode takes 4.3 to 7.3 h on one CPU lane. A signal, not a result: on one hidden plant with generic instrument and actuator errors (s2r/integration's dev plant 1, the normal day, seed 200, one episode a level), the MPC's room was gone at levels 2 and 3, its cost up 0.52 and 0.55 EUR a step against the reference's 0.13 and 0.24; on four such plants the reference's own gap stayed within 0 to 0.53 %, with no trip.
+
+The room, the best line's saving over the expert, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+## Prices
+
+| Price | Value | Unit | Trades | Source |
+|---|---|---|---|---|
+| `gas_price` | 60.5 | EUR/MWh | the gas burnt, against glass that leaves unfined, under the canal's 1100 C or with defects | Eurostat, EU non-household gas prices, second half of 2025: 60.5 EUR/MWh (Eurostat news, 8 May 2026, https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260508-3; REALITY.md [S21]) |
+| `lost_glass_price` | 600 | EUR/t | a tonne of glass lost: the step's whole charged pull when the canal is under 1100 C or the fining share under its pass mark, and the plates the cold end rejects for their defects, against the gas that keeps it | ours, not sourced |
+
+1 of 2 prices have a published source.
+The rest stay unsourced (owner, picker 2026-12-07: lost glass at 600 EUR/t, the owner's pick near a market figure. The only per-tonne quotes found are a market-research aggregator's, not re-fetched: float glass at USD 637 to 690 a tonne in Germany and France through 2025 (IMARC, imarcgroup.com/float-glass-price-trend). Any price from 300 to 700 EUR/t gives the same back-off (PHYSICS.md, cold review 4); hidden plants (owner, 2026-12-07): the fining reading's bias and the batch line's bias, accepted unsourced (docs/transfer/glass_furnace.md)).
+
+## What it does not model
+
+- A price on crown wear. The crown is a limit, not a price (owner, 2026-12-06): no source prices a kelvin of crown, and the sourced mechanism, alkali vapour, attacks a hotter silica crown less up to the brick's own limit near 1600 to 1620 C (REALITY.md, section 7). The plant's override holds the hottest face 5 K under 1620 C.
+- Published defect rates: the defects a kelvin of block rise and a share of reboil give off are ours (PHYSICS.md, cold review 15).
+- The batch and the cullet as decisions, the air preheat and the stack, the level loop, the tweel and the waist coolers (PHYSICS.md, cold review 9 and 10).
+- A charge at the window's end. The furnace runs on past the cut, and no reading tells a policy where the cut is; the MPC charges its plans a 24 h tail past it (oracle.TAIL_HOURS).
+- The firing reversal: the design model averages it (PHYSICS.md, cold review 9). The hidden plants' crown couple reads its swing, 15 K either way at level 3 after a crown that cycled through 25 to 30 C (Balandis and Nizeviciene 2011, not named as the reversal); the triangle's shape and phase are ours (owner, 2026-12-07).
