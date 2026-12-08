@@ -105,7 +105,11 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: ``tests/test_flagship.py``'s ``ORDER``; ``extra=None`` in the registry (and out
 #: of ``tests/test_charter.py``'s Extra list); its name in ``EXPERT_REFERENCE``
 #: if its reference is its shipped expert, or ``tests/test_reference.py`` reads
-#: it as a ladder task; what its ceiling reads in
+#: it as a ladder task; if it joins ``EXPERT_REFERENCE``, its name in the
+#: expected lists of the two tests that hard-code the tasks the recorder can
+#: run, ``tests/test_charter.py``'s
+#: ``test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_reactor`` and
+#: ``test_charter_tasks_leave_out_extra_tasks``; what its ceiling reads in
 #: ``CEILING_READS``, with a few of its words in
 #: ``tests/test_ceiling_foresight.py``'s ``NAMED``; its observation ranges in
 #: ``scaled.SCALES``; its tags in ``suite.CAPABILITIES`` and their row in
@@ -119,6 +123,10 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: than 4 MPC seeds; and its v1 record and card (``scripts/record_v1.py``). Then
 #: the generated pages: ``scripts/generate_env_pages.py`` and
 #: ``generate_env_reference.py`` (the results page is built with the docs).
+#: ``first_order`` never joins and never gets a frozen reference: it is a
+#: fixture (``FIXTURES``) and the example of ``tests/test_reference.py``'s
+#: ``test_a_task_with_no_frozen_reference_is_refused_with_those_that_have_one``
+#: (owner, via the pilot, 2026-12-07).
 FLAGSHIP = (
     "reactor",
     "hvac",
