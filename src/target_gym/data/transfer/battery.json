@@ -1,6 +1,6 @@
 {
  "task": "battery",
- "commit": "182e24b8ade064fafd94ce76e28e6382b323999c",
+ "commit": "f133cb4538851fed4f75a6452e3976ceb552cb00",
  "design": {
   "reference": {
    "mean": 0.0018022655603092855,
