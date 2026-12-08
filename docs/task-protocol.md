@@ -63,8 +63,9 @@ Three commands, which the task's session runs in this order (added
    baselines into `src/target_gym/data/v1_records/<task>.json`, each scored by
    `tg.score` on the scoring seeds: doing nothing, the expert, the
    observation-only MPC, and PPO and SAC at 30 runs of 204,800 steps. The MPC is
-   the task's `observation_only_mpc(env, params, plan)` in its `oracle.py`, or
-   else in `src/target_gym/observing/<task>.py`: an MPC on the true model,
+   the task's `observation_only_mpc(env, params, plan)` in
+   `src/target_gym/observing/<task>.py`, or else in its package's `oracle.py`,
+   which may serve several tasks: an MPC on the true model,
    planning from `target_gym.estimation.Estimator`'s belief. It gets each
    scenario's configuration and the planner's, noise zeroed. A new builder goes
    in `observing/`, since every module in a task's package is hashed and one
