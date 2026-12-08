@@ -1,0 +1,65 @@
+{
+ "commit": "182e24b8ade064fafd94ce76e28e6382b323999c",
+ "lines": {
+  "mpc": {
+   "J": 107.94559604239882,
+   "J_reference": 100.7202134719475,
+   "beats_reference": false,
+   "commit": "182e24b8ade064fafd94ce76e28e6382b323999c",
+   "probability_of_improvement": 0.25,
+   "read_state": false,
+   "saving": -0.0717371649779488,
+   "saving_ci": [
+    -0.30796452906953564,
+    0.15923956962063113
+   ],
+   "scenarios": [
+    {
+     "J_policy": 107.94559604239882,
+     "J_reference": 100.7202134719475,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.0717371649779488,
+     "scenario": "normal",
+     "weight": 1.0
+    }
+   ],
+   "scoring_seconds": 895.6,
+   "seeds": [
+    200,
+    201,
+    202,
+    203
+   ],
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "worst": "normal"
+  }
+ },
+ "parts": {
+  "plant": "d5bd816717220a85",
+  "reference": "c4c3dc68bc466702",
+  "scoring": "0e678a387e989067"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "four_tank-v7",
+ "task": "four_tank",
+ "weights": {
+  "normal": 1.0
+ }
+}

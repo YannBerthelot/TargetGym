@@ -25,20 +25,19 @@ The BMS's state-of-charge error (the design already draws it, `soc_error_std`, f
 ## The reference on these plants
 
 The reference, the charter's PI, runs on every plant from the same reset as
-the design model, by RQMC, 256 episodes a scenario
-(`data/transfer/battery.json`). Its certified method puts mirrored pairs on
-the price days (`certified.AUTO`); the record runs plain RQMC there until
-`record_transfer` takes such methods. It costs GBP 1.80e-3 a 1 s step on the
-design model.
+the design model, by its certified method (`certified.AUTO`): RQMC with
+mirrored pairs on the price days and plain RQMC on the others, 256 episodes a
+scenario (`data/transfer/battery.json`). It costs GBP 1.80e-3 a 1 s step on
+the design model.
 
 | Split, level | Gap at the median plant | Gap on the worst plant |
 | --- | --- | --- |
-| dev, 1 | +0.4 % | +1.1 % |
-| test, 1 | +0.4 % | +1.1 % |
-| dev, 3 | +20.0 % | +80.7 % |
-| test, 3 | +8.1 % | +81.2 % |
+| dev, 1 | +0.2 % | +0.5 % |
+| test, 1 | +0.2 % | +0.5 % |
+| dev, 3 | +4.2 % | +18.1 % |
+| test, 3 | +2.2 % | +18.3 % |
 
 It never trips. No null policy beats it on the level-1 dev plants, so the
 record's gates pass, though by little: a zero baseline (the null "constant
-0.5") costs 3.6 % more on the median plant, and 3.1 % more on the design
+0.5") costs 3.4 % more on the median plant, and 3.2 % more on the design
 model.

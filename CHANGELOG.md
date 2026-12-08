@@ -24,7 +24,7 @@ They stay unscored.
 - Each has a transfer record, and the gates pass on all three. The boiler's
   reference costs GBP 112 a year on the design model and GBP 590 to 1,260 at
   the median level-1 plant. four_tank's worst plant costs it up to 20 % more,
-  and the battery's up to 81 % more at level 3. None trips at level 1.
+  and the battery's up to 18 % more at level 3. None trips at level 1.
 - `certified.AUTO`: rqmc on the boiler and four_tank. On the battery,
   mirrored pairs on its price days and rqmc on the others. A census of 4,096
   episodes per scenario saw no trip.

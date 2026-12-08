@@ -1,0 +1,120 @@
+{
+ "commit": "182e24b8ade064fafd94ce76e28e6382b323999c",
+ "lines": {
+  "mpc": {
+   "J": 0.0015264627467726744,
+   "J_reference": 0.0017610732006224125,
+   "beats_reference": false,
+   "commit": "182e24b8ade064fafd94ce76e28e6382b323999c",
+   "probability_of_improvement": 0.07576799633195783,
+   "read_state": false,
+   "saving": 0.1332201601653017,
+   "saving_ci": [
+    -0.008427425081356077,
+    0.3242220130497453
+   ],
+   "scenarios": [
+    {
+     "J_policy": 0.0004901841679650361,
+     "J_reference": 0.00032128982279228867,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.5256759884421747,
+     "scenario": "normal",
+     "weight": 0.871160018340211
+    },
+    {
+     "J_policy": 0.02386109079454639,
+     "J_reference": 0.03221958892952381,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.25942286704093453,
+     "scenario": "price spike",
+     "weight": 0.027510316368638238
+    },
+    {
+     "J_policy": 0.009033824950002663,
+     "J_reference": 0.012533032276798702,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.27919878043191615,
+     "scenario": "negative price",
+     "weight": 0.04585052728106373
+    },
+    {
+     "J_policy": 0.0006570939099086203,
+     "J_reference": 0.000563925203419043,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.16521465244805755,
+     "scenario": "long deviation",
+     "weight": 0.009170105456212746
+    },
+    {
+     "J_policy": 0.0004901841679650361,
+     "J_reference": 0.0003212899411824924,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.5256754262549788,
+     "scenario": "wrong estimate",
+     "weight": 0.04585052728106373
+    },
+    {
+     "J_policy": 0.0006570939099086203,
+     "J_reference": 0.0005639256142043819,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.1652138036604094,
+     "scenario": "long deviation, wrong estimate",
+     "weight": 0.0004585052728106373
+    }
+   ],
+   "scoring_seconds": 3676.4,
+   "seeds": [
+    200,
+    201,
+    202,
+    203
+   ],
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "worst": "normal"
+  }
+ },
+ "parts": {
+  "plant": "f3bbee83f17f4ccf",
+  "reference": "f8df1760962e909d",
+  "scoring": "4a8a96c7bf73d3c6"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "battery-v6",
+ "task": "battery",
+ "weights": {
+  "long deviation": 0.009170105456212746,
+  "long deviation, wrong estimate": 0.0004585052728106373,
+  "negative price": 0.04585052728106373,
+  "normal": 0.871160018340211,
+  "price spike": 0.027510316368638238,
+  "wrong estimate": 0.04585052728106373
+ }
+}
