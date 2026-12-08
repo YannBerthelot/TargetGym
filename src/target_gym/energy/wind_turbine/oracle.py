@@ -38,11 +38,17 @@ section 5.4), run by ``target_gym.oracles.controller.Oracle``:
   at rated (G12); the ceiling plans the score alone;
 - limit: on every visited state, the rotor speed under the safety system's
   overspeed level less K11h's hold, and the overspeed supervisor's margin h
-  (``env.supervisor_margin``, on the model's own acceleration) where its level s
-  is under ``SUPERVISOR_LEVEL``, as one row, their smooth maximum, elastic at the
-  trip cost per unit (T3). The model leaves the supervisor's blend out, which
-  moves no command there by more than that share of the way to feather. The
-  hold is the trip's alone;
+  (``env.supervisor_margin``, on the model's own acceleration) under the h at
+  which its level sigmoid(h / eps) is ``SUPERVISOR_LEVEL``, as one row, their
+  smooth maximum, elastic at the trip cost per unit (T3). The row bounds that
+  margin term alone: the plant's level s is the smooth maximum of it and the
+  gust look-ahead (``env.run_on``), which the row leaves out. The model leaves
+  the supervisor's blend out, which moves a command s of the way to feather, so
+  the model is the plant's only while s is small. Run in closed loop on the
+  plant (2026-12-08), normal turbulence kept s under 4e-4 at 19 and 25 m/s;
+  in the extreme operating gust the row held the margin term under the level
+  while the look-ahead took s to 1.6e-3 at 19 m/s and 0.015 at 25 m/s (Iref
+  0.14), 3.5e-3 and 0.11 at Iref 0.16. The hold is the trip's alone;
 - the converter's power limit: the env loads the rotor with no more torque than
   delivers the set point (``env.compute_velocity``). The model keeps its torque
   free and pays for power above the set point at ten times the energy price, a
@@ -378,9 +384,11 @@ def rainflow_rows(stack, depth, moment, moments, exponent):
     return centres, scales, float(constant)
 
 
-#: The supervisor's level a plan keeps under (ours): its blend then moves a
-#: command by under 0.1 % of the way to its protection, so the model, which
-#: leaves the blend out, stays the plant's.
+#: The level the supervisor's margin term keeps under on a plan (ours): where
+#: the plant's level is under it, the blend moves a command by under 0.1 % of
+#: the way to its protection, so the model, which leaves the blend out, stays
+#: the plant's. The row does not hold the gust look-ahead, the level's other
+#: term (module docstring).
 SUPERVISOR_LEVEL = 1.0e-3
 
 
