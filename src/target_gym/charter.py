@@ -95,7 +95,41 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: distillation joined once its observation-only MPC beat the frozen cascade
 #: with an interval above zero on PR 228's score (owner, picker 2026-11-29;
 #: +6.6 % on 2026-11-30).
-FLAGSHIP = ("reactor", "hvac", "cstr", "wind_turbine", "distillation")
+#:
+#: A task joins with the owner's pick by appending its name here, on a line of
+#: its own, and one entry in each place that reads the set: the same name in
+#: ``tests/test_flagship.py``'s ``ORDER``; ``extra=None`` in the registry (and out
+#: of ``tests/test_charter.py``'s Extra list); its name in ``EXPERT_REFERENCE``
+#: if its reference is its shipped expert, or ``tests/test_reference.py`` reads
+#: it as a ladder task; if it joins ``EXPERT_REFERENCE``, its name in the
+#: expected lists of the two tests that hard-code the tasks the recorder can
+#: run, ``tests/test_charter.py``'s
+#: ``test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_reactor`` and
+#: ``test_charter_tasks_leave_out_extra_tasks``; what its ceiling reads in
+#: ``CEILING_READS``, with a few of its words in
+#: ``tests/test_ceiling_foresight.py``'s ``NAMED``; its observation ranges in
+#: ``scaled.SCALES``; its tags in ``suite.CAPABILITIES`` and their row in
+#: ``docs/capability-profile.md``; its row in ``docs/rl-protocol.md``'s discount
+#: table; its row in the README's scored suite (out of the table below it) and
+#: its name in ``docs/index.md``'s list; its status in its ``PHYSICS.md``; its
+#: noise floor (``scripts/record_charter.py --noise-floor``), committed before
+#: anything of its v1 record runs, since the record's scoring part holds the tie
+#: tolerance the floor sets and a line stamped without it is started afresh; a
+#: ``TASK_LINE_SEEDS`` entry in ``scripts/record_v1.py`` if the owner picked more
+#: than 4 MPC seeds; and its v1 record and card (``scripts/record_v1.py``). Then
+#: the generated pages: ``scripts/generate_env_pages.py`` and
+#: ``generate_env_reference.py`` (the results page is built with the docs).
+#: ``first_order`` never joins and never gets a frozen reference: it is a
+#: fixture (``FIXTURES``) and the example of ``tests/test_reference.py``'s
+#: ``test_a_task_with_no_frozen_reference_is_refused_with_those_that_have_one``
+#: (owner, via the pilot, 2026-12-07).
+FLAGSHIP = (
+    "reactor",
+    "hvac",
+    "cstr",
+    "wind_turbine",
+    "distillation",
+)
 
 #: What each scored task's ceiling reads that its policy does not observe (owner,
 #: picker 2026-11-25, "Report foresight, name it plainly"): the ceiling stays the

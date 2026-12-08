@@ -13,7 +13,9 @@ on the same windows, and its line names them.
 - ``nothing``: the actuators held where the reset left them;
 - ``expert``: the frozen reference, ``tg.make_reference``;
 - ``mpc``: the task's observation-only MPC, ``observation_only_mpc(env,
-  params, plan)`` in its package's ``oracle`` module, built on each scenario's
+  params, plan)`` in its package's ``oracle`` module, else in
+  ``target_gym/observing/<task>.py``, which no part hashes (a module added to
+  the package would move a stamp), built on each scenario's
   configuration ``params`` and the planner's ``plan``, its noise zeroed
   (``experts.mpc.plan_params``), as ``make_mpc`` is handed them
   (``target_gym.estimation.ObservationOnly`` makes one);
@@ -24,6 +26,12 @@ on the same windows, and its line names them.
 The record is ``src/target_gym/data/v1_records/<task>.json``, written after each
 line, so a stopped run resumes with the lines it lacks; ``--again`` records
 the named lines again.
+
+A task outside the scored set (``charter.FLAGSHIP``) that has a frozen
+reference is recorded in unscored mode: only the lines ``--lines`` names, on
+the same seeds, protocol and assembly, into
+``src/target_gym/data/unscored_lines/<task>.json``, with no readiness check and
+no card, since no freeze reads it.
 
 A line run on the host (``nothing``, ``mpc``) can be recorded in parallel, for
 an MPC whose episode takes hours. ``--episodes normal:200,normal:201 --lines
@@ -84,6 +92,16 @@ KEPT += ("run_savings", "beats_reference", "scenarios", "read_state", "days")
 #: 2026-12-05, "4 MPC seeds per scenario"). Room needs only an interval above
 #: zero, which 4 seeds give.
 LINE_SEEDS = {"mpc": 4}
+#: A task's own sizes where the owner picked more seeds for a line, as
+#: ``{"task": {"mpc": 10}}`` with the pick beside it: each build adds its own
+#: entry (``charter.FLAGSHIP``'s checklist).
+TASK_LINE_SEEDS: dict[str, dict[str, int]] = {}
+
+
+def line_seeds(task: str, line: str, seeds: int) -> int:
+    """How many of the record's ``seeds`` seeds ``line`` of ``task`` runs on."""
+    own = TASK_LINE_SEEDS.get(task, {})
+    return min(seeds, own.get(line, LINE_SEEDS.get(line, seeds)))
 
 
 def scenario_params(task: str, scenario: str):
@@ -141,19 +159,34 @@ def mpc(task: str):
     from target_gym.experts.mpc import plan_params
 
     spec = registry.get(task)
-    module = type(spec.make_env()).__module__.rsplit(".", 1)[0]
-    oracle = importlib.import_module(f"{module}.oracle")
-    build = getattr(oracle, "observation_only_mpc", None)
-    if build is None:
-        raise LookupError(
-            f"{task} has no observation-only MPC yet: add "
-            f"observation_only_mpc(env, params, plan) to {module}.oracle"
-        )
+    build = _builder(task)
     env, out = spec.make_env(), {}
     for s in v1.scenario_names(task):
         params = scenario_params(task, s)
         out[s] = build(env, params, plan_params(spec, params))
     return out
+
+
+def _builder(task: str):
+    """``observation_only_mpc(env, params, plan)`` from the task's package's
+    ``oracle`` module, else from ``target_gym.observing.<task>``, which no part
+    hashes (``provenance.OBSERVING``)."""
+    package = type(registry.get(task).make_env()).__module__.rsplit(".", 1)[0]
+    places = (f"{package}.oracle", f"target_gym.observing.{task}")
+    for name in places:
+        try:
+            module = importlib.import_module(name)
+        except ModuleNotFoundError as missing:
+            if missing.name not in (name, name.rsplit(".", 1)[0]):
+                raise
+            continue
+        build = getattr(module, "observation_only_mpc", None)
+        if build is not None:
+            return build
+    raise LookupError(
+        f"{task} has no observation-only MPC yet: add "
+        f"observation_only_mpc(env, params, plan) to {places[1]}"
+    )
 
 
 def host() -> dict:
@@ -185,7 +218,7 @@ def _stamp(task: str, line: str) -> dict:
     """What a host line's episode depends on in the tree: the task's parts and
     the line's own code (the MPC's oracle fingerprint, which the parts leave out)."""
     spec = registry.get(task)
-    code = provenance.oracle_fingerprint(spec) if line == "mpc" else None
+    code = provenance.mpc_line_fingerprint(spec) if line == "mpc" else None
     return {"parts": v1.manifest(task)["parts"], "code": code}
 
 
@@ -320,7 +353,10 @@ def record_line(
             raise ValueError(f"{line} is not run on the host, so not assembled")
         saved = Saved(task, line, assemble)
     start = time.perf_counter()
-    result = scorecard.score(task, policy, seeds=seeds, episodes=saved)
+    unscored = mode(task) == "unscored"  # measured for its record, not published
+    result = scorecard.score(
+        task, policy, seeds=seeds, episodes=saved, unscored=unscored
+    )
     out = summary(result, time.perf_counter() - start)
     out["stack"] = stack()
     if saved is not None:
@@ -363,7 +399,7 @@ def record(
         if line in rec["lines"] and not again:
             print(f"{line}: recorded, kept")
             continue
-        own = rec["seeds"][: LINE_SEEDS.get(line, len(rec["seeds"]))]
+        own = rec["seeds"][: line_seeds(task, line, len(rec["seeds"]))]
         try:
             got = record_line(task, line, own, runs, steps, assemble)
         except LookupError as missing:  # an MPC the task does not ship yet
@@ -386,10 +422,30 @@ def record(
     return rec
 
 
+def mode(task: str) -> str:
+    """``"scored"`` for a task of ``charter.FLAGSHIP``, ``"unscored"`` for any
+    other with a frozen reference (``data/reference/<task>.json``), whose lines
+    are recorded apart (``v1.UNSCORED``); a task with neither is refused."""
+    from target_gym import reference
+
+    if task in charter.FLAGSHIP:
+        return "scored"
+    if reference.path(task).is_file():
+        return "unscored"
+    raise ValueError(
+        f"{task} is not scored and has no frozen reference "
+        f"({reference.path(task)}): freeze one first"
+    )
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("task", choices=sorted(charter.FLAGSHIP))
-    parser.add_argument("--lines", default=",".join(v1.LINES))
+    parser.add_argument(
+        "task",
+        help="a scored task, or any other with a frozen reference, whose lines "
+        "--lines names are recorded apart",
+    )
+    parser.add_argument("--lines", help=f"default: all of {','.join(v1.LINES)}")
     parser.add_argument("--again", action="store_true", help="record the lines again")
     parser.add_argument(
         "--episodes",
@@ -402,7 +458,13 @@ def main(argv=None) -> int:
         help="record the host lines --lines names from .v1_episodes/ alone",
     )
     args = parser.parse_args(argv)
-    lines = [x for x in args.lines.split(",") if x]
+    try:
+        kind = mode(args.task)
+    except ValueError as refused:
+        parser.error(str(refused))
+    if kind == "unscored" and not args.lines:
+        parser.error(f"{args.task} is unscored: name the lines it records, --lines")
+    lines = [x for x in (args.lines or ",".join(v1.LINES)).split(",") if x]
     unknown = sorted(set(lines) - set(v1.LINES))
     if unknown:
         parser.error(f"no such lines {unknown}; the lines are {list(v1.LINES)}")
@@ -419,9 +481,12 @@ def main(argv=None) -> int:
         return 0
     if args.assemble and not set(lines) <= set(HOST_LINES):
         parser.error(f"--assemble records host lines only: {'|'.join(HOST_LINES)}")
-    rec = record(
-        args.task, lines, args.again, assemble=EPISODES if args.assemble else None
-    )
+    root = v1.RECORDS if kind == "scored" else v1.UNSCORED
+    assemble = EPISODES if args.assemble else None
+    rec = record(args.task, lines, args.again, root=root, assemble=assemble)
+    if kind == "unscored":  # no freeze reads it: no readiness, no card
+        print(f"unscored lines {sorted(rec['lines'])}: {root / f'{args.task}.json'}")
+        return 0
     missing = v1.ready(rec, v1.manifest(args.task)["parts"])
     print("ready to freeze" if not missing else "not ready: " + "; ".join(missing))
     import generate_cards
