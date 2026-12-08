@@ -13,6 +13,7 @@ from target_gym.base import (
 )
 from target_gym.expert_access import RegistryExperts
 from target_gym.overhead_crane.env import (
+    SUBSTEPS,
     CraneParams,
     CraneState,
     check_is_terminal,
@@ -34,6 +35,10 @@ class OverheadCrane(RegistryExperts, environment.Environment[CraneState, CranePa
     """
 
     registry_name: str = "overhead_crane"
+    #: What a trip's restart carries over (``base.failure_kernel``): the move,
+    #: its set-down spot and the rope the load hangs on, which the scenario drew
+    #: and no policy chooses (docs/proposals/long-strata.md, S2).
+    OUTSIDE_WORLD = ("target", "L")
     obs_value_index: int = 0
     tracked_names: tuple = ("trolley x (m)",)
     obs_target_index: int = 4
@@ -48,8 +53,20 @@ class OverheadCrane(RegistryExperts, environment.Environment[CraneState, CranePa
         FieldReading("theta", sigma=0.001),
     )
 
-    def __init__(self):
+    def __init__(self, integration_method: str = "rk4_5"):
+        # RK4 at five 10 ms substeps (PHYSICS.md, Model) is the plant; the
+        # other families are refused here, at construction.
+        if integration_method != f"rk4_{SUBSTEPS}":
+            raise ValueError(
+                f"overhead_crane integrates rk4_{SUBSTEPS} only, got {integration_method!r}"
+            )
         self.obs_shape = (5,)
+        self.integration_method = integration_method
+
+    def restart_plant(self, key, state, params):
+        """A trip's restart: the move made again from ``x_start``, the pick drawn
+        afresh on the rope the load hangs on, so its swing fits that rope."""
+        return self.reset_env(key, params.replace(rope=(state.L, state.L)))[1]
 
     @property
     def default_params(self) -> CraneParams:

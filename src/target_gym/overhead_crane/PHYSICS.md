@@ -63,6 +63,7 @@ leaves the load behind, within `2 a_max / g`.
 | `band` | 4 cm | [S05], Hanford's need for remote positioning |
 | `speed_band` | 2 cm/s, the trolley's | ours |
 | `crane_hour` | $68,080 / 2 080 h | [BLS], the operator's median pay |
+| `failure_cost` | 4.5459e-4 $, one step of crane time | [BLS], as `crane_hour` |
 | `trip_distance` | 0.5 m, the hook from the trolley | ours |
 | `restart_steps` | the window plus 5 min (1200 + 6000) | ours |
 
@@ -102,8 +103,10 @@ of the spot [S05]: the trolley's offset plus the hook's swing amplitude,
 at most 4 cm, with the trolley under 2 cm/s (ours). A trip, the hook more than
 0.5 m from the trolley or the trolley past an end stop, ends the move and
 charges the rest of the window plus a 5 min recovery (ours), so tripping never
-pays. A load still swinging at the window's end has paid every step it was out
-of the band, so nothing at the end can be gamed.
+pays. The move then starts again from `x_start` to the same spot on the same
+rope, the outside world a restart carries, with its pick drawn afresh. A load
+still swinging at the window's end has paid every step it was out of the band,
+so nothing at the end can be gamed.
 
 **Scenarios** (`scenarios.py`, all ours): `long_move`, a 3 to 5 m rope over a
 6 to 12 m move; `short_move`, a 6 to 10 m rope over 2 to 5 m; and `off_centre`,

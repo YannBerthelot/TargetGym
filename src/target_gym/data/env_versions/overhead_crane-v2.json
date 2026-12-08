@@ -1,5 +1,5 @@
 {
-  "fingerprint": "f6e2891699e907fb",
-  "note": "overhead_crane-v2: the new task's first stamp (2026-12-08), -v2 as every new task ships",
-  "stamped": "2026-12-08T13:09:33+00:00"
+  "fingerprint": "43b807967608cea3",
+  "note": "overhead_crane-v2, re-stamped in place (2026-12-08): a trip's restart now makes the same move again on the same rope (OUTSIDE_WORLD, restart_plant); the env class names its integrator. v2 was never released, so it keeps its number",
+  "stamped": "2026-12-08T15:08:33+00:00"
 }
