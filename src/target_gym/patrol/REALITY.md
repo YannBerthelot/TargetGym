@@ -234,6 +234,11 @@ given.
 - **[N4]** Hanson, Andrade and Pahle, "Experimental Measurements of Passenger Ride
   Quality During Aircraft Wake Surfing", 2018. Full text read. It gives M 0.75 for the
   flights where [N1] gives M 0.7. <https://ntrs.nasa.gov/citations/20180004506>
+- **[D1]** Sun, *The 1090 Megahertz Riddle: A Guide to Decoding Mode S and ADS-B
+  Signals*, 2nd edition, TU Delft OPEN Publishing, 2021, "ADS-B airborne velocity":
+  subtype 1 broadcasts each ground-velocity component in 1 kt and the vertical rate
+  in 64 ft/min. Chapter read (2026-12-08).
+  <https://mode-s.org/1090mhz/content/ads-b/5-airborne-velocity.html>
 - **[M1]** WMO Guide to Instruments and Methods of Observation (WMO-No. 8), 2018
   preliminary edition, aircraft-based observations, section 3.4.1. Full text read.
   <https://old.wmo.int/extranet/pages/prog/www/IMOP/publications/CIMO-Guide/Prelim_2018_ed/8_II_3_en_MR_clean.pdf>

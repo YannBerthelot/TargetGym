@@ -4,15 +4,15 @@
 The wingman reads the lead as ADS-B In does (the owner, 2026-12-08): range
 (obs 10, and again as the tracked value, obs 19), azimuth (obs 11) and
 elevation (obs 12), worked out from the lead's position reports and its own
-fix. So the family's relative-position error and datalink age reach those
-channels: the relative GPS error as a range bias and, over the slot's nearest
-range, as a bearing bias; the datalink's age on all four together. Its own
+fix, and the lead's broadcast velocity (obs 21-23). So the family's
+relative-position error and datalink age reach those channels: the relative
+GPS error as a range bias and, over the slot's nearest range, as a bearing
+bias; the datalink's age on every report together. Its own
 instruments and controls are the family's (``_wingman``): altimeter, attitude,
 throttle and bank lag.
 
-Left out, with the reason: the lead's relative heading and speed (the
-observation does not carry them); the slot and the route (the job's
-definition).
+Left out, with the reason: the lead's attitude (the observation does not carry
+it); the slot and the route (the job's definition).
 """
 
 import math
@@ -38,8 +38,9 @@ NEAR = math.hypot(34.0, 17.0)
 BEARING = (
     f"{RGPS}: 3 ft across the line of sight at the slot's nearest range, {NEAR:.0f} m"
 )
-#: The channels ADS-B's reports reach: range, azimuth, elevation, the range again.
-REPORTED = (10, 11, 12, 19)
+#: The channels ADS-B's reports reach: range, azimuth, elevation, the range
+#: again, the lead's velocity.
+REPORTED = (10, 11, 12, 19, 21, 22, 23)
 
 ENTRIES = (
     Entry(

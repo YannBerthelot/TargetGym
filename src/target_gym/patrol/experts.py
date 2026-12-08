@@ -18,10 +18,8 @@ import numpy as np
 from flax import struct
 
 from target_gym.experts.pid import (
-    DERIVATIVE_FILTER_RATIO,
     Controller,
     _wrap_angle,
-    filtered_derivative,
 )
 from target_gym.plane.dynamics import BANK_DEMAND_MAX, PITCH_DEMAND_MAX
 from target_gym.plane.experts_tecs import AIRLINER, TECSParams
@@ -48,6 +46,8 @@ _E_RIGHT_AXIS = np.eye(26, dtype=np.float32)[_E_RIGHT]
 _RANGE, _AZ, _EL = 10, 11, 12
 _RB_SLOT_BACK, _RB_SLOT_RIGHT, _RB_SLOT_UP = 13, 14, 15
 _RB_POWER = 16
+#: The lead's broadcast ground velocity (x, y, z) in the range-and-bearing one.
+_RB_V_LEAD = 21
 
 
 #: The Hornet's TECS: AIRLINER's gains with the Hornet's own flight test at the
@@ -87,8 +87,6 @@ class FormationHoldParams(HornetGuidanceParams):
     ``y_band`` of the slot, and to at most ``int_max``. ``k_omega`` filters
     the lead's turn rate, ``k_ref`` the demands' rates the autopilot is fed
     forward, and ``k_eng`` closes the throttle on the engine's power state.
-    ``t_rate`` is the filter time on the range-and-bearing estimator's lead
-    velocity, 0 for the raw difference.
     """
 
     # Tuned on training seeds 100-109, one set for every follower (both
@@ -105,7 +103,6 @@ class FormationHoldParams(HornetGuidanceParams):
     k_ref: float = 0.3  # per step [engine and energy]
     # Provisional: lowest mean RMS slot error of 15, 20, 30, 40 and 60 s on the
     # noisy training seeds, ahead of the expert protocol on noisy plants.
-    t_rate: float = 20.0  # s
     # Set, not tuned: limits for a join from far out, beyond the 40 m spawn
     # noise. The closure reaches 20 m/s 500 m out, about 9% of cruise. A correction of 0.5 rad off the
     # slot's track, inside L1's 45 deg capture limit, binds 1.3 km out, short
@@ -143,10 +140,9 @@ class FormationHoldParams(HornetGuidanceParams):
 
 @struct.dataclass
 class FormationHoldState(Plane3DGuidanceState):
-    """The autopilot's memory, the two integrals, the lead's last heading and
-    filtered turn rate, the last demands and their filtered rates, and for
-    the range-and-bearing estimator the filtered relative position and the last own
-    velocity (``started`` is set from the second step on)."""
+    """The autopilot's memory, the integrals, the lead's last heading and
+    filtered turn rate, and the last demands and their filtered rates
+    (``started`` is set from the second step on)."""
 
     started: float = 0.0
     int_back: float = 0.0
@@ -157,10 +153,6 @@ class FormationHoldState(Plane3DGuidanceState):
     v_dem_prev: float = 0.0
     h_rate: float = 0.0
     v_rate: float = 0.0
-    dx_prev: float = 0.0
-    dy_prev: float = 0.0
-    vx_prev: float = 0.0
-    vy_prev: float = 0.0
     int_up: float = 0.0
 
 
@@ -352,13 +344,11 @@ def patrol_hold_step(params, state, obs, xp=jnp):
 
 
 def patrol_range_bearing_hold_step(params, state, obs, xp=jnp):
-    """The same hold behind an estimator of the lead from range and bearings.
-
-    Range, azimuth and elevation fix where the lead is; its velocity is the
-    filtered rate of that position, taken with the follower's own motion over
-    the last step added back. Both aircraft fly in much the same air, so the lead's heading is its
-    track less the crab the follower itself flies at. The slot error follows
-    from the relative position in that lead frame.
+    """The same hold on what ADS-B In gives: range, azimuth and elevation fix
+    where the lead is, and the lead's broadcast ground velocity is its
+    velocity (the owner, 2026-12-08). Both aircraft fly in much the same air, so
+    the lead's heading is its track less the crab the follower itself flies at.
+    The slot error follows from the relative position in that lead frame.
     """
     psi = obs[_PSI]
     rng, az, el = obs[_RANGE], obs[_AZ], obs[_EL]
@@ -368,21 +358,7 @@ def patrol_range_bearing_hold_step(params, state, obs, xp=jnp):
     dx = ahead * xp.cos(psi) + aside * xp.sin(psi)
     dy = ahead * xp.sin(psi) - aside * xp.cos(psi)
     dz = rng * xp.sin(el)
-    # The lead's velocity is the filtered rate of its position, which the
-    # follower knows relative to itself, so the filter's memory slides back
-    # with the follower. It starts as if the lead flew the follower's velocity.
-    started = state.started > 0.0
-    v_own = obs[0:2]
-    v_prev = xp.where(started, xp.stack([state.vx_prev, state.vy_prev]), v_own)
-    v_mean, dt = 0.5 * (v_own + v_prev), params.dt
-    slide = xp.where(started, dt, params.t_rate + dt)
-    memory = xp.where(
-        started, xp.stack([state.dx_prev, state.dy_prev]), xp.stack([dx, dy])
-    )
-    Kd_rate = DERIVATIVE_FILTER_RATIO * params.t_rate
-    v_lead, filtered = filtered_derivative(
-        xp.stack([dx, dy]), memory - slide * v_mean, 1.0, Kd_rate, dt
-    )
+    v_lead = obs[_RB_V_LEAD : _RB_V_LEAD + 2]
     crab = _wrap_angle(xp.arctan2(obs[1], obs[0]) - psi, xp)
     psi_lead = xp.arctan2(v_lead[1], v_lead[0]) - crab
     fwd, right = _lead_axes(psi_lead, xp)
@@ -402,11 +378,7 @@ def patrol_range_bearing_hold_step(params, state, obs, xp=jnp):
         psi_lead,
         (slot_back, slot_right),
         obs[_RB_POWER],
-        obs[3],
-        dx_prev=filtered[0],
-        dy_prev=filtered[1],
-        vx_prev=obs[0],
-        vy_prev=obs[1],
+        obs[3] - obs[_RB_V_LEAD + 2],
     )
 
 
@@ -422,11 +394,6 @@ HOLD = FormationHoldParams(
     tau_hdg=3.0,
     tecs=HORNET_TECS.replace(spd_weight=0.5),
     law=1.0,
-    # The range from vision, not TCAS's 15 m, so the lead's velocity is the
-    # raw difference: the lowest mean RMS slot error of 0, 0.25, 0.5, 1, 2, 3,
-    # 5, 10 and 20 s on training seeds 100-103 (2026-11-10). Kept on ADS-B's
-    # 5.1 m reports (2026-12-08), on which it flies those seeds without a trip.
-    t_rate=0.0,
     # The lead's turn rate unfiltered, its heading's raw difference: filtered
     # (0.3 and 0.6), the formation's wingmen fell a step further behind a
     # reversal and tripped (training seeds 100-109, 2026-11-10).

@@ -428,6 +428,7 @@ against the distance at which the slot sits from the lead.
 | 18 | aileron deflection (rad) |
 | 19 | range to the lead (m), the tracked value |
 | 20 | distance from the lead to the slot (m), its target |
+| 21-23 | the lead's broadcast ground velocity: x, y, up (m/s) |
 
 ### Scoring
 
@@ -455,10 +456,10 @@ surfaces. The height and speed demands go to TECS as
 they are, with only their rates filtered. Unfiltered, every step-to-step wobble
 of the lead's track reaches the pitch loop.
 
-On `patrol_range_bearing` an estimator feeds the same hold. Range, azimuth and
-elevation fix the relative position. The lead's velocity is the filtered rate of
-that position, with the follower's own motion added back, and its heading is
-that track less the crab the follower flies in the same air.
+On `patrol_range_bearing` the same hold reads what ADS-B In gives. Range,
+azimuth and elevation fix the relative position, the lead's broadcast velocity
+is its velocity, and its heading is that track less the crab the follower flies
+in the same air.
 
 The gains were tuned on training seeds 100-109 and checked once on held-out
 seeds 200-209 (`scripts/tune_formation_hold.py`,
@@ -567,7 +568,7 @@ those slots: it is stricter than NASA's requirement there too.
 | environment | steps | step (s) | episode | action | obs | float state |
 | --- | --- | --- | --- | --- | --- | --- |
 | `patrol` | 200 | 1 | 3 min | 3 in [-1, 1] | 26 | 219 |
-| `patrol_range_bearing` | 200 | 1 | 3 min | 3 in [-1, 1] | 21 | 219 |
+| `patrol_range_bearing` | 200 | 1 | 3 min | 3 in [-1, 1] | 24 | 219 |
 | `wake_surf` | 1800 | 1 | 30 min | 3 in [-1, 1] | 26 | 219 |
 
 `float state` counts the scalar and array float fields the state carries,
@@ -661,6 +662,8 @@ in 5.1 m and 25 ft resolution [REALITY.md, N1]:
 | --- | --- | --- | --- | --- | --- |
 | `lead.x`, `lead.y` | 0.27 m | 5.1 m | Lead GNSS fix as ADS-B reports it | Corrected (the fix), sourced (the resolution) | [NASA AFF](https://ntrs.nasa.gov/api/citations/20030005820/downloads/20030005820.pdf); [REALITY.md, N1] |
 | `lead.z` | 0.2 m | 25 ft | Lead baro altitude as ADS-B reports it | Sourced (the resolution) | [REALITY.md, N1] |
+| `lead.x_dot`, `lead.y_dot` | 0.03 m/s | 1 kt | Lead ground velocity as ADS-B broadcasts it, each component | Ceiling (the scatter, as `x_dot`), sourced (the resolution) | [NovAtel OEM7](https://docs.novatel.com/OEM7/Content/Technical_Specs_Receiver/SMART7_Performance_Specs.htm); [REALITY.md, D1] |
+| `lead.z_dot` | 0.03 m/s | 64 ft/min | Lead vertical rate as ADS-B broadcasts it | Placeholder (the scatter), sourced (the resolution) | [REALITY.md, D1] |
 
 Range, azimuth and elevation have no draw of their own: they are worked out from
 the lead's reports and the wingman's own fix, so they inherit both. Straight
@@ -674,9 +677,12 @@ The tracked value is that same range, not a second instrument. The datalink's ag
 is the transfer track's (`docs/transfer/patrol_range_bearing.md`); the design
 model reads the reports when they are made.
 
-The lead's velocities are declared on this task too, with the figures above, but
-the observation does not show them. They reach only the measured reward, through
-the slot error and `lead.psi`.
+The lead's broadcast velocity is in the observation (obs 21-23, the owner,
+2026-12-08, "Add broadcast velocity"): on the camera's figures this task had no
+trip in 4 096 census episodes, but on ADS-B's 5.1 m position steps its expert,
+differencing the lead's position, collided with the lead in 6 (0.15 %). With the
+lead's velocity as ADS-B gives it, the task is `patrol` read in range and
+bearing, without the lead's attitude.
 
 The figure the tracked altitude rests on is weak. No air data computer publishes
 its scatter, so 0.2 m comes from a ground test set, and the benchmark runs at
@@ -684,14 +690,10 @@ its scatter, so 0.2 m comes from a ground test set, and the benchmark runs at
 ground velocity figure is a receiver's accuracy, so true scatter is smaller, and
 the vertical speed figure is a placeholder.
 
-The expert reads these values, and so does every tuner. The range-and-bearing
-estimator takes the lead's velocity as the filtered rate of the lead's position
-(`t_rate`): 20 s while the range carried TCAS's 15 m, whose raw difference was
-21 m/s of speed noise; 0, the raw difference, since 2026-11-10. On ADS-B's 5.1 m
-steps the raw difference carries about 2.1 m/s, and the expert flies its training
-seeds without a trip on it.
-The difference's step of lag still leaves this expert short of the 10 ft limit: the
-expert protocol on noisy plants has to replace this estimator. The oracle plans and acts on the true state, so it stays
+The expert reads these values, and so does every tuner. Until 2026-12-08 the
+range-and-bearing expert took the lead's velocity as the filtered rate of its
+position (`t_rate`, 20 s on TCAS's 15 m, then 0, the raw difference, on the
+seen range); it now reads the broadcast velocity. The oracle plans and acts on the true state, so it stays
 a full-state bound. `reward`, trips and the score read the true state.
 `info["measured_reward"]` is the same cost on the field readings, with any trip
 taken from the true state. A channel reading stays out of it.

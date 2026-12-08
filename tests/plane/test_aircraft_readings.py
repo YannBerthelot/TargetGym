@@ -17,7 +17,10 @@ the code:
   those reports and the wingman's own fix, so straight behind at range R they
   scatter, unrounded, by ``0.27 m x sqrt(2)``, ``0.27 m x sqrt(2) / R`` and
   ``0.2 m x sqrt(2) / R``. Elevation has one altitude path with ``lead.z``, so
-  rounded it scatters by ``25 ft / sqrt(12) / range``: 0.0088 rad at 250 m.
+  rounded it scatters by ``25 ft / sqrt(12) / range``: 0.0088 rad at 250 m. The
+  lead's broadcast velocity (obs 21-23, the owner, 2026-12-08, "Add broadcast
+  velocity") is its ground velocity in ADS-B's steps, 1 kt a horizontal
+  component and 64 ft/min of vertical rate [patrol/REALITY.md, D1].
 - A trip stays true: a measured copy is charged the trip it is told about.
 
 Figures are written out here, so a wrong table in the source fails.
@@ -397,6 +400,7 @@ def test_at_scale_zero_the_angles_are_the_stored_ones(name):
 
 BO = "patrol_range_bearing"
 RANGE, AZIMUTH, ELEVATION, TRACKED_RANGE = 10, 11, 12, 19
+LEAD_VELOCITY = (21, 22, 23)
 
 
 def test_range_is_one_reading_in_both_its_channels():
@@ -423,6 +427,26 @@ def test_range_and_bearing_are_worked_out_from_the_two_fixes(metres):
     for channel, sigma in expected.items():
         scatter = np.std(draws[:, channel] - true[channel])
         assert scatter == pytest.approx(sigma, rel=SCATTER_REL), f"channel {channel}"
+
+
+def test_the_lead_s_broadcast_velocity_is_its_ground_velocity():
+    _, _, state, true = _task(BO)
+    lead = state.lead
+    np.testing.assert_allclose(
+        true[list(LEAD_VELOCITY)],
+        [float(lead.x_dot), float(lead.y_dot), float(lead.z_dot)],
+        rtol=1e-6,
+    )
+
+
+def test_the_lead_s_broadcast_velocity_lands_on_adsb_resolution():
+    """ADS-B's airborne velocity, subsonic: each ground-speed component in 1 kt,
+    the vertical rate in 64 ft/min [D1]."""
+    draws = _draws(BO)
+    for channel, step in zip(LEAD_VELOCITY, (KT, KT, 64 * FT / 60.0)):
+        k = draws[:, channel] / step
+        tol = 2 * np.spacing(np.abs(draws[:, channel]).max().astype(np.float32))
+        assert np.abs(k - np.round(k)).max() <= tol / step + 1e-3, f"channel {channel}"
 
 
 def test_the_leads_fix_lands_on_adsb_resolution():

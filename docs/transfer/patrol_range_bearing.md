@@ -4,7 +4,7 @@ A hidden plant of `patrol_range_bearing` is the design model with the errors bel
 
 Each magnitude was set from its source before any controller ran on it. A source that grades an error gives the three levels; a source that gives one figure sets level 3, with levels 1 and 2 at one and two thirds of it. Bracketed tags are the sources of `patrol/REALITY.md` and `patrol/PHYSICS.md`. Entries marked unsourced have no published source; the owner accepted each one (2026-12-08).
 
-This wingman reads the lead as ADS-B In does (the owner, 2026-12-08): range, azimuth and elevation, worked out from the lead's position reports and its own fix. So the family's relative-position error and datalink age reach those channels: the relative GPS error as a range bias and, over the slot's nearest range (38 m), as a bearing bias; the datalink's age on all four together. At a 1 s step that age is 0 or 1 step, and level 1 (0.37 s) rounds to none. Its own instruments and controls are the patrol family's. The test-only class is play in the pitch demand.
+This wingman reads the lead as ADS-B In does (the owner, 2026-12-08): range, azimuth and elevation, worked out from the lead's position reports and its own fix, and the lead's broadcast velocity. So the family's relative-position error and datalink age reach those channels: the relative GPS error as a range bias and, over the slot's nearest range (38 m), as a bearing bias; the datalink's age on every report together. At a 1 s step that age is 0 or 1 step, and level 1 (0.37 s) rounds to none. Its own instruments and controls are the patrol family's. The test-only class is play in the pitch demand.
 
 ## The documented deviation
 
@@ -22,6 +22,9 @@ The design model leaves the lead's wake on the lead's track (patrol/PHYSICS.md, 
 | `datalink_delay_11` | generic | Extra delay on the azimuth (obs 11) | 0.3667 | 0.7333 | 1.1 | s | dev, test | 14 CFR 91.227(e): position no later than 2.0 s after measurement, at most 0.6 s of it uncompensated; plus up to 0.5 s between ADS-B's 2 Hz messages [patrol/REALITY.md N1 III.B]: 1.1 s at level 3 |
 | `datalink_delay_12` | generic | Extra delay on the elevation (obs 12) | 0.3667 | 0.7333 | 1.1 | s | dev, test | 14 CFR 91.227(e): position no later than 2.0 s after measurement, at most 0.6 s of it uncompensated; plus up to 0.5 s between ADS-B's 2 Hz messages [patrol/REALITY.md N1 III.B]: 1.1 s at level 3 |
 | `datalink_delay_19` | generic | Extra delay on the range, tracked (obs 19) | 0.3667 | 0.7333 | 1.1 | s | dev, test | 14 CFR 91.227(e): position no later than 2.0 s after measurement, at most 0.6 s of it uncompensated; plus up to 0.5 s between ADS-B's 2 Hz messages [patrol/REALITY.md N1 III.B]: 1.1 s at level 3 |
+| `datalink_delay_21` | generic | Extra delay on the lead's velocity x (obs 21) | 0.3667 | 0.7333 | 1.1 | s | dev, test | 14 CFR 91.227(e): position no later than 2.0 s after measurement, at most 0.6 s of it uncompensated; plus up to 0.5 s between ADS-B's 2 Hz messages [patrol/REALITY.md N1 III.B]: 1.1 s at level 3 |
+| `datalink_delay_22` | generic | Extra delay on the lead's velocity y (obs 22) | 0.3667 | 0.7333 | 1.1 | s | dev, test | 14 CFR 91.227(e): position no later than 2.0 s after measurement, at most 0.6 s of it uncompensated; plus up to 0.5 s between ADS-B's 2 Hz messages [patrol/REALITY.md N1 III.B]: 1.1 s at level 3 |
+| `datalink_delay_23` | generic | Extra delay on the lead's climb rate (obs 23) | 0.3667 | 0.7333 | 1.1 | s | dev, test | 14 CFR 91.227(e): position no later than 2.0 s after measurement, at most 0.6 s of it uncompensated; plus up to 0.5 s between ADS-B's 2 Hz messages [patrol/REALITY.md N1 III.B]: 1.1 s at level 3 |
 | `pitch_attitude_bias` | generic | Bias on the pitch attitude (obs 4) | ±0.002909 | ±0.005818 | ±0.008727 | rad | dev, test | unsourced, accepted by the owner (2026-12-08): an attitude reference half a degree off at level 3 (as the racetrack catalogue) |
 | `bank_attitude_bias` | generic | Bias on the bank (obs 6) | ±0.002909 | ±0.005818 | ±0.008727 | rad | dev, test | unsourced, accepted by the owner (2026-12-08): an attitude reference half a degree off at level 3 (as the racetrack catalogue) |
 | `altimeter_bias` | generic | Bias on the altimeter (obs 2) | ±8.128 | ±16.26 | ±24.38 | m | dev, test | ICAO Doc 9574, 4.2, and FAA AC 91-85B: an RVSM group's mean altimetry system error at most 80 ft |
@@ -32,4 +35,4 @@ The design model leaves the lead's wake on the lead's track (patrol/PHYSICS.md, 
 
 ## Left out, and why
 
-The lead's relative heading and speed (the observation does not carry them); the slot and the route (the job's definition, which the score fixes).
+The lead's attitude (the observation does not carry it); the slot and the route (the job's definition, which the score fixes).

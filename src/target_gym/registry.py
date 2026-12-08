@@ -915,14 +915,11 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         oracle_reads=("experts/pid.py",),
         baselines_note=(
-            "The PID is a lead-state estimator feeding the same formation "
-            "hold the full-observation variant uses. Range with azimuth and "
-            "elevation is a complete relative-position measurement, so the "
-            "only unobservable quantity is the lead's heading, which the slot "
-            "needs because it is expressed in the lead's frame; the estimator "
-            "takes the lead's velocity as the filtered rate of its position, "
-            "with the follower's own motion added back, and its heading from "
-            "that track less "
+            "The PID is the formation hold the full-observation variant uses, "
+            "on what ADS-B In gives: range with azimuth and elevation is a "
+            "complete relative-position measurement, the lead's broadcast "
+            "velocity is its velocity, and its heading, which the slot needs "
+            "because it is expressed in the lead's frame, is that track less "
             "the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true "
             "state, so it is a full-state bound, not a range-and-bearing "
             "controller. On a task defined by what the observation withholds, "

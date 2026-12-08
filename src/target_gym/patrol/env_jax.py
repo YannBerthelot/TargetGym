@@ -84,6 +84,14 @@ _LEAD_MODE_S_ALTITUDE = FieldReading("lead.z", sigma=0.2, step=25 * 0.3048)
 _LEAD_ADSB_FIX = tuple(
     FieldReading(f"lead.{f}", sigma=0.27, step=5.1) for f in ("x", "y")
 )
+#: The lead's velocity as ADS-B In receives it: its ground velocity, read as
+#: ``patrol``'s, broadcast in 1 kt a horizontal component and 64 ft/min of
+#: vertical rate [patrol/REALITY.md, D1].
+_LEAD_ADSB_VELOCITY = (
+    FieldReading("lead.x_dot", sigma=0.03, step=1852.0 / 3600.0),
+    FieldReading("lead.y_dot", sigma=0.03, step=1852.0 / 3600.0),
+    FieldReading("lead.z_dot", sigma=0.03, step=64 * 0.3048 / 60.0),
+)
 
 
 def _read_angles(state: PatrolState, params: PatrolParams) -> PatrolState:
@@ -436,7 +444,8 @@ class PlanePatrol(_PlanePatrolBase):
 
 
 class PlanePatrolRangeBearing(_PlanePatrolBase):
-    """Close patrol with partial (range + bearing) observation (21 values).
+    """Close patrol with partial (range + bearing) observation (24 values): the
+    lead in range and bearing, and its broadcast velocity.
 
     Observation layout: see :func:`target_gym.patrol.env.get_obs_range_bearing`.
     Action (3,): [throttle, pitch demand, bank demand], each in [-1, 1].
@@ -449,21 +458,21 @@ class PlanePatrolRangeBearing(_PlanePatrolBase):
     registry_name: str = "patrol_range_bearing"
 
     # PHYSICS.md section on readings. The wingman reads the lead as ADS-B In
-    # does (the owner, 2026-12-08): its position fix in 5.1 m steps and its baro
-    # altitude in 25 ft steps. Range, azimuth and elevation are worked out from
-    # them and the wingman's own fix, so they inherit both; the tracked value is
-    # that same range, not a second instrument. The lead's velocity is read too,
-    # and reaches only the measured reward.
+    # does (the owner, 2026-12-08): its position fix in 5.1 m steps, its baro
+    # altitude in 25 ft steps and its broadcast velocity in 1 kt and 64 ft/min.
+    # Range, azimuth and elevation are worked out from the fixes, so they
+    # inherit both; the tracked value is that same range, not a second
+    # instrument.
     readings: tuple = (
         *_FOLLOWER,
         *_LEAD_ADSB_FIX,
         _LEAD_MODE_S_ALTITUDE,
-        *_LEAD_VELOCITY,
+        *_LEAD_ADSB_VELOCITY,
     )
 
     def __init__(self, integration_method: str = "rk4_1"):
         super().__init__(integration_method)
-        self.obs_shape = (21,)
+        self.obs_shape = (24,)
 
     def _observe(self, state: PatrolState) -> jnp.ndarray:
         return get_obs_range_bearing(state, xp=jnp)

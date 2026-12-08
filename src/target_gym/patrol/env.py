@@ -927,13 +927,13 @@ def get_obs_full(state: PatrolState, xp=jnp):
 
 
 def get_obs_range_bearing(state: PatrolState, xp=jnp):
-    """Partial (bearing + range) observation (21 values).
+    """Partial (bearing + range) observation (24 values).
 
-    The lead's ADS-B reports, with the wingman's own fix, yield only the range
-    and the azimuth/elevation *bearing* to the lead — no lead
-    velocity, heading or the decomposed slot error.  Recovering the slot then requires the follower to
-    infer the lead's motion.  The tracked scalar is measured range against the
-    commanded slot range.
+    The lead's ADS-B reports, with the wingman's own fix, yield the range and
+    the azimuth/elevation *bearing* to the lead, and the lead's broadcast ground
+    velocity (the owner, 2026-12-08): no lead attitude and no decomposed slot
+    error, so the follower places the slot from its own estimate of the lead's
+    frame. The tracked scalar is measured range against the commanded slot range.
 
     Layout::
 
@@ -941,7 +941,8 @@ def get_obs_range_bearing(state: PatrolState, xp=jnp):
           range, azimuth, elevation,                                           # 10-12
           slot_back, slot_right, slot_up,                                       # 13-15
           power, stick, aileron,                                              # 16-18
-          range, slot_range ]                                                  # 19-20 (value, target)
+          range, slot_range,                                                   # 19-20 (value, target)
+          lead x_dot, lead y_dot, lead z_dot ]                                 # 21-23
     """
     f = state.follower
     # Bearing measured in the *follower* body frame.
@@ -981,6 +982,9 @@ def get_obs_range_bearing(state: PatrolState, xp=jnp):
             f.aileron,
             rng,
             slot_range,
+            state.lead.x_dot,
+            state.lead.y_dot,
+            state.lead.z_dot,
         ]
     )
 
