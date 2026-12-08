@@ -34,9 +34,13 @@ controller frozen in the package. To compare an agent with it, start with
 [Known limits](docs/known-limits.md) before quoting a number.
 
 - **Five scored tasks.** `reactor`, `hvac`, `cstr`, `wind_turbine` and
-  `distillation` are scored: each has a measured reference to beat and a
-  ceiling. The other twenty run the same way and are not scored yet, so no
-  result is published for them. See [Environments](#environments).
+  `distillation` are scored. Each ships a frozen reference controller to beat,
+  the room an MPC reading only the observation found over it, a
+  [certified evaluator](docs/certified-evaluation.md) that gives a policy's
+  expected cost with its standard error, and a
+  [transfer record](docs/transfer-track.md) of the reference on hidden plants.
+  The other twenty run the same way and are not scored yet, so no result is
+  published for them. See [Environments](#environments).
 - **Baselines included.** Every environment ships a tuned PID, and all but six
   an MPC with full state access: a line for context, which can lose to the
   reference, not a bound. For the scored tasks both are recorded in
@@ -169,9 +173,8 @@ on the scenarios, where to choose checkpoints and how to read the result.
 The expert and the reference read `obs` only, as a plant controller does. The
 oracle (`tg.make_oracle`) reads the full state, including quantities the
 observation withholds, so it shows what a model-based controller could do
-rather than competing with a policy;
-[Baseline results](https://yannberthelot.github.io/TargetGym/latest/baseline-results/)
-gives the numbers.
+rather than competing with a policy. Its numbers on the scored tasks were
+recorded on earlier versions of those tasks, so 0.8.0 does not show them.
 
 Vectorised rollouts, the registry, the patrol interface and the wind model
 are covered in [docs/getting-started.md](docs/getting-started.md).
@@ -203,9 +206,10 @@ five only.
 The room is how much an MPC that reads only the observation saves over the
 reference, on the scoring seeds (on wind_turbine, seeds 200 to 203 of each
 scenario, since a window takes its MPC 5 to 11 h on one CPU); each card gives
-its interval and every other baseline. It is an upper bound on what a deployed controller would gain, not a
-ceiling on the score. PPO and SAC, 30 runs each of about 200,000 steps, lose to
-the reference on every frozen task.
+its interval and every other baseline. It is an upper bound on what a deployed
+controller would gain, not a ceiling on the score: the MPC plans on the task's
+own model, and a policy may beat it. PPO and SAC, 30 runs each of about 200,000
+steps, lose to the reference on every frozen task.
 
 ```python
 import gymnasium
@@ -330,8 +334,8 @@ documented as such on their environment page.
 > cancels.
 
 **[How the baselines work](docs/baselines.md)** says how each controller is
-built and what to know before quoting an MPC number; the numbers are on
-**[Baseline results](https://yannberthelot.github.io/TargetGym/latest/baseline-results/)**.
+built and what to know before quoting an MPC number; each scored task's card
+gives its numbers.
 
 ---
 
@@ -367,7 +371,8 @@ method and lists what each model is validated against.
 | **[Environment reference](docs/environments.md)** | All 25: shapes, tracked variables, baselines, contracts |
 | **[Choosing an environment](docs/complexity.md)** | Which task to start with for what you want to test |
 | **[Public API](docs/api.md)** | Stable and provisional surface |
-| **[Baseline results](https://yannberthelot.github.io/TargetGym/latest/baseline-results/)** | PID and MPC scores on every environment |
+| **[Certified values](docs/certified-evaluation.md)** | A policy's expected cost on a scored task, with its standard error |
+| **[Transfer track](docs/transfer-track.md)** | Scoring a policy on hidden plants that differ from the design model |
 | **[RL protocol](docs/rl-protocol.md)** | Measuring a learned policy |
 | **[Target MDPs](docs/target-mdp.md)** | The formal setting |
 | **[How the baselines work](docs/baselines.md)** | PID and MPC controllers, tuning, solver reporting |

@@ -11,11 +11,7 @@ Each frozen task's card gives every baseline's saving with its interval:
 [reactor](cards/reactor.md), [hvac](cards/hvac.md), [cstr](cards/cstr.md),
 [wind_turbine](cards/wind_turbine.md) and [distillation](cards/distillation.md).
 [Known limits](known-limits.md) says what such a number can and cannot tell
-you. Each scored task's page gives its lines and its room as last recorded:
-[reactor](environments/reactor.md#reference-and-ceiling),
-[hvac](environments/hvac.md#reference-and-ceiling),
-[cstr](environments/cstr.md#reference-and-ceiling) and
-[distillation](environments/distillation.md#reference-and-ceiling).
+you.
 
 ## The reference
 
