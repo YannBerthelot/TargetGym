@@ -1,7 +1,6 @@
 {
  "task": "plane_energy",
- "commit": "fc3352db200079c70f46efd60d92b5954398ab13",
- "v1_parts": null,
+ "commit": "b5bda4444794394be750b66c161458d6230a8f8a",
  "design": {
   "reference": {
    "mean": 0.002683506292867309,
