@@ -46,7 +46,8 @@ ENTRIES = (
         "wind_estimate_drift",
         thirds(2.0),
         "PHYSICS.md, known deviations: the error is held, where the sources show "
-        "it moving with no rate given [N4 III.D]; ours: at level 3 it gains the "
+        "it moving with no rate given [N4 III.D]; "
+        "unsourced, accepted by the owner (2026-12-08): at level 3 it gains the "
         "design's own 1 m/s over the 30-minute window, 2 m/s an hour, either way",
         signed=True,
     ),

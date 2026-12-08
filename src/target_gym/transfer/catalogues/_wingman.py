@@ -15,7 +15,7 @@ from target_gym.transfer.perturbations import Entry
 FT, DEG = 0.3048, 3.141592653589793 / 180.0
 
 ASE = "ICAO Doc 9574, 4.2, and FAA AC 91-85B: an RVSM group's mean altimetry system error at most 80 ft"
-AHRS = "ours: an attitude reference half a degree off at level 3 (as the racetrack catalogue)"
+AHRS = "unsourced, accepted by the owner (2026-12-08): an attitude reference half a degree off at level 3 (as the racetrack catalogue)"
 RGPS = (
     "NASA Tech Briefs, Autonomous Formation Flight (Feb 2004): AFF's relative "
     "position carried up to 3 ft of GPS error"
@@ -25,10 +25,10 @@ LINK = (
     "0.6 s of it uncompensated; plus up to 0.5 s between ADS-B's 2 Hz messages "
     "[patrol/REALITY.md N1 III.B]: 1.1 s at level 3"
 )
-THROTTLE = "ours: the engine answering up to 2 s slower than the design engine (as the racetrack catalogue)"
-BANK = "ours: the autopilot's bank channel answering up to 1 s slower (servo, age)"
+THROTTLE = "unsourced, accepted by the owner (2026-12-08): the engine answering up to 2 s slower than the design engine (as the racetrack catalogue)"
+BANK = "unsourced, accepted by the owner (2026-12-08): the autopilot's bank channel answering up to 1 s slower (servo, age)"
 PITCH_PLAY = (
-    "ours: 1 % of the pitch demand's span of play between the command and the "
+    "unsourced, accepted by the owner (2026-12-08): 1 % of the pitch demand's span of play between the command and the "
     "elevator's servo loop (as the racetrack catalogue)"
 )
 #: The channels that carry the lead: relative position and velocity, relative
