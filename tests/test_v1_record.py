@@ -348,6 +348,13 @@ def test_the_recorder_refuses_a_task_with_no_reference_or_a_run_naming_no_line(
         record_v1.main(argv)
 
 
+def test_the_public_score_still_refuses_an_unscored_task():
+    # Only the recorder's unscored mode measures one, for its own record: a
+    # number for a task outside the scored set is never a published score.
+    with pytest.raises(ValueError, match="not scored"):
+        tg.score("ph_neutralization", tg.make_reference("ph_neutralization"))
+
+
 @pytest.mark.medium
 def test_an_unscored_tasks_lines_are_recorded_apart_with_no_readiness_or_card(
     tmp_path, monkeypatch, capsys
@@ -431,3 +438,39 @@ def test_an_mpc_line_built_outside_its_package_stamps_that_module_too(
     one = code()
     builder.write_text("def observation_only_mpc(env, params, plan):\n    return 2\n")
     assert one != oracle and code() not in (one, oracle)
+
+
+def test_a_helper_moves_the_stamp_of_every_builder_importing_it_and_no_other(
+    tmp_path, monkeypatch
+):
+    """A module of ``observing/`` that a task's builder imports, directly or
+    through another helper, absolutely or relatively, is covered by that task's
+    MPC line stamp, and by no other task's (the pilot, 2026-12-08: three 3D
+    aircraft builders share one helper)."""
+    folder = tmp_path / "observing"
+    folder.mkdir()
+    monkeypatch.setattr(provenance, "OBSERVING", folder)
+    deeper, shared = folder / "_deeper.py", folder / "_shared.py"
+    deeper.write_text("K = 1\n")
+    shared.write_text("from target_gym.observing._deeper import K\n\nJ = K\n")
+    (folder / "ph_neutralization.py").write_text(
+        "from ._shared import J\n\n\ndef observation_only_mpc(env, params, plan):\n"
+        "    return J\n"
+    )
+    (folder / "compressor_surge.py").write_text(
+        "def observation_only_mpc(env, params, plan):\n    return 0\n"
+    )
+
+    def stamps():
+        return tuple(
+            provenance.mpc_line_fingerprint(REGISTRY[t])
+            for t in ("ph_neutralization", "compressor_surge")
+        )
+
+    first = stamps()
+    shared.write_text("from target_gym.observing._deeper import K\n\nJ = K + 1\n")
+    second = stamps()
+    assert second[0] != first[0] and second[1] == first[1]
+    deeper.write_text("K = 2\n")
+    third = stamps()
+    assert third[0] != second[0] and third[1] == second[1]

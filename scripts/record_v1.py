@@ -353,7 +353,10 @@ def record_line(
             raise ValueError(f"{line} is not run on the host, so not assembled")
         saved = Saved(task, line, assemble)
     start = time.perf_counter()
-    result = scorecard.score(task, policy, seeds=seeds, episodes=saved)
+    unscored = mode(task) == "unscored"  # measured for its record, not published
+    result = scorecard.score(
+        task, policy, seeds=seeds, episodes=saved, unscored=unscored
+    )
     out = summary(result, time.perf_counter() - start)
     out["stack"] = stack()
     if saved is not None:
