@@ -161,7 +161,20 @@ def ph_step(env, p, x, u, t, task):
     return x1.at[INVARIANTS,].multiply(MM), q3 + q3t, planner_pH(tanks[2], tanks[3], p)
 
 
-def ph_model(env, p) -> TaskModel:
+class Hedge:
+    """The observation-only planner's hedge, pH: how much further inside the
+    permit's low edge it keeps the discharge, set before each solve from the
+    belief (``hedged``). A host value the solve reads as data, so a new hedge
+    compiles nothing."""
+
+    value: float = 0.0
+
+
+def ph_model(env, p, hedge: Hedge | None = None) -> TaskModel:
+    """The planner's problem on ``p``. With ``hedge``, the permit's limit reads
+    the discharge ``hedge.value`` pH lower, so the plan keeps it that much
+    further inside the low edge (and that much less inside the high edge, which
+    the plan never nears); nothing else changes. Without, the full-state MPC's."""
     per_mL_s = float(p.reagent_price * p.delta_t / 1000.0)  # L of reagent a step
     # G10: what half the electrode's resolution costs in one step, in reagent at
     # the operator's set point on the nominal buffer.
@@ -179,14 +192,19 @@ def ph_model(env, p) -> TaskModel:
         # solver needs; the two differ by at most the bisection's half-width,
         # 7e-6 pH, under the margin's 1e-3 back-off.
         read = solve_pH(x1[2] / MM, x1[3] / MM, p)
-        return x1, cost, pH[None] / PH_UNIT, read[None], ()
+        h = 0.0 if hedge is None else d["task"][4]
+        return x1, cost, (pH[None] - h) / PH_UNIT, read[None], ()
+
+    def data(s):
+        flows = (influent_flow(s, p), p.Wa1 * acid_scale(s, p), s.q2, s.time)
+        return flows if hedge is None else (*flows, jnp.asarray(hedge.value))
 
     return TaskModel(
         nx=8, nu=2, step=step,
         state_x=lambda s: jnp.stack([
             s.Wa_s1, s.Wb_s1, s.Wa, s.Wb, s.basin, s.Wa_basin, s.Wb_basin, s.q3_trim,
         ]).at[INVARIANTS,].multiply(MM),
-        data=lambda s: (influent_flow(s, p), p.Wa1 * acid_scale(s, p), s.q2, s.time),
+        data=data,
         hold=lambda s: jnp.stack(
             [raw_of(s.q3, p.q3_min, p.q3_max), raw_of(s.q3_trim, 0.0, p.q3_trim_max)]
         ),
@@ -210,6 +228,143 @@ def ph_model(env, p) -> TaskModel:
 def make_ph_mpc(env, params) -> Oracle:
     """Registry factory: the shared solver's oracle on ``ph_model``."""
     return Oracle(env, params, "ph_neutralization", ph_model)
+
+
+#: What the observation-only MPC's estimator tracks: both stages' invariants, the
+#: buffer flow, the probes' true values and their history (the readings are late
+#: and lagged), and the influent's acid strength.
+OBSERVED_FIELDS = (
+    "Wa", "Wb", "Wa_s1", "Wb_s1", "q2", "pH", "pH_s1", "sensor_history",
+    "upset_levels[0]",
+)  # fmt: skip
+#: The discharge's and stage 1's probes (``env.get_obs``).
+OBSERVED_CHANNELS = (0, 4)
+#: A step beyond any episode: the belief's schedules never move.
+_NEVER = 10**6
+#: A walk a step on each invariant, about 5 % of their prior spread (Wa 1.9e-4,
+#: Wb 3.4e-4): an allowance for the Gaussian filter's own error on fields the plant
+#: leaves noise-free. Without it the filter trusted its model over the probes in
+#: transients (a pH error of 0.15 at a stated 0.004); with it and the cubature
+#: update the error stays within its stated spread (the shared estimator's
+#: ``test_on_ph_a_valve_step_keeps_the_error_within_the_stated_spread``, 2026-11-28).
+INVARIANT_ALLOWANCE = 1e-5
+
+
+def observed(params) -> dict:
+    """The estimator's options for pH (``estimation.Estimator``), at the
+    scenario's ``params``: ``known`` writes the metered influent (obs 6) into the
+    belief and holds every schedule the reset drew still, so the acid strength is
+    the walking ``upset_levels[0]``; ``random_walk`` gives that walk the variance
+    the scenario's upsets add over an episode, two of them, each uniform within
+    ``acid_upset_size``, spread over its steps, and the four invariants the
+    allowance for the filter's own error (``INVARIANT_ALLOWANCE``)."""
+    p = params
+
+    def known(state, obs):
+        flow = obs[6] / p.q1
+        return state.replace(
+            flow_levels=jnp.full_like(state.flow_levels, flow),
+            flow_times=jnp.full_like(state.flow_times, _NEVER),
+            upset_times=jnp.full_like(state.upset_times, _NEVER),
+        )
+
+    steps = float(p.max_steps_in_episode)
+    walk = math.sqrt(2.0 * float(p.acid_upset_size) ** 2 / 3.0 / steps)
+    allowance = dict.fromkeys(("Wa", "Wb", "Wa_s1", "Wb_s1"), INVARIANT_ALLOWANCE)
+    return {"known": known, "random_walk": {"upset_levels[0]": walk, **allowance}}
+
+
+#: The hedge's size in the belief's stated spreads (``observation_only_mpc``):
+#: one-sided, about 2 % of plans' starts below their stated edge if the
+#: spread were exact; the filter is overconfident early in a transient
+#: (``INVARIANT_ALLOWANCE``), so 2 is a floor, not a margin.
+HEDGE_Z = 2.0
+
+
+class hedged:
+    """``estimator`` (the shared ``Estimator``'s port: ``reset``, ``update``,
+    ``std``) that sets ``hedge`` to ``z`` times the discharge pH's stated
+    spread in each belief it returns, before the planner reads it."""
+
+    def __init__(self, estimator, hedge: Hedge, z: float):
+        self.estimator, self.hedge, self.z = estimator, hedge, float(z)
+
+    def _read(self, belief):
+        self.hedge.value = self.z * float(self.estimator.std(belief)["pH"])
+        return belief
+
+    def reset(self, obs):
+        return self._read(self.estimator.reset(obs))
+
+    def update(self, belief, action, obs):
+        return self._read(self.estimator.update(belief, action, obs))
+
+    def std(self, belief):
+        return self.estimator.std(belief)
+
+
+#: Steps the observation-only MPC holds the valves after a reset, 5 min: the
+#: filter's first corrections diverge on a buffer-loss day (the buffer's prior
+#: reaches below zero, where the titration is not the plant's) and it settled
+#: 0.2 pH high at a stated 0.01, while the planner shut both valves to spend the
+#: start's capacity and the discharge fell to pH 5.5 (validation seed 300,
+#: 2026-12-05). Held, the plant stays where its reset established it while the
+#: filter settles on steady readings: fifteen of the probes' 20 s of dead time
+#: and lag.
+WARM_UP_STEPS = 60
+
+
+class WarmUp:
+    """``planner`` (``step(obs, state)``) not asked for the first ``steps``
+    calls after a reset: the valves stay where the observation shows them
+    (obs 1 and 5, percent of each valve's span)."""
+
+    def __init__(self, planner, steps: int):
+        self.planner, self.steps, self.calls = planner, int(steps), 0
+
+    def reset(self):
+        self.calls = 0
+        if callable(getattr(self.planner, "reset", None)):
+            self.planner.reset()
+
+    def step(self, obs, state):
+        self.calls += 1
+        if self.calls <= self.steps:
+            return np.array([float(obs[1]) / 50.0 - 1.0, float(obs[5]) / 50.0 - 1.0])
+        return self.planner.step(obs, state)
+
+
+def observation_only_mpc(
+    env, params, plan, z: float = HEDGE_Z, warm_up: int = WARM_UP_STEPS
+):
+    """The MPC on the true model that reads the observation only (v1 item 5), the
+    line ``scripts/record_v1.py`` records: the registry's planner (``ph_model``)
+    fed the shared estimator's belief (``estimation.ObservationOnly``), read
+    through the two probes.
+    ``params`` is the scenario's configuration, noise included, whose noise the
+    estimator reads; ``plan`` the planner's (its noise zeroed, ``plan_params``),
+    on which it plans and the estimator predicts. The update is the cubature
+    one: the pH solve is a bisection, whose JAX derivative is zero, and secants
+    along each axis leave the titration curve in transients.
+    The plan hedges on the belief (2026-12-05 room probe): it keeps the
+    discharge ``z`` stated spreads of its pH further inside the permit's low
+    edge (``Hedge``), on top of the noise's back-off (K11), which was sized for
+    the full-state planner. Planned as if exact, the belief rode the edge it
+    was not at: 7 of 30 scored episodes left the permit (2026-11-28). ``z`` 0
+    is that planner. It first holds the valves for ``warm_up`` steps
+    (``WarmUp``, ``WARM_UP_STEPS``). A host policy: ``policy.reset()``, then
+    ``policy(obs)``."""
+    from target_gym.estimation import Estimator, ObservationOnly
+
+    estimator = Estimator(
+        env, params, OBSERVED_FIELDS, channels=OBSERVED_CHANNELS, model=plan,
+        linearize="cubature", **observed(params),
+    )  # fmt: skip
+    hedge = Hedge()
+    planner = Oracle(
+        env, plan, "ph_neutralization", functools.partial(ph_model, hedge=hedge)
+    )
+    return ObservationOnly(WarmUp(planner, warm_up), hedged(estimator, hedge, z))
 
 
 #: The reward terms the ceiling's solver keeps (``pc_gym.foresight``):
