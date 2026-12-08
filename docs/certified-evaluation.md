@@ -178,7 +178,7 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | distillation, feed steps | rqmc | 20 to 11 000 | pairs 0.3 to 1: not used |
 | hvac | rqmc+kl | 1.2 to 2.6 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
 | wind_turbine | seed_set | about 1: see below | |
-| patrol | rqmc | 4.2 (reference: shipped expert) | pairs 0.4: not used |
+| patrol | rqmc | 4.0 (reference: shipped expert) | pairs 0.4: not used |
 | patrol_range_bearing | rqmc | 1.8 (reference: shipped expert) | pairs 0.4: not used |
 
 **A published seed set.** `method="seed_set"` gives the value on the task's
