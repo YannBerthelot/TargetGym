@@ -12,6 +12,8 @@ Contract (record_v1.py, ``mpc``; estimation.ObservationOnly's host form):
   velocity), so with the noise off the belief's lead is the plant's, relative
   to the follower.
 - Over the expert's law it flies an episode's first half minute without a trip.
+- patrol_range_bearing: the lead's ADS-B fix lands on a 5.1 m grid, so the
+  belief weighs it against the broadcast velocity by their documented spreads.
 """
 
 import jax
@@ -76,3 +78,47 @@ def test_it_flies_the_first_half_minute_without_a_trip(name):
         assert np.all(np.abs(np.asarray(action)) <= 1.0)
         obs, state, _, _, info = step(jax.random.PRNGKey(t), state, action, params)
         assert not bool(info["tripped"]), f"tripped at step {t}"
+
+
+def _relative(s):
+    """The lead's place from the follower, east and north (m)."""
+    return np.array([s.lead.x - s.follower.x, s.lead.y - s.follower.y], float)
+
+
+def _relative_fix(obs):
+    """The lead's place from the follower as one observation gives it: range,
+    azimuth and elevation in the follower's frame (get_obs_range_bearing)."""
+    rng, az, el, psi = (float(obs[i]) for i in (10, 11, 12, 9))
+    fwd, right = (
+        np.array([np.cos(psi), np.sin(psi)]),
+        np.array([np.sin(psi), -np.cos(psi)]),
+    )
+    return rng * np.cos(el) * (np.cos(az) * fwd + np.sin(az) * right)
+
+
+@pytest.mark.medium
+def test_the_belief_weighs_the_leads_adsb_fix_against_its_broadcast_velocity():
+    """ADS-B places the lead on a 5.1 m grid (patrol/PHYSICS.md, readings): with
+    the scatter of both fixes, one relative fix is off by 1.52 m RMS an axis
+    (sqrt(5.1**2 / 12 + 2 * 0.27**2)). The broadcast velocity, to 1 kt, and the
+    follower's own carry the lead a second ahead to 0.16 m RMS
+    (sqrt(0.514**2 / 12 + 0.064**2 / 12 + 2 * 0.03**2)). A belief that weighs the
+    two by those spreads (a steady-state Kalman filter on a random walk) is off
+    by 0.47 m, 0.31 of the raw fix. Asserted: at most half of it, which leaves
+    room for the model's own one-step error."""
+    name = "patrol_range_bearing"
+    env, params = tg.make(name)
+    env, policy = _policy(name, params)
+    obs, state = env.reset_env(jax.random.PRNGKey(201), params)
+    policy.reset()
+    step = jax.jit(env.step_env)
+    raw, kept = [], []
+    for t in range(40):
+        action = jnp.asarray(policy(obs))
+        if t >= 10:  # past the first fix, which the belief takes whole
+            truth = _relative(state)
+            raw.append(_relative_fix(obs) - truth)
+            kept.append(_relative(policy.belief) - truth)
+        obs, state, _, _, _ = step(jax.random.PRNGKey(t), state, action, params)
+    rms = lambda e: float(np.sqrt(np.mean(np.square(e))))  # noqa: E731
+    assert rms(kept) <= 0.5 * rms(raw), (rms(kept), rms(raw))
