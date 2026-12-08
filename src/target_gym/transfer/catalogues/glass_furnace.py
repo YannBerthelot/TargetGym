@@ -17,11 +17,13 @@ answer within the 120 s step); the silo's load cells (its supply is read off the
 change, which a constant bias leaves alone).
 
 Two magnitudes are unsourced and the ripple's shape is ours; the owner accepted
-all three (2026-12-07), listed in ``UNSOURCED``.
+all three (2026-12-07). The couples' excursions take the floor's sourced size; the
+crown's size and their pace are ours, accepted by the owner (2026-12-08). All are
+listed in ``UNSOURCED``.
 """
 
 from target_gym.transfer.catalogues import VALVE_DEAD_BAND, VALVE_LEVELS, thirds
-from target_gym.transfer.hidden.glass_furnace import ReversalGlassFurnace
+from target_gym.transfer.hidden.glass_furnace import LocalGlassFurnace
 from target_gym.transfer.perturbations import Entry
 
 _BIPM = (
@@ -184,9 +186,52 @@ ENTRIES = (
     ),
 )
 
+_CHMELAR = (
+    "the refiner bottom's standard deviation, 3.1 before and 1.1 after advanced "
+    "control (Chmelar, Bodi and Muysenberg, Glastech. Ber. Glass Sci. Technol. 73, "
+    "2000, Fig. 12, p. 283: https://doi.org/10.34657/13113), read as the ceiling of a "
+    "couple's local part; couples carry about 1 C of fast noise (Huisman, PhD thesis, "
+    "TU Eindhoven, 2005, p. 35: https://doi.org/10.6100/IR586128)"
+)
+_PACE = (
+    "The pace is ours, accepted by the owner (2026-12-08): an excursion every 2 h on average, decaying over 30 min, inside "
+    "the sources' bounds, minutes (the couples' noise) to the 2 h of a convection "
+    "cycle (Oda and Tajima, Ceramics-Silikaty 67, 2023, Table 3: https://doi.org/"
+    "10.13168/cs.2023.0057)"
+)
+LOCAL = (
+    Entry(
+        "floor_couple_excursions",
+        "deviation",
+        "shift",
+        "floor_excursion",
+        thirds(1.1),
+        f"one standard deviation of each floor couple's local departure, 1.1 K at "
+        f"level 3: {_CHMELAR}. {_PACE}",
+        signed=False,
+    ),
+    Entry(
+        "crown_couple_excursions",
+        "deviation",
+        "shift",
+        "crown_excursion",
+        thirds(1.1),
+        "ours, accepted by the owner (2026-12-08): the floor's 1.1 K at level 3. "
+        "No source gives a crown couple's local "
+        "part; under control the crowns swung 5 to 8 K over 2 to 3 h (Chmelar 2000, "
+        "Fig. 10, read off the plot), the furnace's own moves, not a couple's spot. "
+        f"{_PACE}",
+        signed=False,
+    ),
+)
+ENTRIES = ENTRIES + LOCAL
+
 #: Entries the owner accepted with an unsourced magnitude or shape (2026-12-07).
 UNSOURCED = ("fining_reading_bias", "batch_line_bias", "crown_reversal_ripple")
+#: The couples' excursions: the crown's size and both entries' pace, accepted by the
+#: owner (2026-12-08); the floor's size is sourced.
+UNSOURCED += ("floor_couple_excursions", "crown_couple_excursions")
 
 
 def hidden_env():
-    return ReversalGlassFurnace()
+    return LocalGlassFurnace()
