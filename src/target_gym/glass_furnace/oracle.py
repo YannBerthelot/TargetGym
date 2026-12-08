@@ -132,6 +132,11 @@ KKT_TOL = 1e-3
 #: each aiming a lost row this far (scaled) past its limit, past the linearisation's
 #: error (ours: one round sufficed on gas_lean 104, measured 2026-11-10).
 REPAIR_ROUNDS, REPAIR_INSIDE = 5, 1e-3
+#: Each lever's knot, in valve knots, in ``Plan.levers``'s order: the boost on the
+#: valve's, the tilt and the cullet share on two (ours: they act on the batch and the
+#: firing's shape, and cost the solve fewer variables). Levers are solved in shares of
+#: their range, where 1 spans it, as the valve's kg/s spans half.
+LEVER_KNOTS = (1, 2, 2)
 #: Hours the last knot is held past the episode, under the limits, its fuel charged: the
 #: fining's dead time (11.8 h, src/target_gym/reference/rows/glass_furnace.py) plus a knot, with a
 #: margin (ours). Without a tail, the plans' end effect spans the last 24 h (measured
@@ -160,28 +165,41 @@ class Plan(NamedTuple):
     violation: float  # worst limit violation, in the scaled rows
     active: int  # active limit rows
     how: str  # "final": SLSQP's last iterate; else how the plan played was had
+    #: (steps, 3): the boost (W), tilt and cullet share asked, per step (``LEVER_KNOTS``)
+    levers: np.ndarray = None
 
 
-def rollout(env, params, state, keys, valve):
-    """The env's episode from ``state`` under ``valve`` (kg/s per step), on the
+def rollout(env, params, state, keys, valve, levers=None):
+    """The env's episode from ``state`` under ``valve`` (kg/s per step) and ``levers``
+    (per step the boost W, tilt and cullet share; None holds them at design), on the
     episode's step ``keys``: per step ``(cost, running, fining, canal, headroom)``, EUR
-    (``running`` the fuel and the rejected plates, what a step that keeps both marks
-    costs), the reward's own readings, and kg/s between the override's cap and the
-    valve."""
-    return _scan(env, params, state, keys, valve)[1][:5]
+    (``running`` the step's running bill and the rejected plates, what a step that keeps
+    both marks costs), the reward's own readings, and kg/s between the override's cap
+    and the valve."""
+    return _scan(env, params, state, keys, valve, levers)[1][:5]
 
 
-def _scan(env, params, state, keys, valve):
+def design_levers(params, n):
+    """``n`` steps of the levers at design: the boost off, the tilt and cullet share at
+    their design values."""
+    one = jnp.stack([jnp.zeros(()), jnp.asarray(params.tilt), jnp.asarray(params.cullet)])
+    return jnp.tile(one.astype(jnp.float32), (n, 1))
+
+
+def _scan(env, params, state, keys, valve, levers=None):
     """``rollout``'s readings, what losing each step would add to its bill (EUR), and
     the state the rollout ends in."""
+    if levers is None:
+        levers = design_levers(params, valve.shape[0])
 
     def f(s, x):
-        k, u = x
+        k, u, (b, t, c) = x
         hot = P.sensors(s.plant, params.grid, params.plant)["hot"]
         cap = s.limit + params.override_gain * (
             params.crown_high - params.override_margin - hot
         )  # the override's cap on this step (env_jax.override)
-        _, s1, r, _, _ = env.step_env(k, s, E.to_action(u, params), params)
+        a = E.to_action(u, params, boost=b, tilt=t, cullet=c)
+        _, s1, r, _, _ = env.step_env(k, s, a, params)
         read = P.sensors(s1.plant, params.grid, params.plant)
         # The bill of a step that keeps both marks: its fuel, and the plates its
         # defects reject, by the env's own ``costs`` at the marks.
@@ -200,7 +218,7 @@ def _scan(env, params, state, keys, valve):
         headroom = jnp.maximum(cap, params.fuel_min) - u
         return s1, (-r, run, read["fining"], read["canal"], headroom, whole - plates)
 
-    return jax.lax.scan(f, state, (keys, valve))
+    return jax.lax.scan(f, state, (keys, valve, levers))
 
 
 def episode_keys(seed: int, n_steps: int):
@@ -229,12 +247,28 @@ def forecast_spread(env, params, state, n_steps: int, paths: int = SPREAD_PATHS)
     path_keys = jax.vmap(lambda k: jax.random.split(k, n_steps))(own)
 
     def spread(s):
-        valve = jnp.full(n_steps, s.fuel)
-        told = _scan(env, mean_p, s, told_keys, valve)[1][2]
-        came = jax.vmap(lambda ks: _scan(env, params, s, ks, valve)[1][2])(path_keys)
+        valve, levers = jnp.full(n_steps, s.fuel), held_levers(s, n_steps)
+        told = _scan(env, mean_p, s, told_keys, valve, levers)[1][2]
+        came = jax.vmap(
+            lambda ks: _scan(env, params, s, ks, valve, levers)[1][2]
+        )(path_keys)
         return jnp.sqrt(jnp.mean((came - told) ** 2, axis=0))
 
     return jax.jit(spread)(state)
+
+
+def held_levers(state, n):
+    """``n`` steps of the levers as ``state`` last applied them."""
+    one = jnp.stack([state.boost, state.tilt, state.cullet]).astype(jnp.float32)
+    return jnp.tile(one, (n, 1))
+
+
+def lever_range(params):
+    """(low, high), each (3,): the boost (W), tilt and cullet share's ranges."""
+    p = params
+    lo = np.array([0.0, -float(p.tilt_max), float(p.cullet_min)], np.float32)
+    hi = np.array([float(p.boost_max), float(p.tilt_max), float(p.cullet_max)], np.float32)
+    return lo, hi
 
 
 def kkt(grad, rows, jac, lo_gap, hi_gap):
@@ -258,12 +292,15 @@ def kkt(grad, rows, jac, lo_gap, hi_gap):
 
 def solve(
     env, params, state, keys, knot_steps: int, start=None, max_iter=MAX_ITER, log=None,
-    tail_hours=TAIL_HOURS, charge_tail=True, fining_spread=None,
+    tail_hours=TAIL_HOURS, charge_tail=True, fining_spread=None, levers=False,
 ):  # fmt: skip
     """The plan from ``state`` over the steps ``keys`` cover, one valve per
-    ``knot_steps``, its last knot held ``tail_hours`` past them on the walks' mean path,
-    under the limits, the tail's fuel charged in the objective unless ``charge_tail`` is
-    False; ``start`` the knots to start from (the state's valve if None);
+    ``knot_steps`` and, with ``levers``, the boost, tilt and cullet share on their own
+    knots (``LEVER_KNOTS``; else held where the state has them), its last knots held
+    ``tail_hours`` past them on the walks' mean path, under the limits, the tail's bill
+    charged in the objective unless ``charge_tail`` is False; ``start`` the valve's
+    knots to start from, or ``(valve per step, levers per step)`` to sample them from
+    (the state's own if None);
     ``log(iteration, knots, objective, worst row)`` called after each iteration if
     given. The objective is the fuel bill over the episode and the tail, per episode
     step; the plan's ``cost`` is the episode's alone.
@@ -279,7 +316,13 @@ def solve(
     n = int(keys.shape[0])
     k = -(-n // knot_steps)
     p, st = params, state
-    lo, hi = float(p.fuel_min), float(p.fuel_max)
+    spans = [knot_steps * m for m in LEVER_KNOTS] if levers else []
+    sizes = [k] + [-(-n // w) for w in spans]
+    cut = np.cumsum(sizes)[:-1]
+    lv_lo, lv_hi = lever_range(p)
+    lo = np.concatenate([np.full(k, float(p.fuel_min))] + [np.zeros(m) for m in sizes[1:]])
+    hi = np.concatenate([np.full(k, float(p.fuel_max))] + [np.ones(m) for m in sizes[1:]])
+    held = held_levers(st, n)
     n_tail = int(round(tail_hours * 3600.0 / float(p.delta_t)))
     tail_p = p.replace(walk_sd=(0.0,) * len(E.WALKS))
     tail_keys = jax.random.split(jax.random.PRNGKey(0), n_tail)
@@ -290,17 +333,26 @@ def solve(
     m = (1 if priced else 2) * (n + n_tail)  # the rows a step losing glass breaks
 
     def valve(z):
-        return jnp.repeat(z, knot_steps)[:n]
+        return jnp.repeat(z[:k], knot_steps)[:n]
+
+    def lever_path(z):
+        if not levers:
+            return held
+        parts = jnp.split(z, cut)[1:]
+        shares = [jnp.repeat(q, w)[:n] for q, w in zip(parts, spans)]
+        return jnp.asarray(lv_lo) + jnp.stack(shares, 1) * jnp.asarray(lv_hi - lv_lo)
 
     def outs(z):
+        path = lever_path(z)
         end, (cost, run, fining, canal, headroom, at_risk) = _scan(
-            env, p, st, keys, valve(z)
+            env, p, st, keys, valve(z), path
         )
         run_t = jnp.zeros(1)
         if n_tail:
             _, (_, run_t, f_t, c_t, h_t, r_t) = _scan(
-                env, tail_p, end, tail_keys, jnp.full(n_tail, z[-1])
-            )
+                env, tail_p, end, tail_keys, jnp.full(n_tail, z[k - 1]),
+                jnp.tile(path[-1], (n_tail, 1)),
+            )  # fmt: skip
             fining, canal, headroom, at_risk = (jnp.concatenate(v) for v in (
                 (fining, f_t), (canal, c_t), (headroom, h_t), (at_risk, r_t)))  # fmt: skip
         rows = [
@@ -335,7 +387,17 @@ def solve(
                           (jac(zz) if deriv else value(zz)[:2])]  # fmt: skip
         return cache[key]
 
-    z0 = np.full(k, float(state.fuel)) if start is None else np.asarray(start)
+    if isinstance(start, tuple):  # per-step paths: sample each knot's first step
+        u_path, l_path = (np.asarray(v) for v in start)
+        at = lambda w, m: np.minimum(np.arange(m) * w, len(u_path) - 1)  # noqa: E731
+        z0 = [u_path[at(knot_steps, k)]]
+        shares = (l_path - lv_lo) / (lv_hi - lv_lo)
+        z0 += [shares[at(w, m), i] for i, (w, m) in enumerate(zip(spans, sizes[1:]))]
+        z0 = np.concatenate(z0)
+    else:
+        u0 = np.full(k, float(state.fuel)) if start is None else np.asarray(start)
+        now = (np.asarray(held[0]) - lv_lo) / (lv_hi - lv_lo)
+        z0 = np.concatenate([u0] + [np.full(m, now[i]) for i, m in enumerate(sizes[1:])])
     z0 = np.clip(z0, lo, hi)
     scale = FIRST_STEP / max(float(np.max(np.abs(at(z0, True)[0]))), 1e-12)
     count = [0]
@@ -356,7 +418,7 @@ def solve(
     res = minimize(
         lambda z: scale * at(z, False)[0], z0,
         method="SLSQP", jac=lambda z: scale * at(z, True)[0],
-        bounds=[(lo, hi)] * k,
+        bounds=list(zip(lo, hi)),
         constraints=[{"type": "ineq", "fun": lambda z: at(z, False)[1],
                       "jac": lambda z: at(z, True)[1]}],
         options={"maxiter": max_iter, "ftol": FTOL * scale}, callback=progress,
@@ -376,17 +438,20 @@ def solve(
             g, J = at(lifted, True)
             moved = np.abs(J[:m]).max(axis=1) > 0.0  # rows no knot reaches stay as are
             need = np.where(rows < 0.0, REPAIR_INSIDE - rows, -rows)[moved]
+            # The valve's knots are raised; the levers stay where the iterate has them.
+            room = [(0.0, h - v) if i < k else (0.0, 0.0)
+                    for i, (v, h) in enumerate(zip(lifted, hi))]  # fmt: skip
             lp = linprog(g, A_ub=-J[:m][moved], b_ub=-need, method="highs",
-                         bounds=[(0.0, hi - v) for v in lifted])  # fmt: skip
+                         bounds=room)  # fmt: skip
             if lp.status != 0:
                 break
             lifted = np.clip(lifted + lp.x, lo, hi)
         repairs = [(lifted, "raised at least cost to first order")]
 
         def raised(d):
-            return np.clip(z + d, lo, hi)
+            return np.clip(z + d * (np.arange(z.size) < k), lo, hi)
 
-        a, b = 0.0, hi - lo
+        a, b = 0.0, float(p.fuel_max - p.fuel_min)
         if keeps(at(raised(b), False)[1]):
             for _ in range(30):
                 mid = 0.5 * (a + b)
@@ -406,11 +471,12 @@ def solve(
     g, J = at(z, True)
     stat, active = kkt(g, rows, J, z - lo, hi - z)
     return Plan(
-        valve=np.asarray(valve(jnp.asarray(z))), knots=z, cost=float(cost),
+        valve=np.asarray(valve(jnp.asarray(z))), knots=z[:k], cost=float(cost),
         running=float(run), tail_running=float(run_t), lost_steps=int(lost), status=int(res.status),
         message=str(res.message), iterations=int(res.nit),
         capped=int(res.nit) >= max_iter, kkt=stat,
         violation=float(max(0.0, -rows.min())), active=active, how=how,
+        levers=np.asarray(lever_path(jnp.asarray(z))),
     )  # fmt: skip
 
 
@@ -429,9 +495,9 @@ class GlassOracle:
 
     def __init__(
         self, env, params, seed=None, knot_hours=KNOT_HOURS, spread=None,
-        paths=SPREAD_PATHS,
+        paths=SPREAD_PATHS, levers=True,
     ):  # fmt: skip
-        self.env, self.params, self.seed = env, params, seed
+        self.env, self.params, self.seed, self.levers = env, params, seed, levers
         hour = 3600.0 / float(params.delta_t)
         self.knot = max(1, int(round(knot_hours * hour)))
         #: Steps of lead the spread is read over: the fining's dead time and a knot.
@@ -448,7 +514,7 @@ class GlassOracle:
         n = int(self.params.max_steps_in_episode)
         if self.seed is not None:
             keys = episode_keys(self.seed, n)[1][t:]
-            plan = solve(self.env, self.params, state, keys, self.knot)
+            plan = solve(self.env, self.params, state, keys, self.knot, levers=self.levers)
         else:
             plan = self._without_foresight(state, t, n - t)
         self.plans.append(plan)
@@ -465,14 +531,17 @@ class GlassOracle:
         keys = jax.random.split(jax.random.PRNGKey(0), n)
         again = self._valve is not None and t - self._t0 == self.knot
         # The plan in force, less the knot just played: where the solve starts.
-        rest = self.plans[-1].knots[1:] if again else None
+        last = self.plans[-1] if again else None
+        rest = (last.valve[self.knot :], last.levers[self.knot :]) if again else None
         plan = solve(
-            self.env, p, state, keys, self.knot, start=rest, fining_spread=self._spread
-        )
+            self.env, p, state, keys, self.knot, start=rest, fining_spread=self._spread,
+            levers=self.levers,
+        )  # fmt: skip
         if again and plan.violation > 0.0:  # no valve meets the canal and the cap
             self.kept += 1
+            pad = lambda a: np.concatenate([a, np.repeat(a[-1:], n, 0)])[:n]  # noqa: E731
             plan = plan._replace(
-                knots=np.asarray(rest), valve=np.repeat(rest, self.knot)[:n],
+                knots=last.knots[1:], valve=pad(rest[0]), levers=pad(rest[1]),
                 how="the plan in force kept",
             )  # fmt: skip
         return plan
@@ -482,8 +551,10 @@ class GlassOracle:
         stale = self._valve is None or t < self._t0 or t - self._t0 >= len(self._valve)
         if stale or (self.seed is None and t - self._t0 >= self.knot):
             self._plan(state, t)
-        u = self._valve[t - self._t0]
-        return float(np.clip(np.asarray(E.to_action(u, self.params))[0], -1.0, 1.0))
+        i = t - self._t0
+        b, tilt, c = self.plans[-1].levers[i]
+        a = E.to_action(self._valve[i], self.params, boost=b, tilt=tilt, cullet=c)
+        return np.clip(np.asarray(a), -1.0, 1.0)
 
 
 def make_glass_furnace_mpc(env, params, seed=None, **kwargs):
@@ -566,7 +637,7 @@ class ReadingsFilter:
         self.env, self.p, self.n = env, params, n
         p, quiet = params, params.replace(sensor_noise_scale=0.0)
 
-        def told(states, y, pull_start):  # what the controller knows exactly
+        def told(states, y, pull_start, supply):  # what the controller knows exactly
             events = states.events.at[:, 0].set(pull_start)
             until = states.event_until.at[:, 0].set(pull_start + p.event_hold_h)
             states = states.replace(events=events, event_until=until)
@@ -574,10 +645,13 @@ class ReadingsFilter:
                 lambda s: E.planned_pull(E.event_hours(s.time, s, p), s, p)
             )(states)
             walk = states.walk.at[:, PULL].set(y[8] / planned - 1.0)
-            walk = walk.at[:, CULLET].set(y[10] - p.cullet)
+            # The silo's supply, read off its level and the draw (``ReadingsMPC``).
+            walk = walk.at[:, CULLET].set(supply / y[8] - p.cullet)
+            full = lambda v: jnp.full(n, v, jnp.float32)  # noqa: E731
             return states.replace(
-                walk=walk, pull=jnp.full(n, y[8]), cullet=jnp.full(n, y[10])
-            )
+                walk=walk, pull=full(y[8]), cullet=full(y[10]), silo=full(1000.0 * y[14]),
+                supplied=full(supply), drawn=full(y[10] * y[8]),
+            )  # fmt: skip
 
         def weigh(states, logw, key, y):
             read = jax.vmap(lambda s: env.get_obs(s, quiet))(states)
@@ -592,20 +666,19 @@ class ReadingsFilter:
             states = jax.tree.map(lambda a: jnp.where(again, a[pick], a), states)
             return (states, jnp.where(again, jnp.zeros(n), logw), key), count
 
-        def start(key, y, pull_start):
+        def start(key, y, pull_start, supply):
             k_reset, key = jax.random.split(key)
             reset = lambda k: env.reset_env(k, p)[1]  # noqa: E731
             states = jax.vmap(reset)(jax.random.split(k_reset, n))
-            states = told(states, y, pull_start)
+            states = told(states, y, pull_start, supply)
             return weigh(states, jnp.zeros(n), key, y)[0]
 
-        def step(carry, fuel, y, pull_start):
+        def step(carry, action, y, pull_start, supply):
             states, logw, key = carry
             key, k_step = jax.random.split(key)
-            action = E.to_action(fuel, p)
             one = lambda k, s: env.step_env(k, s, action, p)[1]  # noqa: E731
             states = jax.vmap(one)(jax.random.split(k_step, n), states)
-            return weigh(told(states, y, pull_start), logw, key, y)
+            return weigh(told(states, y, pull_start, supply), logw, key, y)
 
         def averaged(carry, hours):  # one state: the weighted mean, gas onset planned
             states, logw, _ = carry
@@ -642,12 +715,12 @@ class ReadingsPlanner(GlassOracle):
         told_keys = jax.random.split(jax.random.PRNGKey(0), lead)
 
         def spread(some, state, key):
-            valve = jnp.full(lead, state.fuel)
-            told = _scan(env, mean_p, state, told_keys, valve)[1][2]
+            valve, levers = jnp.full(lead, state.fuel), held_levers(state, lead)
+            told = _scan(env, mean_p, state, told_keys, valve, levers)[1][2]
             keys = jax.vmap(lambda k: jax.random.split(k, lead))(
                 jax.random.split(key, priced)
             )
-            path = lambda s, ks: _scan(env, plan, s, ks, valve)[1][2]  # noqa: E731
+            path = lambda s, ks: _scan(env, plan, s, ks, valve, levers)[1][2]  # noqa: E731
             return jnp.sqrt(jnp.mean((jax.vmap(path)(some, keys) - told) ** 2, 0))
 
         self.priced, self.price = priced, jax.jit(spread)
@@ -661,7 +734,8 @@ class ReadingsPlanner(GlassOracle):
 
 class ReadingsMPC:
     """The observation-only MPC as a host policy: the filter updated on each
-    reading and the valve last asked, the planner stepped on its mean."""
+    reading and the action last asked, the planner stepped on its mean. The silo's
+    supply is read off its level's change and the draw (observations 14, 10 and 8)."""
 
     def __init__(self, env, params, plan, particles=PARTICLES, priced=PRICED, **kw):
         self.p, self.hour = params, float(params.delta_t) / 3600.0
@@ -674,25 +748,32 @@ class ReadingsMPC:
         self.planner.plans, self.planner.kept = [], 0
         self.carry, self.asked, self.t, self.fewest = None, None, 0, np.inf
         self.pull = PullAnnouncement(self.p)
+        self.silo = None
 
     def __call__(self, obs):
         y = jnp.asarray(obs, jnp.float32)
         hours = self.t * self.hour
         start = self.pull.update(hours, float(y[9]))
         known = jnp.float32(NEVER if start is None else start)
-        if self.carry is None:
-            self.carry = self.filt.start(OWN, y, known)
+        drawn = float(y[10]) * float(y[8])
+        if self.silo is None:  # no change read yet: the design share's supply
+            supply = float(self.p.cullet) * float(y[8])
         else:
-            self.carry, count = self.filt.step(self.carry, self.asked, y, known)
+            supply = 1000.0 * (float(y[14]) - self.silo) / float(self.p.delta_t) + drawn
+        self.silo, supply = float(y[14]), jnp.float32(max(supply, 0.0))
+        if self.carry is None:
+            self.carry = self.filt.start(OWN, y, known, supply)
+        else:
+            self.carry, count = self.filt.step(self.carry, self.asked, y, known, supply)
             self.fewest = min(self.fewest, float(count))
         self.planner.carry = self.carry
         n = len(self.planner.plans)
         a = self.planner.step(None, self.filt.averaged(self.carry, hours))
         if len(self.planner.plans) > n and len(self.planner.plans) % 6 == 0:
             jax.clear_caches()  # each plan compiles its own horizon
-        self.asked = jnp.float32(E.to_fuel(a, self.p))
+        self.asked = jnp.asarray(a, jnp.float32)
         self.t += 1
-        return np.full((1,), a, np.float32)
+        return np.asarray(a, np.float32)
 
 
 def observation_only_mpc(env, params, plan, **kwargs):

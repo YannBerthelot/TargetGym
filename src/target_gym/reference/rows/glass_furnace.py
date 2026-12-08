@@ -26,6 +26,7 @@ import math
 from target_gym.reference.row import (
     Cv,
     Inner,
+    Limit,
     Row,
 )
 from target_gym.registry import REGISTRY
@@ -80,16 +81,31 @@ def row() -> Row:
         """kg/s on the valve for the pull and cullet charged."""
         return fuel0 + (need(o[8], o[10]) - base_need) / available
 
-    def raw(fuel, xp):
-        return xp.reshape(xp.clip((fuel - p.fuel_min) / per_raw - 1.0, -1.0, 1.0), (1,))
+    # The levers of 2026-12-08 (docs/proposals/glass-furnace-levers.md, the recipe):
+    # the boost off, raised only by its override below; the tilt held at its design
+    # value, as a fixed ratio per port is changed by hand over weeks [S2; S4]; the
+    # cullet drawn at the design share, trimmed by P-only averaging level control on
+    # the silo (observation 14), its gain spanning 0.10 of share over the silo's
+    # starting day of supply (ours).
+    silo0 = float(p.silo_start) / 1000.0  # t
+    level_gain = 0.10 / silo0  # share per t
+    tilt_raw = float(E.to_action(fuel0, p)[2])
+
+    def cullet_raw(o, xp):
+        share = xp.clip(p.cullet + level_gain * (o[14] - silo0), p.cullet_min, p.cullet_max)
+        return 2.0 * (share - p.cullet_min) / (p.cullet_max - p.cullet_min) - 1.0
+
+    def raw(fuel, o, xp):
+        valve = xp.clip((fuel - p.fuel_min) / per_raw - 1.0, -1.0, 1.0)
+        return xp.stack([valve, -1.0 + 0.0 * valve, tilt_raw + 0.0 * valve, cullet_raw(o, xp)])
 
     def balance(o, xp):
-        return raw(fuel_for(o), xp)
+        return raw(fuel_for(o), o, xp)
 
     def rest_at(q):
         # The same heat at a point's gas: the valve over its heating value's factor.
         gas = 1.0 + float(q.gas_swing)
-        return lambda o, xp: raw(fuel_for(o) / gas, xp)
+        return lambda o, xp: raw(fuel_for(o) / gas, o, xp)
 
     # Each load range's ends, from the scenario suite, the event moved to the episode's
     # start so the plant holds it a whole episode before its test.
@@ -141,6 +157,21 @@ def row() -> Row:
         du * per_raw * crown_k,
         window,
     )
+    # Boost, trimmed by bottom temperatures [S5]: on only when the floor couple under
+    # bay 3 (observation 1, in the electrode zone) falls ``BOOST_DEADBAND`` under its
+    # design value, an override on the boost (MV 1) from its rest, off. Its bump test
+    # steps the boost by half its range and reads the floor over a day.
+    floor0 = float(P.sensors(state0, p.grid, pp)["floor_bay"])
+    boost = Limit(
+        "floor on boost",
+        lambda o, xp: o[1],
+        floor0 - BOOST_DEADBAND,
+        True,
+        1,
+        1,
+        1.0,
+        math.ceil(24.0 * hour),
+    )
     return Row(
         int(p.max_steps_in_episode),
         balance,
@@ -149,11 +180,13 @@ def row() -> Row:
         rest_at=rest_at,
         balance=balance,
         cascades=(crown,),
+        limits=(boost,),
         why={
-            "decoupler": "one loop on one valve",
-            "override": (
-                "the plant holds its crown 5 K under 1620 C by its own override and its"
-                " canal by its own cooling loop; the fining zone is priced, not a trip"
-            ),
+            "decoupler": "one loop on the valve; the other levers are held or overridden",
         },
     )
+
+
+#: K under the floor couple's design value before the boost comes on (ours: the crown
+#: override's own margin).
+BOOST_DEADBAND = 5.0
