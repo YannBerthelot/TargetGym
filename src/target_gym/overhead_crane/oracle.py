@@ -8,10 +8,12 @@ The planner problem, run by ``target_gym.oracles.controller.Oracle``:
   move is the reference's slope, in [-1, 1] of the ramp, so no clip binds;
 - objective: the score charges a step of crane time while the load is not
   landed, an indicator with no gradient. The plan pays a surrogate in its
-  place, which K8's replay leaves out: the load's distance past half the band
-  and its speed past half the speed band, each priced one step of crane time
-  per band. Summed over a move it is about the time the load spends off the
-  spot, so the plan lands the load as soon as it can and keeps it there;
+  place, which K8's replay leaves out: the trolley's distance from the spot
+  past a quarter of the band, the swing's squared amplitude past a quarter of
+  the band's, and the trolley's speed past half the speed band, each priced
+  one step of crane time per band. Summed over a move it is about the time the
+  load spends off the spot, so the plan lands the load as soon as it can and
+  keeps it there;
 - limits: the hook's offset within the trip distance and the trolley within
   its end stops, elastic at the trip's cost per centimetre.
 """
@@ -37,11 +39,10 @@ def crane_model(env, p) -> TaskModel:
         held = rate.reached(x[5:], u)
         y = advance(x[:5], p.v_max * x[5], p.v_max * held[0], L, p)
         hook = L * jnp.sin(y[3])
-        out = jnp.stack(
-            [y[0] + hook - target, y[1] + L * jnp.cos(y[3]) * y[4], hook, y[0]]
-        )
+        swing = (hook**2 + (L * jnp.cos(y[3]) * y[4]) ** 2 * L / p.g)
+        out = jnp.stack([y[0] - target, swing, y[1], hook, y[0]])
         cost = jnp.zeros((), x.dtype)
-        return jnp.concatenate([y, held]), cost, out, out[:1] + target, ()
+        return jnp.concatenate([y, held]), cost, out, (y[0] + hook)[None], ()
 
     return TaskModel(
         nx=6, nu=1, step=step,
@@ -53,7 +54,8 @@ def crane_model(env, p) -> TaskModel:
         tracked=lambda s: jnp.stack([s.x + s.L * jnp.sin(s.theta)]),
         resolution=(0.012,),  # the laser's [S08]
         hinges=(
-            Hinge(weight=price / band, absolute=True, tol=band / 2, surrogate=True),
+            Hinge(weight=price / band, absolute=True, tol=band / 4, surrogate=True),
+            Hinge(weight=price / band**2, tol=(band / 4) ** 2, surrogate=True),
             Hinge(
                 weight=price / speed_band, absolute=True, tol=speed_band / 2,
                 surrogate=True,

@@ -7,8 +7,9 @@ page 5) and from mechanics, never from the implementation.
 - Score: every step the load is not landed costs one step of crane time, the
   operator's median pay of $68,080 a year over 2 080 hours (BLS OOH, May 2025),
   so 68080 / 2080 * 0.05 / 3600 = $4.5459e-4 a 50 ms step. Landed means the
-  load (trolley plus the rope's swing) within 4 cm of the target and moving
-  under 2 cm/s.
+  load's whole swing stays within 4 cm of the target: the trolley's offset plus
+  the hook's swing amplitude, L sqrt(sin^2 theta + omega^2 / omega_n^2) on the
+  small swing's ellipse, at most 4 cm, with the trolley moving under 2 cm/s.
 - Trip: the hook more than 0.5 m from the trolley, or the trolley past its end
   stops, charges the window plus a 5 minute recovery, (1200 + 6000) steps.
 - Observation: trolley position, drive speed, rope length, rope angle, target.
@@ -74,9 +75,34 @@ def test_undamped_swing_conserves_energy(env):
     np.testing.assert_allclose(energy, e0, rtol=1e-3)
 
 
-def test_landed_load_costs_nothing(env):
+def test_an_accelerating_trolley_leaves_the_load_behind(env):
+    # From rest, a constant acceleration a swings the rope back about its new
+    # equilibrium -atan(a / g), so theta stays in [-2 a / g, 0) at first; the
+    # drive's ramp a_max = 0.63 m/s^2 bounds a.
+    L = 10.0
+    p = quiet(rope=(L, L))
+    s = state_at(env, p, L=L)
+
+    def body(s, _):
+        _, s, _, _, _ = env.step_env(jax.random.PRNGKey(1), s, jnp.ones(1), p)
+        return s, s.theta
+
+    theta = np.asarray(jax.lax.scan(body, s, None, length=20)[1])  # 1 s
+    a_max = 2 * float(p.actuator_rate) * float(p.v_max)
+    assert (theta < 0).all() and theta.min() >= -2 * a_max / G
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"x": 5.0, "target": 5.0},  # at rest on the spot
+        # 1 cm off, the hook swinging 2.5 cm: the swing's far edge 3.5 cm off
+        {"x": 5.01, "target": 5.0, "L": 4.0, "omega": 0.025 / 4.0 * np.sqrt(G / 4.0)},
+    ],
+)
+def test_landed_load_costs_nothing(env, fields):
     p = quiet()
-    s = state_at(env, p, x=5.0, target=5.0)
+    s = state_at(env, p, **fields)
     assert float(env.compute_reward(s, p)) == 0.0
 
 
@@ -84,8 +110,10 @@ def test_landed_load_costs_nothing(env):
     "fields",
     [
         {"x": 5.05, "target": 5.0},  # 5 cm off, at rest
-        {"x": 5.0, "target": 5.0, "v": 0.03},  # on the spot, moving 3 cm/s
+        {"x": 5.0, "target": 5.0, "v": 0.03},  # on the spot, trolley at 3 cm/s
         {"x": 5.0, "target": 5.0, "L": 4.0, "theta": 0.0125},  # swung 5 cm off
+        # 2 cm off, the hook passing the vertical with a 2.5 cm swing: 4.5 cm
+        {"x": 5.02, "target": 5.0, "L": 4.0, "omega": 0.025 / 4.0 * np.sqrt(G / 4.0)},
     ],
 )
 def test_a_step_not_landed_costs_one_step_of_crane_time(env, fields):
@@ -149,9 +177,10 @@ def test_zvd_expert_lands_a_clean_move_and_holds_it(env):
     landed = np.asarray(r) == 0.0
     first = int(np.argmax(landed))
     # The recipe's trapezoid at 90 % of the drive's top speed and ramp, plus
-    # ZVD's one period, plus the speed loop's settling, 4 / (zeta * omega).
+    # ZVD's one period, plus three time constants of the recipe's position
+    # loop, whose gain is a quarter of the speed loop's frequency.
     v, a = 0.9 * float(p.v_max), 0.9 * 2 * float(p.actuator_rate) * float(p.v_max)
-    settle = 4.0 / (float(p.drive_damping) * float(p.drive_freq))
+    settle = 3.0 / (float(p.drive_freq) / 4.0)
     budget = D / v + v / a + 2 * np.pi * np.sqrt(L / G) + settle
     assert landed.any() and 0.05 * (first + 1) <= budget
     assert landed[first:].all(), "the load left the band after landing"

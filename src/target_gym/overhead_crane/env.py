@@ -19,7 +19,8 @@ Sources, each read on two fetches (PHYSICS.md lists them):
 - [BLS] Occupational Outlook Handbook, crane and tower operators, median pay
   $68,080 a year in May 2025.
 
-Ours, until a source is read: the 50 ms decision, the 2 cm/s landing speed,
+Ours, until a source is read: the 50 ms decision, the trolley's 2 cm/s
+landing speed,
 the 0.5 m swing trip and the 5 minute recovery, the rail and the draws' ranges
 of distance and off-centre swing, and every reading's noise but the laser's.
 """
@@ -61,7 +62,7 @@ class CraneParams(EnvParams):
     rail: tuple = (0.0, 16.0)  # m, the end stops
     # ---- The score ----
     band: float = 0.04  # m [S05]
-    speed_band: float = 0.02  # m/s (ours)
+    speed_band: float = 0.02  # m/s, the trolley's (ours)
     crane_hour: float = 68080.0 / 2080.0  # $/h [BLS]
     trip_distance: float = 0.5  # m, hook from trolley (ours)
     #: One step of crane time, crane_hour * delta_t / 3600.
@@ -149,12 +150,19 @@ def load_error(s):
     return s.x + s.L * jnp.sin(s.theta) - s.target
 
 
-def load_speed(s):
-    return s.v + s.L * jnp.cos(s.theta) * s.omega
+def swing_amplitude(s, p, xp=jnp):
+    """The hook's swing amplitude, m: its offset and its rate on the small
+    swing's ellipse, L sqrt(sin^2 theta + (cos theta omega / omega_n)^2)."""
+    rate = xp.cos(s.theta) * s.omega / xp.sqrt(p.g / s.L)
+    return s.L * xp.sqrt(xp.sin(s.theta) ** 2 + rate**2)
 
 
 def landed(s, p, xp=jnp):
-    return (xp.abs(load_error(s)) <= p.band) & (xp.abs(load_speed(s)) <= p.speed_band)
+    """The load's whole swing within the band of the spot [S05], and the trolley
+    all but still (``speed_band``, ours), so passing over the spot is not a
+    landing."""
+    edge = xp.abs(s.x - s.target) + swing_amplitude(s, p, xp)
+    return (edge <= p.band) & (xp.abs(s.v) <= p.speed_band)
 
 
 def step_price(p):
