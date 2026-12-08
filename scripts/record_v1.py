@@ -13,9 +13,9 @@ on the same windows, and its line names them.
 - ``nothing``: the actuators held where the reset left them;
 - ``expert``: the frozen reference, ``tg.make_reference``;
 - ``mpc``: the task's observation-only MPC, ``observation_only_mpc(env,
-  params, plan)`` in its package's ``oracle`` module, else in
-  ``target_gym/observing/<task>.py``, which no part hashes (a module added to
-  the package would move a stamp), built on each scenario's
+  params, plan)`` in ``target_gym/observing/<task>.py``, which no part hashes (a
+  module added to the package would move a stamp), else in its package's
+  ``oracle`` module, which may serve several tasks, built on each scenario's
   configuration ``params`` and the planner's ``plan``, its noise zeroed
   (``experts.mpc.plan_params``), as ``make_mpc`` is handed them
   (``target_gym.estimation.ObservationOnly`` makes one);
@@ -168,11 +168,12 @@ def mpc(task: str):
 
 
 def _builder(task: str):
-    """``observation_only_mpc(env, params, plan)`` from the task's package's
-    ``oracle`` module, else from ``target_gym.observing.<task>``, which no part
-    hashes (``provenance.OBSERVING``)."""
+    """``observation_only_mpc(env, params, plan)`` from the task's own
+    ``target_gym.observing.<task>``, which no part hashes
+    (``provenance.OBSERVING``), else from its package's ``oracle`` module, which
+    may serve several tasks (plane3d's): a task's own builder wins."""
     package = type(registry.get(task).make_env()).__module__.rsplit(".", 1)[0]
-    places = (f"{package}.oracle", f"target_gym.observing.{task}")
+    places = (f"target_gym.observing.{task}", f"{package}.oracle")
     for name in places:
         try:
             module = importlib.import_module(name)
@@ -185,7 +186,7 @@ def _builder(task: str):
             return build
     raise LookupError(
         f"{task} has no observation-only MPC yet: add "
-        f"observation_only_mpc(env, params, plan) to {places[1]}"
+        f"observation_only_mpc(env, params, plan) to {places[0]}"
     )
 
 

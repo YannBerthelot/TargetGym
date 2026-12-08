@@ -379,9 +379,9 @@ def test_an_unscored_tasks_lines_are_recorded_apart_with_no_readiness_or_card(
 # module in a task's package is hashed (``provenance``: the plant stamp, or the
 # oracle's or the expert's part by its name), so a builder added there moves a
 # stamp. ``target_gym/observing/<task>.py`` is in no task's sources. The MPC
-# line is built by ``observation_only_mpc(env, params, plan)`` from the
-# package's ``oracle`` module when it has one, else from that module, on each
-# scenario's params and the planner's; and the line's code stamp then covers that
+# line is built by ``observation_only_mpc(env, params, plan)`` from that module
+# when the task has one, else from its package's ``oracle`` module, which may
+# serve several tasks, on each scenario's params and the planner's; and the line's code stamp then covers that
 # module too, so a saved episode of another builder is refused. With no such
 # module the stamp is the oracle's fingerprint, as before.
 
@@ -395,17 +395,22 @@ def test_no_task_hashes_the_observing_folder():
             assert provenance.OBSERVING not in path.parents, (name, path)
 
 
-def _stand_in_builder(monkeypatch, task, build):
+def _stand_in_module(monkeypatch, name, build=None):
+    """``name`` in ``sys.modules`` for the test: ``build`` as its
+    ``observation_only_mpc``, or no builder at all."""
     import types
 
-    module = types.ModuleType(f"target_gym.observing.{task}")
-    module.observation_only_mpc = build
-    monkeypatch.setitem(sys.modules, module.__name__, module)
+    module = types.ModuleType(name)
+    if build is not None:
+        module.observation_only_mpc = build
+    monkeypatch.setitem(sys.modules, name, module)
 
 
-def test_the_line_takes_its_builder_from_the_observing_module_after_the_oracle(
-    monkeypatch,
-):
+def _stand_in_builder(monkeypatch, task, build):
+    _stand_in_module(monkeypatch, f"target_gym.observing.{task}", build)
+
+
+def test_the_line_takes_its_builder_from_the_tasks_observing_module(monkeypatch):
     _stand_in_builder(monkeypatch, "ph_neutralization", lambda e, p, plan: (p, plan))
     built = record_v1.mpc("ph_neutralization")
     assert built.keys() == set(v1.scenario_names("ph_neutralization"))
@@ -415,10 +420,32 @@ def test_the_line_takes_its_builder_from_the_observing_module_after_the_oracle(
     assert float(plan.sensor_noise_scale) == 0.0  # the planner's, noise zeroed
 
 
-@pytest.mark.medium
-def test_the_oracle_modules_builder_comes_first(monkeypatch):
-    _stand_in_builder(monkeypatch, "cstr", lambda e, p, plan: "observing")
-    assert "observing" not in record_v1.mpc("cstr").values()
+def test_a_tasks_own_observing_module_wins_over_its_packages_oracle(monkeypatch):
+    def own(env, params, plan):
+        return "own"
+
+    _stand_in_builder(monkeypatch, "cstr", own)
+    assert record_v1._builder("cstr") is own
+
+
+def test_a_package_oracle_serving_several_tasks_builds_only_those_without_their_own(
+    monkeypatch,
+):
+    """One oracle module for a package of several tasks (plane3d: heading, circle,
+    figure8 and the racetrack): a task with its own observing module takes that
+    one, the others the package's, and a module with no builder counts as none."""
+
+    def package(env, params, plan):
+        return "package"
+
+    def heading(env, params, plan):
+        return "heading"
+
+    _stand_in_module(monkeypatch, "target_gym.plane3d.oracle", package)
+    _stand_in_builder(monkeypatch, "plane3d_heading", heading)
+    _stand_in_module(monkeypatch, "target_gym.observing.plane3d_circle")
+    assert record_v1._builder("plane3d_heading") is heading
+    assert record_v1._builder("plane3d_circle") is package
 
 
 def test_an_mpc_line_built_outside_its_package_stamps_that_module_too(
