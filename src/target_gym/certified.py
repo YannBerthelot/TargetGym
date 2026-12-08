@@ -40,11 +40,12 @@ import jax.numpy as jnp
 import numpy as np
 
 #: The estimator measured best per task and scenario, on tg.score's own cost
-#: with the reference (bob, 2026-12-02 and 03; scripts/certified_compare.py and
+#: with the reference (bob, 2026-12-02 and 03, again 2026-12-08 after the reset
+#: fix; scripts/certified_compare.py and
 #: certified_anti_compare.py). How many MC rollouts one RQMC rollout is worth:
-#: cstr 100 to 119 000, the reactor 9 to 107, distillation 1 on normal days and
-#: 20 to 11 000 on its steps, hvac 1.2 to 2.6. Over RQMC, at equal work:
-#: antithetic pairs 2026x on distillation's normal days, 0.3 to 1 on its steps,
+#: cstr 100 to 123 000, the reactor 9 to 108, distillation 1 on normal days and
+#: 20 to 11 500 on its steps, hvac 1.2 to 2.7. Over RQMC, at equal work:
+#: antithetic pairs 275x on distillation's normal days, 0.3 to 1 on its steps,
 #: 0.1 to 0.6 on cstr and the reactor, 0.5 to 7 on hvac; hvac's weather in KL
 #: order 17 to 22x (1x on shoulder_season). wind_turbine's expected cost is set
 #: by rare trip cascades that RQMC's few replicates can miss outright, so since
@@ -284,11 +285,14 @@ def mirrored():
 
 def scripted_reset(env):
     """``reset(u, key, params)``: ``env.reset_env`` with its draws read from
-    ``u``; draws ``scripted_draws`` does not script stay on ``key``."""
+    ``u``; draws ``scripted_draws`` does not script stay on ``key``. The
+    observation is read after the script, from the state, as every step reads
+    it: a held reading's noise is the state's at the reset as at step 1."""
 
     def reset(u, key, params):
         with scripted_draws(u, inline=True):
-            return env.reset_env(key, params)
+            _, state = env.reset_env(key, params)
+        return env.get_obs(state, params), state
 
     return reset
 
@@ -1207,10 +1211,10 @@ class Evaluator:
                 with scripted_draws(
                     u[:width].at[e_r].set(X[0]), raw=flags, inline=True
                 ):
-                    obs, state = env.reset_env(k_reset, p)
+                    _, state = env.reset_env(k_reset, p)
+                obs = env.get_obs(state, p)  # as in scripted_reset
             elif points == "rqmc":
-                with scripted_draws(u, inline=True):
-                    obs, state = env.reset_env(k_reset, p)
+                obs, state = scripted_reset(env)(u, k_reset, p)
             else:
                 obs, state = env.reset_env(k_reset, p)
             mem = pol.reset(theta)

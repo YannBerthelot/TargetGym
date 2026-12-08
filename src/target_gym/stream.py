@@ -222,6 +222,11 @@ class StreamEnv(environment.Environment):
         )
         return obs, state
 
+    def get_obs(self, state, params=None):
+        """The plant's reading of its state, under the scenario the stream runs."""
+        params = self._base if params is None else params
+        return self.env.get_obs(state.env, self._params(params, state.scenario))
+
     def reset_env(self, key, params):
         # A scoring run reset without a count draws one with the right mean.
         low = np.floor(self._expected)
