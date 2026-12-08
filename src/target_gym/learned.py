@@ -24,7 +24,7 @@ import time
 import jax
 import jax.numpy as jnp
 
-__all__ = ["BUDGET", "RUNS", "SETTINGS", "MeasuredReward", "Run", "train"]
+__all__ = ["BUDGET", "RUNS", "SETTINGS", "MeasuredReward", "Run", "cpus", "train"]
 
 BUDGET = 204_800
 RUNS = 30
@@ -90,6 +90,21 @@ class Run:
         return action[0], memory
 
 
+def cpus(environ=os.environ) -> dict:
+    """The CPUs a run had: ``cores``, those the process may run on, and
+    ``allotted``, those labd allotted its job, else None. labd hands a job its
+    CPUs as ``OMP_NUM_THREADS`` and pins only timing jobs, so a learning job
+    given 8 on bob may still run on all 192: its ``LAB_CPUS`` and its affinity
+    both say 192 (``lab run --cpus 8``, 2026-12-07)."""
+    cores = (
+        len(os.sched_getaffinity(0))
+        if hasattr(os, "sched_getaffinity")
+        else os.cpu_count()
+    )
+    allotted = environ.get("OMP_NUM_THREADS") if "LAB_JOB" in environ else None
+    return {"cores": cores, "allotted": None if allotted is None else int(allotted)}
+
+
 def _slim(state):
     """The trained state without what only training reads, the replay buffer
     and the last rollout, so a policy compiled on it stays small."""
@@ -126,11 +141,7 @@ def train(task: str, algorithm: str, runs: int = RUNS, steps: int = BUDGET):
         "training_seconds": round(seconds, 1),
         "machine": {
             "cpu": platform.processor() or platform.machine(),
-            "cores": (
-                len(os.sched_getaffinity(0))
-                if hasattr(os, "sched_getaffinity")
-                else os.cpu_count()
-            ),
+            **cpus(),
             "jax": jax.__version__,
             "backend": jax.default_backend(),
         },
