@@ -414,10 +414,13 @@ def solve(
 
     if isinstance(start, tuple):  # per-step paths: sample each knot's first step
         u_path, l_path = (np.asarray(v) for v in start)
-        at = lambda w, m: np.minimum(np.arange(m) * w, len(u_path) - 1)  # noqa: E731
-        z0 = [u_path[at(knot_steps, k)]]
+        # Each knot's first step (a name of its own: ``at`` scores the knots).
+        firsts = lambda w, m: np.minimum(np.arange(m) * w, len(u_path) - 1)  # noqa: E731
+        z0 = [u_path[firsts(knot_steps, k)]]
         shares = (l_path - lv_lo) / (lv_hi - lv_lo)
-        z0 += [shares[at(w, m), i] for i, (w, m) in enumerate(zip(spans, sizes[1:]))]
+        z0 += [
+            shares[firsts(w, m), i] for i, (w, m) in enumerate(zip(spans, sizes[1:]))
+        ]
         z0 = np.concatenate(z0)
     else:
         u0 = np.full(k, float(state.fuel)) if start is None else np.asarray(start)

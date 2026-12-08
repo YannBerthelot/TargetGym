@@ -82,3 +82,21 @@ def test_the_oracle_hands_the_env_a_whole_action(levers):
     else:
         want = E.to_action(plan.valve[0], p)
     np.testing.assert_allclose(action, np.clip(np.asarray(want), -1, 1), atol=1e-6)
+
+
+def test_without_a_seed_the_lever_oracle_plans_again_from_the_plan_in_force():
+    # Forty minutes on 20 min knots, the oracle shown no future draw: at the second
+    # knot it plans again, its solve started from the rest of the plan in force (a
+    # valve path and a lever path), and hands the env a whole action. The observation-
+    # only MPC re-plans this way every 4 h knot (its probe failed there, 2026-12-08).
+    env = SPEC.make_env()
+    p = SPEC.make_test_params(max_steps_in_episode=20)
+    oracle = O.GlassOracle(
+        env, p, knot_hours=1.0 / 3.0, spread=np.full(1, 0.002), levers=True
+    )
+    reset, _ = O.episode_keys(5, 20)
+    obs, state = env.reset_env(reset, p)
+    oracle.step(obs, state)
+    action = np.asarray(oracle.step(obs, state.replace(time=state.time + 10)))
+    assert len(oracle.plans) == 2 and action.shape == (4,)
+    assert oracle.plans[1].levers.shape == (10, 3)
