@@ -419,13 +419,14 @@ def test_an_mpc_line_built_outside_its_package_stamps_that_module_too(
 ):
     spec = REGISTRY["ph_neutralization"]
     oracle = provenance.oracle_fingerprint(spec)
+    monkeypatch.setattr(provenance, "OBSERVING", tmp_path / "observing")
 
     def code():
         return record_v1.Saving("ph_neutralization", "mpc", tmp_path).stamp["code"]
 
-    assert code() == oracle
-    monkeypatch.setattr(provenance, "OBSERVING", tmp_path)
-    builder = tmp_path / "ph_neutralization.py"
+    assert code() == oracle  # no module of its own there
+    (tmp_path / "observing").mkdir()
+    builder = tmp_path / "observing" / "ph_neutralization.py"
     builder.write_text("def observation_only_mpc(env, params, plan):\n    return 1\n")
     one = code()
     builder.write_text("def observation_only_mpc(env, params, plan):\n    return 2\n")
