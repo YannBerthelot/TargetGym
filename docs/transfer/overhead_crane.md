@@ -42,11 +42,14 @@ expert's damping loop rides out: one late camera frame costs 1.31 %, the
 200 ms bound 3.36 %.
 
 The test plants' gap follows the payload's rigging, the double pendulum the
-expert's shaper and damping loop do not target. Slings under 0.35 m cost
-under 3.2 %; 1.0 to 1.5 m cost +6.9 to +93 %, the payload left swinging past
-the band long after the hook has settled; 2.1 and 2.3 m (test plants 7 and 4 at
-level 3, payload-to-hook ratios 0.20 and 0.18) cost +1 504 and +2 120 % and
-trip in 3.7 and 3.4 % of their episodes, the payload swinging more than 0.5 m
-from the trolley. These are the sim-to-real failures the track exists to show:
-the robustness ZVD buys covers an error in the rope's length, not a second
-mode.
+expert's shaper and damping loop do not target. Slings up to 0.74 m cost at
+most +3.2 %; 1.0 to 1.5 m cost +6.9 to +93 %; 2.1 and 2.3 m (test plants 7 and
+4 at level 3, payload-to-hook ratios 0.20 and 0.18) cost +1 504 and +2 120 %
+and trip in 3.7 and 3.4 % of their episodes. On those plants, 64 episodes a
+scenario (2026-12-08): every trip is the payload passing 0.5 m from the trolley
+while the hook stays within 0.4 m, on short moves and off-centre picks (1 to 4
+of 64); and where nothing trips, the load is landed over the window's last 10 s
+in 8 to 69 % of episodes, the payload still swinging past the band (on plant 4's
+long moves, 100 %). These are the sim-to-real failures the track exists to
+show: the robustness ZVD buys covers an error in the rope's length, not a
+second mode.
