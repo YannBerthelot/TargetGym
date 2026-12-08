@@ -16,7 +16,7 @@ env, params = tg.make("overhead_crane")
 | Observation space | `Box((5,))` |
 | Tracked variable(s) | trolley x (m) |
 | Episode length | 1200 steps of 0.05 s (60 s) |
-| Cite as | `overhead_crane-v1` |
+| Cite as | `overhead_crane-v2` |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/overhead_crane/PHYSICS.md) |
 
@@ -84,7 +84,14 @@ The ceiling reads what the policy does not observe: the swing's rate, where the 
 
 ## Baselines
 
-A PID and an MPC ship with this environment, but no comparison has been recorded for them yet.
+Recorded over 10 seeds of the 1200-step episode (see [Baseline results](../baseline-results.md)). The reward is a cost, so a return closer to zero is better.
+
+| controller | mean return | cost per step |
+|---|---|---|
+| PID | -0.1783 | 0.0001486 |
+| MPC | -0.1471 | 0.0001226 |
+
+The MPC beats the PID on 10 of 10 seeds and does not trip the plant on any of them.
 
 ## Arguments
 
