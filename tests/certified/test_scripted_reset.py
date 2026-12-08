@@ -54,3 +54,21 @@ def test_distillations_held_analysers_keep_their_reset_reading_at_step_1():
     )[0]
     obs1 = env.step_env(jax.random.PRNGKey(6), state, action, params)[0]
     np.testing.assert_array_equal(np.asarray(obs1)[:2], np.asarray(obs)[:2])
+
+
+@pytest.mark.parametrize("task", ["reactor"])  # the tasks with a scoring-run protocol
+def test_a_scripted_reset_of_a_scoring_stream_observes_its_own_state(task):
+    # The functional record path (scoring_runs.run_functional) resets a stream
+    # pinned to a scenario; its observation is the plant's, read under the
+    # params of the scenario the stream runs.
+    from target_gym import scenarios
+    from target_gym.registry import REGISTRY as R
+    from target_gym.scoring_runs import stream
+
+    first = scenarios.suite(R[task])[0].name
+    s, params = stream(task, first, steps=2)
+    width = sum(d["size"] for d in certified.reset_draws(s, params))
+    u = np.random.default_rng(0).uniform(size=max(width, 1)).astype(np.float32)
+    obs, state = certified.scripted_reset(s)(u, jax.random.PRNGKey(3), params)
+    p = s.scenario_params(params, state.scenario)
+    assert _same(obs, s.env.get_obs(state.env, p))
