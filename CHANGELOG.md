@@ -384,6 +384,15 @@ The largest single changes, by task:
   every task.
 - `cement_kiln.env.compute_next_state` defaulted to a different integrator from
   the registered plant.
+- `certified`'s RQMC scripted the reset observation's sensor noise along with
+  the reset, so a reading held over an interval (distillation's analysers,
+  held 5 s) read one value at the reset and another from step 1. The reset now
+  observes its own state, as every step does (a scoring stream now has
+  `get_obs`). The transfer records of cstr, the reactor, distillation and hvac
+  were recorded again: every value moved by under 1.4 standard errors and no
+  gate changed. Antithetic pairs on distillation's normal days now refine RQMC
+  275x, not 2 026x, since the reset's held reading is no longer paired; `auto`
+  picks the same methods.
 - The discount table in `docs/rl-protocol.md` had three stale rows, and the
   docs misstated what `b / x` covers.
 

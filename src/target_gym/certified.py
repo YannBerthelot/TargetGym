@@ -40,11 +40,12 @@ import jax.numpy as jnp
 import numpy as np
 
 #: The estimator measured best per task and scenario, on tg.score's own cost
-#: with the reference (bob, 2026-12-02 and 03; scripts/certified_compare.py and
+#: with the reference (bob, 2026-12-02 and 03, again 2026-12-08 after the reset
+#: fix; scripts/certified_compare.py and
 #: certified_anti_compare.py). How many MC rollouts one RQMC rollout is worth:
-#: cstr 100 to 119 000, the reactor 9 to 107, distillation 1 on normal days and
-#: 20 to 11 000 on its steps, hvac 1.2 to 2.6. Over RQMC, at equal work:
-#: antithetic pairs 2026x on distillation's normal days, 0.3 to 1 on its steps,
+#: cstr 100 to 123 000, the reactor 9 to 108, distillation 1 on normal days and
+#: 20 to 11 500 on its steps, hvac 1.2 to 2.7. Over RQMC, at equal work:
+#: antithetic pairs 275x on distillation's normal days, 0.3 to 1 on its steps,
 #: 0.1 to 0.6 on cstr and the reactor, 0.5 to 7 on hvac; hvac's weather in KL
 #: order 17 to 22x (1x on shoulder_season). wind_turbine's expected cost is set
 #: by rare trip cascades that RQMC's few replicates can miss outright, so since

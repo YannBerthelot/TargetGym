@@ -172,11 +172,11 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 
 | Task | Method | MC rollouts per RQMC rollout | Refinement over RQMC |
 |---|---|---|---|
-| cstr | rqmc | 100 to 119 000 | pairs 0.1 to 0.4: not used |
-| reactor | rqmc | 9 to 107 (107 on baseload, 89 % of the weight) | pairs 0.2 to 0.6: not used |
-| distillation, normal days | rqmc+anti | about 1 (instrument noise) | pairs 2 000 |
-| distillation, feed steps | rqmc | 20 to 11 000 | pairs 0.3 to 1: not used |
-| hvac | rqmc+kl | 1.2 to 2.6 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
+| cstr | rqmc | 100 to 123 000 | pairs 0.1 to 0.4: not used |
+| reactor | rqmc | 9 to 108 (108 on baseload, 89 % of the weight) | pairs 0.2 to 0.6: not used |
+| distillation, normal days | rqmc+anti | about 1 (instrument noise) | pairs 280 |
+| distillation, feed steps | rqmc | 20 to 11 500 | pairs 0.3 to 1: not used |
+| hvac | rqmc+kl | 1.2 to 2.7 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
 | wind_turbine | seed_set | about 1: see below | |
 
 **A published seed set.** `method="seed_set"` gives the value on the task's
@@ -198,7 +198,8 @@ the default MC instead.
 
 The figures come from `scripts/certified_compare.py` (the reference, 1 024
 episodes each way, per scenario) and `scripts/certified_anti_compare.py` (256
-episodes, pairs counted as two rollouts). As a guide, 1 024 episodes of the reactor's
+episodes, pairs counted as two rollouts), measured again on 2026-12-08 after the
+reset's fix (it observes its own state). As a guide, 1 024 episodes of the reactor's
 reference take about 3 minutes per scenario on two CPU cores, and of cstr a few
 seconds.
 
