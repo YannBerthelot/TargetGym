@@ -189,3 +189,16 @@ def test_zvd_expert_lands_a_clean_move_and_holds_it(env):
     assert landed[first:].all(), "the load left the band after landing"
     assert not np.asarray(tripped).any()
     assert float(np.abs(np.asarray(theta)).max()) < np.radians(2.0)
+
+
+def test_the_oracles_horizon_covers_the_longest_swing():
+    """H26 (owner's amendment, 2026-12-08): a physics horizon covers the longest
+    period of the dominant mode. The crane's is the swing on its longest rope,
+    2 pi sqrt(10 / 9.81) = 6.34 s (PHYSICS.md: ropes 3 to 10 m)."""
+    from target_gym import records
+
+    row = records.load_row("oracle_horizons", "overhead_crane")
+    longest_rope = CraneParams().rope[1]
+    planned_s = row["P"] * row["T_c_steps"] * CraneParams().delta_t
+    assert longest_rope == 10.0
+    assert planned_s >= 2 * np.pi * np.sqrt(longest_rope / G)
