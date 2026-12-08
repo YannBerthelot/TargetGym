@@ -1,0 +1,65 @@
+{
+ "commit": null,
+ "lines": {
+  "mpc": {
+   "J": 492.13991220972963,
+   "J_reference": 3.277628656262532,
+   "beats_reference": false,
+   "commit": null,
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "saving": -149.15121108042635,
+   "saving_ci": [
+    -631.7440232793955,
+    452.5195220905179
+   ],
+   "scenarios": [
+    {
+     "J_policy": 492.13991220972963,
+     "J_reference": 3.277628656262532,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -149.15121108042635,
+     "scenario": "normal",
+     "weight": 1.0
+    }
+   ],
+   "scoring_seconds": 1619.0,
+   "seeds": [
+    200,
+    201,
+    202,
+    203
+   ],
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "worst": "normal"
+  }
+ },
+ "parts": {
+  "plant": "adc6e3e7375b5fe3",
+  "reference": "69c3553c5c4a3288",
+  "scoring": "1c47f08cac3643b9"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "patrol_range_bearing-v6",
+ "task": "patrol_range_bearing",
+ "weights": {
+  "normal": 1.0
+ }
+}
