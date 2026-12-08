@@ -889,6 +889,50 @@ def test_wind_limit_row_is_zero_where_the_supervisor_margin_reaches_the_level():
     assert level == pytest.approx(PLANNED_LEVEL, rel=1e-6)
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="issue 377: the supervisor row leaves out the gust look-ahead "
+    "(env.run_on), which takes the level to 0.015 here; a strict xfail until "
+    "the oracle is fixed (owner, 2026-12-08)",
+)
+def test_wind_plan_keeps_the_supervisor_under_the_level_its_model_assumes():
+    """The planner leaves the overspeed supervisor's blend out (oracle.py, the
+    limit): its model is the plant's while the supervisor's level s
+    (``env.supervisor_level``) stays under ``SUPERVISOR_LEVEL``, 1e-3, on every
+    visited state. The receding oracle, through its public step, runs on the
+    shipped plant, supervisor on (owner, 2026-12-07), in the scored
+    extreme_gust scenario at 25 m/s: the extreme operating gust from 1 s, past
+    its peak. s stays under 1e-3 on every step, and nothing trips.
+
+    It does not yet: the row holds the margin term alone, and the look-ahead
+    takes s to 0.015 here (issue 377). Once the oracle holds s, raising the
+    level to 0.5 or dropping the row's supervisor part turns this red: they
+    took s to 0.38 and 0.74 at Iref 0.16 (2026-12-08)."""
+    from target_gym.api import make_oracle
+    from target_gym.energy.wind_turbine.env import supervisor_level
+
+    spec = REGISTRY["wind_turbine"]
+    env = spec.make_env()
+    run = spec.make_test_params(
+        gust=1.0, gust_window=(1.0, 1.0), v_mean_range=(25.0, 25.0),
+        max_steps_in_episode=60,
+    )  # fmt: skip
+    oracle = make_oracle("wind_turbine", run)
+    resets, steps = episode_keys(jax.random.PRNGKey(100), 1, 48)  # 12 s of keys
+    levels, trips = [], 0
+    with enable_x64():
+        p64 = float64(run)
+        s = float64(env.reset_env(resets[0], run)[1])
+        for t in range(32):  # the gust's peak is near step 26
+            a = oracle.step(env.get_obs(s, p64), s)
+            _, s, _, _, info = env.step_env(steps[t, 0], s, jnp.asarray(a), p64)
+            trips += int(bool(info["tripped"]))
+            levels.append(float(supervisor_level(s, p64)))
+    assert trips == 0
+    assert max(levels) < PLANNED_LEVEL
+
+
 def test_wind_receding_plan_sees_the_extreme_gust_the_env_applies():
     """The extreme operating gust is in the problem: its start is in the data and
     its size is the env's (``state.gust_size``, or in a window the size the
