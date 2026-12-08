@@ -9,6 +9,26 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### Hidden plants and a certified value for unstable_cstr (2026-12-08)
+
+The lens program (owner, 2026-12-07): every task gets a hidden plant and a
+cheap certified value, or is parked.
+
+- `transfer.catalogue` covers `unstable_cstr`, with a page in
+  `docs/transfer/` and a transfer record in `data/transfer/`. Every magnitude
+  is sourced: the zone thermocouple's tolerance classes, a high-pressure
+  probe's time constant (test only), the initiator pump's accuracy, the
+  operating pressures of an autoclave line, and Caliani et al.'s mixing fit.
+- Its documented deviation is a hidden environment, bit-identical to the
+  design model at its defaults: Chan et al.'s mixed zone with a plug-flow tail
+  and a recycle (D1), lined out at its own steady state at each reset.
+- The reference passes the record's gates and no plant trips, but the median
+  plant is off grade 7.1 % of the time at level 1 on dev against 0.8 % on the
+  design, and over 90 % at level 3. A thermocouple bias past the 1 K band, and
+  a tail of about 0.2 or more that the reference's frozen initiator bias
+  quenches, set the gap.
+- `certified.AUTO` measures `unstable_cstr` at `rqmc`.
+
 ### unstable_cstr joins the scored suite in kg of polymer, frozen as `TargetGym/unstable_cstr-v1` (2026-12-07)
 
 The owner's picks of 2026-12-06 ("One more search, else kg"; item 5, "No
