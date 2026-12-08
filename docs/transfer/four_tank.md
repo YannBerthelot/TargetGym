@@ -29,3 +29,14 @@ Observations: 0 to 3 the levels h1 to h4 (m). Actions 0 and 1 are the two pumps'
 ## Left out, and why
 
 A pump's dead zone at low voltage and the pumps' lags (no figure found); the levels' delay (the rig's sensor type and lag are not found, PHYSICS.md D3); air in the tubes (D4, no figure).
+
+## The reference on these plants
+
+The reference, the charter's PI, runs on every plant from the same reset as
+the design model, by RQMC, 256 episodes a plant
+(`data/transfer/four_tank.json`). It costs 94.5 a step on the design model.
+On the median plant it costs 2 to 10 % less than that, and on the worst plant
+3.4 % more at level 1, 10 % at level 2 and 17 to 20 % at level 3. It never
+trips, and no null policy beats it on the level-1 dev plants, so the record's
+gates pass. The shipped expert, a decoupled PI, costs 132.6 on the design
+model.

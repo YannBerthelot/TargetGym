@@ -25,3 +25,22 @@ Observations: 0 drum level (m), 1 drum pressure (bar), 2 steam flow (kg/s). Acti
 ## Left out, and why
 
 The error of a density-compensated differential-pressure level (no figure found; the design reads a radar); the level's coloured noise and its delay (the source fits them without stating units); the firing lag (the design's 20 s is ours, and no time constant was found); the valves' lags (valves answer in 1 to 2 s, against the design's own 1 s feedwater lag and its rate limits).
+
+## The reference on these plants
+
+The reference, the charter's cascade, runs on every plant from the same reset
+as the design model, by RQMC, 256 episodes a scenario
+(`data/transfer/boiler_drum.json`). On the design model it costs GBP 7.1e-6 a
+2 s step, about GBP 112 a year: nothing on normal and low-load days, five
+sixths of it in the fan runback. A plant's errors cost it far more than that:
+
+| Split, level | At the median plant | On the worst plant |
+| --- | --- | --- |
+| dev, 1 | GBP 1,260 a year | GBP 3,000 a year |
+| test, 1 | GBP 590 a year | GBP 1,600 a year |
+| dev, 3 | GBP 41,000 a year | GBP 67,600 a year |
+| test, 3 | GBP 23,500 a year | GBP 67,600 a year |
+
+On the level-1 dev plants it never trips, and no null policy beats it, so the
+record's gates pass. At levels 2 and 3 it trips in the feed pump trip
+scenario only, in 1 to 3 of 256 episodes on four plants.
