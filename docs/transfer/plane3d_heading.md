@@ -26,3 +26,20 @@ The static port's delay is accepted as weakly sourced at 0 to 2 s (owner, 2026-1
 ## Left out, and why
 
 An altimeter drift (the flight levels are flown on the standard setting, so no QNH change reaches the reading); a slower engine (the design engine takes the certification's 5 s from flight idle to 95 % thrust, 14 CFR 33.73(b)); the mass and drag spreads the racetrack runs beside its catalogue (`plane3d_racetrack.PARAMETERS`); GNSS noise (the heading task observes no position).
+
+## The record
+
+`data/transfer/plane3d_heading.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 128 episodes each, on `rqmc`, the evaluator's pick for this task. Its null policies are the constant demands and the table; doing nothing is not among them, since `record_v1`'s hold needs an `initial_action` that only the racetrack's environment defines.
+
+Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: the closest, a constant half demand, costs 1 679 times as much. No episode trips at levels 2 and 3 either, on either split.
+
+The gap to the design model, as a share of the reference's design value (1.0254), at the median plant and over the worst decile:
+
+| Level | dev median | dev worst | test median | test worst |
+| --- | --- | --- | --- | --- |
+| 1 | +0.00 % | +0.03 % | +0.01 % | +0.03 % |
+| 2 | +0.02 % | +0.05 % | +0.03 % | +0.06 % |
+| 3 | +0.03 % | +1.40 % | +0.10 % | +2.69 % |
+
+The reference holds its heading, level and speed through every error but the longest static port delays. At level 3 the plants whose delay rounds to two steps, 1.5 s or more, cost +0.5 to +2.7 % (dev plants 1 and 4, test plants 2, 4 and 6); every other plant costs -0.01 to +0.13 %, whatever its altimetry or airspeed error. Those five gaps carry standard errors of 0.3 to 0.8 % of the design value, a third to a half of the gap; the others are measured to within 0.01 %. The delay is an upper estimate (Entries), so the tail is one too. Starting on the true level instead, as the first record of 2026-12-08 did, the worst plants cost up to +22 %.
+
