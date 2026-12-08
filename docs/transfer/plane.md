@@ -27,3 +27,19 @@ plane's documented deviation is the drag rise high in the envelope: the plant's 
 ## Left out, and why
 
 A slower engine (the design engine already takes the certification's 5 s from flight idle to 95 % thrust, 14 CFR 33.73(b), so a slower one would not be certifiable); a mass spread (plane's scenarios set the mass, 78 t on heavy_high and 60 t on light_low, and a spread on a field a scenario sets is refused); an altimeter drift (cruise flies flight levels on the standard setting, so no QNH change reaches the reading).
+
+## The record
+
+`data/transfer/plane.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 256 episodes each. It is on `rqmc`: the evaluator's pick for plane is `rqmc+anti` on six of its scenarios, but `certified.sample`, which pairs plant and design episodes, does not run the "+" methods yet.
+
+Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: doing nothing costs 4.7 times as much, and every constant demand thousands of times as much. No episode trips at levels 2 and 3 either, on either split.
+
+The gap to the design model, as a share of the reference's design value (1.0032), at the median plant and over the worst decile:
+
+| Level | dev median | dev worst | test median | test worst |
+| --- | --- | --- | --- | --- |
+| 1 | +0.10 % | +0.32 % | +0.09 % | +0.44 % |
+| 2 | +0.19 % | +0.66 % | +0.19 % | +0.90 % |
+| 3 | +0.34 % | +1.02 % | +0.30 % | +1.44 % |
+
+Each gap is measured to within 6e-6. At level 3 the median gap is about the room an MPC finds on the design model (0.32 %, plane's v1 record), so a policy that wins that room on the design model can lose it to the instruments. The gap follows the airspeed indicator's bias: on the level 3 plants, the three that read more than 5.8 m/s high cost +1.0 to +1.4 %, and the four that read more than 4.5 m/s low cost less than the design model (-0.03 to -0.57 %). The test plants' worst decile is test plant 1, whose indicator reads 6.8 m/s high, not their dead band: test plant 4 has the largest dead band (0.9 % of span) and a gap of +1.08 %, near dev plant 3's +1.02 % with a similar bias and no dead band.

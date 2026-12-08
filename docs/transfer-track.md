@@ -87,6 +87,9 @@ summed values with its interval. Use `dev` plants to develop, and report
   episodes, so `se` is 0 and the record keeps each value's `sample_se`. Each
   gap is paired with the design on the same seeds, which is why a gap's
   `sample_se` is about 0.3 to 1 % of the design value while a value's is 6 %.
+- **plane's record is on `rqmc`.** The evaluator picks `rqmc+anti` for most
+  of plane's scenarios, but plant and design episodes are paired through
+  `certified.sample`, which does not run the "+" methods yet.
 
 ## What it cannot tell you
 
