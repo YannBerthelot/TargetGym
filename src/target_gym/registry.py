@@ -1439,6 +1439,8 @@ _SPECS: tuple[EnvSpec, ...] = (
         fingerprint_sources=(
             "plane3d/hornet.py",
             "patrol/env.py",
+            # ``initial_action`` reads the patrol's ``trim_action``.
+            "patrol/env_jax.py",
             "patrol/experts.py",
             "patrol/oracle.py",
             "plane3d/env.py",
