@@ -19,3 +19,34 @@ The design model hangs the load at the end of the rope as one pendulum (overhead
 ## Left out, and why
 
 The position laser's bias (the Banner LT3's datasheet gives its repeatability only as a chart against distance, with no accuracy figure to cite); the drive's reversal switch, S08's 0.038 m/s (its effect grows as its threshold shrinks, so it has no magnitude that is 0 at the design model and grows by level); the camera's angle noise, the drive's speed reading and the hoist encoder (their design figures are ours, accepted by the owner on 2026-12-08, with no source to grade); a spread of the drive's speed loop or of the swing's damping (S08 identifies one crane, one figure each); rope stretch, which matters while hoisting, and no scenario hoists.
+
+## The reference on these plants
+
+The reference is the crane's shipped expert, run on every plant from the same
+reset as the design model, RQMC, 256 episodes a scenario on each plant
+(`data/transfer/overhead_crane.json`). It costs $1.350e-4 a step on the design
+model. The gap is its extra cost on a plant.
+
+| Split, level | Gap at the median plant | Gap on the worst plant | Plants where it trips |
+| --- | --- | --- | --- |
+| dev, 1 | +0.66 % | +1.31 % | none |
+| test, 1 | +1.15 % | +1.68 % | none |
+| dev, 2 | +1.31 % | +3.36 % | none |
+| test, 2 | +2.27 % | +75.5 % | none |
+| dev, 3 | +2.34 % | +3.36 % | none |
+| test, 3 | +29.2 % | +2 120 % | 2 of 8, in 3.4 and 3.7 % of episodes |
+
+On the level-1 dev plants it never trips, and no null policy beats it, so the
+record's gates pass. The dev plants carry only the sway loop's delay, which the
+expert's damping loop rides out: one late camera frame costs 1.31 %, the
+200 ms bound 3.36 %.
+
+The test plants' gap follows the payload's rigging, the double pendulum the
+expert's shaper and damping loop do not target. Slings under 0.35 m cost
+under 3.2 %; 1.0 to 1.5 m cost +6.9 to +93 %, the payload left swinging past
+the band long after the hook has settled; 2.1 and 2.3 m (test plants 7 and 4 at
+level 3, payload-to-hook ratios 0.20 and 0.18) cost +1 504 and +2 120 % and
+trip in 3.7 and 3.4 % of their episodes, the payload swinging more than 0.5 m
+from the trolley. These are the sim-to-real failures the track exists to show:
+the robustness ZVD buys covers an error in the rope's length, not a second
+mode.
