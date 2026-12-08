@@ -21,19 +21,11 @@ from target_gym.formation.env import (
     WINGMAN_OBS,
 )
 from target_gym.patrol.experts import (
-    _E_RIGHT,
-    _E_UP,
-    _PSI,
-    _REL_HEADING,
-    _RV_FWD,
-    _RV_RIGHT,
-    _SLOT_RIGHT,
     HOLD,
     HORNET_TECS,
     FormationHoldParams,
     FormationHoldState,
     HornetGuidanceParams,
-    _lead_axes,
     patrol_hold_step,
 )
 from target_gym.plane.dynamics import BANK_DEMAND_MAX
@@ -106,52 +98,15 @@ class FormationTeamState:
     wingmen: tuple
 
 
-#: The slot's height in a wingman's observation (the patrol's 16-18: back,
-#: right, up).
-_SLOT_UP = 18
-G = 9.81
-
-
-def turn_into_wing(seat, omega, xp=jnp):
-    """A wingman's observation with its slot where TW-4's parade turns put it
-    (formation/PHYSICS.md, [TW-4]). On the inside of the lead's turn ("Turns
-    Into Wing") it matches the lead's bank and rolls about the lead's
-    longitudinal axis, so its slot turns with the lead's wings: ``L`` out, it
-    sits ``L sin(bank)`` lower and ``L cos(bank)`` out. On the outside ("Turns
-    Away From Wing (VMC)") it rotates about its own axis and keeps its slot.
-    The lead's bank is its coordinated turn's, ``tan(bank) = V w / g``, from
-    the lead's turn rate ``omega`` (rad/s, the hold's estimate) and speed. The
-    hold reads the moved slot (obs 17, 18) and its offset from it (obs 11, 12)."""
-    psi_lead = seat[_PSI] + seat[_REL_HEADING]
-    fwd, right = _lead_axes(psi_lead, xp)
-    v_lead = seat[0:2] - seat[_RV_FWD] * fwd - seat[_RV_RIGHT] * right
-    bank = xp.arctan(xp.sqrt(v_lead @ v_lead) * omega / G)
-    # Positive bank turns toward minus the right axis: ``toward`` is the side
-    # the lead's wing goes down on.
-    toward = -xp.sign(bank)
-    r, u = seat[_SLOT_RIGHT], seat[_SLOT_UP]
-    c, s = xp.cos(xp.abs(bank)), xp.sin(xp.abs(bank))
-    inside = toward * r > 0.0
-    r_turn = xp.where(inside, r * c + toward * u * s, r)
-    u_turn = xp.where(inside, -toward * r * s + u * c, u)
-    # One-hot moves, so numpy (the host controller) runs it as JAX does.
-    axis = np.eye(WINGMAN_OBS, dtype=np.float32)
-    lateral = (r_turn - r) * (axis[_SLOT_RIGHT] - axis[_E_RIGHT])
-    return seat + lateral + (u_turn - u) * (axis[_SLOT_UP] - axis[_E_UP])
-
-
 def formation_team_step(params, state, obs, xp=jnp):
     """The lead seat on the lead's observation, then the patrol's formation
-    hold on each wingman's 26 values (the patrol's full observation), its slot
-    moved for the lead's turn as TW-4's parade turns fly it (``turn_into_wing``,
-    on the hold's last estimate of the lead's turn rate)."""
+    hold on each wingman's 26 values (the patrol's full observation)."""
     k = len(state.wingmen)
     lead_dim = LEAD_OBS_BASE + 3 * k
     action, lead = formation_lead_step(params.lead, state.lead, obs, xp)
     actions, wingmen = [action], []
     for i, memory in enumerate(state.wingmen):
         seat = obs[lead_dim + WINGMAN_OBS * i : lead_dim + WINGMAN_OBS * (i + 1)]
-        seat = turn_into_wing(seat, memory.omega, xp)
         action, memory = patrol_hold_step(params.wingman, memory, seat, xp)
         actions.append(action)
         wingmen.append(memory)

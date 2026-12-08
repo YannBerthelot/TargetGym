@@ -209,21 +209,6 @@ The cost per step rises because the lead now lags its commanded heading: rolling
 slower and banking less, it reaches each leg's heading later (in the replay of the
 worst sortie its mean heading error went from 1.3 to 2.4 deg).
 
-**Wingmen in the lead's turns** (owner, 2026-12-08, "Recipe turn entry, else
-park"). The census still met collisions, 29 in 4 096 episodes, every one between
-the two wingmen in a steady turn: the inside wingman slid toward the lead's track,
-the outside one swung wide and cut back in, and they met behind the lead at one
-height. Each wingman now flies TW-4's parade turns [TW-4]. On the inside ("Turns
-Into Wing") it "will match Lead's angle of bank" and rolls "about the Lead's
-longitudinal axis", lowering the nose and reducing power: its slot turns with the
-lead's wings, so a slot `L` out sits `L sin(bank)` lower and `L cos(bank)` out,
-11 m lower for a 22 m slot at 30 deg. On the outside ("Turns Away From Wing (VMC)")
-it rotates about its own axis and keeps its slot. The lead's bank is read off its
-turn, `tan(bank) = V w / g`, from the hold's own estimate of the lead's turn rate
-(`formation.experts.turn_into_wing`). This moves the hold's reference only: the
-slot the task scores stays level in the lead's frame, so the inside wingman pays
-for its step-down while the lead turns.
-
 The lead and the hold were tuned on training seeds 100-109 and checked once
 on held-out seeds 200-209 (`scripts/tune_formation_hold.py`,
 `tests/patrol/test_formation_hold.py`), against the 3D heading task's limits
