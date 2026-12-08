@@ -68,7 +68,9 @@ Three commands, which the task's session runs in this order (added
    planning from `target_gym.estimation.Estimator`'s belief. It gets each
    scenario's configuration and the planner's, noise zeroed. A new builder goes
    in `observing/`, since every module in a task's package is hashed and one
-   added there would move its stamps.
+   added there would move its stamps. A helper several builders share goes there
+   too, as `observing/_<name>.py`: the MPC line's stamp covers every module of
+   `observing/` its builder imports.
 2. `scripts/generate_cards.py`. It writes the task's card, `docs/cards/<task>.md`,
    from its inputs in `docs/cards/<task>.json` and from the record. The inputs
    hold the job, the decision, the score's unit, the prices with their sources,
