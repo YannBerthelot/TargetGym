@@ -11,6 +11,7 @@ from target_gym.base import (
     finish_step,
     measured_obs,
 )
+from target_gym.expert_access import RegistryExperts
 from target_gym.overhead_crane.env import (
     CraneParams,
     CraneState,
@@ -23,7 +24,7 @@ from target_gym.overhead_crane.env import (
 )
 
 
-class OverheadCrane(environment.Environment[CraneState, CraneParams]):
+class OverheadCrane(RegistryExperts, environment.Environment[CraneState, CraneParams]):
     """A bridge crane's trolley moving a load to its set-down spot and holding it.
 
     Observation (5,): [trolley x (m), drive speed (m/s), rope L (m), rope angle

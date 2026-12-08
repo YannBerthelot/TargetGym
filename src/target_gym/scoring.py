@@ -107,6 +107,7 @@ JOB_SCORED = frozenset(
         "cstr",
         "distillation",
         "hvac",
+        "overhead_crane",
         "ph_neutralization",
         "wind_turbine",
     }

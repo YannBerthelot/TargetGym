@@ -33,6 +33,7 @@ from flax import struct
 
 from target_gym import reward as R
 from target_gym.base import EnvParams, EnvState, actuator_field
+from target_gym.utils import log_scaled_reward
 
 #: RK4 substeps per 50 ms decision: 10 ms, a 350th of the shortest swing period.
 SUBSTEPS = 5
@@ -189,8 +190,23 @@ def compute_reward_terms(s, p, xp=jnp, tripped=None):
     return R.with_trip(terms, tripped, R.trip_cost(p), xp)
 
 
+def compute_reward_v1(s, p, xp=jnp):
+    """Version 1, the suite's legacy tracking reward (ours, kept so the reward
+    has its version-1 form like every task's): the load's distance from the
+    spot on a log scale, 1 within the band's resolution and 0 at the rail's
+    length, and 0 on a tripped step. The task is scored on version 2."""
+    error = xp.abs(s.x + s.L * xp.sin(s.theta) - s.target)
+    tracking = log_scaled_reward(error, p.band, p.rail[1] - p.rail[0], xp)
+    return xp.where(check_is_terminal(s, p, xp), 0.0, tracking)
+
+
 def compute_reward(s, p, xp=jnp):
-    return R.total(compute_reward_terms(s, p, xp), xp)
+    return R.select(
+        p.reward_version,
+        compute_reward_v1(s, p, xp),
+        R.total(compute_reward_terms(s, p, xp), xp),
+        xp,
+    )
 
 
 def get_obs(s, p):

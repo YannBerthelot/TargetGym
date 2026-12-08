@@ -1415,7 +1415,9 @@ _SPECS: tuple[EnvSpec, ...] = (
     EnvSpec(
         name="overhead_crane",
         group="industrial",
-        version=1,
+        # A new task ships as -v2 (test_registry_rules), its version-1 reward
+        # the suite's legacy log-scaled tracking.
+        version=2,
         env_factory=_overhead_crane,
         params_cls=_LazyParams("target_gym.overhead_crane.env", "CraneParams"),
         # The shaped move with swing damping (Sorensen et al., IFAC 2008), its

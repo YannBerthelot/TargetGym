@@ -29,7 +29,7 @@ Every task by its registry name, from the package root:
 import target_gym as tg
 
 env, params = tg.make("cstr")
-assert len(tg.list_envs()) == 25
+assert len(tg.list_envs()) == 26
 ```
 
 ### Environment and parameter classes
