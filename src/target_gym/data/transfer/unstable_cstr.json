@@ -1,0 +1,7355 @@
+{
+ "task": "unstable_cstr",
+ "commit": "5577849fbc1e55ecee19ab984fd091615451f25b",
+ "v1_parts": {
+  "plant": "2ec71efb032daadf",
+  "reference": "916ff4212078f39a",
+  "scoring": "6629ca7b50803374"
+ },
+ "design": {
+  "reference": {
+   "mean": 0.007827302270370907,
+   "se": 1.7583988088284787e-05,
+   "trip_rate": 0.0,
+   "episodes": 1280,
+   "scenarios": {
+    "normal": {
+     "mean": 0.0,
+     "se": 0.0,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "grade_change": {
+     "mean": 0.05658115220980511,
+     "se": 7.629466320707602e-05,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_temperature": {
+     "mean": 0.031845107809123065,
+     "se": 0.00015793712355681848,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "initiator_efficiency": {
+     "mean": 0.049363871208495565,
+     "se": 5.449618800505474e-05,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "throughput_step": {
+     "mean": 0.037295528496098185,
+     "se": 0.00014443845989462357,
+     "trip_rate": 0.0,
+     "episodes": 256
+    }
+   }
+  },
+  "null: constant 0.0": {
+   "mean": 0.9589743614196778,
+   "se": 0.0,
+   "trip_rate": 0.0,
+   "episodes": 1280,
+   "scenarios": {
+    "normal": {
+     "mean": 0.9589743614196777,
+     "se": 0.0,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "grade_change": {
+     "mean": 0.9589743614196777,
+     "se": 0.0,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_temperature": {
+     "mean": 0.9589743614196777,
+     "se": 0.0,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "initiator_efficiency": {
+     "mean": 0.9589743614196777,
+     "se": 0.0,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "throughput_step": {
+     "mean": 0.9589743614196777,
+     "se": 0.0,
+     "trip_rate": 0.0,
+     "episodes": 256
+    }
+   }
+  },
+  "null: constant 0.5": {
+   "mean": 625.1567301062627,
+   "se": 0.05253189267847963,
+   "trip_rate": 1.0,
+   "episodes": 1280,
+   "scenarios": {
+    "normal": {
+     "mean": 645.3580534656843,
+     "se": 0.0,
+     "trip_rate": 1.0,
+     "episodes": 256
+    },
+    "grade_change": {
+     "mean": 645.3504074765266,
+     "se": 7.666679504701183e-05,
+     "trip_rate": 1.0,
+     "episodes": 256
+    },
+    "feed_temperature": {
+     "mean": 834.5146484902905,
+     "se": 0.2718349181588169,
+     "trip_rate": 1.0,
+     "episodes": 256
+    },
+    "initiator_efficiency": {
+     "mean": 168.52675514362443,
+     "se": 0.8155078999140174,
+     "trip_rate": 1.0,
+     "episodes": 256
+    },
+    "throughput_step": {
+     "mean": 339.8505318931976,
+     "se": 0.37843080416241515,
+     "trip_rate": 1.0,
+     "episodes": 256
+    }
+   }
+  },
+  "null: constant 1.0": {
+   "mean": 4375.338562734815,
+   "se": 0.0916829243371406,
+   "trip_rate": 1.0,
+   "episodes": 1280,
+   "scenarios": {
+    "normal": {
+     "mean": 4419.859912395477,
+     "se": 0.0,
+     "trip_rate": 1.0,
+     "episodes": 256
+    },
+    "grade_change": {
+     "mean": 4419.823311956905,
+     "se": 1.439686430463658e-05,
+     "trip_rate": 1.0,
+     "episodes": 256
+    },
+    "feed_temperature": {
+     "mean": 4539.7902072224915,
+     "se": 0.7658714986487138,
+     "trip_rate": 1.0,
+     "episodes": 256
+    },
+    "initiator_efficiency": {
+     "mean": 3452.4804583109194,
+     "se": 0.9015874713061175,
+     "trip_rate": 1.0,
+     "episodes": 256
+    },
+    "throughput_step": {
+     "mean": 4256.9557918743485,
+     "se": 0.4507847244701019,
+     "trip_rate": 1.0,
+     "episodes": 256
+    }
+   }
+  },
+  "null: table": {
+   "mean": 32.58079041771514,
+   "se": 0.46028486657016016,
+   "trip_rate": 0.426171875,
+   "episodes": 1280,
+   "scenarios": {
+    "normal": {
+     "mean": 22.132168677247442,
+     "se": 0.3593207848354222,
+     "trip_rate": 0.4609375,
+     "episodes": 256
+    },
+    "grade_change": {
+     "mean": 22.14092389673202,
+     "se": 0.35921915325805653,
+     "trip_rate": 0.4609375,
+     "episodes": 256
+    },
+    "feed_temperature": {
+     "mean": 147.82184310886595,
+     "se": 3.6104607008570926,
+     "trip_rate": 0.57421875,
+     "episodes": 256
+    },
+    "initiator_efficiency": {
+     "mean": 0.9285943533293902,
+     "se": 0.0005625329246505326,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "throughput_step": {
+     "mean": 0.9278701279001931,
+     "se": 0.0005700324710103288,
+     "trip_rate": 0.0,
+     "episodes": 256
+    }
+   }
+  },
+  "nothing": {
+   "mean": 51.606272246900346,
+   "se": 0.45229523884631745,
+   "trip_rate": 0.44375,
+   "episodes": 1280,
+   "scenarios": {
+    "normal": {
+     "mean": 42.953431201012194,
+     "se": 0.4507078422841363,
+     "trip_rate": 0.46875,
+     "episodes": 256
+    },
+    "grade_change": {
+     "mean": 42.97025279338058,
+     "se": 0.45061203676807904,
+     "trip_rate": 0.46875,
+     "episodes": 256
+    },
+    "feed_temperature": {
+     "mean": 166.85607386464252,
+     "se": 2.744378267606009,
+     "trip_rate": 0.5859375,
+     "episodes": 256
+    },
+    "initiator_efficiency": {
+     "mean": 5.578706604221629,
+     "se": 0.45040241356170524,
+     "trip_rate": 0.1015625,
+     "episodes": 256
+    },
+    "throughput_step": {
+     "mean": 5.577849187908901,
+     "se": 0.45042328071610754,
+     "trip_rate": 0.1015625,
+     "episodes": 256
+    }
+   }
+  }
+ },
+ "splits": {
+  "dev": {
+   "1": {
+    "reference": {
+     "median": 0.06762633630504516,
+     "worst": 0.4701952413076813,
+     "gap_median": 0.05979903403467425,
+     "gap_worst": 0.46236793903731044,
+     "trip_rate": 0.0,
+     "saving": null,
+     "saving_ci": null,
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 0.14110509127125642,
+        "se": 0.0010633294111992515,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.13237508936888642,
+          "se": 0.0013218630530953503,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.15266380692418252,
+          "se": 0.0012527840289699793,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.14417913142177793,
+          "se": 0.0012771190669978974,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.2179210965314673,
+          "se": 0.0016316725058214338,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.19559913689477576,
+          "se": 0.0013603286301164868,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.13327778900088552,
+        "se": 0.0010636575821217522,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.13237508936888642,
+          "se": 0.0013218630530953503,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.09608265471437738,
+          "se": 0.0012326159038755244,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.11233402361265488,
+          "se": 0.001295778901263118,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.16855722532297174,
+          "se": 0.0016403133818758567,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.15830360839867758,
+          "se": 0.0013820235337447422,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 0.04888583325353975,
+        "se": 8.652821947070713e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.040265268977317546,
+          "se": 0.00010392448295479968,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.10232805848742524,
+          "se": 0.0001757378843948173,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.07951287636015977,
+          "se": 0.00023315703278395532,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.0899142519208706,
+          "se": 0.00019187347321592113,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.07773561050804953,
+          "se": 0.00011428780946129504,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.04105853098316884,
+        "se": 8.470424396602042e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.040265268977317546,
+          "se": 0.00010392448295479968,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.045746906277620125,
+          "se": 0.0001990603348503803,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.047667768551036716,
+          "se": 0.0001497881203082679,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.040550380712375045,
+          "se": 0.00017814884988915963,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.04044008201195134,
+          "se": 0.00014425200326612325,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 0.050611363854403395,
+        "se": 8.060011266775579e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04240672865158154,
+          "se": 9.841743494800253e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.10022822096426454,
+          "se": 9.669234849567164e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.07507387394499448,
+          "se": 0.00018307664317031936,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.0933772148926639,
+          "se": 9.156535394354564e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.08386239115045302,
+          "se": 0.00010099882581646854,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.04278406158403249,
+        "se": 7.894853402132676e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04240672865158154,
+          "se": 9.841743494800253e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.04364706875445942,
+          "se": 0.00011641188120260669,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.043228766135871406,
+          "se": 7.385523708359698e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.04401334368416832,
+          "se": 0.00011568679900084494,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.046566862654354835,
+          "se": 0.00010953598225520347,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 0.08051746664770519,
+        "se": 0.0004639095943620054,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.07140904354035027,
+          "se": 0.0005739411773743595,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.1341835718343241,
+          "se": 0.0007580648774378718,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.11763044234054784,
+          "se": 0.0006136081812462796,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.12394244155536095,
+          "se": 0.0009127365865781668,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.10172661840398278,
+          "se": 0.0007487852746954346,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.07269016437733429,
+        "se": 0.0004637569352080819,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.07140904354035027,
+          "se": 0.0005739411773743595,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.07760241962451901,
+          "se": 0.0007400081862855006,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.08578533453142478,
+          "se": 0.0006492288451896665,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.0745785703468654,
+          "se": 0.0008768581723604115,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.0644310899078846,
+          "se": 0.0006234039970972162,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 0.43902342634872465,
+        "se": 0.0010572216889147773,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.4368078269685308,
+          "se": 0.0013221850413982343,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.43731145499688057,
+          "se": 0.0008935145416995045,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.42601312207989395,
+          "se": 0.0010309599423587296,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.4670109409166293,
+          "se": 0.0006666299704303019,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.4724509560658286,
+          "se": 0.0009770632955884058,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.4311961240783537,
+        "se": 0.0010574851199817124,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.4368078269685308,
+          "se": 0.0013221850413982343,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.3807303027870754,
+          "se": 0.0009170849241456599,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.39416801427077086,
+          "se": 0.0010548587938438501,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.41764706970813376,
+          "se": 0.0006713061662442099,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.43515542756973036,
+          "se": 0.0009855564410385634,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 0.4701952413076813,
+        "se": 0.001229027476552722,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.46633666206875607,
+          "se": 0.0015293033722033889,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.5095113194081933,
+          "se": 0.001464197191195702,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.5001338487646232,
+          "se": 0.0015836197088219127,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.4783134360487262,
+          "se": 0.0012806410930836201,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.4592088686923186,
+          "se": 0.0013962408336257762,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.46236793903731044,
+        "se": 0.001228962531483931,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.46633666206875607,
+          "se": 0.0015293033722033889,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.45293016719838813,
+          "se": 0.001434966615307053,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.46828874095550016,
+          "se": 0.0015864255534117913,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.42894956484023067,
+          "se": 0.0012600841716977397,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.4219133401962204,
+          "se": 0.001379602105847623,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 0.05473520596238513,
+        "se": 7.52845575782412e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04654397047124803,
+          "se": 9.194297244110105e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.1030585272392879,
+          "se": 0.0001096460729528526,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.0796752027494626,
+          "se": 0.0001702497168091644,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.09627411660945251,
+          "se": 8.186151612404019e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.08818693265008429,
+          "se": 9.871873273035003e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.04690790369201422,
+        "se": 7.397982073238141e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04654397047124803,
+          "se": 9.194297244110105e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.04647737502948278,
+          "se": 9.129467016766074e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.04783009494033953,
+          "se": 9.055978273054302e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.04691024540095694,
+          "se": 9.548179523459076e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.05089140415398611,
+          "se": 0.000112291684218616,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 0.03466002727797881,
+        "se": 8.954703083878627e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.026914964010939,
+          "se": 0.00010939750613254052,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.07959403955481119,
+          "se": 9.490006924511165e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.05567795153086384,
+          "se": 0.00018193757292962092,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.07755871636586058,
+          "se": 0.0001332280409823507,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.06787740401923656,
+          "se": 0.00018772862368511981,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0268327250076079,
+        "se": 8.796591486874328e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.026914964010939,
+          "se": 0.00010939750613254052,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.023012887345006068,
+          "se": 0.00010237695516038337,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.023832843721740778,
+          "se": 8.524197964614984e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.028194845157365003,
+          "se": 0.00012945951517096387,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.030581875523138374,
+          "se": 0.00016518840964300529,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    },
+    "null: constant 0.0": {
+     "median": 0.9589743614196778,
+     "worst": 0.9589743614196778,
+     "gap_median": 0.0,
+     "gap_worst": 0.0,
+     "trip_rate": 0.0,
+     "saving": -4.8131387776027985,
+     "saving_ci": [
+      -4.830409358756669,
+      -4.795868196448928
+     ],
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 0.9589743614196778,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 0.9589743614196778,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 0.9589743614196778,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 0.9589743614196778,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 0.9589743614196778,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 0.9589743614196778,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 0.9589743614196778,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 0.9589743614196778,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9589743614196777,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    },
+    "null: constant 0.5": {
+     "median": 85.17141786843035,
+     "worst": 1029.9598295642156,
+     "gap_median": -539.9853122378323,
+     "gap_worst": 404.80309945795284,
+     "trip_rate": 0.5264892578125,
+     "saving": -1690.4052090413695,
+     "saving_ci": [
+      -1695.4558773966494,
+      -1685.3545406860896
+     ],
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 0.9559692421100205,
+        "se": 5.058854427737811e-06,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9559692421100205,
+          "se": 6.292677762893236e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9559692421100205,
+          "se": 6.292677762893236e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9559692421100205,
+          "se": 6.292677762893236e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9559692421100205,
+          "se": 6.292677762893236e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9559692421100205,
+          "se": 6.292677762893236e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -624.2007608641528,
+        "se": 0.052531699593487545,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -644.4020842235743,
+          "se": 6.292677769649197e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -644.3944382344166,
+          "se": 7.883133073300735e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -833.5586792481805,
+          "se": 0.27183334532622433,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -167.5707859015144,
+          "se": 0.8155042291320467,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -338.89456265108765,
+          "se": 0.3784324993200976,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 21.942989291718494,
+        "se": 0.3198368350535491,
+        "trip_rate": 0.2640625,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 13.8689742048271,
+          "se": 0.2715341721784153,
+          "trip_rate": 0.28125,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 13.873625480212892,
+          "se": 0.27151357690440464,
+          "trip_rate": 0.28125,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 107.5484053056118,
+          "se": 2.3611316545536845,
+          "trip_rate": 0.390625,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9296494748598586,
+          "se": 0.0005475799234521525,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9292290911337153,
+          "se": 0.000537507936296574,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -603.2137408145442,
+        "se": 0.3177897404426571,
+        "trip_rate": 0.2640625,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -631.4890792608571,
+          "se": 0.2715341721784153,
+          "trip_rate": 0.28125,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -631.4767819963138,
+          "se": 0.2715230905487164,
+          "trip_rate": 0.28125,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -726.9662431846787,
+          "se": 2.2896246303780288,
+          "trip_rate": 0.390625,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -167.59710566876456,
+          "se": 0.8154380827463629,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -338.9213028020639,
+          "se": 0.3784117569893253,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 148.3998464451422,
+        "se": 0.07178059875028912,
+        "trip_rate": 0.9519531250000001,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 138.9486221197941,
+          "se": 0.00043909678569531576,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 138.9966624065975,
+          "se": 0.0005776333509740814,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 347.572965351725,
+          "se": 0.6659873770715402,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 24.834829137557083,
+          "se": 0.3786616856731671,
+          "trip_rate": 0.51953125,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 24.83295405964988,
+          "se": 0.378670880766641,
+          "trip_rate": 0.51953125,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -476.7568836611205,
+        "se": 0.08535804972431195,
+        "trip_rate": 0.9519531250000001,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -506.4094313458902,
+          "se": 0.00043909678569158735,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -506.3537450699291,
+          "se": 0.0006026322211648244,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -486.9416831385655,
+          "se": 0.6658178379451541,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -143.69192600606735,
+          "se": 0.8782649095815059,
+          "trip_rate": 0.51953125,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -315.01757783354776,
+          "se": 0.6080683736778896,
+          "trip_rate": 0.51953125,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 1029.9598295642156,
+        "se": 0.05378284168285036,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 1059.6284181157748,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 1059.6221186032053,
+          "se": 0.00011322175986429122,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 1264.0738761450734,
+          "se": 0.3259186581161258,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 328.3386049600939,
+          "se": 0.7674456814063703,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 788.6562340666901,
+          "se": 0.37838190085827444,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 404.80309945795284,
+        "se": 0.07711845458082683,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 414.2703646500905,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 414.27171112667867,
+          "se": 0.00010750342896924129,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 429.5592276547829,
+          "se": 0.3783741309037019,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 159.81184981646948,
+          "se": 1.1986272691997832,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 448.8057021734926,
+          "se": 0.6078874504524308,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 0.9547684430506909,
+        "se": 5.019176525507928e-06,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9547684430506909,
+          "se": 6.243322665487935e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9547684430506909,
+          "se": 6.243322665487935e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9547684430506909,
+          "se": 6.243322665487935e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9547684430506909,
+          "se": 6.243322665487935e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9547684430506909,
+          "se": 6.243322665487935e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -624.201961663212,
+        "se": 0.052532022658823355,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -644.4032850226336,
+          "se": 6.243322666304741e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -644.3956390334758,
+          "se": 7.405184450936759e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -833.5598800472399,
+          "se": 0.2718341315080922,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -167.57198670057375,
+          "se": 0.8155118328505143,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -338.895763450147,
+          "se": 0.3784317933423837,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 580.3671467805057,
+        "se": 0.06854960304744807,
+        "trip_rate": 0.99921875,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 599.3294149217971,
+          "se": 4.91221999902094e-06,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 599.3205660524727,
+          "se": 8.033568082113509e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 801.7909455883937,
+          "se": 0.4507868579940937,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 154.68287321352918,
+          "se": 0.3259240723732075,
+          "trip_rate": 0.984375,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 259.8085015463953,
+          "se": 0.9800803837959463,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -44.78958332575708,
+        "se": 0.0889898806414438,
+        "trip_rate": 0.99921875,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -46.02863854388713,
+          "se": 4.912220004342686e-06,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -46.02984142405391,
+          "se": 0.00010935225146121869,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -32.7237029018967,
+          "se": 0.6518328878263423,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -13.843881930095243,
+          "se": 0.715990260371389,
+          "trip_rate": 0.984375,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -80.04203034680233,
+          "se": 0.9774932372350001,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 0.9544458713796405,
+        "se": 4.381096448473203e-06,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9544458713796404,
+          "se": 5.44961880050103e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9544458713796404,
+          "se": 5.44961880050103e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9544458713796404,
+          "se": 5.44961880050103e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9544458713796404,
+          "se": 5.44961880050103e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9544458713796404,
+          "se": 5.44961880050103e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -624.2022842348831,
+        "se": 0.052532137095917496,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -644.4036075943046,
+          "se": 5.449618800918946e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -644.3959616051469,
+          "se": 7.390548445128683e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -833.5602026189108,
+          "se": 0.2718364911734926,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -167.57230927224478,
+          "se": 0.8155110462802079,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -338.896086021818,
+          "se": 0.37843306573559293,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 448.6693845383918,
+        "se": 0.04244124843739314,
+        "trip_rate": 0.9966796875,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 461.2362216570156,
+          "se": 1.721524717179002e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 461.2285631812126,
+          "se": 3.373155563684623e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 667.29762367438,
+          "se": 0.23542116748358552,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 115.66465700796496,
+          "se": 0.5263911282714658,
+          "trip_rate": 0.93359375,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 143.34907860942184,
+          "se": 0.47087538521522637,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -176.4873455678709,
+        "se": 0.06753260349171537,
+        "trip_rate": 0.9966796875,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -184.1218318086687,
+          "se": 1.7215247171360538e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -184.12184429531402,
+          "se": 0.00010102332671404529,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -167.21702481591038,
+          "se": 0.35961286337333,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -52.862098135659465,
+          "se": 1.0788020207803262,
+          "trip_rate": 0.93359375,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -196.50145328377582,
+          "se": 0.3783668758453754,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    },
+    "null: constant 1.0": {
+     "median": 3783.7367773632513,
+     "worst": 5009.566417481055,
+     "gap_median": -591.6017853715638,
+     "gap_worst": 634.2278547462403,
+     "trip_rate": 1.0,
+     "saving": -24724.64457716395,
+     "saving_ci": [
+      -24798.117265693887,
+      -24651.17188863401
+     ],
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 3640.7330791904437,
+        "se": 0.06366144302908106,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 3683.3764227231345,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 3683.359932026867,
+          "se": 3.254598244683305e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 3859.945462483447,
+          "se": 0.4507963444320427,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 2696.044949000836,
+          "se": 0.7159964556892269,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 3464.704752233619,
+          "se": 0.5436832076058283,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -734.6054835443717,
+        "se": 0.0890634623086799,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -736.4834896723428,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -736.4633799300374,
+          "se": 3.424128962116807e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -679.8447447390449,
+          "se": 0.6040426344846604,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -756.4355093100833,
+          "se": 1.16724174880359,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -792.2510396407295,
+          "se": 0.5924498376226084,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 3774.166657361036,
+        "se": 0.6778321705948747,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 3815.353688694692,
+          "se": 0.8488214515099014,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 3815.3402613887465,
+          "se": 0.8488138947277771,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 3995.698644783891,
+          "se": 0.4244107257549507,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 2840.2476784775395,
+          "se": 0.6338873076541671,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 3606.030630538726,
+          "se": 0.8488133904917669,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -601.1719053737796,
+        "se": 0.6828556271528399,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -604.5062237007853,
+          "se": 0.8488214515098782,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -604.4830505681587,
+          "se": 0.8488112494862393,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -544.0915624386009,
+          "se": 0.7062621385690917,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -612.2327798333795,
+          "se": 1.2137937091391535,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -650.9251613356223,
+          "se": 1.052814141061545,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 3787.723922837729,
+        "se": 0.08562685560722127,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 3821.467077036699,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 3821.4492627560267,
+          "se": 2.9007811218047826e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 4033.9972246911684,
+          "se": 0.6518504370792734,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 2891.851358434304,
+          "se": 0.5924615660031729,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 3651.161367264447,
+          "se": 0.9392213178954064,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -587.6146398970866,
+        "se": 0.12890033943600143,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -598.3928353587785,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -598.3740492008782,
+          "se": 3.207684390733508e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -505.79298253132345,
+          "se": 1.0148608026604977,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -560.6290998766146,
+          "se": 1.1125547875299266,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -605.7944246099019,
+          "se": 1.135152435715844,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 5009.566417481055,
+        "se": 0.08281626358212536,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 5064.282965858777,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 5064.240821349678,
+          "se": 2.2455581763931575e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 5125.956265897257,
+          "se": 0.6897197462438862,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 3999.6245277321223,
+          "se": 0.7896119425876159,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 4911.268451769138,
+          "se": 0.4659110131384166,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 634.2278547462403,
+        "se": 0.13343349844391264,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 644.4230534632998,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 644.4175093927731,
+          "se": 3.359370644119105e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 586.1660586747653,
+          "se": 1.1849249364659566,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 547.1440694212033,
+          "se": 0.9392093658897048,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 654.3126598947889,
+          "se": 0.7896181036227393,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 3692.97557369878,
+        "se": 0.10068624834042184,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 3729.406640827656,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 3729.401610790695,
+          "se": 5.856227577401097e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 3941.936788482126,
+          "se": 0.8912884340094772,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 2765.0896435009213,
+          "se": 0.7159940665683546,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 3540.0425511275575,
+          "se": 0.6040367937047815,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -682.3629890360355,
+        "se": 0.11622927315544565,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -690.4532715678215,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -690.4217011662096,
+          "se": 5.626143095267963e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -597.8534187403661,
+          "se": 0.8990276973539326,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -687.3908148099979,
+          "se": 1.1984773465611793,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -716.9132407467915,
+          "se": 0.8569401511196286,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 4568.638666629758,
+        "se": 0.6520081821797507,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 4608.296117760862,
+          "se": 0.8155212716426463,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 4608.296117760862,
+          "se": 0.8155212716426463,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 4786.843018455353,
+          "se": 0.5040056350791731,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 3609.449557984191,
+          "se": 0.6623918854237119,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 4456.89985352646,
+          "se": 0.8041148179753775,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 193.30010389494225,
+        "se": 0.6577911012276486,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 188.43620536538486,
+          "se": 0.8155212716425783,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 188.47280580395756,
+          "se": 0.8155249424900884,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 247.0528112328612,
+          "se": 0.9706644655649633,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 156.96909967327178,
+          "se": 0.8782362925898737,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 199.94406165211066,
+          "se": 0.7688813854301432,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 3779.7496318887743,
+        "se": 0.0554194878423157,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 3821.467077036699,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 3821.4508256678005,
+          "se": 2.677856031527581e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 4024.8271421781583,
+          "se": 0.3783858561151242,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 2808.9619079389504,
+          "se": 0.7413490833645353,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 3592.9049926459634,
+          "se": 0.32592325052977056,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -595.588930846041,
+        "se": 0.11031722216050857,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -598.3928353587785,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -598.3724862891042,
+          "se": 3.611443369900054e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -514.9630650443335,
+          "se": 0.9416828514254386,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -643.5185503719686,
+          "se": 1.0148530596759977,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -664.0507992283854,
+          "se": 0.5394095833965538,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 4377.711363802384,
+        "se": 0.0925602301977964,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 4419.859912395477,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 4419.822852032135,
+          "se": 1.5413849671130478e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 4602.182729418855,
+          "se": 0.7567717122303025,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 3406.2710152959344,
+          "se": 0.8569351601254981,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 4225.836262216187,
+          "se": 0.6338824175803631,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 2.372801067568188,
+        "se": 0.15142991352717922,
+        "trip_rate": 1.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -0.0004599247696752684,
+          "se": 9.406185170741983e-06,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 62.39252219636321,
+          "se": 1.2732321772648183,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -46.209443014984316,
+          "se": 1.5482211295215846,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -31.11952965816265,
+          "se": 0.5393867903011653,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    },
+    "null: table": {
+     "median": 0.957868252754108,
+     "worst": 449.3179179091331,
+     "gap_median": -31.622922164961036,
+     "gap_worst": 416.73712749141794,
+     "trip_rate": 0.12543945312500002,
+     "saving": -345.6823752652547,
+     "saving_ci": [
+      -346.76299897499314,
+      -344.6017515555162
+     ],
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 0.9579088343514338,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9579088343514337,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9579088343514337,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9579088343514337,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9579088343514337,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9579088343514337,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -31.62288158336371,
+        "se": 0.46028486657016005,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -21.174259842896006,
+          "se": 0.359320784835422,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -21.183015062380584,
+          "se": 0.3592191532580563,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -146.86393427451452,
+          "se": 3.6104607008570926,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.029314481022043412,
+          "se": 0.0005625329246505326,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.030038706451240564,
+          "se": 0.0005700324710103265,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 0.9573760708173116,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9573760708173116,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9573760708173116,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9573760708173116,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9573760708173116,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9573760708173116,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -31.62341434689783,
+        "se": 0.46028486657016,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -21.174792606430128,
+          "se": 0.3593207848354218,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -21.183547825914705,
+          "se": 0.3592191532580559,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -146.86446703804864,
+          "se": 3.6104607008570926,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.028781717487921285,
+          "se": 0.0005625329246505326,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.029505942917118437,
+          "se": 0.0005700324710103267,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 0.9571180134804713,
+        "se": 2.5294272138689057e-06,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9571180134804713,
+          "se": 3.146338881446618e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9571180134804713,
+          "se": 3.146338881446618e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9571180134804713,
+          "se": 3.146338881446618e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9571180134804713,
+          "se": 3.146338881446618e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9571180134804713,
+          "se": 3.146338881446618e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -31.62367240423467,
+        "se": 0.46028420007256365,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -21.175050663766967,
+          "se": 0.35931959269162816,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -21.183805883251544,
+          "se": 0.3592179620102115,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -146.8647250953855,
+          "se": 3.6104596939939433,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.028523660151080932,
+          "se": 0.0005617492682791088,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.029247885580278087,
+          "se": 0.0005693026122758932,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 449.3179179091331,
+        "se": 0.05866132096819956,
+        "trip_rate": 0.9968750000000001,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 461.23956391574916,
+          "se": 1.0640720860680521e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 461.23028217605315,
+          "se": 8.854233102694845e-05,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 664.2419867060148,
+          "se": 0.42440833306949177,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 119.8006880438214,
+          "se": 0.6623844612944584,
+          "trip_rate": 0.9375,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 158.24169055555637,
+          "se": 0.46606576266641425,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 416.73712749141794,
+        "se": 0.43873269081244953,
+        "trip_rate": 0.9968750000000001,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 439.10739523850174,
+          "se": 0.3593145285770877,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 439.0893582793211,
+          "se": 0.35917850059243656,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 516.4201435971488,
+          "se": 3.306701616805543,
+          "trip_rate": 1.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 118.87209369049201,
+          "se": 0.6620154836367611,
+          "trip_rate": 0.9375,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 157.31382042765617,
+          "se": 0.4660059591409062,
+          "trip_rate": 1.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 0.9579088343514338,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9579088343514337,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9579088343514337,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9579088343514337,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9579088343514337,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9579088343514337,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -31.62288158336371,
+        "se": 0.46028486657016005,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -21.174259842896006,
+          "se": 0.359320784835422,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -21.183015062380584,
+          "se": 0.3592191532580563,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -146.86393427451452,
+          "se": 3.6104607008570926,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.029314481022043412,
+          "se": 0.0005625329246505326,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.030038706451240564,
+          "se": 0.0005700324710103265,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 2.4673063950095746,
+        "se": 0.21218289388109002,
+        "trip_rate": 0.0066406250000000016,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9390935409451938,
+          "se": 0.00013193771720080698,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9390935409451938,
+          "se": 0.00013193771720080698,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 16.221222081588998,
+          "se": 2.1218286777999493,
+          "trip_rate": 0.06640625,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9390935409451938,
+          "se": 0.00013193771720080698,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9390935409451938,
+          "se": 0.00013193771720080698,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -30.113484022705567,
+        "se": 0.44526123697083086,
+        "trip_rate": 0.0066406250000000016,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -21.193075136302248,
+          "se": 0.3593828837531626,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -21.201830355786825,
+          "se": 0.3592812952169204,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -131.60062102727693,
+          "se": 3.4164528425959064,
+          "trip_rate": 0.06640625,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.010499187615803544,
+          "se": 0.0005462495342418048,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.011223413045000697,
+          "se": 0.0005505592976690428,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 0.9578276711567824,
+        "se": 3.032676692054666e-06,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9578276711567824,
+          "se": 3.772327797673106e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9578276711567824,
+          "se": 3.772327797673106e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9578276711567824,
+          "se": 3.772327797673106e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9578276711567824,
+          "se": 3.772327797673106e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9578276711567824,
+          "se": 3.772327797673106e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -31.62296274655836,
+        "se": 0.460285455002333,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -21.174341006090657,
+          "se": 0.35932167491056743,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -21.183096225575234,
+          "se": 0.359220043845105,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -146.86401543770916,
+          "se": 3.6104626104836703,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.029233317827391993,
+          "se": 0.0005612705021852008,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.029957543256589145,
+          "se": 0.0005687736405117147,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 0.9550348248177519,
+        "se": 5.620510210343166e-06,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9550348248177518,
+          "se": 6.991317920281907e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9550348248177518,
+          "se": 6.991317920281907e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9550348248177518,
+          "se": 6.991317920281907e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9550348248177518,
+          "se": 6.991317920281907e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9550348248177518,
+          "se": 6.991317920281907e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -31.62575559289739,
+        "se": 0.46028311122211824,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -21.17713385242969,
+          "se": 0.3593175174705531,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -21.185889071914264,
+          "se": 0.3592158846880124,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -146.8668082840482,
+          "se": 3.610458850598573,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.026440471488361577,
+          "se": 0.0005646905896454069,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.027164696917558732,
+          "se": 0.0005720969698063932,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    },
+    "nothing": {
+     "median": 42.560783626650704,
+     "worst": 97.84707053076845,
+     "gap_median": -9.045488620249635,
+     "gap_worst": 46.240798283868095,
+     "trip_rate": 0.375927734375,
+     "saving": -297.0309878647027,
+     "saving_ci": [
+      -299.27166619938697,
+      -294.7903095300184
+     ],
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 45.36798784861167,
+        "se": 0.5897128667676039,
+        "trip_rate": 0.342578125,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 37.37896417381966,
+          "se": 0.5387690522506972,
+          "trip_rate": 0.359375,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 37.40429957719623,
+          "se": 0.5392064883049009,
+          "trip_rate": 0.359375,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 149.60194895091053,
+          "se": 4.0494665238362595,
+          "trip_rate": 0.4609375,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 5.045104600318397,
+          "se": 0.32588492177578204,
+          "trip_rate": 0.08984375,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 5.044553106816278,
+          "se": 0.3258965602954629,
+          "trip_rate": 0.08984375,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -6.23828439828867,
+        "se": 0.760528194409208,
+        "trip_rate": 0.342578125,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -5.5744670271925205,
+          "se": 0.7889847277892383,
+          "trip_rate": 0.359375,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -5.565953216184344,
+          "se": 0.7893076421606504,
+          "trip_rate": 0.359375,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -17.254124913732007,
+          "se": 4.2977734438533535,
+          "trip_rate": 0.4609375,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -0.5336020039032319,
+          "se": 0.3776164359318944,
+          "trip_rate": 0.08984375,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -0.5332960810926225,
+          "se": 0.3776210670224951,
+          "trip_rate": 0.08984375,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 86.06537310928081,
+        "se": 0.5716301082315145,
+        "trip_rate": 0.57890625,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 77.46377046046157,
+          "se": 0.5916579245343018,
+          "trip_rate": 0.60546875,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 77.49233782387131,
+          "se": 0.5919119407611909,
+          "trip_rate": 0.60546875,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 228.3498160154507,
+          "se": 3.2326687491241373,
+          "trip_rate": 0.69140625,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 12.592704285324242,
+          "se": 0.5034980154548718,
+          "trip_rate": 0.25390625,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 12.591669974869323,
+          "se": 0.503515081924772,
+          "trip_rate": 0.25390625,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 34.45910086238046,
+        "se": 0.7986481316629619,
+        "trip_rate": 0.57890625,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 34.51033925944939,
+          "se": 0.858909563383569,
+          "trip_rate": 0.60546875,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 34.52208503049074,
+          "se": 0.8587311827450943,
+          "trip_rate": 0.60546875,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 61.493742150808174,
+          "se": 4.11100454041432,
+          "trip_rate": 0.69140625,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 7.013997681102612,
+          "se": 0.7886404879379105,
+          "trip_rate": 0.25390625,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 7.013820786960424,
+          "se": 0.7886791386056071,
+          "trip_rate": 0.25390625,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 71.17614917044192,
+        "se": 0.3734341324720553,
+        "trip_rate": 0.523828125,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 62.35930599961429,
+          "se": 0.36022331484087156,
+          "trip_rate": 0.546875,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 62.38596914961107,
+          "se": 0.35972635777619777,
+          "trip_rate": 0.546875,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 201.5556460807876,
+          "se": 2.385144386443444,
+          "trip_rate": 0.63671875,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 11.330417327484529,
+          "se": 0.3594589241392531,
+          "trip_rate": 0.2265625,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 11.329457936901598,
+          "se": 0.3594616304261168,
+          "trip_rate": 0.2265625,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 19.569876923541578,
+        "se": 0.6119287937938612,
+        "trip_rate": 0.523828125,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 19.405874798602113,
+          "se": 0.608028433463627,
+          "trip_rate": 0.546875,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 19.415716356230487,
+          "se": 0.6077802160828822,
+          "trip_rate": 0.546875,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 34.69957221614507,
+          "se": 3.731232846569487,
+          "trip_rate": 0.63671875,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 5.751710723262901,
+          "se": 0.6075438894887977,
+          "trip_rate": 0.2265625,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 5.751608748992698,
+          "se": 0.6075572714401002,
+          "trip_rate": 0.2265625,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 19.42906680284349,
+        "se": 0.4376766855772478,
+        "trip_rate": 0.23359375000000002,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 12.05547491095236,
+          "se": 0.3596624579878108,
+          "trip_rate": 0.2421875,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 12.061116793534408,
+          "se": 0.3597338125150998,
+          "trip_rate": 0.2421875,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 96.92866963154324,
+          "se": 3.3150852434136104,
+          "trip_rate": 0.3984375,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9181055712513625,
+          "se": 0.00029400596625019353,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9176747819874436,
+          "se": 0.00030007459662425597,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -32.17720544405685,
+        "se": 0.6617219558115566,
+        "trip_rate": 0.23359375000000002,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -30.897956290059827,
+          "se": 0.6075112254849442,
+          "trip_rate": 0.2421875,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -30.90913599984617,
+          "se": 0.6076320410009909,
+          "trip_rate": 0.2421875,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -69.92740423309927,
+          "se": 4.515171663908696,
+          "trip_rate": 0.3984375,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -4.660601032970266,
+          "se": 0.4505004382303208,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -4.660174405921458,
+          "se": 0.450519642188109,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 97.84707053076845,
+        "se": 0.6448483807486131,
+        "trip_rate": 0.62890625,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 88.25641696467065,
+          "se": 0.7567645210645069,
+          "trip_rate": 0.65625,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 88.2846908919151,
+          "se": 0.756627808301913,
+          "trip_rate": 0.65625,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 257.6628326578014,
+          "se": 2.32258761862259,
+          "trip_rate": 0.73828125,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 14.755511094634938,
+          "se": 0.2627325277413665,
+          "trip_rate": 0.30078125,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 14.754466378642245,
+          "se": 0.26275327009630467,
+          "trip_rate": 0.30078125,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 46.240798283868095,
+        "se": 0.6596435131013684,
+        "trip_rate": 0.62890625,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 45.302985763658455,
+          "se": 0.7691769884233302,
+          "trip_rate": 0.65625,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 45.31443809853453,
+          "se": 0.7690372233760916,
+          "trip_rate": 0.65625,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 90.80675879315888,
+          "se": 2.4532234883103126,
+          "trip_rate": 0.73828125,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 9.17680449041331,
+          "se": 0.5383433730111375,
+          "trip_rate": 0.30078125,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 9.176617190733346,
+          "se": 0.5383685654018334,
+          "trip_rate": 0.30078125,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 16.729448475100323,
+        "se": 0.4048357806394117,
+        "trip_rate": 0.1953125,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 10.273183905974859,
+          "se": 0.3846176581830075,
+          "trip_rate": 0.203125,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 10.277849749113535,
+          "se": 0.3848487140146292,
+          "trip_rate": 0.203125,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 84.17723554389862,
+          "se": 2.6552494397037036,
+          "trip_rate": 0.328125,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9316972846941401,
+          "se": 0.0004540869862825859,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9313476586248726,
+          "se": 0.00045418507917633564,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -34.87682377180003,
+        "se": 0.6085386558443041,
+        "trip_rate": 0.1953125,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -32.680247295037326,
+          "se": 0.5264965977880361,
+          "trip_rate": 0.203125,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -32.69240304426704,
+          "se": 0.5265070301749284,
+          "trip_rate": 0.203125,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -82.67883832074392,
+          "se": 4.40804908866438,
+          "trip_rate": 0.328125,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -4.647009319527489,
+          "se": 0.45057442410875304,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -4.646501529284029,
+          "se": 0.4505933868850698,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 16.952849851492093,
+        "se": 0.322903025252812,
+        "trip_rate": 0.14921875,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 12.079372269008308,
+          "se": 0.23494514912602465,
+          "trip_rate": 0.15625,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 12.082722852172123,
+          "se": 0.23508601191859346,
+          "trip_rate": 0.15625,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 71.77659696359189,
+          "se": 2.6316768709827945,
+          "trip_rate": 0.23828125,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 1.116847108366589,
+          "se": 0.17995460308499173,
+          "trip_rate": 0.00390625,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 1.116632754288407,
+          "se": 0.17996145691177667,
+          "trip_rate": 0.00390625,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -34.65342239540825,
+        "se": 0.6565374661198913,
+        "trip_rate": 0.14921875,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -30.874058932003873,
+          "se": 0.6073856021656605,
+          "trip_rate": 0.15625,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -30.887529941208456,
+          "se": 0.6075576560577448,
+          "trip_rate": 0.15625,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -95.07947690105065,
+          "se": 4.437078054040592,
+          "trip_rate": 0.23828125,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -4.46185949585504,
+          "se": 0.5035325527231135,
+          "trip_rate": 0.00390625,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -4.4612164336204945,
+          "se": 0.5035526012556295,
+          "trip_rate": 0.00390625,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 39.753579404689745,
+        "se": 0.4809113014524849,
+        "trip_rate": 0.355078125,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 31.28260553493682,
+          "se": 0.32566628330777614,
+          "trip_rate": 0.375,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 31.29000387229543,
+          "se": 0.3259653104902601,
+          "trip_rate": 0.375,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 143.488475283494,
+          "se": 4.053653243838265,
+          "trip_rate": 0.48828125,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 3.7863929852584586,
+          "se": 0.000566410366815666,
+          "trip_rate": 0.0625,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 3.785745760808802,
+          "se": 0.0005733226041086227,
+          "trip_rate": 0.0625,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -11.8526928422106,
+        "se": 0.5791321562168414,
+        "trip_rate": 0.355078125,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": -11.670825666075364,
+          "se": 0.503784516179727,
+          "trip_rate": 0.375,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": -11.680248921085148,
+          "se": 0.5034876968516335,
+          "trip_rate": 0.375,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": -23.36759858114852,
+          "se": 4.173235551305217,
+          "trip_rate": 0.48828125,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": -1.7923136189631703,
+          "se": 0.4499275498132734,
+          "trip_rate": 0.0625,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": -1.7921034271000988,
+          "se": 0.4499391650260299,
+          "trip_rate": 0.0625,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    }
+   },
+   "2": {
+    "reference": {
+     "median": 0.15107606594174772,
+     "worst": 0.8703770213973068,
+     "gap_median": 0.1432487636713768,
+     "gap_worst": 0.8625497191269358,
+     "trip_rate": 0.0,
+     "saving": null,
+     "saving_ci": null,
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 0.6365774073253446,
+        "se": 0.006969184766537631,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.6351373769756821,
+          "se": 0.00868026372397748,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.6360509831923992,
+          "se": 0.008294061674047861,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.6328294286970049,
+          "se": 0.008408453908615847,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.6508101979736239,
+          "se": 0.007574536854379961,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.6527810068283644,
+          "se": 0.007818377206590968,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.6287501050549738,
+        "se": 0.00696939321676682,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.6351373769756821,
+          "se": 0.00868026372397748,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.5794698309825941,
+          "se": 0.008349422444603957,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.6009843208878819,
+          "se": 0.008423573009847354,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.6014463267651282,
+          "se": 0.007601354792351886,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.6154854783322663,
+          "se": 0.007800848983086923,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 0.05641026272527764,
+        "se": 6.563247319234388e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04652107828814123,
+          "se": 7.383848036481465e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.11205723630781803,
+          "se": 0.000209247798954319,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.09013484932171802,
+          "se": 0.0002022838378810649,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.1106857864289648,
+          "se": 0.00041478902779791907,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.08573538795010083,
+          "se": 0.00010048292695058793,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.04858296045490673,
+        "se": 6.27542707160725e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04652107828814123,
+          "se": 7.383848036481465e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.05547608409801291,
+          "se": 0.00021097926633075194,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.05828974151259495,
+          "se": 7.314392060454724e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.06132191522046923,
+          "se": 0.0004055818764259525,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.04843985945400264,
+          "se": 0.00011003192873224956,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 0.05845243127666663,
+        "se": 6.4150342000718e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04966355069643921,
+          "se": 7.544655595347626e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.1101218062815153,
+          "se": 0.00011335283521724155,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.08492791821869711,
+          "se": 0.00015982774405453898,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.1044424637634721,
+          "se": 0.00030804810839793614,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.09351248688374957,
+          "se": 0.00010751781628557086,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.050625129006295726,
+        "se": 6.350467209419861e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04966355069643921,
+          "se": 7.544655595347626e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.05354065407171017,
+          "se": 0.00012179369707564333,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.05308281040957404,
+          "se": 0.00013985954110389725,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.055078592554976546,
+          "se": 0.0002750978150162667,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.05621695838765138,
+          "se": 0.0001473728977105568,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 0.2436997006068288,
+        "se": 0.0016254798553686568,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.23563340293347007,
+          "se": 0.002015787984818125,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.28305143857788706,
+          "se": 0.002221336975981285,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.2780775915210446,
+          "se": 0.0022856046016753464,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.28765068627480006,
+          "se": 0.002215049387768567,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.2548607556356324,
+          "se": 0.002229993069210974,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.23587239833645787,
+        "se": 0.0016259309610284372,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.23563340293347007,
+          "se": 0.002015787984818125,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.22647028636808195,
+          "se": 0.0021728124039367782,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.24623248371192152,
+          "se": 0.002348222444984225,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.23828681506630447,
+          "se": 0.0021756677425110705,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.21756522713953422,
+          "se": 0.0021387825801202163,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 0.7094227753909801,
+        "se": 0.0018303885982226896,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.7133495611138642,
+          "se": 0.0022750026405615725,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.7363915839646425,
+          "se": 0.0023683087577221775,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.703678654305016,
+          "se": 0.002458644785151484,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.6587038389303619,
+          "se": 0.0018764924409961155,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.7062779576414161,
+          "se": 0.002339518240976662,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.7015954731206092,
+        "se": 0.0018302626060299778,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.7133495611138642,
+          "se": 0.0022750026405615725,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.6798104317548375,
+          "se": 0.0024165475186294296,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.6718335464958929,
+          "se": 0.002424719965542244,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.6093399677218662,
+          "se": 0.0019090552145121717,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.6689824291453179,
+          "se": 0.002413605831080167,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 0.8703770213973068,
+        "se": 0.0008566536270469754,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.8742337428809455,
+          "se": 0.0010640555150180637,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.8906120593400879,
+          "se": 0.0009573686106116113,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.8834967526089814,
+          "se": 0.001129110515937346,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.8236399371073478,
+          "se": 0.0011261640877290777,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.8273734440613124,
+          "se": 0.0011272810152022483,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.8625497191269358,
+        "se": 0.0008563785195857492,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.8742337428809455,
+          "se": 0.0010640555150180637,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.8340309071302827,
+          "se": 0.0009641870028603313,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.8516516447998583,
+          "se": 0.0010953180227513603,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.7742760658988522,
+          "se": 0.0011252891016390676,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.7900779155652142,
+          "se": 0.0011767515102610751,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 0.05149462941747204,
+        "se": 7.062089326915008e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04257529836354984,
+          "se": 8.358549920836153e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.10057576592597697,
+          "se": 0.00012387148563434004,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.07883443529717624,
+          "se": 0.00012563459591060066,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.09897955643116599,
+          "se": 0.00036877235944136774,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.08568752247633205,
+          "se": 0.0001773639535426207,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.043667327147101136,
+        "se": 7.04136179090567e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04257529836354984,
+          "se": 8.358549920836153e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.043994613716171846,
+          "se": 0.00012258614361271102,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.04698932748805318,
+          "se": 0.0001420019633229282,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.04961568522267043,
+          "se": 0.0003239726570081855,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.048391993980233874,
+          "se": 0.00018243170409913153,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 0.04951509137774576,
+        "se": 0.00012904501965655868,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04171163872815668,
+          "se": 0.00015737789258197488,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.09247401421372262,
+          "se": 0.00020725126707753612,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.07010002688815195,
+          "se": 0.0002923725988566375,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.092719584905232,
+          "se": 0.0001948048165749766,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.08443677683567835,
+          "se": 0.00016309260872147944,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.041687789107374855,
+        "se": 0.00012736613636557466,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04171163872815668,
+          "se": 0.00015737789258197488,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.035892862003917496,
+          "se": 0.00023108863114830106,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.03825491907902889,
+          "se": 0.00020118739888333508,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.04335571369673643,
+          "se": 0.000184254007892926,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.047141248339580166,
+          "se": 0.00019570632512262994,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    }
+   },
+   "3": {
+    "reference": {
+     "median": 0.9266080966312071,
+     "worst": 0.9584415978855557,
+     "gap_median": 0.9187807943608363,
+     "gap_worst": 0.9506142956151848,
+     "trip_rate": 0.0,
+     "saving": null,
+     "saving_ci": null,
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 0.9584415978855557,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.9506142956151848,
+        "se": 1.758398808828431e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9018604456757506,
+          "se": 7.629466320708472e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9265964900764326,
+          "se": 0.00015793712355681233,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9090777266770601,
+          "se": 5.449618800505149e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9211460693894575,
+          "se": 0.0001444384598946284,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 0.09596560922279719,
+        "se": 0.00024618414039903434,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0833108976483345,
+          "se": 0.00030160575417576165,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.15028093877351945,
+          "se": 0.00038380176074541216,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.13095369290870926,
+          "se": 0.0002386438930330265,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.18443399486131967,
+          "se": 0.0006392833937529194,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.13266228221149906,
+          "se": 0.0007967369400111852,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.08813830695242629,
+        "se": 0.00024580071816181475,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0833108976483345,
+          "se": 0.00030160575417576165,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.09369978656371433,
+          "se": 0.0003818105243498545,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.0991085850995862,
+          "se": 0.0002691625792801614,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.13507012365282411,
+          "se": 0.000625642485004093,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.09536675371540089,
+          "se": 0.0007173682836562218,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 0.06047749828042676,
+        "se": 8.834003094172885e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.050641671247366404,
+          "se": 0.00010519081899562677,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.1127044607574741,
+          "se": 0.00011083869094753744,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.08733784076757728,
+          "se": 0.00012859397250550945,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.11983641634902192,
+          "se": 0.00046610902657005137,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.09797438148202167,
+          "se": 0.00020978673106960335,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.052650196010055855,
+        "se": 8.845376699192649e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.050641671247366404,
+          "se": 0.00010519081899562677,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.05612330854766899,
+          "se": 0.00011556104808071515,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.05549273295845422,
+          "se": 0.0001589893790915806,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.07047254514052635,
+          "se": 0.00043680247159554833,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.06067885298592349,
+          "se": 0.00020865558980842988,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 0.9136594751937817,
+        "se": 0.0008830447803962868,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9174937256301443,
+          "se": 0.0010993246817783125,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9287213008902553,
+          "se": 0.0008366980461710474,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9235185320023447,
+          "se": 0.0010542298368334511,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.8751223758070006,
+          "se": 0.001077362668673525,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.8699008769510935,
+          "se": 0.001064627526972824,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.9058321729234107,
+        "se": 0.00088256936572673,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9174937256301443,
+          "se": 0.0010993246817783125,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.8721401486804502,
+          "se": 0.000856052477832825,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.8916734241932216,
+          "se": 0.000994939505289197,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.825758504598505,
+          "se": 0.001090377800429095,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.8326053484549952,
+          "se": 0.0011202899570338398,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 0.9584415978855557,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.9506142956151848,
+        "se": 1.758398808828431e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9018604456757506,
+          "se": 7.629466320708472e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9265964900764326,
+          "se": 0.00015793712355681233,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9090777266770601,
+          "se": 5.449618800505149e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9211460693894575,
+          "se": 0.0001444384598946284,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 0.9395567180686327,
+        "se": 0.00010861879955763757,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9416616276682664,
+          "se": 0.00013475874478223752,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9398801996010459,
+          "se": 0.00013762985037949857,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9416616276682664,
+          "se": 0.00013475874478223752,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.923064850555319,
+          "se": 0.00014949042093148314,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9183553041579824,
+          "se": 0.00019617996928763843,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.9317294157982619,
+        "se": 0.00011073150486141773,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9416616276682664,
+          "se": 0.00013475874478223752,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.8832990473912408,
+          "se": 0.00012991512896141658,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9098165198591435,
+          "se": 0.00021766520420314278,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.8737009793468233,
+          "se": 0.00016771602127026617,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.8810597756618841,
+          "se": 0.00031816063624902905,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 0.9584415978855557,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.9506142956151848,
+        "se": 1.758398808828431e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9018604456757506,
+          "se": 7.629466320708472e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9265964900764326,
+          "se": 0.00015793712355681233,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9090777266770601,
+          "se": 5.449618800505149e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9211460693894575,
+          "se": 0.0001444384598946284,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 0.06580281427642017,
+        "se": 0.00030953346564787726,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.05759881380428043,
+          "se": 0.00038567926090972437,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.10223024643233253,
+          "se": 0.0001452074594666596,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.08285305398619838,
+          "se": 0.00021190539810746707,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.11563882241025568,
+          "se": 0.0005975290194021519,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.10824256615920198,
+          "se": 0.00047682347930220787,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.05797551200604926,
+        "se": 0.00030985787066620604,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.05759881380428043,
+          "se": 0.00038567926090972437,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.045649094222527414,
+          "se": 0.00014247175207873718,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.05100794617707531,
+          "se": 0.00024891398595499584,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.06627495120176011,
+          "se": 0.0005921953922742891,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.07094703766310381,
+          "se": 0.0004958547974213999,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "test": {
+   "1": {
+    "reference": {
+     "median": 0.10139304599269797,
+     "worst": 0.4320708625133201,
+     "gap_median": 0.09356574372232707,
+     "gap_worst": 0.42424356024294924,
+     "trip_rate": 0.0,
+     "saving": null,
+     "saving_ci": null,
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 0.17642419633798068,
+        "se": 0.0016198552300752491,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.16711293667968777,
+          "se": 0.002008180214624373,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.2097881282058855,
+          "se": 0.0022289512719185865,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.2072512580961403,
+          "se": 0.002266875344562563,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.23817651636588077,
+          "se": 0.002363613529368334,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.1973243750580069,
+          "se": 0.002249866475773973,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.16859689406760978,
+        "se": 0.0016203974772416479,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.16711293667968777,
+          "se": 0.002008180214624373,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.15320697599608038,
+          "se": 0.0021690846328896274,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.17540615028701723,
+          "se": 0.002337242622014935,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.18881264515738522,
+          "se": 0.0023186157415217134,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.16002884656190874,
+          "se": 0.0021639401705685355,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 0.01599823328821645,
+        "se": 0.00013462884320141733,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.007650151372783714,
+          "se": 0.00016367011716829092,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.06966299430156747,
+          "se": 0.00021640659720673384,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.04757828092616465,
+          "se": 0.00033243791389490944,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.054393908169327515,
+          "se": 0.00014111031732110953,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.04122049734513793,
+          "se": 0.00015260351746988415,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.008170931017845542,
+        "se": 0.00013309774578000979,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.007650151372783714,
+          "se": 0.00016367011716829092,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.013081842091762358,
+          "se": 0.0002804083512256588,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.015733173117041588,
+          "se": 0.00026267690238747295,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.005030036960831948,
+          "se": 0.0001700024139904097,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.0039249688490397405,
+          "se": 0.00012654972374304547,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 0.03310037761521548,
+        "se": 0.00021915679660643625,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.025316673408572875,
+          "se": 0.00026957602206572647,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.08463448205341895,
+          "se": 0.0002647415614654047,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.0630180178779281,
+          "se": 0.00042418946750763823,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.06916560959588322,
+          "se": 0.0003030781460094624,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.05524300005183452,
+          "se": 0.00022226690781533627,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.025273075344844576,
+        "se": 0.0002176426529728665,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.025316673408572875,
+          "se": 0.00026957602206572647,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.028053329843613833,
+          "se": 0.00023787653690154957,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.031172910068805015,
+          "se": 0.0003328722078271435,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.019801738387387663,
+          "se": 0.0002959388465516717,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.017947471555736328,
+          "se": 0.00025655687892804603,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 0.4320708625133201,
+        "se": 0.00137987308686856,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.42685180842462517,
+          "se": 0.0017148297390346511,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.46832620089149307,
+          "se": 0.0016905004974453238,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.46204541829000745,
+          "se": 0.0019106644788581526,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.45501127475355235,
+          "se": 0.0011862675557581938,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.4281441762163821,
+          "se": 0.0017440722544519607,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.42424356024294924,
+        "se": 0.001379795918499217,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.42685180842462517,
+          "se": 0.0017148297390346511,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.41174504868168793,
+          "se": 0.0016561057019684952,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.43020031048088436,
+          "se": 0.0019195605361683327,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.4056474035450568,
+          "se": 0.0011604934658944002,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.39084864772028394,
+          "se": 0.001697696937583842,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 0.11119936559857421,
+        "se": 0.0012020167296230395,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.10020740988871289,
+          "se": 0.0014911702527208813,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.1499125827362554,
+          "se": 0.001252167524454521,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.14332379621660543,
+          "se": 0.0015631730286738167,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.1871768946190261,
+          "se": 0.0017980850139577935,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.1414008528356337,
+          "se": 0.001854401629934651,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.10337206332820331,
+        "se": 0.001202526142016258,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.10020740988871289,
+          "se": 0.0014911702527208813,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.09333143052645028,
+          "se": 0.0012272876993037465,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.11147868840748237,
+          "se": 0.0016419863248582516,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.13781302341053053,
+          "se": 0.001753442372173897,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.10410532433953551,
+          "se": 0.0017543145957303785,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 0.050452512102786624,
+        "se": 0.00037554493304411274,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04102071101984216,
+          "se": 0.00046180964364360514,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.10050292716154621,
+          "se": 0.0005890290716921709,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.085446113999933,
+          "se": 0.00042073680687185975,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.10015954441494412,
+          "se": 0.001210314410048055,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.07515295603209071,
+          "se": 0.0006202279127081992,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.04262520983241572,
+        "se": 0.0003751363780947476,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04102071101984216,
+          "se": 0.00046180964364360514,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.0439217749517411,
+          "se": 0.0005706459368661712,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.05360100619080994,
+          "se": 0.00045646860682514907,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.05079567320644856,
+          "se": 0.001167401968884318,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.03785742753599253,
+          "se": 0.0004887919983541748,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 0.2780995242722597,
+        "se": 0.0015562432515039935,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.2700861385092139,
+          "se": 0.001937480637105449,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.30584580962960095,
+          "se": 0.0019546741087291216,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.3053713171070235,
+          "se": 0.0018589842809528727,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.3335245401132852,
+          "se": 0.0018100104059653986,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.2924289092214571,
+          "se": 0.0019342359781561365,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.2702722220018888,
+        "se": 0.0015564336470344313,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.2700861385092139,
+          "se": 0.001937480637105449,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.2492646574197958,
+          "se": 0.0019086181221743845,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.27352620929790045,
+          "se": 0.0019016344073215076,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.2841606689047896,
+          "se": 0.001776136689254242,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.25513338072535896,
+          "se": 0.0018602073414944503,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 0.09158672638682172,
+        "se": 0.0008191283347118885,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.08293213607329461,
+          "se": 0.0010228541558744157,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.11878961924877432,
+          "se": 0.0006849414260239974,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.1030293917335156,
+          "se": 0.0007578297818534489,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.15459299362781975,
+          "se": 0.0010182040699571711,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.14024167592740722,
+          "se": 0.0009315448156267565,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0837594241164508,
+        "se": 0.0008196818567400103,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.08293213607329461,
+          "se": 0.0010228541558744157,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.0622084670389692,
+          "se": 0.0006599741118082137,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.07118428392439252,
+          "se": 0.0008214532117454983,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.10522912241932418,
+          "se": 0.0010214655928484397,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.10294614743130903,
+          "se": 0.0009068932959436214,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    }
+   },
+   "2": {
+    "reference": {
+     "median": 0.4508939894519768,
+     "worst": 0.9584415978855557,
+     "gap_median": 0.4430666871816059,
+     "gap_worst": 0.9506142956151848,
+     "trip_rate": 0.0,
+     "saving": null,
+     "saving_ci": null,
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 0.5307672586928991,
+        "se": 0.0010319933065360025,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.5279769867451654,
+          "se": 0.001285594220967374,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.5720881424844265,
+          "se": 0.0012306127377028368,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.5596868225632028,
+          "se": 0.0012484323689226286,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.5285867512588286,
+          "se": 0.0011600882021595212,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.5149221990516203,
+          "se": 0.0010360007587564765,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.5229399564225282,
+        "se": 0.0010316274582776363,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.5279769867451654,
+          "se": 0.001285594220967374,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.5155069902746214,
+          "se": 0.0012173160329178405,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.5278417147540797,
+          "se": 0.001223816375523505,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.479222880050333,
+          "se": 0.0011406484686848281,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.477626670555522,
+          "se": 0.0010294912652027298,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 0.035566439144337596,
+        "se": 8.900553326944848e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.026802584202960136,
+          "se": 0.00010653214925885205,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.09095688680600789,
+          "se": 0.00024919222435902894,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.07037265197787848,
+          "se": 0.00024266489205433144,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.0746534902188513,
+          "se": 0.00021723413709069206,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.060062845149594875,
+          "se": 0.00013993030456090218,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.027739136873966688,
+        "se": 8.715521118793799e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.026802584202960136,
+          "se": 0.00010653214925885205,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.03437573459620277,
+          "se": 0.00024809734988783975,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.03852754416875541,
+          "se": 0.00016479841580471855,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.025289619010355736,
+          "se": 0.00020256656545323575,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.02276731665349669,
+          "se": 0.00014924395734205458,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 0.05126053793575745,
+        "se": 0.0003642488693029376,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04396131599528923,
+          "se": 0.00045129951306831917,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.10111269167520934,
+          "se": 0.000551621943665731,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.08261164550979933,
+          "se": 0.0005204885241156086,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.08198523213569489,
+          "se": 0.0005448613934394487,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.06836230207958982,
+          "se": 0.0005081452966453067,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.043433235665386545,
+        "se": 0.00036385052856667674,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04396131599528923,
+          "se": 0.00045129951306831917,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.044531539465404224,
+          "se": 0.000515526929632879,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.050766537700676254,
+          "se": 0.0005210089236602262,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.032621360927199326,
+          "se": 0.0005129491389637082,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.031066773583491643,
+          "se": 0.00041743273707134387,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 0.8602393953088543,
+        "se": 0.0009103742476567851,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.8633766047656536,
+          "se": 0.0011287159106029019,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.8872365028856115,
+          "se": 0.0013821363465474554,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.875786249117098,
+          "se": 0.001318071686265271,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.8182914906905757,
+          "se": 0.0011962751163205447,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.8182852473679103,
+          "se": 0.0011894365238716998,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.8524120930384833,
+        "se": 0.0009097899351743232,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.8633766047656536,
+          "se": 0.0011287159106029019,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.8306553506758063,
+          "se": 0.0013907812173896722,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.8439411413079748,
+          "se": 0.0012727511984565174,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.7689276194820801,
+          "se": 0.0011966681250545881,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.780989718871812,
+          "se": 0.001207386792040871,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 0.37102072021105453,
+        "se": 0.0011202545444649178,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.3634508667565468,
+          "se": 0.0013943143283745788,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.3946029657498002,
+          "se": 0.0017985586010059616,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.394638344578238,
+          "se": 0.0015047460271335302,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.42666034652955,
+          "se": 0.0008063962820293356,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.3858519084803346,
+          "se": 0.0011571190605039869,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.3631934179406836,
+        "se": 0.0011203088995035823,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.3634508667565468,
+          "se": 0.0013943143283745788,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.33802181353999505,
+          "se": 0.0017599625265181976,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.3627932367691149,
+          "se": 0.0015205915575336537,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.3772964753210545,
+          "se": 0.0007921279155896149,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.34855637998423644,
+          "se": 0.0011046909621660918,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 0.20010398627945114,
+        "se": 0.0014782194274302143,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.1909665914769802,
+          "se": 0.0018334107048151018,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.22596665833973223,
+          "se": 0.0020024067930123285,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.22699056325687303,
+          "se": 0.0021138621050948384,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.2680383286749323,
+          "se": 0.001857046398684127,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.22076180834426648,
+          "se": 0.001976147392719332,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.1922766840090802,
+        "se": 0.0014787539211064383,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.1909665914769802,
+          "se": 0.0018334107048151018,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.1693855061299271,
+          "se": 0.0019546742669947527,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.19514545544774997,
+          "se": 0.0021780342000714084,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.21867445746643677,
+          "se": 0.0018243421378536964,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.1834662798481683,
+          "se": 0.0018863548017654624,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 0.6238791639236365,
+        "se": 0.001351185207220908,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.6224384586740699,
+          "se": 0.001688466718225915,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.6699189275451418,
+          "se": 0.000987351207730441,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.6521587556693702,
+          "se": 0.001262395451564161,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.6073837266200119,
+          "se": 0.0013872892827271465,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.6016669241659758,
+          "se": 0.0014460223587947063,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.6160518616532655,
+        "se": 0.0013510394361929147,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.6224384586740699,
+          "se": 0.001688466718225915,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.6133377753353366,
+          "se": 0.0009842758735680516,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.6203136478602472,
+          "se": 0.0012507357470678347,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.5580198554115163,
+          "se": 0.0013877851336900917,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.5643713956698775,
+          "se": 0.0014315461578879548,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 0.9584415978855557,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.9506142956151848,
+        "se": 1.758398808828431e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9018604456757506,
+          "se": 7.629466320708472e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9265964900764326,
+          "se": 0.00015793712355681233,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9090777266770601,
+          "se": 5.449618800505149e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9211460693894575,
+          "se": 0.0001444384598946284,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    }
+   },
+   "3": {
+    "reference": {
+     "median": 0.9074155263798607,
+     "worst": 0.9584415978855557,
+     "gap_median": 0.8995882241094898,
+     "gap_worst": 0.9506142956151848,
+     "trip_rate": 0.0,
+     "saving": null,
+     "saving_ci": null,
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 0.9533989110385127,
+        "se": 7.306880498950713e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9552450166808235,
+          "se": 8.910307279923913e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.954683117640929,
+          "se": 4.111363286001667e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9553719642416885,
+          "se": 6.347012498610309e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.93980527972906,
+          "se": 0.00019801791895261028,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.933570281493788,
+          "se": 0.0002748221652701207,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.9455716087681418,
+        "se": 7.643808833631799e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9552450166808235,
+          "se": 8.910307279923913e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.898101965431124,
+          "se": 9.696391636585539e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9235268564325655,
+          "se": 0.0001721147306090531,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.8904414085205645,
+          "se": 0.00023741701756383024,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.8962747529976898,
+          "se": 0.0003967257609823158,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 0.11207325257423797,
+        "se": 0.0012539401490654757,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.10141445227070815,
+          "se": 0.0015537051399867451,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.1507450257583211,
+          "se": 0.0013288652219440144,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.14532582168467342,
+          "se": 0.0017074141791900116,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.1820948299693151,
+          "se": 0.002091439727804891,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.14068495183665722,
+          "se": 0.001826713082238484,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.10424595030386706,
+        "se": 0.0012544485014382228,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.10141445227070815,
+          "se": 0.0015537051399867451,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.09416387354851596,
+          "se": 0.0012940384918458336,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.11348071387555037,
+          "se": 0.0017830734037378338,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.13273095876081947,
+          "se": 0.002048285793045306,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.103389423340559,
+          "se": 0.0017234643830088623,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 0.18738834397816184,
+        "se": 0.0012634669221171643,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.18069216347713435,
+          "se": 0.0015698983704052387,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.22242461328084268,
+          "se": 0.0015983238935465263,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.2230531077625023,
+          "se": 0.0015930544814240885,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.2087163578149759,
+          "se": 0.0017536681865174429,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.19729940176734495,
+          "se": 0.001719568291246652,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.17956104170779094,
+        "se": 0.001263772177365985,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.18069216347713435,
+          "se": 0.0015698983704052387,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.1658434610710376,
+          "se": 0.0015737317483068799,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.19120799995337923,
+          "se": 0.0016534325153567825,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.15935248660648035,
+          "se": 0.0017195855619744802,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.16000387327124677,
+          "se": 0.0016126820748498718,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 0.9566586568488692,
+        "se": 1.4882120144656047e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.958408300164673,
+          "se": 4.449595117978437e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9578089411887858,
+          "se": 1.0435225533096563e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.958408300164673,
+          "se": 4.449595117978437e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.94113510745681,
+          "se": 7.263887371270447e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9407542647742149,
+          "se": 0.00027970470437477935,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.9488313545784983,
+        "se": 2.610748256926845e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.958408300164673,
+          "se": 4.449595117978437e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9012277889789806,
+          "se": 8.095328784116519e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9265631923555501,
+          "se": 0.00015614053426659297,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.8917712362483144,
+          "se": 0.00010894695305500599,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9034587362781167,
+          "se": 0.00039771017820418314,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 0.8731977265873205,
+        "se": 0.0011440332638542677,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.876054711991714,
+          "se": 0.0014227645620143868,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9040768252220005,
+          "se": 0.0013324659260565818,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.8913779069203883,
+          "se": 0.0014205273614538894,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.8224412191555732,
+          "se": 0.001507663576587475,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.8388132922920503,
+          "se": 0.001420647569106234,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.8653704243169497,
+        "se": 0.0011439874458552364,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.876054711991714,
+          "se": 0.0014227645620143868,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.8474956730121954,
+          "se": 0.0013558144771350679,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.8595327991112653,
+          "se": 0.001421004647798181,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.7730773479470776,
+          "se": 0.0014984593761630323,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.801517763795952,
+          "se": 0.0014134347432640368,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 0.7006186508759661,
+        "se": 0.0011463084712902871,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.6997807398541933,
+          "se": 0.0014277576582876993,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.7461207617850354,
+          "se": 0.0010120478525302967,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.7247602738388297,
+          "se": 0.0012236242467369492,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.6800622457690123,
+          "se": 0.001548778523145941,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.681223503784794,
+          "se": 0.0015730953033695422,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.6927913486055952,
+        "se": 0.0011460394709302466,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.6997807398541933,
+          "se": 0.0014277576582876993,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.6895396095752302,
+          "se": 0.0010018850963724316,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.6929151660297066,
+          "se": 0.00119638243085959,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.6306983745605168,
+          "se": 0.0015453903707310015,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.6439279752886957,
+          "se": 0.0015818983388840896,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 0.9416333261724008,
+        "se": 8.779927106383844e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9430559697302265,
+          "se": 0.0001086028268590355,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9418780628540036,
+          "se": 0.00011761743222543498,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9430580508377817,
+          "se": 0.00010867401662693492,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9326691619224018,
+          "se": 0.00010253396586044996,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9251147414971557,
+          "se": 0.0002175927081249702,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.9338060239020299,
+        "se": 9.084614415144183e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9430559697302265,
+          "se": 0.0001086028268590355,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.8852969106441984,
+          "se": 0.00012058885073183307,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9112129430286586,
+          "se": 0.00022666199970535262,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.8833052907139063,
+          "se": 9.226876820988155e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.8878192130010575,
+          "se": 0.0003298473411313699,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 0.9584415978855557,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.9506142956151848,
+        "se": 1.758398808828431e-05,
+        "trip_rate": 0.0,
+        "episodes": 1280,
+        "scenarios": {
+         "normal": {
+          "mean": 0.9584415978855557,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "grade_change": {
+          "mean": 0.9018604456757506,
+          "se": 7.629466320708472e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_temperature": {
+          "mean": 0.9265964900764326,
+          "se": 0.00015793712355681233,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "initiator_efficiency": {
+          "mean": 0.9090777266770601,
+          "se": 5.449618800505149e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "throughput_step": {
+          "mean": 0.9211460693894575,
+          "se": 0.0001444384598946284,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "method": "auto",
+ "episodes": 256,
+ "replicates": 8,
+ "seed": 0,
+ "gates": {
+  "reference_trip_rate_worst_plant": 0.0,
+  "trips_pass": true,
+  "nulls_beating_reference_at_median": [],
+  "nulls_pass": true
+ }
+}

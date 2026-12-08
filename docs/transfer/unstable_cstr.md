@@ -21,6 +21,27 @@ The design model is one perfectly mixed zone, [L4]'s perfectly mixed member (uns
 | `plug_flow_tail` | deviation | Shift of `tail_share` | 0.1 | 0.2 | 0.3 | of the vessel | dev, test | PHYSICS.md D1: Caliani et al. fit Chan et al.'s mixing model to the Politeno autoclave [L1, p. 5, [skoge.folk.ntnu.no](https://skoge.folk.ntnu.no/prost/proceedings/icheap8-pres07/icheap8webpapers/191%20Caliani.pdf]), the mixed segment 'of 0.70 for all sections', so up to 0.30 of the vessel in plug flow |
 | `zone_recycle` | deviation | Shift of `recycle` | 0.1 | 0.2 | 0.3 | Q_rec / (Q + Q_rec) | dev, test | PHYSICS.md D1: Caliani et al. fit Chan et al.'s mixing model to the Politeno autoclave [L1, p. 5, [skoge.folk.ntnu.no](https://skoge.folk.ntnu.no/prost/proceedings/icheap8-pres07/icheap8webpapers/191%20Caliani.pdf]), recycle ratios '0.15, 0.30, 0.15, 0.15 and 0.05', 0.15 and 0.30 in the sections held at 513 K; level 3 the largest |
 
+## The reference on these plants
+
+The record (`data/transfer/unstable_cstr.json`, rqmc as AUTO picks it, 256 episodes in 8 replicates a scenario) runs the reference on the design model, where it costs 0.007827 ± 1.8e-05 kg a step, and on every plant. The gap is the plant's cost less the design's on the same random numbers, as a share of the design's; the worst is the worst decile of the eight plants. Off grade is the share of the design production the median plant loses. On the level 1 dev plants the reference trips on 0.00% of episodes on its worst plant (the gate allows 1 in 30), and no null policy beats it at the median.
+
+| Split | Level | Median gap | Worst gap | Off grade, median plant | Trips |
+|---|---|---|---|---|---|
+| dev | 1 | +764 % | +5907 % | 7.1 % | 0.00% |
+| dev | 2 | +1830 % | +11020 % | 15.8 % | 0.00% |
+| dev | 3 | +11738 % | +12145 % | 96.6 % | 0.00% |
+| test | 1 | +1195 % | +5420 % | 10.6 % | 0.00% |
+| test | 2 | +5661 % | +12145 % | 47.0 % | 0.00% |
+| test | 3 | +11493 % | +12145 % | 94.6 % | 0.00% |
+
+No plant trips. The gaps are large as shares because the design loses so little: there the reference keeps the zone off its band 0.8 % of the time, so the median level 1 dev plant, off grade 7.1 % of the time, is a gap of +764 %. Two entries drive them.
+
+**The thermocouple's bias.** The reference holds the reading at the setpoint, so the zone sits the bias away from it, and the reading's noise and the loop's swings carry it past the band's edge more often. On dev plant 0 at level 1, a bias of 0.63 K keeps the zone off grade 13.7 % of the time in the normal scenario, and 4.7 % with the bias zeroed (4 seeds, 2026-12-08). A bias past 1 K, the band itself, keeps it off grade all the time (below).
+
+**The plug-flow tail.** The reset lines the plant out at its own steady state: on dev plant 6 at level 3, a tail of 0.27 needs the initiator pump at 74 % of its range. The reference's first step sets its initiator bias, 44 %, frozen on the design model, whatever the reset left. With no tail the zone dips 9 K and comes back, and with a tail of 0.15 it dips 24 K and comes back. With a tail of about 0.2 or more the mixed zone is small enough to cool past ignition within 30 s, and full initiator no longer relights it. The zone then sits at the feed temperature, 353 K, for the rest of the episode: off grade every second, without a trip. On that plant the zone is off grade 99.9 % of the time as drawn, and also with the bias or the recycle zeroed, but 4.9 % with the tail zeroed (normal scenario, 4 seeds, 2026-12-08). A policy that starts from the initiator the reset reports (observation 1) avoids the quench.
+
+At level 3 the two leave five of the eight plants off grade more than 90 % of the time on each split. The five dev plants each carry a tail over 0.25 or a bias over 1 K, three of them both. On the test split they are five of the six plants with a bias over 1 K, one of them with a tail of 0.30.
+
 ## Left out, and why
 
 The thermocouple's drift (no in-service rate found); extra reading noise (no figure beyond the design's 0.5 K); the six literature kinetic sets of [L2, Table 4] as a spread (their propagation constant at 513 K spans fifty times, and the thesis gives their units three ways, so they need the original papers first); the initiator's efficiency and the mixture's heat capacity (ours, no family range: ours.json); the events and the 1 K band (the scenarios' and the job's).
