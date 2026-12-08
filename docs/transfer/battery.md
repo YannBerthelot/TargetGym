@@ -6,7 +6,7 @@ A hidden plant of `battery` is the design model with the errors below drawn in: 
 
 ## The documented deviation
 
-- **Capacity fade.** The design's cells hold their nameplate 280 Ah for life (PHYSICS.md, section 8). Fielded units lose 2 to 3 points of capacity a year, until end of life at 65 % in one supply contract. The hidden unit (`transfer.hidden.battery.FadedBattery`) runs with its cells and its energy `capacity_fade` points (%) short of nameplate. It keeps as many cells, and its BMS knows the faded capacity.
+- **Capacity fade.** The design's cells hold their nameplate 280 Ah for life (PHYSICS.md, section 8). Fielded units lose 2 to 3 points of capacity a year. The hidden unit (`transfer.hidden.battery.FadedBattery`) runs with its cells and its energy `capacity_fade` points (%) short of nameplate. It keeps as many cells, and its BMS knows the faded capacity. The fade stops at 25 points, the sources' field fade over a long service: a unit holding this 1.38 MWh contract both ways needs at least 71 % of nameplate. The 65 % end of life one supply contract names describes a unit that would re-declare a smaller contract, another job.
 
 ## Entries
 
@@ -14,7 +14,7 @@ A hidden plant of `battery` is the design model with the errors below drawn in: 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `power_meter_bias` | generic | Bias on obs 3 | ±0.002752 | ±0.00688 | ±0.01376 | MW | dev, test | IEC 62053-22:2003, Table 4: class 0.2S ±0.2 %, class 0.5S ±0.5 % and ±1.0 % under 5 % of rated current, of the 1.376 MW contracted power |
 | `cell_temperature_bias` | generic | Bias on obs 2 | ±0.5 | ±0.75 | ±1 | K | test only | Vishay NTCLE317E4103SBA (document 29216, p. 1, https://www.vishay.com/docs/29216/ntcle317e4103sba.pdf): ±0.5 C from 25 to 85 C at level 1, ±1.0 C over its range at level 3, level 2 between |
-| `capacity_fade` | deviation | `capacity_fade` within 0 to 35 | 1/3 of the way | 2/3 of the way | the range | points of nameplate (%) | dev, test | the documented deviation: fielded units lose 2 to 3 points of capacity a year (Figgener et al., Nature Energy 9 (2024) 1438), a 50 MW-class system's median bank 4.4 in two years (Mun, Noh and Lee, Energies 18 (2025) 5640), until end of life at 65 % in one Tier-1 contract (Jehle, pv magazine USA, 13 Nov 2026): a unit anywhere in its life |
+| `capacity_fade` | deviation | `capacity_fade` within 0 to 25 | 1/3 of the way | 2/3 of the way | the range | points of nameplate (%) | dev, test | the documented deviation: fielded units lose 2 to 3 points of capacity a year (Figgener et al., Nature Energy 9 (2024) 1438), a 50 MW-class system's median bank 4.4 in two years (Mun, Noh and Lee, Energies 18 (2025) 5640): 25 points over a long service. A unit holding this 1.38 MWh contract both ways needs 71 % of nameplate; one faded further, toward the 65 % end of life of a Tier-1 contract (Jehle, pv magazine USA, 13 Nov 2026), would re-declare a smaller contract, another job |
 
 Observations: 2 cell temperature (C), 3 metered power (MW). The action is the Operational Baseline.
 

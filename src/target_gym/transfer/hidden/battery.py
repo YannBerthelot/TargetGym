@@ -12,7 +12,9 @@ The design's cells hold their nameplate 280 Ah for life (PHYSICS.md, section
 The hidden unit's cells hold ``capacity_fade`` points (%) less of their
 nameplate, from its reset through every step, and the unit's energy goes down
 with them. It has as many cells as before, so each still carries its share of
-the power. Its BMS knows the faded capacity.
+the power. Its BMS knows the faded capacity. The catalogue stops at 25 points:
+a unit holding the task's contract both ways needs 71 % of nameplate (the
+reset's margin, the response volume over the capacity, on each side).
 """
 
 from flax import struct

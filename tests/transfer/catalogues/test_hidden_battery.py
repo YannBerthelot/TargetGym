@@ -37,3 +37,21 @@ def test_a_unit_at_end_of_life_is_the_design_unit_on_65_percent_cells():
     out_h = FadedBattery().step_env(key, s_h, a, hidden)
     out_d = design.step_env(key, s_d, a, faded)
     np.testing.assert_allclose(np.asarray(out_h[0]), np.asarray(out_d[0]), rtol=1e-5)
+
+
+
+def test_every_plant_can_hold_its_contracted_response_both_ways():
+    # The reset draws a window's reported energy where it meets the block's
+    # requirement both ways (PHYSICS.md section 5): the response volume of
+    # charge and of room. A unit faded past twice that volume would have to
+    # re-declare a smaller contract, another job, so no plant fades that far.
+    from target_gym import transfer
+    from target_gym.energy.battery.env import response_volume
+
+    _, params = tg.make("battery")
+    for split in ("dev", "test"):
+        for level in (1, 2, 3):
+            for pid in transfer.list_plants("battery", split, level):
+                p = transfer.plant(pid).apply(params)
+                energy = p.energy_capacity * (1.0 - p.capacity_fade / 100.0)
+                assert energy >= 2.0 * response_volume(p), pid

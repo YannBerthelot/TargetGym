@@ -37,9 +37,11 @@ ENTRIES = (
         "the documented deviation: fielded units lose 2 to 3 points of capacity a "
         "year (Figgener et al., Nature Energy 9 (2024) 1438), a 50 MW-class "
         "system's median bank 4.4 in two years (Mun, Noh and Lee, Energies 18 "
-        "(2025) 5640), until end of life at 65 % in one Tier-1 contract (Jehle, "
-        "pv magazine USA, 13 Nov 2026): a unit anywhere in its life",
-        bounds=(0.0, 35.0),
+        "(2025) 5640): 25 points over a long service. A unit holding this "
+        "1.38 MWh contract both ways needs 71 % of nameplate; one faded further, "
+        "toward the 65 % end of life of a Tier-1 contract (Jehle, pv magazine "
+        "USA, 13 Nov 2026), would re-declare a smaller contract, another job",
+        bounds=(0.0, 25.0),
     ),
 )  # fmt: skip
 

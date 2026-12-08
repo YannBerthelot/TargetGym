@@ -19,8 +19,8 @@ They stay unscored.
 - Each has a sourced catalogue (`transfer.catalogue`) with one documented
   deviation in `transfer.hidden`. The boiler's feedwater runs up to 25.6 K
   colder, as with its HP heaters out. The four-tank pumps' gains move toward
-  Johansson's second identification. The battery's capacity fades by up to 35
-  points.
+  Johansson's second identification. The battery's capacity fades by up to 25
+  points, the most a unit holding its contract both ways can lose.
 - Each has a transfer record, and the gates pass on all three. The boiler's
   reference costs GBP 112 a year on the design model and GBP 590 to 1,260 at
   the median level-1 plant. four_tank's worst plant costs it up to 20 % more,
