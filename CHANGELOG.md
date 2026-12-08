@@ -9,6 +9,26 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### boiler_drum, four_tank and battery on hidden plants, with certified values (2026-12-07)
+
+The three Extra tasks get the transfer track and the certified evaluator.
+They stay unscored.
+
+- Each has a frozen reference, its charter's kept rung (`tg.make_reference`):
+  the boiler's cascade, and a PI on four_tank and on the battery.
+- Each has a sourced catalogue (`transfer.catalogue`) with one documented
+  deviation in `transfer.hidden`. The boiler's feedwater runs up to 25.6 K
+  colder, as with its HP heaters out. The four-tank pumps' gains move toward
+  Johansson's second identification. The battery's capacity fades by up to 35
+  points.
+- Each has a transfer record, and the gates pass on all three. The boiler's
+  reference costs GBP 112 a year on the design model and GBP 590 to 1,260 at
+  the median level-1 plant. four_tank's worst plant costs it up to 20 % more,
+  and the battery's up to 81 % more at level 3. None trips at level 1.
+- `certified.AUTO`: rqmc on the boiler and four_tank. On the battery,
+  mirrored pairs on its price days and rqmc on the others. A census of 4,096
+  episodes per scenario saw no trip.
+
 ## [0.8.0] - unreleased (beta)
 
 0.8.0 is a beta, and the first release with a scored suite. A scored task is
