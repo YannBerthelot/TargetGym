@@ -320,3 +320,113 @@ def test_a_saved_episode_carries_its_cost_by_term(saved_once):
         assert sum(episode["terms"].values()) == pytest.approx(
             episode["cost"], rel=1e-9, abs=1e-12
         )
+
+
+# An unscored task's lines (the pilot, 2026-12-08: a finished task has an
+# observation-only MPC line, scored or not). Contract: a task outside
+# ``charter.FLAGSHIP`` with a frozen reference (``data/reference/<task>.json``)
+# is recorded in unscored mode: only the lines ``--lines`` names, on the same
+# seeds, protocol and assembly, into ``v1.UNSCORED/<task>.json``, with no
+# readiness check and no card. A task with neither is refused, and so is an
+# unscored run that names no line. A scored task is recorded as before.
+
+
+def test_a_task_outside_the_scored_set_with_a_frozen_reference_is_unscored():
+    assert record_v1.mode("ph_neutralization") == "unscored"
+    assert record_v1.mode("cstr") == "scored"
+    with pytest.raises(ValueError, match="frozen reference"):
+        record_v1.mode("first_order")
+
+
+@pytest.mark.parametrize(
+    "argv", [["first_order", "--lines", "expert"], ["ph_neutralization"]]
+)
+def test_the_recorder_refuses_a_task_with_no_reference_or_a_run_naming_no_line(
+    argv,
+):
+    with pytest.raises(SystemExit):
+        record_v1.main(argv)
+
+
+@pytest.mark.medium
+def test_an_unscored_tasks_lines_are_recorded_apart_with_no_readiness_or_card(
+    tmp_path, monkeypatch, capsys
+):
+    from target_gym import charter
+
+    monkeypatch.setattr(v1, "UNSCORED", tmp_path / "unscored")
+    monkeypatch.setattr(v1, "RECORDS", tmp_path / "v1_records")
+    monkeypatch.setattr(charter, "ANCHOR_SEEDS", (200,))
+    assert record_v1.main(["ph_neutralization", "--lines", "expert"]) == 0
+    rec = json.loads((tmp_path / "unscored" / "ph_neutralization.json").read_text())
+    assert rec["lines"].keys() == {"expert"}
+    assert rec["seeds"] == [200]
+    assert rec["lines"]["expert"]["saving"] == 0.0
+    assert not (tmp_path / "v1_records").exists()
+    out = capsys.readouterr().out
+    assert "ready to freeze" not in out and "not ready" not in out
+    assert "card:" not in out
+
+
+# Where an observation-only MPC is built (the pilot, 2026-12-08). Contract: every
+# module in a task's package is hashed (``provenance``: the plant stamp, or the
+# oracle's or the expert's part by its name), so a builder added there moves a
+# stamp. ``target_gym/observing/<task>.py`` is in no task's sources. The MPC
+# line is built by ``observation_only_mpc(env, params, plan)`` from the
+# package's ``oracle`` module when it has one, else from that module, on each
+# scenario's params and the planner's; and the line's code stamp then covers that
+# module too, so a saved episode of another builder is refused. With no such
+# module the stamp is the oracle's fingerprint, as before.
+
+
+def test_no_task_hashes_the_observing_folder():
+    for name, spec in REGISTRY.items():
+        for path in (
+            *provenance.expert_sources(spec),
+            *provenance.oracle_sources(spec),
+        ):
+            assert provenance.OBSERVING not in path.parents, (name, path)
+
+
+def _stand_in_builder(monkeypatch, task, build):
+    import types
+
+    module = types.ModuleType(f"target_gym.observing.{task}")
+    module.observation_only_mpc = build
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+
+
+def test_the_line_takes_its_builder_from_the_observing_module_after_the_oracle(
+    monkeypatch,
+):
+    _stand_in_builder(monkeypatch, "ph_neutralization", lambda e, p, plan: (p, plan))
+    built = record_v1.mpc("ph_neutralization")
+    assert built.keys() == set(v1.scenario_names("ph_neutralization"))
+    params, plan = built["buffer_loss"]
+    assert float(params.q2_nominal) == 0.0  # the buffer-loss scenario's own
+    assert float(params.sensor_noise_scale) == 1.0
+    assert float(plan.sensor_noise_scale) == 0.0  # the planner's, noise zeroed
+
+
+@pytest.mark.medium
+def test_the_oracle_modules_builder_comes_first(monkeypatch):
+    _stand_in_builder(monkeypatch, "cstr", lambda e, p, plan: "observing")
+    assert "observing" not in record_v1.mpc("cstr").values()
+
+
+def test_an_mpc_line_built_outside_its_package_stamps_that_module_too(
+    tmp_path, monkeypatch
+):
+    spec = REGISTRY["ph_neutralization"]
+    oracle = provenance.oracle_fingerprint(spec)
+
+    def code():
+        return record_v1.Saving("ph_neutralization", "mpc", tmp_path).stamp["code"]
+
+    assert code() == oracle
+    monkeypatch.setattr(provenance, "OBSERVING", tmp_path)
+    builder = tmp_path / "ph_neutralization.py"
+    builder.write_text("def observation_only_mpc(env, params, plan):\n    return 1\n")
+    one = code()
+    builder.write_text("def observation_only_mpc(env, params, plan):\n    return 2\n")
+    assert one != oracle and code() not in (one, oracle)

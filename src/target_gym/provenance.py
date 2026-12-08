@@ -68,6 +68,12 @@ _SOLVER_SOURCES = tuple(sorted((_ROOT / "oracles").glob("*.py")))
 #: The state estimator an observation-only MPC plans from, which a task's
 #: oracle module may import: in every oracle part, on the shared solver or not.
 _ESTIMATOR_SOURCES = (_ROOT / "estimation.py",)
+#: Where a task's observation-only MPC is built when its package's oracle
+#: module builds none: ``observing/<task>.py``. Every module in a task's package
+#: is hashed (``_env_sources``), into the plant stamp unless its name gives it
+#: to a controller part, so a builder there would move a stamp; this folder is
+#: in no part. The MPC line's own stamp covers it (``mpc_line_fingerprint``).
+OBSERVING = _ROOT / "observing"
 #: The keys of a gains entry that describe it, which a level need not repeat.
 _NOT_GAINS = frozenset({"note", "tuning_rule"})
 #: The keys of a data file that only describe the run that wrote it.
@@ -399,6 +405,20 @@ def oracle_fingerprint(spec) -> str:
         lambda s, allgains: _entries(s, allgains, set(s.oracle_gains_keys)),
         sorted(spec.noise_fields) + [_data_digest(rel) for rel in spec.oracle_data],
     )
+
+
+def mpc_line_fingerprint(spec) -> str:
+    """What an observation-only MPC line depends on beyond the task's parts: the
+    oracle's fingerprint, and the builder's module in ``OBSERVING`` when the task
+    has one there."""
+    code = oracle_fingerprint(spec)
+    own = OBSERVING / f"{spec.name}.py"
+    if not own.is_file():
+        return code
+    h = hashlib.sha256(b"mpc-line-v1")
+    h.update(code.encode())
+    h.update(_digest_paths([own]).encode())
+    return h.hexdigest()[:16]
 
 
 def fingerprints(spec) -> dict[str, str]:
