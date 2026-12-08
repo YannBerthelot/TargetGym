@@ -20,6 +20,21 @@ The design model takes the plenum's speed of sound at suction temperature (compr
 | `surge_line_spread` | spread | `line_shift_max` within 0.026 to 0.07 | 1/3 of the way | 2/3 of the way | the range | of the map's surge flow | dev, test | C14: the true surge line 2.6 to 7 % off the map at low suction pressure (PHYSICS.md, line_shift_max); the design draws within 5 % |
 | `plenum_discharge_temperature` | deviation | Shift of `plenum_heating` | 0.3333 | 0.6667 | 1 | of the isentropic rise | dev, test | PHYSICS.md D3: the plenum's gas is at least isentropically warmer than suction, 23.7 K on the rated peak; level 3 carries the whole isentropic rise, a lower bound on a real compressor's |
 
+## The reference on these plants
+
+The record (`data/transfer/compressor_surge.json`, rqmc, 256 episodes in 8 replicates a scenario, on rqmc until the record takes rqmc+anti on normal days) runs the reference on the design model, where it costs 3.111 ± 0.0065 a step, and on every plant. The gap is the plant's cost less the design's on the same random numbers, as a share of the design's; the worst is the worst decile of the eight plants. On the level 1 dev plants the reference trips on 0.00% of episodes on its worst plant (the gate allows 1 in 30), and no null policy beats it at the median.
+
+| Split | Level | Median gap | Worst gap | Trips |
+|---|---|---|---|---|
+| dev | 1 | +0.24 % | +0.89 % | 0.00% |
+| dev | 2 | +0.70 % | +1.06 % | 0.00% |
+| dev | 3 | +0.92 % | +1.55 % | 0.00% |
+| test | 1 | +0.72 % | +1.11 % | 0.00% |
+| test | 2 | +3.08 % | +5.11 % | 0.00% |
+| test | 3 | +12.06 % | +15.10 % | 0.00% |
+
+No plant trips. On the dev plants, which carry the instruments, the valve's dead time, the surge line's spread and the plenum's heating, the gap stays within +1.6 %. The test plants add the recycle valve's dead band, and at level 3 their gap follows it: +4.1 % at a 1.1 % dead band, +7 to +9 % at about 3 %, and +12 to +15 % at 6 to 9 %, where McMillan's on-off valves posing as throttling valves sit. The reference's anti-surge loop holds its margin through a sticking valve only by recycling more.
+
 ## Left out, and why
 
 The flow transmitter's extra delay (C10's 200 ms at most against the design's 150 ms lag adds 50 ms, under half a step, which a plant's delay rounds to nothing); extra reading noise (no figure beyond the design's own); the drive's speed reading (no accuracy found); the speed setpoint's resolution (none found); `demand_range` and `demand_ramp_s` (the scenarios'); the score's prices and the control line (the job's definition).
