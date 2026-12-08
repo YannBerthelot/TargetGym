@@ -29,3 +29,21 @@ The airframe's documented deviation is plane's: its polar has no lift-dependent 
 ## Left out, and why
 
 As on plane: a slower engine (the design engine already takes the certification's 5 s from flight idle to 95 % thrust, 14 CFR 33.73(b)); a mass spread (the airframe's mass is a scenario's to set); an altimeter drift (flight levels fly on the standard setting, so no QNH change reaches the reading).
+
+## The record
+
+`data/transfer/plane_energy.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 256 episodes each, on `rqmc` (as plane's: `certified.sample`, which pairs plant and design episodes, does not run the "+" methods yet). plane_energy has no v1 record, so the record has no separate expert line: its reference is the shipped expert.
+
+Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: doing nothing costs 96 000 times as much, and every constant demand at least 2 million times as much. No episode trips at levels 2 and 3 either, on either split.
+
+The gap to the design model, as a share of the reference's design value (0.002668), at the median plant and over the worst decile:
+
+| Level | dev median | dev worst | test median | test worst |
+| --- | --- | --- | --- | --- |
+| 1 | +1.9 % | +34.6 % | -0.6 % | +41.4 % |
+| 2 | +29.1 % | +43.7 % | +32.6 % | +50.9 % |
+| 3 | +43.7 % | +61.6 % | +45.8 % | +100.1 % |
+
+Each gap is measured to within 0.9 % of the design value, and to within 1.2, 1.5 and 3.6 % on three level 3 test plants.
+
+The gaps are far larger than plane's (+0.3 % at level 3), and the altimeter's static-port delay sets them. It is drawn up to 2 s and rounded to whole steps, so each plant's altimeter is 0, 1 or 2 steps late. Over all 48 plants, the median gap is +1.5 % with no delay, +41 % with 1 s and +86 % with 2 s. plane's cruise holds one altitude, where a late altimeter costs little; plane_energy's reference climbs, descends and levels off to its clearances, so every capture is late by the lag. It is the shipped expert's response to a sourced error (a weak source: no airliner figure), not a hidden-env defect: no plant starts past a trip, and none trips.

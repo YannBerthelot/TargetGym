@@ -179,6 +179,8 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | hvac | rqmc+kl | 1.2 to 2.6 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
 | plane, six scenarios | rqmc+anti | 1.8 to 321 | pairs 1.9 to 396 |
 | plane: calm, severe_zone, wave_headwind_loss | rqmc | 2.5 to 620 000 | pairs 0.2 to 0.3: not used |
+| plane_energy | rqmc+anti | 0.55 | pairs 6.3 |
+| plane_sine | rqmc+anti | 441 | pairs 4.3 |
 | wind_turbine | seed_set | about 1: see below | |
 
 **A published seed set.** `method="seed_set"` gives the value on the task's

@@ -48,7 +48,9 @@ import numpy as np
 #: 0.3 to 1 on its steps, 0.1 to 0.6 on cstr and the reactor, 0.5 to 7 on hvac,
 #: 1.9 to 396 on six of plane's scenarios and 0.2 to 0.3 on its calm,
 #: severe_zone and wave_headwind_loss (bob, 2026-12-07); hvac's weather in KL
-#: order 17 to 22x (1x on shoulder_season). wind_turbine's expected cost is set
+#: order 17 to 22x (1x on shoulder_season). plane_energy and plane_sine (bob,
+#: 2026-12-08): RQMC alone 0.55 (worse than MC) and 441, pairs 6.3 and 4.3
+#: over it. wind_turbine's expected cost is set
 #: by rare trip cascades that RQMC's few replicates can miss outright, so since
 #: its re-freeze (PR 373) it is reported on its record's seeds (owner,
 #: 2026-12-05).
@@ -64,6 +66,8 @@ AUTO = {
         "wave_headwind_loss": "rqmc",
         "*": "rqmc+anti",
     },
+    "plane_energy": "rqmc+anti",
+    "plane_sine": "rqmc+anti",
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.
