@@ -348,6 +348,13 @@ def test_the_recorder_refuses_a_task_with_no_reference_or_a_run_naming_no_line(
         record_v1.main(argv)
 
 
+def test_the_public_score_still_refuses_an_unscored_task():
+    # Only the recorder's unscored mode measures one, for its own record: a
+    # number for a task outside the scored set is never a published score.
+    with pytest.raises(ValueError, match="not scored"):
+        tg.score("ph_neutralization", tg.make_reference("ph_neutralization"))
+
+
 @pytest.mark.medium
 def test_an_unscored_tasks_lines_are_recorded_apart_with_no_readiness_or_card(
     tmp_path, monkeypatch, capsys

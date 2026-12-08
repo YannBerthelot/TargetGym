@@ -406,7 +406,9 @@ def _by_scenario(policy, weights) -> dict[str, list]:
     return out
 
 
-def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dict:
+def score(
+    name: str, policy, seeds=None, jit: bool = True, episodes=None, unscored=False
+) -> dict:
     """The charter's comparison of ``policy`` with scored task ``name``'s
     reference (charter J4): ``scoring.headline`` over every scenario, weighted by
     its share of operating time, on the scoring seeds, each episode read over the
@@ -428,7 +430,10 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
     once for a final result; choose checkpoints and settings on
     ``charter.VALIDATION_SEEDS`` instead. ``episodes`` keeps a host policy's
     episodes apart, one by one (``scripts/record_v1.py``'s ``Episodes``), for a
-    single policy on a task not scored on runs.
+    single policy on a task not scored on runs. ``unscored`` measures a task
+    outside the scored set against its frozen reference, for its own record
+    (``scripts/record_v1.py``'s unscored mode): never a published score, so
+    ``tg.score`` refuses one.
 
     Returns the headline's keys, then ``scenarios``, one row per scenario
     (its weight, both ``J``, the saving, the trips and the room), ``lines``
@@ -443,7 +448,7 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
     from target_gym.scoring import headline
 
     spec = get(name)
-    if charter.status(name) != charter.SCORED:
+    if charter.status(name) != charter.SCORED and not unscored:
         raise ValueError(
             f"{name} is {charter.status(name)}, not scored: its charter lines are "
             f"not held current. The scored tasks: {list(charter.FLAGSHIP)}"
