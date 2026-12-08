@@ -43,3 +43,5 @@ The gap to the design model, as a share of the reference's design value (1.0032)
 | 3 | +0.34 % | +1.02 % | +0.30 % | +1.44 % |
 
 Each gap is measured to within 6e-6. At level 3 the median gap is about the room an MPC finds on the design model (0.32 %, plane's v1 record), so a policy that wins that room on the design model can lose it to the instruments. The gap follows the airspeed indicator's bias: on the level 3 plants, the three that read more than 5.8 m/s high cost +1.0 to +1.4 %, and the four that read more than 4.5 m/s low cost less than the design model (-0.03 to -0.57 %). The test plants' worst decile is test plant 1, whose indicator reads 6.8 m/s high, not their dead band: test plant 4 has the largest dead band (0.9 % of span) and a gap of +1.08 %, near dev plant 3's +1.02 % with a similar bias and no dead band.
+
+The record was run again on 2026-12-08, after the fix that lets the scripted reset read its plant's state. Over its 176 plant values and gaps, the largest move was 2.5 standard errors (the reference's gap on test plant 6 at level 1, 2e-6 of the design value), as chance gives over that many, and no gate or figure on this page changed.
