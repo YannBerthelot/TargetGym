@@ -387,6 +387,38 @@ on the predicted station crossed the wake on 1 to 3 of 20 held-out seeds in the
 prototype; this one on none, at wind errors of 0.5, 1 and 2 m/s, where it stayed
 1.34 to 1.42 spans from the wake.
 
+**Lens park, reason (b), 2026-12-08** (the owner's pick, "Park under (b)"). Rare wake
+crossings carry the value, so a certified value from a census of 4 096 episodes would
+mislead.
+
+- **Census** (shipped expert, plain MC on the certified evaluator's seeds, 64 x 1 024 =
+  65 536 episodes, flanders). As shipped, 2 crossings, at 139 s and 155 s: a rate of
+  3.1e-5 an episode (95 % bound 9.6e-5). The first 8 192 episodes had none. Each time
+  the expert had stepped in to 0.7 to 0.9 span from the true wake, on its aileron rule,
+  while its predicted distance still read 1.0 to 1.2 spans (the wind estimate's error),
+  and slid through the core in about 6 s. Its closest approach to the near core over
+  all 65 536 episodes is 3.6 m; the median of each episode's closest is 0.65 span.
+- **Crossing as an upset** (probed, not built). A crossing becomes a wake upset the
+  hold must recover from, and the trip stays only for loss of control: a bank past 60
+  deg (Hazardous en route, EASA AMC 25.1329, A4.2) or the follower more than 300 ft from
+  its station's height (a large height deviation, ICAO safety indicator 1.304). On the
+  same 65 536 episodes, of the two upsets one recovered (49.9 deg of bank, 126 ft) and
+  one lost 492 ft at 57.8 deg: 1 trip, a rate of 1.5e-5 (95 % bound 4.7e-5). At the trip's
+  price (`restart_steps x failure_cost`, 1.36e9) that one trip carries 12 times the
+  trip-free value of 0.943 a step (bound 38 times). The first 4 096 episodes have no
+  trip.
+- **Room:** the full-knowledge station bound (the hold on a station placed with the wake
+  known, 128 paired seeds) saves 0.83 % at 1.25 spans with no upset; closer stations
+  meet the core on most episodes (at 1.20 spans 44 of 128, 20 of them past 300 ft).
+- **Tried and dropped:** a breakaway supervisor on a roll-control-ratio share (ours) and
+  one on NASA's display circle, a lead's span about the predicted wake [N3 p. 8]. Both
+  left crossings reachable at a 0.9-span station (7 of 8 seeds crossed with the circle):
+  the circle's edge is 3.8 m outside the core, and the wake's own drift puts the true
+  wake up to 10 m nearer than predicted.
+- **What would un-park it:** an upset-recovery source that makes a 300 ft deviation
+  unreachable for a follower that meets the core, or a height deviation priced rather
+  than tripped.
+
 **Known deviations from the record.** The wind estimate's error is held over a
 window, where the sources show it moving without giving a rate (owner, 2026-11-23:
 held). The transfer track's hidden plants move it (`transfer/hidden/wake_surf.py`,

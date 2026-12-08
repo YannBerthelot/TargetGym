@@ -39,3 +39,7 @@ The design model holds the follower's wind-estimate error over the 30-minute win
 ## Left out, and why
 
 The lead's own instruments (the lead is scripted and reaches the follower only as its state over the datalink); the wake's strength, decay and core (no measured spread for an A320 pair was found: NASA's flights give charts, not a family's range); the cabin's vibration in the wake (not modelled); the along-track tolerance, the RVSM height band and the 30 m reported band (the job's definition, which the score fixes).
+
+## Lens park
+
+The owner parked `wake_surf` on the lens program under reason (b) on 2026-12-08: rare wake crossings carry its value. Its hidden plants above stand, but no transfer record is made. On 65 536 census episodes the shipped expert crossed the wake twice (3.1e-5 an episode, 95 % bound 9.6e-5); with a crossing as a recoverable upset and the trip kept for loss of control (a bank past 60 deg, or 300 ft off the station's height), one of the two still lost 492 ft, a trip whose price carries 12 times the trip-free value (bound 38 times). The design room is 0.83 % at 1.25 spans. `src/target_gym/patrol/PHYSICS.md` (the `wake_surf` section, "Lens park") gives the figures and what would un-park it.
