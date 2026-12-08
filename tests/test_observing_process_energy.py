@@ -1,0 +1,107 @@
+"""The observation-only MPCs of boiler_drum, four_tank and battery
+(``target_gym.observing.<task>``), which ``scripts/record_v1.py`` records.
+
+Contract (each module's docstring): the MPC acts on its filter's belief, never on
+the plant's state, and writes into that belief what the observation shows
+exactly. So after the first observation of a window:
+
+- boiler_drum: the window starts lined out at the load and the setpoint it
+  reads, so the belief is the plant's reset state, actuators included;
+- four_tank: the belief's setpoints are the ones read, and its levels are within
+  the readings' error (0.5 mm of scatter, 1 mm steps) of the true levels;
+- battery: the belief's contracted response, locked baselines, four known
+  prices and the period's requirements are the ones read.
+
+Each first action is inside the action space.
+"""
+
+import importlib
+
+import jax
+import numpy as np
+import pytest
+
+from target_gym import registry
+from target_gym.experts.mpc import plan_params
+
+
+def _first(task, scenario="normal"):
+    """The MPC's first action on a fresh window, its belief, and the plant's
+    reset observation and state."""
+    import record_v1
+
+    spec = registry.get(task)
+    params = record_v1.scenario_params(task, scenario)
+    env = spec.make_env()
+    module = importlib.import_module(f"target_gym.observing.{task}")
+    policy = module.observation_only_mpc(env, params, plan_params(spec, params))
+    policy.reset()
+    obs, state = env.reset_env(jax.random.PRNGKey(200), params)
+    action = np.asarray(policy(obs))
+    space = env.action_space(params)
+    assert np.all(np.isfinite(action))
+    assert np.all(action >= np.asarray(space.low)) and np.all(
+        action <= np.asarray(space.high)
+    )
+    return policy.belief.state, obs, state, params
+
+
+@pytest.fixture(autouse=True)
+def _scripts_on_path(monkeypatch):
+    import pathlib
+    import sys
+
+    monkeypatch.syspath_prepend(str(pathlib.Path(__file__).parents[1] / "scripts"))
+    sys.modules.pop("record_v1", None)
+
+
+@pytest.mark.medium
+def test_the_boilers_belief_starts_at_the_lined_out_reset():
+    belief, obs, state, _ = _first("boiler_drum")
+    for field in ("V_wt", "alpha_r", "V_sd", "level_ref", "Q_fuel", "q_feed"):
+        np.testing.assert_allclose(
+            np.asarray(getattr(belief, field)),
+            np.asarray(getattr(state, field)),
+            rtol=1e-4,
+        )
+    np.testing.assert_allclose(
+        np.asarray(belief.actuator_held), np.asarray(state.actuator_held), atol=1e-5
+    )
+
+
+@pytest.mark.medium
+def test_four_tanks_belief_reads_the_setpoints_and_the_levels():
+    belief, obs, state, _ = _first("four_tank")
+    assert float(belief.target_h1) == float(obs[4])
+    assert float(belief.target_h2) == float(obs[5])
+    for field in ("h1", "h2", "h3", "h4"):
+        # 0.5 mm of scatter and 1 mm steps: within 3 mm of the truth.
+        assert abs(float(getattr(belief, field)) - float(getattr(state, field))) < 3e-3
+
+
+@pytest.mark.medium
+def test_the_batterys_belief_reads_what_the_observation_shows():
+    from target_gym.energy.battery.env import N_PERIODS, period_of, requirements
+
+    from target_gym.energy.battery.env import contracted_power
+
+    belief, obs, state, params = _first("battery")
+    # The signal is drawn at the reset, so only reading it puts it in the belief.
+    np.testing.assert_allclose(
+        float(belief.regulation),
+        float(obs[5]) * float(contracted_power(params)),
+        rtol=1e-6,
+    )
+    k = int(period_of(belief.time, params))
+    locked = [(k + i) % N_PERIODS for i in range(3)]
+    priced = [(k + i) % N_PERIODS for i in range(4)]
+    np.testing.assert_allclose(
+        np.asarray(belief.baselines)[locked], np.asarray(obs[6:9]) * 1e6, rtol=1e-6
+    )
+    np.testing.assert_allclose(
+        np.asarray(belief.prices)[priced], np.asarray(obs[13:17]), rtol=1e-6
+    )
+    out, back = requirements(belief.deficit_export, belief.deficit_import, params)
+    np.testing.assert_allclose(
+        [float(out) / 3.6e9, float(back) / 3.6e9], np.asarray(obs[9:11]), rtol=1e-5
+    )
