@@ -281,19 +281,17 @@ def pid_policy(spec) -> Callable | None:
 
 
 def mpc_policy(spec, env, params) -> Callable | None:
-    """The registered MPC baseline, reset and ready."""
+    """The registered MPC baseline, reset and ready: it plans on the true
+    state, so it is a ``FullState`` (outside review M3)."""
+    from target_gym.api import FullState
     from target_gym.experts.mpc import plan_params
 
     if not spec.has_mpc:
         return None
     mpc = spec.make_mpc(env, plan_params(spec, params), disturbances=params)
     mpc.reset()
-
-    def policy(obs, state):
-        return np.atleast_1d(mpc.step(obs, state))
-
+    policy = FullState(lambda obs, state: np.atleast_1d(mpc.step(obs, state)))
     # Expose the planner, so a caller can read its solver health afterwards.
-    # mypy does not model attributes on function objects, hence the ignore.
     policy.controller = mpc  # type: ignore[attr-defined]
     return policy
 
