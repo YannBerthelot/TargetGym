@@ -278,15 +278,15 @@ Ornstein-Uhlenbeck turbulence, unobservable by default.
 
 ## Baselines
 
-How the two shipped controllers compare on the scored tasks: how many times
-cheaper the oracle (a full-state MPC) holds each target than the expert, and
-where the ceiling sits, tracking within the instruments' resolution. The
-[interactive version](https://yannberthelot.github.io/TargetGym/latest/baseline-results/#at-a-glance)
-can also anchor on the ceiling and gives the numbers.
+The chart below compares the shipped controllers on each scored task with its
+expert. Its rows were recorded on earlier versions of the tasks, so 0.8.0 draws
+none; they show again once re-recorded, here and in the
+[interactive version](https://yannberthelot.github.io/TargetGym/latest/baseline-results/#at-a-glance).
+Until then, each scored task's card gives every baseline's numbers.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://yannberthelot.github.io/TargetGym/latest/images/results-vs-expert-dark.svg">
-  <img alt="Each task's oracle hold cost and ceiling relative to its expert, on a log scale" src="https://yannberthelot.github.io/TargetGym/latest/images/results-vs-expert.svg" width="680">
+  <img alt="Each scored task's shipped controllers against its expert, on a log scale; no rows until re-recorded" src="https://yannberthelot.github.io/TargetGym/latest/images/results-vs-expert.svg" width="680">
 </picture>
 
 Every environment ships a tuned PID, and all but six (`cstr`, `wake_surf`,
