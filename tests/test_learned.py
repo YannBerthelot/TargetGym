@@ -27,6 +27,26 @@ def test_a_learner_trains_on_the_measured_reward():
     assert wrapped.action_space(params).shape == env.action_space(params).shape
 
 
+# Contract (pilot, 2026-12-07; labd's README, "What a job sees"): a training run
+# says the CPUs labd allotted its job, which labd hands the job as
+# OMP_NUM_THREADS, beside the CPUs the process may run on. labd's CPUs are a
+# budget, not a pin: a job given 8 on bob may run on all 192 (``lab run --cpus
+# 8`` saw LAB_CPUS 0-191 and an affinity of 192 on 2026-12-07), so neither of
+# those says 8. Outside labd nothing is allotted.
+@pytest.mark.parametrize(
+    "environ, allotted",
+    [
+        ({"LAB_JOB": "tg-x", "LAB_CPUS": "0-191", "OMP_NUM_THREADS": "8"}, 8),
+        ({"OMP_NUM_THREADS": "8"}, None),
+        ({}, None),
+    ],
+)
+def test_a_run_says_the_cpus_labd_allotted_its_job(environ, allotted):
+    cpus = learned.cpus(environ)
+    assert cpus["allotted"] == allotted
+    assert isinstance(cpus["cores"], int) and cpus["cores"] >= 1
+
+
 @pytest.mark.learning
 def test_trained_runs_are_scored_as_a_list(monkeypatch, tmp_path):
     """Two PPO runs of two iterations each, scored against cstr's shipped expert
@@ -49,3 +69,4 @@ def test_trained_runs_are_scored_as_a_list(monkeypatch, tmp_path):
     result = tg.score("cstr", policies, seeds=(200, 201))
     assert len(result["run_savings"]) == 2 and np.isfinite(result["saving"])
     assert run["runs"] == 2 and run["training_seconds"] > 0
+    assert run["machine"] | learned.cpus() == run["machine"]

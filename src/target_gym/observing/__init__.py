@@ -1,0 +1,11 @@
+"""Observation-only MPCs built outside their task's package.
+
+A finished task has an observation-only MPC line (owner, 2026-12-08), which
+``scripts/record_v1.py`` builds with ``observation_only_mpc(env, params, plan)``
+from the task's package's ``oracle`` module, else from ``observing/<task>.py``
+here. Every module in a task's package is hashed (``provenance._env_sources``):
+into the plant stamp, unless its name gives it to the oracle's or the expert's
+part. A builder added there would move a stamp, and with it every record and a
+frozen task's manifest. Nothing here is in any part; the MPC line's own stamp
+covers the task's module (``provenance.mpc_line_fingerprint``).
+"""

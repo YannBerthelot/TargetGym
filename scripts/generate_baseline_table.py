@@ -556,21 +556,44 @@ def _caveats() -> list[str]:
     return ["## Caveats", "", *notes] if notes else []
 
 
-def _charter() -> list[str]:
-    """Charter J3's four lines on J, from ``data/charter``; nothing until a task
-    has a record."""
-    from target_gym import charter
+def _span(seeds) -> str:
+    """Seeds as a reader scans them: ``200 to 209`` when they run on."""
+    seeds = list(seeds)
+    if seeds == list(range(seeds[0], seeds[-1] + 1)) and len(seeds) > 2:
+        return f"{seeds[0]} to {seeds[-1]}"
+    return ", ".join(map(str, seeds))
 
-    # A stale part reads "not current" and a record with nothing current has
-    # no row (owner, 2026-11-25).
-    records = {}
-    for t in charter.FLAGSHIP:
-        if r := charter.load(t):
-            stale = set(charter.stale_parts(r, charter.current(t)))
-            if stale != set(charter.PARTS):
-                records[t] = ({k: v for k, v in r.items() if k not in stale}, stale)
-    if not records:
-        return []
+
+def _v1_row(task: str) -> str | None:
+    """``task``'s charter-lines row from its v1 record (``scripts/record_v1.py``):
+    doing nothing as the null, the frozen expert as the reference and the
+    observation-only MPC, on the record's seeds; it records no ceiling and no
+    J2. None when there is no record or the tree has moved from its parts."""
+    from target_gym import v1
+
+    rec = v1.record(task)
+    if not rec or rec["parts"] != v1.manifest(task)["parts"]:
+        return None
+    lines = rec["lines"]
+
+    def cell(name: str) -> str:
+        if name not in lines:
+            return "not recorded"
+        trips = sum(row["policy_trips"] for row in lines[name]["scenarios"])
+        return _fmt(lines[name]["J"]) + f" ({trips})"
+
+    said = f"v1, seeds {_span(rec['seeds'])}"
+    if "seeds" in lines.get("mpc", {}):
+        said += f" (MPC {_span(lines['mpc']['seeds'])})"
+    cells = [cell("nothing"), cell("expert"), cell("mpc"), "—", "—", said]
+    return f"| {task} | {' | '.join(cells)} |"
+
+
+def _charter() -> list[str]:
+    """Charter J3's four lines on J, from ``data/charter``; a scored task with
+    no charter record matching the tree has its row from its v1 record, which
+    replaces it once the task is frozen. Nothing until a task has a record."""
+    from target_gym import charter
 
     def cell(ln) -> str:
         return ln if isinstance(ln, str) else _fmt(ln["J"]) + f" ({ln['trips']})"
@@ -578,22 +601,38 @@ def _charter() -> list[str]:
     parts = {"best_null": "nulls", "reference": "reference", "mpc": "mpc"}
     parts["ceiling"] = "ceiling"
     rows = []
-    for t, (r, stale) in records.items():
+    for t in charter.FLAGSHIP:
+        # A stale part reads "not current" and a record with nothing current has
+        # no row (owner, 2026-11-25).
+        r = charter.load(t)
+        stale = set(charter.stale_parts(r, charter.current(t))) if r else None
+        if not r or stale == set(charter.PARTS):
+            if row := _v1_row(t):
+                rows.append(row)
+            continue
+        r = {k: v for k, v in r.items() if k not in stale}
         lines = charter.j3(r)
         j2 = r.get("j2", {}).get("accepted")
         j2 = "not current" if "j2" in stale else "—" if j2 is None else j2
         cells = [
             "not current" if p in stale else cell(lines[k]) for k, p in parts.items()
         ]
-        rows.append(f"| {t} | {' | '.join(cells)} | {j2} |")
+        cells += [f"{j2}", "charter J3, seeds 100 to 109"]
+        rows.append(f"| {t} | {' | '.join(cells)} |")
+    if not rows:
+        return []
     return [
         "## Charter lines",
         "",
         "Expected cost per step `J` over each task's weighted scenarios, trips in",
-        "brackets, on seeds 100 to 109 (charter J3). The reference is the anchor.",
+        "brackets. A row's record says where it comes from: charter J3, on seeds",
+        "100 to 109, where the reference is the anchor; or, for a scored task with",
+        "no charter record matching the tree, its v1 record on the scoring seeds,",
+        "where the null is doing nothing, the reference is the frozen expert and",
+        "the MPC reads only the observation. A v1 record holds no ceiling and no J2.",
         "",
-        "| task | best null | reference | MPC | ceiling | accepted (J2) |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| task | best null | reference | MPC | ceiling | accepted (J2) | record |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
         *rows,
     ]
 
