@@ -21,7 +21,7 @@ The design model's probes lag and report late, with noise, and stay that fast: a
 
 ## The reference on these plants
 
-The record (`data/transfer/ph_neutralization.json`, rqmc, 256 episodes in 8 replicates a scenario, on rqmc until the record takes rqmc+anti) runs the reference on the design model, where it costs 0.06989 ± 8.9e-05 a step, and on every plant. The gap is the plant's cost less the design's on the same random numbers, as a share of the design's; the worst is the worst decile of the eight plants. On the level 1 dev plants the reference trips on 0.00% of episodes on its worst plant (the gate allows 1 in 30), and no null policy beats it at the median.
+The record (`data/transfer/ph_neutralization.json`, rqmc, 256 episodes in 8 replicates a scenario; AUTO's rqmc+anti, which `scripts/record_transfer.py --method auto` now runs, came after this record was measured) runs the reference on the design model, where it costs 0.06989 ± 8.9e-05 a step, and on every plant. The gap is the plant's cost less the design's on the same random numbers, as a share of the design's; the worst is the worst decile of the eight plants. On the level 1 dev plants the reference trips on 0.00% of episodes on its worst plant (the gate allows 1 in 30), and no null policy beats it at the median.
 
 | Split | Level | Median gap | Worst gap | Trips |
 |---|---|---|---|---|
