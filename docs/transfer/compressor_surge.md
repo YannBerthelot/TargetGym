@@ -35,6 +35,8 @@ The record (`data/transfer/compressor_surge.json`, rqmc, 256 episodes in 8 repli
 
 No plant trips. On the dev plants, which carry the instruments, the valve's dead time, the surge line's spread and the plenum's heating, the gap stays within +1.6 %. The test plants add the recycle valve's dead band, and at level 3 their gap follows it: +4.1 % at a 1.1 % dead band, +7 to +9 % at about 3 %, and +12 to +15 % at 6 to 9 %, where McMillan's on-off valves posing as throttling valves sit. The reference's anti-surge loop holds its margin through a sticking valve only by recycling more.
 
+The record was re-run on the fixed evaluator (2026-12-08), whose scripted reset now gives a policy its true first reading. Only the shipped expert's line moved, since its first move reads that reading: its largest move is 2.12 standard errors, on dev plant 3 at level 3. The reference's line and the nulls are unchanged, so the figures above and the gates stand.
+
 ## Left out, and why
 
 The flow transmitter's extra delay (C10's 200 ms at most against the design's 150 ms lag adds 50 ms, under half a step, which a plant's delay rounds to nothing); extra reading noise (no figure beyond the design's own); the drive's speed reading (no accuracy found); the speed setpoint's resolution (none found); `demand_range` and `demand_ramp_s` (the scenarios'); the score's prices and the control line (the job's definition).
