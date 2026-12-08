@@ -13,7 +13,8 @@ Contract:
   what the scenario's upsets add: two, each uniform within its size, so
   ``2 size^2 / 3`` spread over the episode's steps; none on a day with no upsets.
 - The four invariants walk by an allowance for the filter's own error, the same
-  on each (the shared estimator's pH test sets its size).
+  on each (the shared estimator's pH test sets its size on the design plant), and
+  the same in pH on every scenario.
 
 Expected values: the meter's reading, and the walk by hand.
 """
@@ -60,6 +61,79 @@ def test_the_invariants_carry_one_allowance_for_the_filters_own_error():
 
     walk = observed(P)["random_walk"]
     assert {walk[f] for f in ("Wa", "Wb", "Wa_s1", "Wb_s1")} == {INVARIANT_ALLOWANCE}
+
+
+# The allowance in pH (2026-12-06 room probe, buffer loss). Contract: the walk is
+# the same allowance in the probe's units on every scenario: in M it is the design
+# plant's allowance times the ratio of the titration's slope there to its slope at
+# the scenario's own operating point (the reset's set point at its nominal buffer).
+# With the buffer gone the curve is about 20 times steeper, and an allowance of
+# 1e-5 M a step held the stated spread at 0.13 to 0.57 pH where the error was 0.01
+# to 0.08. Expected values: the slopes by central differences of the env's own pH
+# solve at the steady state, not the planner's derivative.
+
+
+def _slope(p):
+    from target_gym.pc_gym.ph_neutralization.env import (
+        solve_pH,
+        steady_base_flow,
+        steady_state_invariants,
+    )
+
+    q3 = steady_base_flow(p.setpoint_pH, p.q2_nominal, p)
+    Wa, Wb = steady_state_invariants(q3, p.q2_nominal, p)
+    d = 2e-6  # M: a 0.006 to 0.13 pH swing, far above the bisection's 1.3e-5 steps
+    return float(solve_pH(Wa + d, Wb, p) - solve_pH(Wa - d, Wb, p)) / (2 * d)
+
+
+@pytest.mark.parametrize("buffer", [0.55, 0.0])
+def test_the_invariants_walk_is_the_same_allowance_in_ph_on_every_scenario(buffer):
+    from target_gym.pc_gym.ph_neutralization.oracle import (
+        INVARIANT_ALLOWANCE,
+        observed,
+    )
+
+    p = P.replace(q2_nominal=buffer)
+    walk = observed(p)["random_walk"]
+    in_pH = INVARIANT_ALLOWANCE * abs(_slope(P))
+    for f in ("Wa", "Wb", "Wa_s1", "Wb_s1"):
+        assert walk[f] * abs(_slope(p)) == pytest.approx(in_pH, rel=0.02)
+
+
+@pytest.mark.medium
+def test_on_buffer_loss_the_stated_spread_matches_the_error_once_settled():
+    """The filter alone on the true plant, valves held as the reset left them:
+    from 20 to 60 steps (the warm-up) its mean stated pH spread is within a
+    factor 3 of its realised RMS error, either way (shipped: about 10 times)."""
+    import jax.numpy as jnp
+
+    from target_gym.estimation import Estimator
+    from target_gym.experts.mpc import plan_params
+    from target_gym.pc_gym.ph_neutralization.oracle import (
+        OBSERVED_CHANNELS,
+        OBSERVED_FIELDS,
+        observed,
+    )
+    from target_gym.registry import get
+
+    p = P.replace(q2_nominal=0.0)
+    plan = plan_params(get("ph_neutralization"), p)
+    env = PHNeutralization()
+    est = Estimator(
+        env, p, OBSERVED_FIELDS, channels=OBSERVED_CHANNELS, model=plan,
+        linearize="cubature", **observed(p),
+    )  # fmt: skip
+    obs, s = env.reset_env(jax.random.PRNGKey(300), p)
+    a = jnp.array([0.5, -1.0])
+    b, spread, error = est.reset(obs), [], []
+    for t in range(60):
+        obs, s, *_ = env.step_env(jax.random.PRNGKey(10_000 + t), s, a, p)
+        b = est.update(b, a, obs)
+        if t >= 20:
+            spread.append(float(est.std(b)["pH"]))
+            error.append(float(b.state.pH - s.pH))
+    ratio = np.mean(spread) / np.sqrt(np.mean(np.square(error)))
+    assert 1 / 3 <= ratio <= 3
 
 
 # The hedge (2026-12-05 room probe). Contract: the observation-only planner keeps

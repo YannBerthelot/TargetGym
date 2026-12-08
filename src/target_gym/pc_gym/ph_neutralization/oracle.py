@@ -55,11 +55,13 @@ from target_gym.oracles.controller import Oracle, TaskModel, raw_of
 from target_gym.oracles.shooting import Limit
 from target_gym.pc_gym.ph_neutralization.env import (
     BUFFER_OU_THETA,
+    PHParams,
     acid_scale,
     influent_flow,
     solve_pH,
     staged_velocity,
     steady_base_flow,
+    steady_state_invariants,
     stored_capacity,
     stored_value,
     titration_residual,
@@ -247,7 +249,28 @@ _NEVER = 10**6
 #: transients (a pH error of 0.15 at a stated 0.004); with it and the cubature
 #: update the error stays within its stated spread (the shared estimator's
 #: ``test_on_ph_a_valve_step_keeps_the_error_within_the_stated_spread``, 2026-11-28).
+#: The size is the design plant's (``PHParams()``); a scenario walks by the same
+#: allowance in pH (``invariant_walk``).
 INVARIANT_ALLOWANCE = 1e-5
+
+
+def titration_slope(params) -> float:
+    """The discharge pH's slope in Wa (pH per M) at ``params``' operating point:
+    the reset's set point at the nominal buffer, held by the steady base flow."""
+    p = params
+    q3 = steady_base_flow(p.setpoint_pH, p.q2_nominal, p)
+    Wa, Wb = steady_state_invariants(q3, p.q2_nominal, p)
+    return abs(float(jax.grad(planner_pH)(Wa, Wb, p)))
+
+
+def invariant_walk(params) -> float:
+    """The invariants' walk a step on ``params``: ``INVARIANT_ALLOWANCE`` on the
+    design plant, and the same allowance in pH on any other, so in M it scales by
+    the ratio of the titration's slopes. With the buffer gone the curve is about
+    20 times steeper at the operating point, and 1e-5 M a step held the stated
+    spread at 0.13 to 0.57 pH where the error was 0.01 to 0.08 (2026-12-06 room
+    probe, buffer loss): a hedge of two spreads then pushed the plan up 1 pH."""
+    return INVARIANT_ALLOWANCE * titration_slope(PHParams()) / titration_slope(params)
 
 
 def observed(params) -> dict:
@@ -257,7 +280,8 @@ def observed(params) -> dict:
     the walking ``upset_levels[0]``; ``random_walk`` gives that walk the variance
     the scenario's upsets add over an episode, two of them, each uniform within
     ``acid_upset_size``, spread over its steps, and the four invariants the
-    allowance for the filter's own error (``INVARIANT_ALLOWANCE``)."""
+    allowance for the filter's own error, the same in pH on every scenario
+    (``invariant_walk``)."""
     p = params
 
     def known(state, obs):
@@ -270,7 +294,7 @@ def observed(params) -> dict:
 
     steps = float(p.max_steps_in_episode)
     walk = math.sqrt(2.0 * float(p.acid_upset_size) ** 2 / 3.0 / steps)
-    allowance = dict.fromkeys(("Wa", "Wb", "Wa_s1", "Wb_s1"), INVARIANT_ALLOWANCE)
+    allowance = dict.fromkeys(("Wa", "Wb", "Wa_s1", "Wb_s1"), invariant_walk(p))
     return {"known": known, "random_walk": {"upset_levels[0]": walk, **allowance}}
 
 
