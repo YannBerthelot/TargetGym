@@ -2,7 +2,7 @@
 
 A hidden plant of `plane` is the design model with the errors below drawn in: `transfer.make_plant("plane", split, index, level)` builds one, and `transfer.catalogue("plane")` returns these entries. Level 0 is the design model. At levels 1 to 3 each plant draws every value once, up to the level's bound: a bound marked ± takes either sign, the others are one-sided. A range moves its field from the design value toward a point drawn in the sourced range: a third of the way at level 1, the whole way at level 3. Entries marked test only are a class the dev plants never show. Time is in seconds, the task's step.
 
-Each magnitude was set from its source before any controller ran on it. A source that gives one figure sets level 3, with levels 1 and 2 at one and two thirds of it. Two entries have no source and say so; the owner accepted them as they are (2026-12-07).
+Each magnitude was set from its source before any controller ran on it. A source that gives one figure sets level 3, with levels 1 and 2 at one and two thirds of it. Two entries have no source and say so; the owner accepted them as they are (2026-12-07). The static port's lag has only a weak source, a lag can's 1 to 2 s: no airliner figure is public, since the certified limits sit in ARINC 706, SAE AS8002 and MIL-P-26292, which are not. The owner accepted it, noted as weak (2026-12-08).
 
 ## The bands read the instruments
 

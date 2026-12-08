@@ -62,7 +62,7 @@ The room, the best line's saving over the expert, is an upper bound on what a de
 | `restart_steps` | 3600 | 1 s steps | the hour a crash costs before the next sortie flies | ours, not sourced |
 
 1 of 6 prices have a published source.
-The rest stay unsourced (owner, 2026-12-07: accepted, noted: the cost index (30 kg/min), the two band prices, the crash cost and its restart time; on the hidden plants, the airspeed drift and the pitch demand's dead band).
+The rest stay unsourced (owner, 2026-12-07: accepted, noted: the cost index (30 kg/min), the two band prices, the crash cost and its restart time; on the hidden plants, the airspeed drift and the pitch demand's dead band; owner, 2026-12-08: accepted, noted as weak: the static port's lag on the hidden plants, 0 to 2 s from a lag can, since no airliner figure is public).
 
 ## What it does not model
 
