@@ -1112,7 +1112,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_battery_scenarios,
         version=6,
         extra=(
-            "failed acceptance: null policies beat the reference on 16 of 30 "
+            "failed acceptance (J2): null policies beat the reference on 16 of 30 "
             "seeds and the family sweep held on 0 of 8 draws; trading is the "
             "whole cost on the price scenarios, and a wrong charge estimate "
             "costs nothing on most seeds (energy/battery/PHYSICS.md, Status)"
