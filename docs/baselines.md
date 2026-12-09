@@ -92,11 +92,12 @@ tests on training seeds, with a held-out check on seeds 200 to 209:
 uv run python scripts/tune_process_experts.py --envs cstr --write --check
 ```
 
-The other gains are tuned by `scripts/tune_pid.py` (a search on episode
-return, or relay autotuning) and live in `src/target_gym/data/pid_gains.json`:
+Every PID's gains live in `src/target_gym/data/pid_gains.json`.
+`scripts/tune_pid.py` re-tunes the rows it has a recipe for, `plane` and
+`plane3d_heading`, by a search on episode return:
 
 ```bash
-uv run python scripts/tune_pid.py --envs reactor    # or `make tuning-reactor`
+uv run python scripts/tune_pid.py --envs plane    # or `make tuning-plane`
 ```
 
 That script skips environments already in the file, so naming one with
