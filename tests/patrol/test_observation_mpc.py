@@ -24,6 +24,8 @@ import numpy as np
 import pytest
 
 import target_gym as tg
+from target_gym import scorecard
+from target_gym.api import FullState
 from target_gym.experts.mpc import plan_params
 from target_gym.patrol.env import slot_error
 from target_gym.registry import get
@@ -127,25 +129,37 @@ def test_the_belief_weighs_the_leads_adsb_fix_against_its_broadcast_velocity():
     assert rms(kept) <= 0.5 * rms(raw), (rms(kept), rms(raw))
 
 
+class _Watch:
+    """A host policy reading the state beside its observation: it keeps the slot
+    error at each step from ``start`` and acts as ``policy`` does."""
+
+    def __init__(self, policy, start):
+        self.policy, self.start, self.errors, self.t = policy, start, [], 0
+
+    def reset(self):
+        self.policy.reset()
+        self.errors, self.t = [], 0
+
+    def __call__(self, obs, state):
+        if self.t >= self.start:
+            self.errors.append(float(slot_error(state)))
+        self.t += 1
+        return self.policy(obs)
+
+
 @pytest.mark.medium
 def test_it_keeps_station_within_the_aff_limit_after_the_join_up():
     """NASA AFF's station-keeping limit is 10 ft one sigma, 3.05 m (patrol/
     PHYSICS.md, Amendment 4), and the docs set an episode's first 30 s aside as
     the join-up from a spawn off the slot. Planned on its belief from ADS-B In
     alone, the MPC holds its slot within that limit over the next 70 s: RMS slot
-    error <= 3.05 m, on seed 201 with the scenario's turbulence and the
-    readings' noise on."""
+    error <= 3.05 m, on the scored scenario's seed 201 as its line is recorded
+    (``scorecard.host_episode``), the episode where a belief carrying the lead's
+    unobserved state lost the slot (2026-12-09)."""
     name = "patrol_range_bearing"
-    env, params = tg.make(name)
+    params = tg.make_reference(name).params("normal").replace(max_steps_in_episode=100)
     env, policy = _policy(name, params)
-    obs, state = env.reset_env(jax.random.PRNGKey(201), params)
-    policy.reset()
-    step = jax.jit(env.step_env)
-    errors = []
-    for t in range(100):
-        action = jnp.asarray(policy(obs))
-        obs, state, _, _, _ = step(jax.random.PRNGKey(t), state, action, params)
-        if t >= 30:
-            errors.append(float(slot_error(state)))
-    rms = float(np.sqrt(np.mean(np.square(errors))))
-    assert rms <= 10 * 0.3048, (rms, max(errors))
+    watch = _Watch(policy, start=30)
+    scorecard.host_episode(get(name), params, FullState(watch), 201)
+    rms = float(np.sqrt(np.mean(np.square(watch.errors))))
+    assert len(watch.errors) >= 60 and rms <= 10 * 0.3048, (rms, max(watch.errors))
