@@ -140,12 +140,6 @@ def pytest_configure(config):
     jax.config.update("jax_persistent_cache_min_compile_time_secs", 0.0)
 
 
-def in_shard(nodeid: str, k: int, n: int) -> bool:
-    """Whether a test runs on shard ``k`` of ``n`` (1-based). A test's shard is
-    a hash of its id, so it does not depend on what else is collected."""
-    return zlib.crc32(nodeid.encode()) % n == k - 1
-
-
 #: Tests whose compile alone fills most of a 16 GB CI runner, as measured on
 #: bob (2026-11-25, JAX 0.6.2, cold cache, peak resident size). They are marked
 #: solo here, where a parametrised case can be named on its own, so CI runs them
