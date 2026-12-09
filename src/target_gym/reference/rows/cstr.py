@@ -1,9 +1,9 @@
 """The reference ladder's row for ``cstr`` (docs/proposals/task-charter.md, J1).
 
 What the plant's datasheet and its structure's source say, and nothing read from a
-score (PHYSICS.md section 10). Version 8 is run for what it makes: the reactor
-temperature is held by the fresh cooling water, and the water valve is held short of
-its limit by the feed, valve position control [S13].
+score (PHYSICS.md section 10). The reactor temperature is held by the fresh cooling
+water, and the water valve is held short of its limit by the feed, valve position
+control [S13].
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ def row() -> Row:
     # Shinskey's high-temperature override on the feed [S13, p. 436]: a low select
     # lets the temperature cut the feed past the band's top, backed off the probe's
     # resolution (ours, the ceiling's margin). Read on the feed with the water held,
-    # the case it is for, over the temperature loop's window (owner, 2026-11-25).
+    # the case it is for, over the temperature loop's window.
     hot = Limit(
         "T high on feed",
         lambda o, xp: o[0] - o[4],

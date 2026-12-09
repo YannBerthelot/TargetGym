@@ -11,14 +11,11 @@ def log_scaled_reward(error, floor, envelope, xp=jnp):
 
     Returns 1.0 at zero error and 0.0 at ``envelope``.
 
-    A reward normalised by the state-space envelope (``1 - e/E``, however
-    sharply exponentiated) spends nearly all of its dynamic range on errors the
-    controller has already eliminated: with ``E`` = 12 km, the gap between a
-    10 m and a 1 m altitude error is under 0.001, so the reward cannot tell a
-    good controller from a great one.  Scaling in ``log(error)`` instead pays a
-    *constant* increment for every halving of the error, all the way down to
-    ``floor`` -- the finest error the corresponding sensor can resolve, below
-    which further "improvement" is measuring noise.
+    A reward normalised by the state-space envelope (``1 - e/E``) spends nearly
+    all of its dynamic range on errors the controller has already eliminated.
+    Scaling in ``log(error)`` instead pays a *constant* increment for every
+    halving of the error, down to ``floor``: the finest error the sensor can
+    resolve, below which further "improvement" is measuring noise.
 
     Args:
         error: absolute tracking error, in the same units as the other two.

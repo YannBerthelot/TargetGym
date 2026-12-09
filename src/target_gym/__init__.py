@@ -64,9 +64,7 @@ except _PackageNotFoundError:
     __version__ = "0.0.0"  # fallback for dev environments
 
 # Friendly aliases. The class's own ``__name__`` is exported too, because
-# ``type(env).__name__`` is the first thing anyone reads off an object and it
-# has to be importable -- this package's own README got that wrong, reaching for
-# ``Airplane2D`` because that is what the object calls itself.
+# ``type(env).__name__`` has to be importable.
 Plane = Airplane2D
 Plane3D = Plane3DHeading
 

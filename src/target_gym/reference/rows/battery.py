@@ -1,7 +1,8 @@
 """The reference ladder's row for ``battery`` (docs/proposals/task-charter.md, J1).
 
-What the plant's datasheet and balances say, and nothing read from a score. The
-plant is version 5 (energy/battery/PHYSICS.md): observation ``[reported_soc,
+What the plant's datasheet and balances say, and nothing read from a score.
+The plant is described in energy/battery/PHYSICS.md;
+observation ``[reported_soc,
 V_cell, T_cell, P_MW, required_MW, signal_pu, baseline_now_MW, baseline_next_MW,
 baseline_after_MW, export_requirement_MWh, import_requirement_MWh,
 seconds_to_next_period, period_lost, price_now, price_next, price_after,
