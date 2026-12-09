@@ -19,7 +19,8 @@ from collections import defaultdict
 PATH = pathlib.Path(__file__).resolve().parent.parent / "tests" / "ci_durations.json"
 #: Shorter tests are left to the hash: together they even out across shards.
 MIN_SECONDS = 3.0
-_LINE = re.compile(r"(?:^|\s)([\d.]+)s (?:setup|call|teardown)\s+(\S+::\S+)")
+#: The id runs to the line's end: a parametrized id's brackets may hold spaces.
+_LINE = re.compile(r"(?:^|\s)([\d.]+)s (?:setup|call|teardown)\s+(\S+::.*?)\s*$")
 
 
 def parse(text):
