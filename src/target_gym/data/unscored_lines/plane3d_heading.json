@@ -1,77 +1,77 @@
 {
- "commit": "273edb3a4cf853c2ee09a9e0bf7ca0b8e1e456b1",
+ "commit": "f96c0bb513603eb6fbda2f5d521a460f37000dc5",
  "lines": {
   "mpc": {
-   "J": 1.0574178800888758,
+   "J": 1.0189384166475388,
    "J_reference": 1.0189897943721196,
    "beats_reference": false,
-   "commit": "273edb3a4cf853c2ee09a9e0bf7ca0b8e1e456b1",
+   "commit": "f96c0bb513603eb6fbda2f5d521a460f37000dc5",
    "episodes": {
     "hosts": {
      "scool-bob (AMD EPYC 9454 48-Core Processor)": 20
     },
     "one_host": true
    },
-   "probability_of_improvement": 0.011951242738786783,
+   "probability_of_improvement": 0.14529568612513094,
    "read_state": false,
-   "saving": -0.037711943661256075,
+   "saving": 5.042025431878372e-05,
    "saving_ci": [
-    -0.15610178578139866,
-    0.08025163604277985
+    -0.003288802430495119,
+    0.0033696478422576837
    ],
    "scenarios": [
     {
-     "J_policy": 1.019055678024888,
+     "J_policy": 1.0178915365537007,
      "J_reference": 1.017707524995009,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": -0.0013246959433514949,
+     "saving": -0.0001808098635143196,
      "scenario": "normal",
      "weight": 0.48566803161603656
     },
     {
-     "J_policy": 1.0199296317249538,
+     "J_policy": 1.0197266523540018,
      "J_reference": 1.018794595946868,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": -0.0011140967792735434,
+     "saving": -0.0009148619465020325,
      "scenario": "calm",
      "weight": 0.41900771355109034
     },
     {
-     "J_policy": 1.0190414841473103,
+     "J_policy": 1.019293727502227,
      "J_reference": 1.0165218353768188,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": -0.002478696160577387,
+     "saving": -0.002726839728317776,
      "scenario": "worst_zone",
      "weight": 0.047614512903532996
     },
     {
-     "J_policy": 4.282781237252056,
+     "J_policy": 1.8426415617018939,
      "J_reference": 9.095628239909807,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": 0.5291384911203754,
+     "saving": 0.7974145915928326,
      "scenario": "severe_zone",
      "weight": 9.522902580706599e-05
     },
     {
-     "J_policy": 1.8105345959713064,
+     "J_policy": 1.020677402243018,
      "J_reference": 1.0201013702650865,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": -0.7748575276404301,
+     "saving": -0.0005646811137818286,
      "scenario": "long_zone",
      "weight": 0.047614512903532996
     }
    ],
-   "scoring_seconds": 27.9,
+   "scoring_seconds": 24.2,
    "seeds": [
     200,
     201,
@@ -82,8 +82,8 @@
     "jax": "0.11.2",
     "python": "3.14.10"
    },
-   "ties": 0.4642415008094467,
-   "worst": "long_zone"
+   "ties": 0.45233787258356345,
+   "worst": "worst_zone"
   }
  },
  "parts": {
