@@ -393,6 +393,10 @@ The largest single changes, by task:
   gate changed. Antithetic pairs on distillation's normal days now refine RQMC
   275x, not 2 026x, since the reset's held reading is no longer paired; `auto`
   picks the same methods.
+- On JAX 0.11, a certified MC value or `scorecard.rollouts` over many seeds
+  spent most of its time compiling the join of the seeds' keys: 2048 episodes of
+  distillation took 44 minutes, against 21 s on JAX 0.6. The keys are now
+  joined on the host, to the same values.
 - The discount table in `docs/rl-protocol.md` had three stale rows, and the
   docs misstated what `b / x` covers.
 
