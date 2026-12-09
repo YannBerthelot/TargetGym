@@ -9,7 +9,7 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
-## [0.8.0] - unreleased (beta)
+## [0.8.0] - 2026-12-10 (beta)
 
 0.8.0 is a beta, and the first release with a scored suite. A scored task is
 frozen as `TargetGym/<task>-v1`: its plant, its score and its reference
