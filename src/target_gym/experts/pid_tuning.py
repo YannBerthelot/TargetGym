@@ -731,13 +731,14 @@ def tune_plane3d_heading_pid(
     return (g[0], g[1], g[2]), (g[3], g[4], g[5]), g[6]
 
 
-# Tune all environments and save gains to src/target_gym/data/pid_gains.json
+# Tune five PIDs and save their gains to src/target_gym/data/pid_gains.json
 
 
 def tune_all_and_save(verbose: bool = True, force: bool = False) -> None:
-    """Run all PID tuning routines and save the gains to the gains store.
+    """Tune the PIDs of cstr, first_order, four_tank, plane and plane3d_heading,
+    and save their gains to the gains store.
 
-    Results are saved after each environment, so a crash does not discard
+    Results are saved after each task, so a crash does not discard
     completed work. Pass ``force=True`` to re-tune envs that already have gains.
     """
     import json

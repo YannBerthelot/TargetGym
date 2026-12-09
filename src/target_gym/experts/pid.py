@@ -338,7 +338,7 @@ class Plane3DPIDState:
 
 @struct.dataclass
 class Plane3DHeadingPIDParams:
-    """Static params for the heading and figure-8 task PIDs.
+    """Static params for the heading task PID (``plane3d_heading``).
 
     The altitude loop is MIMO: altitude error drives both stick (fast pitch) and
     power (slow thrust). ``power`` is a cruise bias added to the power PID output.
