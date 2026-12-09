@@ -1,9 +1,15 @@
 # Learned-policy results
 
-Every environment ships a tuned PID and an MPC best known plan so that a learned
-policy has something real to beat. This page is the other half of that
-comparison, and the honest state of it is: **the harness is in place and no
-results are published yet.**
+Each scored task's card records PPO and SAC, 30 runs each of 204,800 steps,
+trained with [Ajax](https://github.com/YannBerthelot/Ajax) on the scored
+configuration. **On all five scored tasks both lose to the reference**, with
+the whole 95 % interval below zero; each card gives the numbers per scenario.
+Each ran with one set of hyperparameters on every task, so this is a first
+measurement, not the best a learned policy can do
+([Known limits](known-limits.md)).
+
+This page is about recording other learned results, on any task, beside the
+shipped baselines.
 
 ## Why the numbers live in a file
 
@@ -28,20 +34,20 @@ controller must not throw away a training run that cost GPU-hours. A change to
 the dynamics, the reward, the parameters, the integrator or the shared reward
 helper must.
 
-The agent's own configuration -- learning rate, network width, timesteps -- is
+The agent's own configuration (learning rate, network width, timesteps) is
 stored verbatim and is deliberately *not* fingerprinted: two runs of the same
 agent at different hyperparameters are different results, not stale ones, and
 both are worth keeping. `tag` separates them.
 
-The experimental design -- which agents, which hyperparameters, how many seeds,
-what the expert-based arm actually is -- is fixed in advance in
+The experimental design (which agents, which hyperparameters, how many seeds,
+what the expert-based arm actually is) is fixed in advance in
 [the measurement protocol](rl-protocol.md). It is written to be one a reader who
 wanted the opposite conclusion would accept.
 
 ## Running the training
 
-Training happens outside this package. The dependency runs one way -- from the RL
-library to here -- so installing TargetGym never drags in an RL framework, and
+Training happens outside this package. The dependency runs one way, from the RL
+library to here, so installing TargetGym never drags in an RL framework, and
 there is no cycle to untangle.
 
 [Ajax](https://github.com/YannBerthelot/Ajax) is the intended runner. It is

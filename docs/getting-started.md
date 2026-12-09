@@ -48,7 +48,7 @@ for _ in range(params.max_steps_in_episode):
 print(total)
 ```
 
-`step_env` reports **natural termination only** -- the plant reaching a state
+`step_env` reports **natural termination only**: the plant reaching a state
 it cannot come back from. The time limit is separate, and gymnax's six-value
 `env.step` applies it, returning `terminated` and `truncated` separately. Use
 `step_env` when you want to reason about the physics, and `step` when you want

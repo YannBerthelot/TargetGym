@@ -57,7 +57,7 @@ On a scored task, compare your agent with the task's reference, not with the
 expert: `tg.score` runs both on the scoring seeds 200 to 209, as
 [Comparing an agent with the reference](comparing.md) explains. The baselines
 here were recorded on seeds 0 to 9, a separate comparison of the two shipped
-controllers, and the charter's lines on seeds 100 to 109.
+controllers. Each scored task's card gives its baselines on the scoring seeds.
 [Using the PIDs](using-the-pids.md) walks through scoring against the expert,
 and through using the PID in training.
 
