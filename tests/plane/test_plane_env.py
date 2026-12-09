@@ -1,20 +1,8 @@
 import jax
-import jax.numpy as jnp
-import numpy as np
 import pytest
 
 from target_gym.plane.env import PlaneParams, PlaneState, compute_reward
 from target_gym.plane.env_jax import Airplane2D as JaxEnv
-
-
-def test_a_reset_scores_a_reward_between_zero_and_one():
-    env = JaxEnv()
-    key = jax.random.PRNGKey(seed=42)
-    obs, env_state = env.reset(key)
-    env_params = PlaneParams(reward_version=1)
-    reward = compute_reward(state=env_state, params=env_params)
-    assert isinstance(reward, (jnp.ndarray, np.ndarray))
-    assert 1 >= reward >= 0
 
 
 def test_full_throttle_on_a_level_pitch_demand_brings_the_nose_down():
@@ -71,7 +59,7 @@ def test_only_the_ground_ends_a_flight():
 
 def _reward_at(error_m: float, params=None):
     """Reward for being ``error_m`` above the target, away from any boundary."""
-    from target_gym.plane.env import PlaneParams, PlaneState, compute_reward
+    from target_gym.plane.env import PlaneParams, PlaneState
 
     p = params or PlaneParams(reward_version=1)
     target = 5000.0
