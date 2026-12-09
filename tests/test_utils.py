@@ -94,6 +94,7 @@ def dummy_action():
     return _action
 
 
+@pytest.mark.medium  # moviepy runs ffmpeg to write the file
 def test_save_video_creates_file(env, dummy_action):
     with tempfile.TemporaryDirectory() as tmpdir:
         video_path = save_video(

@@ -294,17 +294,13 @@ def test_a_settle_outlasts_the_move_it_follows():
     assert scoring.fixed_settle("compressor_surge") >= 100
 
 
-_RESCORED = pytest.mark.xfail(
-    strict=True, reason="PR 10: this S moved in PR 8, and the row re-records there"
-)
+#: Frozen as v1, whose record replaces their protocol rows: the rows are kept, not
+#: held current (owner, 2026-11-29), and these two predate S's move in PR 8.
+_ROWS_NOT_HELD = ("reactor", "wind_turbine")
 
 
 @pytest.mark.parametrize(
-    "name",
-    [
-        pytest.param(n, marks=_RESCORED) if n in ("reactor", "wind_turbine") else n
-        for n in sorted(REGISTRY)
-    ],
+    "name", [n for n in sorted(REGISTRY) if n not in _ROWS_NOT_HELD]
 )
 def test_every_environment_is_scored_with_the_settle_its_rows_were(name):
     """S is a per-task constant, frozen at the slower of the shipped
