@@ -7,7 +7,9 @@ episode of a line on a scenario and seed, through the scored path
 LINE is ``truth`` (the planner without foresight on the true state: the registry's
 oracle without a seed, on the planner's params, all four levers), ``mpc`` (the
 observation-only MPC, ``record_v1.mpc``) or ``reference`` (the frozen reference).
-STEPS shortens the episode, for timing. Run from the repository's root.
+STEPS shortens the episode, for timing. The actions played are saved beside OUT
+(``OUT.actions.npy``), so the episode can be replayed for its bill by term. Run from
+the repository's root.
 """
 
 import json
@@ -93,6 +95,7 @@ def main(line, scenario, seed, out, steps=None):
             violated=int(sum(q.violation > 0 for q in plans)),
         )  # fmt: skip
     pathlib.Path(out).write_text(json.dumps(record_v1._plain(rec), indent=1) + "\n")
+    np.save(pathlib.Path(out).with_suffix(".actions.npy"), acts)  # for a replay's split
     print(
         json.dumps({k: rec[k] for k in ("line", "scenario", "seed", "cost", "wall_s")})
     )
