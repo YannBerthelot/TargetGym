@@ -377,7 +377,7 @@ while one is under way, from its announcement to the end of its return ramp, is
 absorbed (ours), so a visit draws days faster than one a visit, at the rate that
 delivers one on average by the day's own shape (owner, 2026-11-11; `scenarios.py`):
 1.21 a day for `edf_short_hold` to 1.77 for the Krško days, whose ramps keep the
-dispatch busy 13.75 h; one draw a visit would deliver 0.70 to 0.86 days a visit.
+dispatch busy 13.75 h; one draw a visit would deliver 0.70 to 0.85 days a visit.
 Draws are memoryless, so about two visits in five bring no day and a quarter bring
 two or more. A scoring run pinned to a load-follow row is one long visit and draws
 at its own rate, 0.051 to 0.098 an hour, which delivers one day per 24 h there
@@ -561,7 +561,8 @@ over an hour outside its band, because the rods are the procedure's only actuato
 it. Engaging the rods only near the limits (the DNB margin, the loading stop) and the
 ladder's published structure (rods always on Tavg, boron on the offset) lost it too,
 and each tripped a fast return. Deferring the boration alone made fast returns run
-hotter. None of these ships; the next step is the owner's.
+hotter. None of these ships: the reference frozen on 2026-11-29 keeps the procedure,
+its overshoot included.
 
 **The turbine's thresholds, by a rule (owner, 2026-11-25).** `on_plan`, `reload_band`
 and `restart_drop` are set by a rule fixed before the recipe's run, in standard

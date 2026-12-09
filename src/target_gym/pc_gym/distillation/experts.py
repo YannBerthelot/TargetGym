@@ -11,6 +11,8 @@ temperature setpoint on the bottoms. The composition loops sit on chromatographs
 so they count updates and act only on a move past the noise band, then wait for
 the update that can show it. The temperature setpoint ramps, so the tight loop
 never sees a step. Tuned from bump tests (``scripts/tune_process_experts.py``).
+PHYSICS.md section 11 and REALITY.md, "What they move, and in which mode", give
+the structure and its sources.
 """
 
 import math

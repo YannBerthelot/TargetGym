@@ -93,10 +93,13 @@ tower's 0.324 Hz at 18 m/s, so the rotor's wind changes by 0.07 m/s a step where
 hub's changes by 0.43. The extreme operating gust is one coherent rise over the whole
 disc and is not filtered. The reset draws the two lags from the law a long run leaves
 them in, given the hub's turbulence (`established_lags`). `rotor_averaging = 0` gives
-the rotor the hub's wind. With the filter S1's controller holds speed to 1.5 to 2.3 %
-of rated and peaks at +7 to +10 % (+17 % in the extreme gust), against 1.7 to 3.7 %
-and maxima of +7 to +16 % published [S25, S26]. On the hub's point wind it held 2.8
-to 4.8 % and reached the trip in every above-rated scenario.
+the rotor the hub's wind. On this plant, filter and supervisor included, S1's
+controller holds speed to a sigma of 1.8 to 2.5 % of rated and peaks at +5.4 to +6.7 %
+(+7.2 to +9.8 % in the extreme gust; 1.0 to 4.3 % and +2.8 to +3.5 % in `near_rated`,
+which crosses into the region below rated), with no trip: seeds 200 to 203, over the
+scored window (2026-12-09). The published figures are 1.7 to 3.7 % and maxima of +7 to
++16 % [S25, S26]. On the hub's point wind, before the filter and the supervisor, it
+held 2.8 to 4.8 % and reached the trip in every above-rated scenario.
 
 Cost (rules 7 and J6): the tower adds two states and a second table lookup per
 evaluation, and no sub-stepping of its own: 0.25 s is 12 steps per tower period, and
@@ -197,10 +200,10 @@ expensive edge. The supervisor holds the rotor off that edge, and the band a
 controller can use ends where it starts acting, about 1.10 x rated less the rotor's
 run-on (`env.supervisor_margin`): past it the supervisor feathers and the production
 it sheds is charged as lost. The reference's speed setpoint under rule 22 is therefore
-at most 1.20 x rated less 2 sigma of the speed. S1's controller holds sigma at 3.1 to
-6.2 % of rated over the six scenarios (seeds 100 to 103), so the edge less 2 sigma is
-1.08 to 1.14 x rated, above S1's rated setpoint: the recipe's rated setpoint already
-sits inside.
+at most 1.20 x rated less 2 sigma of the speed. S1's controller holds sigma at 1.8 to
+4.3 % of rated over the six scenarios (section 2), so the edge less 2 sigma is 1.11 to
+1.16 x rated, above S1's rated setpoint: the recipe's rated setpoint already sits
+inside.
 
 ## 5. Observation, scenarios and score
 

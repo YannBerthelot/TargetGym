@@ -310,10 +310,11 @@ them as unheld). On the ladder's seeds every candidate set point leaves the
 band on all ten seeds of `catalyst_loss`, `feed_buildup` and `cooling_loss`, on
 both rungs, so they do not constrain the placement. The kept rung is the PI,
 the feed held where the reset left it, 0.7 K above the setpoint (median J
-0.3331 against 0.3334 for valve position). Per-scenario rooms are reported as
-measured: about 1.15 on the normal day, 1.21 on the setpoint move, and 1.9 to
-2.3 in the upsets, where the reference is close to holding the reset's valves;
-the task's room is 1.39 (ceiling not re-solved on the merged tree).
+0.3331 against 0.3334 for valve position). In the v1 record (`cstr-v8`, seeds
+200 to 209), the observation-only MPC saves 14.1 % [10.2 %, 17.7 %] over this
+reference: 0.7 % on the normal day, 7.8 % on the setpoint move, 48.9 % in the
+catalyst loss, 28.4 % in the feed build-up and 27.2 % in the cooling loss. Neither
+trips.
 
 ## 11. Oracle needs
 

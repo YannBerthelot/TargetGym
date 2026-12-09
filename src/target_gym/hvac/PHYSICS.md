@@ -273,23 +273,24 @@ rung. Rule 23: every seed costs more than zero.
 ## 6. Behaviour tests (charter step 3, Amendment 3)
 
 `tests/hvac/test_hvac_reality.py` runs the cold review's eleven tests. Tests 2
-and 6 are restated as family properties:
+and 6 are restated as family properties. The results were measured with the
+tests' own helpers on 2026-12-09:
 
 | Test | Source | Result |
 |---|---|---|
 | 1. Slab time constant 145 to 462 min, on a step the source can follow (+1 K) | [10], [6] | Pass, 165 min |
-| 2. Family: an ordinary change (+5 K supply, the size of a curve shift [11]) felt after 60 min or more | [8], [11] | Pass, 435 min: the source's size cuts the step |
+| 2. Family: an ordinary change (+5 K supply, the size of a curve shift [11]) felt after 60 min or more | [8], [11] | Pass, 450 min: the source's size cuts the step |
 | 3. Curve shift moves the room one for one | [11] | Pass, ratio 0.77 |
 | 4. Slab output falls when gains rise | [7], [9] | Pass |
-| 5. Setback recovery 1 h or more | [15] | Pass, 17.0 h: 8 h with the water off cools the room, and the source at 1.15 times the design load brings it back slowly |
+| 5. Setback recovery 1 h or more | [15] | Pass, 17.25 h: 8 h with the water off cools the room, and the source at 1.15 times the design load brings it back slowly |
 | 6. Family: the steady supply at -8 C lies in the TABS range, above 20 C and at most 30 C | [13] | Pass, 26.0 C |
-| 7. Heating limit 8 to 15 C | [11], [9] | Pass |
+| 7. Heating limit 8 to 15 C | [11], [9] | Pass, 10.2 C |
 | 8. Floor at most 29 C, supply at most 49 C at design | [5], [14] | Pass: 22.2 C and 27.7 C |
 | 9. Morning overshoot after reduced mode | [12] | Pass |
 | 10. Design supply never recovers a setback | [15] | Pass, 20.40 C after 15 h (limit 20.5) |
-| 11. ASHRAE 55 drift under the curve | [4] | Pass: at most 0.24 K in 15 min and 0.43 K in 1 h |
+| 11. ASHRAE 55 drift under the curve | [4] | Pass: at most 0.24 K in 15 min and 0.48 K in 1 h |
 
-Test 5's 17.0 h is beyond [15]'s 1.0 to 6.9 h, which are for baseboard homes
+Test 5's 17.25 h is beyond [15]'s 1.0 to 6.9 h, which are for baseboard homes
 with boilers at twice the design load. [15] says a source sized to the load
 "may never recover". The heat source's size (Muenster's 38 W/m^2 [13]) is what
 makes the recovery slow: without it, full heat was 39 kW into a 4.9 kW design
@@ -314,8 +315,8 @@ load.
   capacity moves with its supply and brine temperatures, not modelled.
 - The COP below W35. The ceiling's plan heats with supply water at 24 to 31 C
   and the cascade mostly below 35 C, under the lowest datasheet point read
-  (W35, [18]). Their COPs there, 5.3 to 6.5 over a fortnight, are the fixed
-  Carnot share carried down, ours.
+  (W35, [18]). There the model's COP is 6.44 at 24 C and 5.10 at 31 C (4.58 at
+  W35), the fixed Carnot share carried down, ours.
 
 ## 8. What the reference ladder's row needs
 

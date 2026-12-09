@@ -117,7 +117,9 @@ neither is this column.
 | `restart_steps` | 1 | steps | never charged |
 | `e_floor_top`, `e_floor_bottom` | 4e-4 | - | the analysers' scatter (section Readings), for the time-in-band KPI only |
 
-Count: 13 cited, 11 ours.
+Count: 13 cited and 9 ours. The time-in-band floors follow the analysers' scatter,
+which is cited (section Readings). `failure_cost` and `restart_steps` are never
+charged, since the column does not trip.
 
 ---
 
