@@ -93,6 +93,35 @@ def _fix_gains(env, params):
     return np.asarray(gains, np.float32)
 
 
+def _trimmed_lead(lead, om, params):
+    """``lead`` in trim where it is observed, as the plant spawns its aircraft
+    (``make_cruise_state``): the level-flight pitch, stick and power for its
+    airspeed at its height (``trim_level``), climbing at its observed flight-path
+    angle, banked for its observed turn (tan bank = V w / g, the lead autopilot's
+    law), rates at rest, holding its height, and its heading command where the
+    autopilot holds that turn (an error of w * tau_hdg, one step's turn added
+    before it reads it: ``step_lead``)."""
+    from target_gym.patrol.env import lead_autopilot
+    from target_gym.plane.dynamics import STICK_TRAVEL, trim_level
+
+    ap = lead_autopilot(params)
+    v = jnp.sqrt(
+        (lead.x_dot - params.wind_x) ** 2
+        + (lead.y_dot - params.wind_y) ** 2
+        + (lead.z_dot - params.wind_z) ** 2
+    )
+    theta, stick, power = trim_level(v, lead.z, lead.m, params)
+    bank = jnp.arctan(v * (om / params.delta_t) / params.gravity)
+    bank = jnp.clip(bank, -ap.max_bank_rad, ap.max_bank_rad)
+    command = lead.psi + om * (ap.tau_hdg / params.delta_t - 1.0)
+    return lead.replace(
+        theta=theta + lead.gamma, alpha=theta, theta_dot=0.0, phi=bank, phi_dot=0.0,
+        power=power, stick=stick, pitch_integ=stick / STICK_TRAVEL,
+        aileron=jnp.deg2rad(params.initial_aileron), target_altitude=lead.z,
+        target_heading=wrap_angle(command),
+    )  # fmt: skip
+
+
 def _observe(name, params, env):
     """``correct(predicted, obs, filt) -> (belief, filt)``: the model's one-step
     prediction with every measured quantity written over it (the follower's own
@@ -101,14 +130,20 @@ def _observe(name, params, env):
     last belief's goes when both measured velocities carry it a step, averaged
     over the step's two readings: the ADS-B fix lands on a 5.1 m grid, which the
     broadcast velocity outdoes over a step. Not against the model's step, which
-    flies a lead whose attitude and autopilot no channel carries.
+    flies a lead whose attitude and autopilot no channel carries. Those it models
+    from what is observed instead (``_trimmed_lead``), its autopilot memory as at
+    a reset, engaging on that trim: carried from step to step, they took the
+    readings' noise into the lead's autopilot, whose integrators then flew the
+    planner's lead away from the plant's.
     What no channel carries (the lead's attitude and autopilot memory, the wake,
     the follower's inner loop) stays the prediction's, from a design reset; the
     lead's engine and pitch start as the follower's own (one type, both spawned
     in level trim). The route ahead is unknown: the lead flies its current turn
     rate, filtered from its track."""
     from target_gym.patrol.env import initial_wake
+    from target_gym.plane3d.experts import Plane3DGuidanceState
 
+    fresh = Plane3DGuidanceState()  # the lead autopilot's memory at a reset
     place = _lead_patrol if name == "patrol" else _lead_range_bearing
     gains = None if name == "patrol" else _fix_gains(env, params)
     dt = float(params.delta_t)
@@ -140,10 +175,17 @@ def _observe(name, params, env):
             theta=jnp.where(first, f.theta, pred.lead.theta),
             alpha=jnp.where(first, f.alpha, pred.lead.alpha),
         )  # fmt: skip
+        memory = pred.lead_memory
+        if gains is not None:  # what no channel carries, from what does
+            lead = _trimmed_lead(lead, om, params)
+            memory = jax.tree.map(
+                lambda d, r: jnp.asarray(d, jnp.asarray(r).dtype), fresh, memory
+            )
         back, right, up = _slots(o, name)
         b = pred.replace(
-            follower=f, lead=lead, slot_back=back, slot_right=right, slot_up=up,
-            lead_turn_rate=om, lead_turn_schedule=jnp.full_like(pred.lead_turn_schedule, om),
+            follower=f, lead=lead, lead_memory=memory, slot_back=back,
+            slot_right=right, slot_up=up, lead_turn_rate=om,
+            lead_turn_schedule=jnp.full_like(pred.lead_turn_schedule, om),
         )  # fmt: skip
         # The first reading: the wake a lead in steady flight there would have shed.
         wake = initial_wake(b.lead, params).astype(b.wake_history.dtype)
