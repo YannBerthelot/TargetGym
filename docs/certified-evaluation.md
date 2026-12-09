@@ -1,7 +1,7 @@
 # Certified values
 
 `tg.score` compares your policy with the reference on ten fixed seeds per
-scenario. That is the charter's result, and it is cheap, but it is an estimate:
+scenario. That result is cheap, but it is an estimate:
 ten seeds say little about what the policy costs on average.
 `target_gym.certified` gives that average, the policy's **value**, with a
 standard error, to whatever precision you pay for. Use it to:

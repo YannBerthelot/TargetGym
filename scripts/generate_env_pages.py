@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import json
 import pathlib
 import re
 import sys
@@ -42,9 +43,10 @@ import numpy as np  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from generate_cards import CARDS, NAMES, ROOM, _baselines, _expert, _pct  # noqa: E402
 from generate_env_reference import BLOB, physics_path, status_label  # noqa: E402
 
-from target_gym import charter, records  # noqa: E402
+from target_gym import charter, records, scorecard, v1  # noqa: E402
 from target_gym.provenance import (  # noqa: E402
     BASELINES_PATH,
     fingerprints,
@@ -217,34 +219,42 @@ def _action_labels(env, n: int) -> list[str]:
     the meanings are written down, so it is the only honest source for them --
     inventing labels here would put words in the environment's mouth.
     """
-    doc = type(env).__doc__ or ""
-    for line in doc.splitlines():
+    lines = (type(env).__doc__ or "").splitlines()
+    for i, line in enumerate(lines):
         if "ction" not in line or "):" not in line:
             continue
-        # Everything after the arity marker. Two spellings are in use and both
-        # are read here: the bracketed list the aircraft carry,
+        # Everything after the arity marker, in one of the spellings in use:
         #   Action (3,): [power, stick, aileron] each in [-1, 1]
-        # and the prose form the process plants carry,
         #   Action (1,): base flow, raw in [-1, 1] -> [q3_min, q3_max]
-        # The earlier version took the first "[" on the line, which on the
-        # second spelling is the *range* -- so it read "-1, 1" as two labels,
-        # matched no single-action environment, and left eleven of twenty-two
-        # pages with a blank meaning column.
-        text = line.split("):", 1)[1].strip()
-        for cut in (", raw in", " raw in", " each in", "->"):
-            at = text.find(cut)
-            if at >= 0:
-                text = text[:at]
-        text = text.strip().rstrip(",").strip()
-        if text.startswith("["):
-            stop = text.find("]")
-            if stop < 0:
-                continue
-            text = text[1:stop]
-        parts = [x.strip() for x in text.split(",") if x.strip()]
+        #   Action (2,): stage-1 base flow and stage-2 trim, raw in [-1, 1]
+        # or one action a line, each line but the last ending in ";":
+        #   Action (2,): cooling water, raw in [-1, 1] -> [Fw_min, Fw_max];
+        #                feed, raw in [-1, 1] -> [q_min, q_max]
+        texts = [line.split("):", 1)[1]]
+        for nxt in lines[i + 1 :]:
+            if not texts[-1].rstrip().endswith(";"):
+                break
+            texts.append(nxt)
+        parts = [p for text in texts for p in _labels(text)]
+        if len(parts) == 1 and n > 1:
+            parts = [p.strip() for p in parts[0].split(" and ")]
         if len(parts) == n:
             return parts
     return []
+
+
+def _labels(text: str) -> list[str]:
+    """The action names in one docstring line, before its range."""
+    text = text.strip()
+    for cut in (", raw in", " raw in", " each in", "->"):
+        at = text.find(cut)
+        if at >= 0:
+            text = text[:at]
+    text = text.strip().rstrip(",;").strip()
+    if text.startswith("["):
+        stop = text.find("]")
+        text = text[1:stop] if stop >= 0 else ""
+    return [x.strip() for x in text.split(",") if x.strip()]
 
 
 def _space_table(space, labels: list[str]) -> str:
@@ -304,7 +314,7 @@ def _status_note(name: str, title: str) -> list[str]:
             '!!! note "Under review"',
             f"    {title} is registered and runs like every other task, but it "
             "is not scored in this release. It is under review, so its "
-            "reference, its ceiling and its room are not measured and no result "
+            "reference and its room are not measured and no result "
             "is published for it. It can join the scored suite in a later "
             "release, once it passes the bar the scored tasks passed.",
             "",
@@ -413,6 +423,39 @@ def charter_section(record: dict, stale=(), reads=()) -> str:
                 if reads
                 else []
             ),
+        ]
+    )
+
+
+def v1_section(name: str) -> str | None:
+    """A frozen task's baselines from its v1 record, as its card gives them, with
+    its room and a link to the card. None when the task has no v1 record or the
+    tree has moved from its parts: the page then shows its charter record, as
+    the results page does."""
+    rec = v1.record(name)
+    if not rec or rec["parts"] != v1.manifest(name)["parts"]:
+        return None
+    unit = json.loads((CARDS / f"{name}.json").read_text())["unit"]
+    names = list(v1.manifest(name)["scoring"]["scenarios"])
+    got = scorecard.lines(name)
+    room = ROOM
+    if got["room"] != charter.NOT_MEASURED:
+        lo, hi = got["room_ci"]
+        room = (
+            f"The room, the best line's saving over the expert, is "
+            f"{_pct(got['room'])} [{_pct(lo)}, {_pct(hi)}], from the "
+            f"{NAMES[got['room_line']]} line. It is " + ROOM.split(" is ", 1)[1]
+        )
+    return "\n".join(
+        [
+            _expert(name),
+            "",
+            *_baselines(name, rec, unit, names),
+            "",
+            room,
+            "",
+            f"The [task card](../cards/{name}.md) also gives the prices and what "
+            "the task does not model.",
         ]
     )
 
@@ -581,6 +624,7 @@ def page(name: str, spec, recorded: dict) -> tuple[str, str]:
     episode = int(params.max_steps_in_episode)
 
     scored = charter.status(name) == charter.SCORED
+    frozen = v1_section(name) if scored else None
     record = (charter.load(name) or {}) if scored else {}
     current = charter.current(name) if scored else None
     out = [f"# {title}", "", *_status_note(name, title)]
@@ -715,12 +759,13 @@ def page(name: str, spec, recorded: dict) -> tuple[str, str]:
                 ),
                 "",
             ]
-            if scored
+            if scored and frozen is None
             else []
         ),
         "## Baselines",
         "",
-        _baseline_section(spec, recorded.get(name), scored, fingerprints(spec)),
+        frozen
+        or _baseline_section(spec, recorded.get(name), scored, fingerprints(spec)),
         "",
         "## Arguments",
         "",

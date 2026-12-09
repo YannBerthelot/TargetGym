@@ -1,7 +1,7 @@
 # Formation
 
 !!! note "Extra task"
-    Formation is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: one policy flies three aircraft (2026-11-24, owner's decision, aircraft five-task review): several agents, outside the charter's one plant, one agent (formation/PHYSICS.md, Status).
+    Formation is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: one policy flies three aircraft: several agents, where the scored suite holds one plant and one agent (formation/PHYSICS.md, Status).
 
 <p align="center"><img src="../../videos/formation/pid_output.gif" width="480px"/></p>
 

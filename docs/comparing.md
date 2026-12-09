@@ -5,7 +5,7 @@ and `distillation`. On each, a
 result is a saving over the task's **reference**,
 `1 - J_agent / J_reference`, where `J` is the cost per step over every scenario of
 the task, each weighted by its share of operating time. `tg.score` computes it the
-way the charter does, so two results from one release compare.
+same way for everyone, so two results from one release compare.
 
 Each frozen task's card gives every baseline's saving with its interval:
 [reactor](cards/reactor.md), [hvac](cards/hvac.md), [cstr](cards/cstr.md),
@@ -17,8 +17,9 @@ you.
 
 The reference is a controller built by one fixed recipe on every task: PI loops
 tuned by SIMC from bump tests on the plant, then feedforward from the plant's
-balances, a cascade or an override where they pay, keeping the cheapest rung
-that trips nothing and stays inside its zones. On the reactor it is the published rod procedure, the
+balances, a cascade or an override where they pay. Each step of that recipe is
+a rung, and the reference is the cheapest rung that trips nothing and stays
+inside its zones. On the reactor it is the published rod procedure, the
 shipped expert. Its numbers are frozen in the package, so it is the same object
 on every machine:
 
@@ -27,13 +28,13 @@ on every machine:
 import target_gym as tg
 
 ref = tg.make_reference("hvac")
-print(ref.rung)                     # the rung the charter kept
+print(ref.rung)                     # the rung the recipe kept
 memory = ref.reset()                # stepped as tg.make_expert's expert is
 ```
 
-On hvac and cstr the shipped expert,
-`tg.make_expert(name)`, is a different controller from the reference, so beating
-it is not the charter's claim.
+On every scored task but the reactor, the reference can differ from the shipped
+expert, `tg.make_expert(name)`. A result is a saving over the reference, not over
+the expert.
 
 ## Train on the scenarios
 

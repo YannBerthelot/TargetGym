@@ -42,9 +42,9 @@ controller frozen in the package. To compare an agent with it, start with
   The other twenty run the same way and are not scored yet, so no result is
   published for them. See [Environments](#environments).
 - **Baselines included.** Every environment ships a tuned PID, and all but six
-  an MPC with full state access: a line for context, which can lose to the
-  reference, not a bound. For the scored tasks both are recorded in
-  `src/target_gym/data/`, beside each task's reference.
+  an MPC with full state access, a line for context rather than a bound. Each
+  scored task's card also records doing nothing, an MPC that reads only the
+  observation, and PPO and SAC.
 - **Validated physics.** Each environment carries a `PHYSICS.md` with a sourced
   parameter table, published validation targets asserted by tests, and its
   documented approximations.
@@ -54,8 +54,9 @@ controller frozen in the package. To compare an agent with it, start with
 - **gymnax API**, with a Gymnasium wrapper for non-JAX libraries and a JaxMARL
   interface for the multi-agent formation task.
 
-Learned-policy results are not published yet. The measurement protocol is
-defined in [docs/rl-protocol.md](docs/rl-protocol.md).
+PPO and SAC, 30 runs each, are recorded on every scored task, and lose to its
+reference on all five. [RL protocol](docs/rl-protocol.md) says how to measure
+a learned policy.
 
 ---
 
@@ -163,10 +164,11 @@ print(f"saving {m['saving']:+.1%} over the reference, interval {m['saving_ci']}"
 ```
 
 `tg.make_reference(name)` is that reference, stepped as the expert is. On the
-reactor it is the shipped expert; on the other two the shipped expert,
-`tg.make_expert(name)`, is a different controller, so beating it is not the
-charter's claim. Outside the scored suite, `tg.score_policy` runs a task
-against its expert.
+reactor it is the shipped expert. On the other four it is a rung of the task's
+reference ladder, frozen as data, which can differ from the shipped expert,
+`tg.make_expert(name)`; each card says which rung. A result is a saving over
+the reference, not over the expert. Outside the scored suite,
+`tg.score_policy` runs a task against its expert.
 [Comparing an agent with the reference](docs/comparing.md) says how to train
 on the scenarios, where to choose checkpoints and how to read the result.
 
@@ -408,8 +410,9 @@ GitHub and is rewritten for the site at build time.
 
 ## Roadmap
 
-Rewards, physics, baselines and the measurement protocol are settled.
-Outstanding before 1.0: published learned-policy results. Known gaps are recorded rather than omitted.
+0.8.0 scores five tasks. Later releases add tasks to the scored suite as
+they pass the same bar, and learned-policy results beyond the PPO and SAC
+lines. Known gaps are recorded rather than omitted.
 
 **[Full roadmap →](docs/roadmap.md)**
 

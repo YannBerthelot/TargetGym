@@ -1,7 +1,7 @@
 # pH neutralisation
 
 !!! note "Under review"
-    pH neutralisation is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
+    pH neutralisation is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
 
 <p align="center"><img src="../../videos/ph_neutralization/pid_output.gif" width="480px"/></p>
 
@@ -30,8 +30,8 @@ actuator range inside the environment.
 
 | # | meaning | min | max |
 |---|---|---|---|
-| 0 |  | -1 | 1 |
-| 1 |  | -1 | 1 |
+| 0 | stage-1 base flow | -1 | 1 |
+| 1 | stage-2 trim | -1 | 1 |
 
 ## Observation space
 

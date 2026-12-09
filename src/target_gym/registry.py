@@ -576,10 +576,9 @@ _SPECS: tuple[EnvSpec, ...] = (
         make_pid=_pid("make_plane_pid_controller", module="target_gym.plane.experts"),
         make_mpc=None,
         baselines_note=(
-            "No oracle ships until the 2D oracle is rebuilt for the Amendment 2 "
-            "score (+-65 ft and +-10 kt bands, plane/PHYSICS.md): the shipped "
-            "model plans the earlier quadratic cost, so plane's room is not "
-            "measured (charter rule 9)."
+            "No oracle ships: the shipped planner still plans the earlier "
+            "quadratic cost, not the scored +-65 ft and +-10 kt bands "
+            "(plane/PHYSICS.md), so plane's room is not measured."
         ),
         tuned_gains_key="plane",
         oracle_data=_shared_oracle("plane"),
@@ -606,10 +605,9 @@ _SPECS: tuple[EnvSpec, ...] = (
         make_pid=_pid("make_plane_pid_controller", module="target_gym.plane.experts"),
         make_mpc=None,
         baselines_note=(
-            "No oracle ships until the 2D oracle is rebuilt for the Amendment 2 "
-            "score (clearances on the AIM and RVSM bands, plane/PHYSICS.md): "
-            "the shipped model plans the earlier cost, so plane_energy's room "
-            "is not measured (charter rule 9)."
+            "No oracle ships: the shipped planner still plans the earlier "
+            "cost, not the scored clearances on the AIM and RVSM bands "
+            "(plane/PHYSICS.md), so plane_energy's room is not measured."
         ),
         # Gains are the altitude-hold task's, deliberately not re-tuned here,
         # so the PID stays an honest reference for whether the trade pays.
@@ -652,9 +650,9 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         make_mpc=None,
         baselines_note=(
-            "No oracle ships until the 3D oracle is rebuilt for the Amendment 2 "
-            "score (heading select scored on the RVSM, AIM and ACS bands, plane3d/PHYSICS.md): the shipped model plans the "
-            "earlier cost, so the room is not measured (charter rule 9)."
+            "No oracle ships: the shipped planner still plans the earlier "
+            "cost, not the scored heading select on the RVSM, AIM and ACS "
+            "bands (plane3d/PHYSICS.md), so the room is not measured."
         ),
         tuned_gains_key="plane3d_heading",
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
@@ -679,11 +677,10 @@ _SPECS: tuple[EnvSpec, ...] = (
     EnvSpec(
         name="plane3d_circle",
         extra=(
-            "no airliner duty and solved (2026-11-24, owner's decision, "
-            "aircraft five-task review): no source makes a constant-radius orbit "
-            "a transport duty, 87 % of the reference's cost is its wings-level "
-            "start, and after it the reference holds 0.8 m of height and 0.6 m "
-            "of path (plane3d/PHYSICS.md, Status)"
+            "no airliner duty, and already solved: no source makes a "
+            "constant-radius orbit a transport duty, 87 % of the reference's "
+            "cost is its wings-level start, and after it the reference holds "
+            "0.8 m of height and 0.6 m of path (plane3d/PHYSICS.md, Status)"
         ),
         group="aircraft",
         env_factory=_plane3d_circle,
@@ -717,9 +714,9 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         make_mpc=None,
         baselines_note=(
-            "No oracle ships until the 3D oracle is rebuilt for the Amendment 2 "
-            "score (the holding pattern's bands and its fuel, plane3d/PHYSICS.md): the shipped model plans the "
-            "earlier cost, so the room is not measured (charter rule 9)."
+            "No oracle ships: the shipped planner still plans the earlier "
+            "cost, not the holding pattern's scored bands and its fuel "
+            "(plane3d/PHYSICS.md), so the room is not measured."
         ),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
         disturbance_overrides={
@@ -740,11 +737,10 @@ _SPECS: tuple[EnvSpec, ...] = (
     EnvSpec(
         name="plane3d_figure8",
         extra=(
-            "no airliner duty and solved (2026-11-24, owner's decision, "
-            "aircraft five-task review): no transport duty and no sourced "
-            "manoeuvre stand behind the pattern, 84 % of the reference's cost "
-            "is its wings-level start, and after it the reference is 1 m from "
-            "the curve (plane3d/PHYSICS.md, Status)"
+            "no airliner duty, and already solved: no transport duty and no "
+            "sourced manoeuvre stand behind the pattern, 84 % of the "
+            "reference's cost is its wings-level start, and after it the "
+            "reference is 1 m from the curve (plane3d/PHYSICS.md, Status)"
         ),
         group="aircraft",
         env_factory=_plane3d_figure8,
@@ -771,11 +767,10 @@ _SPECS: tuple[EnvSpec, ...] = (
     EnvSpec(
         name="patrol",
         extra=(
-            "solved (2026-11-24, owner's decision, aircraft five-task review): "
-            "after its start the reference already holds its slot to 4.0 m RMS, "
-            "inside NASA AFF's 10 ft, so a score from that source leaves it near "
-            "0; 63 % of its cost is the start, and its oracle loses to it "
-            "(patrol/PHYSICS.md, Status)"
+            "already solved: after its start the reference holds its slot to "
+            "4.0 m RMS, inside NASA AFF's 10 ft, so a score from that source "
+            "leaves it near 0; 63 % of its cost is the start, and its oracle "
+            "loses to it (patrol/PHYSICS.md, Status)"
         ),
         group="aircraft",
         env_factory=_patrol,
@@ -810,10 +805,9 @@ _SPECS: tuple[EnvSpec, ...] = (
     EnvSpec(
         name="patrol_range_bearing",
         extra=(
-            "solved with patrol (2026-11-24, owner's decision, aircraft "
-            "five-task review): patrol's job seen through a range and bearing, "
-            "a third of whose cost is one unsourced azimuth figure "
-            "(patrol/PHYSICS.md, Status)"
+            "solved with patrol: it is patrol's job seen through a range and "
+            "bearing, and a third of its cost comes from one unsourced "
+            "azimuth figure (patrol/PHYSICS.md, Status)"
         ),
         group="aircraft",
         env_factory=_patrol_range_bearing,
@@ -827,21 +821,16 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         oracle_reads=("experts/pid.py",),
         baselines_note=(
-            "The PID is a lead-state estimator feeding the same formation "
-            "hold the full-observation variant uses. Range with azimuth and "
-            "elevation is a complete relative-position measurement, so the "
-            "only unobservable quantity is the lead's heading, which the slot "
-            "needs because it is expressed in the lead's frame; the estimator "
-            "takes the lead's velocity as the filtered rate of its position, "
-            "with the follower's own motion added back, and its heading from "
-            "that track less "
-            "the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true "
+            "The PID is a lead-state estimator feeding the formation hold "
+            "patrol uses. Range, azimuth and elevation fix the relative "
+            "position, so only the lead's heading is hidden, and the slot "
+            "needs it because the slot is set in the lead's frame; the "
+            "estimator takes the lead's velocity from its filtered position "
+            "track, with the follower's own motion added back, and its "
+            "heading from that track less the crab the follower flies in the "
+            "same air. The MPC slot holds patrol's oracle reading the true "
             "state, so it is a full-state bound, not a range-and-bearing "
-            "controller. On a task defined by what the observation withholds, "
-            "its score measures information and control together: what the "
-            "hidden lead state is worth plus what a policy leaves on the "
-            "table. It never reads the observation, so its per-step costs "
-            "equal patrol's seed for seed."
+            "controller, and its costs equal patrol's seed for seed."
         ),
         # The follower's own gust; the lead's sits in ``gust_history``.
         disturbance_fields=("gust_own",),
@@ -872,11 +861,9 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         make_mpc=None,
         baselines_note=(
-            "Version 8 (the reactor run for what it makes, owner's decision of "
-            "2026-11-24) ships no oracle: its planner model is not written for "
-            "two moves and the production score, and the owner decided the same "
-            "day that 0.8.0 does not need it. The ceiling is pc_gym.foresight's "
-            "(cstr/oracle.py)."
+            "No oracle ships: its planner model is not written for the two "
+            "moves and the production score. The task's card records an MPC "
+            "that reads only the observation instead."
         ),
         tuned_gains_key="cstr",
         version=8,
@@ -921,7 +908,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         extra=(
             "a lab rig with no industrial job: Johansson's teaching process "
             "tracks levels to 1 mm, and no plant family stands behind its "
-            "flow-split zero (charter Amendment 3)"
+            "flow-split zero"
         ),
         version=7,
         scenarios=_scenarios(
@@ -995,13 +982,12 @@ _SPECS: tuple[EnvSpec, ...] = (
             "make_glass_furnace_mpc", module="target_gym.glass_furnace.oracle"
         ),
         baselines_note=(
-            "The plant was rebuilt (attempt 3: a float melter in two dimensions, "
-            "scored in money on fuel and lost glass). The PID is the reference "
-            "ladder's first rung, a PI on the cold-end fining reading two sigma "
-            "above its pass mark. The oracle plans the valve on the env's own step "
-            "and reward, with the episode's walks foreseen when given its seed, by "
-            "SLSQP, which does not converge on this plant: its plans bound the "
-            "ceiling from above (glass_furnace/oracle.py)."
+            "The PID is the reference ladder's first rung, a PI on the cold-"
+            "end fining reading two sigma above its pass mark. The oracle "
+            "plans the valve on the env's own step and reward, foreseeing the"
+            " episode's walks when given its seed, by SLSQP. SLSQP does not "
+            "converge on this plant, so the oracle's plans bound the best "
+            "cost from above (glass_furnace/oracle.py)."
         ),
         tuned_gains_key="glass_furnace",
         disturbance_fields=("walk",),
@@ -1080,12 +1066,11 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_boiler_drum_scenarios,
         version=6,
         extra=(
-            "solved as scored (charter J5, owner's decision of 2026-11-24): the "
-            "classical reference costs nothing on normal and low-load days and "
-            "never trips, the room that remains is worth GBP 90 to 170 a year on "
-            "this unit, and the two redesigns tried, a fuel and air loop and the "
-            "turbine valve as a third move, were measured and dropped "
-            "(boiler_drum/PHYSICS.md, Status)"
+            "solved as scored: the classical reference costs nothing on "
+            "normal and low-load days and never trips, the room left is worth"
+            " GBP 90 to 170 a year on this unit, and the two redesigns tried "
+            "(a fuel and air loop, and the turbine valve as a third move) "
+            "were measured and dropped (boiler_drum/PHYSICS.md, Status)"
         ),
     ),
     EnvSpec(
@@ -1127,11 +1112,10 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_battery_scenarios,
         version=6,
         extra=(
-            "failed acceptance (J2, 2026-11-15, owner's decision): null "
-            "policies beat the reference on 16 of 30 seeds and the family "
-            "sweep held on 0 of 8 draws; trading is the whole cost on the "
-            "price scenarios and a wrong charge estimate costs nothing on most "
-            "seeds (energy/battery/PHYSICS.md, Status)"
+            "failed acceptance: null policies beat the reference on 16 of 30 "
+            "seeds and the family sweep held on 0 of 8 draws; trading is the "
+            "whole cost on the price scenarios, and a wrong charge estimate "
+            "costs nothing on most seeds (energy/battery/PHYSICS.md, Status)"
         ),
     ),
     # Append new tasks here, never insert: a task's position in REGISTRY is its
@@ -1154,12 +1138,11 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         version=7,
         extra=(
-            "measures state knowledge, not control (2026-11-15, owner's "
-            "decision): J2 passed, but on 4 of its 5 scenarios the true-state "
-            "oracle tracks exactly (cost 2e-12 to 2e-10, every solve converged), "
-            "so its room of about 180 is the value of a perfect state reading; "
-            "only grade_change tests control (pc_gym/unstable_cstr/PHYSICS.md, "
-            "Status)"
+            "measures state knowledge, not control: on 4 of its 5 scenarios "
+            "the true-state oracle tracks exactly (cost 2e-12 to 2e-10, every"
+            " solve converged), so its room of about 180 is the value of a "
+            "perfect state reading; only grade_change tests control "
+            "(pc_gym/unstable_cstr/PHYSICS.md, Status)"
         ),
         tuned_gains_key="unstable_cstr",
         oracle_data=_shared_oracle("unstable_cstr"),
@@ -1187,14 +1170,15 @@ _SPECS: tuple[EnvSpec, ...] = (
         tuned_gains_key="compressor_surge",
         oracle_data=_shared_oracle("compressor_surge"),
         baselines_note=(
-            "The shipped expert fails its own stability check. It is a PI pair "
-            "(speed holds the pressure, the recycle valve holds the surge margin) "
-            "with a backup line and rate action, tuned by its recipe. With the "
-            "valve's 0.15 s dead time the two loops together grow instead of "
-            "settling, so the valve swings open and shut in a limit cycle. It "
-            "keeps its surge margin and does not trip the plant, but it spends "
-            "recycle energy a settled controller would not: read it as a weak "
-            "expert, not a tuned one (compressor_surge/PHYSICS.md, section 7)."
+            "The shipped expert fails its own stability check. It is a PI "
+            "pair (speed holds the pressure, the recycle valve holds the "
+            "surge margin) with a backup line and rate action, tuned by its "
+            "recipe. With the valve's 0.15 s dead time the two loops grow "
+            "instead of settling, so the valve swings open and shut in a "
+            "limit cycle. It keeps its surge margin and does not trip the "
+            "plant, but it spends recycle energy a settled controller would "
+            "not: read it as a weak expert (compressor_surge/PHYSICS.md, "
+            "section 7)."
         ),
         # The OU deviation of the consumers' opening, zero-mean;
         # demand_sigma is its stationary sd.
@@ -1210,9 +1194,9 @@ _SPECS: tuple[EnvSpec, ...] = (
     EnvSpec(
         name="formation",
         extra=(
-            "one policy flies three aircraft (2026-11-24, owner's decision, "
-            "aircraft five-task review): several agents, outside the "
-            "charter's one plant, one agent (formation/PHYSICS.md, Status)"
+            "one policy flies three aircraft: several agents, where the "
+            "scored suite holds one plant and one agent "
+            "(formation/PHYSICS.md, Status)"
         ),
         group="aircraft",
         env_factory=_formation,
@@ -1270,9 +1254,9 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         make_mpc=None,
         baselines_note=(
-            "No MPC ships yet: the patrol's twin-autopilot oracle plans the slot, "
-            "not the station's economy, and the shared solver is not wired to "
-            "this task (owner, 2026-11-10)."
+            "No MPC ships yet: the patrol's twin-autopilot oracle plans the "
+            "slot, not the station's economy, and the shared solver is not "
+            "wired to this task."
         ),
         # The follower's own gust; the lead's sits in ``gust_history``.
         disturbance_fields=("gust_own",),
