@@ -204,19 +204,21 @@ def _form(policy, jit: bool):
     return "compiled", _Pure(policy)
 
 
-def host_episode(spec, params, policy, seed) -> dict:
+def host_episode(spec, params, policy, seed, checkpoint=None) -> dict:
     """One episode of a host ``policy`` on ``params`` and ``seed``, reset first:
     its ``cost`` as the charter reads it, its ``trip`` (1 if it tripped), its
     actuators' ``travel`` and ``reversals``, and its cost by ``terms``: each
     reward term's mean a step over the scored window, and the edge charge where
-    the task has one, which add up to the cost."""
+    the task has one, which add up to the cost. ``checkpoint`` keeps the run, so
+    that a killed run resumes (``benchmark.run_policy``)."""
     from target_gym import eval as E
     from target_gym.api import as_policy
 
     own = as_policy(policy)
     if callable(getattr(own, "reset", None)):
         own.reset()
-    return _episode_record(spec, E.run_episode(spec, params, own, seed=int(seed)))
+    episode = E.run_episode(spec, params, own, int(seed), checkpoint=checkpoint)
+    return _episode_record(spec, episode)
 
 
 def _episode_record(spec, e) -> dict:
@@ -272,7 +274,8 @@ def _scenario_run(
     """``{"costs", "trips", "travel", "reversals"}`` per seed of ``policy`` in one
     scenario, each cost as the charter reads it. ``episodes``, for a host policy
     or one that reads the state only at the reset, keeps them: ``get(scenario,
-    seed)``, None if not kept, and ``put``."""
+    seed)``, None if not kept, and ``put``; and, where it has one,
+    ``checkpoint(scenario, seed)`` keeps a host episode in flight."""
     from target_gym import eval as E
     from target_gym import scoring_runs
     from target_gym.api import FullState
@@ -333,7 +336,9 @@ def _scenario_run(
     for seed in seeds:
         kept = None if episodes is None else episodes.get(scenario, int(seed))
         if kept is None:
-            kept = host_episode(spec, params, policy, seed)
+            keep = getattr(episodes, "checkpoint", None)
+            ckpt = keep(scenario, int(seed)) if callable(keep) else None
+            kept = host_episode(spec, params, policy, seed, checkpoint=ckpt)
             if episodes is not None:
                 episodes.put(scenario, int(seed), kept)
         runs.append(kept)

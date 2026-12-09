@@ -564,7 +564,9 @@ def scored_burn_in(name: str, params) -> int:
     return min(burn_in, int(params.max_steps_in_episode) // 2)
 
 
-def run_episode(spec, params, policy, seed: int = 0, band=None, record=None) -> Episode:
+def run_episode(
+    spec, params, policy, seed: int = 0, band=None, record=None, checkpoint=None
+) -> Episode:
     """One episode of a registered environment as an ``Episode`` record: the
     benchmark's one-episode run on ``PRNGKey(seed)`` (``runners.one_episode``).
 
@@ -575,6 +577,8 @@ def run_episode(spec, params, policy, seed: int = 0, band=None, record=None) -> 
     time-in-band KPI, in the observation's units (defaults to the task's own,
     ``benchmark.task_info``'s ``e_floor``). ``record`` is ``run_policy``'s: named
     per-step quantities of the state, kept in the episode's ``terms``.
+    ``checkpoint`` keeps the run, so that a killed run resumes
+    (``benchmark.run_policy``).
     """
     import dataclasses
 
@@ -585,7 +589,7 @@ def run_episode(spec, params, policy, seed: int = 0, band=None, record=None) -> 
     if band is not None:
         e_floor = np.broadcast_to(np.asarray(band, float), task.e_floor.shape)
         task = dataclasses.replace(task, e_floor=e_floor.copy())
-    rollout = one_episode(spec, params, policy, seed, task=task, record=record)
+    rollout = one_episode(spec, params, policy, seed, task, record, checkpoint)
     episode = episodes_of(rollout)[0]
     return dataclasses.replace(episode, read_state=rollout["read_state"])
 

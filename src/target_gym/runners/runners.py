@@ -102,7 +102,13 @@ def _action_bounds(env, params) -> tuple[np.ndarray, np.ndarray]:
 
 
 def one_episode(
-    spec, params, policy: Callable, seed: int = 0, task=None, record=None
+    spec,
+    params,
+    policy: Callable,
+    seed: int = 0,
+    task=None,
+    record=None,
+    checkpoint=None,
 ) -> dict:
     """``benchmark.run_policy``'s one-episode run of ``policy`` on
     ``PRNGKey(seed)``, the loop every helper here runs.
@@ -113,7 +119,8 @@ def one_episode(
     JAX array, every operation in a host PID is a separate un-jitted dispatch.
     ``task`` overrides the :class:`~target_gym.benchmark.TaskInfo`
     (``eval.run_episode``'s band), and ``record`` names per-step quantities to
-    keep, as ``run_policy`` has it. The result's ``read_state`` says whether
+    keep, as ``run_policy`` has it, and so does ``checkpoint``, which keeps the
+    run so that a killed run resumes. The result's ``read_state`` says whether
     the policy was given the state.
     """
     from target_gym.benchmark import CallablePolicy, run_policy, task_info
@@ -124,7 +131,9 @@ def one_episode(
     adapter = CallablePolicy(lambda _task: call, name="policy", oracle=wants_state)
     task = task_info(spec.name, env, params, 1) if task is None else task
     key = jax.random.PRNGKey(seed)
-    out = run_policy(adapter, env, params, task, key, record=record)
+    out = run_policy(
+        adapter, env, params, task, key, record=record, checkpoint=checkpoint
+    )
     out["read_state"] = wants_state
     return out
 

@@ -70,3 +70,53 @@ def test_trained_runs_are_scored_as_a_list(monkeypatch, tmp_path):
     assert len(result["run_savings"]) == 2 and np.isfinite(result["saving"])
     assert run["runs"] == 2 and run["training_seconds"] > 0
     assert run["machine"] | learned.cpus() == run["machine"]
+
+
+# A training run killed and run again (owner, 2026-12-09: "Can we make it
+# default to have checkpoints to prevent data loss on long runs?"). Contract,
+# from the pilot's brief: given a checkpoint, a run trains in chunks and saves
+# its training state after each; run again on the same checkpoint it resumes
+# from the last save, and its policies are those of the same run never
+# interrupted, bit for bit. The run says where it resumed from. (A run in chunks
+# is not the run in one call bit for bit: with Ajax 0.5.0 the seam moves the
+# weights at float32 rounding, 1.5e-8 at most after two PPO iterations on cstr,
+# 2026-12-09, while the save and restore themselves are exact.)
+
+
+class Killed(Exception):
+    """The job killed right after a save."""
+
+
+@pytest.mark.learning
+def test_a_training_run_killed_after_a_save_resumes_as_the_run_never_interrupted(
+    tmp_path,
+):
+    pytest.importorskip("ajax")
+
+    class KilledAfterSave(learned.TrainingCheckpoint):
+        def save(self, state, steps, seconds):
+            super().save(state, steps, seconds)
+            raise Killed
+
+    whole, _ = learned.train(
+        "cstr", "PPO", runs=2, steps=2048,
+        checkpoint=learned.TrainingCheckpoint(tmp_path / "whole", every_steps=1024),
+    )  # fmt: skip
+    with pytest.raises(Killed):
+        learned.train(
+            "cstr", "PPO", runs=2, steps=2048,
+            checkpoint=KilledAfterSave(tmp_path / "run", every_steps=1024),
+        )  # fmt: skip
+    resumed, run = learned.train(
+        "cstr", "PPO", runs=2, steps=2048,
+        checkpoint=learned.TrainingCheckpoint(tmp_path / "run", every_steps=1024),
+    )  # fmt: skip
+
+    assert run["resumed_from"] == 1024
+    env, params = tg.make("cstr")
+    obs = [env.reset_env(jax.random.PRNGKey(s), params)[0] for s in (200, 201, 202)]
+    for a, b in zip(whole, resumed, strict=True):
+        for o in obs:
+            x = np.asarray(a.step(a.reset(), o)[0])
+            y = np.asarray(b.step(b.reset(), o)[0])
+            assert x.tobytes() == y.tobytes()
