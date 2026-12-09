@@ -534,10 +534,34 @@ def test_the_compatibility_job_shards_the_small_tier_and_runs_solo_tests_alone()
     alone = [c for c in calls if "-n 0" in c and "solo and" in c]
 
     assert len(matrix["shard"]) > 1 and "TG_SHARD" in job["env"]
+    assert job["env"]["TG_SHARD"].endswith(f"/{len(matrix['shard'])}")
     assert {e["name"] for e in matrix["include"]} == {"newest", "lowest"}
     assert all(set(e) - {"name"} for e in matrix["include"])  # each end's own stack
     assert parallel and all("not solo" in c for c in parallel), parallel
     assert any("not medium" in c for c in alone), alone
+
+
+def test_the_compatibility_job_keeps_a_runner_within_its_memory_as_the_test_job_does():
+    """Run 48288297312 (2026-12-09): six of compat's eight shards lost their
+    runner ("received a shutdown signal") 6 to 16 minutes in and the other two
+    ran past 45 minutes with no log. Each ran four workers on a 16 GB runner
+    and freed no compiled program, where the test job, on the same tier against
+    main, runs two workers and frees them after each module, since the compiled
+    programs fill a runner on the older JAX whatever the worker count
+    (python-app.yml). Compat runs as that job does."""
+    import yaml
+
+    compat = (ROOT / ".github" / "workflows" / "compat.yml").read_text()
+    job = yaml.safe_load(compat)["jobs"]["compat"]
+    parallel = [
+        line
+        for step in job["steps"]
+        for line in step.get("run", "").splitlines()
+        if "pytest" in line and "-n 0" not in line
+    ]
+
+    assert parallel and all("-n 2" in c and "-n auto" not in c for c in parallel)
+    assert str(job["env"].get("FREE_COMPILED_PROGRAMS")) == "1"
 
 
 # Owner's picks of 2026-11-25 (picker, after the timing study in the side
