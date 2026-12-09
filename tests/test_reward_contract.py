@@ -230,8 +230,8 @@ def test_reward_version_1_is_still_the_shipped_reward(spec):
             marks=pytest.mark.xfail(
                 strict=True,
                 reason="recorded on the plant before the analyser, loads and "
-                "narrower band, and on the gains PR 9 replaced; needs a new v1 "
-                "baseline",
+                "narrower band, and on the gains PR 9 replaced: a row kept and "
+                "not re-recorded (0.8.0)",
             ),
         ),
     ],
