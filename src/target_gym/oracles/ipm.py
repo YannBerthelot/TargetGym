@@ -1,22 +1,17 @@
 """The shared oracle solver: IPOPT's interior-point method in JAX.
 
-The compressor's port (``compressor_surge.experts_ipm`` until that oracle
-moved here). The algorithm is the same; what differs is how its matrices
-are held. H, J and G may be dense arrays or, for
-a multiple-shooting NLP, stage blocks (``StageHessian``, ``StageJacobian``,
-``StageRows``), so no n x n matrix is ever formed: every product the
-iteration takes (``G @ z``, ``G.T @ w``, ``J.T @ lam``) works on either, and
-``NLP.barrier`` and ``NLP.shift`` form K and K + delta I. ``stage_kkt_solve``
-reads the blocks and carries ``ne`` slacks per stage rather than one, and
-``Result.shift`` reports the largest inertia shift a solve needed
-(docs/proposals/oracle-solver.md, sections 2, 6 and 7).
+H, J and G may be dense arrays or, for a multiple-shooting NLP, stage blocks
+(``StageHessian``, ``StageJacobian``, ``StageRows``), so no n x n matrix is ever
+formed: every product the iteration takes (``G @ z``, ``G.T @ w``,
+``J.T @ lam``) works on either, and ``NLP.barrier`` and ``NLP.shift`` form K and
+K + delta I. ``stage_kkt_solve`` reads the blocks and carries ``ne`` slacks per
+stage, and ``Result.shift`` reports the largest inertia shift a solve needed.
 
-IPOPT's algorithm in JAX, as CasADi ran it for the compressor until 0.7:
-Waechter and Biegler, "On the implementation of an interior-point filter
-line-search algorithm for large-scale nonlinear programming", Math. Program.
-106 (2006), Algorithm A, with IPOPT 3.14's default constants, and IPOPT's
-adaptive barrier update (Nocedal, Waechter and Waltz, SIAM J. Optim. 19,
-2009) for warm starts. The problem is
+The algorithm is IPOPT's: Waechter and Biegler, "On the implementation of an
+interior-point filter line-search algorithm for large-scale nonlinear
+programming", Math. Program. 106 (2006), Algorithm A, with IPOPT 3.14's default
+constants, and IPOPT's adaptive barrier update (Nocedal, Waechter and Waltz,
+SIAM J. Optim. 19, 2009) for warm starts. The problem is
 
     min f(z)  subject to  c(z) = 0  and  G z + g0 >= 0,
 
@@ -87,13 +82,13 @@ TINY_STEP_EPS = 10.0  # tiny_step_tol, in machine epsilons
 #: a constant in its source).
 TINY_STEP_VIOLATION = 1e-4
 #: The slack of IPOPT's accept tests, in machine epsilons of the reference
-#: value (Compare_le).
+#: value.
 COMPARE_EPS = 10.0
-#: Points of the barrier-centring grid (ours), log-spaced over IPOPT's
-#: [sigma_min, sigma_max]; IPOPT searches the same range by golden section.
+#: Points of the barrier-centring grid, log-spaced over [sigma_min, sigma_max];
+#: IPOPT searches the same range by golden section.
 N_SIGMA = 41
-#: Entries each filter keeps (ours). A solve that adds more overwrites the
-#: last, which only makes the filter more permissive.
+#: Entries each filter keeps. A solve that adds more overwrites the last, which
+#: only makes the filter more permissive.
 FILTER_SIZE = 512
 
 
@@ -207,7 +202,7 @@ def interior_point(
         th_min = th_lim[0]
         rd, ri, dual, primal, sc = residuals(gf, J, c, z, s, lam, w)
 
-        # A-3: lower mu while the barrier problem is solved to kappa_eps mu.
+        # Lower mu while the barrier problem is solved to kappa_eps mu.
         def mu_cond(st):
             m, i = st
             e = jnp.maximum(jnp.maximum(dual, primal), jnp.max(jnp.abs(s * w - m)) / sc)
@@ -272,8 +267,8 @@ def interior_point(
                 progress, GF.at[jnp.minimum(nG, FILTER_SIZE - 1)].set(entry), GF
             )
             nG = jnp.where(progress, jnp.minimum(nG + 1, FILTER_SIZE), nG)
-            # Free mode: the centring that minimises the quality function, the
-            # step's predicted residuals; the step is linear in the target.
+            # Free mode: the centring that minimises the quality function (the
+            # step's predicted residuals).
             aff = direction(fac, c, 0.0)
             cen = [b - a for a, b in zip(aff[:4], direction(fac, c, mu_avg)[:4])]
             lo = jnp.maximum(SIGMA_MIN, MU_MIN / mu_avg)
@@ -297,8 +292,8 @@ def interior_point(
                 sigmas[jnp.argmin(jax.vmap(quality)(sigmas))] * mu_avg, MU_MIN, mu_max
             )
             mu_fixed = jnp.clip(MONOTONE_INIT_FACTOR * mu_avg, MU_MIN, mu_max)
-            # Free on progress; otherwise fixed, entered at 0.8 times the
-            # average complementarity, and monotone from there.
+            # Free on progress; otherwise fixed at 0.8 times the average
+            # complementarity, and monotone from there.
             mu_new = jnp.where(progress, mu_free, jnp.where(free, mu_fixed, mu_mono))
             free = progress
         else:
@@ -332,8 +327,7 @@ def interior_point(
             return finite & ~in_filter & jnp.where(ftype, armijo, decrease), ftype, th
 
         ok0, ft0, th_t = verdict(z + a_max * dz, s + a_max * ds, a_max)
-        # A step this small against the variables is roundoff: taken whole,
-        # with no line search, unless the point is far from feasible.
+        # A step this small is roundoff: taken whole unless far from feasible.
         rel = jnp.maximum(
             jnp.max(jnp.abs(dz) / (1.0 + jnp.abs(z))),
             jnp.max(jnp.abs(ds) / (1.0 + jnp.abs(s))),
@@ -381,9 +375,8 @@ def interior_point(
         )
 
         def bt_cond(st):
-            # The next step tried must exceed alpha_min, as IPOPT's loop
-            # condition: alpha_min is 0 when theta is (W&B eq. 23), and the
-            # halving then stops when the step underflows to 0.
+            # The next step tried must exceed alpha_min; halving stops when
+            # the step underflows to 0.
             return ~st[1] & (0.5 * st[0] > a_min)
 
         def bt_next(st):
@@ -408,8 +401,8 @@ def interior_point(
         # A failed line search: in free mode IPOPT's fallback, the monotone
         # mode from this point; otherwise a restoration step.
         fallback = (~accepted & free) if adaptive else jnp.array(False)
-        # IPOPT does not restore at a point already acceptable: the solve ends
-        # there (ACCEPTABLE_POINT_REACHED), by this port's acceptable test.
+        # As in IPOPT, no restoration at a point already acceptable: the solve
+        # ends there.
         at_acc = ~accepted & ~fallback & (err <= acceptable_tol)
         resto = ~accepted & ~fallback & ~at_acc
         if restore is not None:
@@ -430,7 +423,7 @@ def interior_point(
                 fallback, jnp.clip(MONOTONE_INIT_FACTOR * mu_avg, MU_MIN, mu_max), mu
             )
             free = free & ~fallback
-        # A-7: a step that was not f-type joins the filter; a fallback or a
+        # A step that was not f-type joins the filter; a fallback or a
         # restoration empties it.
         entry = jnp.array([(1.0 - GAMMA_THETA) * th0, ph0 - GAMMA_PHI * th0])
         joins = accepted & ~ftype

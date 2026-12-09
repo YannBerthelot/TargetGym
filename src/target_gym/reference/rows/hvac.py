@@ -1,7 +1,8 @@
 """The reference ladder's row for ``hvac`` (docs/proposals/task-charter.md, J1).
 
-What the plant's datasheet and balances say, and nothing read from a score. The
-plant is version 5 (hvac/PHYSICS.md): observation ``[T_air, T_out, T_out_24h,
+What the plant's datasheet and balances say, and nothing read from a score.
+The plant is described in hvac/PHYSICS.md;
+observation ``[T_air, T_out, T_out_24h,
 T_core, T_return, T_supply, sin_h, cos_h, band_centre, T_out_forecast_24h,
 price_now, h_to_price_change]``, action the supply water raw over
 ``[T_supply_min, T_supply_max]``.
@@ -110,7 +111,7 @@ def row() -> Row:
         zone=(float(scored.band_low), float(scored.band_high), "low"),
         # Leaving it is charged as lost work (the score's ``comfort`` term), so
         # each rung holds the lowest set point of the zone's grid at which none
-        # of its seeds leaves (charter J1, owner, 2026-11-23).
+        # of its seeds leaves (charter J1).
         exit_terms=("comfort",),
     )
     # Rung 3, PHYSICS.md sec. 8: the core's sensor (channel 3) [7, 12] as the
@@ -129,7 +130,7 @@ def row() -> Row:
         valve=False,
     )
 
-    # Rung "night charging" (owner, 2026-11-25, the review's P2): Madrid charges
+    # Rung "night charging": Madrid charges
     # its floors at night on the cheap tariff and lets them release heat by day
     # [14, p. 14]. The water runs only from 00:00 to 07:00, a lift above the core
     # it reads that puts the day's heat in those 7 hours: 24 / 7 times the

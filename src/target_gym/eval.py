@@ -44,7 +44,7 @@ import numpy as np
 
 from target_gym import records
 
-# Absolute slack on "within twice the level", as the settle rule has always had.
+# Absolute slack on "within twice the level".
 _TOL = 1e-12
 # The rule that measures a lead (``anticipation``).
 _ANTICIPATION_MIN_CYCLE = 16  # shorter cycles are never searched
@@ -54,8 +54,7 @@ _ANTICIPATION_SHARE = 0.8  # share of its steps above twice the level
 _ANTICIPATION_MAX_DIP = 2  # most steps in a row at or below twice the level
 _ANTICIPATION_SHORT_RATIO = 100.0  # every step of a 1- or 2-step run is above
 #: The smallest move back that counts as a reversal, as a fraction of the
-#: span: a digital positioner's hysteresis plus dead band (Fisher DVC6200,
-#: docs/proposals/measurement-noise.md). A real valve does not follow less.
+#: span: a digital positioner's hysteresis plus dead band (Fisher DVC6200).
 REVERSAL_DEAD_BAND = 0.0025
 
 
@@ -495,13 +494,10 @@ def hold_settings(name: str) -> dict:
 
 #: The fixed settle S of each task, in steps: the slower of the shipped
 #: expert's and oracle's measured settles (``scripts/measure_hold.py``),
-#: rounded up, as they stood on 2026-11-03. Frozen there, as ``e_floor``,
-#: ``c_hold`` and ``rho_floor`` are: a retuned expert or a rebuilt oracle
-#: does not move the window every controller is scored on
-#: (CONTRIBUTING.md, "Frozen scoring constants"). The hold rows keep
-#: reporting the measured settles. Two moved with their rebuilt plants: a
-#: ``reactor`` ramp is one move lasting 20 steps, and ``wind_turbine``'s target
-#: moves now, with its expert settling in about 36 steps and its oracle in 48.
+#: rounded up. Frozen, as ``e_floor``, ``c_hold`` and ``rho_floor`` are: a
+#: retuned expert or a rebuilt oracle does not move the window every controller
+#: is scored on (CONTRIBUTING.md, "Frozen scoring constants"). The hold rows
+#: keep reporting the measured settles.
 FIXED_SETTLE = {
     "plane": 47,
     "plane_energy": 85,
@@ -527,8 +523,7 @@ FIXED_SETTLE = {
     "unstable_cstr": 99,
     "compressor_surge": 100,
     "formation": 45,
-    # Provisional, ours: wake_surf joined 2026-11-10 with no oracle to measure
-    # against; the patrol's 84, until scripts/measure_hold.py measures it.
+    # Provisional: the patrol's 84, until scripts/measure_hold.py measures it.
     "wake_surf": 84,
 }
 
@@ -536,10 +531,9 @@ FIXED_SETTLE = {
 #: The lead of each task, in steps: how long before a move a shipped controller
 #: starts for it, the longest run ``anticipations`` finds on at least 5 % of the
 #: cycles a change follows. Frozen as ``FIXED_SETTLE`` is (CONTRIBUTING.md,
-#: "Frozen scoring constants"). Any task not listed has none. On hvac the expert's
-#: optimal start runs to 13 steps and the oracle's to 18, half a night cycle. Every
-#: expert is measured on the new plants; the other oracles' leads wait on PR 9
-#: (docs/proposals/industrial-fixes.md).
+#: "Frozen scoring constants"). Any task not listed has none. On hvac the
+#: expert's optimal start runs to 13 steps and the oracle's to 18, half a night
+#: cycle.
 FIXED_LEAD = {"hvac": 18}
 
 

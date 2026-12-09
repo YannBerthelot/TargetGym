@@ -1,18 +1,17 @@
 """
 Gradient-based PID gain tuner using JAX autodiff.
 
-All target_gym environments are fully differentiable (pure JAX RK4 integration),
-so we can backpropagate through a complete closed-loop rollout to minimise ITAE
-(Integral of Time-Absolute Error) simultaneously across many setpoints.
+The environments are differentiable, so the tuner backpropagates through a
+closed-loop rollout to minimise ITAE (Integral of Time-Absolute Error) across
+many setpoints at once.
 
 Workflow
 --------
 1. Build a loss function with ``make_siso_pid_loss_fn`` or ``make_mimo_pid_loss_fn``.
 2. Pass it to ``tune_pid_gains`` (or ``tune_mimo_pid_gains`` for MIMO).
-3. Tuned gains are returned and can be copied into the factory defaults in pid.py.
 
-Per-env convenience wrappers (``tune_cstr_pid``, etc.) do all of the above in one
-call and print the resulting gains — run the module directly to re-tune everything:
+Per-env wrappers (``tune_cstr_pid``, etc.) do both and print the resulting
+gains. Run the module directly to re-tune everything:
 
     python -m target_gym.experts.pid_tuning
 """
@@ -32,9 +31,7 @@ from target_gym.experts.pid import (
     pid_step,
 )
 
-# ---------------------------------------------------------------------------
 # Loss function builders
-# ---------------------------------------------------------------------------
 
 
 def make_siso_pid_loss_fn(
@@ -60,10 +57,10 @@ def make_siso_pid_loss_fn(
         params         : Environment parameter struct (must have ``delta_t``).
         state_index    : Index of the controlled state in ``env.get_obs()``.
         setpoint_index : Index of the setpoint in ``env.get_obs()``.
-        reset_fn       : ``(key, params, target) -> EnvState`` — returns the
-                         initial state with the given target set. Must be
+        reset_fn       : ``(key, params, target) -> EnvState``, the initial
+                         state with the given target set. Must be
                          JAX-traceable (no Python branching on traced values).
-        target_range   : ``(lo, hi)`` — setpoint sweep range.
+        target_range   : ``(lo, hi)``, the setpoint sweep range.
         n_targets      : Number of setpoints to vmap over.
         n_steps        : Rollout length (defaults to ``params.max_steps_in_episode``).
         seed           : PRNG seed for ``env.reset_env``.
@@ -71,7 +68,7 @@ def make_siso_pid_loss_fn(
                          moves than the loop's one; the PID's move by default.
 
     Returns:
-        ``loss_fn(Kp, Ki, Kd) -> scalar`` — fully JIT/grad-able.
+        ``loss_fn(Kp, Ki, Kd) -> scalar``, JIT- and grad-able.
     """
     if n_steps is None:
         n_steps = int(params.max_steps_in_episode)
@@ -109,7 +106,7 @@ def make_siso_pid_loss_fn(
             (_, _), abs_errors = jax.lax.scan(
                 step_fn, (init_env_state, pid_state0), None, length=n_steps
             )
-            # ITAE: weight errors by normalised time — penalises slow settling
+            # ITAE: weight errors by normalised time, penalising slow settling
             weights = (jnp.arange(n_steps, dtype=jnp.float32) + 1.0) / n_steps
             return jnp.mean(weights * abs_errors)
 
@@ -149,7 +146,6 @@ def make_mimo_pid_loss_fn(
 
     t1_vals = jnp.linspace(target_ranges[0][0], target_ranges[0][1], n_targets)
     t2_vals = jnp.linspace(target_ranges[1][0], target_ranges[1][1], n_targets)
-    # Cartesian product via meshgrid → (n_targets^2, 2)
     T1, T2 = jnp.meshgrid(t1_vals, t2_vals, indexing="ij")
     target_pairs = jnp.stack([T1.ravel(), T2.ravel()], axis=-1)
 
@@ -206,9 +202,7 @@ def make_mimo_pid_loss_fn(
     return loss_fn
 
 
-# ---------------------------------------------------------------------------
 # Generic optimisers
-# ---------------------------------------------------------------------------
 
 
 def tune_pid_gains(
@@ -226,18 +220,15 @@ def tune_pid_gains(
 
     Gains are parametrised in log-magnitude space with a fixed sign:
         Kp = sign(init_Kp) * exp(log_kp)
-    This keeps magnitudes strictly positive and prevents sign flips during
-    optimisation while keeping the gradient numerically well-conditioned.
+    This keeps magnitudes positive and prevents sign flips.
 
-    For systems where the controller saturates most of the time (e.g. CSTR),
-    the ITAE loss alone is nearly flat for large Kp — the gains drift to
-    impractically large values without improving tracking.  Set ``l2_reg > 0``
-    (e.g. 1e-8) to add an L2 penalty on the gain magnitudes, which keeps them
-    in a reasonable range.
+    Where the controller saturates most of the time (e.g. CSTR) the ITAE loss is
+    nearly flat for large Kp, so the gains drift large. Set ``l2_reg > 0``
+    (e.g. 1e-8) to penalise the gain magnitudes.
 
     Args:
         loss_fn      : ``f(Kp, Ki, Kd) -> scalar``, must be JIT/grad-able.
-        init_Kp/Ki/Kd: Initial gains.  Sign is preserved throughout.
+        init_Kp/Ki/Kd: Initial gains. Sign is preserved throughout.
         n_grad_steps : Adam steps.
         lr           : Adam learning rate.
         l2_reg       : L2 regularisation coefficient on gain magnitudes
@@ -246,7 +237,7 @@ def tune_pid_gains(
         verbose      : Print loss and gains every 50 steps.
 
     Returns:
-        ``(Kp, Ki, Kd)`` — tuned gains.
+        ``(Kp, Ki, Kd)``, the tuned gains.
     """
     sign_Kp = float(jnp.sign(jnp.array(init_Kp))) or 1.0
     sign_Ki = float(jnp.sign(jnp.array(init_Ki))) or 1.0
@@ -304,7 +295,7 @@ def tune_mimo_pid_gains(
     Optimise 6 MIMO PID gains jointly by Adam gradient descent.
 
     Returns:
-        ``((Kp1, Ki1, Kd1), (Kp2, Ki2, Kd2))`` — tuned gains.
+        ``((Kp1, Ki1, Kd1), (Kp2, Ki2, Kd2))``, the tuned gains.
     """
     all_inits = list(init_gains_1) + list(init_gains_2)
     signs = [float(jnp.sign(jnp.array(g))) or 1.0 for g in all_inits]
@@ -336,9 +327,7 @@ def tune_mimo_pid_gains(
     return (g[0], g[1], g[2]), (g[3], g[4], g[5])
 
 
-# ---------------------------------------------------------------------------
 # Per-environment convenience tuners
-# ---------------------------------------------------------------------------
 
 
 def tune_cstr_pid(
@@ -355,8 +344,8 @@ def tune_cstr_pid(
     loss_fn = make_siso_pid_loss_fn(
         env,
         params,
-        state_index=0,  # T, the reactor temperature (version 5)
-        setpoint_index=4,  # its setpoint (version 8)
+        state_index=0,  # T, the reactor temperature
+        setpoint_index=4,  # its setpoint
         reset_fn=lambda key, p, target: env.reset_env(key, p)[1].replace(
             target_T=target
         ),
@@ -364,7 +353,7 @@ def tune_cstr_pid(
         target_range=(params.T_setpoint - 2.0, params.T_setpoint + 2.0),
         n_targets=16,
         n_steps=int(params.max_steps_in_episode),
-        # Version 8 has a second move, the feed: held where the reset left it.
+        # The second move, the feed, is held where the reset left it.
         to_action=lambda u, s: jnp.stack(
             [u, 2.0 * (s.q - params.q_min) / (params.q_max - params.q_min) - 1.0]
         ),
@@ -473,10 +462,10 @@ def tune_plane_pid(
     """
     Tune Airplane2D MIMO PID (power + stick) via gradient descent.
 
-    Both loops close on altitude error (target_altitude - z).  pid1 controls
+    Both loops close on altitude error (target_altitude - z). pid1 controls
     power (coarse, slow), pid2 controls stick (fast pitch correction).
-    Obs layout: [x_dot, z, z_dot, theta, theta_dot, gamma, target_altitude, power, stick]
-                  idx 0  1    2      3        4        5          6             7      8
+    Obs layout: [x_dot, z, z_dot, theta, theta_dot, gamma, target_altitude,
+    power, stick] (z is index 1, target_altitude index 6).
     """
     from target_gym.plane.env_jax import Airplane2D, PlaneParams
 
@@ -485,7 +474,6 @@ def tune_plane_pid(
     n_steps = int(params.max_steps_in_episode)
     dt = float(params.delta_t)
 
-    # obs indices
     z_idx = 1  # state: altitude
     tgt_idx = 6  # setpoint: target_altitude
 
@@ -496,7 +484,6 @@ def tune_plane_pid(
     )
     key = jax.random.PRNGKey(0)
 
-    # ITAE weights (computed once, outside the traced function)
     weights = (jnp.arange(n_steps, dtype=jnp.float32) + 1.0) / n_steps
 
     def loss_fn(Kp1, Ki1, Kd1, Kp2, Ki2, Kd2):
@@ -558,28 +545,20 @@ def tune_plane_pid(
     return (Kp1, Ki1, Kd1), (Kp2, Ki2, Kd2)
 
 
-# ---------------------------------------------------------------------------
 # 3D plane tuners  (heading / circle / figure-8)
-# ---------------------------------------------------------------------------
 #
-# Each 3D task has its own JAX-differentiable closed-loop rollout that
-# mirrors the python-stateful controllers in pid.py. The controllers are
-# purely functional for tracing (no Python-side accumulators).
+# Each 3D task has its own differentiable closed-loop rollout that mirrors the
+# controllers in pid.py.
 
 
 def _safe_step_env(env, key, env_state, action, params, done, safe_state):
     """Step env with a NaN-safe gradient on terminate.
 
-    Plain ``where(done, prev, step_env(prev, ...))`` masks the *forward* value
-    correctly but JAX's VJP for ``where`` evaluates both branches, so a NaN
-    coming out of ``step_env`` (e.g. from divergent post-terminal dynamics)
-    multiplied by 0 still yields NaN and poisons the Adam moments.
-
-    Trick: substitute a *tame* state for ``env_state`` *before* calling
-    ``step_env`` whenever ``done`` is True. ``step_env`` therefore always sees
-    a finite, well-conditioned input and produces finite gradients regardless
-    of how badly the closed-loop trajectory diverges after termination. The
-    outer ``where`` then freezes the visible state on the pre-done value.
+    Plain ``where(done, prev, step_env(prev, ...))`` masks the forward value
+    but JAX's VJP for ``where`` evaluates both branches, so a NaN from divergent
+    post-terminal dynamics still poisons the gradient. Instead a tame state
+    replaces ``env_state`` before ``step_env`` whenever ``done`` is True, and the
+    outer ``where`` freezes the visible state on its pre-done value.
     """
     safe_state = jax.lax.stop_gradient(safe_state)
     effective_state = jax.tree.map(
@@ -644,18 +623,13 @@ def tune_plane3d_heading_pid(
 
     env = Plane3DHeading()
     params = env.default_params
-    # Truncate rollout to avoid NaN gradients from BPTT over 10 000 steps.
-    # 2000 steps (~200 s) is enough to evaluate tracking quality while keeping
-    # BPTT gradients stable. Overridable so the smoke test can build,
-    # differentiate and step this loss -- which is where its failures live --
-    # without paying for the full rollout: at the shipped size those three tests
-    # were 149 s of a 1017 CPU-second fast job.
+    # The rollout is truncated to 2000 steps (~200 s): enough to judge tracking
+    # while keeping BPTT gradients stable. ``n_steps`` overrides it.
     n_steps = n_steps or min(int(params.max_steps_in_episode), 2_000)
     dt = float(params.delta_t)
 
     alt_lo, alt_hi = params.target_altitude_range
     hdg_lo, hdg_hi = params.target_heading_range
-    # Cartesian grid of setpoint pairs
     a_vals = jnp.linspace(alt_lo, alt_hi, n_targets)
     h_vals = jnp.linspace(hdg_lo, hdg_hi, n_targets)
     A, H = jnp.meshgrid(a_vals, h_vals, indexing="ij")
@@ -695,7 +669,6 @@ def tune_plane3d_heading_pid(
                 desired_bank = jnp.clip(desired_bank, -max_bank_rad, max_bank_rad)
                 bank_err = obs[6] - desired_bank
                 aileron = jnp.clip(Kp_bank * bank_err, -1.0, 1.0)
-                # Anti-windup on heading integrator
                 new_hdg_int = jnp.where(jnp.abs(aileron) >= 1.0, hdg_int, new_hdg_int)
                 action = jnp.array([cruise_power * 2.0 - 1.0, stick, aileron])
                 _, new_env_state, _, new_done, _ = _safe_step_env(
@@ -711,8 +684,8 @@ def tune_plane3d_heading_pid(
 
                 alt_err = jnp.abs(obs[10] - obs[2]) / (alt_hi - alt_lo + 1e-3)
                 hdg_cost = jnp.abs(hdg_err) / jnp.pi
-                # Saturate per-step cost when done so divergent post-terminal
-                # trajectories can't dominate the loss
+                # Saturate the cost when done so divergent post-terminal
+                # trajectories cannot dominate the loss.
                 step_cost = jnp.where(done, 2.0, alt_err + hdg_cost)
                 return (
                     new_env_state,
@@ -758,24 +731,21 @@ def tune_plane3d_heading_pid(
     return (g[0], g[1], g[2]), (g[3], g[4], g[5]), g[6]
 
 
-# ---------------------------------------------------------------------------
-# Tune all environments and save gains to src/target_gym/data/pid_gains.json
-# ---------------------------------------------------------------------------
+# Tune five PIDs and save their gains to src/target_gym/data/pid_gains.json
 
 
 def tune_all_and_save(verbose: bool = True, force: bool = False) -> None:
-    """Run all PID tuning routines and persist the results to src/target_gym/data/pid_gains.json.
+    """Tune the PIDs of cstr, first_order, four_tank, plane and plane3d_heading,
+    and save their gains to the gains store.
 
-    Results are saved incrementally after each environment so a crash mid-way
-    does not discard completed work.  Pass ``force=True`` to re-tune envs that
-    already have gains in the file.
+    Results are saved after each task, so a crash does not discard
+    completed work. Pass ``force=True`` to re-tune envs that already have gains.
     """
     import json
     import time
 
     from target_gym.experts.pid import _GAINS_FILE
 
-    # Load any partial results that may already exist.
     _GAINS_FILE.parent.mkdir(parents=True, exist_ok=True)
     if _GAINS_FILE.exists():
         with open(_GAINS_FILE) as f:
@@ -854,9 +824,7 @@ def tune_all_and_save(verbose: bool = True, force: bool = False) -> None:
         print(f"\n[pid_tuning] All environments tuned. Gains at {_GAINS_FILE}")
 
 
-# ---------------------------------------------------------------------------
-# Run all tuners and print gains ready to paste into pid.py
-# ---------------------------------------------------------------------------
+# Command line
 
 if __name__ == "__main__":
     import argparse
@@ -879,7 +847,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.env is not None:
-        # Single-env mode: find and run just the requested tuner.
         _single_map = {
             "cstr": tune_cstr_pid,
             "first_order": tune_first_order_pid,

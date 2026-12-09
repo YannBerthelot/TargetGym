@@ -1,36 +1,19 @@
 """Central registry of every single-agent TargetGym environment.
 
-Motivation
-----------
-Before this module existed, each environment was wired into the library by
-hand in several independent places -- ``target_gym.__init__``, the runner
-tables in ``target_gym.runners.runners``, the PID/MPC factory exports in
-``target_gym.experts.__init__``, and the test suite.  Nothing checked that
-those lists agreed, so an environment could silently fall out of one of them:
-``glass_furnace`` was fully implemented, complete with its own runner module,
-yet absent from every runner table, so ``make figures`` and ``make videos``
-never touched it.
-
-The registry is the single source of truth.  Anything that wants to iterate
-over "all environments" -- the conformance test suite, the runner CLI, the
-docs table -- reads it from here, so adding an environment to the library is
-one edit and a missing baseline is a test failure rather than silence.
+The registry is the single source of truth: the conformance tests, the runner CLI
+and the docs table all iterate over it, so adding an environment is one edit and
+a missing baseline is a test failure.
 
 The multi-agent formation is registered in its joint form: ``formation`` takes
-one action for every aircraft and returns their observations concatenated, so
-the shared contract, the baselines and the protocol apply to it as to any
-task. ``target_gym.formation.marl.FormationMARL`` is the same step with one
-observation and one action per aircraft, in the JaxMARL style.
+one action for every aircraft and returns their observations concatenated.
+``target_gym.formation.marl.FormationMARL`` is the same step with one observation
+and one action per aircraft, in the JaxMARL style.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterator, cast
-
-# ---------------------------------------------------------------------------
-# Groups
-# ---------------------------------------------------------------------------
 
 #: Human-readable name for each group, in the order they should be presented.
 GROUPS: dict[str, str] = {
@@ -42,10 +25,8 @@ GROUPS: dict[str, str] = {
 
 
 # How a registry name is written for a human. Only the names that
-# ``name.replace("_", " ").title()`` gets wrong need an entry -- that fallback
-# turns acronyms into words ("Cstr", "Hvac") and lowercases the chemistry
-# ("Ph Neutralization"). Kept here rather than in the documentation scripts
-# because more than one of them needs it and two copies would drift.
+# ``name.replace("_", " ").title()`` gets wrong need an entry. Kept here because
+# more than one documentation script needs it.
 DISPLAY_NAMES: dict[str, str] = {
     "cstr": "CSTR",
     "hvac": "Building HVAC",
@@ -105,7 +86,7 @@ class EnvSpec:
     params_cls:
         The ``EnvParams`` subclass for this environment.
     make_pid:
-        Zero-argument callable returning a *stateful* PID controller -- an
+        Zero-argument callable returning a *stateful* PID controller: an
         object with ``reset()`` and ``__call__(obs) -> action``.  ``None``
         means no PID baseline exists for this environment yet.
     make_mpc:
@@ -194,13 +175,8 @@ class EnvSpec:
     # Behavioural version of the environment, part of its public identity as
     # ``<name>-v<version>``. Bump it whenever the dynamics, the reward, the
     # parameters or the observation layout change, so that a published number
-    # keeps meaning what it meant.
-    #
-    # Versioning starts at v1 in the 0.6 release. v2 is the floor-normalised
-    # reward (docs/reward-shaping.md), and some tasks have reached v3 since.
-    # The v1 reward is still constructible with ``reward_version=1`` on any
-    # params, and the v1 baselines are kept in
-    # ``src/target_gym/data/baseline_returns_v1.json``.
+    # keeps meaning what it meant. The v1 reward is still constructible with
+    # ``reward_version=1``.
     version: int = 2
     tuned_gains_key: str | None = None
     #: Further ``pid_gains.json`` keys the task's expert reads, hashed into its
@@ -285,13 +261,8 @@ class EnvSpec:
         return self.make_env().default_params.replace(**overrides)
 
 
-# ---------------------------------------------------------------------------
-# Lazy factories
-#
-# Importing the environments eagerly would make ``import target_gym.registry``
-# pull in matplotlib and pygame.  Each factory therefore
-# imports inside the call, so the registry itself stays cheap to import.
-# ---------------------------------------------------------------------------
+# Lazy factories: each imports inside the call, so the registry stays cheap to
+# import (no matplotlib or pygame).
 
 
 def _plane():
@@ -595,10 +566,6 @@ def _shared_oracle(name: str) -> tuple[str, ...]:
     return (f"data/oracle_horizons/{name}.json", f"data/oracle_widths/{name}.json")
 
 
-# ---------------------------------------------------------------------------
-# The registry
-# ---------------------------------------------------------------------------
-
 _SPECS: tuple[EnvSpec, ...] = (
     # -- Aircraft -----------------------------------------------------------
     EnvSpec(
@@ -624,13 +591,8 @@ _SPECS: tuple[EnvSpec, ...] = (
             "zone_onset_range": (0.0, 0.0),
         },
         noise_fields=("turbulence_sigma",),
-        # v4: Amendment 2, the job (plane/PHYSICS.md): protected limits, air
-        # data read, established start, a turbulence zone, band costs.
         fingerprint_sources=("scenarios.py",),
         scenarios=_scenarios("suite", module="target_gym.plane.scenarios"),
-        # v5: Amendment 3 (plane/PHYSICS.md): cruise at FL290 to 370, the light
-        # zone's sigma re-derived there, and a scenario suite.
-        # v7: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=7,
     ),
     # The same aircraft on ATC's level and speed clearances (plane_energy, Extra
@@ -654,20 +616,12 @@ _SPECS: tuple[EnvSpec, ...] = (
         tuned_gains_key="plane",
         oracle_data=_shared_oracle("plane_energy"),
         disturbance_fields=("gust_x", "gust_z"),
-        # Stressed: heavier gusts, in a zone from the first step (the scored
-        # episode puts its zone anywhere, plane/PHYSICS.md).
         disturbance_overrides={
             "turbulence_sigma": 3.0,
             "zone_onset_range": (0.0, 0.0),
         },
         noise_fields=("turbulence_sigma",),
-        # v6: the 2D plant's Amendment 2 changes (plane/PHYSICS.md).
-        # v7: Amendment 2's job: ATC clearances, scored on the AIM and RVSM
-        # bands (plane/PHYSICS.md). v8: the altitude band travels with the
-        # 500 fpm profile instead of starting where it ends.
-        # One scenario, declared to carry the stream's numbers.
         scenarios=_scenarios("energy_suite", module="target_gym.plane.scenarios"),
-        # v10: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=10,
     ),
     EnvSpec(
@@ -680,17 +634,12 @@ _SPECS: tuple[EnvSpec, ...] = (
         tuned_gains_key="plane",
         oracle_data=_shared_oracle("plane_sine"),
         disturbance_fields=("gust_x", "gust_z"),
-        # Stressed: heavier gusts, in a zone from the first step (the scored
-        # episode puts its zone anywhere, plane/PHYSICS.md).
         disturbance_overrides={
             "turbulence_sigma": 3.0,
             "zone_onset_range": (0.0, 0.0),
         },
         noise_fields=("turbulence_sigma",),
-        # v4: the 2D plant's Amendment 2 changes (plane/PHYSICS.md)
-        # One scenario, declared to carry the stream's numbers.
         scenarios=_scenarios("sine_suite", module="target_gym.plane.scenarios"),
-        # v6: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=6,
     ),
     EnvSpec(
@@ -709,7 +658,6 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         tuned_gains_key="plane3d_heading",
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
-        # Stressed: heavier gusts, in a zone from the first step.
         disturbance_overrides={
             "turbulence_sigma": 3.0,
             "zone_onset_range": (0.0, 0.0),
@@ -725,14 +673,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/scenarios.py",
             "plane/stream_events.py",
         ),
-        # v6: Amendment 2 (plane3d/PHYSICS.md): protected limits, air data,
-        # established start, a turbulence zone, heading select scored on the RVSM, AIM and ACS bands.
         scenarios=_scenarios("heading_suite", module="target_gym.plane3d.scenarios"),
-        # v7: Amendment 3 (plane3d/PHYSICS.md): the protected 30 deg bank,
-        # vectors every 150 s, and a scenario suite.
-        # v9: re-record pass, 2026-11-12: long strata (#173), stream fixes.
-        # Still v9, unreleased (owner, 2026-11-23): the heading band travels
-        # at a 25 deg turn's rate, and the suite has no steady wind.
         version=9,
     ),
     EnvSpec(
@@ -752,24 +693,18 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         make_mpc=_mpc("make_plane3d_mpc", module="target_gym.plane3d.oracle"),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
-        # Stressed: heavier gusts, in a zone from the first step.
         disturbance_overrides={
             "turbulence_sigma": 3.0,
             "zone_onset_range": (0.0, 0.0),
         },
         noise_fields=("turbulence_sigma",),
-        # The 2D aircraft's dynamics, which the 3D model extends, and the
-        # TECS its experts fly (an experts file, so in the baseline
-        # fingerprint only).
         fingerprint_sources=(
             "plane/dynamics.py",
             "plane/experts_tecs.py",
             "plane/scenarios.py",
             "plane/stream_events.py",
         ),
-        # One scenario, declared to carry the stream's numbers.
         scenarios=_scenarios("circle_suite", module="target_gym.plane3d.scenarios"),
-        # v6: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=6,
     ),
     EnvSpec(
@@ -787,15 +722,11 @@ _SPECS: tuple[EnvSpec, ...] = (
             "earlier cost, so the room is not measured (charter rule 9)."
         ),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
-        # Stressed: heavier gusts, in a zone from the first step.
         disturbance_overrides={
             "turbulence_sigma": 3.0,
             "zone_onset_range": (0.0, 0.0),
         },
         noise_fields=("turbulence_sigma",),
-        # The 2D aircraft's dynamics, which the 3D model extends, and the
-        # TECS its experts fly (an experts file, so in the baseline
-        # fingerprint only).
         fingerprint_sources=(
             "plane/dynamics.py",
             "plane/experts_tecs.py",
@@ -803,17 +734,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/scenarios.py",
             "plane/stream_events.py",
         ),
-        # v6: Amendment 2 (plane3d/PHYSICS.md): protected limits, air data,
-        # established start, a turbulence zone, the holding pattern's own legs, turns and speed, scored on the RVSM, AIM and ACS bands.
         scenarios=_scenarios("racetrack_suite", module="target_gym.plane3d.scenarios"),
-        # v7: Amendment 3 (plane3d/PHYSICS.md): the protected 30 deg bank and
-        # a scenario suite with steady winds.
-        # v8: the altitude band is the ACS holding tolerance, +-100 ft, at the
-        # hold's FL100 to FL260, below RVSM airspace (plane3d/PHYSICS.md).
-        # v10: re-record pass, 2026-11-12: long strata (#173), stream fixes.
-        # Still v10, unreleased (owner, 2026-11-23): the hold costs its fuel,
-        # is assigned green dot and prices only the maximum holding airspeed
-        # (plane3d/hold.py).
         version=10,
     ),
     EnvSpec(
@@ -833,25 +754,18 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         make_mpc=_mpc("make_plane3d_mpc", module="target_gym.plane3d.oracle"),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
-        # Stressed: heavier gusts, in a zone from the first step.
         disturbance_overrides={
             "turbulence_sigma": 3.0,
             "zone_onset_range": (0.0, 0.0),
         },
         noise_fields=("turbulence_sigma",),
-        # The 2D aircraft's dynamics, which the 3D model extends, and the
-        # TECS its experts fly (an experts file, so in the baseline
-        # fingerprint only).
         fingerprint_sources=(
             "plane/dynamics.py",
             "plane/experts_tecs.py",
             "plane/scenarios.py",
             "plane/stream_events.py",
         ),
-        # v4: the distance to the curve observed as the tracked output.
-        # One scenario, declared to carry the stream's numbers.
         scenarios=_scenarios("figure8_suite", module="target_gym.plane3d.scenarios"),
-        # v7: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=7,
     ),
     EnvSpec(
@@ -890,9 +804,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/scenarios.py",
             "plane/stream_events.py",
         ),
-        # One scenario, declared to carry the stream's numbers.
         scenarios=_scenarios("patrol_suite", module="target_gym.patrol.scenarios"),
-        # v6: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=6,
     ),
     EnvSpec(
@@ -946,9 +858,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/scenarios.py",
             "plane/stream_events.py",
         ),
-        # One scenario, declared to carry the stream's numbers.
         scenarios=_scenarios("patrol_suite", module="target_gym.patrol.scenarios"),
-        # v6: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=6,
     ),
     # -- Process control ----------------------------------------------------
@@ -969,18 +879,6 @@ _SPECS: tuple[EnvSpec, ...] = (
             "(cstr/oracle.py)."
         ),
         tuned_gains_key="cstr",
-        # v5 (charter Amendment 3): a PARSEX-like jacketed reactor with the
-        # jacket in code, cooling water as the move, a high-temperature
-        # interlock, temperature as the job, scenarios.
-        # v6: cooling water enters at 29.9 C and runs to 136 g/s, so the design
-        # point takes S1's 120 g/s [S1, p. 6, Fig. 2]; catalyst_loss is S1's
-        # 40 % as a 90 min decay, not a step [S1, p. 6]; the feed follows the
-        # room through the day across S1's 23.1 to 24.9 C [S1, Tables 3, 4].
-        # v7: re-record pass, 2026-11-12: long strata (#173), stream fixes.
-        # v8 (owner, 2026-11-24): run for what it makes. The feed is a second
-        # move [S1, Table 1; S13], the score is lost nameplate production with
-        # product off-spec outside 1 K of the setpoint, windows start with the
-        # water valve at 95 % [S13], and a setpoint move is a one-hour ramp.
         version=8,
         scenarios=_scenarios(
             "cstr_scenarios", module="target_gym.pc_gym.cstr.scenarios"
@@ -998,14 +896,10 @@ _SPECS: tuple[EnvSpec, ...] = (
         make_mpc=_mpc(
             "make_first_order_mpc", module="target_gym.pc_gym.first_order.oracle"
         ),
-        # 150 steps, twice the 63 steps the SIMC PI takes to come within twice
-        # the level it holds. At 100 the scored hold was the last 37 steps.
+        # 150 steps, about twice the 63 steps the SIMC PI takes to settle.
         tuned_gains_key="first_order",
         oracle_data=_shared_oracle("first_order"),
-        # v5: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=5,
-        # One scenario, the window as scored, declared for the stream's target
-        # changes (long-strata draft 4, S1).
         scenarios=_scenarios(
             "first_order_scenarios", module="target_gym.pc_gym.first_order.scenarios"
         ),
@@ -1029,15 +923,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "tracks levels to 1 mm, and no plant family stands behind its "
             "flow-split zero (charter Amendment 3)"
         ),
-        # 4: the levels are read through instruments (PHYSICS.md, Readings).
-        # 5 (charter Amendment 2): the Lund rig's P+ constants, no trip, an
-        # overflowing rim, and an episode of setpoint steps from the operating
-        # point with an extra upper outlet and a cup. 6: failure_cost 0, as
-        # for every plant with no trip (charter B5).
-        # v7: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=7,
-        # One scenario, the window as scored, declared for the stream's event
-        # rate (long-strata draft 4, S1).
         scenarios=_scenarios(
             "four_tank_scenarios", module="target_gym.pc_gym.four_tank.scenarios"
         ),
@@ -1059,16 +945,8 @@ _SPECS: tuple[EnvSpec, ...] = (
         # The buffer flow's OU innovation, zeroed for the oracle, which rolls
         # the simulator and would otherwise plan on one seed's draws.
         noise_fields=("q2_noise_std",),
-        # v4 (charter Amendment 2): the permit zone with its 60 min timed
-        # limit, diversion below pH 5, acid strength upsets, a 2 h episode from
-        # established operation, and a job score in reagent litres. v5
-        # (Amendment 3): two 10 min stages with a valve each, a finite
-        # diversion basin pumped back, influent flow swings, scenarios.
-        # v6: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=6,
-        # Rebuilt on the shared solver (#199), so its oracle reads the solver's
-        # modules and its horizon and widths files; declaring them puts them in
-        # the oracle's fingerprint alone, as for every task on the solver.
+        # On the shared solver: declaring its data puts it in the oracle's fingerprint alone.
         oracle_data=_shared_oracle("ph_neutralization"),
         scenarios=_scenarios(
             "ph_neutralization_scenarios",
@@ -1095,21 +973,6 @@ _SPECS: tuple[EnvSpec, ...] = (
         # of the analyser-fed expert. The column is the slowest environment per
         # step (80 states, 16 substeps for stability).
         tuned_gains_key="distillation",
-        # v3 observes the stage-15 temperature, the thermocouple the base
-        # layer's temperature loop holds. v5 (charter Amendment 2): product
-        # zones instead of trips, feed-rate and composition steps [D1, Fig.
-        # 18], the feed flow observed, and a job score in kmol of boilup.
-        # The feed steps are drawn at reset, so no step key moves them: no
-        # ``disturbance_fields``. v6 (charter Amendment 3): D2's realistic
-        # drums, specs at the family's give-away margin, scenario suite. v7:
-        # failure_cost 0, as for every plant with no trip (charter B5).
-        # v8: light key lost to the bottoms is priced at 100 kmol of boilup a
-        # kmol, Column A's distillate over bottoms price and energy [D8].
-        # v9: re-record pass, 2026-11-12: long strata (#173), stream fixes.
-        # Still v9, unreleased (owner, 2026-11-23): the distillate's give-away
-        # priced at its premium over the bottoms [D8], and off-spec distillate
-        # sold a grade down [D9] in place of a second pass; the bottoms' second
-        # pass in a term of its own, ``reprocess`` (owner, 2026-11-29).
         version=9,
         scenarios=_scenarios(
             "distillation_scenarios", module="target_gym.pc_gym.distillation.scenarios"
@@ -1127,8 +990,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "make_glass_furnace_pid_controller",
             module="target_gym.glass_furnace.experts",
         ),
-        # Attempt 3 (2026-11-08) replaced the plant. Its oracle plans the reward on
-        # the env's own step with the episode's foresight (glass_furnace/oracle.py).
+        # Plans the reward on the env's own step with the episode's foresight.
         make_mpc=_mpc(
             "make_glass_furnace_mpc", module="target_gym.glass_furnace.oracle"
         ),
@@ -1144,8 +1006,6 @@ _SPECS: tuple[EnvSpec, ...] = (
         tuned_gains_key="glass_furnace",
         disturbance_fields=("walk",),
         scenarios=_glass_furnace_scenarios,
-        # v5: fining is a time-temperature integral, not the peak (PHYSICS.md).
-        # v6: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=6,
     ),
     EnvSpec(
@@ -1156,15 +1016,12 @@ _SPECS: tuple[EnvSpec, ...] = (
         make_pid=_pid(
             "make_reactor_pid_controller", module="target_gym.reactor.experts"
         ),
-        # The oracle plans the whole day on a knot model with the turbine as a
-        # move (reactor/oracle.py), on the shared solver. It reads no data file:
-        # the horizon summary stays as the record of the rods' loop on Tavg, and
-        # naming it keeps the solver's modules in the oracle's fingerprint. The
-        # smoothing widths left with the five-minute oracle it replaced.
+        # Plans the whole day on a knot model with the turbine as a move, on the shared
+        # solver. The horizon summary is named so the solver's modules stay in the
+        # oracle's fingerprint.
         make_mpc=_mpc("make_reactor_mpc", module="target_gym.reactor.oracle"),
         tuned_gains_key="reactor",
         oracle_data=("data/oracle_horizons/reactor.json",),
-        # v10: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=10,
         noise_fields=("demand_sigma",),
         scenarios=_scenarios("suite", module="target_gym.reactor.scenarios"),
@@ -1176,39 +1033,17 @@ _SPECS: tuple[EnvSpec, ...] = (
         params_cls=_LazyParams("target_gym.hvac.env", "HVACParams"),
         make_pid=_pid("make_hvac_pid_controller", module="target_gym.hvac.experts"),
         make_mpc=_mpc("make_hvac_mpc", module="target_gym.hvac.oracle"),
-        # v4 (charter Amendments 1 and 2): a TABS concrete slab between the
-        # supply water and the room ([9]'s first-order model), supply water
-        # as the action, the 21 to 26 C band at all hours with no setback,
-        # two-week episodes from established operation, a score in euros of
-        # heat and kelvin-hours of discomfort (hvac/PHYSICS.md).
         tuned_gains_key="hvac",
         oracle_data=_shared_oracle("hvac"),
         disturbance_fields=("weather_dev",),
         noise_fields=("T_out_noise_std",),
-        # v5 (Amendment 3): supply capped at 49 C [14], a brine heat pump whose
-        # COP falls with supply temperature, a three-period tariff, comfort
-        # priced as lost office work, a day-ahead forecast in the observation,
-        # and a scenario suite.
         scenarios=_hvac_scenarios,
         evaluation=_hvac_evaluation,
-        # v6: re-record pass, 2026-11-12: long strata (#173), stream fixes.
-        # Re-stamped in place on 2026-11-23 (v6 is in no release): the heat
-        # source's size, 38 W/m^2 [13], and a reset that meets the band when
-        # the office opens (hvac review; owner's decision). Re-stamped in place
-        # again on 2026-11-24 (the evaluation cut, owner's decision): twelve-day
-        # episodes scored on days 4 to 10, three scenarios with the low-gains
-        # and sunny weeks folded into normal and the shoulder season, lines on
-        # five seeds and five more where the saving is unclear. And on
-        # 2026-11-25 (the hvac review's fixes, owner's decisions): comfort_price
-        # derived from its four numbers, stored heat charged at the valle price
-        # over the design COP and the light mass class beside the slab; on
-        # 2026-11-26 the roof restored (a top storey), re-stamped in place.
         version=6,
     ),
     EnvSpec(
         name="cement_kiln",
         group="industrial",
-        # v5: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=5,
         env_factory=_cement_kiln,
         params_cls=_LazyParams("target_gym.cement_kiln.env", "CementKilnParams"),
@@ -1225,8 +1060,6 @@ _SPECS: tuple[EnvSpec, ...] = (
         # mean (``plan_params``) rather than on one fixed noise path.
         oracle_data=_shared_oracle("cement_kiln"),
         noise_fields=("feed_noise_std",),
-        # One scenario, the normal kiln as scored, declared for the stream's
-        # target-change rate (long-strata draft 4, S1).
         scenarios=_scenarios(
             "cement_kiln_scenarios", module="target_gym.cement_kiln.scenarios"
         ),
@@ -1240,19 +1073,11 @@ _SPECS: tuple[EnvSpec, ...] = (
             "make_boiler_drum_pid_controller", module="target_gym.boiler_drum.experts"
         ),
         make_mpc=_mpc("make_boiler_drum_mpc", module="target_gym.boiler_drum.oracle"),
-        # v4 (charter Amendments 1 and 2): Astrom and Bell's published model,
-        # the sourced timed level trips, a load plan ramping at 1 to 2 %/min
-        # over an hour, and a score in tonnes of steam off the plan
-        # (boiler_drum/PHYSICS.md).
         tuned_gains_key="boiler_drum",
         # The load plan is drawn at reset and read by the agent: no hidden
         # disturbance moves with the step's key.
         oracle_data=_shared_oracle("boiler_drum"),
-        # v5 (Amendment 3): scenarios with an ID fan runback and a feed pump
-        # trip, ramps over the family's 1 to 6 %/min, a score in GBP at the
-        # imbalance price past the steam meter's resolution.
         scenarios=_boiler_drum_scenarios,
-        # v6: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=6,
         extra=(
             "solved as scored (charter J5, owner's decision of 2026-11-24): the "
@@ -1277,11 +1102,6 @@ _SPECS: tuple[EnvSpec, ...] = (
         make_mpc=_mpc(
             "make_wind_turbine_mpc", module="target_gym.energy.wind_turbine.oracle"
         ),
-        # v5 (charter Amendment 3): the tower's fore-aft mode on the rotor's
-        # thrust, the overspeed feather as the one trip, 10 min windows of
-        # above-rated operation in six scenarios, and a score in dollars: lost
-        # production against the available power, tower fatigue and pitch wear
-        # at their shares of the turbine's cost (energy/wind_turbine/PHYSICS.md).
         tuned_gains_key="wind_turbine",
         oracle_data=_shared_oracle("wind_turbine"),
         noise_fields=("turbulence_iref",),
@@ -1289,7 +1109,6 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_scenarios(
             "wind_turbine_scenarios", module="target_gym.energy.wind_turbine.scenarios"
         ),
-        # v6: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=6,
     ),
     EnvSpec(
@@ -1301,18 +1120,11 @@ _SPECS: tuple[EnvSpec, ...] = (
             "make_battery_pid_controller", module="target_gym.energy.battery.experts"
         ),
         make_mpc=_mpc("make_battery_mpc", module="target_gym.energy.battery.oracle"),
-        # v4 (charter Amendments 1 and 2): an LFP Megapack whose BMS reports a
-        # drifting state of charge, selling Dynamic Regulation for one 4 h EFA
-        # block, steered by its baseline past gate closure, and scored in MW h
-        # of availability lost (energy/battery/PHYSICS.md).
         tuned_gains_key="battery",
         # The regulation signal's innovation, and the BMS error drawn at reset.
         noise_fields=("signal_std", "soc_error_std"),
         disturbance_fields=("regulation",),
-        # v5 (Amendment 3): the named property is the 60 to 90 min gate-closure
-        # delay; energy priced at the GB wholesale price; six scenarios.
         scenarios=_battery_scenarios,
-        # v6: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=6,
         extra=(
             "failed acceptance (J2, 2026-11-15, owner's decision): null "
@@ -1340,12 +1152,6 @@ _SPECS: tuple[EnvSpec, ...] = (
         make_mpc=_mpc(
             "make_unstable_cstr_mpc", module="target_gym.pc_gym.unstable_cstr.oracle"
         ),
-        # v5 (charter Amendment 3): an LDPE-like adiabatic autoclave at its
-        # documented unstable steady state, initiator flow as the move, a
-        # high-temperature trip, temperature as the job, scenarios.
-        # v6: the cold monomer feed wanders 1 K around its 353 K over 10 min
-        # (size and period ours), so the normal day moves the unstable point.
-        # v7: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=7,
         extra=(
             "measures state knowledge, not control (2026-11-15, owner's "
@@ -1380,7 +1186,6 @@ _SPECS: tuple[EnvSpec, ...] = (
         # 20-second demand blocks, with no effectiveness_overrides.
         tuned_gains_key="compressor_surge",
         oracle_data=_shared_oracle("compressor_surge"),
-        # Owner, 2026-11-25: shipped as a documented finding until a later update.
         baselines_note=(
             "The shipped expert fails its own stability check. It is a PI pair "
             "(speed holds the pressure, the recycle valve holds the surge margin) "
@@ -1395,11 +1200,8 @@ _SPECS: tuple[EnvSpec, ...] = (
         # demand_sigma is its stationary sd.
         disturbance_fields=("demand_dev",),
         noise_fields=("demand_sigma",),
-        # No fingerprint_sources: the package imports only itself and the
-        # shared plumbing. v4 (charter Amendment 3): the counted-surge trip,
-        # the valve's positioner lag, a constant header setpoint, a recycle
-        # energy score inside a header zone, scenarios.
-        # v5: re-record pass, 2026-11-12: long strata (#173), stream fixes.
+        # No fingerprint_sources: the package imports only itself and the shared
+        # plumbing.
         version=5,
         scenarios=_scenarios(
             "compressor_surge_scenarios", module="target_gym.compressor_surge.scenarios"
@@ -1453,11 +1255,9 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
             "patrol/scenarios.py",
         ),
-        # One scenario, declared to carry the stream's numbers.
         scenarios=_scenarios(
             "formation_suite", module="target_gym.formation.scenarios"
         ),
-        # v5: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=5,
     ),
     EnvSpec(
@@ -1486,9 +1286,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/scenarios.py",
             "plane/stream_events.py",
         ),
-        # One scenario, declared to carry the stream's numbers.
         scenarios=_scenarios("wake_surf_suite", module="target_gym.patrol.scenarios"),
-        # v3: re-record pass, 2026-11-12: long strata (#173), stream fixes.
         version=3,
     ),
 )
