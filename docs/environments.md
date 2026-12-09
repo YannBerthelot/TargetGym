@@ -57,19 +57,19 @@ To pick one by what you want to test, see
 | `formation` | `formation-v5` | Extra, never scored | (74,) | (9,) | lead altitude (m), wingman 0 slot error (m), wingman 1 slot error (m) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/formation/PHYSICS.md) |
 | `wake_surf` | `wake_surf-v3` | Under review, not scored | (26,) | (3,) | distance across the wake (m) | yes | no | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/patrol/PHYSICS.md) |
 
-> `plane` -- No oracle ships until the 2D oracle is rebuilt for the Amendment 2 score (+-65 ft and +-10 kt bands, plane/PHYSICS.md): the shipped model plans the earlier quadratic cost, so plane's room is not measured (charter rule 9).
+> `plane` -- No oracle ships: the shipped planner still plans the earlier quadratic cost, not the scored +-65 ft and +-10 kt bands (plane/PHYSICS.md), so plane's room is not measured.
 
-> `plane_energy` -- No oracle ships until the 2D oracle is rebuilt for the Amendment 2 score (clearances on the AIM and RVSM bands, plane/PHYSICS.md): the shipped model plans the earlier cost, so plane_energy's room is not measured (charter rule 9).
+> `plane_energy` -- No oracle ships: the shipped planner still plans the earlier cost, not the scored clearances on the AIM and RVSM bands (plane/PHYSICS.md), so plane_energy's room is not measured.
 
-> `plane3d_heading` -- No oracle ships until the 3D oracle is rebuilt for the Amendment 2 score (heading select scored on the RVSM, AIM and ACS bands, plane3d/PHYSICS.md): the shipped model plans the earlier cost, so the room is not measured (charter rule 9).
+> `plane3d_heading` -- No oracle ships: the shipped planner still plans the earlier cost, not the scored heading select on the RVSM, AIM and ACS bands (plane3d/PHYSICS.md), so the room is not measured.
 
-> `plane3d_racetrack` -- No oracle ships until the 3D oracle is rebuilt for the Amendment 2 score (the holding pattern's bands and its fuel, plane3d/PHYSICS.md): the shipped model plans the earlier cost, so the room is not measured (charter rule 9).
+> `plane3d_racetrack` -- No oracle ships: the shipped planner still plans the earlier cost, not the holding pattern's scored bands and its fuel (plane3d/PHYSICS.md), so the room is not measured.
 
-> `patrol_range_bearing` -- The PID is a lead-state estimator feeding the same formation hold the full-observation variant uses. Range with azimuth and elevation is a complete relative-position measurement, so the only unobservable quantity is the lead's heading, which the slot needs because it is expressed in the lead's frame; the estimator takes the lead's velocity as the filtered rate of its position, with the follower's own motion added back, and its heading from that track less the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true state, so it is a full-state bound, not a range-and-bearing controller. On a task defined by what the observation withholds, its score measures information and control together: what the hidden lead state is worth plus what a policy leaves on the table. It never reads the observation, so its per-step costs equal patrol's seed for seed.
+> `patrol_range_bearing` -- The PID is a lead-state estimator feeding the formation hold patrol uses. Range, azimuth and elevation fix the relative position, so only the lead's heading is hidden, and the slot needs it because the slot is set in the lead's frame; the estimator takes the lead's velocity from its filtered position track, with the follower's own motion added back, and its heading from that track less the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true state, so it is a full-state bound, not a range-and-bearing controller, and its costs equal patrol's seed for seed.
 
 > `formation` -- The PID flies the lead seat as a formation lead: the 3D heading task's course hold and pitch on height, aimed at the heading the route commands, at a set power, so its wingmen have a steady reference. Each wingman seat flies the patrol's formation hold. The MPC slot is the patrol oracle's design applied to the whole formation: the patrol's lead autopilot in the lead seat and its twin-autopilot law in each wingman seat, with one residual planner over every seat on the team cost.
 
-> `wake_surf` -- No MPC ships yet: the patrol's twin-autopilot oracle plans the slot, not the station's economy, and the shared solver is not wired to this task (owner, 2026-11-10).
+> `wake_surf` -- No MPC ships yet: the patrol's twin-autopilot oracle plans the slot, not the station's economy, and the shared solver is not wired to this task.
 
 ## Process Control
 
@@ -84,7 +84,7 @@ To pick one by what you want to test, see
 | `distillation` | `distillation-v9` | Scored | (8,) | (2,) | yD (mole fraction), xB (mole fraction) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/distillation/PHYSICS.md) |
 | `unstable_cstr` | `unstable_cstr-v7` | Extra, never scored | (3,) | (1,) | T (K) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/unstable_cstr/PHYSICS.md) |
 
-> `cstr` -- Version 8 (the reactor run for what it makes, owner's decision of 2026-11-24) ships no oracle: its planner model is not written for two moves and the production score, and the owner decided the same day that 0.8.0 does not need it. The ceiling is pc_gym.foresight's (cstr/oracle.py).
+> `cstr` -- No oracle ships: its planner model is not written for the two moves and the production score. The task's card records an MPC that reads only the observation instead.
 
 ## Industrial / Energy
 
@@ -99,9 +99,9 @@ To pick one by what you want to test, see
 | `boiler_drum` | `boiler_drum-v6` | Extra, never scored | (12,) | (2,) | drum level (m), drum pressure (bar) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/boiler_drum/PHYSICS.md) |
 | `compressor_surge` | `compressor_surge-v5` | Under review, not scored | (8,) | (2,) | header pressure (kPa) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/compressor_surge/PHYSICS.md) |
 
-> `glass_furnace` -- The plant was rebuilt (attempt 3: a float melter in two dimensions, scored in money on fuel and lost glass). The PID is the reference ladder's first rung, a PI on the cold-end fining reading two sigma above its pass mark. The oracle plans the valve on the env's own step and reward, with the episode's walks foreseen when given its seed, by SLSQP, which does not converge on this plant: its plans bound the ceiling from above (glass_furnace/oracle.py).
+> `glass_furnace` -- The PID is the reference ladder's first rung, a PI on the cold-end fining reading two sigma above its pass mark. The oracle plans the valve on the env's own step and reward, foreseeing the episode's walks when given its seed, by SLSQP. SLSQP does not converge on this plant, so the oracle's plans bound the best cost from above (glass_furnace/oracle.py).
 
-> `compressor_surge` -- The shipped expert fails its own stability check. It is a PI pair (speed holds the pressure, the recycle valve holds the surge margin) with a backup line and rate action, tuned by its recipe. With the valve's 0.15 s dead time the two loops together grow instead of settling, so the valve swings open and shut in a limit cycle. It keeps its surge margin and does not trip the plant, but it spends recycle energy a settled controller would not: read it as a weak expert, not a tuned one (compressor_surge/PHYSICS.md, section 7).
+> `compressor_surge` -- The shipped expert fails its own stability check. It is a PI pair (speed holds the pressure, the recycle valve holds the surge margin) with a backup line and rate action, tuned by its recipe. With the valve's 0.15 s dead time the two loops grow instead of settling, so the valve swings open and shut in a limit cycle. It keeps its surge margin and does not trip the plant, but it spends recycle energy a settled controller would not: read it as a weak expert (compressor_surge/PHYSICS.md, section 7).
 
 ## Renewable Energy
 

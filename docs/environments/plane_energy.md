@@ -82,7 +82,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 Not measured. A PID ships and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
 
-No oracle ships until the 2D oracle is rebuilt for the Amendment 2 score (clearances on the AIM and RVSM bands, plane/PHYSICS.md): the shipped model plans the earlier cost, so plane_energy's room is not measured (charter rule 9).
+No oracle ships: the shipped planner still plans the earlier cost, not the scored clearances on the AIM and RVSM bands (plane/PHYSICS.md), so plane_energy's room is not measured.
 
 ## Arguments
 
