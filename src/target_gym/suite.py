@@ -14,7 +14,9 @@ expert is the 0.5 ring, a policy worse than the expert falls inside it, and 0
 is as far below the expert as the ceiling (or the best known) is above. A task
 with no room (its expert already within the ceiling, or a best known move
 under ``MIN_REACH_ROOM`` times cheaper than the expert's) has no point, and a
-capability is the mean of its tasks' points.
+capability is the mean of its tasks' points. Only a scored task
+(``charter.FLAGSHIP``) has a point: the tags of the others say what they will
+probe when they join.
 
 Profile a policy::
 
@@ -33,38 +35,34 @@ import math
 import numpy as np
 
 from target_gym import scoring
+from target_gym.charter import FLAGSHIP
 
 __all__ = ["AXES", "CAPABILITIES", "LABELS", "plot_profile", "profile"]
 __all__ += ["MIN_REACH_ROOM", "radius", "references", "run_suite"]
 
-#: The capabilities, in their order around the radar.
+#: The capabilities, in their order around the radar. An Extra task carries no
+#: tag, so an axis is here only while a core task carries it.
 AXES = (
     "basic",
-    "instability",
     "nonlinearity",
     "delay",
     "coupling",
-    "inverse_response",
     "disturbance",
     "moving_target",
     "economic",
     "partial_observability",
-    "multi_agent",
     "safety",
 )
 
 LABELS = {
     "basic": "basic",
-    "instability": "instability",
     "nonlinearity": "nonlinearity",
     "delay": "delay and slow",
     "coupling": "coupling",
-    "inverse_response": "inverse response",
     "disturbance": "disturbance",
     "moving_target": "moving target",
     "economic": "economic",
     "partial_observability": "partial observability",
-    "multi_agent": "multi-agent",
     "safety": "safety",
 }
 
@@ -74,28 +72,34 @@ LABELS = {
 CAPABILITIES = {
     "first_order": (),  # a sanity fixture: it runs, and moves no spoke
     "cstr": ("basic", "nonlinearity"),
-    "unstable_cstr": ("instability", "disturbance", "safety"),
+    # Extra: its room measures a perfect state reading, not control, so it moves
+    # no spoke (pc_gym/unstable_cstr/PHYSICS.md).
+    "unstable_cstr": (),
     "ph_neutralization": ("nonlinearity", "disturbance"),
-    "four_tank": ("coupling", "inverse_response"),
+    "four_tank": (),  # Extra: a lab rig (pc_gym/four_tank/PHYSICS.md, Status)
     "distillation": ("coupling", "delay"),
-    "boiler_drum": ("inverse_response", "coupling", "safety", "instability"),
+    "boiler_drum": (),  # Extra, as solved (boiler_drum/PHYSICS.md, Status)
     "cement_kiln": ("delay", "partial_observability", "nonlinearity"),
     "glass_furnace": ("delay", "partial_observability"),
     "hvac": ("delay", "economic", "partial_observability"),
     "reactor": ("delay", "partial_observability", "economic", "moving_target"),
     "compressor_surge": ("safety", "nonlinearity", "disturbance"),
     "wind_turbine": ("disturbance", "economic", "safety"),
-    "battery": ("economic", "moving_target", "safety"),
+    # Extra: out of the capability claims, so it moves no spoke.
+    "battery": (),
     "plane": ("disturbance",),
     "plane_energy": ("moving_target", "coupling"),
     "plane_sine": ("moving_target",),
     "plane3d_heading": ("coupling",),
-    "plane3d_circle": ("moving_target",),
+    # Extra: circle and figure8 have no airliner duty, patrol and
+    # patrol_range_bearing are solved, formation is several agents.
+    "plane3d_circle": (),
     "plane3d_racetrack": ("moving_target",),
-    "plane3d_figure8": ("moving_target",),
-    "patrol": ("moving_target",),
-    "patrol_bearing_only": ("moving_target", "partial_observability"),
-    "formation": ("multi_agent", "moving_target"),
+    "plane3d_figure8": (),
+    "patrol": (),
+    "patrol_range_bearing": (),
+    "wake_surf": ("economic", "safety"),
+    "formation": (),
 }
 
 _NAN = float("nan")
@@ -119,14 +123,24 @@ def _reach_score(m: dict) -> float:
     best = m.get("oracle_transient_ratio", _NAN)
     if not best >= MIN_REACH_ROOM:
         return _NAN
-    return math.log(max(m["transient_ratio"], 1e-300)) / math.log(best)
+    ratio = m["transient_ratio"]
+    if math.isinf(best):
+        # The best known's moves cost nothing: only a policy that matches it
+        # reaches the edge (inf / inf would be NaN, and hide the point).
+        return 1.0 if ratio == best else 0.0
+    return math.log(max(ratio, 1e-300)) / math.log(best)
 
 
 def profile(results: dict, tags: dict | None = None) -> dict:
     """``{"hold": {capability: radius}, "reach": {...}}``: per capability, the
     mean radius of its tasks in ``results`` (task -> ``score_policy``'s
-    numbers) that have one; NaN where none has."""
-    tags = CAPABILITIES if tags is None else tags
+    numbers) that have one; NaN where none has. Under the suite's own tags
+    only a scored task counts (``charter.FLAGSHIP``); ``tags`` of your own
+    count every task they name."""
+    counted = tags
+    if tags is None:
+        tags = CAPABILITIES
+        counted = {name: ts for name, ts in tags.items() if name in FLAGSHIP}
     radii = {
         name: {"hold": radius(m["score"]), "reach": radius(_reach_score(m))}
         for name, m in results.items()
@@ -138,7 +152,7 @@ def profile(results: dict, tags: dict | None = None) -> dict:
         for axis in axes:
             vals = [
                 radii[name][which]
-                for name, ts in tags.items()
+                for name, ts in counted.items()
                 if axis in ts and name in radii and not math.isnan(radii[name][which])
             ]
             out[which][axis] = float(np.mean(vals)) if vals else _NAN
@@ -148,33 +162,41 @@ def profile(results: dict, tags: dict | None = None) -> dict:
 def references(rows: dict | None = None, tags: dict | None = None) -> dict:
     """The expert's and the oracle's profiles from the recorded protocol rows
     (``scoring.recorded()``): the expert is the 0.5 ring wherever a task has
-    room, and the oracle sits where its recorded hold and moves put it."""
+    room, and the oracle sits where its recorded hold and moves put it. A task
+    no oracle ships for (``wake_surf``) counts for the expert only, and one
+    charged in money (``scoring.held``) is not measured here."""
     rows = scoring.recorded() if rows is None else rows
     expert, oracle = {}, {}
     for name, row in rows.items():
-        b, o = row["pid"]["hold_tracking"], row["mpc"]["hold_tracking"]
+        if not scoring.held(row):
+            continue
+        b = row["pid"]["hold_tracking"]
         best = scoring.best_known(row)["oracle_transient_ratio"]
         known = {"oracle_transient_ratio": best}
         expert[name] = {"score": scoring.score(b, b, row["ceiling"])}
         expert[name] |= {"transient_ratio": 1.0, **known}
+        if "mpc" not in row:
+            continue
+        o = row["mpc"]["hold_tracking"]
         oracle[name] = {"score": scoring.score(o, b, row["ceiling"])}
         oracle[name] |= {"transient_ratio": best, **known}
     return {"expert": profile(expert, tags), "oracle": profile(oracle, tags)}
 
 
-def run_suite(make_policy, seeds: int = 10, tasks=None) -> dict:
-    """Score ``make_policy(name)`` on every task, or on ``tasks``, with
-    ``scoring.score_policy``, and fold the results into a profile.
+def run_suite(make_policy, seeds: int = 10, tasks=FLAGSHIP) -> dict:
+    """Score ``make_policy(name)`` on the scored tasks, or on ``tasks``, with
+    ``scoring.score_policy``, and fold the results into a profile. Any
+    registered task can be named; one outside the flagship is scored in
+    ``"tasks"`` and moves no spoke.
 
     ``make_policy(name)`` returns a fresh ``policy(obs)`` or
     ``policy(obs, state)`` for task ``name``; it is called once per episode,
     as ``scoring.score_policy`` resets a policy before each one.
     Returns ``{"tasks": {name: numbers}, "profile": profile(numbers)}``.
     """
-    names = list(CAPABILITIES) if tasks is None else list(tasks)
     results = {
         name: scoring._score(name, lambda name=name: make_policy(name), seeds, None)
-        for name in names
+        for name in tasks
     }
     return {"tasks": results, "profile": profile(results)}
 

@@ -1,10 +1,7 @@
 """The oracle (the MPC slot) for the formation.
 
 Kept apart from the expert (``experts.py``) so that each has a fingerprint of
-its own (``provenance.oracle_fingerprint``): changing the oracle re-records
-only the oracle rows of this package's tasks. The shared machinery
-(GradientMPC, NewtonMPC, SamplingMPC and the v2 objective helpers) stays in
-``target_gym.experts.mpc``, which is in every oracle fingerprint.
+its own (``provenance.oracle_fingerprint``).
 
 The oracle (:class:`FormationOracle`) is the patrol oracle's
 design applied to the whole formation: each seat flies a law (the patrol's
@@ -18,17 +15,18 @@ team's cost.
 import jax
 import jax.numpy as jnp
 
-from target_gym.experts.pid import (
-    make_plane3d_heading_pid,
-    plane3d_heading_pid_step,
-)
+from target_gym.experts.pid import make_plane3d_heading_pid
 from target_gym.formation.env import (
     commanded_heading,
 )
-from target_gym.patrol.env import PatrolState, get_obs_heading
+from target_gym.patrol.env import (
+    PatrolState,
+    get_obs_heading,
+)
 from target_gym.patrol.oracle import (
     TWIN_GAINS,
     PatrolTwinOracle,
+    lead_autopilot_step,
     twin_law_init,
     twin_law_step,
 )
@@ -95,7 +93,7 @@ class FormationOracle(PatrolTwinOracle):
         """Every seat's law: ``(lead action, wingmen actions (k, 3), carry)``."""
         lead_pid, seats = carry
         cmd = state.lead.replace(target_heading=commanded_heading(state))
-        lead, new_pid = plane3d_heading_pid_step(
+        lead, new_pid = lead_autopilot_step(
             self._lead_params, lead_pid, get_obs_heading(cmd)
         )
         # Keep the memory's types fixed, so the jitted step compiles once.
@@ -106,16 +104,13 @@ class FormationOracle(PatrolTwinOracle):
             view = PatrolState(
                 follower=wingman,
                 lead=state.lead,
-                lead_pid=lead_pid,
+                lead_memory=None,
                 slot_back=back,
                 slot_right=right,
                 slot_up=up,
                 lead_turn_rate=state.lead_turn_rate,
                 lead_turn_schedule=state.lead_turn_schedule,
                 time=state.time,
-                gust_x=state.gust_x,
-                gust_y=state.gust_y,
-                gust_z=state.gust_z,
             )
             return twin_law_step(lead_params, gains, memory, view)
 
@@ -183,11 +178,9 @@ def make_formation_mpc(
 
     The patrol oracle's other settings, with the residual bound at the full
     action range rather than its +-0.3: the lead has to be pulled out of the
-    climb its autopilot lets it into from the untrimmed start. Measured on
-    training seeds 100-103 (never the protocol's 0-2), over the second half
-    of the test episode: at +-1 the team costs 0.82 to 1.45 per step and the
-    lead holds 0.67 to 0.91 m of altitude error; at +-0.3 the lead is still
-    about 50 m off and the team costs about 2800."""
+    climb its autopilot lets it into from the untrimmed start. On training
+    seeds 100-103, at +-0.3 the lead stays about 50 m off its altitude, at +-1
+    under 1 m."""
     return FormationOracle(
         env,
         params,

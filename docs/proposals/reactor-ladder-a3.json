@@ -1,0 +1,607 @@
+{
+ "bump_models": {
+  "rods_on_Tavg": [
+   [
+    7.515448570251465,
+    90.0,
+    0.0
+   ],
+   [
+    51.10057830810547,
+    90.0,
+    0.0
+   ]
+  ],
+  "boron_on_offset": [
+   [
+    0.0008104941807687283,
+    975.0
+   ],
+   [
+    0.0008315549930557609,
+    795.0
+   ]
+  ],
+  "boron_on_rods": [
+   [
+    0.0003315864596515894,
+    855.0
+   ],
+   [
+    0.0003667020355351269,
+    825.0
+   ]
+  ],
+  "offset_on_rod_target": [
+   [
+    0.9054869413375854,
+    315.0,
+    750.0
+   ],
+   [
+    2.1689882278442383,
+    480.0,
+    675.0
+   ]
+  ],
+  "boron_on_Tavg": [
+   [
+    -0.014479954726994038,
+    525.0
+   ],
+   [
+    -0.03882039338350296,
+    615.0
+   ]
+  ],
+  "rods_on_offset": [
+   [
+    0.22405153512954712,
+    30.0,
+    0.0
+   ],
+   [
+    1.9593942165374756,
+    30.0,
+    0.0
+   ]
+  ]
+ },
+ "tune": {
+  "rod_Kc": 0.029353875233190326,
+  "rod_Ti": 90.0,
+  "boron_Kc": 0.6327257184426898,
+  "boron_Ti": 7800.0,
+  "ff": -97.2559113703026,
+  "ao_Kc": 0.16392691808610826,
+  "ao_Ti": 480.0,
+  "inner_Kc": 1.6527331384353623,
+  "inner_Ti": 6600.0,
+  "t_Kc": -0.02094281018869827,
+  "t_Ti": 4920.0,
+  "wd_Kc": 0.1275904551978239,
+  "wd_Ti": 30.0
+ },
+ "best_rung": null,
+ "reference": "bank D on delta I, boron on Tavg",
+ "table": {
+  "rung 1": {
+   "cost_mean": 7975848.0,
+   "cost_by_seed": [
+    3650134.5,
+    18056672.0,
+    20457216.0,
+    3659204.2,
+    4860167.0,
+    7255186.0,
+    7257181.0,
+    8451450.0,
+    2448914.8,
+    3662363.0
+   ],
+   "tracking": 50856.7578125,
+   "running": 4992.22509765625,
+   "seeds_tripped": 10,
+   "past_band_steps": 1596.2,
+   "max_abs_offset": 0.9900000691413879,
+   "past_dead_band_steps": 2280.5,
+   "deepest_rods_steps": 111.92404174804688,
+   "boron_span_ppm": 138.130615234375,
+   "past_ril_steps": 0.0
+  },
+  "rung 2": {
+   "cost_mean": 6844008.0,
+   "cost_by_seed": [
+    4014213.5,
+    11018565.0,
+    3866070.0,
+    2521325.5,
+    12270242.0,
+    8572378.0,
+    2818252.0,
+    5028289.0,
+    3736997.8,
+    14593748.0
+   ],
+   "tracking": 238799.296875,
+   "running": 5208.95751953125,
+   "seeds_tripped": 10,
+   "past_band_steps": 1208.7,
+   "max_abs_offset": 0.9900000691413879,
+   "past_dead_band_steps": 2183.4,
+   "deepest_rods_steps": 107.933349609375,
+   "boron_span_ppm": 179.0096435546875,
+   "past_ril_steps": 26.0
+  },
+  "rung 3": {
+   "cost_mean": 2061013.375,
+   "cost_by_seed": [
+    6062947.0,
+    4850879.0,
+    3663854.0,
+    643958.2,
+    790761.9,
+    609639.6,
+    1935328.9,
+    711860.1,
+    577785.1,
+    763119.3
+   ],
+   "tracking": 490096.5,
+   "running": 10916.744140625,
+   "seeds_tripped": 4,
+   "past_band_steps": 1164.2,
+   "max_abs_offset": 0.9900000691413879,
+   "past_dead_band_steps": 2279.0,
+   "deepest_rods_steps": 109.9645767211914,
+   "boron_span_ppm": 194.8734130859375,
+   "past_ril_steps": 34.0
+  },
+  "rung 4": {
+   "cost_mean": 2652666.5,
+   "cost_by_seed": [
+    3800249.8,
+    1892498.1,
+    1600280.4,
+    2489884.0,
+    8485282.0,
+    2495556.0,
+    1740572.4,
+    742356.6,
+    2487879.0,
+    792104.0
+   ],
+   "tracking": 346360.40625,
+   "running": 26305.916015625,
+   "seeds_tripped": 8,
+   "past_band_steps": 1559.7,
+   "max_abs_offset": 0.9900000691413879,
+   "past_dead_band_steps": 2477.3,
+   "deepest_rods_steps": 104.78170013427734,
+   "boron_span_ppm": 221.3265380859375,
+   "past_ril_steps": 72.0
+  },
+  "rung 5": {
+   "cost_mean": 1648366.0,
+   "cost_by_seed": [
+    3671967.0,
+    3878984.5,
+    2942186.0,
+    639287.2,
+    778917.0,
+    605045.5,
+    1927713.6,
+    703339.9,
+    575598.0,
+    760620.8
+   ],
+   "tracking": 556805.0625,
+   "running": 11560.888671875,
+   "seeds_tripped": 4,
+   "past_band_steps": 1079.0,
+   "max_abs_offset": 0.9900000691413879,
+   "past_dead_band_steps": 2018.7,
+   "deepest_rods_steps": 113.16860961914062,
+   "boron_span_ppm": 236.2747802734375,
+   "past_ril_steps": 136.0
+  },
+  "rod program + boron on offset": {
+   "cost_mean": 5334119.5,
+   "cost_by_seed": [
+    9656359.0,
+    9653209.0,
+    4855670.0,
+    3643711.0,
+    3662749.5,
+    3653368.5,
+    4849603.5,
+    3656427.0,
+    2446805.5,
+    7263294.5
+   ],
+   "tracking": 46460.65234375,
+   "running": 7659.23291015625,
+   "seeds_tripped": 10,
+   "past_band_steps": 1563.8,
+   "max_abs_offset": 0.9900000691413879,
+   "past_dead_band_steps": 1415.1,
+   "deepest_rods_steps": 124.15884399414062,
+   "boron_span_ppm": 122.79638671875,
+   "past_ril_steps": 0.0
+  },
+  "rod program + rung 5 boron": {
+   "cost_mean": 2189594.75,
+   "cost_by_seed": [
+    7550785.0,
+    8731945.0,
+    775314.7,
+    640951.6,
+    785851.4,
+    611656.2,
+    750644.5,
+    708314.2,
+    574960.8,
+    765526.8
+   ],
+   "tracking": 561609.375,
+   "running": 19985.4921875,
+   "seeds_tripped": 2,
+   "past_band_steps": 1361.6,
+   "max_abs_offset": 0.9900000691413879,
+   "past_dead_band_steps": 1480.6,
+   "deepest_rods_steps": 120.4078598022461,
+   "boron_span_ppm": 201.1708984375,
+   "past_ril_steps": 488.0
+  },
+  "bank D on delta I, boron on Tavg": {
+   "cost_mean": 4608.9599609375,
+   "cost_by_seed": [
+    4438.3,
+    5858.1,
+    4699.7,
+    5247.1,
+    3646.9,
+    4186.7,
+    5186.8,
+    3949.8,
+    4501.8,
+    4374.4
+   ],
+   "tracking": 2432.85107421875,
+   "running": 2176.109130859375,
+   "seeds_tripped": 0,
+   "past_band_steps": 47.8,
+   "max_abs_offset": 0.44431576132774353,
+   "past_dead_band_steps": 980.1,
+   "deepest_rods_steps": 71.93431854248047,
+   "boron_span_ppm": 174.4730224609375,
+   "past_ril_steps": 0.0
+  },
+  "null: rods parked, no boron": {
+   "cost_mean": 63748468.0,
+   "cost_by_seed": [
+    65284528.0,
+    61444268.0,
+    61444288.0,
+    65284624.0,
+    65284604.0,
+    69125144.0,
+    65284496.0,
+    57603856.0,
+    61444212.0,
+    65284660.0
+   ],
+   "tracking": 4469.373046875,
+   "running": 3.737211227416992e-05,
+   "seeds_tripped": 10,
+   "past_band_steps": 0.9,
+   "max_abs_offset": 0.060834385454654694,
+   "past_dead_band_steps": 517.8,
+   "deepest_rods_steps": 3.000002145767212,
+   "boron_span_ppm": 10.7799072265625,
+   "past_ril_steps": 0.0
+  }
+ },
+ "by_scenario": {
+  "edf_daily": {
+   "reference": {
+    "cost_mean": 4608.9599609375,
+    "cost_by_seed": [
+     4438.3,
+     5858.1,
+     4699.7,
+     5247.1,
+     3646.9,
+     4186.7,
+     5186.8,
+     3949.8,
+     4501.8,
+     4374.4
+    ],
+    "tracking": 2432.85107421875,
+    "running": 2176.109130859375,
+    "seeds_tripped": 0,
+    "past_band_steps": 47.8,
+    "max_abs_offset": 0.44431576132774353,
+    "past_dead_band_steps": 980.1,
+    "deepest_rods_steps": 71.93431854248047,
+    "boron_span_ppm": 174.4730224609375,
+    "past_ril_steps": 0.0
+   },
+   "null": {
+    "cost_mean": 63748468.0,
+    "cost_by_seed": [
+     65284528.0,
+     61444268.0,
+     61444288.0,
+     65284624.0,
+     65284604.0,
+     69125144.0,
+     65284496.0,
+     57603856.0,
+     61444212.0,
+     65284660.0
+    ],
+    "tracking": 4469.373046875,
+    "running": 3.737211227416992e-05,
+    "seeds_tripped": 10,
+    "past_band_steps": 0.9,
+    "max_abs_offset": 0.060834385454654694,
+    "past_dead_band_steps": 517.8,
+    "deepest_rods_steps": 3.000002145767212,
+    "boron_span_ppm": 10.7799072265625,
+    "past_ril_steps": 0.0
+   }
+  },
+  "edf_short_hold": {
+   "reference": {
+    "cost_mean": 4328.92333984375,
+    "cost_by_seed": [
+     4599.5,
+     5704.1,
+     4407.1,
+     4812.2,
+     3181.0,
+     3741.5,
+     4894.7,
+     3541.6,
+     4380.4,
+     4027.0
+    ],
+    "tracking": 2292.930908203125,
+    "running": 2035.9921875,
+    "seeds_tripped": 0,
+    "past_band_steps": 40.7,
+    "max_abs_offset": 0.3524697721004486,
+    "past_dead_band_steps": 848.7,
+    "deepest_rods_steps": 66.94401550292969,
+    "boron_span_ppm": 169.1353759765625,
+    "past_ril_steps": 0.0
+   },
+   "null": {
+    "cost_mean": 63748468.0,
+    "cost_by_seed": [
+     65284528.0,
+     61444268.0,
+     61444288.0,
+     65284624.0,
+     65284604.0,
+     69125144.0,
+     65284496.0,
+     57603856.0,
+     61444212.0,
+     65284660.0
+    ],
+    "tracking": 4469.373046875,
+    "running": 3.737211227416992e-05,
+    "seeds_tripped": 10,
+    "past_band_steps": 0.9,
+    "max_abs_offset": 0.060834385454654694,
+    "past_dead_band_steps": 517.8,
+    "deepest_rods_steps": 3.000002145767212,
+    "boron_span_ppm": 10.7799072265625,
+    "past_ril_steps": 0.0
+   }
+  },
+  "krsko_slow": {
+   "reference": {
+    "cost_mean": 1740.423095703125,
+    "cost_by_seed": [
+     1694.7,
+     2109.3,
+     1552.7,
+     1595.6,
+     1598.4,
+     1780.3,
+     1934.7,
+     1686.6,
+     1692.5,
+     1759.4
+    ],
+    "tracking": 957.03466796875,
+    "running": 783.3884887695312,
+    "seeds_tripped": 0,
+    "past_band_steps": 0.0,
+    "max_abs_offset": 0.04295459762215614,
+    "past_dead_band_steps": 846.4,
+    "deepest_rods_steps": 42.862911224365234,
+    "boron_span_ppm": 57.353271484375,
+    "past_ril_steps": 0.0
+   },
+   "null": {
+    "cost_mean": 7610889.5,
+    "cost_by_seed": [
+     7228959.0,
+     9864103.0,
+     7224633.0,
+     7227327.0,
+     7224824.0,
+     8429905.0,
+     8430744.0,
+     7225295.0,
+     6024970.0,
+     7228137.0
+    ],
+    "tracking": 26889.759765625,
+    "running": 1.5076249837875366e-05,
+    "seeds_tripped": 10,
+    "past_band_steps": 131.7,
+    "max_abs_offset": 0.07269653677940369,
+    "past_dead_band_steps": 1777.7,
+    "deepest_rods_steps": 3.000002145767212,
+    "boron_span_ppm": 9.0701904296875,
+    "past_ril_steps": 0.0
+   }
+  },
+  "krsko_shallow": {
+   "reference": {
+    "cost_mean": 1157.390869140625,
+    "cost_by_seed": [
+     1140.4,
+     1304.0,
+     1136.3,
+     1042.8,
+     1089.4,
+     1131.4,
+     1243.4,
+     1159.9,
+     1100.5,
+     1225.7
+    ],
+    "tracking": 679.5738525390625,
+    "running": 477.8172302246094,
+    "seeds_tripped": 0,
+    "past_band_steps": 0.0,
+    "max_abs_offset": 0.037883006036281586,
+    "past_dead_band_steps": 734.7,
+    "deepest_rods_steps": 31.89926528930664,
+    "boron_span_ppm": 33.466552734375,
+    "past_ril_steps": 0.0
+   },
+   "null": {
+    "cost_mean": 6855331.0,
+    "cost_by_seed": [
+     7214864.0,
+     7216654.0,
+     6014669.5,
+     7214841.0,
+     6014929.0,
+     7216154.0,
+     6015186.0,
+     7215648.0,
+     7214615.0,
+     7215754.0
+    ],
+    "tracking": 15331.521484375,
+    "running": 1.422688364982605e-05,
+    "seeds_tripped": 10,
+    "past_band_steps": 0.0,
+    "max_abs_offset": 0.04803374037146568,
+    "past_dead_band_steps": 1797.1,
+    "deepest_rods_steps": 3.000002145767212,
+    "boron_span_ppm": 8.02587890625,
+    "past_ril_steps": 0.0
+   }
+  },
+  "fast_return": {
+   "reference": {
+    "cost_mean": 8314181.0,
+    "cost_by_seed": [
+     10072.2,
+     11005.9,
+     10707.1,
+     9379.8,
+     9212.6,
+     9329.7,
+     10606.8,
+     39610992.0,
+     9608.9,
+     43450888.0
+    ],
+    "tracking": 8048.3125,
+    "running": 2131.704345703125,
+    "seeds_tripped": 2,
+    "past_band_steps": 42.7,
+    "max_abs_offset": 0.9900000691413879,
+    "past_dead_band_steps": 1353.8,
+    "deepest_rods_steps": 114.99998474121094,
+    "boron_span_ppm": 142.4085693359375,
+    "past_ril_steps": 0.0
+   },
+   "null": {
+    "cost_mean": 66818156.0,
+    "cost_by_seed": [
+     61442112.0,
+     72962232.0,
+     65282144.0,
+     61441844.0,
+     69122416.0,
+     69122264.0,
+     65281980.0,
+     61441936.0,
+     69122376.0,
+     72962232.0
+    ],
+    "tracking": 2155.438720703125,
+    "running": 3.9070844650268555e-05,
+    "seeds_tripped": 10,
+    "past_band_steps": 0.5,
+    "max_abs_offset": 0.05370735749602318,
+    "past_dead_band_steps": 444.3,
+    "deepest_rods_steps": 3.000002145767212,
+    "boron_span_ppm": 11.2845458984375,
+    "past_ril_steps": 0.0
+   }
+  },
+  "baseload": {
+   "reference": {
+    "cost_mean": 240.2087860107422,
+    "cost_by_seed": [
+     75.0,
+     432.5,
+     123.0,
+     177.7,
+     153.6,
+     189.4,
+     315.4,
+     178.1,
+     392.8,
+     364.6
+    ],
+    "tracking": 125.40620422363281,
+    "running": 114.80259704589844,
+    "seeds_tripped": 0,
+    "past_band_steps": 0.0,
+    "max_abs_offset": 0.012784675695002079,
+    "past_dead_band_steps": 212.3,
+    "deepest_rods_steps": 3.000002145767212,
+    "boron_span_ppm": 15.249755859375,
+    "past_ril_steps": 0.0
+   },
+   "null": {
+    "cost_mean": 122845.828125,
+    "cost_by_seed": [
+     647.3,
+     1201441.6,
+     3554.9,
+     1991.1,
+     2322.3,
+     2813.6,
+     5815.9,
+     2112.4,
+     2538.5,
+     5220.8
+    ],
+    "tracking": 2845.84521484375,
+    "running": 2.33575701713562e-06,
+    "seeds_tripped": 1,
+    "past_band_steps": 0.0,
+    "max_abs_offset": 0.012784675695002079,
+    "past_dead_band_steps": 1366.3,
+    "deepest_rods_steps": 3.000002145767212,
+    "boron_span_ppm": 7.6561279296875,
+    "past_ril_steps": 0.0
+   }
+  }
+ }
+}

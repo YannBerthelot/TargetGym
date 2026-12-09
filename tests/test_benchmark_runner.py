@@ -12,6 +12,7 @@ import pytest
 
 from target_gym import benchmark as B
 from target_gym import eval as E
+from target_gym.base import true_obs
 from target_gym.cement_kiln.env import discharge_lime
 from target_gym.energy.wind_turbine.env import electrical_power as wind_power
 from target_gym.registry import REGISTRY
@@ -104,7 +105,8 @@ def _off_target(name, **offsets):
     env, params, task = _setup(name, 1)
     _, state = env.reset_env(jax.random.PRNGKey(0), params)
     state = state.replace(**{k: fn(state, params) for k, fn in offsets.items()})
-    return env.get_obs(state, params)[None], params, task
+    # The band is a claim about the plant, so read it without the instruments.
+    return true_obs(env, state, params)[None], params, task
 
 
 # Two outputs, each moved ``a`` and ``b`` floors off its target.
@@ -223,10 +225,10 @@ def test_records_are_the_protocols():
 
 def test_a_task_the_policy_cannot_run_is_reported_not_run():
     res = B.run_policy_on_benchmark(
-        SingleInputOnly(), tasks=["cstr", "four_tank"], n_episodes=1, test_params=True,
-        verbose=False,
+        SingleInputOnly(), tasks=["first_order", "four_tank"], n_episodes=1,
+        test_params=True, verbose=False,
     )  # fmt: skip
-    assert "metrics" in res["cstr"]
+    assert "metrics" in res["first_order"]
     assert res["four_tank"] == {"unsupported": "2 actuators"}
 
 
@@ -316,9 +318,9 @@ def test_nothing_is_shipped_for_a_task_this_library_does_not_register():
 
 
 def test_the_default_is_the_registered_task():
-    """plane and plane_energy share one environment; only their registered
+    """plane and plane_sine share one environment; only their registered
     parameters (``make_test_params``) make them two tasks, and the runner
-    runs those by default."""
+    runs those by default. (plane_energy now shares plane's band and length.)"""
     seen = {}
 
     class Reads(Hold):
@@ -327,10 +329,10 @@ def test_the_default_is_the_registered_task():
             return super().reset(key, obs, task)
 
     B.run_policy_on_benchmark(
-        Reads(), tasks=["plane", "plane_energy"], n_episodes=1, n_steps=1, verbose=False
+        Reads(), tasks=["plane", "plane_sine"], n_episodes=1, n_steps=1, verbose=False
     )
-    assert seen["plane"] != seen["plane_energy"]
-    for name in ("plane", "plane_energy"):
+    assert seen["plane"] != seen["plane_sine"]
+    for name in ("plane", "plane_sine"):
         params = REGISTRY[name].make_test_params()
         assert seen[name] == (float(params.e_floor), int(params.max_steps_in_episode))
 
@@ -354,8 +356,36 @@ def test_the_shipped_controller_runs_as_a_policy():
         B.shipped_policy("pid"), env, params, info, jax.random.PRNGKey(0), n_steps=3
     )
     a = r["action"]
-    assert a.shape == (2, 3, 1) and np.isfinite(a).all()
+    # Two episodes, three steps, cstr's two moves (version 8: water and feed).
+    assert a.shape == (2, 3, 2) and np.isfinite(a).all()
     assert (a >= info.action_low).all() and (a <= info.action_high).all()
+
+
+@pytest.mark.medium
+def test_the_shipped_oracle_bound_to_a_run_plans_on_its_params():
+    """The oracle is the problem definition (owner, 2026-11-23), so bound to a
+    run (``bind(env, params, seeds)``, as ``reference_ladder.run_suite`` binds
+    each scenario's) it plans on that run's params, not the registered task's.
+    hvac's cold snap holds the outdoor mean at -5 C against the registered 5 C:
+    the bound oracle's first move from the reset is the one an oracle built on
+    the cold snap's params makes, and not the registered one's."""
+    from target_gym.runners.runners import baseline_policy
+
+    spec = REGISTRY["hvac"]
+    env, run = spec.make_env(), spec.make_test_params(T_out_mean=-5.0)
+    info, key = B.task_info("hvac", env, run, 1), jax.random.PRNGKey(0)
+
+    def first_move(policy):
+        return B.run_policy(policy, env, run, info, key, n_steps=1)["action"][0, 0]
+
+    bound = B.shipped_policy("mpc")
+    bound.bind(env, run, (0,))
+    own = B.CallablePolicy(
+        lambda task: baseline_policy(spec, "mpc", run), "mpc", oracle=True
+    )
+    moved = first_move(bound)
+    np.testing.assert_allclose(moved, first_move(own), rtol=1e-6)
+    assert not np.allclose(moved, first_move(B.shipped_policy("mpc")), rtol=1e-3)
 
 
 def test_a_burn_in_per_episode_is_each_episodes_own():
@@ -442,10 +472,12 @@ def test_every_loop_runs_the_benchmarks_episodes(name):
 def test_the_batched_oracle_runs_the_same_episodes():
     """``rollout_mpc_batch`` vmaps the gradient planner over seeds; each seed is
     the episode ``rollout`` runs with the host planner, up to the float
-    rounding a vmapped solve may differ by."""
+    rounding a vmapped solve may differ by. ``plane3d_circle`` still has one,
+    with no PID warm start or guide, which the batched path would bypass;
+    distillation left it for the shared solver."""
     from target_gym.runners import runners as R
 
-    spec = REGISTRY["boiler_drum"]
+    spec = REGISTRY["plane3d_circle"]
     params = spec.make_test_params(max_steps_in_episode=4)
     values, targets, rewards, trips = R.rollout_mpc_batch(spec, params, 2)
     for s in range(2):
@@ -453,8 +485,36 @@ def test_the_batched_oracle_runs_the_same_episodes():
         v, t, r, n_trips = R.rollout(spec, params, mpc, seed=s, return_trips=True)
         np.testing.assert_array_equal(t, targets[s])
         # float32: the vmapped and the single solve round differently, and the
-        # descent's iterations compound it (2e-5 over these 4 steps). A wrong
-        # noise path moves the rewards by 8 to 57 %, so 1e-4 still tells the
+        # descent's iterations compound it (2e-5 over these 4 steps). The other
+        # seed's episode moves the rewards by 43 to 90 %, so 1e-4 still tells the
         # episodes apart.
         np.testing.assert_allclose(r, rewards[s], rtol=1e-4)
         assert n_trips == trips[s]
+
+
+def test_the_batched_rollout_refuses_a_planner_it_cannot_vmap():
+    """``rollout_mpc_batch`` is only for ``GradientMPC``, whose solve is a pure
+    function of the warm start and the state. The shared solver's ``Oracle``
+    keeps host state between solves (its rungs and cold retries), so the batched
+    path refuses it by name. ``distillation`` plans on the shared solver."""
+    from target_gym.runners import runners as R
+
+    spec = REGISTRY["distillation"]
+    params = spec.make_test_params(max_steps_in_episode=4)
+    with pytest.raises(TypeError, match="GradientMPC"):
+        R.rollout_mpc_batch(spec, params, 2)
+
+
+def test_a_trip_steps_terms_are_the_ones_its_reward_charged():
+    """docs/reward-shaping.md: the reward is minus the sum of its terms, on every
+    step. A trip restarts the plant inside the step, and the step's terms are
+    still the tripping state's, failure charge included, not the fresh plant's.
+    ``unstable_cstr`` at full initiator runs away and trips."""
+    spec = REGISTRY["unstable_cstr"]
+    params = spec.make_test_params()
+    ep = E.run_episode(spec, params, lambda obs: np.ones(1, np.float32), seed=0)
+    assert ep.failed.any(), "full initiator was meant to trip the reactor"
+    total = sum(ep.terms.values())
+    # float32 sums of a handful of terms: the reward contract's own tolerance.
+    np.testing.assert_allclose(total, ep.cost, rtol=1e-5, atol=1e-6)
+    assert (ep.terms["failure"][ep.failed] > 0).all()

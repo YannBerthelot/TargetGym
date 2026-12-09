@@ -1,7 +1,7 @@
 """Episode boundaries for a controller carried through a jitted loop.
 
-Kept out of ``experts/pid.py`` on purpose: that file is part of every
-environment's fingerprint, and nothing here can move a return.
+Kept out of ``experts/pid.py`` because that file is part of every environment's
+fingerprint.
 """
 
 import jax

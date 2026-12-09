@@ -22,22 +22,17 @@ Every number goes through the task's own code: the closed forms,
 ``equilibrium_phi``, the action map and its inverse (``commands_from_raw``,
 ``raw_from_commands``) and ``pair_step(xp=jnp)`` under ``vmap`` and
 ``scan``. No dynamics are restated here, so the numbers describe the env as
-it ships. Closed forms,
-roots and Jacobians are computed in float64
-(``enable_x64``), and so are single trajectories unless
-their line says float32, as the integrator's rk4_10 against rk4_40
-comparison does. Closed-loop tables run in float32, as the env does; the
-guard section also repeats its battery in float64 to compare the two. Each
-section's title gives its precision.
+it ships. Closed forms, roots and Jacobians are computed in float64
+(``enable_x64``), and so are single trajectories unless their line says
+float32. Closed-loop tables run in float32, as the env does. Each section's
+title gives its precision.
 
 The heuristic policies (a fixed recycle, the margin-blind chaser, the guarded
 valve-as-actuator) are built by ``policy`` and stepped by ``_act``, their one
-copy. tests/compressor_surge/test_compressor_surge_env.py loads this file and
-runs the same two functions, so the tests and the tables run the same
-policies. They share a speed PI with kp_speed 0.08 of rated speed per kPa
-and ki_speed 0.04 per kPa s (``HEURISTIC_SPEED``, the speed loop of the
-pair's ``DEFAULT_GAINS``), and the guarded heuristic uses the pair's
-anti-surge logic at its own line, gains and override.
+copy, which tests/compressor_surge/test_compressor_surge_env.py also runs.
+They share the speed PI ``HEURISTIC_SPEED`` (the speed loop of the pair's
+``DEFAULT_GAINS``), and the guarded heuristic uses the pair's anti-surge
+logic at its own line, gains and override.
 """
 
 import argparse
@@ -114,7 +109,8 @@ ENV = CompressorSurge()
 RHO = float(suction_density(P))
 A01 = float(sound_speed(P, np))
 TWO_W = 2.0 * P.W
-#: Speed PI of the heuristic policies (ours), the pair's default speed loop.
+#: Speed PI of the heuristic policies (ours), the pair's default speed loop:
+#: kp_speed in rated speed per kPa, ki_speed per kPa s.
 HEURISTIC_SPEED = {"kp_speed": 0.08, "ki_speed": 0.04}
 #: The margin-blind chaser's valve gain, opening per kPa over the setpoint (ours).
 CHASER_GAIN = 0.2
@@ -1167,7 +1163,10 @@ def section_invariance():
     k7 = key
     for _ in range(600):
         k7, sub = jax.random.split(k7)
-        _, state, _, _, _ = step(sub, state, action, P)
+        _, state, _, _, info = step(sub, state, action, P)
+        # As the test does: a trip restarts the plant, a reset and not growth.
+        if bool(info["tripped"]):
+            break
         traj.append(np.array([float(getattr(state, f)) for f in fields]))
     tr = np.stack(traj)
     inc = np.abs(np.diff(tr, axis=0))

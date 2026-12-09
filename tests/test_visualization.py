@@ -13,26 +13,10 @@ from target_gym.plane.env_jax import Airplane2D as JaxPlane2D
 from target_gym.plane.env_jax import PlaneParams, PlaneState
 from target_gym.registry import REGISTRY
 
-
-# -------------------------
-# Utilities
-# -------------------------
-def are_images_similar(
-    img1: np.ndarray, img2: np.ndarray, threshold: float = 0.95
-) -> bool:
-    if img1.shape != img2.shape:
-        return False
-    img1_norm = (img1 - img1.mean()) / img1.std()
-    img2_norm = (img2 - img2.mean()) / img2.std()
-    correlation = np.sum(img1_norm * img2_norm) / img1.size
-    return correlation > threshold
-
-
 # -------------------------
 # Parametrization
 # -------------------------
 
-max_steps_for_video = 100
 ENVIRONMENTS = [
     (
         JaxPlane2D,
@@ -44,36 +28,9 @@ ENVIRONMENTS = [
         JaxCSTR,
         CSTRParams,
         CSTRState,
-        lambda _: 0.5,
-    ),  # cstr
+        lambda _: jnp.array([0.5, 0.5]),
+    ),  # cstr: the water and the feed
 ]
-
-
-@pytest.mark.parametrize("jax_env_cls,EnvParamsCls,EnvStateCls,action_fn", ENVIRONMENTS)
-def test_render_trajectory_param(jax_env_cls, EnvParamsCls, EnvStateCls, action_fn):
-    jax_env = jax_env_cls()
-
-    # Initialize environment
-    key = jax.random.PRNGKey(0)
-    obs, state = jax_env.reset(key)
-    env_params = EnvParamsCls(
-        max_steps_in_episode=max_steps_for_video
-    )  # default parameters
-    frames_list = []
-    screen = None
-    clock = None
-
-    for _ in range(10):
-        action = action_fn(None)
-        obs, state, reward, terminated, truncated, info = jax_env.step(
-            key, state, action, env_params
-        )
-
-        # Render
-        rendered_frames, screen, clock = jax_env.render(
-            screen, state, env_params, frames_list, clock
-        )
-        frames_list.extend(rendered_frames)
 
 
 @pytest.mark.medium
@@ -143,3 +100,38 @@ def test_every_environment_renders(name):
     # A renderer that silently draws nothing still returns a frame, and every
     # other assertion here passes for a flat rectangle.
     assert values.std() > 1.0, f"{name}: frame is uniform -- the renderer drew nothing"
+
+
+# ---------------------------------------------------------------------------
+# The step-cost gauge
+#
+# Contract (render_kit.cost_gauge's docstring): every scored task's reward is
+# ``-cost``, and the bar reads the last step's cost over the task's per-step
+# failure cost, which a surviving step stays below; a task with no trip cost
+# scales by the dearest step seen so far.
+# ---------------------------------------------------------------------------
+
+
+class _Priced:
+    failure_cost = 8.0
+
+
+class _Unpriced:
+    failure_cost = 0.0
+
+
+def test_cost_gauge_reads_cost_against_the_trip_cost():
+    from target_gym import render_kit as rk
+
+    gauge = rk.cost_gauge([-1.0, -2.0], _Priced(), "GBP")
+    # The last step cost 2 against a trip's 8 per step: a quarter of the bar.
+    assert gauge.frac == pytest.approx(0.25)
+    assert gauge.value.startswith("2")
+
+
+def test_cost_gauge_without_a_trip_cost_scales_by_the_dearest_step():
+    from target_gym import render_kit as rk
+
+    gauge = rk.cost_gauge([-4.0, -1.0], _Unpriced())
+    # The last step cost 1, the dearest so far 4.
+    assert gauge.frac == pytest.approx(0.25)

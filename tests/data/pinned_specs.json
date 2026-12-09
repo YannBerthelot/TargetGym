@@ -2,7 +2,7 @@
   {
     "name": "plane",
     "group": "aircraft",
-    "version": 2,
+    "version": 7,
     "display_name": "Altitude hold",
     "params_cls": [
       "target_gym.plane.env",
@@ -18,23 +18,39 @@
       "target_gym.plane.experts",
       "make_plane_pid_controller"
     ],
-    "make_mpc": [
-      "_mpc.<locals>.make",
-      "target_gym.plane.oracle",
-      "make_plane_mpc"
-    ],
+    "make_mpc": null,
     "scored_overrides": {
-      "max_steps_in_episode": 280
+      "max_steps_in_episode": 1800,
+      "e_floor": 19.812,
+      "e_tol": 19.812,
+      "failure_cost": 377468.4556213017,
+      "rho_floor_tracking": 0.0,
+      "rho_floor": 0.0,
+      "target_altitude_range": [
+        8839.2,
+        11277.6
+      ],
+      "initial_altitude_range": [
+        8839.2,
+        11277.6
+      ],
+      "turbulence_sigma": 0.684,
+      "speed_band_cost": true,
+      "economy_weight": 1.0
     },
     "tuned_gains_key": "plane",
     "gains_keys": [],
-    "baselines_note": null,
+    "baselines_note": "No oracle ships: the shipped planner still plans the earlier quadratic cost, not the scored +-65 ft and +-10 kt bands (plane/PHYSICS.md), so plane's room is not measured.",
     "disturbance_fields": [
       "gust_x",
       "gust_z"
     ],
     "disturbance_overrides": {
-      "turbulence_sigma": 3.0
+      "turbulence_sigma": 3.0,
+      "zone_onset_range": [
+        0.0,
+        0.0
+      ]
     },
     "effectiveness_overrides": {},
     "expert_degraded": null,
@@ -46,7 +62,7 @@
   {
     "name": "plane_energy",
     "group": "aircraft",
-    "version": 4,
+    "version": 10,
     "display_name": "Altitude and airspeed",
     "params_cls": [
       "target_gym.plane.env",
@@ -62,32 +78,34 @@
       "target_gym.plane.experts",
       "make_plane_pid_controller"
     ],
-    "make_mpc": [
-      "_mpc.<locals>.make",
-      "target_gym.plane.oracle",
-      "make_plane_mpc"
-    ],
+    "make_mpc": null,
     "scored_overrides": {
-      "max_steps_in_episode": 1600,
-      "e_floor": 1.2,
-      "c_hold": 5.23,
-      "failure_cost": 206451200.0,
-      "rho_floor_tracking": 0.9625245069444446,
-      "rho_floor": 0.9625245069444446,
-      "speed_weight": 0.5,
-      "target_pattern": 1,
-      "target_amplitude": 900.0,
-      "target_steps": 8
+      "max_steps_in_episode": 1800,
+      "e_floor": 19.812,
+      "e_tol": 19.812,
+      "failure_cost": 377468.4556213017,
+      "rho_floor_tracking": 0.0,
+      "rho_floor": 0.0,
+      "target_altitude_range": [
+        3400.0,
+        7300.0
+      ],
+      "target_pattern": 5,
+      "speed_band_cost": true
     },
     "tuned_gains_key": "plane",
     "gains_keys": [],
-    "baselines_note": null,
+    "baselines_note": "No oracle ships: the shipped planner still plans the earlier cost, not the scored clearances on the AIM and RVSM bands (plane/PHYSICS.md), so plane_energy's room is not measured.",
     "disturbance_fields": [
       "gust_x",
       "gust_z"
     ],
     "disturbance_overrides": {
-      "turbulence_sigma": 3.0
+      "turbulence_sigma": 3.0,
+      "zone_onset_range": [
+        0.0,
+        0.0
+      ]
     },
     "effectiveness_overrides": {},
     "expert_degraded": null,
@@ -99,7 +117,7 @@
   {
     "name": "plane_sine",
     "group": "aircraft",
-    "version": 2,
+    "version": 6,
     "display_name": "Altitude - sinusoid",
     "params_cls": [
       "target_gym.plane.env",
@@ -138,7 +156,11 @@
       "gust_z"
     ],
     "disturbance_overrides": {
-      "turbulence_sigma": 3.0
+      "turbulence_sigma": 3.0,
+      "zone_onset_range": [
+        0.0,
+        0.0
+      ]
     },
     "effectiveness_overrides": {},
     "expert_degraded": null,
@@ -150,7 +172,7 @@
   {
     "name": "plane3d_heading",
     "group": "aircraft",
-    "version": 4,
+    "version": 9,
     "display_name": "3D heading",
     "params_cls": [
       "target_gym.plane3d.env",
@@ -166,28 +188,40 @@
       "target_gym.plane3d.experts",
       "make_plane3d_heading_pid_controller"
     ],
-    "make_mpc": [
-      "_mpc.<locals>.make",
-      "target_gym.plane3d.oracle",
-      "make_plane3d_mpc"
-    ],
+    "make_mpc": null,
     "scored_overrides": {
-      "max_steps_in_episode": 300,
-      "e_floor_altitude": 1.0,
-      "failure_cost": 297289728.0,
-      "rho_floor_tracking": 0.34421933365173735,
-      "rho_floor": 0.34421933365173735
+      "max_steps_in_episode": 600,
+      "e_floor_altitude": 19.812,
+      "e_tol_altitude": 19.812,
+      "e_floor_heading": 0.17453292519943295,
+      "failure_cost": 377468.4556213017,
+      "rho_floor_tracking": 0.0,
+      "rho_floor": 0.0,
+      "initial_altitude_offset_range": [
+        0.0,
+        0.0
+      ],
+      "turbulence_sigma": 0.564,
+      "amended": true,
+      "e_tol_heading": 0.17453292519943295,
+      "holding_bank": 0.4363323129985824,
+      "economy_weight": 1.0,
+      "heading_clearance_period": 150.0
     },
     "tuned_gains_key": "plane3d_heading",
     "gains_keys": [],
-    "baselines_note": null,
+    "baselines_note": "No oracle ships: the shipped planner still plans the earlier cost, not the scored heading select on the RVSM, AIM and ACS bands (plane3d/PHYSICS.md), so the room is not measured.",
     "disturbance_fields": [
       "gust_x",
       "gust_y",
       "gust_z"
     ],
     "disturbance_overrides": {
-      "turbulence_sigma": 3.0
+      "turbulence_sigma": 3.0,
+      "zone_onset_range": [
+        0.0,
+        0.0
+      ]
     },
     "effectiveness_overrides": {},
     "expert_degraded": null,
@@ -199,7 +233,7 @@
   {
     "name": "plane3d_circle",
     "group": "aircraft",
-    "version": 3,
+    "version": 6,
     "display_name": "3D circle",
     "params_cls": [
       "target_gym.plane3d.env",
@@ -221,11 +255,21 @@
       "make_plane3d_mpc"
     ],
     "scored_overrides": {
-      "max_steps_in_episode": 300,
+      "max_steps_in_episode": 600,
+      "target_radius_range": [
+        10500.0,
+        15000.0
+      ],
       "e_floor_altitude": 1.0,
       "failure_cost": 297289728.0,
       "rho_floor_tracking": 0.4656965077777777,
-      "rho_floor": 0.4656965077777777
+      "rho_floor": 0.4656965077777777,
+      "initial_altitude_offset_range": [
+        0.0,
+        0.0
+      ],
+      "turbulence_sigma": 0.564,
+      "amended": true
     },
     "tuned_gains_key": null,
     "gains_keys": [],
@@ -236,7 +280,11 @@
       "gust_z"
     ],
     "disturbance_overrides": {
-      "turbulence_sigma": 3.0
+      "turbulence_sigma": 3.0,
+      "zone_onset_range": [
+        0.0,
+        0.0
+      ]
     },
     "effectiveness_overrides": {},
     "expert_degraded": null,
@@ -248,7 +296,7 @@
   {
     "name": "plane3d_racetrack",
     "group": "aircraft",
-    "version": 4,
+    "version": 10,
     "display_name": "3D holding pattern",
     "params_cls": [
       "target_gym.plane3d.env",
@@ -264,28 +312,47 @@
       "target_gym.plane3d.experts",
       "make_plane3d_racetrack_pid_controller"
     ],
-    "make_mpc": [
-      "_mpc.<locals>.make",
-      "target_gym.plane3d.oracle",
-      "make_plane3d_mpc"
-    ],
+    "make_mpc": null,
     "scored_overrides": {
-      "max_steps_in_episode": 650,
-      "e_floor_altitude": 1.0,
-      "failure_cost": 297289728.0,
-      "rho_floor_tracking": 0.48693653444444446,
-      "rho_floor": 0.48693653444444446
+      "max_steps_in_episode": 1200,
+      "e_floor_altitude": 30.48,
+      "e_tol_altitude": 30.48,
+      "e_floor_heading": 0.17453292519943295,
+      "e_floor_path": 1389.0,
+      "failure_cost": 159201.0,
+      "rho_floor_tracking": 0.0,
+      "rho_floor": 0.0,
+      "initial_altitude_offset_range": [
+        0.0,
+        0.0
+      ],
+      "turbulence_sigma": 0.564,
+      "amended": true,
+      "e_tol_heading": 0.17453292519943295,
+      "e_tol_path": 1389.0,
+      "zone_onset_range": [
+        0.0,
+        1200.0
+      ],
+      "assigned_speed_mode": 1,
+      "cost_index": 0.0,
+      "economy_weight": 1.0,
+      "economy_scale": 1.0
     },
     "tuned_gains_key": null,
     "gains_keys": [],
-    "baselines_note": null,
+    "baselines_note": "No oracle ships: the shipped planner still plans the earlier cost, not the holding pattern's scored bands and its fuel (plane3d/PHYSICS.md), so the room is not measured.",
     "disturbance_fields": [
       "gust_x",
       "gust_y",
       "gust_z"
     ],
     "disturbance_overrides": {
-      "turbulence_sigma": 3.0
+      "turbulence_sigma": 3.0,
+      "zone_onset_range": [
+        0.0,
+        0.0
+      ]
     },
     "effectiveness_overrides": {},
     "expert_degraded": null,
@@ -297,7 +364,7 @@
   {
     "name": "plane3d_figure8",
     "group": "aircraft",
-    "version": 4,
+    "version": 7,
     "display_name": "3D figure-8",
     "params_cls": [
       "target_gym.plane3d.env",
@@ -319,10 +386,20 @@
       "make_plane3d_mpc"
     ],
     "scored_overrides": {
-      "max_steps_in_episode": 400,
-      "failure_cost": 88888888.8888889,
+      "max_steps_in_episode": 1000,
+      "target_radius_range": [
+        36000.0,
+        38000.0
+      ],
+      "failure_cost": 1088888888.8888888,
       "rho_floor_tracking": 0.1840696011111111,
-      "rho_floor": 0.1840696011111111
+      "rho_floor": 0.1840696011111111,
+      "turbulence_sigma": 0.564,
+      "amended": true,
+      "zone_onset_range": [
+        0.0,
+        1000.0
+      ]
     },
     "tuned_gains_key": null,
     "gains_keys": [],
@@ -333,7 +410,11 @@
       "gust_z"
     ],
     "disturbance_overrides": {
-      "turbulence_sigma": 3.0
+      "turbulence_sigma": 3.0,
+      "zone_onset_range": [
+        0.0,
+        0.0
+      ]
     },
     "effectiveness_overrides": {},
     "expert_degraded": null,
@@ -345,7 +426,7 @@
   {
     "name": "patrol",
     "group": "aircraft",
-    "version": 3,
+    "version": 6,
     "display_name": "Patrol - wingman",
     "params_cls": [
       "target_gym.patrol.env",
@@ -372,7 +453,9 @@
     "tuned_gains_key": null,
     "gains_keys": [],
     "baselines_note": null,
-    "disturbance_fields": [],
+    "disturbance_fields": [
+      "gust_own"
+    ],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
     "expert_degraded": null,
@@ -382,36 +465,38 @@
     ]
   },
   {
-    "name": "patrol_bearing_only",
+    "name": "patrol_range_bearing",
     "group": "aircraft",
-    "version": 3,
-    "display_name": "Patrol - wingman, bearing-only",
+    "version": 6,
+    "display_name": "Patrol - wingman, range and bearing",
     "params_cls": [
       "target_gym.patrol.env",
       "PatrolParams"
     ],
-    "env_factory": "_patrol_bearing_only",
+    "env_factory": "_patrol_range_bearing",
     "env_class": [
       "target_gym.patrol.env_jax",
-      "PlanePatrolBearingOnly"
+      "PlanePatrolRangeBearing"
     ],
     "make_pid": [
       "_pid.<locals>.make",
       "target_gym.patrol.experts",
-      "make_patrol_bearing_only_pid_controller"
+      "make_patrol_range_bearing_pid_controller"
     ],
     "make_mpc": [
       "_mpc.<locals>.make",
       "target_gym.patrol.oracle",
-      "make_patrol_bearing_only_mpc"
+      "make_patrol_range_bearing_mpc"
     ],
     "scored_overrides": {
       "max_steps_in_episode": 200
     },
     "tuned_gains_key": null,
     "gains_keys": [],
-    "baselines_note": "The PID is a lead-state estimator feeding the same formation hold the full-observation variant uses. Range with azimuth and elevation is a complete relative-position measurement, so the only unobservable quantity is the lead's heading, which the slot needs because it is expressed in the lead's frame; the estimator takes the lead's velocity from the follower's own and the change in the relative position, and its heading from that track less the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true state, so it is a full-state bound, not a bearing-only controller. On a task defined by what the observation withholds, its score measures information and control together: what the hidden lead state is worth plus what a policy leaves on the table. It never reads the observation, so its per-step costs equal patrol's seed for seed.",
-    "disturbance_fields": [],
+    "baselines_note": "The PID is a lead-state estimator feeding the formation hold patrol uses. Range, azimuth and elevation fix the relative position, so only the lead's heading is hidden, and the slot needs it because the slot is set in the lead's frame; the estimator takes the lead's velocity from its filtered position track, with the follower's own motion added back, and its heading from that track less the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true state, so it is a full-state bound, not a range-and-bearing controller, and its costs equal patrol's seed for seed.",
+    "disturbance_fields": [
+      "gust_own"
+    ],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
     "expert_degraded": null,
@@ -423,7 +508,7 @@
   {
     "name": "cstr",
     "group": "process",
-    "version": 3,
+    "version": 8,
     "display_name": "CSTR",
     "params_cls": [
       "target_gym.pc_gym.cstr.env",
@@ -439,15 +524,11 @@
       "target_gym.pc_gym.cstr.experts",
       "make_cstr_pid_controller"
     ],
-    "make_mpc": [
-      "_mpc.<locals>.make",
-      "target_gym.pc_gym.cstr.oracle",
-      "make_cstr_mpc"
-    ],
+    "make_mpc": null,
     "scored_overrides": {},
     "tuned_gains_key": "cstr",
     "gains_keys": [],
-    "baselines_note": null,
+    "baselines_note": "No oracle ships: its planner model is not written for the two moves and the production score. The task's card records an MPC that reads only the observation instead.",
     "disturbance_fields": [],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
@@ -458,7 +539,7 @@
   {
     "name": "first_order",
     "group": "process",
-    "version": 3,
+    "version": 5,
     "display_name": "First order",
     "params_cls": [
       "target_gym.pc_gym.first_order.env",
@@ -493,7 +574,7 @@
   {
     "name": "four_tank",
     "group": "process",
-    "version": 3,
+    "version": 7,
     "display_name": "Four-tank",
     "params_cls": [
       "target_gym.pc_gym.four_tank.env",
@@ -528,7 +609,7 @@
   {
     "name": "ph_neutralization",
     "group": "process",
-    "version": 2,
+    "version": 6,
     "display_name": "pH neutralisation",
     "params_cls": [
       "target_gym.pc_gym.ph_neutralization.env",
@@ -567,7 +648,7 @@
   {
     "name": "distillation",
     "group": "process",
-    "version": 3,
+    "version": 9,
     "display_name": "Distillation",
     "params_cls": [
       "target_gym.pc_gym.distillation.env",
@@ -592,24 +673,20 @@
     "tuned_gains_key": "distillation",
     "gains_keys": [],
     "baselines_note": null,
-    "disturbance_fields": [
-      "zF"
-    ],
+    "disturbance_fields": [],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
     "expert_degraded": null,
     "mpc_degraded": null,
-    "noise_fields": [
-      "zF_noise_std"
-    ]
+    "noise_fields": []
   },
   {
     "name": "glass_furnace",
     "group": "industrial",
-    "version": 2,
+    "version": 6,
     "display_name": "Glass Furnace",
     "params_cls": [
-      "target_gym.glass_furnace.env",
+      "target_gym.glass_furnace.env_jax",
       "GlassFurnaceParams"
     ],
     "env_factory": "_glass_furnace",
@@ -630,22 +707,20 @@
     "scored_overrides": {},
     "tuned_gains_key": "glass_furnace",
     "gains_keys": [],
-    "baselines_note": null,
+    "baselines_note": "The PID is the reference ladder's first rung, a PI on the cold-end fining reading two sigma above its pass mark. The oracle plans the valve on the env's own step and reward, foreseeing the episode's walks when given its seed, by SLSQP. SLSQP does not converge on this plant, so the oracle's plans bound the best cost from above (glass_furnace/oracle.py).",
     "disturbance_fields": [
-      "m_pull_disturbance"
+      "walk"
     ],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
     "expert_degraded": null,
     "mpc_degraded": null,
-    "noise_fields": [
-      "m_pull_noise_std"
-    ]
+    "noise_fields": []
   },
   {
     "name": "reactor",
     "group": "industrial",
-    "version": 3,
+    "version": 10,
     "display_name": "Reactor",
     "params_cls": [
       "target_gym.reactor.env",
@@ -666,9 +741,7 @@
       "target_gym.reactor.oracle",
       "make_reactor_mpc"
     ],
-    "scored_overrides": {
-      "max_steps_in_episode": 864
-    },
+    "scored_overrides": {},
     "tuned_gains_key": "reactor",
     "gains_keys": [],
     "baselines_note": null,
@@ -684,7 +757,7 @@
   {
     "name": "hvac",
     "group": "industrial",
-    "version": 2,
+    "version": 6,
     "display_name": "Building HVAC",
     "params_cls": [
       "target_gym.hvac.env",
@@ -723,7 +796,7 @@
   {
     "name": "cement_kiln",
     "group": "industrial",
-    "version": 3,
+    "version": 5,
     "display_name": "Cement Kiln",
     "params_cls": [
       "target_gym.cement_kiln.env",
@@ -762,7 +835,7 @@
   {
     "name": "boiler_drum",
     "group": "industrial",
-    "version": 2,
+    "version": 6,
     "display_name": "Boiler Drum",
     "params_cls": [
       "target_gym.boiler_drum.env",
@@ -787,21 +860,17 @@
     "tuned_gains_key": "boiler_drum",
     "gains_keys": [],
     "baselines_note": null,
-    "disturbance_fields": [
-      "q_steam"
-    ],
+    "disturbance_fields": [],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
     "expert_degraded": null,
     "mpc_degraded": null,
-    "noise_fields": [
-      "q_steam_noise_std"
-    ]
+    "noise_fields": []
   },
   {
     "name": "wind_turbine",
     "group": "energy",
-    "version": 2,
+    "version": 6,
     "display_name": "Wind Turbine",
     "params_cls": [
       "target_gym.energy.wind_turbine.env",
@@ -834,13 +903,13 @@
     "expert_degraded": null,
     "mpc_degraded": null,
     "noise_fields": [
-      "turbulence_std"
+      "turbulence_iref"
     ]
   },
   {
     "name": "battery",
     "group": "energy",
-    "version": 2,
+    "version": 6,
     "display_name": "Battery",
     "params_cls": [
       "target_gym.energy.battery.env",
@@ -866,14 +935,15 @@
     "gains_keys": [],
     "baselines_note": null,
     "disturbance_fields": [
-      "target_power"
+      "regulation"
     ],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
     "expert_degraded": null,
     "mpc_degraded": null,
     "noise_fields": [
-      "dispatch_noise_std"
+      "signal_std",
+      "soc_error_std"
     ]
   }
 ]

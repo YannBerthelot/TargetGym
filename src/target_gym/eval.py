@@ -18,18 +18,21 @@ pass them to ``evaluate``. ``target_gym.scoring`` compares a policy with the
 expert and the ceiling.
 
 How a cycle is split. A target cycle runs from one target change to the next
-(the first starts at the reset). ``cycle_segments`` splits each into
+(the first starts at the reset), and a restart after a trip starts none
+(``benchmark.target_changes``). ``cycle_segments`` splits each into
 
 1. the *settle* after its own change, measured on each cycle so every
    controller is scored against its own transient (``_settle_of``);
 2. the *hold*, the steps in between;
-3. the *anticipation* of the next change: a controller that previews the
-   schedule starts moving early, and that rising cost belongs to reaching
-   the next target, not to the hold (``anticipation``, ``anticipations``).
+3. the *lead* into the next change: a controller that previews the schedule
+   starts moving early, and that cost belongs to reaching the next target,
+   not to the hold. It is a fixed count per task (``FIXED_LEAD``), the same
+   steps for every controller, so a run's own excursion cannot leave its hold.
 
 ``burn_in`` is per plant, three cost-bearing time constants, from
-``src/target_gym/data/hold_measurements/`` (``scripts/measure_hold.py``,
-which uses the same anticipation rule on its squared errors).
+``src/target_gym/data/hold_measurements/`` (``scripts/measure_hold.py``).
+``anticipation`` and ``anticipations`` find a run's early start from its cost.
+They measure the leads and scale nothing a controller is scored on.
 """
 
 from __future__ import annotations
@@ -41,9 +44,9 @@ import numpy as np
 
 from target_gym import records
 
-# Absolute slack on "within twice the level", as the settle rule has always had.
+# Absolute slack on "within twice the level".
 _TOL = 1e-12
-# The anticipation rule (``anticipation``).
+# The rule that measures a lead (``anticipation``).
 _ANTICIPATION_MIN_CYCLE = 16  # shorter cycles are never searched
 _ANTICIPATION_MIN_STEPS = 3  # a run is at least this long, unless it is huge
 _ANTICIPATION_RATIO = 10.0  # its median is at least this many times the level
@@ -51,8 +54,7 @@ _ANTICIPATION_SHARE = 0.8  # share of its steps above twice the level
 _ANTICIPATION_MAX_DIP = 2  # most steps in a row at or below twice the level
 _ANTICIPATION_SHORT_RATIO = 100.0  # every step of a 1- or 2-step run is above
 #: The smallest move back that counts as a reversal, as a fraction of the
-#: span: a digital positioner's hysteresis plus dead band (Fisher DVC6200,
-#: docs/proposals/measurement-noise.md). A real valve does not follow less.
+#: span: a digital positioner's hysteresis plus dead band (Fisher DVC6200).
 REVERSAL_DEAD_BAND = 0.0025
 
 
@@ -64,6 +66,8 @@ class Episode:
     failed: np.ndarray | None = None  # bool per step: the plant tripped on this step
     terms: dict = field(default_factory=dict)  # name -> per-step array
     actions: np.ndarray | None = None  # (T, n_act), as fractions of each span
+    lead: int = 0  # steps before each target change left out of the hold
+    read_state: bool = False  # the policy was given the true state (FullState)
 
 
 def _cycles(ep: Episode):
@@ -81,8 +85,8 @@ class Segment(NamedTuple):
     """One target cycle split by ``cycle_segments``, as absolute step indices.
 
     ``start:hold_start`` is the settle after the cycle's own change,
-    ``hold_start:hold_end`` the hold, and ``hold_end:end`` the anticipation of
-    the next change (empty when none was detected)."""
+    ``hold_start:hold_end`` the hold, and ``hold_end:end`` the lead into the
+    next change (empty on the last cycle and on a task with no lead)."""
 
     start: int
     hold_start: int
@@ -194,27 +198,28 @@ def anticipations(series, cycles) -> list[int]:
     ]
 
 
-def cycle_segments(cost, cycles, settle: int | None = None) -> list[Segment]:
+def cycle_segments(
+    cost, cycles, settle: int | None = None, lead: int = 0
+) -> list[Segment]:
     """Split each cycle ``(a, b)`` of a per-step ``cost`` into settle, hold
-    and anticipation (module docstring). The anticipation comes from
-    ``anticipations``; the settle is ``_settle_of`` measured on the cycle
-    without its anticipation, so a cycle with none gets exactly the settle
-    it would get without the rule."""
+    and lead (module docstring). A change must follow the cycle for it to have
+    a lead, which takes at most half of it, as the settle does. The settle is
+    ``_settle_of`` on the cycle without its lead."""
     cost = np.asarray(cost)
     out = []
-    for (a, b), j in zip(cycles, anticipations(cost, cycles)):
-        h = b - j
+    for a, b in cycles:
+        h = b if b >= len(cost) else b - min(lead, (b - a) // 2)
         out.append(Segment(a, a + _settle_of(cost[a:h], settle), h, b))
     return out
 
 
 def _segments(ep: Episode, settle: int | None = None) -> list[Segment]:
-    return cycle_segments(ep.cost, _cycles(ep), settle)
+    return cycle_segments(ep.cost, _cycles(ep), settle, ep.lead)
 
 
 def _hold_level(cost: np.ndarray, s: Segment) -> float:
-    """Mean cost over the hold steps (over the cycle without its anticipation
-    when the hold is empty)."""
+    """Mean cost over the hold steps (over the cycle without its lead when the
+    hold is empty)."""
     if s.hold_end > s.hold_start:
         return cost[s.hold_start : s.hold_end].mean()
     return cost[s.start : s.hold_end].mean()
@@ -237,7 +242,7 @@ def gain(episodes, burn_in: int, key: str | None = None):
 
 def hold(episodes, burn_in: int, key: str | None = None, settle: int | None = None):
     """Mean per-step cost over the hold steps only (after the burn-in, after
-    each cycle's settle and before its anticipation of the next change):
+    each cycle's settle and before its lead into the next change):
     ``rho_hold``."""
     per_ep = []
     for ep in episodes:
@@ -275,15 +280,15 @@ def _settle_of(cost: np.ndarray, settle: int | None) -> int:
 def reach_cost(episodes, settle: int | None = None):
     """Excess cost of each target change's transient over the hold level (the
     bias ``B`` of Theorem 4). The transient is the settle of the cycle the
-    change starts, measured against that cycle's hold level, plus the
-    anticipation at the end of the previous cycle, measured against the
-    previous cycle's hold level. Negative when the cost is still rising at
+    change starts, measured against that cycle's hold level, plus the lead at
+    the end of the previous cycle, measured against the previous cycle's hold
+    level. Negative when the cost is still rising at
     the end of the cycle, because the transient is then cheaper than the
     "hold" level and the controller reached no hold in the window.
     ``transient_cost`` and ``unsettled_fraction`` report that separately."""
     vals = []
     for ep in episodes:
-        carry = None  # excess of the previous cycle's anticipation
+        carry = None  # excess of the previous cycle's lead
         for s in _segments(ep, settle):
             level = _hold_level(ep.cost, s)
             v = (ep.cost[s.start : s.hold_start] - level).sum()
@@ -298,8 +303,8 @@ def reach_cost(episodes, settle: int | None = None):
 
 def transient_cost(episodes, window: int):
     """Summed cost over the first ``window`` steps after each target change
-    (up to the cycle's own anticipation, if that comes first), plus the cost
-    of the anticipation steps among the last ``window`` before the change.
+    (up to the cycle's own lead, if that comes first), plus the cost of the
+    lead steps among the last ``window`` before the change.
 
     Nothing is subtracted, so unlike ``reach_cost``, which is relative to each
     controller's own hold level, it compares two controllers whose holds
@@ -307,7 +312,7 @@ def transient_cost(episodes, window: int):
     vals = []
     w = max(int(window), 1)
     for ep in episodes:
-        carry = None  # cost of the previous cycle's anticipation
+        carry = None  # cost of the previous cycle's lead
         for s in _segments(ep):
             v = ep.cost[s.start : min(s.start + w, s.hold_end)].sum()
             if carry is not None:
@@ -321,8 +326,8 @@ def transient_cost(episodes, window: int):
 
 def settling_time(episodes, band: float):
     """Steps per move until the tracking cost enters ``band`` and stays there
-    until the cycle's anticipation of the next change: 0 when it never leaves,
-    the whole cycle when it ends outside. A move is the reset or a target
+    until the cycle's lead into the next change: 0 when it never leaves, the
+    whole cycle when it ends outside. A move is the reset or a target
     change. Reads the ``tracking`` term, or the cost when there are no terms;
     ``scoring.settle_band`` is the plant's band."""
     vals = []
@@ -336,8 +341,8 @@ def settling_time(episodes, band: float):
 
 def unsettled_fraction(episodes):
     """Share of cycles in which the cost over the second half exceeds the
-    cost over the first half, with the anticipation of the next change left
-    out. The controller is still moving away from a hold when the cycle ends,
+    cost over the first half, with the lead into the next change left out.
+    The controller is still moving away from a hold when the cycle ends,
     so its reach cost has no hold level to be measured against."""
     n_up = n_tot = 0
     for ep in episodes:
@@ -352,7 +357,8 @@ def unsettled_fraction(episodes):
 
 def hold_mask(ep: Episode, burn_in: int, settle: int | None = None) -> np.ndarray:
     """Steps that count as hold: after the burn-in, after each cycle's settle
-    and before its anticipation of the next change."""
+    and before its lead into the next change. Given the schedule, they are the
+    same steps for every controller."""
     m = np.zeros(len(ep.cost), bool)
     for s in _segments(ep, settle):
         m[s.hold_start : s.hold_end] = True
@@ -488,11 +494,10 @@ def hold_settings(name: str) -> dict:
 
 #: The fixed settle S of each task, in steps: the slower of the shipped
 #: expert's and oracle's measured settles (``scripts/measure_hold.py``),
-#: rounded up, as they stood on 2026-11-03. Frozen there, as ``e_floor``,
-#: ``c_hold`` and ``rho_floor`` are: a retuned expert or a rebuilt oracle
-#: does not move the window every controller is scored on
-#: (CONTRIBUTING.md, "Frozen scoring constants"). The hold rows keep
-#: reporting the measured settles.
+#: rounded up. Frozen, as ``e_floor``, ``c_hold`` and ``rho_floor`` are: a
+#: retuned expert or a rebuilt oracle does not move the window every controller
+#: is scored on (CONTRIBUTING.md, "Frozen scoring constants"). The hold rows
+#: keep reporting the measured settles.
 FIXED_SETTLE = {
     "plane": 47,
     "plane_energy": 85,
@@ -502,23 +507,40 @@ FIXED_SETTLE = {
     "plane3d_racetrack": 42,
     "plane3d_figure8": 17,
     "patrol": 84,
-    "patrol_bearing_only": 84,
+    "patrol_range_bearing": 84,
     "cstr": 67,
     "first_order": 63,
     "four_tank": 581,
     "ph_neutralization": 12,
     "distillation": 46,
     "glass_furnace": 18,
-    "reactor": 1,
+    "reactor": 20,
     "hvac": 4,
     "cement_kiln": 8,
     "boiler_drum": 8,
-    "wind_turbine": 0,
+    "wind_turbine": 48,
     "battery": 6,
     "unstable_cstr": 99,
     "compressor_surge": 100,
     "formation": 45,
+    # Provisional: the patrol's 84, until scripts/measure_hold.py measures it.
+    "wake_surf": 84,
 }
+
+
+#: The lead of each task, in steps: how long before a move a shipped controller
+#: starts for it, the longest run ``anticipations`` finds on at least 5 % of the
+#: cycles a change follows. Frozen as ``FIXED_SETTLE`` is (CONTRIBUTING.md,
+#: "Frozen scoring constants"). Any task not listed has none. On hvac the
+#: expert's optimal start runs to 13 steps and the oracle's to 18, half a night
+#: cycle.
+FIXED_LEAD = {"hvac": 18}
+
+
+def fixed_lead(name: str) -> int:
+    """The steps before each move every controller leaves out of its hold on
+    ``name`` (``FIXED_LEAD``)."""
+    return FIXED_LEAD.get(name, 0)
 
 
 def fixed_settle(name: str) -> int:
@@ -536,28 +558,34 @@ def scored_burn_in(name: str, params) -> int:
     return min(burn_in, int(params.max_steps_in_episode) // 2)
 
 
-def run_episode(spec, params, policy, seed: int = 0, band=None, record=None) -> Episode:
+def run_episode(
+    spec, params, policy, seed: int = 0, band=None, record=None, env=None
+) -> Episode:
     """One episode of a registered environment as an ``Episode`` record: the
     benchmark's one-episode run on ``PRNGKey(seed)`` (``runners.one_episode``).
 
-    ``policy`` is ``policy(obs)`` or ``policy(obs, state)``. The cost is
+    ``policy`` is ``policy(obs)``, or ``policy(obs, state)`` wrapped as a
+    ``target_gym.FullState``, which the episode's ``read_state`` records. The cost is
     ``-reward``; the terms come from ``env.reward_terms`` when the environment
     provides one. ``band`` is a per-output error tolerance for the
     time-in-band KPI, in the observation's units (defaults to the task's own,
     ``benchmark.task_info``'s ``e_floor``). ``record`` is ``run_policy``'s: named
-    per-step quantities of the state, kept in the episode's ``terms``.
+    per-step quantities of the state, kept in the episode's ``terms``. ``env``
+    runs that environment instead of the task's own (a hidden plant).
     """
     import dataclasses
 
     from target_gym.benchmark import episodes_of, task_info
     from target_gym.runners.runners import one_episode
 
-    task = task_info(spec.name, spec.make_env(), params, 1)
+    env = spec.make_env() if env is None else env
+    task = task_info(spec.name, env, params, 1)
     if band is not None:
         e_floor = np.broadcast_to(np.asarray(band, float), task.e_floor.shape)
         task = dataclasses.replace(task, e_floor=e_floor.copy())
-    rollout = one_episode(spec, params, policy, seed, task=task, record=record)
-    return episodes_of(rollout)[0]
+    rollout = one_episode(spec, params, policy, seed, task=task, record=record, env=env)
+    episode = episodes_of(rollout)[0]
+    return dataclasses.replace(episode, read_state=rollout["read_state"])
 
 
 def evaluate_controller(name: str, kind: str = "pid", seeds: int = 3, params=None):

@@ -4,6 +4,14 @@ Moved out of the README, which is the shop window rather than the planning
 board. This is the honest state of the project: what is done, what is next, and
 what is broken and recorded rather than hidden.
 
+**Where 0.8.0 stands.** Five tasks are scored, each frozen with its reference,
+its baselines, a certified evaluator and a transfer record; the other twenty
+run the same way and are not scored yet. The board below has been kept since
+the 0.6 line, so many items record how the project got here. The
+[CHANGELOG](https://github.com/YannBerthelot/TargetGym/blob/main/CHANGELOG.md)
+says what each release changed, and [Known limits](known-limits.md) says what a
+0.8.0 number cannot tell you.
+
 ## Roadmap
 
 * [x] Mature the glass furnace and reactor environments (physics, reward shaping, episode lengths).
@@ -12,16 +20,17 @@ what is broken and recorded rather than hidden.
       the gallery clips against it.
 * [x] Restore the Plane Patrol baselines with pursuit guidance. Done: both
       variants ship a stateful wrapper around the functional pursuit expert,
-      and `patrol_bearing_only` adds a lead-state estimator in front of the
+      and `patrol_range_bearing` adds a lead-state estimator in front of the
       same law. Both now ship `PatrolTwinOracle` in the MPC slot as well;
-      on `patrol_bearing_only` it reads the true state, a full-state bound.
+      on `patrol_range_bearing` it reads the true state, a full-state bound.
 * [ ] Add microburst / spatially-varying wind fields (position-dependent, not just altitude-linear).
 * [ ] Provide benchmark results for popular RL baselines.
 * [ ] Add random orientation variations to circle and heading tasks.
 
 ### Before 1.0
 
-* [ ] **Ship 0.6, the first release meant to be advertised.**
+* [x] **Ship 0.6, the first release meant to be advertised.** Done: 0.6 and
+      0.7 shipped, and 0.8.0 is the beta of the scored suite.
       Deliberately 0.6 rather than 0.9: there will likely be further pre-1.0
       releases, and numbering as though 1.0 were imminent would promise a
       freeze that has not been decided. What 0.6 is for is getting the library
@@ -236,7 +245,8 @@ what is broken and recorded rather than hidden.
       needs a CHANGELOG entry, because `target_gym.utils` is importable.
       `moviepy` stays, since `save_video` uses it.
 
-* [ ] **Find a defensible framing for running cost, then put it back.**
+* [x] **Find a defensible framing for running cost, then put it back.** Done
+      in 0.8.0 for the scored tasks, which are priced in what the plant spends.
       Six environments carried a consumption term in their reward -- fuel on
       the glass furnace, the boiler drum and the cement kiln, energy on the
       building, reboiler duty on the column, and reagent on the pH loop. All six
@@ -289,7 +299,9 @@ what is broken and recorded rather than hidden.
       thirds of this suite, and measuring it inside the episode under judgement
       makes the criterion circular.
 
-* [ ] **Measurement noise, anywhere.** Not one of the environments has any.
+* [x] **Measurement noise, anywhere.** Done in 0.8.0: every observation comes
+      through noisy instruments, and the reward stays on the true state. The
+      original text follows. Not one of the environments had any.
       Every controller in the suite reads the exact state, filtered only where a
       sensor lag was modelled deliberately (the glass furnace's crown
       thermocouple, and nothing else). Real instruments are noisy, and a
@@ -524,7 +536,10 @@ what is broken and recorded rather than hidden.
 * [x] **Host the documentation.** Done, and this was a duplicate of the 0.6
       blocking entry above; it survived because nothing checks the roadmap
       against itself.
-* [ ] **Publish RL baseline results.** The environments claim a learned policy
+* [ ] **Publish RL baseline results.** Started in 0.8.0: each scored task's
+      card records PPO and SAC, 30 runs each with one set of hyperparameters.
+      The full grid of the [RL protocol](rl-protocol.md) is still to run. The
+      original text follows. The environments claim a learned policy
       has something real to beat; no learned policy's numbers are published yet.
       The harness is in place: `src/target_gym/data/rl_results.json`, written through
       `target_gym.rl_results.record_result` and guarded by a fingerprint of the

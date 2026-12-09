@@ -1,34 +1,32 @@
 """Multiple shooting on Cooper's T_c grid, solved by the shared IPM.
 
-The problem builder the oracles are to share (docs/proposals/oracle-solver.md
-and the horizon and smoothing protocols beside it). A task gives its planner
-model one task step at a time (``StageModel``); ``Shooting`` holds each move
-for ``block`` steps and plans ``n_stages`` moves to IPOPT's tolerance.
+A task gives its planner model one task step at a time (``StageModel``);
+``Shooting`` holds each move for ``block`` steps and plans ``n_stages`` moves to
+IPOPT's tolerance.
 
 Stage k runs ``block`` steps from x_k with u_k held, visiting s_1..s_b, and
 costs the sum of the step costs. Its next state is s_b augmented with the
 outputs y(s_1)..y(s_b): algebraic components with no dynamics, one per
-kinked term or limited quantity per visited state (G5). The rows on them are
+kinked term or limited quantity per visited state. The rows on them are
 linear, as the IPM needs:
 
-- an epigraph term (T2), cost w t^p: t >= r - tol and t >= 0, plus
-  t >= -r - tol when ``absolute``, which makes t >= 0 redundant at tol = 0,
-  so it is left out there; one slack t per visited state;
-- a hard limit (T3), lo <= q <= hi on every visited state, elastic: one
-  slack per limit and stage, priced per unit at the trip cost.
+- an epigraph term, cost w t^p: t >= r - tol and t >= 0, plus t >= -r - tol
+  when ``absolute``, which makes t >= 0 redundant at tol = 0, so it is left
+  out there; one slack t per visited state;
+- a hard limit, lo <= q <= hi on every visited state, elastic: one slack per
+  limit and stage, priced per unit at the trip cost.
 
 The rows on stage k's outputs sit in stage k + 1 with its slacks, so every
-row is stage-local (``stage_kkt_solve``). So, as in the compressor's NLP, one
-stage past the horizon carries the last planned stage's rows. It costs
-nothing, and its move is held to the last planned one by a cost that cannot
-move the optimum, since that move reaches nothing costed. Stage 0's rows
-would bind the measured state and are dropped.
+row is stage-local (``stage_kkt_solve``). One stage past the horizon carries
+the last planned stage's rows. It costs nothing, and its move is held to the
+last planned one by a cost that cannot move the optimum, since that move
+reaches nothing costed. Stage 0's rows would bind the measured state and are
+dropped.
 
 A solve may plan fewer stages than it was built for (``active``), as the
 horizon shrinks at the episode's end (H_k = min(P, N_ep - k)): the stages
 past it cost nothing, carry no rows, hold their moves to the last planned
-one in the same way and hold their state, since no plant runs past the
-episode (G9), so one compiled problem serves every H_k.
+one and hold their state, so one compiled problem serves every H_k.
 """
 
 import functools
@@ -45,18 +43,19 @@ from target_gym.oracles.ipm import (
     StageRows,
     interior_point,
     stage_barrier,
+    stage_kkt_factor,
     stage_kkt_solve,
+    stage_kkt_solve_factored,
     stage_multipliers,
     stage_shift,
 )
 
-#: IPOPT's iteration cap per solve, as the compressor's (G4: kept, capped
-#: solves recorded); IPOPT's default tolerance (read: ``tol``).
+#: Iteration cap per solve (capped solves are recorded) and IPOPT's default
+#: tolerance.
 MAX_ITER, TOL = 150, 1e-8
-#: Barrier start and bound push: IPOPT's defaults cold, the compressor's
-#: warm-start options warm (ours, inherited from its CasADi build).
+#: Barrier start and bound push: IPOPT's defaults cold, tighter ones warm.
 COLD_MU, COLD_PUSH, WARM_MU, WARM_PUSH = 0.1, 1e-2, 1e-4, 1e-9
-#: IPOPT's ``bound_relax_factor`` and ``nlp_scaling_max_gradient`` (read).
+#: IPOPT's ``bound_relax_factor`` and ``nlp_scaling_max_gradient``.
 BOUND_RELAX, MAX_GRADIENT = 1e-8, 100.0
 #: What a converged plan may still pass a limit by, per unit of max(1, |bound|):
 #: IPOPT's bound relaxation and its tolerance, backed off every limit.
@@ -64,19 +63,22 @@ SOLVER_SLACK = BOUND_RELAX + TOL
 
 
 class Hinge(NamedTuple):
-    """An epigraph term (T2): ``weight * max(r - tol, 0) ** power``, of
-    ``abs(r)`` rather than r when ``absolute``."""
+    """An epigraph term: ``weight * max(r - tol, 0) ** power``, of
+    ``abs(r)`` rather than r when ``absolute``. A ``surrogate`` term is the
+    plan's stand-in for a cost the env charges another way, such as a clock
+    with no gradient: the plan pays it, the replay leaves it out."""
 
     weight: float = 1.0
     absolute: bool = False
     tol: float = 0.0
     power: int = 1
+    surrogate: bool = False
 
 
 class Limit(NamedTuple):
-    """A hard limit (T3) ``lo <= q <= hi``, elastic at ``price`` per unit,
+    """A hard limit ``lo <= q <= hi``, elastic at ``price`` per unit,
     planned ``backoff`` inside each bound: the planner's worst one-step error
-    on q, from smoothing and noise (the smoothing protocol's K11). The builder
+    on q, from smoothing and noise. The builder
     backs it off by IPOPT's bound relaxation and tolerance as well, never past
     the middle, so a limit with no inside (lo = hi) is held as it is."""
 
@@ -91,15 +93,15 @@ class StageModel(NamedTuple):
     state ``x`` under move ``u``, ``t`` steps into the plan, and returns
     ``(x_next, cost, y)``: the cost and outputs of the state reached, ``y``
     one argument r per hinge then one quantity q per limit. ``data`` is the
-    solve's exogenous data, any pytree. ``lo`` and ``hi`` bound the move
-    (T1: the model never clips it). ``move_rows(x, u)``, rows >= 0 affine in
-    a stage's start x and its move u, bound each move from its state: an
-    actuator's reach over the hold (T1r), stage 0's from the measured state;
-    ``move_scale`` is then each move's typical size, its reach, for the
-    variable scaling (default: its range). ``tie`` prices each planned move's
-    squared change from the one before, in that scale, u_hold before the
-    first: input move suppression at a size that only picks one plan among
-    equal ones, where the reward leaves moves undetermined (G10)."""
+    solve's exogenous data, any pytree. ``lo`` and ``hi`` bound the move (the
+    model never clips it). ``move_rows(x, u)``, rows >= 0 affine in a stage's
+    start x and its move u, bound each move from its state: an actuator's
+    reach over the hold, stage 0's from the measured state; ``move_scale`` is
+    each move's typical size, its reach, for the variable scaling (default: its
+    range). ``tie`` prices each planned move's squared change from the one
+    before, in that scale, u_hold before the first: input move suppression at
+    a size that only picks one plan among equal ones, where the reward leaves
+    moves undetermined."""
 
     step: Callable
     block: int
@@ -113,10 +115,10 @@ class StageModel(NamedTuple):
 
 
 class Certificate(NamedTuple):
-    """One solve, as audit decision 6 stores it with each record row:
-    IPOPT's final scaled KKT error (-1 when failed), the iterations, whether
-    the cap stopped it above ``tol``, the largest row violation in the scaled
-    problem, whether it failed, and the largest inertia shift it needed."""
+    """One solve, as stored with each record row: IPOPT's final scaled KKT
+    error (-1 when failed), the iterations, whether the cap stopped it above
+    ``tol``, the largest row violation in the scaled problem, whether it
+    failed, and the largest inertia shift it needed."""
 
     error: jnp.ndarray
     iterations: jnp.ndarray
@@ -139,18 +141,22 @@ class Plan(NamedTuple):
 
 def stage_derivatives(stage, v, lam, weight):
     """``(F, l, dF, dl, H)`` of ``stage(v) = (F, l)``, H the exact Hessian
-    of ``weight * l + lam'F`` (G1: Gauss-Newton did not converge on
-    plane3d_circle), taken forward over forward (G2): ``jax.hessian``, which
-    reverses through the integrators' scans, took 105 s and 10 GB to compile
-    one copy there, this 14 s and 2.4 GB."""
+    of ``weight * l + lam'F`` (Gauss-Newton does not converge on every task).
+    Each row is the gradient of a directional derivative, reverse over
+    forward, one forward and one reverse pass per input. Forward over reverse
+    (``jax.hessian``) is avoided: it can give a wrong diagonal entry and very
+    long compiles."""
 
     def lagrangian(v):
         F, l = stage(v)
         return weight * l + lam @ F
 
+    def row(e):
+        return jax.grad(lambda v: jax.jvp(lagrangian, (v,), (e,))[1])(v)
+
     F, l = stage(v)
     dF, dl = jax.jacfwd(stage)(v)
-    return F, l, dF, dl, jax.jacfwd(jax.jacfwd(lagrangian))(v)
+    return F, l, dF, dl, jax.vmap(row)(jnp.eye(v.shape[0], dtype=v.dtype))
 
 
 class Shooting:
@@ -158,11 +164,10 @@ class Shooting:
 
     ``solve(data, x0, u_hold, previous=None)`` plans from the measured state
     x0. Cold, it starts with every state at x0 and the moves ``u_hold`` that
-    hold the actuators where they are, never from an expert (G8: multiple
-    shooting needs no simulated start, which an unstable plant or a pump
-    held off would run away from); warm, from ``previous`` and its
-    multipliers shifted one stage (the caller retries a warm solve cold if
-    it fails or hits the cap, G11). A failed solve returns the plan it
+    hold the actuators where they are, never from an expert (multiple shooting
+    needs no simulated start); warm, from ``previous`` and its multipliers
+    shifted one stage (the caller retries a warm solve cold if it fails or
+    hits the cap). A failed solve returns the plan it
     started from, so its next move is the previous plan's next one. Jitted;
     run it under x64 for its tolerance.
     """
@@ -201,7 +206,7 @@ class Shooting:
             self.lim_hi = hi - np.minimum(in_hi, half)
         self.solve = jax.jit(self._solve)
         #: A warm solve from ``previous`` as it stands, not shifted: the next
-        #: rung of a cold solve's width continuation (K7).
+        #: rung of a cold solve's width continuation.
         self.resolve = jax.jit(functools.partial(self._solve, shift=False))
 
     def unpack(self, z):
@@ -247,13 +252,19 @@ class Shooting:
         Y = xa[self.nx :].reshape(b, self.ny)
         return Y[:, :nh], Y[:, nh:], e[: b * nh].reshape(b, nh), e[b * nh :]
 
-    def _rows(self, xa, u, e, a):
+    def _rows(self, xa, u, e, a, planned=1.0):
         """A stage's rows, each >= 0 and affine in (x_k, u_k, e_k); ``a`` is
-        0 on stage 0, whose rows then only bound its slacks."""
+        0 on stage 0, whose rows then only bound its slacks, and ``planned``
+        0 past the plan, whose held move no move row may bind: it would drag
+        the last planned move with it."""
         R, Q, t, el = self._split(xa, e)
         lo, hi = (np.flatnonzero(np.isfinite(v)) for v in (self.lim_lo, self.lim_hi))
         moves = self.model.move_rows
-        reach = [] if moves is None else [jnp.atleast_1d(moves(xa[: self.nx], u))]
+        reach = (
+            []
+            if moves is None
+            else [planned * jnp.atleast_1d(moves(xa[: self.nx], u)) + 1.0 - planned]
+        )
         return jnp.concatenate(reach + [
             u - jnp.asarray(self.model.lo), jnp.asarray(self.model.hi) - u,
             (t - a * (R - self.htol)).ravel(), t[:, self.floored].ravel(),
@@ -283,7 +294,9 @@ class Shooting:
             out = out + h.weight * jnp.sum(t[:, i] ** h.power)
         return out
 
-    def _solve(self, data, x0, u_hold, previous=None, active=None, shift=True):
+    def _solve(
+        self, data, x0, u_hold, previous=None, active=None, shift=True, start=None
+    ):
         N, nx, nxa, nu, n = self.N, self.nx, self.nxa, self.nu, self.n
         b, ui, ei, dyn, loc = self.model.block, self.ui, self.ei, self.dyn, self.loc
         cold = previous is None
@@ -321,7 +334,11 @@ class Shooting:
 
             return slacked(jax.lax.scan(advance, x0, ks)[1], us, es)
 
-        if cold:
+        if cold and start is not None:
+            # A cold solve from given moves (N, nu): the states they reach.
+            z0 = feasible(start, jnp.zeros((N, self.ne)))
+            lam0 = jnp.zeros(N * nxa)
+        elif cold:
             # Every state at x0, each with the outputs of one stage from it.
             held = jnp.concatenate([x0, u_hold])
             xs = jax.vmap(lambda k: stage(held, k)[0])(ks).at[:, :nx].set(x0)
@@ -371,10 +388,9 @@ class Shooting:
 
         # IPOPT-style scaling. Variables by typical magnitudes: the measured
         # state, the start's outputs, the move range, and each limit slack in
-        # cost units, so a trip-sized price does not set the objective's
-        # scale. Shooting rows in their state's scale; the objective by its
-        # largest gradient at the start; each inequality row by its largest
-        # scaled gradient, so a bound is a bound on its scaled variable.
+        # cost units. Shooting rows in their state's scale; the objective by
+        # its largest gradient at the start; each inequality row by its
+        # largest scaled gradient.
         dy = jnp.maximum(
             jnp.max(jnp.abs(self.unpack(z0)[0][:, nx:].reshape(N * b, -1)), 0), 1.0
         )
@@ -389,7 +405,7 @@ class Shooting:
         Rs, Dl = D[: N * nxa], jnp.concatenate([D, jnp.ones(1)])[loc]  # (N, nloc)
         Rk = Rs.reshape(N, nxa)
         zeros = [jnp.zeros((N, nxa)), jnp.zeros((N, nu)), jnp.zeros((N, ne))]
-        Gk = jax.vmap(jax.jacfwd(self._rows, argnums=(0, 1, 2)))(*zeros, act)
+        Gk = jax.vmap(jax.jacfwd(self._rows, argnums=(0, 1, 2)))(*zeros, act, wk)
         Gk = jnp.concatenate(Gk, axis=-1)  # (N, rows, nloc)
         Gh = Gk * Dl[:, None, :]
         big = jnp.max(jnp.abs(Gh), axis=-1)
@@ -403,7 +419,7 @@ class Shooting:
         starts = zeros[0].at[0].set(x0a)
         rs, g0k = (
             rs.ravel(),
-            (jax.vmap(self._rows)(starts, *zeros[1:], act) * rs).ravel(),
+            (jax.vmap(self._rows)(starts, *zeros[1:], act, wk) * rs).ravel(),
         )
         g0 = g0k + BOUND_RELAX * jnp.maximum(1.0, jnp.abs(g0k))
 
@@ -411,7 +427,7 @@ class Shooting:
             1.0, MAX_GRADIENT / jnp.max(jnp.abs(D * derivs(z0, None, False)[0]))
         )
         # Each move's weight on its change from the one before: the pin past
-        # the plan, and the tie-break on it, in the scaled objective's units.
+        # the plan, and the tie-break on it.
         weight = pin + osc * self.model.tie * wk
 
         def change(zh):
@@ -445,6 +461,7 @@ class Shooting:
             f=lambda zh: osc * f(D * zh) + jnp.sum(weight[:, None] * change(zh) ** 2),
             c=lambda zh: c_fn(D * zh) / Rs, derivs=scaled, G=G, g0=g0, restore=restore,
             kkt=stage_kkt_solve, barrier=stage_barrier, shift=stage_shift,
+            factor=stage_kkt_factor, solve=stage_kkt_solve_factored,
         )  # fmt: skip
         zh = z0 / D
         if cold:
@@ -452,7 +469,8 @@ class Shooting:
             w = jnp.ones(N * mrow)
             gf, _, J, _ = scaled(zh, jnp.zeros(N * nxa), False)
             lam = stage_multipliers(J, gf - G.T @ w)
-            lam = jnp.where(jnp.max(jnp.abs(lam)) > 1e3, 0.0, lam)  # IPOPT's cap
+            # IPOPT's cap, written so that a NaN from a failed solve fails it.
+            lam = jnp.where(jnp.max(jnp.abs(lam)) <= 1e3, lam, 0.0)
             w0 = jnp.zeros(N * mrow)
         else:
             zh = zh.at[ei].set(jnp.maximum(zh[ei], WARM_PUSH))

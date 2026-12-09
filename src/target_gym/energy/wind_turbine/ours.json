@@ -1,0 +1,42 @@
+{
+ "member": "a utility-scale, pitch-regulated, three-bladed upwind turbine, here the NREL 5 MW reference (126 m rotor, 11.4 m/s rated), above-rated load cases, IEC class B turbulence (PHYSICS.md:4, 3)",
+ "ranges": {
+  "energy_price": {
+   "lo": 13.0,
+   "hi": 60.0,
+   "unit": "$/MWh",
+   "why": "wind's 2023 market value across regions, LBNL Land-Based Wind Market Report 2024 p. 6; the scored 39 is NREL's LCOE [S27 slide 62] (REALITY.md [S27])"
+  },
+  "v_ref": {
+   "lo": 37.5,
+   "hi": 50.0,
+   "unit": "m/s",
+   "why": "ours, class I of 37.5 to 50 m/s [S13] (PHYSICS.md:88); the branch it feeds never binds"
+  },
+  "pitch_travel_design": {
+   "lo": 0.1,
+   "hi": 0.19,
+   "unit": "deg per step",
+   "why": "ROSCO's accumulated pitch travel on the NREL 5 MW, 0.41 to 0.77 deg/s [S25 Figs. 13 and 14]; no design travel is published (PHYSICS.md sec. 3)"
+  },
+  "restart_steps": {
+   "lo": 18720.0,
+   "hi": 36000.0,
+   "unit": "steps",
+   "why": "a fleet's mean downtime per event, 1.3 to 2.5 h [S28 Table 1]"
+  }
+ },
+ "coupled": [],
+ "coupled_why": "the docs state no pair of ours numbers moving together",
+ "no_range": [
+  "delta_t",
+  "reset_callout",
+  "derate_hold",
+  "v_mean_tau",
+  "gust_window",
+  "derate_window"
+ ],
+ "derived": {
+  "failure_cost": "5.0 * 0.25 / 3600.0 * energy_price + reset_callout / restart_steps"
+ }
+}

@@ -1,240 +1,350 @@
-# CSTR — physics model, provenance and validation
+# Jacketed CSTR: physics model, sources, limits and deviations
 
-Reference process: a **non-isothermal continuous stirred-tank reactor** running
-an irreversible first-order exothermic reaction A → B, cooled through a jacket.
-The coolant temperature is the manipulated variable.
+A PARSEX-like member of the jacketed exothermic CSTR family (charter Amendment
+3, rule 19): a continuous stirred tank with a first-order exothermic reaction
+A to B, cooled through a jacket by fresh cooling water. `REALITY.md` here is the
+family's record, sources [S1] to [S12].
 
-Contract for `target_gym.pc_gym.cstr`. Method: `docs/PHYSICS_METHODOLOGY.md`.
+**Status.** Version 8 (owner, 2026-11-24): the reactor is run for what it makes.
+With the feed as a second move, the cooling's limit and the interlock come into
+play, and what practice does when the cooling saturates, cut the feed [S13],
+becomes the job.
 
-Status: ✅ validated · ⚠️ defensible but approximate · ❌ known deviation
-
----
-
-## 1. Model and provenance
-
-Two states — reactant concentration and reactor temperature — under perfect
-mixing:
-
-```
-dCa/dt = (q/V)(Caf − Ca) − r
-dT/dt  = (q/V)(Ti − T) + (−ΔHr)·r / (ρ c_p) + UA(Tc − T) / (ρ c_p V)
-
-with    r = k0 · exp(−E/RT) · Ca
-```
-
-**Provenance: adapted from [PC-gym](https://github.com/MaximilianB2/pc-gym).**
-The parameters and both ODEs were compared against PC-gym's `model_classes.py`
-term for term and match exactly. PC-gym itself carries no citation for the
-model; the parameter set is the standard non-isothermal CSTR used throughout
-process-control teaching.
-
-The interesting structure is the feedback between the two states: heat released
-raises the temperature, the Arrhenius term raises the rate exponentially, and
-that releases more heat. The jacket is the only thing holding it.
-
-Deliberately **not** modelled:
-
-| Omitted | Rationale |
-|---|---|
-| Jacket dynamics | Coolant temperature is commanded directly, with no lag or flow limit. |
-| Feed disturbances | `Caf` and `Ti` are constant; the plant has no stochastic disturbance at all. |
-| Reverse reaction, side reactions, catalyst decay | One irreversible first-order step. |
-| Level / volume dynamics | Constant holdup, perfectly mixed. |
-| Mixing and measurement lag | Both instantaneous. |
-
-**Regime of validity.** The low-conversion (extinguished) branch, roughly
-315–330 K, with coolant between 295 and 302 K. The model is written for the
-whole state space but the environment only operates on that branch — see §2.
+**Named property: a cooling limit the production runs against, on a reactor
+whose first answer to a feed cut is to heat.** The jacket has its own energy
+balance and holdup. The feed is colder than the reactor, so less of it cools
+less at once and reacts less only later. Fouling is not modelled: it acts over
+weeks and has no measured rate (owner's decision).
 
 ---
 
-## 2. Validation targets
+## 1. Model
 
-| Quantity | Target | Model | |
+```
+dC_A/dt = (C_Af - C_A) q / V - k(T) C_A,             k = k0 exp(-E/R / T)
+dT/dt   = (T_f - T) q / V + (-dH) k C_A / (rho cp) - UA (T - T_j) / (rho cp V)
+dT_j/dt = [F_w cp_w (T_w,in - T_j) + UA (T - T_j)] / (M_j cp_w)
+```
+
+PARSEX's reactor recirculates through an external cooler with water on the
+shell side [S1, p. 3, Fig. 1]; here the cooler is lumped as a jacket of its own
+holdup. Its reaction is first order A to B [S1, p. 4]. The operator moves the
+fresh cooling water [S1, p. 4], from S1's 40 g/s floor [S1, Table 1] to the
+136 g/s S1 logs [S1, Fig. 2], and the feed, up to S1's 110 g/s [S1, Table 1]:
+the feed is what practice cuts when the cooling saturates [S13, p. 436]. A high
+reactor temperature trips an interlock that cuts the feed [S3, PDF p. 38].
+
+---
+
+## 2. Numbers: cited, derived or ours
+
+| Symbol | Value | Unit | Cited or ours |
 |---|---|---|---|
-| Parameters and ODEs vs PC-gym | exact match | **verbatim** | ✅ |
-| Residence time V/q | — | **1.00 min** | ✅ |
-| Steady-state multiplicity | 3 solutions over a coolant window | **3 for Tc ≈ 299–304 K** | ✅ |
-| Operating branch is stable | required | eigenvalues < 0 throughout | ✅ |
-| Operating temperature | 315–330 K | 317.7 → 328.7 K | ✅ |
-| Conversion on that branch | low | 7.3 % → 16.5 % | ✅ |
-| Every target concentration reachable | required | 0.835 ≤ Ca ≤ 0.927 covers (0.84, 0.91) | ⚠️ D1 |
-| Reaction is exothermic | ΔHr < 0 | −50 kJ/mol | ✅ |
-| Runaway trip sits above the branch | required | 350 K trip, branch ≤ 329 K | ✅ |
-
-**Multiplicity is the load-bearing check.** It is not something the parameters
-were tuned to produce — it falls out of the Arrhenius feedback, and its
-presence is what makes this a genuine reactor rather than a first-order lag
-with a nonlinear gain:
-
-| coolant Tc | steady states (T) | reading |
-|---|---|---|
-| 295 K | 317.7 | extinguished only |
-| 300 K | 324.5 · 350.0 · 369.7 | **three** — the middle one is unstable |
-| 302 K | 328.7 · 343.5 · 373.6 | three |
-| 305 K | 378.1 | ignited only |
-
-The environment operates on the low branch and trips at 350 K, which is where
-the unstable middle solution sits at Tc = 300. So the termination is not an
-arbitrary safety number: it fires exactly when the reactor leaves the
-extinguished branch and begins to ignite.
-
-**The plant also slows as it is pushed.** The eigenvalues run from −1.53 /min
-at Tc = 295 to −0.75 /min at Tc = 302, so the closed loop that is comfortable
-at the cold end is half as fast at the hot end.
+| `k0` | 1.2e13 | 1/min | cited: 2.0e11 1/s [S1, p. 4] |
+| `EA_over_R` | 10700 | K | cited [S1, p. 4] |
+| `deltaHr` | -2.0e5 | J/mol | cited: -200 kJ/mol [S1, p. 4] |
+| `Caf` | 1.5 | mol/L | cited: 1.5 kmol/m3 [S1, p. 4] |
+| `q` | 5.4 | L/min | cited: the design feed, 90 g/s [S1, Tables 3, 4], as water |
+| `q_min`, `q_max` | 2.4, 6.6 | L/min | the top cited: 110 g/s [S1, Table 1]; the floor ours, 40 g/s: S1's range starts at 0 and no turndown was found |
+| `V` | 183.6 | L | derived: q x the 34 min residence [S1, p. 5] |
+| `rho`, `C` | 1000, 4.18 | g/L, J/(g K) | the aqueous feed as water, textbook |
+| `UA` | 46717 | J/(min K) | derived: the duty S1's design point leaves (58 C, feed 24 C, CA 0.31 mol/L), 8.56 kW, over the 11 K to the cooler's 47 C [S1, Tables 3, 4] |
+| `Fw_min`, `Fw_max` | 2400, 8160 | g/min | cited: the 40 g/s floor [S1, Table 1]; the top is the 136 g/s S1 logs [S1, Fig. 2], since the plant ran above Table 1's 110 g/s: "around 120 g/s" at the design point [S1, p. 6] |
+| `Tw_in` | 303.08 | K | derived: the 8.56 kW of `UA`'s row at S1's 120 g/s with the cooler at 47 C [S1, p. 6; Tables 3, 4] is a 17.1 K rise, so water enters at 29.9 C; the design point then needs 112 to 128 g/s over the feed's range |
+| `M_j` | 36720 | g | ours, family: 20 % of the reactor's mass, a jacket time constant of 2.2 min (derived), the scale of the 2 min jacket dead time of [S6] |
+| `feed_T_range` | 296.25, 298.05 | K | cited: 23.1 and 24.9 C on two days [S1, Tables 3, 4]; the feed at room temperature swings across it |
+| `feed_T_period` | 1440 | min | ours: room temperature cycles once a day; the phase is drawn per episode, so an episode sees up to about 0.9 K of drift |
+| `T_setpoint` | 331.15 | K | cited: 58 C [S1, Tables 3, 4] |
+| `T_band` | 1 | K | ours: product made further from the setpoint is off-spec; no tolerance found (REALITY.md, third and fourth searches); flat inside by the owner's decision (2026-11-24); the sweep draws it from 0.5 to 2 |
+| `setpoint_ramp` | 60 | min | derived: S1's closed loop took about an hour to carry its 2 C move to its peak [S1, Fig. 2] |
+| `valve_rest` | 0.95 | of span | cited: where [S13]'s example holds the cooling valve, short of its limit [S13, pp. 436, 438] |
+| `T_trip` | 348.15 | K | ours: 75 C, 17 K over the setpoint and short of the 81 C adiabatic rise, so a runaway trips; the interlock is cited [S3], its setting for this chemistry is not found |
+| `delta_t`, `max_steps_in_episode` | 0.25, 960 | min, steps | ours: 4 h, over twice the 110 min a 2 C step took to settle [S1, Fig. 2] |
+| `event_window` | 30, 150 | min | ours |
+| `setpoint_step` | 2 | K (scenario) | cited: a 2 C step [S1, Fig. 2] |
+| `k0_drop` | 0.4 | - (scenario) | cited: a 40 % drop [S1, Fig. 3] |
+| `k0_decay` | 90 | min (scenario) | ours: no source gives a rate inside hours; the slowest linear decay that ends inside the 240 min episode from the latest event, at 150 min |
+| `feed_rise` | 0.1 | - (scenario) | ours: feed build-up is sourced [S3], its size is not; with the feed to cut it can be held (D6) |
+| `cooling_loss` | 5 | min (scenario) | ours: cooling failures are sourced [S2; S3], their length is not |
+| `event_hold` | 480, 1440, 120 | min (stream, per scenario) | ours: how long a setpoint move (a shift), a catalyst loss (until a catalyst change, a day) and a feed rise (until its batch runs out) last before they return; no source gives these; a window never sets it, so its events hold to the end |
+| readings | 0.04 K; lag 13 s; dead time 2 min | - | Pt100 scatter as before; thin-walled well about 13 s [S10, Fig. 2]; jacket outlet about 2 min [S6] |
 
 ---
 
-## 3. Parameter table
+## 3. Limits (rule 14)
 
-| Symbol | Value | Unit | Source | |
-|---|---|---|---|---|
-| `q`, `V` | 100, 100 | L/min, L | PC-gym | ✅ |
-| `rho`, `C` | 1000, 0.239 | g/L, J/(g K) | PC-gym | ✅ |
-| `deltaHr` | −5.0e4 | J/mol | PC-gym | ✅ |
-| `EA_over_R` | 8750 | K | PC-gym | ✅ |
-| `k0` | 7.2e10 | 1/min | PC-gym | ✅ |
-| `UA` | 5.0e4 | J/(min K) | PC-gym | ✅ |
-| `Ti`, `Caf` | 350 K, 1.0 mol/L | – | PC-gym | ✅ |
-| `T_c_min`, `T_c_max` | 295, 302 | K | THIS REPO — not in PC-gym, which has no bounds | ⚠️ |
-| `T_max` | 350 | K | THIS REPO — runaway trip, at the unstable branch | ✅ |
-| `target_CA_range` | (0.84, 0.91) | mol/L | THIS REPO — see D1 | ⚠️ |
-| `delta_t` | 0.25 | min | 4 steps per residence time | ✅ |
-
-PC-gym's model class carries **no bounds, targets or termination**. Everything
-in the lower half of this table is this repository's own choice, and is
-therefore where to look first when something is unreachable — as it was for the
-four-tank environment.
+| Limit | Kind | Model | Source |
+|---|---|---|---|
+| High reactor temperature | Trip | The interlock cuts the feed at 75 C; restart priced as 4 h of nameplate production (ours) | [S3, PDF p. 38]; setting ours |
+| Temperature band | Zone | Product made more than 1 K from the setpoint is off-spec and counts for nothing; flat inside | ours (no tolerance found); owner, 2026-11-24 |
+| Cooling water | Hardware | 40 to 136 g/s; none during a cooling loss | [S1, Table 1, Fig. 2]; [S2; S3] |
+| Feed | Hardware | 40 to 110 g/s | top [S1, Table 1]; floor ours |
 
 ---
 
-## 4. Task design
+## 4. Observation (rule 16)
+
+`[T, T_j, F_w_pct, q_pct, T_setpoint]`: the reactor temperature through its
+thermowell [S4; S10], the jacket outlet temperature, 2 min late [S6; S8,
+Fig. 6], the water and the feed flows as logged on PARSEX [S1, Fig. 2; Table 1],
+and the setpoint. No composition: an online analyser on such a reactor was not
+found, and Bayer sampled for the lab once a day [S3]. Pressure, level and
+circulation flow [S3, Fig. 11] are not modelled (D2).
 
 ### Task: `cstr`
 
-Hold the concentration of reactant A in a cooled, exothermic stirred-tank
-reactor at a target drawn at reset, by setting the coolant temperature. The
-coolant reaches the concentration only through the reactor temperature and an
-exponential reaction rate, so the authority is narrow and nonlinear. Nothing is
-hidden and nothing is random after reset, which makes this the first step up
-from `first_order`.
+Run a jacketed exothermic reactor for what it makes, with two moves: the
+cooling water and the feed. Each step is charged the production lost against
+the reactor's nameplate, and all of it while the temperature is more than 1 K
+from its setpoint, where the product is off spec. The policy reads the reactor
+and jacket temperatures, its two flows and the setpoint, and never the
+composition. A reactor that reaches 75 C trips its interlock, charged as 4 h of
+lost production.
+The reference keeps the band on the normal day and through a setpoint move,
+but not in the three upsets (catalyst loss, a richer feed, a short loss of
+cooling): there it leaves the band on every seed, and their rooms are reported
+as measured.
 
 | obs | meaning |
 |---|---|
-| 0 | `C_a`, concentration of A (mol/L) |
-| 1 | `T`, reactor temperature (K) |
-| 2 | target `C_a` (mol/L) |
-
-**Why it is interesting.** Concentration is controlled indirectly: the coolant
-sets the temperature, and the temperature sets the reaction rate through an
-exponential. The gain is roughly −0.011 mol/L per K, so the entire 7 K input
-range buys 0.078 mol/L of concentration — a narrow, nonlinear authority.
-
-**Observation.** A real reactor has a thermocouple and a composition analyser.
-Nothing is hidden here.
-
-**Reward** — the floor-normalised cost described in *Reward (version 2)*
-below.
-
-**No disturbance.** Unusually for this suite, the CSTR is deterministic apart
-from the sampled setpoint. That is inherited from PC-gym and is why the shared
-conformance suite skips its PRNG-hygiene checks.
-
-**The oracle.** The MPC slot is a problem definition, not a tuned
-controller (docs/proposals/oracle-audit.md): the shared solver's oracle
-(`target_gym.oracles`). Once every T_c, Cooper's sample time from the
-horizon protocol (one step here, `data/oracle_horizons/cstr.json`), it plans
-P = 32 moves from the true state and applies the first. Near the end of the
-episode the plan shrinks to the steps that are left. The plan maximises the
-episode reward over the horizon on the environment's own dynamics with the
-noise zeroed. Two rewrites make that problem smooth without changing it
-on any plan in the box: the coolant command's clip is replaced by a bound
-on the move, and the tracking term is written as (e / e_floor)^2, which is
-the reward itself since e_tol is 0 and p is 2. The trip test is constant,
-so no limit enters, and nothing is smoothed. IPOPT's algorithm solves it
-with exact Hessians to a scaled KKT error of 1e-8, or stops at 150
-iterations. A cold start puts every planned state at the measured one and
-holds the coolant the reset records, which clips to full cooling since the
-reset carries none, and each later solve starts
-from the last plan shifted one step. A warm solve that fails or hits the cap is solved again cold,
-and one that still fails applies the last plan's next move. Every solve's certificate (KKT error, iterations, violation, and
-the plan replayed on `step_env`) is summed into the record. `e_floor` is the
-analyser's resolution and `rho_floor` is 0, both documented minima, so the
-oracle sets neither.
+| 0 | `T`, reactor temperature (K) |
+| 1 | `T_j`, jacket temperature (K), 2 min late |
+| 2 | cooling water flow, percent of its 40 to 136 g/s range |
+| 3 | feed flow, percent of its 40 to 110 g/s range |
+| 4 | reactor temperature setpoint (K) |
 
 ---
 
-## 5. Known deviations
+## 5. Episode and scenarios (rules 17 and 20)
 
-**⚠️ D1 — the bottom of the target range is nearly unreachable.** Targets are
-sampled from (0.84, 0.91) mol/L. At the coolant limit `T_c_max = 302 K` the
-steady concentration is 0.835 mol/L, so a target of 0.84 needs the coolant
-within about 0.2 K of its stop — roughly 3 % of the input range as margin. It
-is *reachable*, unlike the four-tank case, but a controller asked for the
-bottom of the band has essentially no authority left for disturbance rejection.
-Asserted by a test so it cannot silently become unreachable.
+A window starts in established production: the reactor on its 58 C setpoint
+for the day's feed temperature, the water valve at 95 % of its span [S13] and
+the feed that takes, or, where the feed's top binds, the feed at its top and
+the water that takes. `scenarios.py`:
 
-**⚠️ D2 — the jacket is ideal.** Coolant temperature is commanded directly.
-A real jacket has a flow actuator, a transport lag and a finite cooling duty,
-all of which matter for a reactor whose failure mode is thermal runaway.
+| Scenario | Event | Source |
+|---|---|---|
+| `normal` | the feed drifts with the room, 23 to 25 C over a day | [S1, Tables 3, 4] |
+| `setpoint_move` | setpoint +2 K, as a ramp over an hour, the band with it | [S1, Fig. 2]; the ramp derived |
+| `catalyst_loss` | activity -40 % over 90 min (rate ours) | [S1, Fig. 3; p. 6] |
+| `feed_buildup` | feed reactant +10 % (ours) | [S3, PDF pp. 36-37, 46] |
+| `cooling_loss` | no water for 5 min (ours) | [S2, PDF p. 17]; [S3, Fig. 11] |
 
-**⚠️ D3 — no feed disturbance.** Feed concentration and temperature are fixed,
-so the only variation across episodes is the sampled setpoint and initial
-condition. The environment is effectively deterministic.
-
-**D1 and D3 are only tolerable together.** A controller asked for the bottom of
-the target band sits within 0.2 K of its coolant stop, which is to say it has
-spent its authority. That goes unnoticed only because nothing perturbs it. If a
-feed disturbance is ever added, as D3 contemplates, the bottom of the band stops
-being merely tight and becomes uncontrollable, and `target_CA_range` has to be
-narrowed at the same time.
-
-**⚠️ D4 — the ignited branch is unreachable by construction.** The 350 K
-termination fires before the reactor can settle on its high-conversion steady
-state, so the multiplicity is present in the model but only one branch is ever
-visited. The trip is the *point* — runaway is the irrecoverable state — but it
-means the environment does not exercise the reactor's full behaviour.
+Each event comes once, at a minute drawn in 30 to 150.
 
 ---
 
-## 6. Expert
+## 6. Score (rule 15)
 
-Reactor practice closes a temperature loop on the coolant and lets the
-concentration trim its setpoint, because composition analysers are too slow
-to close on directly. The expert is that cascade (`make_cstr_pid_controller`,
-`cascade_step`), tuned by SIMC (Skogestad and Grimholt, "The SIMC method for
-smooth PID controller tuning", 2012) from step tests, and stored by
-`scripts/tune_process_experts.py --envs cstr`.
+The job [S13; S5; S6]: make product, inside the temperature band, and never run
+away. The score is the production lost against the nameplate, the top feed fully
+converted, as a fraction of it per step:
 
-- **Inner loop**, T on the raw coolant command. A step of 0.1 toward mid-range
-  from the steady state at each training seed's target (seeds 100 to 109).
-  The median first-order fit is k = 6.10 K per unit raw action,
-  tau1 = 0.635 min and, with half the 0.25 min sample, theta = 0.194 min
-  (measured). Tight SIMC (tau_c = theta) gives Kp_T = 0.268 per K and
-  Ti_T = 0.635 min.
-- **Outer loop**, C_a on the temperature setpoint, tested with the inner loop
-  closed: a 0.5 K setpoint step from the same steady states. The median fit
-  is k = -0.00918 mol/L per K, tau1 = 0.861 min and theta = 0.354 min, which
-  carries the inner loop's own response. Tight SIMC gives Kp = -132 K per
-  mol/L and Ti = 0.861 min; 2 theta and 3 theta cost more on the training
-  seeds (36.7 per step against 60.6 and 124, measured).
-- **Bias.** The outer PI's output is added to the target's steady temperature,
-  from the concentration balance and the design kinetics
-  (`steady_temperature`), as the unstable CSTR's cascade does. The reset puts
-  the reactor at 330 K, off every steady state on the operating branch.
-- **Behaviour.** The first approach overshoots: on training seed 100 the
-  concentration error reaches 17 % of its initial value the other way. The
-  cascade is inside the analyser's band to stay after 20 to 40 steps on the
-  training seeds, 26.5 at the median (measured). The protocol's
-  fixed settle, 67 steps, is where it comes within twice the level it holds:
-  the plant has no noise, so that level is float32 rounding. The episode is 150
-  steps (100 in v2), over twice that settle.
-  At the bottom of the target band (D1) the inner loop runs against the
-  coolant stop.
-- **Held-out check** (seeds 200 to 209). It holds 9.7e-8 per step against a
-  ceiling of 1 and never trips (`tests/pc_gym/test_expert_specs.py`).
+```
+reward = -(1 - made / nameplate)             inside the band
+       = -1                                  outside it (the product is off-spec)
+       = -960 x 1                            on an interlock trip
+made = q (C_Af - C_A),   nameplate = q_max C_Af
+```
+
+One unit throughout, so no price is needed. Nothing pulls toward the setpoint
+inside the band (owner, 2026-11-24).
+
+| parameter | value | source |
+| --- | --- | --- |
+| `T_band` | 1 K | ours: no tolerance found (REALITY.md, third and fourth searches) |
+| `e_floor` | 0.1 K | ours: a reactor probe's resolution, what the band's edge is read to |
+| `failure_cost` | 1 | a step of nameplate production |
+| `restart_steps` | 960 | ours: 4 h of lost production, seven residence times; no restart time found |
+| `rho_floor` | 0 | not measured on this plant |
+| `precision_floor` | 0.1 K | version 1 only |
 
 ---
+
+## 7. Behaviour tests
+
+`tests/pc_gym/cstr/test_cstr_reality.py`, COLD_REVIEW.md's T1 to T8 with T6
+restated on the family (Amendment 3):
+
+| Test | Range and source | Result |
+|---|---|---|
+| Design point | 74 to 79 % conversion, cooler near 47 C, water from 10 % under 120 g/s to 136 g/s [S1, p. 6, Fig. 2] | pass |
+| T1. Rate doubles per 10 C | 1.5 to 3.0 [S5] | pass |
+| T2. 40 % activity loss | cools at least 1.7 K [S1, Fig. 3] | pass |
+| T3. Jacket delay | at least 60 s to 10 % of the response [S6] | pass |
+| T4. Thermowell | 4 to 45 s [S10] | pass |
+| T5. Analyser | no composition reading (none found) | pass |
+| T6. Loss of circulation | 0.75 to 8 K/min over 3 min, pooled: Morton's 1 to 2 C/min [S4], Bayer's over 2 C/min [S3], the audit's factor 4 on top and 25 % below | pass (0.81) |
+| T7. 25 K rise | 3 to 48 min [S2; S3] | pass |
+| T8. Open-loop settling | within 5 % of its final value from 1.6 to 6.4 residence times on [S1, Fig. 2], at the feed the reset holds | pass |
+| A feed cut first heats, then cools | the balances; the feed is colder than the reactor [S1, Tables 3, 4] | pass |
+| The feed build-up is past the cooling and inside a feed cut | [S3]; [S13, p. 436] | pass |
+| The score is product inside the band | section 6 | pass |
+| A setpoint move is a 2 K ramp the band follows | [S1, Fig. 2] | pass |
+| A window starts in established production | [S13, pp. 436, 438] | pass |
+| Runaway trips the interlock | [S3] | pass |
+| Starts at rest on its setpoint | rule 17 | pass |
+
+**T8, how it is read (owner, 2026-11-23).** Open loop the design point is an
+underdamped oscillator: poles at -0.0197 +- 0.0465i per min (a period of
+135 min, damping 0.39) and the jacket's at -0.53 per min. A cooling step
+overshoots its final value by 25 %, peaks at 58.5 min and stays within 5 % of
+its final value from 126.5 min, 3.72 residence times. T8 reads that settling
+time, as S1's own figure is one (a peak near 60 min, settled after about 110
+[S1, Fig. 2]). The first crossing of 95 %, at 0.99 residence times, is a rise
+time and is not what T8 measures.
+
+---
+
+## 8. Known deviations (rule 13)
+
+**D1. A lumped jacket.** PARSEX cools through an external recirculating
+cooler [S1]; here one well-mixed volume with no transport delay. The 2 min
+dead time of [S6] is on the jacket reading, not the heat path.
+
+**D2. No pressure, level or circulation flow.** At Bayer the first alarm acted
+on was high pressure [S3, Fig. 11]. Effect: the runaway is seen on temperature
+alone.
+
+**D3. Two handles, the water and the feed.** PARSEX also moves feed
+concentration [S1, p. 4]; HSE lists inhibitor, quench and dump [S5]. Effect: a
+narrower job, with no last resort past a feed cut.
+
+**D4. A simulated reaction.** PARSEX injects steam for the heat a reaction
+would release [S1]; the model is that reaction.
+
+**D5. The catalyst loss is a decay, not S1's step.** S1's 40 % loss was
+instantaneous, which its authors say "is not likely to occur" in operation,
+where activity "is always expected to decay throughout the operation"
+[S1, p. 6]. The owner chose the decay (2026-11-09): the same 40 % falls
+linearly over 90 min. No source gives a rate inside a 4 h window (real
+deactivation runs over a catalyst's life), so the rate is ours under the family
+ruling: the slowest that ends inside the episode from the window's latest
+event (240 - 150 min). S1 rode its step out on feed concentration, a handle
+this task lacks (D3). With S1's 120 g/s design water the steady water after the
+loss is 64 to 75 g/s, above the 40 g/s floor.
+
+**D6. The feed build-up is past the cooling.** Holding 58 C under the 10 % rise
+(ours) needs 179 g/s of water against the valve's 136. Bayer's cooler held its
+temperature only while the feed stayed under a limit [S3, PDF pp. 36-37]. Past
+it, practice cuts the feed [S13, p. 436], which this version can, so the
+scenario is one a feed cut could hold. The reference does not (owner,
+2026-11-24: reported unheld). S13's high-temperature override on the feed (a
+low select 0.1 K under the band's top, tuned by a bump test and SIMC) was tried
+and held none of the three upsets: all 30 upset episodes still left the band
+at every set point. It cost about 5 % less in this build-up and 43 % more in
+cooling loss, so the ladder kept the PI. A feed cut first heats the reactor,
+as less cold feed comes in, and acts too slowly for a 1 K band.
+
+The upsets are not past what the plant can ride. On a quick check
+(`scripts/prototypes/cstr_ceiling_upsets.py`, seeds 100 to 102, two solves per
+start, not recorded), the foresight ceiling never leaves the band in any of the
+three upsets. Its hottest point is 58.9 C. The shipped expert leaves the band
+48 to 67 % of the time:
+
+| scenario | reference off-band, J | ceiling off-band, J | ceiling's mean feed against the reference's |
+|---|---|---|---|
+| catalyst loss | 58 %, 0.700 | 0 %, 0.296 | about the same |
+| feed build-up | 67 %, 0.758 | 0 %, 0.331 | 7 to 21 % lower |
+| cooling loss | 48 %, 0.623 | 0 %, 0.251 | about the same |
+
+Except in the build-up, the ceiling holds the band by timing its moves ahead of
+the upset, not by running less feed. That is foresight no feedback structure
+on the ladder has, so the room in the upsets is a gap in anticipation.
+
+---
+
+## 9. Expert
+
+Valve position control [S13, section 2.3]: the reference ladder's rung of that
+name, written out with its gains as leaves (`experts.py`; a test holds the two
+laws equal move for move). A PI holds the reactor's temperature by the cooling
+water, and a slow PI holds the water valve at a set point by the feed, never
+past the throughput asked for. Both take the valves over where the reset left
+them.
+
+Its recipe is `tune_cstr` in `scripts/tune_process_experts.py`, run on version 8
+at the three noise levels (owner, 2026-11-24):
+
+1. The temperature loop. In manual with both valves held, the water at 80 % of
+   its span so a bump has room and the feed's temperature at the middle of its
+   day, a water bump read for 110 min [S1, Fig. 2], then the noise protocol's
+   SIMC (N5 to N7).
+2. The valve position loop. The same plant with that loop closed, a feed bump
+   read on the water valve for three hours, and SIMC at 30 dead times, which
+   its source asks for at least [S13].
+3. The two set points, on the scored plant's normal day. On a grid fixed before
+   any run (the valve at 99, 98, 95 and 90 %; the temperature in tenths of a
+   kelvin under the band's top, down to its centre), the cheapest at which no
+   deciding training seed leaves the band or trips (owner's rule, 2026-11-23).
+4. Where no set point keeps the band, the valve position loop's closed-loop
+   time doubles (60, then 120 dead times) and step 3 runs again. If none does,
+   the last rung ships with the seeds it lost (C9). The project's own rule, a
+   fixed step at every level (owner, 2026-11-24). It matters at half the
+   noise, where the loop's dead time, read off the noise band, is 1.9 min
+   against 2.6 at the scored level, and 30 of them make a loop that swings
+   with the temperature loop.
+
+| noise | Kp (raw/K) | Ti (min) | Tf (min) | Kv | Tiv (min) | valve loop's time | under the top | valve |
+|---|---|---|---|---|---|---|---|---|
+| 0.5 | 0.164 | 17.7 | 0.04 | 0.375 | 36.7 | 60 dead times, 112 min | 0.9 K | 99 % |
+| 1 | 0.107 | 15.6 | 0.18 | 0.623 | 45.4 | 30 dead times, 79 min | 0.9 K | 95 % |
+| 2 | 0.097 | 14.8 | 0.69 | 0.494 | 46.7 | 30 dead times, 101 min | 1.0 K | 98 % |
+
+No seed was left out at any level. The expert is not the charter's reference,
+which is the ladder's rung on its own tests (section 10).
+
+## 10. What the reference ladder row needs
+
+`src/target_gym/reference/rows/cstr.py`: the temperature on the water by SIMC, and the
+water valve held short of its limit by the feed, the ladder's valve position
+rung [S13]. Bump tests from a reset with both valves in mid-range, at the
+middle and both ends of the feed's temperature range. The rungs start bumpless:
+the reset stands on the day's feed temperature, which no reading shows. The
+feedforward, the cascade and a second temperature loop on the feed were each
+tried under the valve position loop and leave the band at every set point,
+the last because a feed cut first heats the reactor.
+
+**The reference does not hold the three upsets** (owner, 2026-11-24: report
+them as unheld). On the ladder's seeds every candidate set point leaves the
+band on all ten seeds of `catalyst_loss`, `feed_buildup` and `cooling_loss`, on
+both rungs, so they do not constrain the placement. The kept rung is the PI,
+the feed held where the reset left it, 0.7 K above the setpoint (median J
+0.3331 against 0.3334 for valve position). In the v1 record (`cstr-v8`, seeds
+200 to 209), the observation-only MPC saves 14.1 % [10.2 %, 17.7 %] over this
+reference: 0.7 % on the normal day, 7.8 % on the setpoint move, 48.9 % in the
+catalyst loss, 28.4 % in the feed build-up and 27.2 % in the cooling loss. Neither
+trips.
+
+## 11. Oracle needs
+
+No oracle on the shared solver ships with version 8 (owner, 2026-11-24): the
+charter's MPC line reads "not measured", and room and saving do not use it.
+The foresight ceiling's pieces are in `oracle.py`: the smooth term (the
+production lost) and, as margins, the band's two edges and the interlock,
+priced at a step's product.
+
+---
+
+
+### Scenario weights (charter J4)
+
+`normal` 0.7, `setpoint_step` 0.1, `catalyst_loss` 0.1, `feed_buildup` 0.05, `cooling_loss` 0.05: shares of operating time for the headline. No source says how often each
+window occurs (`REALITY.md`), so each is ours, the normal day in the family
+range 0.5 to 0.9 and the rest split among the upsets; the family sweep (B7)
+draws them.
+
+### The stream (docs/proposals/long-strata.md, S1)
+
+As a continuing plant (`target_gym.stream`) the normal day lasts 24 h on average
+and each upset regime a shift, 8 h, with one event per visit on average
+(`events_per_h` 1/8). Each event carries the size it started with, so it runs to
+its return through a switch of regime, and the feed's day wraps on a step count.
+The normal day is sourced: abnormal situations arise almost daily in large
+process plants (`REALITY.md` [ST1]). That an upset regime lasts a shift is
+ours; shifts run 8 to 12 h ([ST2], [ST3]). The events per visit and the holds
+are ours, with no source found (`REALITY.md`). In a window `event_hold` is
+never reached, so it changes nothing.
 
 <!-- BEGIN GENERATED FACTS -->
 
@@ -246,7 +356,7 @@ smooth PID controller tuning", 2012) from step tests, and stored by
 
 | environment | steps | step (s) | episode | action | obs | float state |
 | --- | --- | --- | --- | --- | --- | --- |
-| `cstr` | 150 | 15 | 38 min | 1 in [-1, 1] | 3 | 4 |
+| `cstr` | 960 | 15 | 4.0 h | 2 in [-1, 1] | 5 | 35 |
 
 `float state` counts the scalar and array float fields the state carries,
 `time` excluded; the gap between it and `obs` is what the controller cannot
@@ -255,32 +365,71 @@ which is what the recorded baselines use.
 
 <!-- END GENERATED FACTS -->
 
-## Reward (version 2)
+## Readings
 
-`compute_reward = -(tracking + failure)`, see docs/reward-shaping.md.
+The reactor temperature and the jacket outlet through their instruments, the
+water and the setpoint exactly. `sensor_noise_scale = 0` removes the noise and
+keeps the lag and the dead time.
 
-| parameter | value | source |
-| --- | --- | --- |
-| `e_floor` | 1e-4 mol/L | documented minimum: the online composition analyser's resolution. No disturbance and a fixed target; the MPC before the oracle audit (2026-10) held 1e-6 mol/L after settling (`scripts/measure_hold.py`, 283 hold steps after a 12-step burn-in; PID 7e-5), and the NLP that replaced it holds the target to float32 resolution (protocol hold cost 0). |
-| `e_tol` | 0 | no product specification band was supplied for the reactor concentration |
-| `tracking_exponent` | 2 | quadratic |
-| `failure_cost` | 1.8e7 | twice the span's cost, (0.3 / 1e-4)^2. **Never charged**: the plant cannot trip -- with the coolant pinned at either bound it settles between 318 and 329 K with C_a >= 0.83, inside the 300 / 350 K and 0.7 limits, which are documentation of the envelope |
-| `restart_steps` | 240 (1 h) | restart time priced into a trip, `restart_steps x failure_cost` (cool, purge and re-feed after a runaway; provisional; never exercised, see `failure_cost`); where a plant engineer would get it: the plant's restart procedure |
+| reading | sigma | lag | dead time | instrument | source |
+| --- | --- | --- | --- | --- | --- |
+| `T` | 0.04 K | 13 s | none | Pt100 RTD in a thin-walled thermowell | [S10, Fig. 2] |
+| `T_j` | 0.04 K | none | 2 min | Pt100 at the jacket outlet | [S6] |
 
-`rho_floor_tracking` is the oracle's best hold for tracking -- the lowest per-seed
-hold cost the reference controller demonstrated, in the reward's units, which
-is 1 per term where the floor is that hold and less where the floor is clamped
-at the instrument resolution -- and `rho_floor` the same with consumption
-charged in full; `floor_is_documented_minimum` records whether `e_floor` is a
-measured/certified floor or a resolution used as a scale, and where it is a
-resolution on a deterministic plant both references are 0, since exact hold is
-achievable there and the resolution only sets the unit;
-`failure_cost` is the per-step cost of a tripped plant, above the largest tracking
-cost the envelope can produce, and `restart_steps` the time a restart would take,
-so a trip costs `restart_steps x failure_cost` (`reward.trip_cost`). A trip never
-ends the window (`base.failure_kernel`): the step that leaves the envelope is
-charged the trip cost, with tracking and running cost zeroed, and the plant
-restarts at once as `reset_env` would, on the same clock. `terminated` stays
-false unless `continuing = False`, which ends the episode on that step instead; `info["tripped"]` marks the event for the evaluator. `reward_version = 1` reconstructs the
-capped log-scaled reward of the previous version (`precision_floor` and the
-old weights are read only by it).
+## Written exception to check 2
+
+The credibility check on a sourced real figure has nothing to read here. The
+owner accepted a class exception on 2026-11-06: no published figure could be
+found or opened after two searches with a re-fetch check
+(docs/proposals/industrial-fixes.md).
+
+## The project's own numbers, the sweep and the cold review
+
+Each number below is the project's, none from a source (REALITY.md, third
+search, says what was looked for). The sweep (charter B7) draws them over the
+ranges given.
+
+| number | value | why it is ours | range the sweep draws |
+|---|---|---|---|
+| band on the temperature | 1 K either side of the setpoint; product made outside it counts for nothing | no tolerance found in [S1], [S9] or [S12] | 0.5 to 2 K |
+| feed's floor | 40 g/s | S1's range starts at 0 [S1, Table 1]; no turndown found | 0 to 40 g/s |
+| start of a window | the reactor on its setpoint, the water valve at 95 % of its span and the feed that takes (or the feed at its top and the water that takes) | sourced: [S13]'s example holds the valve at 95 %, short of its limit. A valve at its top left no cooling at the first step | none |
+| setpoint move | S1's 2 C [S1, Fig. 2] as a ramp over 60 min | derived: S1's closed loop took about an hour to its peak, and a band that jumped 2 K could not be kept | 30 to 120 min |
+| feed build-up | 10 % | sourced as an event [S3], its size ours; with a feed to cut it can be held | 3 to 10 % |
+| cooling loss | 5 min | as section 2 | 2 to 8 min |
+| weights | normal 0.7, setpoint move 0.1, catalyst loss 0.1, feed build-up 0.05, cooling loss 0.05 | no source says how often each occurs | normal 0.5 to 0.9, the rest in proportion |
+| trip | 4 h of nameplate production | as section 2 | none |
+
+Sourced: the feed's top, 110 g/s [S1, Table 1]; the structure of the reference
+and its valve position loop's closed-loop time of 30 dead times [S13].
+
+The prototype of version 8 is `scripts/prototypes/cstr_production.py`: this
+plant with the feed as a second handle, scored in lost nameplate production. The
+figures below were measured on it before it was registered.
+
+**The sweep and J2 (2026-11-23, on the prototype of version 8).** Eight
+Latin-hypercube draws over the ranges above, seeds 100 to 109, with the
+reference then the ladder's valve position rung (`scripts/reference_ladder.py`).
+On every draw the ladder was rebuilt and placed with no seed left out, the
+reference tripped on no seed and cost less than every null on the median over
+seeds (0.276 to 0.397 against the best null's 0.323 to 0.709). On the two draws
+at the ends of the band the ceiling cost less than the reference on the same
+five seeds: 0.258 against 0.396 at 0.63 K, 0.225 against 0.314 at 1.89 K. J2's
+runs, on 30 seeds hashed from commit ad3b60f: the reference trips on none, and
+no null is ahead on more than half of them. These are the prototype's own runs
+of the rule, not the charter's script from a tag, and the sweep ran no
+behaviour test of its own.
+
+**Cold review (charter B8, 2026-11-23).** A fresh reader was given REALITY.md,
+then the task only, and made 13 findings. One was fixed from the record: the
+window started with the water valve at its top, with no cooling left at the
+first step; it now starts at 95 % [S13]. One stays open as the owner's: the
+band is a cliff with no pull to the setpoint inside it, so the score invites
+riding its upper edge. The rest are deviations or numbers of ours stated above:
+the trip's 4 h and instant restart, where the record's runaways end in rupture;
+the 5 min cooling loss, the trip 17 K away; production scored on a composition
+no analyser reads (the score reads the true state, the agent does not); a feed
+that moves in one step, with a fixed volume and a 40 g/s floor; the daily feed
+cycle's period; the setpoint ramp; the 90 min catalyst decay (D5); the feed
+build-up's size and form; the water's 136 g/s top [S1, Fig. 2]; no circulation
+loss or fouling in the suite; exact flow readings and a jacket holdup of ours.

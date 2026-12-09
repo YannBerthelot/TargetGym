@@ -126,106 +126,232 @@
     "note": "MIMO relay: pid1=power loop, pid2=stick loop, both on altitude error."
   },
   "reactor": {
-    "Kp": 2.265556,
-    "Ki": 1.33268,
-    "Kd": 1.2234,
-    "gain_schedule": {
-      "operating_points": [
-        0.3,
-        0.39999999999999997,
-        0.5,
-        0.6,
-        0.7,
-        0.7999999999999999,
-        0.8999999999999999,
-        1.0
-      ],
-      "Kp": [
-        2.45797,
-        2.45797,
-        2.45797,
-        2.351468,
-        2.265556,
-        2.259871,
-        2.243326,
-        2.240856
-      ],
-      "Ki": [
-        1.445865,
-        1.445865,
-        1.445865,
-        1.383216,
-        1.33268,
-        1.329336,
-        1.319603,
-        1.318151
-      ],
-      "Kd": [
-        1.327304,
-        1.327304,
-        1.327304,
-        1.269792,
-        1.2234,
-        1.22033,
-        1.211396,
-        1.210062
-      ]
-    },
-    "tuning_rule": "amigo",
-    "note": "Relay autotuning, positive-gain (rod withdrawal raises power)."
+    "tuning_rule": "published",
+    "note": "The rod program is published (HRTD 8.1 and 5.0), and every constant is in RodControlParams. Nothing is tuned, and this entry holds no gain. It exists because a noise level's file must name every task it serves."
   },
   "four_tank": {
-    "Kp_1": 45.069595,
-    "Ti_1": 146.374594,
-    "Kp_2": 32.394183,
-    "Ti_2": 118.144275,
-    "D11": -0.293842,
-    "D12": 1.064773,
-    "D21": 1.064773,
-    "D22": -0.234713,
-    "tuning_rule": "SIMC (Skogestad and Grimholt 2012) from step tests on seeds 100-109"
+    "Kp_1": 13.720225,
+    "Ti_1": 79.172471,
+    "Kp_2": 13.573081,
+    "Ti_2": 118.04905,
+    "D11": -1.000175,
+    "D12": 1.615875,
+    "D21": 1.615875,
+    "D22": -0.995004,
+    "model": {
+      "h1": {
+        "k": 0.050178,
+        "tau1": 79.172471,
+        "theta": 57.5,
+        "band": 0.003523,
+        "step": 0.070616,
+        "bands": 5.02906,
+        "spread": 1.011022,
+        "tests": 10.0,
+        "tau_c": 57.5
+      },
+      "h2": {
+        "k": 0.053032,
+        "tau1": 118.04905,
+        "theta": 82.0,
+        "band": 0.003575,
+        "step": 0.067683,
+        "bands": 5.020418,
+        "spread": 1.006385,
+        "tests": 10.0,
+        "tau_c": 82.0
+      },
+      "rga": -0.6159
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
   },
   "glass_furnace": {
-    "Kp": 12.08439222573085,
-    "Ki": 0.10070326854775706,
+    "tuning_rule": "SIMC with tc = theta on the valve's step test of the settled attempt 3 plant (scripts/glass_slow_props.py step); setpoint two sigma above the pass mark, sigma the fining reading's spread under this PI on six walk seeds (scripts/glass_slow_props.py walks). Provisional until the reference ladder measures its own",
+    "Kp": 1.1913,
+    "Ki": 5.967838893898407e-06,
     "Kd": 0.0,
+    "u0": -0.09119999999999995,
+    "backoff": 0.0498,
     "model": {
-      "k": 0.0027583789660813795,
-      "theta": 15.000000000000004,
-      "tau_c": 15.000000000000004
-    },
-    "tuning_rule": "simc_integrating",
-    "note": "Crown-temperature PI by SIMC on the integrating approximation of a firing step's first hour, from step tests on seeds 100-109 (scripts/tune_industrial_experts.py). Practice runs an MPC over this loop; this is the base layer under it."
+      "k": 7.878,
+      "tau_h": 55.45,
+      "theta_h": 11.817,
+      "sigma": 0.0249
+    }
   },
   "distillation": {
-    "Kp_T": 0.160129,
-    "Ti_T": 21.051052,
-    "Kp_D": 36.191234,
-    "Ti_D": 1.980297,
-    "Kp_B": -222.74302,
-    "Ti_B": 2.182375,
-    "tuning_rule": "SIMC (Skogestad and Grimholt 2012) from step tests on seeds 100-109"
+    "Kp_T": 0.140777,
+    "Ti_T": 23.167039,
+    "Tf_T": 1.287058,
+    "Kp_D": 34.561469,
+    "Ti_D": 15.378424,
+    "Kp_B": -61.836543,
+    "Ti_B": 8.141594,
+    "band_D": 0.002372,
+    "band_B": 0.00224,
+    "every": 5.0,
+    "wait": 3.0,
+    "sp_rate": 0.983522,
+    "model": {
+      "T": {
+        "k": 1.22647,
+        "tau1": 0.0,
+        "theta": 1.608822,
+        "band": 0.249859,
+        "step": 0.045424,
+        "bands": 3.679043,
+        "spread": 1.470315,
+        "tests": 10.0,
+        "tau_c": 2.89588
+      },
+      "yD": {
+        "k": 0.014354,
+        "tau1": 10.211757,
+        "theta": 15.5,
+        "band": 0.002372,
+        "step": 0.24755,
+        "bands": 1.498239,
+        "spread": 1.142384,
+        "tests": 10.0,
+        "tau_c": 15.5
+      },
+      "xB": {
+        "k": -0.00627,
+        "tau1": 4.641594,
+        "theta": 10.500001,
+        "band": 0.00224,
+        "step": -1.052993,
+        "bands": 2.946869,
+        "spread": 1.097902,
+        "tests": 10.0,
+        "tau_c": 10.500001
+      },
+      "rga": {
+        "yD, xB on L, V": 35.94450357360989,
+        "yD, T on L, V": 43.341758337015264,
+        "yD, xB on L, T_sp": 0.8293273035697816
+      }
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
   },
   "wind_turbine": {
-    "Kp": 0.015144123621885518,
-    "Ki": 0.006490338695093793,
+    "Kp": 0.032316313484108,
+    "Ki": 0.013849848636046288,
+    "theta_K_deg": 3.4678115750390592,
+    "schedule_lo_deg": 3.5987370366807236,
+    "schedule_hi_deg": 22.839432509805743,
+    "shave_percent": 0.8,
+    "shave_wind": [
+      3.0,
+      3.5,
+      4.0,
+      4.5,
+      5.0,
+      5.5,
+      6.0,
+      6.5,
+      7.0,
+      7.5,
+      8.0,
+      8.5,
+      9.0,
+      9.5,
+      10.0,
+      10.5,
+      11.0,
+      11.5,
+      12.0,
+      12.5,
+      13.0,
+      13.5,
+      14.0,
+      14.5,
+      15.0,
+      15.5,
+      16.0,
+      16.5,
+      17.0,
+      17.5,
+      18.0,
+      18.5,
+      19.0,
+      19.5,
+      20.0,
+      20.5,
+      21.0,
+      21.5,
+      22.0,
+      22.5,
+      23.0,
+      23.5,
+      24.0,
+      24.5,
+      25.0
+    ],
+    "shave_pitch_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.15,
+      1.5,
+      2.4,
+      3.15,
+      3.85,
+      4.55,
+      5.2,
+      5.9,
+      6.5,
+      7.15,
+      7.75,
+      8.35,
+      8.95,
+      9.5,
+      10.1,
+      10.7,
+      11.25,
+      11.8,
+      12.35,
+      12.9,
+      13.5,
+      14.0,
+      14.5,
+      15.0,
+      15.55,
+      16.15,
+      16.65,
+      17.1,
+      17.55,
+      18.05,
+      18.55
+    ],
     "model": {
-      "dP_dtheta": -31724882.679951087,
-      "theta_K_deg": 512.2277916696783,
+      "dP_dtheta": -14866966.35218803,
+      "theta_K_deg": 3.4678115750390592,
       "zeta": 0.7,
       "wn": 0.6
     },
     "tuning_rule": "jonkman_pole_placement",
-    "note": "NREL 5 MW baseline (Jonkman et al. 2009, ch. 7): pitch PI on the filtered generator speed, Kp and Ki by pole placement (wn 0.6, zeta 0.7) on the best-fit dP/dtheta of this plant's Cp surface along the region-3 curve; that line is flat, so no gain schedule (scripts/wind_turbine_gains.py). Generator speed in rad/s to pitch in rad."
+    "note": "NREL 5 MW baseline (Jonkman et al. 2009, ch. 7): pitch PI on the filtered generator speed, Kp and Ki by pole placement (wn 0.6, zeta 0.7) on the best-fit dP/dtheta along the region-3 curve, read from the Cp and Ct tables with the wake frozen as the plant's inflow lag holds it, with his schedule read at the last pitch command and held on that curve (scripts/wind_turbine_gains.py). Generator speed in rad/s to pitch in rad."
   },
   "cement_kiln": {
-    "Kp_inner": 0.03720405423566248,
-    "Ki_inner": 4.368147686292763e-05,
+    "Kp_inner": 0.04060008779803512,
+    "Ki_inner": 4.986839922659246e-05,
     "model_inner": {
-      "k": 406.8997080955525,
-      "tau": 3223.373352016678,
-      "theta": 106.46404639776924,
-      "tau_c": 106.46404639776924
+      "k": 410.27004975634486,
+      "tau": 3390.301646961275,
+      "theta": 101.7680746417087,
+      "tau_c": 101.7680746417087
     },
     "lime_halfwidth": 0.004,
     "step": 0.1,
@@ -234,30 +360,76 @@
     "note": "Swain and Subudhi (1996) rule base on free lime and the kiln-speed trend, moving the burning-zone setpoint, over a fuel PI on the burning zone (SIMC from a fuel step, tight); kiln speed follows feed. The two scaling factors are the lowest training cost of a 3 x 4 grid and its extension on seeds 100-109 (scripts/tune_industrial_experts.py)."
   },
   "boiler_drum": {
-    "Kp_pressure": 0.671596574994995,
-    "Ki_pressure": 0.14403322022041107,
-    "model_pressure": {
-      "k": 0.35925121669704274,
-      "theta": 1.5542631391268964,
-      "lam": 1.5542631391268964
-    },
-    "Kp_level": 748.9829963723436,
-    "Ki_level": 18.48191294464852,
-    "model_level": {
-      "k": 7.412855282715136e-05,
-      "theta": 13.508395994423893,
-      "lam": 13.508395994423893
-    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 10: single-run bump tests, seeds 100-109",
+    "Kp_pressure": 0.029595254787058413,
+    "Ki_pressure": 0.00016084377601661686,
     "Kd_pressure": 0.0,
-    "tuning_rule": "lambda_integrating",
-    "note": "Three-element: feedwater follows measured steam flow, a level PI trims it; firing is an enthalpy feedforward plus a pressure PI. Both loops lambda-tuned for an integrating process from step tests on seeds 100-109 (scripts/tune_industrial_experts.py)."
+    "Tf_pressure": 0.0,
+    "Kp_level": 600.3668334883888,
+    "Ki_level": 10.817720639254336,
+    "Tf_level": 0.0,
+    "model_pressure": {
+      "k": 67.87483503739458,
+      "tau1": 184.80711936364085,
+      "theta": 23.000000000000707,
+      "band": 0.131881,
+      "step": 0.02,
+      "bands": 10.293338,
+      "spread": 1.154426,
+      "tests": 10.0,
+      "tau_c": 23.0,
+      "lam": 23.000000000000707
+    },
+    "model_level": {
+      "k": 6.752815678914007e-05,
+      "tau1": 1.01712267694695,
+      "theta": 18.49948658345621,
+      "band": 0.002919,
+      "step": 0.02,
+      "bands": 11.103592,
+      "spread": 1.17621,
+      "tests": 10.0,
+      "tau_c": 18.499487,
+      "lam": 18.49948658345621
+    }
   },
   "cstr": {
-    "Kp": -132.409195,
-    "Ti": 0.861168,
-    "Kp_T": 0.268146,
-    "Ti_T": 0.634633,
-    "tuning_rule": "SIMC (Skogestad and Grimholt 2012) from step tests on seeds 100-109"
+    "Kp": 0.106535,
+    "Ti": 15.551523,
+    "Tf": 0.181161,
+    "Kv": 0.623441,
+    "Tiv": 45.443399,
+    "under_top": 0.9,
+    "valve": 0.95,
+    "model": {
+      "T": {
+        "k": -9.659421,
+        "tau1": 15.551523,
+        "theta": 7.375,
+        "band": 0.242744,
+        "step": 0.125512,
+        "bands": 4.994456,
+        "spread": 1.022438,
+        "tests": 10.0,
+        "tau_c": 7.556161
+      },
+      "valve": {
+        "k": 0.895746,
+        "tau1": 45.443399,
+        "theta": 2.625,
+        "band": 0.019829,
+        "step": 0.111069,
+        "bands": 5.017323,
+        "spread": 1.005605,
+        "tests": 10.0,
+        "tau_c": 78.750005
+      },
+      "placement": {
+        "left_out": [],
+        "holds": true
+      }
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
   },
   "plane_cascaded": {
     "Kp_alt": 0.12,
@@ -308,37 +480,134 @@
     "note": "a copy of plane_cascaded, read by the plane_energy oracle (plane/oracle.py), whose oracle fingerprint covers it (oracle_gains_keys on its spec). tests/plane/test_plane_experts.py holds it equal to plane_cascaded, so a retune has to update it too."
   },
   "unstable_cstr": {
-    "Kp_T": 8.491863,
-    "Kd_T": 0.945667,
-    "Kc_Ca": 91.976888,
-    "Ti_Ca": 0.470636,
-    "sp_rate": 3.0,
-    "sp_below": 8.0,
-    "sp_above": 2.0,
-    "sp_line_margin": 0.3,
-    "Tc_bias": 300.0,
-    "tuning_rule": "SIMC (Skogestad and Grimholt 2012) from step tests on seeds 100-109"
+    "Kp": -0.042685,
+    "Ti": 25.21376,
+    "Td": 0.0,
+    "Tf": 0.0,
+    "model": {
+      "T": {
+        "k": 3.716593,
+        "tau1": 0.0,
+        "theta": 3.15172,
+        "band": 2.970814,
+        "step": 0.093492,
+        "bands": 4.678495,
+        "spread": 1.128566,
+        "tests": 10.0,
+        "tau_c": 3.15172
+      }
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
   },
   "compressor_surge": {
-    "kp_speed": 0.11199999999999999,
-    "ki_speed": 0.04,
-    "kp_surge": 2.0,
-    "ki_surge": 0.75,
-    "surge_line": 0.15,
-    "override_line": 0.075,
+    "kp_speed": 0.094284,
+    "ki_speed": 0.037217,
+    "kp_surge": 0.335324,
+    "ki_surge": 1.194031,
+    "Tf_surge": 0.028083,
+    "surge_line": 0.1,
+    "override_line": 0.05,
     "override_hold": 2.0,
-    "reset_band": 0.05,
-    "note": "coordinate descent on episode return, seeds 100-109, from DEFAULT_GAINS (scripts/tune_industrial_experts.py)"
+    "reset_band": 0.0,
+    "rate_lead": 0.228083,
+    "model": {
+      "speed": {
+        "k": 2953466.408792,
+        "tau1": 176361.44391,
+        "theta": 0.05,
+        "band": 0.627568,
+        "step": 0.380216,
+        "bands": 6.203015,
+        "spread": 68653.25826,
+        "tests": 4.0,
+        "tau_c": 0.583333
+      },
+      "valve": {
+        "k": 1.448751,
+        "tau1": 0.280834,
+        "theta": 0.2,
+        "band": 0.030535,
+        "step": 0.230433,
+        "bands": 3.724255,
+        "spread": 2.385381,
+        "tests": 3.0,
+        "tau_c": 0.35
+      },
+      "rga": -1.8624004353966956,
+      "schedule": {
+        "least margin": 0.06247067451477051,
+        "trips": 0
+      }
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
   },
   "first_order": {
-    "Kp": 4.999993,
-    "Ki": 24.999915,
+    "Kp": 2.770961,
+    "Ki": 7.697113,
     "Kd": 0.0,
-    "tuning_rule": "SIMC (Skogestad and Grimholt 2012) from step tests on seeds 100-109"
+    "Tf": 0.02,
+    "noise_band": 0.006676,
+    "model": {
+      "x": {
+        "k": 2.000241,
+        "tau1": 0.498833,
+        "theta": 0.025,
+        "band": 0.006676,
+        "step": 0.1,
+        "bands": 29.963676,
+        "spread": 1.001922,
+        "tests": 10.0,
+        "tau_c": 0.045
+      }
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
   },
   "ph_neutralization": {
-    "Kp": 8.785357,
-    "Ti": 40.000001,
-    "tuning_rule": "SIMC (Skogestad and Grimholt 2012) from step tests on seeds 100-109"
+    "Kp": 0.227551,
+    "Ti": 347.305431,
+    "Tf": 0.0,
+    "model": {
+      "demand": {
+        "k": 14.535931,
+        "tau1": 347.305431,
+        "theta": 52.5,
+        "band": 0.199049,
+        "step": 0.009091,
+        "bands": 7.302675,
+        "spread": 1.140727,
+        "tests": 10.0,
+        "tau_c": 52.5
+      }
+    },
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
+  },
+  "battery": {
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 10: single-run bump tests, seeds 100-109",
+    "Kp": 0.31474527009927755,
+    "Ki": 0.19993103972742732,
+    "guard_margin": 0.14775413711583923,
+    "model": {
+      "power": {
+        "k": 1.000345,
+        "tau1": 0.740936,
+        "theta": 2.5,
+        "band": 0.001911,
+        "step": 0.1,
+        "bands": 52.339215,
+        "spread": 1.002252,
+        "tests": 10.0,
+        "tau_c": 2.5
+      }
+    }
+  },
+  "hvac": {
+    "tuning_rule": "docs/proposals/expert-protocols-process.md, section 10: single-run bump tests, seeds 100-109",
+    "model": {
+      "curve": {
+        "T_set": 21.0,
+        "T_out_design": -10.0,
+        "T_supply_design": 27.71875
+      }
+    }
   }
 }

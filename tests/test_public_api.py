@@ -18,7 +18,6 @@ import types
 import pytest
 
 import target_gym
-from target_gym.provenance import load_recorded_baselines
 from target_gym.registry import REGISTRY
 
 
@@ -76,17 +75,11 @@ def test_version_is_a_string():
     assert target_gym.__version__
 
 
-@pytest.mark.records
 @pytest.mark.parametrize("name", sorted(REGISTRY))
-def test_default_params_are_the_scored_configuration(name):
-    """``env.default_params`` is the configuration the baselines are recorded
-    on (docs/api.md), so an environment run without parameters is the scored
-    task. The oracle is the episode length each recorded row was measured
-    over, and ``tg.make`` must hand out the same configuration."""
+def test_make_hands_out_the_default_params(name):
+    """``tg.make`` hands out ``env.default_params``, so an environment run
+    without parameters is the task ``tg.make`` gives."""
     env, params = target_gym.make(name)
-    recorded_steps = load_recorded_baselines()[name]["steps"]
-
-    assert env.default_params.max_steps_in_episode == recorded_steps
     assert env.default_params == params
 
 

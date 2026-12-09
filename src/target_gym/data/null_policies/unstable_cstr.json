@@ -1,0 +1,25 @@
+{
+  "cpu": "AMD EPYC 9454 48-Core Processor",
+  "expert_fingerprint": "fa3365489df15d16",
+  "generated": "2026-11-09T17:15:10+00:00",
+  "i_gains": null,
+  "table": {
+    "coef": [
+      [
+        -0.118294870108366
+      ],
+      [
+        0.0
+      ],
+      [
+        0.0
+      ]
+    ],
+    "mean": [
+      513.0
+    ],
+    "scale": [
+      1.0
+    ]
+  }
+}

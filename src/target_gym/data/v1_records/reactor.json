@@ -1,0 +1,511 @@
+{
+ "commit": "c8289a8bbdc7820a7a52f10f9ac205e3b4bd834a",
+ "lines": {
+  "expert": {
+   "J": 0.4581538391974852,
+   "J_reference": 0.4581538391974852,
+   "beats_reference": false,
+   "commit": "c8289a8bbdc7820a7a52f10f9ac205e3b4bd834a",
+   "days": {
+    "baseload": {
+     "probability_of_improvement": 0.0,
+     "saving": 0.0,
+     "saving_ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "load_follow": {
+     "probability_of_improvement": 0.0,
+     "saving": 0.0,
+     "saving_ci": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "saving": 0.0,
+   "saving_ci": [
+    0.0,
+    0.0
+   ],
+   "scenarios": [
+    {
+     "J_policy": 5.481815996934024,
+     "J_reference": 5.481815996934024,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "edf_daily",
+     "weight": 0.043258832011535686
+    },
+    {
+     "J_policy": 0.809116404073106,
+     "J_reference": 0.809116404073106,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "krsko_slow",
+     "weight": 0.043258832011535686
+    },
+    {
+     "J_policy": 7.207196542779132,
+     "J_reference": 7.207196542779132,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "fast_return",
+     "weight": 0.021629416005767843
+    },
+    {
+     "J_policy": 0.03378135377777711,
+     "J_reference": 0.03378135377777711,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "baseload",
+     "weight": 0.8918529199711608
+    }
+   ],
+   "scoring_seconds": 110.4,
+   "ties": 1.0,
+   "worst": "edf_daily"
+  },
+  "mpc": {
+   "J": 0.14380021752441277,
+   "J_reference": 0.4581538391974852,
+   "beats_reference": true,
+   "commit": "c8289a8bbdc7820a7a52f10f9ac205e3b4bd834a",
+   "days": {
+    "baseload": {
+     "probability_of_improvement": 1.0,
+     "saving": 0.053048299799791865,
+     "saving_ci": [
+      0.02646067481253267,
+      0.13208499227524073
+     ]
+    },
+    "load_follow": {
+     "probability_of_improvement": 1.0,
+     "saving": 0.7306927600688574,
+     "saving_ci": [
+      0.5757626140860133,
+      0.7613463069291223
+     ]
+    }
+   },
+   "probability_of_improvement": 1.0,
+   "read_state": false,
+   "saving": 0.6861311524174998,
+   "saving_ci": [
+    0.531567391569076,
+    0.7169354622129593
+   ],
+   "scenarios": [
+    {
+     "J_policy": 1.328366558047959,
+     "J_reference": 5.481815996934024,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.7576776457307371,
+     "scenario": "edf_daily",
+     "weight": 0.043258832011535686
+    },
+    {
+     "J_policy": 0.5169892696957967,
+     "J_reference": 0.809116404073106,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.3610446320291323,
+     "scenario": "krsko_slow",
+     "weight": 0.043258832011535686
+    },
+    {
+     "J_policy": 1.6386258361068613,
+     "J_reference": 7.207196542779132,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.7726403288184786,
+     "scenario": "fast_return",
+     "weight": 0.021629416005767843
+    },
+    {
+     "J_policy": 0.031989310394930755,
+     "J_reference": 0.03378135377777711,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.053048299799791865,
+     "scenario": "baseload",
+     "weight": 0.8918529199711608
+    }
+   ],
+   "scoring_seconds": 60545.8,
+   "ties": 0.0,
+   "worst": "baseload"
+  },
+  "nothing": {
+   "J": 43.22027500482648,
+   "J_reference": 0.4581538391974852,
+   "beats_reference": false,
+   "commit": "c8289a8bbdc7820a7a52f10f9ac205e3b4bd834a",
+   "days": {
+    "baseload": {
+     "probability_of_improvement": 0.0,
+     "saving": -210.43947989058913,
+     "saving_ci": [
+      -582.549616941511,
+      -83.66678322644299
+     ]
+    },
+    "load_follow": {
+     "probability_of_improvement": 0.0,
+     "saving": -85.09299510563781,
+     "saving_ci": [
+      -337.01829344116726,
+      -35.74066287480965
+     ]
+    }
+   },
+   "probability_of_improvement": 0.0,
+   "read_state": true,
+   "saving": -93.33572592239388,
+   "saving_ci": [
+    -360.8658549304741,
+    -39.073293674898984
+   ],
+   "scenarios": [
+    {
+     "J_policy": 318.9238922493473,
+     "J_reference": 5.481815996934024,
+     "policy_trips": 10,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -57.17851099484572,
+     "scenario": "edf_daily",
+     "weight": 0.043258832011535686
+    },
+    {
+     "J_policy": 367.0325362046362,
+     "J_reference": 0.809116404073106,
+     "policy_trips": 10,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -452.621424997674,
+     "scenario": "krsko_slow",
+     "weight": 0.043258832011535686
+    },
+    {
+     "J_policy": 331.78670459449677,
+     "J_reference": 7.207196542779132,
+     "policy_trips": 10,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -45.0354733806882,
+     "scenario": "fast_return",
+     "weight": 0.021629416005767843
+    },
+    {
+     "J_policy": 7.142711872773179,
+     "J_reference": 0.03378135377777711,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -210.43947989058913,
+     "scenario": "baseload",
+     "weight": 0.8918529199711608
+    }
+   ],
+   "scoring_seconds": 3868.7,
+   "ties": 0.0,
+   "worst": "krsko_slow"
+  },
+  "ppo": {
+   "J": 127431.97665481835,
+   "J_reference": 0.4581539467277855,
+   "beats_reference": false,
+   "commit": "c8289a8bbdc7820a7a52f10f9ac205e3b4bd834a",
+   "days": {
+    "baseload": {
+     "probability_of_improvement": 0.0,
+     "saving": -3736223.9573305435,
+     "saving_ci": [
+      -9951764.389879527,
+      -980170.9006768626
+     ]
+    },
+    "load_follow": {
+     "probability_of_improvement": 0.0,
+     "saving": -34732.89586168666,
+     "saving_ci": [
+      -113660.6719866912,
+      -9540.538301742607
+     ]
+    }
+   },
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "run_savings": [
+    -7738.489548713616,
+    -1828.8740347625933,
+    -2951.512248528292,
+    -202246.15112418204,
+    -28592.203595781535,
+    -10051.158731799771,
+    -263012.6839859335,
+    -2067.9195016493823,
+    -1391889.968482983,
+    -24412.97365006061,
+    -15218.108907219517,
+    -7247.212455192296,
+    -304583.8655632698,
+    -55494.283407919516,
+    -54920.783541103636,
+    -1503944.583023322,
+    -1226291.711196453,
+    -5727.43265414307,
+    -3639.1173691056006,
+    -1606962.1088109128,
+    -12674.8053873219,
+    -32458.999564119036,
+    -17350.80463422289,
+    -259110.0356678078,
+    -5425.97429849073,
+    -32854.884478757784,
+    -16699.90469198076,
+    -1350.4434114958583,
+    -6853.0078762678295,
+    -1240637.960811378
+   ],
+   "saving": -278141.2654218293,
+   "saving_ci": [
+    -880244.917287126,
+    -69599.00853182827
+   ],
+   "scenarios": [
+    {
+     "J_policy": 121681.95627590433,
+     "J_reference": 5.481815923199294,
+     "policy_trips": 298,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -22196.380937389884,
+     "scenario": "edf_daily",
+     "weight": 0.043258832011535686
+    },
+    {
+     "J_policy": 137475.56723303918,
+     "J_reference": 0.8091163702214519,
+     "policy_trips": 300,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -169907.2756110999,
+     "scenario": "krsko_slow",
+     "weight": 0.043258832011535686
+    },
+    {
+     "J_policy": 169036.32761820193,
+     "J_reference": 7.207201902364927,
+     "policy_trips": 300,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -23452.807720127195,
+     "scenario": "fast_return",
+     "weight": 0.021629416005767843
+    },
+    {
+     "J_policy": 126214.72140755891,
+     "J_reference": 0.03378134958386894,
+     "policy_trips": 300,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -3736223.9573305435,
+     "scenario": "baseload",
+     "weight": 0.8918529199711608
+    }
+   ],
+   "scoring_seconds": 1757.2,
+   "ties": 0.0,
+   "training": {
+    "algorithm": "PPO",
+    "library": "ajax",
+    "machine": {
+     "backend": "cpu",
+     "cores": 24,
+     "cpu": "x86_64",
+     "jax": "0.11.2"
+    },
+    "runs": 30,
+    "settings": {
+     "batch_size": 256,
+     "n_envs": 16,
+     "n_epochs": 4,
+     "n_steps": 64,
+     "normalize_observations": true,
+     "normalize_rewards": true
+    },
+    "steps": 204800,
+    "training_seconds": 179.0,
+    "version": "0.5.0"
+   },
+   "worst": "baseload"
+  },
+  "sac": {
+   "J": 9416.436174643737,
+   "J_reference": 0.4581539467277855,
+   "beats_reference": false,
+   "commit": "c8289a8bbdc7820a7a52f10f9ac205e3b4bd834a",
+   "days": {
+    "baseload": {
+     "probability_of_improvement": 0.0,
+     "saving": -268328.68460753903,
+     "saving_ci": [
+      -756660.5179456878,
+      -114521.33938675534
+     ]
+    },
+    "load_follow": {
+     "probability_of_improvement": 0.0,
+     "saving": -3111.429753993889,
+     "saving_ci": [
+      -10714.508369789886,
+      -987.8971372400288
+     ]
+    }
+   },
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "run_savings": [
+    -7290.8152474756625,
+    -12023.634507778723,
+    -14330.224399082117,
+    -23657.993374905644,
+    -15977.168841740906,
+    -1418.0765086862473,
+    -8435.157624316424,
+    -10343.88654484627,
+    -14495.333674542895,
+    -13444.920193478569,
+    -15032.606805805119,
+    -8407.935709982565,
+    -198964.92480053665,
+    -11585.275542620337,
+    -11936.471419833248,
+    -12650.01894679655,
+    -9477.037106643285,
+    -16603.7524151496,
+    -67067.5738481948,
+    -13276.324982674594,
+    -19435.47517777607,
+    -13501.447550241557,
+    -7647.445738324912,
+    -11826.660492337316,
+    -16031.565158454165,
+    -15729.084083668775,
+    -10187.392815071682,
+    -10786.971176918965,
+    -15925.173979376119,
+    -9069.527414625836
+   ],
+   "saving": -20551.99586939619,
+   "saving_ci": [
+    -65754.49612643327,
+    -8044.850770143682
+   ],
+   "scenarios": [
+    {
+     "J_policy": 11506.485507607307,
+     "J_reference": 5.481815923199294,
+     "policy_trips": 295,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -2098.0280718678164,
+     "scenario": "edf_daily",
+     "weight": 0.043258832011535686
+    },
+    {
+     "J_policy": 13552.267393494538,
+     "J_reference": 0.8091163702214519,
+     "policy_trips": 295,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -16748.466321865835,
+     "scenario": "krsko_slow",
+     "weight": 0.043258832011535686
+    },
+    {
+     "J_policy": 11474.573542565759,
+     "J_reference": 7.207201902364927,
+     "policy_trips": 294,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -1591.0982508899274,
+     "scenario": "fast_return",
+     "weight": 0.021629416005767843
+    },
+    {
+     "J_policy": 9064.538879456573,
+     "J_reference": 0.03378134958386894,
+     "policy_trips": 289,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -268328.68460753903,
+     "scenario": "baseload",
+     "weight": 0.8918529199711608
+    }
+   ],
+   "scoring_seconds": 1699.2,
+   "ties": 0.0,
+   "training": {
+    "algorithm": "SAC",
+    "library": "ajax",
+    "machine": {
+     "backend": "cpu",
+     "cores": 32,
+     "cpu": "x86_64",
+     "jax": "0.11.2"
+    },
+    "runs": 30,
+    "settings": {},
+    "steps": 204800,
+    "training_seconds": 16936.3,
+    "version": "0.5.0"
+   },
+   "worst": "baseload"
+  }
+ },
+ "parts": {
+  "plant": "a3c690f04c8a7e7d",
+  "reference": "b24488fb1d209233",
+  "scoring": "bd02d3bbdb83b58e"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "reactor-v10",
+ "task": "reactor",
+ "weights": {
+  "baseload": 0.8918529199711608,
+  "edf_daily": 0.043258832011535686,
+  "fast_return": 0.021629416005767843,
+  "krsko_slow": 0.043258832011535686
+ }
+}

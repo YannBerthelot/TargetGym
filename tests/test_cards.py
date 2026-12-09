@@ -1,0 +1,355 @@
+"""Task cards (task protocol, item 8): one page per task, generated.
+
+Contract, from the brief of 2026-11-28: a card says the job and the decision,
+the score with its scenarios and their weights, the baselines' numbers, which
+prices are sourced and where, what the task does not model, and that the room is
+an upper bound. Its numbers come from the tree (the scoring definition, the v1
+record, the scored configuration), its prose from the inputs the task's session
+writes, and the Gymnasium ID appears once the task is frozen. Every card on disk
+is the one its inputs and the tree give.
+"""
+
+import importlib
+import json
+import pathlib
+import sys
+
+import pytest
+
+import target_gym as tg
+from target_gym import reference, v1
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+cards = importlib.import_module("generate_cards")
+
+TASK = "compressor_surge"
+INPUTS = {
+    "job": "A station operator holds the header pressure with the drive speed.",
+    "decision": "Every 0.1 s, the speed command and the recycle command.",
+    "unit": "kJ",
+    "prices": [
+        {"field": "zone_price", "trades": "a second outside the zone", "unit": "kJ/s"},
+        {
+            "field": "energy_price",
+            "trades": "a kJ of the compressor's work",
+            "unit": "-",
+            "source": "the job's own unit",
+        },
+    ],
+    "not_modelled": ["the drive's inertia", "a multistage map"],
+}
+
+
+def _line(saving, lo, hi, per, trips=0):
+    """A line as ``scripts/record_v1.py`` writes it: ``per`` is each scenario's
+    own saving, the ``saving`` of its row in ``tg.score``'s table."""
+    rows = [
+        {"scenario": s, "J_policy": 3.0 * (1 - x), "J_reference": 3.0, "saving": x}
+        for s, x in per.items()
+    ]
+    for row, n in zip(rows, [trips, 0, 0]):
+        row["policy_trips"] = n
+    return {
+        "J": 3.0 * (1 - saving),
+        "saving": saving,
+        "saving_ci": [lo, hi],
+        "scenarios": rows,
+    }
+
+
+#: Each line's saving on each of the task's scenarios. The MPC's rows are written
+#: in the reverse of the task's order, so a card that read them by position would
+#: put each figure under another scenario's name.
+PER = {
+    "nothing": {"normal": -30.0, "slow_approach": -45.0, "fast_approach": -60.0},
+    "expert": {"normal": 0.0, "slow_approach": 0.0, "fast_approach": 0.0},
+    "mpc": {"fast_approach": -0.2, "slow_approach": 0.04, "normal": 0.15},
+}
+
+
+@pytest.fixture
+def recorded(tmp_path):
+    rec = {
+        "task": TASK,
+        "stamp": "compressor_surge-v5",
+        "commit": "0123456789abcdef",
+        "parts": v1.manifest(TASK)["parts"],
+        "lines": {
+            "nothing": _line(-36.0, -40.0, -32.0, PER["nothing"]),
+            "expert": _line(0.0, 0.0, 0.0, PER["expert"]),
+            "mpc": _line(0.123, 0.05, 0.2, PER["mpc"], trips=1),
+        },
+    }
+    (tmp_path / f"{TASK}.json").write_text(json.dumps(rec))
+    return tmp_path
+
+
+def test_a_card_says_the_job_the_score_and_the_baselines(recorded, tmp_path):
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert INPUTS["job"] in text and INPUTS["decision"] in text
+    for name, weight in v1.scenario_names(TASK).items():
+        assert f"| `{name}` | {weight:.3f} |" in text
+    assert "seeds 200 to 209" in text
+    # The MPC's saving of 0.123 within [0.05, 0.2], then its own on each scenario
+    # in the task's order (0.15, 0.04, -0.2), and one trip, as percentages.
+    assert (
+        "| MPC on the observation | 2.631 | +12.3 % | [+5.0 %, +20.0 %] "
+        "| +15.0 % | +4.0 % | -20.0 % | 1 |" in text
+    )
+    assert "| PPO, 30 runs | not recorded |" in text
+    assert "upper bound" in text
+    rung = reference.load(TASK)["rung"]
+    assert f"the reference ladder's `{rung}` rung" in text
+    for item in INPUTS["not_modelled"]:
+        assert f"- {item}" in text
+
+
+def test_a_card_says_the_seeds_of_a_line_run_on_fewer_and_its_mpc(recorded, tmp_path):
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    rec["lines"]["mpc"]["seeds"] = [200, 201, 202, 203]
+    path.write_text(json.dumps(rec))
+    inputs = {**INPUTS, "mpc": "The MPC re-plans every second."}
+    text = cards.card(TASK, inputs, records=recorded, manifests=tmp_path / "none")
+    assert (
+        "MPC on the observation ran on seeds 200 to 203 of each scenario alone, "
+        "against the expert on the same windows." in text
+    )
+    assert "The MPC re-plans every second." in text
+    plain = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "MPC on the observation ran on" in plain
+    assert "re-plans" not in plain
+
+
+def test_a_card_says_which_prices_are_sourced(recorded, tmp_path):
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    scored = tg.make(TASK)[1]
+    assert f"| `zone_price` | {scored.zone_price:g} | kJ/s |" in text
+    assert "a second outside the zone | ours, not sourced |" in text
+    assert "| the job's own unit |" in text
+    assert "1 of 2 prices have a published source." in text
+    assert "A task waits until every one does" in text
+
+
+def test_a_card_names_the_owner_who_let_a_price_stay_unsourced(recorded, tmp_path):
+    """Contract: the owner may let a task freeze with a price unsourced; its card
+    then says who decided and when, in place of saying the task waits."""
+    inputs = {**INPUTS, "unsourced_accepted": "owner, 2026-11-29"}
+    text = cards.card(TASK, inputs, records=recorded, manifests=tmp_path / "none")
+    assert "1 of 2 prices have a published source." in text
+    assert "The rest stay unsourced (owner, 2026-11-29)." in text
+    assert "A task waits until every one does" not in text
+
+
+def test_a_card_names_the_stack_its_lines_were_recorded_on(recorded, tmp_path):
+    """Contract (owner, 2026-11-30): a record and its card name the Python and the
+    JAX its lines ran on; a record that does not say gives no such sentence."""
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "recorded on Python" not in text
+    rec = json.loads((recorded / f"{TASK}.json").read_text())
+    for line in rec["lines"].values():
+        line["stack"] = {"python": "3.14.10", "jax": "0.11.2"}
+    (recorded / f"{TASK}.json").write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "Every line was recorded on Python 3.14.10 and JAX 0.11.2." in text
+    rec["lines"]["mpc"]["stack"] = {"python": "3.13.18", "jax": "0.6.2"}
+    (recorded / f"{TASK}.json").write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "The lines were recorded on Python 3.14.10 and JAX 0.11.2 (" in text
+    assert "MPC on the observation: Python 3.13.18 and JAX 0.6.2" in text
+
+
+def test_a_card_says_how_its_version_came_to_be_under_its_status(recorded, tmp_path):
+    """Contract (owner, 2026-12-01): a version no release shipped keeps its
+    number when it changes, and its card says so where it gives its status."""
+    note = "Frozen again in place on 2026-12-01, on its measured noise floor."
+    plain = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    text = cards.card(
+        TASK, {**INPUTS, "history": note}, records=recorded, manifests=tmp_path / "none"
+    )
+    assert note not in plain
+    assert note in text.split("## The job")[0]
+
+
+def test_the_gymnasium_id_appears_once_frozen(recorded, tmp_path):
+    before = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "TargetGym/compressor_surge-v1" not in before
+    manifests = tmp_path / "frozen"
+    manifests.mkdir()
+    entry = {**v1.manifest(TASK), "frozen": "2026-12-01", "commit": "fedcba9876"}
+    (manifests / f"{TASK}.json").write_text(json.dumps(entry))
+    after = cards.card(TASK, INPUTS, records=recorded, manifests=manifests)
+    assert "Frozen as `TargetGym/compressor_surge-v1` on 2026-12-01" in after
+    assert 'gymnasium.make("TargetGym/compressor_surge-v1")' in after
+
+
+def test_the_baselines_give_each_scenario_a_column(recorded, tmp_path):
+    """The task's scenarios in its order, beside the saving and its interval; a
+    line not recorded leaves every cell empty."""
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert (
+        "| Baseline | J (kJ a step) | Saving | Interval | `normal` | `slow_approach` "
+        "| `fast_approach` | Trips |\n|---|---|---|---|---|---|---|---|\n" in text
+    )
+    assert "| PPO, 30 runs | not recorded | | | | | | |\n" in text
+
+
+@pytest.mark.parametrize(
+    "drop",
+    [lambda rows: rows[1].pop("saving"), lambda rows: rows.pop(1)],
+    ids=["a row without its saving", "a scenario without its row"],
+)
+def test_a_line_lacking_a_scenarios_saving_is_refused(recorded, tmp_path, drop):
+    """The card shows the saving the record holds and computes none itself,
+    though the row's costs would give it."""
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    drop(rec["lines"]["mpc"]["scenarios"])  # the MPC's slow_approach row
+    path.write_text(json.dumps(rec))
+    with pytest.raises(SystemExit, match="mpc on slow_approach"):
+        cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+
+
+#: The fixture's record has the expert at J = 3 and the MPC at 3 (1 - 0.123) =
+#: 2.631. These terms sum to both, and the MPC's saving of 0.369 is twice the
+#: plan's 0.738 and minus the effluent's -0.369 (it pays more effluent).
+BREAKDOWN = {
+    "source": "a probe on four cores at 0123456789",
+    "terms": {
+        "Plan not taken": {"expert": 2.0, "mpc": 1.262},
+        "Effluent": {"expert": 1.0, "mpc": 1.369},
+    },
+}
+
+
+def test_a_breakdown_shows_each_terms_share_of_the_saving(recorded, tmp_path):
+    plain = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    text = cards.card(
+        TASK,
+        {**INPUTS, "breakdown": BREAKDOWN},
+        records=recorded,
+        manifests=tmp_path / "none",
+    )
+    header = (
+        "| Term | Expert (the frozen reference) | MPC on the observation "
+        "| Share of the saving |"
+    )
+    rows = [
+        header,
+        "|---|---|---|---|",
+        "| Plan not taken | 2 | 1.262 | +200.0 % |",
+        "| Effluent | 1 | 1.369 | -100.0 % |",
+        "| Total | 3 | 2.631 | +100.0 % |",
+    ]
+    assert "\n".join(rows) in text
+    assert BREAKDOWN["source"] in text
+    # Under the baselines, before the prices; a card without one has none.
+    assert text.index("## Baselines") < text.index(header) < text.index("## Prices")
+    assert "Share of the saving" not in plain
+
+
+@pytest.mark.parametrize(
+    "terms, says",
+    [
+        # The MPC's terms sum to 2.7, 2.6 % over its recorded J of 2.631.
+        (
+            {
+                "Plan": {"expert": 2.0, "mpc": 1.262},
+                "Effl": {"expert": 1.0, "mpc": 1.438},
+            },
+            "sum to 2.7",
+        ),
+        ({"Plan": {"expert": 3.0, "sac": 1.0}}, "sac"),  # SAC is not recorded
+        ({"Plan": {"expert": 3.0, "mpc": 2.631, "nothing": 111.0}}, "one other line"),
+    ],
+    ids=["a total the record lacks", "a line the record lacks", "two lines"],
+)
+def test_a_breakdown_the_record_does_not_bear_out_is_refused(
+    recorded, tmp_path, terms, says
+):
+    inputs = {**INPUTS, "breakdown": {"source": "a probe", "terms": terms}}
+    with pytest.raises(SystemExit, match=says):
+        cards.card(TASK, inputs, records=recorded, manifests=tmp_path / "none")
+
+
+def test_a_breakdown_of_a_line_run_on_fewer_seeds_takes_the_expert_on_them(
+    recorded, tmp_path
+):
+    """A line run on fewer seeds (record_v1.LINE_SEEDS) is compared with the
+    expert on its own windows, as its saving is: the expert's column sums to
+    the line's J_reference there, not to the expert's J over every seed."""
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    # On seeds 200 and 201 the expert costs 3.5; over every seed, 3.
+    rec["lines"]["mpc"].update(seeds=[200, 201], J_reference=3.5)
+    path.write_text(json.dumps(rec))
+    on_its_seeds = {
+        "Plan not taken": {"expert": 2.5, "mpc": 1.262},
+        "Effluent": {"expert": 1.0, "mpc": 1.369},
+    }
+    inputs = {**INPUTS, "breakdown": {"source": "a probe", "terms": on_its_seeds}}
+    text = cards.card(TASK, inputs, records=recorded, manifests=tmp_path / "none")
+    assert "| Total | 3.5 | 2.631 | +100.0 % |" in text
+    assert (
+        "Both columns are on seeds 200 to 201, the ones MPC on the observation "
+        "ran on." in text
+    )
+    with pytest.raises(SystemExit, match="sum to 3,"):
+        cards.card(
+            TASK,
+            {**INPUTS, "breakdown": BREAKDOWN},
+            records=recorded,
+            manifests=tmp_path / "none",
+        )
+
+
+def test_a_price_that_is_no_parameter_is_refused(recorded, tmp_path):
+    wrong = {**INPUTS, "prices": [{"field": "no_such", "trades": "-", "unit": "-"}]}
+    with pytest.raises(SystemExit, match="no_such"):
+        cards.card(TASK, wrong, records=recorded, manifests=tmp_path / "none")
+
+
+@pytest.mark.parametrize("source", sorted(cards.CARDS.glob("*.json")), ids=str)
+def test_every_card_is_current(source):
+    text = cards.card(source.stem, json.loads(source.read_text()))
+    assert source.with_suffix(".md").read_text() == text, (
+        "run scripts/generate_cards.py"
+    )
+
+
+@pytest.mark.parametrize(
+    "credit, says",
+    [
+        (False, "charged once for what the store lost (`stored_value`)"),
+        (True, "charged once for what the store lost and credited for what it gained"),
+    ],
+)
+def test_a_card_says_the_stores_charge_and_its_credit(
+    recorded, tmp_path, monkeypatch, credit, says
+):
+    """A task whose evaluation charges a store's edges, crediting it or not."""
+    from target_gym import evaluation
+
+    charged = evaluation.Evaluation(edge_charge="stored_value", edge_credit=credit)
+    monkeypatch.setattr(evaluation, "of", lambda spec: charged)
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert says in text
+
+
+def test_a_card_says_a_runs_end_charge(monkeypatch):
+    """A task scored on runs whose protocol charges the run's end, crediting
+    what it gained: the reactor's boron since PR 329, or not."""
+    import dataclasses
+
+    from target_gym import scoring_runs
+
+    base = scoring_runs.PROTOCOLS["reactor"]
+    for credit, says in ((True, "credited for what it gained"), (False, "lost (`")):
+        charged = dataclasses.replace(
+            base, edge_charge="stored_value", edge_credit=credit
+        )
+        monkeypatch.setitem(scoring_runs.PROTOCOLS, "reactor", charged)
+        text = cards._scoring_text(v1.manifest("reactor")["scoring"], "$")
+        assert "a 7-day run of 20160 steps" in text and says in text
+        assert ("credited" in text) == credit

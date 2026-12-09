@@ -1,39 +1,209 @@
 # Compressor surge: physics model, provenance and validation
 
-Reference process: a variable-speed compressor feeding a header through a
-lumped duct and plenum (Greitzer's compression-system model) with the
-Moore-Greitzer cubic characteristic scaled by the fan laws. Gas leaves the
-header through the consumers' valve, against their static head, and through a
-recycle (anti-surge) valve back to suction. The header pressure follows a
-stepped setpoint while the consumers' demand ramps between levels, and the
-plant trips when the compressor's flow coefficient falls below the surge
-line.
+## Version 4 (charter Amendment 3), 2026-11-08
 
-Contract for `target_gym.compressor_surge`. Method:
-`docs/PHYSICS_METHODOLOGY.md`.
+Back from Extra by the owner's decision. The task represents the family of
+centrifugal compressors with an anti-surge recycle (rule 19). Its 0.83 s
+deep-surge cycle lies inside the family's 0.4 to 8 Hz (Almasi, Plant
+Engineering 2014, which says "most often between 0.6 and 2.5 Hz"; a
+compressor-control text gives 0.5 to 10 Hz and Pinelli 0.25 to 3.5 Hz,
+verified by the owner's review), so the period is no reason for Extra. The
+plant model below (sections 1 to 4) stands. Version 4 changes the limits,
+the actuator, the episode and the score; where the older sections speak of
+the line trip, the hidden surge line, the moving setpoint or the version-2
+reward, this section replaces them.
 
-Status: ✅ validated · ⚠️ defensible but approximate · ❌ known deviation
+**Job** [C3, pp. 1-2, 4; C5]: meet the header pressure while keeping right of
+the surge line, with as little recycle as possible and no counted surge.
 
-Every number carries a label: **read** (from a source or from shipped code),
-**derived** (computed from read values by a script or test named beside it),
-**ours** (a design choice), **TUNED** (ours and load-bearing, justified by a
-sensitivity table), **measured** (printed by the repo script or flag named
-beside it, run on the built env). "The numbers script" is
-`scripts/compressor_surge_numbers.py`; a flag such as `--section params` or
-`--sensitivity` names the part of it that prints the figure. A test named
-next to a measured number asserts that number or a bound on it; the number
-itself is the one the named section prints.
+### Numbers changed or added
 
-The heavy flags `--hardness`, `--sensitivity`, `--v1` and `--pid-validation`
-run the pair at its shipped gains (section 7), and their figures here are at
-the measured `c_hold`, 62.27 kW. `--mpc-gate`, which left with CasADi
-after 0.7.0, ran before `scripts/measure_hold.py` measured `c_hold`, so the
-costs it printed, for the NMPC, the pair and G10, are at the provisional
-49.6 kW. The running term only falls as `c_hold` rises, so the measured value
-lowers each of those costs by at most its energy share at 49.6 kW. For the
-NMPC the run printed that share,
-0.39 and 0.41 % at its two candidate margins. Trip counts, margins, recycle
-power and valve travel do not depend on `c_hold`.
+| Symbol | Value | Unit | Cited or ours |
+|---|---|---|---|
+| `surge_trip_count`, `surge_window` | 3, 15 | -, s | cited count [C5; C3, p. 3]; window ours inside C5's 10 to 20 s |
+| `valve_lag` | 0.15 | s | ours, family: a dead time before the valve moves, inside C7's 150 to 300 ms (the lower end, rule 19) |
+| `header_setpoint` | 24 | kPa | ours: constant, as the usual target is [C3, p. 4]; the middle of the header this plant supplies |
+| `header_band` | 1.2 | kPa | ours: +-5 % of the setpoint; no band found |
+| `energy_price` | 1 | per kJ | ours: the score's unit is kJ of recycle energy [C3, p. 1; C1] |
+| `zone_price` | 1000 | kJ/s | ours: a second outside the zone costs about 16 s of the hold's recycle power |
+| `surge_price` | 2000 | kJ | ours: each surge's wear [C3, p. 1], no price found |
+| `reset_margin` | 0.10 | of surge flow at speed | ours, family: the control line the plant is established on at reset and after a trip; about 10 % [C6], 10 to 15 % [C1] (2026-11-23) |
+| `line_shift_max` | 0.05 | of the map's surge flow | ours, family: the machine's true surge line against the map, drawn uniformly either side at the reset; 2.6 to 7 % at low suction pressure [C14] (2026-11-23) |
+| `machine_stratum` | -1 | - | the evaluation's spread (owner, 2026-11-24): -1 draws over the whole range; the protocol sets seed mod 10, one machine per tenth over ten seeds |
+| flow and pressure reading lags | 0.15, 0.3 | s | read: flow dP transmitters at 100 to 150 ms, 200 ms at most; 300 to 400 ms acceptable on pressure [C10, pp. 29-30] (2026-11-23) |
+
+The hidden surge-line offset, the moving setpoint
+schedule (`p_ref_range`) and the travel, tracking and running terms are gone:
+none had a source.
+
+### The hidden line and the transmitters (2026-11-23)
+
+Until this change the plant asked for no surge margin: its controller read the surge
+line exactly and its readings had no lag, so the reference placed on the line itself
+never surged on normal and slow days (`docs/proposals/compressor-surge-margin.md`).
+The sources say what the margin is for [C10, p. 11]: the line's position and the
+transmitters' response, with the disturbance's speed. The plant now has both.
+
+- **The machine.** Each episode's machine has its true surge line a hidden fraction
+  `line_shift` off the map, drawn uniformly within `line_shift_max` either side at
+  the reset. The head peaks at Phi = 2W (1 + `line_shift`), at the map's peak head.
+  The difference is local to the line (`on_the_map`; owner, 2026-11-23): a plant
+  cannot measure where its line has drifted [C10], so in normal operation the
+  machine must read as its map. "Near the line" is inside the control margin: from
+  the map's control line on, `reset_margin` (10 %) right of the map's surge line,
+  the line the plant is established on and holds [C6; C1], the machine's head is
+  the map's exactly. At and left of its true line it is the map moved by
+  2W `line_shift`, and between the two the move fades by a smoothstep, so the head
+  stays one-humped with no jump in slope while the shift is under the margin. The
+  shape of the fade is ours: no source gives one. A first version stretched the
+  whole map, and the speed that held 24 kPa at a given flow then gave the shift
+  away (0.7 % for 5 %, seventy steps of the speed reading). The map
+  (`surge_flow_per_speed`, the margin a controller reads off the observation) is
+  unchanged, and no observation channel carries the shift. A trip's restart keeps
+  the machine: the sources tie the line's position to the machine's condition and
+  to the map's error [C10; C1], which a trip does not change.
+- **Established operation** is on the map's 10 % line, the one the plant's control
+  system knows. There every machine is its map, so the reset gives no machine
+  away; one whose line is right of its map starts closer to its true line than its
+  controller reads, 4.8 % from it at the largest shift.
+- **The transmitters.** The flow and pressure readings lag first order, 0.15 s and
+  0.3 s [C10, pp. 29-30]. The score reads the true state.
+- **The ceiling** knows the machine: its limit is the true line. **The MPC** holds
+  the reference's control line, 10 % right of the map's line, which reads no
+  shift (owner, 2026-11-28).
+
+### Limits (rule 14)
+
+| Limit | Kind | Model | Source |
+|---|---|---|---|
+| Surge | Trip | A surge is a flow reversal; 3 within 15 s trip the machine, which restarts after 15 min priced | [C5; C3, p. 3; C1; C4] |
+| Each surge | Cost | Priced per surge, wear | [C3, p. 1] |
+| Header pressure | Zone | Outside +-1.2 kPa of 24 kPa priced per second | [C3, p. 4] for the constant target; band ours |
+| Recycle valve | Hardware | 0.15 s dead time, then 2 s to open, 10 s to close | [C7; C1; Mirsky et al.] |
+
+The dead time is counted in whole 0.01 s substeps since each command, one command a
+step (2026-11-23). Read off the clock, as it was, 0.15 s sat on float32's rounding
+edge: over schedule clocks 0 to 1199 the valve moved a substep early on 959, so the
+dead time was 0.14 s on four steps in five and differed between the float32 plant
+and the float64 planner.
+
+A short excursion left of the line that recovers no longer trips (deviation
+D4, fixed; `test_a_short_excursion_does_not_trip` now passes).
+
+### Observation (rule 16)
+
+The seven channels of section 5 plus the surge counter over its window (obs 7),
+which the surge detector keeps [C5; C4]. The setpoint channel is constant.
+
+### Episode (rules 17 and 20)
+
+The machine starts in established operation for its first demand
+(`established_point`): at rest at 24 kPa on a control line 10 % right of the
+surge line, the recycle where that line needs it and shut where the consumers
+take more than the line's flow, as on most normal days [C3, p. 2]. A trip's
+restart puts it back the same way for the demand it then meets
+(`restart_plant`). Until 2026-11-23 the reset kept the recycle at 0.35 whatever
+the demand. On a normal day the machine could not hold 24 kPa through it even at
+its top speed, so 8 of 10 seeds started below the header zone (19.6 to 23.2 kPa),
+every ladder rung then spent about 7 s outside it, and that zone charge was 63 %
+of the reference's weighted cost. That start was a capture, which charter B5
+rules out. Demand moves as the scenario says:
+
+| Scenario | Demand | Source |
+|---|---|---|
+| `normal` | 0.7 to 0.95, 5 s ramps | [C3, p. 2]: right of the control line, recycle shut or nearly |
+| `slow_approach` | 0.25 to 0.6, 15 s ramps | [C3, p. 2] |
+| `fast_approach` | 0.2 to 0.6, 1 s ramps | [C3, p. 2] |
+
+Sizes and rates are ours; the sources name the cases. A fourth scenario,
+`load_swings` (0.35 to 0.95, 5 s ramps [C3, pp. 2-4]), was dropped in the
+evaluation cut (owner, 2026-11-24): it showed no behaviour of its own, since the
+reference priced it like 43 % slow approach and 57 % normal, and without it no
+line changed order. An emergency shutdown
+[C6] needs a driver model and has no scenario yet.
+
+### Score (rule 15)
+
+```
+reward = -(energy + zone + surge + failure)       in kJ per 0.1 s step
+energy = recycle power x dt / 1000
+zone   = 1000 x dt     while |dp - 24 kPa| > 1.2 kPa
+surge  = 2000 per surge
+failure = 9000 x 2200  on the third surge in 15 s
+```
+
+### Behaviour tests
+
+`tests/compressor_surge/test_compressor_surge_reality.py`, the audit's tests
+restated on the family's ranges:
+
+| Test | Range and source | Result |
+|---|---|---|
+| 1. Deep-surge period | 0.125 to 2.5 s (0.4 to 8 Hz, Almasi) | pass (0.83 s) |
+| 2. Flow reversal | within 0.06 s [C1, C2] | pass |
+| 3. Swings about zero flow | negative every cycle, mean within half the half-amplitude [C8, Fig. 5] (50 % ours, the audit's 25 % widened) | pass |
+| 4. Period rises with volume | direction [C8, p. 4] | pass |
+| 5. Signal directions at onset | [C4, Table 1] | not tested: no suction volume, energy balance or drive inertia (Omitted, below) |
+| 6. Valve stroke | T95 under 2.5 s [C1]; under 5 % at 0.15 s, more at 0.30 s [C7] | pass, with the dead time |
+| 7. Surge counted before it trips | 1 surge no trip, 3 in the window trip [C5] | pass |
+| Constant header setpoint | [C3, p. 4] | pass |
+| In the zone, less recycle scores better | [C3, p. 1] | pass |
+| Each scenario starts in established operation, and a trip restarts in it | charter B5; [C6; C1] for the line, [C3, p. 2] for the shut recycle | pass since 2026-11-23 (failed before: 31 of 32 normal-day resets off the setpoint) |
+
+Tests 1 to 4 passed on the model before version 4; 6, 7 and the job tests
+failed and pass now.
+
+**Findings.**
+- The valve's lag had to be a dead time: a first-order lag of 0.2 s still let
+  the rate-limited stroke move at once, against C7's "lag" read as time to
+  visible motion. 0.15 s is the family range's lower end.
+- The anti-surge pair limit-cycles with the dead time, before and after its
+  recipe was re-run (section 7, "Status");
+  `test_functional_core_matches_the_class` runs without the dead time.
+
+### What the reference ladder row needs
+
+- Zone: the header pressure in 24 +- 1.2 kPa, two-sided, no cheap side for
+  the pressure itself; the cost lever is the recycle, cheapest shut. The
+  reference holds the setpoint (zone centre) and keeps the recycle as low as
+  the surge line allows; its anti-surge rung backs off from the line by its
+  control margin (10 to 15 % [C1], about 10 % [C6], 3 to 5 % of span [C7]).
+- Scenarios: the three above.
+- The pair (`experts.py`) was re-run by its recipe on 2026-11-25 (owner): speed on
+  integrating SIMC with tau_c from the drive rate, the valve loop re-identified with
+  the dead time, and rate action [C3, p. 2; C7]. It passes the schedule check and the
+  battery's margin, and still limit-cycles under the dead time (the guard's xfail).
+
+### Oracle needs
+
+`oracle.py`'s model prices recycle energy and a smooth zone hinge, and keeps
+Phi right of the machine's true line, 2W (1 + `line_shift`), as a limit, so it
+never surges: a bound from the safe side. Its valve model carries the
+positioner's dead time, `valve_lag`, counted in whole substeps as the plant
+counts it (`oracle.history`). The oracle has been run and recorded; its records
+predate the hidden line (2026-11-24) and are redone in the re-record pass.
+
+**The ceiling (2026-11-23).** `ceiling_margins` holds the ceiling's plans to the
+same line, Phi at least 2W, where it had asked only for forward flow: left of the
+line the model has no rotating stall (D1), and plans sat up to 8.5 % left of it.
+It also holds each command inside its actuator's reach (`CEILING_ROWS`). Past the
+reach a command changes nothing, its gradient is zero and the solver stalled: on
+one normal-day seed the plain solve stopped after 20 iterations at 4.59 kJ per step
+from the reference's moves, and with the reach charge reached 0.52 from them and
+0.59 from the hold plan. `ceiling_start` clips a start into reach; the plant runs
+it as it runs the start.
+
+### Reward parameters (version 4)
+
+| parameter | value | source |
+| --- | --- | --- |
+| `energy_price` | 1 per kJ | ours, the unit |
+| `zone_price` | 1000 kJ/s | ours, above any recycle saving |
+| `surge_price` | 2000 kJ | ours, wear per surge [C3, p. 1] |
+| `failure_cost` | 2200 kJ per step | ours: above the worst surviving step (a surge, zone, full recycle) |
+| `restart_steps` | 9000 (15 min) | ours, provisional; no restart time found |
+| `e_floor` | 1.2 kPa | the header zone's half-width, for the time-in-band KPI only |
+| `precision_floor` | 0.0275 kPa | version 1 only: the transmitter's reference accuracy (below) |
 
 ---
 
@@ -130,12 +300,12 @@ Deliberately **not** modelled:
 | Rotating stall (D1) | The trip at the peak keeps the plant on the unstalled branch; section 9. |
 | Compressibility in the duct (D2) | Mach up to 0.48 in the duct; section 9. |
 | Discharge temperature (D3) | The plenum's speed of sound is taken at suction temperature. |
-| Time for surge to develop (D4) | The trip is instantaneous on the substep minimum. |
+| Time for surge to develop (D4, fixed) | A surge is counted, and three in 15 s trip [C5]; a short excursion that recovers does not trip. |
 | A tight check valve (D5) | The smooth square root leaks 0.706 kg/s at zero drop and full opening. |
 | Recycle-line volume and cooler | The recycle returns to suction at once, at suction conditions. |
 | Drive torque and inertia | The speed follows a rate-limited setpoint through a first-order lag. |
 | Efficiency and power balance | The running quantity is the ideal compression power of recycled gas. |
-| Flow-element lag and measurement noise | Observations are exact and immediate. |
+| Flow-element lag | Observations are immediate, with noise (section Readings). |
 | Parallel machines, load sharing | One compressor. |
 
 **Regime of validity.** The trip at the peak keeps every continuing state on
@@ -182,7 +352,7 @@ run with `xp=np` (float64); the velocity, its Jacobian and the step run under
 | Damping near the line, 24 kPa, recycle shut | falls as the margin shrinks | zeta 0.619 at an 8 % margin to 0.105 on the line, monotone over 41 margins (derived) | `test_damping_collapses_toward_the_line` | ✅ |
 | Stability boundaries over the action box | none at or right of the line | 107 (speed, recycle) families reach the peak with opening in [0.2, 1]; the trace on the peak is at most -1.58 /s; the Hopf point sits 0.70 % (105 %, recycle 0.30) to 3.77 % (70 %, recycle shut) left of the peak in the 105 families that meet one (derived) | `test_boundaries_lie_left_of_the_peak` | ✅ |
 | Fan laws | flow as N, pressure as N^2 (exact) | to 1e-5 at 70, 87.5 and 105 %, no static head, recycle shut | `test_fan_laws` | ✅ |
-| Surge line | dp = K m^2, K = 215.51 Pa/(kg/s)^2 (derived) | the smallest trip-free opening at 80, 90 and 100 % lies on it to 1 % | `test_surge_line_is_a_parabola` | ✅ |
+| Surge line | dp = K m^2, K = 215.51 Pa/(kg/s)^2 (derived) | Phi = 2W, the peak at every speed (`surge_constant`, derived) | no test of the parabola since version 4; `test_the_compressors_planned_surge_limit_is_the_references_control_line` checks the oracle's limit is the control line, Phi = 2W (1 + 0.10) | ⚠️ |
 | Plenum mass balance | V_p / a01^2 (dp_end - dp_0) = integral of m_c | agrees to 0.1 % of the integral of \|m_c\| over a 2 s fill into deep surge, valves sealed, a01 from the ISA table | `test_plenum_mass_balance_closes` | ✅ |
 | Reset | right of the line, converged | six Newton steps equal a bisection root to 1e-6 in float32; Phi 0.530 to 0.728 over openings 0.2 to 1.0 (derived) | `test_reset_is_surge_safe_and_converged` | ✅ |
 | Integrator | `rk4_10` against `rk4_40` | section 1 | `test_integrator_is_converged` | ✅ |
@@ -233,24 +403,24 @@ at the end, with their sources.
 | `N_min`, `N_max` | 0.70, 1.05 | of rated | ours | speed command range; every schedule corner needs 78.6 to 101.8 % (derived, `test_every_block_is_feasible`) | ✅ |
 | `drive_rate` | 0.03 | of rated per s | TUNED | section 6, drive rate | ⚠️ |
 | `tau_N` | 1.0 | s | ours | speed lag behind the drive setpoint | ⚠️ |
-| `valve_open_rate` | 0.5 | per s | ours, read-consistent | full open in 2 s (Mirsky et al. p.23; Wilson and Sheldon Table 1, 2 s including dead time) | ✅ |
+| `valve_open_rate` | 0.5 | per s | read-consistent | full open in 2 s, opened and checked again in both sources: under 2 s with under 0.4 s of delay (Mirsky et al. p.23; 0.3 s on p.27), 2 s including dead time and 0.4 s of opening dead time (Wilson and Sheldon Table 1). The plant adds `valve_lag`, 0.15 s, before the stroke (D6, fixed) | ✅ |
 | `valve_close_rate` | 0.1 | per s | TUNED | full close in 10 s, the slowest closing Mirsky et al. p.23 allow (no more than 8 to 10 s under positioner control); Wilson and Sheldon Table 1 ask for 3 s, where the shipped pair trips 341 times over 256 episodes and the pair at `DEFAULT_GAINS` does not trip (measured, `--sensitivity`, section 6); the shipped gains were tuned and validated at 10 s | ⚠️ |
-| `p_ref_range` | (20, 28) | kPa | TUNED | the hardness depends on the stepped setpoint (section 6) | ⚠️ |
+| `p_ref_range` | (20, 28) | kPa | TUNED | the hardness depends on the moving setpoint (section 6) | ⚠️ |
 | `setpoint_block_steps` | 300 (30 s) | steps | ours | four blocks per episode | ✅ |
-| `demand_range` | (0.35, 0.95) | opening | ours | six levels per episode | ⚠️ |
+| `setpoint_ramp_s` | 10.0 | s | ours | linear ramp at the start of every block, from the reset's own pressure in the first: twice the 4.9 s the drive needs for a full 20 to 28 kPa move on the control line (section 4), and under half a block so that the scorer still reads each move | ⚠️ |
+| `demand_range` | (0.7, 0.95) | opening | ours | six levels per episode; the normal day's by default, the heaviest scenario (owner, 2026-11-27, the RL research review's H1: the dropped load swings' 0.35 to 0.95 until then), the approaches' lower (scenarios.py) | ⚠️ |
 | `demand_block_steps` | 200 (20 s) | steps | ours | | ✅ |
 | `demand_ramp_s` | 5.0 | s | ours | linear ramp at the start of blocks 2 to 6; section 6 rows at 2 and 10 s | ⚠️ |
 | `demand_clip` | (0.2, 1.0) | opening | ours | total opening after the deviation | ✅ |
 | `demand_sigma` | 0.02 | opening | ours | stationary sd of the deviation; the one `noise_fields` entry; section 6 | ⚠️ |
 | `demand_theta` | 0.2 | 1/s | ours | reversion rate, a 5 s correlation time; a = 0.980199 per step, innovation sd 0.00396 (derived) | ⚠️ |
 | `demand_dev_reset_clip` | 3.0 | sd | ours | clip on the initial draw only (0.06 of opening) | ✅ |
-| `N_reset`, `x_reset` | 1.0, 0.35 | of rated, opening | ours | the reset and restart point; surge-safe for every opening 0.2 to 1.0 (section 5) | ✅ |
+| `N_reset`, `x_reset` | 1.0, 0.35 | of rated, opening | ours | version 2's reset and restart point, surge-safe for every opening 0.2 to 1.0 (section 5); the reset no longer reads it (version 4, Episode, 2026-11-23) and it stays for this section's check of the equilibrium solver | ⚠️ |
 | `reset_newton_iters` | 6 | 1 | ours | Newton from Phi 0.70; static field | ✅ |
 | `soft_min_temperature` | 1e-3 | 1 | ours | the trip is conservative by at most T ln 10 = 2.3e-3 in Phi (derived) | ✅ |
 | `delta_t` | 0.1 | s | ours | 4.5 steps per Helmholtz period (0.452 s, derived) | ✅ |
 | `max_steps_in_episode` | 1200 (120 s) | steps | ours | four setpoint blocks, six demand blocks | ✅ |
 | `reward_version` | 2 | | read | the suite's current reward, `docs/reward-shaping.md` | ✅ |
-| `floor_is_documented_minimum` | False | | ours | the plant is disturbed | ✅ |
 
 ---
 
@@ -265,14 +435,14 @@ All derived from the parameter table (`--section params` and
 | omega_H, f_H, Helmholtz period | 13.892 rad/s, 2.211 Hz, 0.452 s | `test_helmholtz_pair_on_the_peak` |
 | B at 70 / 87.5 / 100 / 105 % | 1.260 / 1.575 / 1.800 / 1.890 | |
 | rated peak, pressure ratio | 32.34 kPa, 1.319 | |
-| surge constant K, surge flow at rated | 215.51 Pa/(kg/s)^2, 12.25 kg/s | `test_surge_line_is_a_parabola` |
+| surge constant K, surge flow at rated | 215.51 Pa/(kg/s)^2, 12.25 kg/s | derived, `surge_constant` |
 | surge flow at 20 / 24 / 28 kPa | 9.633 / 10.553 / 11.398 kg/s | |
 | zero-head Phi of the tangent line | 0.8316 | `test_characteristic_is_the_moore_greitzer_cubic` |
 | deliverable flow at 105 %, 20 / 28 kPa | 18.70 / 17.08 kg/s against 12.00 / 16.10 at full opening | `test_every_block_is_feasible` |
-| blocks that force recycle (setpoint and demand uniform) | 66 % with no margin | `test_most_blocks_force_recycle` |
-| fixed-recycle band | at least 0.256 to keep off the line, at most 0.071 for 105 % to hold 28 kPa at demand 0.95 | `test_no_fixed_valve_is_both_safe_and_able` |
+| blocks that force recycle (setpoint and demand uniform) | 66 % with no margin | version 2's moving setpoint, not tested since version 4 |
+| fixed-recycle band | at least 0.256 to keep off the line, at most 0.071 for 105 % to hold 28 kPa at demand 0.95 | version 2's moving setpoint, not tested since version 4 |
 | recycle opening that alone carries the surge flow | 0.454, at any pressure | `test_zero_action_never_trips` |
-| lowest pressure an untripped plant holds | 7.32 kPa (70 %, recycle and consumers fully open) | `test_restart_and_failure_cost_are_derived` |
+| lowest pressure an untripped plant holds | 7.32 kPa (70 %, recycle and consumers fully open) | `--section params` |
 | duct Mach number | 0.29 on the rated peak, 0.48 at Phi 0.777 and 105 % | D2 |
 | blocks that force recycle at a 5 / 10 / 15 % margin | 73 / 80 / 88 % | |
 | fixed-recycle band at a 5 / 10 / 15 % margin | at least 0.280 / 0.306 / 0.335 to keep off the line | |
@@ -287,11 +457,13 @@ All derived from the parameter table (`--section params` and
 
 ### Task: `compressor_surge`
 
-Hold the header pressure of a variable-speed compressor on a stepped setpoint
-while the consumers' demand ramps between levels, with the drive speed and an
-anti-surge recycle valve. Flow below the surge line trips the plant, and
-neither the reward nor any observation reads the surge margin directly, so the
-policy has to learn to keep it from the flows it does observe.
+Hold the header pressure of a variable-speed compressor inside its zone about a
+constant setpoint while the consumers' demand ramps between levels, with the
+drive speed and an anti-surge recycle valve, at the least recycle energy. Each
+surge is charged and three within 15 s trip the plant; the machine's true surge
+line sits a hidden few percent off the map the controller reads, and neither
+the reward nor any observation reads the margin to it, so the policy has to keep
+it from the flows it does observe.
 
 | obs | meaning |
 |---|---|
@@ -302,14 +474,15 @@ policy has to learn to keep it from the flows it does observe.
 | 4 | drive speed setpoint, percent of rated |
 | 5 | recycle valve opening (%) |
 | 6 | target header pressure (kPa) |
+| 7 | surges counted within the last `surge_window` seconds, as the trip's counter reads |
 
 **Observation.** The compressor flow m_c is the anti-surge flow element. m_d is the
 consumers' flow at the state's clock with the deviation the coming step
 integrates with, so the total opening can be inferred from it. Hidden: how
 that opening splits into block level and deviation, both schedules' future
 values, the clock and `phi_min`. The surge margin,
-`obs[1] / (12.25 obs[3] / 100) - 1`, has no channel of its own and is left
-for the agent to learn.
+`obs[1] / (12.25 obs[3] / 100) - 1` against the map, has no channel of its own and
+is left for the agent to learn.
 
 **Action** (2): speed command in [70, 105] % and recycle command in [0, 1],
 from raw [-1, 1]. Raw 0 is 87.5 % speed and a half-open recycle. A recycle
@@ -321,9 +494,25 @@ drawable first opening; a drop to the clip floor 0.2 straight after that
 reset reaches 0.568 (derived, `--section reach`).
 
 **Schedules.** Four header-pressure levels, iid uniform in 20 to 28 kPa, held
-30 s each; six demand levels, iid uniform in 0.35 to 0.95, 20 s each, with a
-5 s linear ramp into blocks 2 to 6. The setpoint is stepped because the
-hardness depends on it. With the setpoint held at 24 kPa the chaser at bias
+30 s each, with a 10 s linear ramp into each; six demand levels, iid
+uniform in the scenario's range (0.7 to 0.95 on the normal day, the default; the
+measurements of this paragraph were taken on 0.35 to 0.95), 20 s each, with a 5 s
+linear ramp into blocks 2 to 6.
+A step cost the pair 94.6 to 99.6 % of its tracking cost in the 10 s after it
+(mean 98.3 %, seeds 200 to 209, past the burn-in, measured), because a move the drive
+cannot follow is paid by everyone and the ranking read the slew. On the same
+schedules ramps take the pair's tracking cost past the burn-in from 5.8e5 to 2.6e4,
+and leave its hold where it was, 22.6 and 22.1 per step (seeds 100 to 109, measured).
+The verdict reads the whole episode, so the opening move ramps too. The setpoint moves
+because the hardness depends on it.
+
+**The opening is now the pair's own.** A ramp from the reset's pressure asks nothing
+of the drive that it cannot do, and the pair's whole-episode tracking cost still falls
+mostly in the first 5 s: 5.1e5 of 5.3e5 on seed 200 (measured). The reset's margin is
+0.32 to 0.40 against the 15 % control line, so the anti-surge PI shuts the valve at
+its closing rate while the drive is still slowing, and the header rises 3 to 5 kPa
+over a target moving by under 2 kPa. That is coordination between the two loops, not
+slew, so it stays in the score. PR 9 sees it when it retunes the pair. With the setpoint held at 24 kPa the chaser at bias
 0.3 trips in none of 256 episodes, against 11.3 % with the steps, and G10
 costs 1.76e5 per episode against 5.45e5 (measured, `--sensitivity`,
 section 6). The live setpoint and demand are functions of `block_clock`,
@@ -332,21 +521,26 @@ which `reset_env` sets to 0.
 **Reset.** Equilibrium at 100 % speed and recycle 0.35 for the first
 opening, drifted by an initial deviation drawn from its stationary law and
 clipped at 3 sd. Every such equilibrium is right of the line (Phi 0.530 to
-0.728, `test_reset_is_surge_safe_and_converged`). The reset is off target.
-Its pressure spans 18.06 to 32.14 kPa against setpoints of 20 to 28 kPa
-(derived, `--section steady`), so every episode opens with an approach,
-which the hold measurement's burn-in excludes. Over 256 resets the first step
+0.728, `test_reset_is_surge_safe_and_converged`). The reset is off the first
+level. Since version 4 the reset runs at the speed that holds the constant
+24 kPa setpoint (section above), so the target no longer ramps from the
+reset's own pressure. Over 256 resets the first step
 never trips, under zero action or full travel low (smallest phi_min 0.584,
 measured, `--section reach`).
 
 **Switch step.** The reward and the observation of one state use the same
-live setpoint, and the step that enters a block is scored against the new
-level (`test_live_target_follows_the_block_clock`).
+live setpoint, and a step on a ramp is scored against where the ramp has reached
+(`test_a_setpoint_ramps_linearly_between_its_levels`). The scorer reads a ramp as one move, at
+its start (`test_a_compressor_ramp_starts_one_cycle`), so the 100-step fixed settle
+is the ramp itself and the hold opens as the ramp ends. The pair settles about 147
+steps after a ramp starts (training seeds 100 to 109), so PR 8's settle should cover
+that.
 
-**Trip and restart.** The plant trips when the soft minimum of Phi over a
-step's substeps falls below 2W = 0.5, the peak at every speed; in (m, dp)
-terms the parabola dp = 215.51 m^2 (`test_trip_reads_the_substep_minimum`,
-`test_surge_line_is_a_parabola`). A dip between control samples trips. The
+**Trip and restart.** Since version 4 the plant trips on counted surges, not
+on the line: three flow reversals within 15 s (section above,
+`test_one_short_surge_does_not_trip_and_three_in_the_window_do`). The line is
+2W = 0.5, the peak at every speed, the same in every episode; in (m, dp)
+terms the parabola dp = 215.51 m^2 (`surge_constant`). The tripped
 step is charged the trip cost and the plant restarts at once from a fresh
 draw of the reset, schedule clock at 0 (`base.failure_kernel`,
 `test_a_trip_restarts_fresh_on_the_same_clock`); with `continuing = False`
@@ -470,11 +664,29 @@ same 256 seeds, version 2 ranks every safe policy above every tripping one
 from `restart_steps` = 429, and version 1 from 2771 (measured,
 `--sensitivity`). The shipped 9000 is above both.
 
-**Setpoint.** `p_ref_range` and the stepped setpoint are TUNED by the
-setpoint rows. Held at 24 kPa, the setpoint lets the margin-blind chaser
+**Setpoint.** `p_ref_range` and the moving setpoint are TUNED by the
+setpoint rows, which ran on steps. Held at 24 kPa, the setpoint lets the margin-blind chaser
 run without a trip and cuts G10's cost to a third; over 22 to 26 kPa the
 chaser trips in 3.1 % of episodes. The steps, and their size, are what make
 a policy that ignores the margin trip.
+
+**Ramps and the offset.** The table above ran on steps. Share of 256 episodes with a
+trip on the shipped plant (seeds 1000 to 1255, measured):
+
+| chaser bias | steps, offset on | 5 s ramp | 10 s ramp, as shipped | 10 s ramp, offset off |
+|---|---|---|---|---|
+| 0.20 | 77.7 % | 70.3 % | 69.1 % | 64.5 % |
+| 0.25 | 38.7 % | 25.0 % | 19.9 % | 12.9 % |
+| 0.30 | 12.5 % | 2.7 % | 0.8 % | 0.0 % |
+| recycle shut | 100 % | 100 % | 100 % | 100 % |
+
+Ignoring the margin still trips the plant, but the near-safe end of that family is
+much safer, because a falling setpoint no longer asks the drive for a full-rate cut.
+Bias 0.3 is close to a fixed valve that clears every block, so
+`test_setpoint_chasing_without_the_margin_trips`
+moved to bias 0.25. Ramp length matters little between 5 and 10 s, and the offset adds
+about a third to the trips at 0.20 to 0.25, which is what it is for. Figures elsewhere
+that quote the chaser at 0.3 are the stepped plant's.
 
 **Helmholtz scale.** The `V_p` and `L_c` rows move f_H over 1.56 to
 3.13 Hz and B over 1.27 to 2.54. Across them the recycle-shut policy trips
@@ -528,6 +740,23 @@ therefore calls for tuning and validating the pair again.
 Both controllers live in `experts.py`, outside the version stamp; the env
 reaches them only inside `make_pid` and `make_mpc`.
 
+### Status: the pair fails its stability check (owner, 2026-11-25)
+
+The shipped pair does not settle. With the recycle valve's 0.15 s dead time,
+the pressure loop on speed and the margin loop on the valve feed each other:
+a small upset grows (by 1.2 to 1.6 per second at the guard's five points)
+until the valve's rate limits catch it, and the valve then swings open and
+shut in a limit cycle (its command travels up to 0.85 of a full opening over
+the last 10 s of a stress run, where a settled loop moves under 0.01). It
+still keeps its surge margin (0.105 at worst in the stress runs, against
+0.098 asked) and trips nothing. Detuning both loops to their full delay, and
+then each alone, does not remove the growth; both loops contribute.
+
+So read its numbers as a weak expert's, not a tuned controller's: a learner
+that beats it has not beaten good industrial practice. It ships as a
+documented finding until a later update; `test_shipped_gains_pass_the_guard`
+stays a strict xfail and says why.
+
 ### The pair
 
 The arrangement industrial anti-surge systems use (Mirsky et al. 2015,
@@ -547,30 +776,47 @@ pp.11 and 13), on the observation:
   stops at the stops.
 - **Override.** A margin under `override_line` opens the valve fully and
   holds it open for `override_hold` after the margin recovers, 20 steps
-  counting the triggering one.
+  counting the triggering one. This is the vendors' backup line.
+- **Rate action** [C3, p. 2; C7]. While the filtered margin falls, the line
+  the anti-surge PI holds moves right by `rate_lead` times the rate of fall,
+  so the valve opens before the control line is reached.
 
 The memory starts at the observed drive setpoint and valve (`pair_init`), so
 the speed loop takes over bumplessly from any state and the valve loop from
 its control line. It persists through a trip (the suite's convention).
 
-| gain | shipped | `DEFAULT_GAINS` | tuned or held | label and source |
-|---|---|---|---|---|
-| `kp_speed` | 0.112 of rated per kPa | 0.08 | tuned | TUNED by the search (below); the default is ours |
-| `ki_speed` | 0.04 of rated per kPa s | 0.04 | tuned | TUNED, left at the default (ours) |
-| `kp_surge` | 2.0 per unit margin | 2.0 | tuned | TUNED, left at the default; the default is ours, above the nominal gain below 1 that Mirsky et al. p.13 call typical, which relies on open-loop steps that the override stands in for here; at 3.0 the valve rings in a limit cycle that the guard's travel check refuses (measured, `--section guard`) |
-| `ki_surge` | 0.75 per unit margin s | 3.0 | tuned | TUNED; the default is ours; at 0.3 the linearised loop keeps a mode decaying at 0.083 /s (derived, `--section guard`) |
-| `surge_line` | 0.15 | 0.15 | held | ours; wider than the control lines about 10 % in flow from the surge line that Mirsky et al. pp.11 and 13 describe; the shipped pair keeps a margin of at least 0.0951 over 4096 episodes (measured, `--pid-validation`) |
-| `override_line` | 0.075 | 0.075 | held | ours, read-consistent: half the control margin, near where Mirsky et al. p.13 place the open-loop line |
-| `override_hold` | 2 s | 2 s | held | ours |
-| `reset_band` | 0.05 of opening | 0.05 | held | ours |
+The stored values come from section 9 of
+`docs/proposals/expert-protocols-process.md`, run by
+`scripts/tune_process_experts.py --envs compressor_surge`. Each test starts at the
+pair's rest at the levels the schedule ends on, with no stored gain in the way.
 
-The held gains are set by the distance to the surge line, which the return
-sees only once a trip happens, so the tuner holds them (`HELD_GAINS`). The
-tests in `tests/compressor_surge/test_compressor_surge_experts.py` hold the
+| value | stored | label and source |
+|---|---|---|
+| `kp_speed`, `ki_speed` | 0.289, 0.114 | SIMC for an integrating process on speed to pressure: slope k / tau1 = 125 / 23.0 = 5.46 kPa per s per unit speed, theta = 0.05 s, tau_c = 0.58 s, the time the drive takes at 3 %/s to make the test's own step (owner, 2026-11-25). A drive, so no dead band. 3 of 10 tests read |
+| `kp_surge`, `ki_surge` | 0.508, 1.46 | SIMC on recycle to margin, re-identified with the valve's 0.15 s dead time: k = 1.17, tau1 = 0.348 s, theta = 0.20 s; tau_c = 0.35 s, the loop's full delay (theta plus the flow transmitter's 0.15 s lag; the detune rule, owner, 2026-11-25). 3 of 9 points read |
+| `Tf_surge` | 0.035 s | N5's cap |
+| `surge_line` | 0.15 | the ladder's third rung: the schedule check fails 0.10 and 0.125 (worst margins 0.015 and 0.044) and passes 0.15 (0.094, no trips, seeds 100 to 109) |
+| `override_line` | 0.075 | read, half the control margin |
+| `override_hold` | 2 s | derived, the valve's full-open stroke |
+| `reset_band` | 0 | derived, C8; 0 because the anti-windup time exceeds the reset time here |
+| `rate_lead` | 0.235 s | ours: the valve loop's own delay, so it opens as early as the loop answers late |
+
+The same recipe is stored at the 0.5x and 2x noise levels (`pid_gains_0.5x.json`,
+`pid_gains_2x.json`), each at the 0.15 line.
+
+**Pairing.** The recipe's RGA(dp on N) reads no rest with the valve more than 2 %
+open, so it stores NaN; the pairing (speed on pressure, valve on margin) is the
+vendors' and is not re-checked.
+
+**Held-out check.** Not current: the earlier figures were for the pair tuned before
+the dead time, and the pair's line on the held-out seeds is redone in the re-record
+pass.
+
+The tests in `tests/compressor_surge/test_compressor_surge_experts.py` hold the
 pair. `test_default_gains_are_finite_and_tuned_ones_nonzero` and
 `test_gains_are_read_under_the_task_key` check the gains and where they are
 read from. `test_shipped_gains_pass_the_guard` and
-`test_guard_refuses_known_bad_gains` check the guard below.
+`test_the_guard_reads_a_settled_loop` check the guard below.
 `test_override_opens_fully_and_holds`, `test_integrators_do_not_wind_up`
 and `test_reset_clears_the_pair` check the override, the anti-windup and the
 reset. `test_functional_core_matches_the_class` checks that the functional
@@ -579,14 +825,18 @@ the stateful controller.
 
 ### The guard
 
-`make_compressor_surge_pid` refuses gains that fail any of three checks
+`check_pair_gains` reports gains that fail any of three checks, and since D2 of the
+process protocols the factory does not call it
 (`check_pair_gains`, which raises `UnsafePairGains`):
 
 1. **Linear decay.** At five points where the anti-surge loop is active
    (20, 24 and 28 kPa at opening 0.35; 24 kPa at 0.50; 28 kPa at 0.60), the
    Jacobian of one closed-loop step (`pair_step`, then the env's
    `compute_next_state` with the deviation off) in (m_c, dp, N, N_ramp, x,
-   I_N, I_x) must have its slowest mode decaying at 0.2 /s or faster
+   I_N, I_x) and the valve's commands still in flight behind its dead time
+   (added 2026-11-25: without them this step's command never reached the
+   valve, and the anti-surge integrator read as open) must have its slowest
+   mode decaying at 0.2 /s or faster
    (`GUARD_MIN_DECAY`, ours). It is taken at the closed loop's steady state
    in closed form (`settled_point`: on the control line with the valve at
    0.148 to 0.335 at these points), where the rate limits, the override and
@@ -624,9 +874,7 @@ leaves the tuner room to trade margin for tracking.
 | speed (0.3, 0.3) | -3.9 to -3.0 (grows) | 0.1127 | 0.0716 | refused on decay, travel |
 
 (decay derived, battery minimum and travel measured, `--section guard`;
-`test_guard_refuses_known_bad_gains` asserts the refusals of the anti-surge
-sets (3, 0.3), (0.5, 0.05), (12, 1.2), (3, 3) and (1, 1) and of speed
-(0.3, 0.3)). The shipped gains pass all three checks
+no test asserts the refusals). The shipped gains pass all three checks
 (`test_shipped_gains_pass_the_guard`).
 
 The pair's float64 host controller and its float32 functional core, run on
@@ -682,35 +930,37 @@ hands a step to the pair.
 
 **Execution.** Once every T_c, Cooper's sample time from the horizon
 protocol (one step, `data/oracle_horizons/compressor_surge.json`), it plans
-P = 91 moves of both commands from the true state, fewer near the episode's
+P = 187 moves of both commands from the true state, fewer near the episode's
 end, and applies the first. A cold start puts every planned state at the
 measured one and holds the drive setpoint and the valve where they are, a
 later solve starts from the last plan shifted one
 step, and a warm solve that fails or hits the cap is solved again cold,
 and one that still fails applies the last plan's next move.
 
-P is Cooper's 26 plus the 65 samples the drive's rate limit takes to carry the
+P is Cooper's 123 plus the 64 samples the drive's rate limit takes to carry the
 header pressure across its 8 kPa target range (H21): a bump test is too small
-to reach that limit, and at 2.6 s the plan saw a large setpoint step too late
+to reach that limit, and at a short horizon the plan saw a large setpoint step too late
 to start the drive.
 
 **Problem.** The plan maximises the episode reward over the horizon. The
 model is the env's step written again on the env's own functions
 (`compressor_step`): ten substeps, each moving the drive setpoint and the
 valve toward their commands at their rate limits and then taking one RK4
-step, with the consumers' deviation on its noise-free mean path, a^k times
-its measured value. The rewrites, by the smoothing protocol's inventory:
+step, the valve's command passed behind the positioner's dead time as the
+env passes it (the plan's state carries the commands still queued), with the
+consumers' deviation on its noise-free mean path, a^k times its measured
+value. The rewrites, by the smoothing protocol's inventory:
 
 - the commands' clips are replaced by bounds on the moves (T1);
 - the tracking term is written as (e / e_floor)^2, the reward itself since
-  e_tol is 0 and p is 2, and the running cost max(P_rc - c_hold, 0) / c_hold
-  through epigraph rows on every planned step, also exact (T2);
-- the trip, phi_min below 2W, is a hard limit on every planned step, elastic
-  at the trip cost per unit of Phi (T3), planned 0.0040 inside the line
-  (K11): the smoothing's gap bound on phi_min, 6.7e-5, and the 1 % quantile of
-  one innovation of the demand deviation, 0.0039, at the pair's states, plus
-  the solver's tolerance. Planned on the line, the plant tripped, even
-  without noise;
+  e_tol is 0 and p is 2, and the running cost max(P_rc - c_hold, 0) / c_hold and
+  the wear term through epigraph rows on every planned step, also exact (T2);
+- the surge limit is the reference's control line, read on the map as the
+  reference reads it: phi_min at least 2W (1 + 0.10) on every planned step,
+  less the soft minimum's allowance on a steady step (T ln 10 = 2.3e-3, so a
+  plant resting on the line meets it), elastic at the trip cost per unit of
+  Phi (T3; owner, 2026-11-28). Planned on the machine's true line, the MPC
+  tripped 19 of 20 approach episodes (the record of 2026-11-17);
 - the characteristic's switch to its tangent past `phi_join` is left as it
   is, and each plan's substep Phi is checked against it (T4, K9);
 - each command lies within the travel its actuator covers over the step,
@@ -857,19 +1107,65 @@ frequency by about 4 %. The env's pair on the peak has modulus 13.8923 rad/s
 against the suction value 13.8924; `test_helmholtz_frequency_sees_the_discharge_temperature`
 asks for at least 3 % more.
 
-**⚠️ D4. The trip is instantaneous.** Surge takes time to develop, and a
-machine carried across its line for less than a Helmholtz period recovers.
-Here, from an equilibrium 5 % right of the line at rated speed with the flow
-knocked to 1 % left of it, the plant is back right of the line within one
-period, and the env trips on the first step;
-`test_a_short_excursion_does_not_trip` asks for no trip.
+**✅ D4 (fixed). The trip was instantaneous.** Surge takes time to develop, and
+a machine carried across its line for less than a Helmholtz period recovers.
+From an equilibrium 5 % right of the line at rated speed with the flow knocked
+to 1 % left of it, the plant is back right of the line within one period. The
+env used to trip on the first step; it now counts surges and trips on three in
+the window [C5], and `test_a_short_excursion_does_not_trip` passes.
 
 **⚠️ D5. The check valve leaks.** The smooth one-sided square root passes
 k_d sqrt(s ln 2) = 0.706 kg/s at zero drop and full opening (derived), where a
 real consumer valve passes nothing; `test_check_valve_is_tight` asks for
 under 1e-3 kg/s.
 
+**✅ D6 (fixed). The valve had no dead time of its own.** Both sources allow up to
+0.4 s, and Wilson and Sheldon count it inside their 2 s full opening. The plant now
+has one: `valve_lag`, 0.15 s, the family range's lower end [C7], before the valve
+moves at its rate, counted in whole substeps since each command (2026-11-23). The
+oracle's model and the ceiling's reach rows carry it.
+
+**✅ D7 (replaced, 2026-11-23). The offset moved the trip, not the characteristic,
+and only to the right.** A real line moves with the machine, and either way. Since
+the hidden line (owner, 2026-11-23) each episode's machine has its true line
+`line_shift` off the map, drawn either side within `line_shift_max`, and its
+characteristic peaks there: the machine's head is the map's from the map's control
+line on and falls smoothly to its own line between them (`on_the_map`). The plant
+is established on the map's control line, right of every machine's true line, so
+no continuing state starts on the unstable branch. A controller no longer knows
+which way the error runs.
+
 ---
+
+
+### Scenario weights (charter J4)
+
+`normal` 0.7855, `slow_approach` 0.1645, `fast_approach` 0.05: shares of operating time for the headline. They were 0.7, 0.1 and 0.05 with `load_swings` at 0.15; the cut (2026-11-24) gave its weight 57 % to normal and 43 % to slow approach. No source says how often each
+window occurs (`REALITY.md`), so each is ours, the normal day in the family
+range 0.5 to 0.9 and the rest split among the upsets; the family sweep (B7)
+draws them.
+
+### The stream (docs/proposals/long-strata.md, S1)
+
+As a continuing plant (`target_gym.stream`) the normal day lasts 24 h on average
+and each upset regime a shift, 8 h. No regime brings events of its own
+(`events_per_h` 0): its demand moves are its 20 s blocks, and when the six blocks
+have run the schedule renews (`renew_schedule`), five fresh levels drawn in the
+scenario's range from the level it holds, so the demand keeps moving at the
+scenario's own rate. The schedule carries the ramp it was drawn with
+(`demand_ramp`), so a ramp in progress at a switch keeps its rate. The surge
+counter reads the schedule's clock, which a renewal moves back with it, and the
+valve's dead time counts substeps since each command, so no clock in the plant
+grows without bound. `start_event`
+moves the demand now, for a stream given event rates. The normal day is sourced: abnormal situations arise almost daily in large
+process plants (`REALITY.md` [ST1]). That an upset regime lasts a shift is
+ours; shifts run 8 to 12 h ([ST2], [ST3]). The regimes bring no event; the demand
+ranges are ours, searched again on 2026-11-11 without a source (`REALITY.md`). In a window nothing changes: the schedule never runs out
+inside it, its clock is the window's, and a scored window is bit-identical.
+
+The surge record (`surge_times`, `surges`) is the plant's history, which the
+policy writes: a trip's restart keeps it as a record (`RECORDS`), apart from the
+outside world (`OUTSIDE_WORLD`), which depends on the seed and the time only.
 
 <!-- BEGIN GENERATED FACTS -->
 
@@ -881,7 +1177,7 @@ under 1e-3 kg/s.
 
 | environment | steps | step (s) | episode | action | obs | float state |
 | --- | --- | --- | --- | --- | --- | --- |
-| `compressor_surge` | 1200 | 0.1 | 2 min | 2 in [-1, 1] | 7 | 17 |
+| `compressor_surge` | 1200 | 0.1 | 2 min | 2 in [-1, 1] | 8 | 94 |
 
 `float state` counts the scalar and array float fields the state carries,
 `time` excluded; the gap between it and `obs` is what the controller cannot
@@ -890,31 +1186,21 @@ which is what the recorded baselines use.
 
 <!-- END GENERATED FACTS -->
 
-## Reward (version 2)
+## Reward (version 2, retired in version 4)
 
-`compute_reward = -(tracking + running + failure)`, see
+`compute_reward = -(tracking + running + wear + failure)`, see
 docs/reward-shaping.md. Tracking is the header-pressure error in kPa over
 `e_floor`, squared. Running is the ideal compression power spent on recycled
-gas, m_r dp / rho01, the avoidable part of the drive's consumption, charged
-above `c_hold` in the contract's dimensionless form. It is not priced, since
-a header-pressure deviation has no tariff that would put tracking in the same
-currency. With a scalar `c_hold` under a moving schedule, blocks where recycle
-is forced pay a running cost no controller can avoid, and recycle below
-`c_hold` is free in the other blocks.
+gas, m_r dp / rho01, the avoidable part of the drive's consumption, charged in
+full as a share of `c_hold`, in the contract's dimensionless form. It is not
+priced, since a header-pressure deviation has no tariff that would put tracking in
+the same currency. With a scalar `c_hold` under a moving schedule, blocks where
+recycle is forced pay a running cost no controller can avoid.
 
 | parameter | value | source |
 | --- | --- | --- |
-| `e_floor` | 0.0275 kPa (derived: the resolution clamp binds) | `max(precision_floor, lowest per-seed MPC hold)`, with the hold from `scripts/measure_hold.py --envs compressor_surge`. The NMPC's lowest per-seed hold is 1.03e-4 kPa (measured; the pair's lowest is 0.043 kPa), 267 times finer than the transmitter's 0.0275 kPa, so the clamp binds and `e_floor` stays at the transmitter accuracy, a measured upper bound clamped at the instrument resolution (docs/reward-shaping.md, "How each floor was obtained") |
-| `e_tol` | 0 (ours, provisional) | no header-pressure specification has been supplied |
-| `tracking_exponent` | 2 (ours) | a pressure deviation has no linear settlement price |
-| `dp_error_max` | 20.68 kPa (derived) | the 28 kPa top level against the 7.32 kPa lowest pressure an untripped plant holds (`--section params`, `test_restart_and_failure_cost_are_derived`); `test_the_error_envelope_is_certified` checks it against random bang-bang on both actuators over 512 episodes; the version-1 envelope and the base of `failure_cost` |
-| `failure_cost` | 1.131e6 (derived), twice (20.68 / 0.0275)^2 | twice the largest tracking cost an untripped state reaches (derived) |
-| `restart_steps` | 9000 (15 min, ours, provisional) | no source gives a restart time; a trip costs 9000 x 1.131e6 = 1.018e10 (derived, `--section params`, `test_restart_and_failure_cost_are_derived`) |
-| `c_hold` | 62 270 W (62.27 kW, measured) | the NMPC's mean recycle power over its hold, from `scripts/measure_hold.py --envs compressor_surge` (the pair's is 66.1 kW). It replaced a provisional 49.6 kW; the oracle reads `c_hold` through the reward |
-| `running_weight` | 1 (ours, provisional) | one floor-width of tracking error is worth once the hold-phase recycle power |
+| `dp_error_max` | 20.68 kPa (derived) | the 28 kPa top level against the 7.32 kPa lowest pressure an untripped plant holds (`--section params`); `test_the_error_envelope_is_certified` checks it against random bang-bang on both actuators over 512 episodes; the version-1 envelope and the base of `failure_cost` |
 | `precision_floor` | 0.0275 kPa (derived) | the header-pressure transmitter's reference accuracy, 0.055 % of calibrated span (read: Yokogawa EJA530E gauge transmitter, GS 01C31F01-01EN, p.1, capsule A at spans of 20 kPa or more, https://web-material3.yokogawa.com/GS01C31F01-01EN.pdf; Siemens SITRANS P320, catalog FI 01 09/2026, p.1/14, 1 bar cell at a turn-down of 5 or less, https://support.industry.siemens.com/cs/attachments/109765052/sitransp_p320_p420_fi01_en.pdf), times a 0 to 50 kPa calibrated span (ours). It covers linearity, hysteresis and repeatability together, and the Yokogawa sheet states it as a 3-sigma bound, so an error below it is one the instrument cannot tell from a smaller one. Neither sheet gives a finer measuring resolution; the one resolution found, the current output's quantisation (Endress+Hauser Cerabar PMP71B, TI01509P, p.24, https://bdih-download.endress.com/file/11181feb66c9cd03e4256402f1eff641/TI01509PEN_1025-00.pdf), is finer than the repeatability and is not used. The value scales with the span. Version 1's floor and the clamp on `e_floor`, so while the clamp binds it sets the version-2 scale |
-| `rho_floor_tracking` | 1.40e-5 (derived from the measured hold) | (lowest per-seed MPC hold / `e_floor`)^2 = (1.03e-4 / 0.0275)^2, from `scripts/measure_hold.py`; below 1 because the clamp binds |
-| `rho_floor` | 1.40e-5 (derived from the measured hold) | equal to `rho_floor_tracking`, as on the suite's other plants with a running cost, since recycle power at `c_hold` costs nothing and `c_hold` is the NMPC's own hold |
 | `floor_is_documented_minimum` | False | the plant is disturbed |
 
 **The hold window.** `scripts/measure_hold.py` scores this plant's hold
@@ -931,10 +1217,8 @@ the pair's 2250. The per-seed NMPC holds are 2.07e-4, 2.89e-4 and 1.03e-4
 kPa, 2.0e-4 pooled, and the pair's 0.043, 0.048 and 0.083 kPa, 0.058 pooled.
 Over the hold the NMPC spends a mean recycle power of 62.27 kW and the pair
 66.1 kW (measured, `src/target_gym/data/hold_measurements.json`).
-`test_floor_is_the_recorded_mpc_hold` checks `e_floor`, `c_hold`,
-`rho_floor_tracking` and `rho_floor` against the recorded hold to 1 %, and
-that the protocol's NMPC hold tracking cost, 0.0018, is at least 0.98 of the
-reference.
+No test checks these figures against the recorded hold since version 4,
+where `e_floor` became the header zone's half-width.
 
 `rho_floor_tracking` is the oracle's best hold for tracking: the lowest per-seed
 hold the reference controller demonstrated, divided by `e_floor` and
@@ -981,8 +1265,71 @@ lowest hold. `failure_cost` is unchanged by the measurement, since
 - **The shared floor check cannot fail here.** It compares the protocol's
   whole-episode MPC tracking, 60.4 (measured), which includes up to
   (8 / 0.0275)^2 = 84628 per step (derived) while settling after a setpoint
-  move, with a reference of 1.40e-5. `test_floor_is_the_recorded_mpc_hold`
-  in `tests/compressor_surge/test_compressor_surge_experts.py` compares the
-  floor with the recorded MPC hold: `e_floor`, `c_hold`, `rho_floor_tracking`
-  and `rho_floor` against the NMPC's hold in `hold_measurements.json`, and
-  the protocol's MPC hold tracking, 0.0018, against that reference.
+  move, with a reference of 1.40e-5.
+
+## Readings
+
+The observation reports the plant through its instruments, and the live setpoint
+and the drive's own rate-limited reference `N_ramp` exactly
+(`docs/proposals/measurement-noise.md`). `sensor_noise_scale = 0` gives the
+noise-free task, rounding included.
+
+| reading | sigma | step | instrument | status | source |
+| --- | --- | --- | --- | --- | --- |
+| `dp` | 9.17 Pa | none | Smart gauge pressure transmitter | Confirmed | [EJA530E](https://web-material3.yokogawa.com/GS01C31F01-01EN.pdf) |
+| `m_c` | 0.021 kg/s | none | Annubar DP flow meter with fast DP transmitter | Provisional | [Rosemount 485](https://core.instrumart.com/assets/product-data-sheet-rosemount-dp-flow-meters-primary-elements-en-87598.pdf) |
+| `demand_dev`, carries `m_d` | 8.4e-4 opening | none | Delivered-flow DP meter | Provisional | [Rosemount 485](https://core.instrumart.com/assets/product-data-sheet-rosemount-dp-flow-meters-primary-elements-en-87598.pdf) |
+| `N` | 5.8e-5 of rated | 1e-4 of rated (1 rpm) | Speed probe with machinery tachometer module | Confirmed | [3500/50M](https://core.instrumart.com/assets/3500-50M-Datasheet.pdf) |
+| `x` | 1.5e-3 | none | Recycle valve travel feedback in digital positioner | Ceiling | [DVC6200](https://www.emerson.com/is/content/emerson/en/final-control/flow-controls/documents/d103415x012.pdf) |
+
+The delivered flow has no state field: `m_d` is computed from `dp` and the
+opening. Noise on `dp` alone gives 0.03 % of flow, so the meter reads through
+`demand_dev`. 8.4e-4 is 0.14 % of flow at the nominal opening of 0.6, and the
+measured copy computes `m_d` from both, so that channel's scatter scales with
+the flow.
+
+Three figures are weak. `m_c` and `demand_dev` split the sheet's ±0.80 % of flow
+into ±0.75 % and a remainder of 0.28 %, taken as 2 sigma. That split is ours, the
+sheet calls the ±0.75 % the primary's best accuracy and not a bias, and turbulence
+in the DP signal, which is real short-term scatter, is left out. `x` is a ceiling:
+±0.3 % of output span is where the positioner puts the valve, not the scatter of
+its travel reading.
+
+`dp` is an upper bound: ±0.055 % of the 50 kPa span is a 3-sigma conformance figure
+covering linearity, hysteresis and repeatability. `N` is accuracy treated as a
+uniform count error, 1e-4 / √3, and this repository has no rated speed, so the
+1 rpm step assumes the source's 10,000 rpm.
+
+The expert reads these readings, and so does every tuner. The oracle plans and
+acts on the true state, so it stays a full-state bound. `reward`, trips and the
+score read the true state. `info["measured_reward"]` is the same cost on the
+readings, with any trip taken from the true state, and a learner can train on
+it.
+
+`phi_min` has no instrument, so the surge trip stays true. The surge margin the
+pair reads comes from `m_c` and `N`, so it carries their noise, and it reads the map,
+so it also carries the episode's hidden offset.
+
+**Timing and actuators.** A status per figure, for the owner to accept the ones
+marked ours. The tracked readings the noise proposal left Provisional keep that
+status in the table above.
+
+| figure | value | status |
+| --- | --- | --- |
+| Recycle valve, full open | 2 s, dead time included | read, twice: Mirsky et al. p.23, Wilson and Sheldon Table 1 |
+| Recycle valve, full close | 10 s | TUNED, read: the limit of Mirsky et al. p.23. Wilson and Sheldon ask for 3 s and note 10 s is also specified (section 6) |
+| Recycle valve, dead time | 0.15 s (`valve_lag`) | read, the family range's lower end [C7]; D6 fixed |
+| Drive rate | 3 %/s | TUNED, section 6 |
+| `tau_N` | 1 s | **ours** |
+| Control step | 0.1 s | **ours** |
+| Sensor dead time and sampling | none | **ours.** No source gives one for these signals, so readings arrive within the step |
+
+A plant resting exactly on target pays 0.11 per step in measured tracking cost,
+`(9.17 Pa / 27.5 Pa)^2`.
+
+## Written exception to check 2
+
+The credibility check on a sourced real figure has nothing to read here. The owner
+accepted a class exception on 2026-11-06: no published figure could be found or opened
+after two searches with a re-fetch check. The plan in docs/proposals/industrial-fixes.md
+says what was tried.

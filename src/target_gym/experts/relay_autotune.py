@@ -4,12 +4,8 @@ Model-free relay autotuning (Åström–Hägglund method).
 Treats the environment as a black-box plant: injects a relay signal,
 measures the sustained oscillation, and extracts the ultimate gain (Ku)
 and period (Tu). PID gains are then computed from standard tuning rules
-(AMIGO, Tyreus–Luyben, or Ziegler–Nichols).
-
-This mirrors what industrial autotuners (Honeywell, ABB, Siemens) do on
-real plants. Budget: 1 relay experiment ≈ 5 oscillation cycles per
-operating point. With N=8 operating points, the total cost is ~40 episodes
-worth of interaction — realistic for commissioning a real control loop.
+(AMIGO, Tyreus-Luyben, or Ziegler-Nichols), as industrial autotuners do.
+Each relay experiment takes about 5 oscillation cycles per operating point.
 
 Usage
 -----
@@ -36,11 +32,13 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-# ─── Tuning rules ────────────────────────────────────────────────────────────
+from target_gym.identification import TrippedDuringTest
+
+# Tuning rules
 
 
 def ziegler_nichols(Ku: float, Tu: float) -> tuple[float, float, float]:
-    """Classic Ziegler–Nichols PID tuning from ultimate gain and period."""
+    """Classic Ziegler-Nichols PID tuning from ultimate gain and period."""
     Kp = 0.6 * Ku
     Ti = Tu / 2.0
     Td = Tu / 8.0
@@ -50,7 +48,7 @@ def ziegler_nichols(Ku: float, Tu: float) -> tuple[float, float, float]:
 
 
 def tyreus_luyben(Ku: float, Tu: float) -> tuple[float, float, float]:
-    """Tyreus–Luyben: less aggressive than Z-N, better robustness margins."""
+    """Tyreus-Luyben: less aggressive than Z-N, better robustness margins."""
     Kp = Ku / 3.2
     Ti = 2.2 * Tu
     Td = Tu / 6.3
@@ -62,7 +60,7 @@ def tyreus_luyben(Ku: float, Tu: float) -> tuple[float, float, float]:
 def amigo(Ku: float, Tu: float) -> tuple[float, float, float]:
     """AMIGO (Approximate M-constrained Integral Gain Optimization).
 
-    Good trade-off between performance and robustness. Recommended default.
+    A trade-off between performance and robustness; the default rule.
     """
     Kp = 0.45 * Ku
     Ti = 0.85 * Tu
@@ -79,7 +77,7 @@ TUNING_RULES = {
 }
 
 
-# ─── Relay experiment ─────────────────────────────────────────────────────────
+# Relay experiment
 
 
 def relay_experiment(
@@ -99,7 +97,7 @@ def relay_experiment(
     action_index: int = 0,
     action_bias: float | None = None,
     plant_sign: int = 1,
-    # ── Cascaded-loop extensions ──────────────────────────────
+    # Cascaded-loop extensions
     fixed_setpoint: float | None = None,
     build_action: Callable | None = None,
     measure_fn: Callable | None = None,
@@ -137,7 +135,7 @@ def relay_experiment(
         Which action dimension this relay controls (for MIMO, others = 0).
     action_bias : float or None
         Steady-state action at the operating point. If None, estimated via
-        a short settling experiment.  Defaults to 0.0 when *build_action*
+        a short settling experiment; defaults to 0.0 when *build_action*
         is provided.
     plant_sign : int
         +1 for positive-gain plants (more action → higher PV), -1 for
@@ -147,17 +145,16 @@ def relay_experiment(
         If provided, use this constant setpoint instead of reading
         ``obs[setpoint_index]``.
     build_action : callable or None
-        ``(relay_output, obs) → action``.  When provided, the relay output
-        is passed through this callback to construct the full action vector
+        ``(relay_output, obs) -> action``. When provided, the relay output
+        is passed through this callback to build the full action vector
         (e.g. for cascaded loops where the relay drives an intermediate
-        signal, not a direct action).  The relay output is *not* clipped
-        to [-1, 1] — the callback is responsible for any clipping.
+        signal). The relay output is not clipped; the callback clips.
     measure_fn : callable or None
-        ``(obs) → float``.  Custom measurement extraction.  Defaults to
+        ``(obs) -> float``. Custom measurement extraction; defaults to
         ``obs[state_index]``.
     error_fn : callable or None
-        ``(measured, setpoint) → float``.  Custom error computation (e.g.
-        angle wrapping).  Defaults to ``setpoint - measured``.
+        ``(measured, setpoint) -> float``. Custom error computation (e.g.
+        angle wrapping); defaults to ``setpoint - measured``.
 
     Returns
     -------
@@ -165,13 +162,11 @@ def relay_experiment(
     """
     key = jax.random.PRNGKey(seed)
 
-    # Override episode length — relay experiments need more steps than a
-    # typical RL episode (we're measuring oscillation, not training).
+    # Relay experiments need more steps than a typical episode.
     params = params.replace(
         max_steps_in_episode=max(max_steps * 2, int(params.max_steps_in_episode))
     )
 
-    # Reset at operating point
     state = reset_fn(key, params, operating_point)
     obs = (
         env.get_obs(state, params)
@@ -179,10 +174,9 @@ def relay_experiment(
         else env.get_obs(state)
     )
 
-    # ── Find steady-state action bias if not provided ──
     if action_bias is None:
         if build_action is not None:
-            # Cannot auto-detect bias with a custom action builder; default 0.
+            # No bias detection with a custom action builder.
             action_bias = 0.0
         else:
             action_bias = _find_action_bias(
@@ -197,14 +191,12 @@ def relay_experiment(
                 seed=seed,
             )
 
-    # ── Run relay ──
-    # Track error zero-crossings (+ → - or - → +) to segment cycles.
+    # Error zero-crossings segment the cycles.
     error_history = []
     crossing_steps = []  # steps where error crosses zero
     prev_sign = 0.0
 
     relay_state = 1.0  # start with positive relay
-    # Compiled once: stepping op by op costs about a millisecond a step.
     step_env = jax.jit(env.step_env)
 
     for step in range(max_steps):
@@ -219,14 +211,12 @@ def relay_experiment(
         error = float(error_fn(measured, sp)) if error_fn is not None else sp - measured
         error_history.append(error)
 
-        # Relay with hysteresis
         if error > hysteresis:
             relay_state = 1.0
         elif error < -hysteresis:
             relay_state = -1.0
-        # else: keep previous relay_state (inside dead band)
 
-        # Build action (plant_sign flips direction for negative-gain plants)
+        # plant_sign flips the relay direction for negative-gain plants.
         u = action_bias + relay_amplitude * relay_state * plant_sign
         if build_action is not None:
             action = build_action(u, obs)
@@ -239,8 +229,22 @@ def relay_experiment(
                 action_arr[action_index] = u
                 action = jnp.array(action_arr)
 
-        # Step environment
-        obs, state, _, done, _ = step_env(key, state, action, params)
+        obs, state, _, done, info = step_env(key, state, action, params)
+        if bool(info["tripped"]):
+            # The crossings after a restart time the restart, not the
+            # oscillation, so the experiment is refused.
+            warnings.warn(
+                f"Relay experiment at operating_point={operating_point:.4f}: "
+                f"the plant tripped at step {step}; Ku/Tu not read."
+            )
+            return {
+                "Ku": None,
+                "Tu": None,
+                "amplitude": None,
+                "raw_periods": [],
+                "success": False,
+                "tripped": True,
+            }
         if hasattr(obs, "shape") and obs.shape == ():
             obs = (
                 env.get_obs(state, params)
@@ -251,22 +255,17 @@ def relay_experiment(
         if bool(done):
             break
 
-        # Detect zero-crossings of error
         sign = 1.0 if error > 0 else (-1.0 if error < 0 else 0.0)
         if prev_sign != 0 and sign != 0 and sign != prev_sign:
             crossing_steps.append(step)
         if sign != 0:
             prev_sign = sign
 
-        # Have enough cycles?
         total_cycles_needed = n_settle_cycles + n_measure_cycles
-        # Each full cycle = 2 zero-crossings
         if len(crossing_steps) >= 2 * total_cycles_needed + 1:
             break
 
-    # ── Extract Ku and Tu ──
     if len(crossing_steps) < 2 * (n_settle_cycles + n_measure_cycles):
-        # Not enough oscillation — system may not respond to relay
         warnings.warn(
             f"Relay experiment at operating_point={operating_point:.4f}: "
             f"only {len(crossing_steps)} zero-crossings detected "
@@ -282,24 +281,21 @@ def relay_experiment(
                 "success": False,
             }
 
-    # Discard settling cycles (each cycle = 2 crossings)
+    # Discard the settling cycles (2 crossings each).
     measure_crossings = crossing_steps[2 * n_settle_cycles :]
     errors_arr = np.array(error_history)
 
-    # Half-periods: time between consecutive zero-crossings
     half_periods = np.diff(measure_crossings)
-    # Full periods: sum consecutive pairs of half-periods
     full_periods = []
     for i in range(0, len(half_periods) - 1, 2):
         full_periods.append(half_periods[i] + half_periods[i + 1])
     if not full_periods:
-        # Fall back to using half-periods
         full_periods = [2.0 * hp for hp in half_periods]
 
     Tu_steps = float(np.mean(full_periods))
     Tu = Tu_steps * float(params.delta_t)  # convert to seconds
 
-    # Oscillation amplitude: peak-to-peak / 2 in the measurement region
+    # Oscillation amplitude: peak-to-peak / 2 over the measured cycles.
     measure_start = measure_crossings[0]
     measure_end = (
         measure_crossings[-1] if len(measure_crossings) > 1 else len(errors_arr)
@@ -319,7 +315,7 @@ def relay_experiment(
             "success": False,
         }
 
-    # Describing function: Ku = 4d / (πA)
+    # Describing function: Ku = 4d / (pi A)
     Ku = 4.0 * relay_amplitude / (np.pi * amplitude)
 
     return {
@@ -331,7 +327,7 @@ def relay_experiment(
     }
 
 
-# ─── Steady-state action finder ──────────────────────────────────────────────
+# Steady-state action finder
 
 
 def _find_action_bias(
@@ -347,14 +343,12 @@ def _find_action_bias(
     n_bisect=15,
     settle_steps=500,
 ) -> float:
-    """Binary search for the steady-state action that holds the plant at *operating_point*.
+    """Bisect for the steady-state action that holds *operating_point*.
 
-    Runs ``settle_steps`` simulation steps with a constant action, reads
-    the final process variable, and bisects to find the action that makes
-    the PV converge to the setpoint.
+    Each probe runs ``settle_steps`` steps with a constant action and reads
+    the final process variable.
     """
     key = jax.random.PRNGKey(seed)
-    # Extend episode so settling doesn't hit truncation
     long_params = params.replace(
         max_steps_in_episode=max(settle_steps * 2, int(params.max_steps_in_episode))
     )
@@ -370,7 +364,12 @@ def _find_action_bias(
                 a = np.zeros(action_dim)
                 a[action_index] = action_val
                 action = jnp.array(a)
-            _, state, _, done, _ = step_env(key, state, action, long_params)
+            _, state, _, done, info = step_env(key, state, action, long_params)
+            if bool(info["tripped"]):
+                raise TrippedDuringTest(
+                    f"the bias search tripped the plant at action {action_val}: "
+                    "the settled reading would be the restart's"
+                )
             if bool(done):
                 break
         obs = (
@@ -381,16 +380,15 @@ def _find_action_bias(
         return float(obs[state_index])
 
     lo, hi = -1.0, 1.0
-    # Determine direction: does increasing action increase or decrease PV?
     pv_lo = settle(lo)
     pv_hi = settle(hi)
     target = operating_point
 
     if abs(pv_hi - pv_lo) < 1e-10:
-        # System doesn't respond — return midpoint
+        # The plant does not respond to the action.
         return 0.0
 
-    # Ensure lo < hi in terms of PV
+    # Order lo and hi so that PV rises from lo to hi.
     if pv_lo > pv_hi:
         lo, hi = hi, lo
         pv_lo, pv_hi = pv_hi, pv_lo
@@ -406,7 +404,7 @@ def _find_action_bias(
     return (lo + hi) / 2.0
 
 
-# ─── Multi-operating-point sweep ─────────────────────────────────────────────
+# Multi-operating-point sweep
 
 
 def relay_sweep(
@@ -448,8 +446,8 @@ def relay_sweep(
     -------
     dict with keys:
         operating_points: list[float]
-        Kp, Ki, Kd: list[float] — gains at each operating point
-        relay_data: list[dict] — raw relay experiment results
+        Kp, Ki, Kd: list[float], the gains at each operating point
+        relay_data: list[dict], the raw relay experiment results
         tuning_rule: str
     """
     rule_fn = TUNING_RULES[tuning_rule]
@@ -496,7 +494,6 @@ def relay_sweep(
                     f"Kp={Kp:.4f}, Ki={Ki:.4f}, Kd={Kd:.4f}"
                 )
         else:
-            # Relay failed at this point — interpolate later
             Kp, Ki, Kd = None, None, None
             if verbose:
                 print("    Relay failed — will interpolate from neighbours")
@@ -505,7 +502,7 @@ def relay_sweep(
         Ki_list.append(Ki)
         Kd_list.append(Kd)
 
-    # Interpolate any failed points from successful neighbours
+    # Failed points are interpolated from successful neighbours.
     _interpolate_gaps(Kp_list, targets)
     _interpolate_gaps(Ki_list, targets)
     _interpolate_gaps(Kd_list, targets)
@@ -523,9 +520,8 @@ def relay_sweep(
 def _interpolate_gaps(values: list, xs: np.ndarray):
     """Fill None entries by linear interpolation from non-None neighbours.
 
-    Modifies *values* in-place. Raises if all entries are None — silently
-    falling back to zeros produced a no-op PID that callers persisted to
-    disk as if it were a real tune (incident: FourTank 2026-05).
+    Modifies *values* in-place. Raises ``RuntimeError`` if all entries are
+    None, rather than returning a no-op PID.
     """
     good = [(i, v) for i, v in enumerate(values) if v is not None]
     if not good:
@@ -544,7 +540,7 @@ def _interpolate_gaps(values: list, xs: np.ndarray):
             values[i] = float(np.interp(i, good_idx, good_val))
 
 
-# ─── Helpers ──────────────────────────────────────────────────────────────────
+# Helpers
 
 
 def _accepts_params(fn) -> bool:

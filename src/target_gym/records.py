@@ -9,10 +9,10 @@ file per task (``env_versions`` one per version, ``<task>-vN.json``)::
     data/env_versions/<task>-vN.json     scripts/stamp_env_versions.py
     data/oracle_horizons/<task>.json     scripts/measure_oracle_horizons.py (summary;
                                          the evidence is in evidence/oracle_horizons/)
+    data/null_policies/<task>.json       scripts/record_credibility.py
+    data/credibility/<task>.json         scripts/record_credibility.py
 
-They used to be one file per kind, which every recording PR rewrote, so each
-merge broke every other open one. One file per task means re-recording a task
-touches that task's files only.
+One file per task means re-recording a task touches that task's files only.
 
 A recording run notes the CPU it ran on (``stamped``): GitHub's runners do not
 all have the same one, and the last bits of a long rollout differ between
@@ -54,6 +54,8 @@ KINDS = (
     "env_versions",
     "oracle_horizons",
     "oracle_widths",
+    "null_policies",
+    "credibility",
 )
 
 #: The worst of an oracle's per-solve certificates (``oracles.controller``):
@@ -71,10 +73,9 @@ CERTIFICATE = frozenset(
 #: What only describes a recording run, left out when two are compared.
 METADATA = frozenset({"seconds", "generated", "cpu"}) | CERTIFICATE
 
-#: Relative tolerance between two recordings of one row. #97's CI re-record
-#: moved plane3d_racetrack's PID hold from 12.661 to 12.676 (1.1e-3) and its
-#: time in band by one step in 440 (6.3e-3) on a runner with another CPU; 1 %
-#: clears both, and a dependency that moves a cost by more still shows.
+#: Relative tolerance between two recordings of one row: runners with another CPU
+#: moved a PID hold by 1.1e-3 and a time in band by 6.3e-3; 1 % clears both, and a
+#: dependency that moves a cost by more still shows.
 REL_TOL = 1e-2
 #: Absolute floor: costs this small are float noise around an exact zero
 #: (first_order's expert holds at 3e-12).
@@ -105,6 +106,18 @@ PARTS = {
         }
     ),
 }
+
+
+def current_parts(row: dict, fingerprints: dict) -> dict:
+    """``row`` with only the parts whose fingerprint is ``fingerprints[part]``
+    (``provenance.fingerprints``), or ``{}`` when the expert's has moved: the
+    oracle's numbers are read against the expert's. The generated pages show
+    only these; a stale row stays in ``data/``."""
+    if row.get("expert_fingerprint") != fingerprints.get("expert"):
+        return {}
+    if row.get("oracle_fingerprint") == fingerprints.get("oracle"):
+        return dict(row)
+    return {k: v for k, v in row.items() if k not in PARTS["oracle"]}
 
 
 def with_part(row: dict, fresh: dict, part: str) -> dict:

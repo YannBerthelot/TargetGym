@@ -49,14 +49,17 @@ for _ in range(int(params.max_steps_in_episode)):
 
 **The expert reads only `obs`**, as a plant controller does. The MPC,
 `tg.make_oracle(name)`, is called as `oracle.step(obs, state)` and **reads the
-true simulator state**, so it is an upper bound rather than a peer to a policy
-that sees what a plant instruments.
+true simulator state**, so it is the best known plan rather than a peer to a
+policy that sees what a plant instruments. Its cost is achieved, not a bound: a
+planner backs off its limits and is only as good as its solve.
 
-To compare your own agent, evaluate it on the seeds the baselines were recorded
-on, 0 to 9. The comparison is then paired, and the baseline returns can be read
-from `src/target_gym/data/baseline_returns/` instead of re-run.
-[Using the PIDs](using-the-pids.md) walks through this, and through using the
-PID in training.
+On a scored task, compare your agent with the task's reference, not with the
+expert: `tg.score` runs both on the scoring seeds 200 to 209, as
+[Comparing an agent with the reference](comparing.md) explains. The baselines
+here were recorded on seeds 0 to 9, a separate comparison of the two shipped
+controllers. Each scored task's card gives its baselines on the scoring seeds.
+[Using the PIDs](using-the-pids.md) walks through scoring against the expert,
+and through using the PID in training.
 
 ## The PID
 
@@ -89,11 +92,12 @@ tests on training seeds, with a held-out check on seeds 200 to 209:
 uv run python scripts/tune_process_experts.py --envs cstr --write --check
 ```
 
-The other gains are tuned by `scripts/tune_pid.py` (a search on episode
-return, or relay autotuning) and live in `src/target_gym/data/pid_gains.json`:
+Every PID's gains live in `src/target_gym/data/pid_gains.json`.
+`scripts/tune_pid.py` re-tunes the rows it has a recipe for, `plane` and
+`plane3d_heading`, by a search on episode return:
 
 ```bash
-uv run python scripts/tune_pid.py --envs reactor    # or `make tuning-reactor`
+uv run python scripts/tune_pid.py --envs plane    # or `make tuning-plane`
 ```
 
 That script skips environments already in the file, so naming one with
@@ -108,20 +112,20 @@ That script skips environments already in the file, so naming one with
 
 ## The MPC
 
-The MPC slot holds the best controller we can build for each task, as an upper
-bound for the others. Each task's controller lives in its package's
-`oracle.py`:
+The MPC slot holds a controller that plans with the true state, as a line for
+context. Its cost is achieved, not a bound: it can lose to the reference. Each
+task's controller lives in its package's `oracle.py`:
 
 | Implementation | Used by | When it applies |
 |---|---|---|
-| The shared solver (`target_gym.oracles`) | cstr, first_order, four_tank, unstable_cstr, compressor_surge, hvac, glass_furnace, cement_kiln, boiler_drum, wind_turbine, battery | A problem definition, not a tuned controller (docs/proposals/oracle-audit.md): the episode reward on the noise-free plant, over the horizon the horizon protocol measured, solved once every Cooper sample time by IPOPT's algorithm in JAX with the trips as hard limits. Each solve's certificate is recorded |
-| `NewtonMPC` | ph_neutralization, reactor | Iterative LQR on the environment's own step: Newton's method on the action sequence |
-| `GradientMPC` | distillation, plane_energy, the four 3D aircraft tasks | Differentiates the JAX dynamics and descends the objective |
-| Two gradient planners with a handover | plane, plane_sine | Both actuators planned to capture the initial altitude, then the elevator only, with the throttle on the PID's airspeed loop |
-| Feedback law plus a residual planner | patrol, patrol_bearing_only, formation | Flies the lead's own autopilot on the follower's state, and a 30-step planner adds a correction; on formation one planner corrects every seat, the lead's too |
+| The shared solver (`target_gym.oracles`) | cstr, first_order, four_tank, unstable_cstr, compressor_surge, hvac, glass_furnace, cement_kiln, boiler_drum, wind_turbine, reactor, plane, plane_sine, plane_energy | A problem definition, not a tuned controller (docs/proposals/oracle-audit.md): the episode reward on the noise-free plant, over the horizon the horizon protocol measured, solved once every Cooper sample time by IPOPT's algorithm in JAX with the trips as hard limits. Each solve's certificate is recorded |
+| `ScheduleFeedforward` | battery | Follows the signal inside a published cycle-depth bound. A stand-in, labelled non-compliant: it wins 9 of 10 seeds |
+| `NewtonMPC` | ph_neutralization | Iterative LQR on the environment's own step: Newton's method on the action sequence |
+| `GradientMPC` | distillation, the four 3D aircraft tasks | Differentiates the JAX dynamics and descends the objective |
+| Feedback law plus a residual planner | patrol, patrol_range_bearing, formation | Flies the lead's own autopilot on the follower's state, and a 30-step planner adds a correction; on formation one planner corrects every seat, the lead's too |
 
 The MPC has no learned parameters. It solves its problem online at every step
-(the oracles on the shared solver once every Cooper sample time, four steps on the four-tank), and carries only a warm start and a few estimator or
+(the oracles on the shared solver once every Cooper sample time, three steps on the four-tank), and carries only a warm start and a few estimator or
 fallback states from step to step. **Call `reset()` between episodes**, or that
 memory leaks into the next one.
 
@@ -131,7 +135,7 @@ memory leaks into the next one.
 column's interior profile and the turbine's rotor-effective wind, which are
 exactly what those environments hide. So part of every MPC lead is
 information rather than planning, and the results are not a comparison at equal
-information. On `patrol_bearing_only` the slot holds `patrol`'s oracle reading
+information. On `patrol_range_bearing` the slot holds `patrol`'s oracle reading
 the true state, so its score there measures what the hidden lead heading is worth
 plus what the PID leaves on the table.
 

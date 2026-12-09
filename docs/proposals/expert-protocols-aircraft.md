@@ -34,6 +34,7 @@ rad/s, per rad s). Values below give ArduPilot units, ours in brackets.
 | G-AT | ArduPilot, [AUTOTUNE](https://ardupilot.org/plane/docs/automatic-tuning-with-autotune.html) | why not AUTOTUNE |
 | G-NAV | ArduPilot, [Navigation tuning](https://ardupilot.org/plane/docs/navigation-tuning.html) | L1 period |
 | SRC | [ArduPlane-4.0.9 source](https://github.com/ArduPilot/ardupilot/tree/ArduPlane-4.0.9): `AP_RollController`, `AP_PitchController`, `AP_AutoTune`, `AP_TECS`, `AP_L1_Control`, `ArduPlane/Attitude.cpp`; master's `AP_AutoTune` and `AP_TECS` | laws, defaults, ranges |
+| SRC-M | ArduPilot master `AP_TECS.cpp` at [546cf152](https://github.com/ArduPilot/ardupilot/blob/546cf152a8c868acbac82dd326f9649da66d6ba1/libraries/AP_TECS/AP_TECS.cpp) (fetched twice on 2026-11-12); its pitch loop from commit 0840bf5a21 (2022-11-17) | TECS pitch loop since 2026-11-12 (D1 note) |
 | FAR | [14 CFR 25.207(c)](https://www.law.cornell.edu/cfr/text/14/25.207), stall warning margin | angle-of-attack limit |
 | ICAO | ICAO Doc 8168 (PANS-OPS): holding turns at 25 deg of bank or 3 deg/s, whichever needs less bank; read through [Wikipedia](https://en.wikipedia.org/wiki/Standard_rate_turn), primary not fetched | nominal turn bank |
 | SIMC | Skogestad, J. Process Control 13 (2003) 291-309; Skogestad and Grimholt 2012, as `tune_process_experts.py` cites; [NTNU lecture](https://skoge.folk.ntnu.no/prosessregulering/lectures/2024/SiS6SIMC_tuning.pdf), fetched once | follower slot loops |
@@ -136,6 +137,43 @@ gives no size; 5 deg keeps the speed within about 10 m/s). Roll is tuned first.
    figure-8 comment already defines it).
 
 Sets `Kp_roll`, `Kd_roll`, `Kp_theta`, `Ki_theta`, `Kd_theta`, `k_bank_comp`, `curvature_lead`.
+
+**Amendment, 2026-11-06, the owner's decision.** A first run on the plant of
+`industrial-fixes.md` PR 7, with the throttle fixed, showed two gaps. The speed mode carried pitch
+past its target 15 to 20 s after a step, which the overshoot reading took for a loop that was too
+strong. And D did not reach oscillation: past about 10 the roll loop only slows down. So, fixed
+before the rerun and replacing what is above where they differ:
+
+- **Speed is held through both tests,** as a real flight test does with the throttle managed, so
+  the phugoid is not excited. The throttle is a PI on the error from 230 m/s, about the trim lever,
+  read and updated at 1 Hz, the plant's action rate. The signal is airspeed, which in still air is
+  the true velocity's magnitude. The integral runs only while the lever is off its stops. Ours: G-MAN
+  sets a cruise throttle before the tests and says nothing of it during them, and G-TECS has TECS
+  hold energy with the throttle but gives no hold for a test.
+- **The hold's gains follow SIMC,** by the rule section 3.5 uses, from the plant's known numbers and
+  no bump test. Lever to speed is k' / (s (1.7 s + 1)), k' the thrust slope over the mass at the test
+  point. A 1 s sample adds 0.5 s of delay, and the half rule folds the 1.7 s engine lag in:
+  theta_e = 1.35 s. The tight setting tau_c = theta_e gives a gain of 1 / (2.7 k') and an integral
+  time of 10.8 s.
+- **The overshoot reading stays as section 2 writes it,** on the whole hold.
+- **D stops at the guide's limit,** 0.1 [0.127], and ships there if no test oscillates (section 4's
+  rule for a cap). This replaces step 3's "no cap", whose reason did not hold.
+
+**Amendment, 2026-11-10: the Hornet** (`scripts/tune_inner_loop.py --airframe hornet`, at the AFF
+point, M 0.56 at 25 000 ft). Run as above, the recipe left the Hornet's roll loop at P 0.1 [0.127]:
+step 1 halves P on the defaults' D, step 2 walks it down to the floor, and step 3 then raises D
+but never P again. A 30 deg bank demand reached 25 deg and stuck there. Two changes, the A320's
+tune unchanged by either (re-run 2026-11-10):
+
+- **Step 3b, P again once D is set:** up while the next step is clean. ArduPlane's current manual
+  tuning guide (its rate loop, P then D as G-MAN) lets P rise a little once D is set.
+- **Roll D may rise to the airframe's own roll damper,** in place of the guide's 0.1: the F/A-18
+  feeds roll rate to the ailerons at 0.8 rad per rad/s at 250 ft/s and 25 000 ft, less at higher
+  dynamic pressure (Chakraborty, Seiler and Balas 2009, IV.A.2). Taken as 1 / q to the AFF point
+  (ours: the paper gives the range, 0.08 to 0.8, not the schedule), 0.154, which is D 0.278 [0.354].
+
+The Hornet ships P 0.5, D 0.27, I 0.025 [0.637, 0.344, 0.032] on roll and P 1.8, D 0.1, I 0.025
+[2.29, 0.127, 0.032] on pitch. A 30 deg bank demand reaches 31 deg in 2 s and settles at 30.9.
 
 ### 3.3 TECS (G-TECS Parts C and D)
 
@@ -263,7 +301,11 @@ value. Whatever it ends on ships.
 
 ## 6. Open decisions (recommendation first)
 
-- **D1** Pin ArduPlane 4.0.9, whose controllers we fly; or master.
+- **D1** Pin ArduPlane 4.0.9, whose controllers we fly; or master. *Amended
+  2026-11-12 (owner): TECS's pitch loop is master's (SRC-M), weights capped at 1 "to
+  prevent instability", the demanded climb clipped to the climb and sink limits, the
+  integral on the rate error; 4.0.9's lasting height cycles on long streams
+  (plane/PHYSICS.md, the expert). Everything else stays 4.0.9.*
 - **D2** Add the roll integrator ArduPilot flies (default I 0.3) so 3.2 step 4 runs on roll; or keep
   the roll loop PD.
 - **D3** Add ArduPilot's airspeed scaler, s = SCALING_SPEED / EAS with SCALING_SPEED the test's EAS,

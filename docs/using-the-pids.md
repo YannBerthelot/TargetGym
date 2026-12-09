@@ -20,7 +20,7 @@ spec = REGISTRY["cstr"]
 print(spec.has_pid, spec.baselines_note or "no caveat")
 ```
 
-All 24 environments ship one (`spec.has_pid` is true everywhere). Where a
+All 25 environments ship one (`spec.has_pid` is true everywhere). Where a
 baseline comes with a caveat, `spec.baselines_note` states it. The gains were
 tuned by `scripts/tune_pid.py` and live in
 `src/target_gym/data/pid_gains.json`; you do not need to read that file to use
@@ -41,7 +41,7 @@ The same `step` runs in a Python loop, under `jit` and inside `lax.scan`, on
 CPU or GPU. It returns the action in the environment's own units, already
 clipped to its bounds. It reads the observation only, never the hidden state,
 which is what makes the PID a fair peer for a learned policy. (The MPC reads
-the true state, so it is an upper bound, not a peer.)
+the true state, so it is the best known plan, not a peer.)
 
 Two rules keep the memory right:
 
@@ -109,9 +109,9 @@ from target_gym.provenance import load_recorded_baselines
 from target_gym.registry import REGISTRY
 from target_gym.runners.runners import baseline_policy, rollout
 
-spec = REGISTRY["cstr"]
+spec = REGISTRY["four_tank"]
 params = spec.make_test_params()
-recorded = load_recorded_baselines()["cstr"]
+recorded = load_recorded_baselines()["four_tank"]
 seeds = range(recorded["seeds"])
 
 
@@ -143,15 +143,19 @@ expert on the same seeds:
 ```python
 import target_gym as tg
 
-policy = tg.make_expert("cstr")      # swap in your own: policy(obs) -> action
-m = tg.score_policy("cstr", policy, seeds=3)   # 10 for a result
+policy = tg.make_expert("plane")     # swap in your own: policy(obs) -> action
+m = tg.score_policy("plane", policy, seeds=3)  # 10 for a result
 print(f"{m['ratio']:.3g}x cheaper than the expert on {m['win_rate']:.0%} of seeds")
 print(f"score {m['score']:.2f}, room {m['headroom']:.2f} decades")
 ```
 
-With the expert itself in the slot, the ratio comes out at 1 and the score at
-0. A score of `nan` means the expert already tracks within the instrument's
-resolution, so the task has no room to score.
+With the expert itself in the slot, the ratio comes out at 1. The score is 0,
+or `nan` where no tracked error is left to score: on plane the expert already
+holds its altitude within the instrument's resolution, so the room is 0 too, and
+a task charged in production or money, as cstr is, has no tracked error at all,
+so only the ratio compares. On a scored task (`tg.FLAGSHIP`, cstr among them)
+`score_policy` gives `tg.score`'s comparison instead: the
+saving over the reference, with its interval, one row per scenario.
 
 ## Using it in learning
 
@@ -250,9 +254,9 @@ from target_gym.benchmark import episode_keys
 from target_gym.provenance import load_recorded_baselines
 from target_gym.registry import REGISTRY
 
-spec = REGISTRY["cstr"]
+spec = REGISTRY["four_tank"]
 env, params = spec.make_env(), spec.make_test_params()
-expert = tg.make_expert("cstr")
+expert = tg.make_expert("four_tank")
 
 
 def episode_return(key):
@@ -274,7 +278,7 @@ def episode_return(key):
 keys = jax.numpy.stack([jax.random.PRNGKey(s) for s in range(10)])
 returns = jax.jit(jax.vmap(episode_return))(keys)   # ten episodes at once
 
-recorded = load_recorded_baselines()["cstr"]["pid_returns"]
+recorded = load_recorded_baselines()["four_tank"]["pid_returns"]
 assert np.allclose(returns, recorded, rtol=1e-3)     # the host-scored numbers
 ```
 

@@ -12,8 +12,8 @@ every MPC slot does (``runners.baseline_policy``), and does not read the step
 key: the planner's model has the turbulence zeroed, so it predicts the decay
 of the current gust and no innovation (certainty equivalence).
 
-The same controller fills ``patrol_bearing_only``'s slot, labelled a
-full-state bound (:func:`make_patrol_bearing_only_mpc`).
+The same controller fills ``patrol_range_bearing``'s slot, labelled a
+full-state bound (:func:`make_patrol_range_bearing_mpc`).
 """
 
 import jax
@@ -22,6 +22,7 @@ import numpy as np
 
 from target_gym.experts.mpc import GradientMPC, _is_v1
 from target_gym.experts.pid import (
+    Plane3DHeadingPIDParams,
     Plane3DPIDState,
     plane3d_heading_pid_step,
 )
@@ -31,23 +32,18 @@ from target_gym.patrol.env import (
     slot_error_vector,
     wrap_angle,
 )
+from target_gym.plane.dynamics import BANK_DEMAND_MAX, PITCH_DEMAND_MAX
 
 # ---------------------------------------------------------------------------
 # The twin-autopilot law
 # ---------------------------------------------------------------------------
 
-#: Correction gains of the twin-autopilot law. Tuned by cross-entropy
-#: search on training seeds 100-115 (never the
-#: protocol seeds 0-2), on the protocol window's mean cost of the law alone
-#: under the version-2 reward with the earlier 18.6 m slot floor. Held-out
-#: seeds 200-263 under that floor: mean 0.095, p90 0.197, worst 0.385, no
-#: trip. Under the 3 m slot floor (patrol-v3) the same gains score a held-out
-#: mean of 2.175 (p90 5.23, worst 11.4, no trip). Re-searched under that
-#: floor (the slot weight 38x higher), the training mean fell 7% (1.916 to
-#: 1.781) but the held-out seeds got worse (mean 2.312, worst 25.1), and so
-#: did the protocol seeds (2.82 to 3.54), so these gains stand under either
-#: floor. The planner on top re-weighs slot against heading by itself, since
-#: it descends the reward.
+#: Correction gains of the twin-autopilot law. Tuned by cross-entropy search on
+#: training seeds 100-115 (never the protocol seeds 0-2), on the protocol
+#: window's mean cost of the law alone under the version-2 reward with an 18.6 m
+#: slot floor. Re-searched under the 3 m floor they did worse on held-out and
+#: protocol seeds, so they stand. The planner on top re-weighs slot against
+#: heading by itself, since it descends the reward.
 TWIN_GAINS = dict(
     k_y=2.3974102432667543e-4,  # rad of heading offset per m of lateral error
     k_yd=5.869187831606593e-4,  # rad per (m/s) of lateral relative velocity
@@ -59,6 +55,47 @@ TWIN_GAINS = dict(
     k_z=7.392630787713048e-4,  # stick per m of vertical error
     k_zd=1.2955115290770135e-2,  # stick per (m/s) of vertical relative velocity
 )
+
+
+#: The heading PID the twin law flies, on the gains ``pid_gains.json`` held for it
+#: on 2026-11-03. The scripted lead flies ``env.LEAD_AUTOPILOT`` instead, so the
+#: law no longer flies the lead's own autopilot (patrol/PHYSICS.md).
+TWIN_AUTOPILOT = Plane3DHeadingPIDParams(
+    Kp_alt=0.00037733,
+    Ki_alt=9.45e-06,
+    Kd_alt=0.00478834,
+    Kp_hdg=4.65883,
+    Ki_hdg=0.228374,
+    Kd_hdg=1.886826,
+    Kp_bank=-3.235864,
+    power=0.6,
+    max_bank_rad=float(np.deg2rad(25.0)),
+    dt=1.0,
+    Kp_power=0.00029661,
+    Ki_power=4.33e-06,
+    Kd_power=0.00646023,
+)
+
+#: The pitch that levels the aircraft (the 2D autopilot's cruise trim, 1.85 deg),
+#: as a raw demand. The heading PID's altitude loop is a slow trim about it.
+_PITCH_TRIM = 0.032 / PITCH_DEMAND_MAX
+
+
+def lead_autopilot_step(params, memory, obs):
+    """The heading PID as the plant takes it. The throttle passes, the altitude
+    loop's stick becomes a pitch demand about trim, and the bank demand is the one
+    the PID's heading loop computes for its own bank loop, which the plant's inner
+    loop is."""
+    action, new_memory = plane3d_heading_pid_step(params, memory, obs)
+    error = wrap_angle(obs[11] - obs[9])
+    bank = (
+        params.Kp_hdg * error
+        + params.Ki_hdg * (memory.track_integral + error * params.dt)
+        + params.Kd_hdg * (error - memory.track_prev) / params.dt
+    )
+    bank = jnp.clip(bank, -params.max_bank_rad, params.max_bank_rad)
+    pitch = jnp.clip(action[1] + _PITCH_TRIM, -1.0, 1.0)
+    return jnp.stack([action[0], pitch, bank / BANK_DEMAND_MAX]), new_memory
 
 
 def _zero_pid_state():
@@ -87,8 +124,8 @@ def twin_law_step(lead_pid_params, gains, carry, state):
     """One step of the twin-autopilot law. Pure, jittable, reads only the
     current state and the law's own memory.
 
-    The follower flies the lead's own heading autopilot (same gains, its own
-    memory) on its own state, aimed at
+    The follower flies ``TWIN_AUTOPILOT`` (its own memory) on its own state,
+    aimed at
 
       heading   the lead's commanded heading this step (its target heading
                 advanced by this leg's turn rate, as ``step_lead`` does),
@@ -96,12 +133,13 @@ def twin_law_step(lead_pid_params, gains, carry, state):
                           - k_ff slot_back omega_lead / V, +-k_y_max);
       altitude  the lead's target altitude plus the slot's height offset;
 
-    and adds power k_b e_back - k_bd rv_fwd + k_bi sum(e_back) and stick
+    and adds power k_b e_back - k_bd rv_fwd + k_bi sum(e_back) and pitch demand
     -(k_z e_up + k_zd rv_up). omega_lead is the lead's heading change over
-    the last step (0 on the first). With the follower in the slot and no
-    correction this is the lead's action exactly, so the shared gust moves
-    both aircraft alike and drops out of the relative position the reward
-    scores. Returns ``(action in [-1, 1]^3, carry)``.
+    the last step (0 on the first). The law was built for a lead flying the
+    same autopilot, where in the slot with no correction it is the lead's
+    action and the shared gust drops out of the relative position; the lead
+    now flies its own guidance (patrol/PHYSICS.md). Returns
+    ``(action in [-1, 1]^3, carry)``.
     """
     g = gains
     eb, er, eu = slot_error_vector(state)
@@ -119,9 +157,7 @@ def twin_law_step(lead_pid_params, gains, carry, state):
         target_heading=wrap_angle(commanded + dpsi),
         target_altitude=lead.target_altitude + state.slot_up,
     )
-    a, pid = plane3d_heading_pid_step(
-        lead_pid_params, carry["pid"], get_obs_heading(cmd)
-    )
+    a, pid = lead_autopilot_step(lead_pid_params, carry["pid"], get_obs_heading(cmd))
     ib = carry["ib"] + eb
     dp = g["k_b"] * eb - g["k_bd"] * rvf + g["k_bi"] * ib
     ds = -(g["k_z"] * eu + g["k_zd"] * rvu)
@@ -153,26 +189,14 @@ class PatrolTwinOracle:
     warm start. The model is the plant with ``turbulence_sigma`` zeroed: the
     current gust decays at its mean rate and no innovation is predicted.
 
-    ``horizon=0`` or ``n_iter=0`` gives the law alone.
-
-    Measured on protocol seeds 0-2, the way
-    ``eval.evaluate_controller`` runs it. Under the earlier 18.6 m slot
-    floor: gain 0.0316 (seeds 0.0339 / 0.0437 / 0.0172), no trip, against
-    3.0176 for the 20-step GradientMPC it replaced and 0.1094 for the law
-    alone (0.0911 / 0.1548 / 0.0822). Under the 3 m slot floor of version 3:
-    gain 0.0371 (seeds 0.0407 / 0.0459 / 0.0248), no trip
-    (scripts/evaluate_baselines.py), and a hold of 0.124 / 0.102 m mean slot
-    error and 1.63e-3 / 1.75e-3 rad of heading (scripts/measure_hold.py,
-    seeds 0-1). About 90 s per 200-step episode on a loaded machine, about
-    40 s of it the one compile and 0.2 s a step after it (the law alone,
-    2 s). What is left is mostly
-    heading: in a turn a slot behind the lead moves sideways at
-    omega x slot_back, so holding it exactly needs a heading offset of about
-    omega slot_back / V, 4.5e-3 rad at the largest turn rate and slot
-    (0.003 rad/s, 300 m, 200 m/s).
+    ``horizon=0`` or ``n_iter=0`` gives the law alone. A step costs about
+    0.2 s after a 40 s compile. What the planner leaves is mostly heading: in a
+    turn a slot behind the lead moves sideways at omega x slot_back, so holding
+    it exactly needs a heading offset of about omega slot_back / V, 4.5e-3 rad
+    at the largest turn rate and slot (0.003 rad/s, 300 m, 200 m/s).
 
     It reads ``state``, never ``obs``, so it runs unchanged on
-    ``patrol_bearing_only``, where it is a full-state bound.
+    ``patrol_range_bearing``, where it is a full-state bound.
     """
 
     action_dim = 3
@@ -204,11 +228,10 @@ class PatrolTwinOracle:
         # restart draw after a trip in a proposal, which is charged the trip
         # cost whatever the draw.
         self._key = jax.random.PRNGKey(0)
-        lead_pid_params = env._lead_pid_params
         gains_ = self.gains
 
         def law(carry, state):
-            return twin_law_step(lead_pid_params, gains_, carry, state)
+            return twin_law_step(TWIN_AUTOPILOT, gains_, carry, state)
 
         self._law = law
         self._jit_step = jax.jit(self._step_fn)
@@ -303,10 +326,9 @@ def _patrol_objective(state, params):
     """Version-1 surrogate: slot tracking ``1 / (1 + (e / scale)**2)`` times
     heading alignment, minus a stall barrier.
 
-    ``scale`` is a quarter of ``slot_tolerance``. Measured over two seeds at
-    300 iterations: a quarter of the tolerance scores 175.7, the raw log
-    reward 144.6, the full tolerance 138.2 and the 3 m precision floor 19.4
-    (at 50 iterations). The barrier is the aircraft objective's: the slot can
+    ``scale`` is a quarter of ``slot_tolerance``, the best of the scales tried
+    over two seeds (against the raw log reward, the full tolerance and the 3 m
+    precision floor). The barrier is the aircraft objective's: the slot can
     be several hundred metres away at reset, so a planner is free to buy
     position with airspeed, and patrol terminates on the altitude envelope
     rather than on stall.
@@ -328,10 +350,9 @@ def _patrol_objective(state, params):
 
 
 def _make_patrol_mpc_v1(env, params, horizon, n_iter, lr, n_tail):
-    """The version-1 GradientMPC, unchanged: 30 s horizon, 300 iterations,
-    a 60-step open-loop tail. Measured over two seeds against a PID scoring
-    about 105: 106.1 at 100 iterations, 130.3 at 150, 153.8 at 300, 171.5 at
-    600 with no tail, 175.7 at 300 with the tail."""
+    """The version-1 GradientMPC: 30 s horizon, 300 iterations, a 60-step
+    open-loop tail. Over two seeds the tail at 300 iterations beat 600
+    iterations without it."""
     return GradientMPC(
         env,
         params,
@@ -370,16 +391,8 @@ def make_patrol_mpc(
     ``n_iter=0`` gives the law alone. ``n_tail`` is accepted for
     compatibility and ignored: the residual planner has no open-loop tail.
 
-    It replaced a 20-step GradientMPC started from and guided by the PID's
-    rollout (300 iterations of fixed-step descent at 0.05) in the oracle
-    audit (2026-10). Under the earlier 18.6 m slot floor that planner held
-    29-32 m RMS slot error on the protocol seeds (gain 3.0176), where the law
-    alone holds 4-6 m and the law with the planner 0.4-1.1 m (gain 0.0316):
-    the shared gust is common-mode, so what it lost was solver weakness, not
-    disturbance.
-
     Under the version-1 reward the version-1 GradientMPC is returned
-    unchanged (defaults: horizon 30, 300 iterations, lr 0.05, tail 60).
+    (defaults: horizon 30, 300 iterations, lr 0.05, tail 60).
     """
     if _is_v1(params):
         return _make_patrol_mpc_v1(
@@ -401,19 +414,17 @@ def make_patrol_mpc(
     )
 
 
-def make_patrol_bearing_only_mpc(env, params, **kwargs):
-    """``patrol_bearing_only``'s slot: the patrol oracle, reading the TRUE
-    state. A full-state bound, not a bearing-only controller.
+def make_patrol_range_bearing_mpc(env, params, **kwargs):
+    """``patrol_range_bearing``'s slot: the patrol oracle, reading the TRUE
+    state. A full-state bound, not a range-and-bearing controller.
 
     Every MPC slot reads the true state (``runners.baseline_policy``) and is
     presented as a full-state upper bound. This one does so on a task defined
     by what its observation withholds (the lead's heading, its autopilot and
     turn schedule), so its number bounds information and control together:
-    the gap between it and a bearing-only policy is what the hidden lead
+    the gap between it and a range-and-bearing policy is what the hidden lead
     state is worth plus what the policy leaves on the table. The controller
     never reads ``obs``, so its per-step costs equal patrol's seed for seed
-    (both tasks share PatrolParams, step_env and the reward); the protocol
-    scores both after the same burn-in of 100 steps, so their protocol rows
-    agree (scripts/evaluate_baselines.py).
+    (both tasks share PatrolParams, step_env and the reward).
     """
     return make_patrol_mpc(env, params, **kwargs)

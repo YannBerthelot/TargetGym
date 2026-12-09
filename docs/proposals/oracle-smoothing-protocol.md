@@ -110,7 +110,7 @@ optimum of the env's problem.
 | K5 | Width | w_k is the largest value in {s_k / 10, s_k / 100, ..., s_k / 1e8} such that, at every probe point, w_k log 2 times the sum over the site's evaluations within one step of abs(d y / d delta_k) is at most q_y / 2 for every tracked output y. delta_k is an additive perturbation of the site's output, differentiated by autodiff; q_y is y's precision floor (the resolution field in `scoring.TRACKED_TERMS`). Probe points: the states the expert visits on training seeds 100 to 109, every 10th step, with its command | read: CM Prop. 2.2 (gap bound), GUM F.2.2.1 (half a resolution step is unresolvable). Derived: the bound. Ours: the probe set, the ladder, per step rather than per horizon |
 | K6 | Discretisation check | for a site whose argument is integrated inside the step, record the argument's change over one integrator substep at the probe points. If w_k is below it, flag the site. The width is not changed | read: SA, NK4 (the step must be small against the width). Ours: accuracy wins, the flag is reported |
 | K7 | Continuation | cold solves only: solve at s_k / 10, then at each tenth down to w_k, warm-starting each from the last. Warm (shifted) solves run at w_k | read: CM Alg. 4.1 and GB (continuation on the smoothing parameter); NOSNOC (factor 0.1). Ours: cold solves only |
-| K8 | Certificate | per solve: the planned and the replayed horizon reward and their relative gap; the largest abs(y_plan - y_replay) / q_y over the horizon per tracked output; any trip in the replay; every dropped guard whose argument crossed its edge along the plan; plus the solver certificate of audit decision 6. Replay: the planned moves, held per T_c, on `step_env` with `plan_params` from the same start | ours; derived from rule 5 (certified by convergence measures, never by score) |
+| K8 | Certificate | per solve: the planned and the replayed horizon reward and their relative gap (the planned reward leaves out a planning surrogate, `Hinge.surrogate`, as it leaves out G12's rest); the largest abs(y_plan - y_replay) / q_y over the horizon per tracked output; any trip in the replay; every dropped guard whose argument crossed its edge along the plan; plus the solver certificate of audit decision 6. Replay: the planned moves, held per T_c, on `step_env` with `plan_params` from the same start | ours; derived from rule 5 (certified by convergence measures, never by score) |
 | K9 | Guard promotion | a T4 site flagged on any training-seed run moves to T5 for that task before any scored run. This is the only change a run may cause, and it is mechanical | ours |
 | K10 | Fixed per task | one width per site per task, written to the task's oracle fingerprint before the re-record | ours |
 
@@ -554,6 +554,11 @@ all. Without it the replay gap was 7e-5, cold solves failed at their first
 iteration, and the first 11 steps of a seed applied held moves. With it the
 replay matches to rounding and solves converge in 10 to 30 iterations.
 
+Closed on 2026-11-06 (oracle-solver.md, Amendment 5): the env now steps
+calcination exactly, which removes that gain, so the fraction clip is a dropped
+guard (T4) again, as section 5.4 first had it. This paragraph records why it
+was kept in between.
+
 **The battery's fade.** Section 5.4 puts a slack on abs(current). One hinge per
 sign of the current is simpler and exact while the calendar rate stays under
 c_hold, which makes both hinges' sum max(calendar + cycling |I| - c_hold, 0).
@@ -563,3 +568,187 @@ That is a dropped guard (T4), and it is checked on every plan.
 takes the ladder's first rung, 28 K. K3's shift already keeps it conservative,
 by at most 28 ln 16 = 78 K against a burning zone 134 K above the limit, so it
 takes no K11 gap.
+
+## Amendment 3, 2026-11-06: planning by rate
+
+Written with PR 9 for the owner's review.
+
+The plant PRs put rate limits in `base.actuate`, between the action and the plant.
+Its clip has no slope past the limit, so a plan on commands stops seeing the
+actuator there: on `glass_furnace` the fuel stuck, 8.84 K off the crown (#158).
+
+**T1rr, a rate as the move.** On an actuator behind `actuate`, a plan's move is its
+rate, v in [-1, 1] of the limit, held over the T_c. Its position is a state of the
+plan, moved by exactly v of the limit each step, and each step the env is sent the
+command that does that, position plus v times the travel over the share of the gap
+the lag closes. Rows keep every command of the ramp in the action box (T1), which
+are affine in the stage's position and its move, as T1r's are. K8's replay sends the
+same commands. `oracles.rates` holds it, `TaskModel.action` applies it.
+
+No clip binds on these commands, so no corner is left for T5, and a site less is
+measured. A hold of one step loses nothing: every path `actuate` allows is such a
+plan, whatever the command (derived, and tested). Over a longer hold a plan reaches
+the same positions at each T_c, but by a ramp, where a held command would arrive and
+wait. T1r stays for a rate limit inside the plant's right-hand side, where no command
+gives a constant rate: the wind's pitch and torque, the compressor's drive and valve.
+This is ours: a rate is a move a velocity-form controller sends, and the sources read
+for T1r bound increments, not a held rate.
+
+A move's rows no longer bind past the plan. Its held move there is pinned to the last
+planned one, so a row left on it dragged that move off its bound, for a stage nothing
+is costed on: from 1 to 0.5 on a hand-derived ramp (`tests/oracles/test_shooting.py`).
+
+**ROSCO's table.** #157 replaced the analytic Cp with a bilinear lookup, which kinks
+at every node. A cell's interpolation is a clip of the coordinate to that cell, so the
+planner reads the table through one K2 clip per cell, one site per axis, K4's scale
+being a cell. At width 0 that is the lookup, held at its edges. A clip's gap at a node
+is w log 2 in cells, which moves Cp by that times the jump in the slope there, so K5's
+delta is on Cp in units of that jump. K5 gives 0.1 cell on pitch and 0.01 cell on
+tip-speed ratio.
+
+**The wind's torque** joins its pitch: its rate limit is inside the right-hand side,
+so it takes T1r and a T5 site, at 30 N m/s on a scale of 30 kN m/s.
+
+**The battery's half-cycles (`half_cycle`, #156).** Section 5.4 has no row for them,
+and no class fits. A half-cycle's peak is a running max, and its turn is a jump, in
+what it charges and in its anchor. The fixed turn below is ours, accepted by the owner
+on 2026-11-06:
+
+- the peak's growth is a second move, >= 0, and a row keeps the peak past the charge
+  on every visited state, so a plateau at the peak costs what the env charges (T2:
+  an epigraph). A softplus would add its gap every step, as on the glass blanket;
+- a turn cannot be crossed by Newton, so each is fixed for the solve where the planned
+  signal reverses, once a reference following it has swung past the hysteresis (X, by
+  the solve's start). This is the one part with no source or class behind it. A plan
+  that turns only there costs what the env charges, to rounding (tested through a
+  turn). A plan that turns elsewhere has a gap, which K8 reports;
+- what a new half-cycle jumps to at the hysteresis blends by K2's logistic, though its
+  two pieces do not join. K4's scale is the hysteresis, and K5 takes the first rung,
+  since no tracked output moves.
+
+On the same day the env was found to pay for a sawtooth that restarted a half-cycle,
+and the owner had `half_cycle` count by rainflow. So a closed swing is fixed the same
+way as a turn, where the reference runs back past it. The plan carries the two nearest
+open turns as states, and a third comes from the reference.
+
+## Amendment 4, 2026-11-12: noise over the hold
+
+Decided by the owner for `ph_neutralization`. That plan rides its permit floor and
+re-plans only every T_c = 11 steps. K11's one-innovation back-off (0.02 hundredths of
+a pH) did not cover the buffer noise that builds up between solves. Without upsets or
+noise the oracle beat its expert (-82.5 against -112 on seeds 0 and 4). With the
+noise on it lost by 7 to 22 times, on steps outside the permit.
+
+**K11h.** For a task listed in `HOLD_NOISE` (`scripts/measure_oracle_widths.py`),
+K11's noise term is the worst over j = 1 to T_c of 2 s_j max |dq_j / d d|: 2 sigma,
+as the charter's back-off rule, not K11's quantile. Here q_j is the limited quantity
+j steps after the solve, under a deviation d held from the solve's start, and
+s_j = sigma sqrt(1 - a^2j) is the spread an AR(1) deviation (decay a, stationary std
+sigma) builds up over j steps the plan does not see. Holding d from the start bounds
+innovations that arrive within the hold from above. The gain is measured where the
+plan rides, not at the expert's states (owner, the same day): for pH, the plant held
+at its permit floor, pH 6.0, on nominal flows with the trim shut
+(`ph_floor_probe`), where the titration curve is steeper than near pH 7. Other tasks
+keep the one-step term at the expert's states. For pH: a = 0.99, sigma = 0.35 mL/s,
+T_c = 11, so s_11 = 0.156 mL/s, 3.16 times one innovation.
+
+**Over the dead time, 2026-11-13.** Decided by the owner for `ph_neutralization`.
+Sized over T_c, the floor back-off (0.23 hundredths) still lost seeds 1 to 4. The
+seed-4 trace showed why: every step outside the permit had the trim valve at its
+limit. A buffer dip is then left to the base valve, which answers only after its
+dead time, far longer than T_c. So K11h's window is the dead time of the actuator
+left to correct (`HOLD_NOISE` names it), rounded up to whole steps:
+j = 1 to `uncorrected_steps`. That dead time is the horizon protocol's valid test
+of that actuator; fits the protocol refused are not used. For pH, the base's
+seed-108 test (`evidence/oracle_horizons/ph_neutralization.json`) gives
+theta = 303.959 s, or 61 steps of 5 s, so s_61 = 0.35 sqrt(1 - 0.99^122) =
+0.294 mL/s. The back-off is 8.89 hundredths of a pH.
+
+With upsets and noise on, the oracle against its expert, seeds 0 to 4:
+
+| | seed 0 | seed 1 | seed 2 | seed 3 | seed 4 |
+| --- | --- | --- | --- | --- | --- |
+| oracle | -67.7 | -83.8 | -82.4 | -86.0 | -96.3 |
+| expert | -100.6 | -113.0 | -111.5 | -114.3 | -122.2 |
+
+No trips on either side. All 657 solves converge (KKT at most 1e-8), and none
+fail or hit the cap.
+
+## Amendment 5, 2026-11-15: the plant's precision
+
+Decided by the owner for `boiler_drum`. The boiler's planner smooths nothing and its
+plant draws nothing after the reset, so K11 backed off neither trip level. On an
+induced-draft fan runback the plan rode the low trip at exactly -0.330 m, with
+converged solves (KKT about 1e-9, model replay gap about 1e-10). The float32 plant
+the score runs ended up to 6.7e-7 m past the float64 plan, the env's inclusive trip
+timer ran, and 6 of 10 runback seeds tripped. The plan also rode the high trip.
+
+**K11p.** At a trip level the plan can ride, K11 adds a third term: the plant's
+precision, equal to the ceiling's back-off at that limit (`ceiling_backoffs`).
+For the boiler that is one sigma of the level's reading, 0.5 mm, on both trip
+levels, and nothing on the floor of the steam under the water, which the env clips.
+It is one rule for the ceiling and the receding slot, for the same reason, and not
+a gap measured by watching the trip. Tasks in `PRECISION`
+(`scripts/measure_oracle_widths.py`) record it as `limit_precision`, summed into
+`limit_backoffs`.
+
+## Amendment 6, 2026-11-23: the actuator's window
+
+Written on the wind turbine as it stands (wind_turbine-v6, stamp f5a12e6ff030327b, before the
+rebuild the owner chose the same day in the wind review, draft PR #224), where
+over-production is free and the plan therefore rides the overspeed level. Its numbers
+must be re-derived on the rebuilt plant (rotor-averaged wind, the published S1
+controller, power held at rating) when it lands; the rule K11a stands.
+
+Decided by the owner for `wind_turbine`: "Actuator window, about 2 s". The receding
+oracle tripped the overspeed level on 35 of 60 MPC-line seeds. Its plan forecasts the
+turbulence decaying to the mean wind, as the receding slot must (only the ceiling knows
+the wind ahead). Over-production is free and pitch travel wears the pitch system, so
+the plan holds the pitch and lets the rotor run up in a gust. On normal seed 101 it held
+the pitch at 25.3 deg for 187 steps and came within 4e-5 rad/s of the level, with every
+solve converged and no replay trip. T_c is one step, so K11h's window over T_c is one
+innovation, K11's own 0.0073 rad/s.
+
+**K11a.** Where the actuator left to correct has no dead time but a rate limit, K11h's
+window is the time that rate limit needs to take back a 2-sigma disturbance. For the
+pitch against a wind gust: dbeta = 2 sigma(v) (dtau/dv) / |dtau/dbeta|, the pitch change
+that cancels the gust's aerodynamic torque at the operating point the reset establishes
+(rated speed and its pitch), and the window is dbeta / pitch_rate_max, the worst over
+the task's registered mean winds (13 to 25 m/s, every 1 m/s), in whole steps. With
+sigma = Iref (0.75 V + 5.6) [S13] and Iref 0.14, the window is 0.78 to 1.28 s, longest
+at 13 m/s (dbeta 10.2 deg at 8 deg/s); at gusty_class_a's Iref 0.16 the longest is
+1.46 s. Both give 6 steps of 0.25 s, so the window is 6 steps (1.5 s), fixed before any
+run (`HOLD_WINDOW`).
+
+The term is then K11h's: the worst over j = 1 to 6 and the mean winds of the range the
+oracle's run draws from (its ends and every 1 m/s between) of 2 s_j |d omega_j / d v|,
+a wind deviation the plan does not forecast held from the solve, with the move held,
+from the reset's operating point; s_j = sigma sqrt(1 - a^2j), a = exp(-dt / T),
+T = Kaimal L_u / V. It replaces K11's one-step noise term; K11's smoothing gap stays.
+Sigma and T come from the run's own params, so a scenario's turbulence moves the term,
+and the window does not.
+
+**Its limit.** The formula linearises the pitch's authority at the operating point. At
+the fine stop (rated wind, 11.4 m/s) that authority is 15 times smaller than at 13 m/s
+and grows as the pitch leaves the stop, so the linear formula overstates the window
+there: 7.6 s at 11.4 m/s, 2.6 s at 11.7, 2.0 s at 12. The window is therefore taken
+over the registered range, where the pitch regulates. near_rated's mean winds (11.4 to
+14 m/s) partly fall below that range, and the amendment does not cover them by the
+formula: it gives them the same 6 steps (the owner, the same day). The gate checks it.
+A trip on any scenario stops the re-run, and a per-scenario window (the formula's, or
+over the pitch's regulating winds only) goes back to the owner.
+
+**What the owner was shown and what the rule gave.** The owner chose from a window of
+about 2 s, shown as 0.128 rad/s at j = 8 (a deviation decaying with the turbulence,
+three mean winds). The formula gave 1.5 s, which the owner kept. Taken as the rule
+states it (the deviation held, every 1 m/s from 13 to 25), the term at 6 steps is
+0.109 rad/s on the registered turbulence and 0.125 on gusty_class_a's, against 0.093
+and 0.106 in the estimate sent before the formula was fixed. Per scenario: normal,
+extreme_gust, near_cut_out and curtailment 0.109, gusty_class_a 0.125, near_rated
+0.051. The headroom from rated speed to the level is 0.254 rad/s.
+
+**The planner's turbulence.** `plan_params` zeroes the turbulence (a noise field), so
+the planner's own params cannot size the term, and they sized the extreme gust at 0
+where the state carries no size (a window). Each oracle construction now passes the
+run's own params as `disturbances` to a factory that declares them
+(`registry._mpc`), and the wind oracle sizes both from them. No other oracle reads them.

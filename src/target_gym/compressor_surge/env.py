@@ -19,8 +19,10 @@ the consumers' valve against their static head and through the recycle valve
 back to suction. The drive follows a rate-limited speed setpoint through a
 first-order lag; the recycle valve is rate limited, faster opening than
 closing. The consumers' opening follows a hidden schedule plus an
-Ornstein-Uhlenbeck deviation. The plant trips when Phi falls below the surge
-line, the peak of the characteristic.
+Ornstein-Uhlenbeck deviation. Each episode's machine has its true surge line a
+hidden fraction off the map (``line_shift``). A surge is a flow reversal; the
+plant trips on the third within ``surge_window``. It starts, and restarts after
+a trip, in established operation (``established_point``).
 
 State (three ODEs, two actuator positions, the disturbance, the trip variable
 and the schedule)
@@ -34,7 +36,16 @@ and the schedule)
 ``phi_min``          soft minimum of Phi over the last step's substeps, hidden
 ``setpoint_levels``  the episode's four header-pressure levels (Pa)
 ``demand_levels``    the episode's six consumer-opening levels, hidden
-``block_clock``      steps since the schedule started, hidden
+``block_clock``      steps since the schedule started, hidden; the plant's clock
+``demand_ramp``      the schedule's ramp (s), as its scenario set it, hidden
+``valve_cmds``       the recent valve commands, behind the positioner's dead time
+``surge_times``      the last surges' times, read as the surge count
+
+As a continuing plant the schedule renews when its six demand blocks have run
+(``renew_schedule``): five fresh blocks from the level it holds, the clock five
+blocks back. The counter's times count on ``block_clock`` and the valve's dead
+time counts substeps since each command, so no clock in the plant grows without
+bound (docs/proposals/long-strata.md, S1).
 """
 
 from typing import Tuple
@@ -46,8 +57,8 @@ from flax import struct
 from jax.tree_util import Partial as partial
 
 from target_gym import reward as R
-from target_gym.base import EnvParams, EnvState
-from target_gym.integration import integrate_dynamics
+from target_gym.base import EnvParams, EnvState, actuator_field
+from target_gym.integration import STEPPERS, integrate_dynamics
 from target_gym.utils import convert_raw_action_to_range, log_scaled_reward
 
 #: Header-pressure blocks per episode (30 s each).
@@ -56,6 +67,11 @@ N_SETPOINT_BLOCKS = 4
 N_DEMAND_BLOCKS = 6
 #: Pa per kPa. The reward and the observation read pressure in kPa.
 KPA = 1000.0
+#: Commands the valve's dead time remembers: enough for 0.3 s, the top of
+#: [C7]'s range, at a 5 ms step.
+VALVE_HISTORY = 64
+#: Salt for a schedule renewal's draw, apart from the deviation's.
+RENEW = 0x52454E57
 
 
 @struct.dataclass
@@ -103,19 +119,34 @@ class CompressorSurgeParams(EnvParams):
     drive_rate: float = 0.03  # of rated per s
     #: Speed lag behind the rate-limited drive setpoint (ours).
     tau_N: float = 1.0  # s
-    #: Full open in 2 s (read-consistent: Mirsky et al. p.23; Wilson and
-    #: Sheldon Table 1).
+    #: Full stroke in 2 s once the valve moves, after ``valve_lag``
+    #: (read-consistent: Mirsky et al. p.23; Wilson and Sheldon Table 1).
     valve_open_rate: float = 0.5  # per s
+    #: The positioner and actuator lag ahead of the stroke, "within 150-300
+    #: ms" [C7]: a dead time before the valve moves. Ours, the family's lower
+    #: end: 0.15 s.
+    valve_lag: float = 0.15  # s
     #: Full close in 10 s, the slowest closing Mirsky et al. p.23 allow.
     #: TUNED (PHYSICS.md sensitivity table).
     valve_close_rate: float = 0.1  # per s
 
     # ---- Schedules (ours) ----
-    #: Header-pressure levels, drawn per block. TUNED: the hardness depends on
-    #: the stepped setpoint (PHYSICS.md sensitivity table).
-    p_ref_range: Tuple[float, float] = (20.0e3, 28.0e3)  # Pa
+    #: The header pressure the consumers need. Constant: the usual target is
+    #: a constant suction or discharge pressure [C3, p. 4], and no source moves
+    #: it. 24 kPa, the middle of the header this plant supplies (ours).
+    header_setpoint: float = 24.0e3  # Pa
+    #: The header zone: within +-5 % of the setpoint the consumers are served
+    #: (ours: no band found). Outside it is priced (``zone_price``).
+    header_band: float = 1.2e3  # Pa
     setpoint_block_steps: int = 300  # 30 s
-    demand_range: Tuple[float, float] = (0.35, 0.95)  # opening
+    #: Linear ramp at the start of every block (ours): twice what the drive
+    #: needs for the largest move. Under half a block, so that the scorer still
+    #: reads each move (``benchmark.target_changes``).
+    setpoint_ramp_s: float = 10.0  # s
+    #: The consumers' openings the demand blocks are drawn in: the normal day's,
+    #: the heaviest scenario (owner, 2026-11-27). The approaches move it down
+    #: (``scenarios.py``).
+    demand_range: Tuple[float, float] = (0.7, 0.95)  # opening
     demand_block_steps: int = 200  # 20 s
     #: Linear ramp at the start of demand blocks 2 to 6. Must be shorter than
     #: a block (``scheduled_demand``).
@@ -126,10 +157,39 @@ class CompressorSurgeParams(EnvParams):
     demand_theta: float = 0.2  # 1/s, reversion rate (5 s correlation)
     #: Clip on the initial deviation draw only, in standard deviations.
     demand_dev_reset_clip: float = 3.0
+    # ---- The counted-surge trip (charter rule 14) ----
+    #: A surge is a flow reversal [C1; C4]. Centrifugal machines trip on 3
+    #: counts within 10 to 20 s [C5]; Siemens shuts down at the 3rd or 4th
+    #: event [C3, p. 3]. Ours inside that range: 3 in 15 s.
+    surge_trip_count: int = 3
+    surge_window: float = 15.0  # s
 
     # ---- Reset (ours) ----
+    #: Established operation (charter B5): the plant starts, and restarts
+    #: after a trip, on a control line this far right of the surge line, in
+    #: flow at speed, at the header setpoint (``established_point``). Ours, the
+    #: family's low end: about 10 % [C6], 10 to 15 % [C1].
+    reset_margin: float = 0.10
+    #: The machine's true surge line against the map the controller reads
+    #: (``surge_flow_per_speed``): each episode's machine has its line a hidden
+    #: fraction left or right of the map's, drawn uniformly within this at the
+    #: reset. Field and shop curves differ, the line drifts with the machine's
+    #: condition [C1; C10], and invariant coordinates leave 2.6 to 7 % at low
+    #: suction pressure [C14]. Ours, inside that range. The machine differs
+    #: from its map only between its true line and the map's control line
+    #: (``on_the_map``), so it must stay under ``reset_margin``.
+    line_shift_max: float = 0.05
+    #: Which tenth of that range the machine comes from: -1 draws it over the
+    #: whole range, as a user's or a training run's reset does; 0 to 9 draws it
+    #: inside tenth k, from -max up. The evaluation protocol sets it from the
+    #: seed (``CompressorSurge.params_for_seed``), so any ten consecutive seeds
+    #: hold one machine per tenth and every evaluation has machines on both
+    #: sides of the map (owner, 2026-11-24).
+    machine_stratum: int = -1
+    #: A reset point (rated speed, recycle 0.35) the reset does not read: kept
+    #: for PHYSICS.md section 2's check of the equilibrium solver and for the
+    #: numbers script.
     N_reset: float = 1.0  # of rated
-    #: Surge-safe for every opening 0.2 to 1.0 (PHYSICS.md, reset).
     x_reset: float = 0.35
     #: Newton iterations of the reset equilibrium. Static: it is a Python loop
     #: count, so it must not be traced. A different value simply retraces.
@@ -142,41 +202,30 @@ class CompressorSurgeParams(EnvParams):
     time_unit_seconds: float = 1.0
     max_steps_in_episode: int = 1200  # 120 s
 
-    # ---- Reward (docs/reward-shaping.md; version 2) ----
-    reward_version: int = 2
-    #: The resolution clamp (``precision_floor``): the MPC holds the header
-    #: pressure to 1.03e-4 kPa at best (measured, the lowest per-seed hold
-    #: scripts/measure_hold.py recorded), finer than the transmitter can see.
-    e_floor: float = 0.0275  # kPa
-    e_tol: float = 0.0  # kPa, no header-pressure specification (provisional)
-    tracking_exponent: float = 2.0
-    #: The largest |target - dp| an untripped state reaches (derived): the
-    #: 28 kPa top level against the 7.32 kPa lowest reachable pressure. The
-    #: version-1 envelope and the base of ``failure_cost``.
-    dp_error_max: float = 20.68  # kPa
-    failure_cost: float = 2.0 * (20.68 / 0.0275) ** 2  # twice the largest tracking cost
-    #: Restart time priced into a trip (``reward.trip_cost``): 15 min (ours,
-    #: provisional).
+    # ---- Score (charter rule 15; REALITY.md, "The operator's job") ----
+    # Meet the header pressure, right of the surge line, with as little
+    # recycle as possible and no counted surge [C3, pp. 1-2; C5]. In kJ of
+    # recycle energy, the cost the margin trades against [C3, p. 1; C1]. No
+    # price was found for the rest, so each is in kJ, ours:
+    # - zone_price: a second outside the header zone costs 1,000 kJ, about 16 s
+    #   of the hold's recycle power, so failing the consumers never pays;
+    # - surge_price: each surge costs service life and efficiency [C3, p. 1],
+    #   priced at 2,000 kJ;
+    # - the trip (the counted surges) is 15 min of lost service at the worst
+    #   surviving step's cost per step.
+    reward_version: int = 3
+    energy_price: float = 1.0  # per kJ of recycle energy
+    zone_price: float = 1000.0  # kJ per s outside the zone
+    surge_price: float = 2000.0  # kJ per surge
+    failure_cost: float = 2200.0  # kJ per step, above any surviving step
+    #: Restart time priced into a trip: 15 min (ours, provisional).
     restart_steps: int = 9000
-    #: Hold-phase recycle power: the MPC's mean while holding (measured,
-    #: scripts/measure_hold.py).
-    c_hold: float = 62.27e3  # W
-    #: One floor-width of tracking error is worth once the hold-phase recycle
-    #: power (ours, provisional).
-    running_weight: float = 1.0
-    #: The header-pressure transmitter's reference accuracy (derived): 0.055 %
-    #: of calibrated span (read: Yokogawa EJA530E and Siemens SITRANS P320
-    #: data sheets, PHYSICS.md reward table) on a 0 to 50 kPa span (ours).
-    #: Below it the instrument cannot tell a smaller error. Version 1's floor,
-    #: and the resolution ``e_floor`` is clamped at.
+    #: Read by the benchmark's time-in-band KPI, not by the reward: the header
+    #: zone's half-width, kPa.
+    e_floor: float = 1.2  # kPa
+    #: Version 1 only: the transmitter's reference accuracy and the envelope.
     precision_floor: float = 0.0275  # kPa
-    #: The oracle's best holds, (e_hold_min / e_floor) ** 2 with the MPC's lowest
-    #: per-seed hold from scripts/measure_hold.py; below 1 because the floor is
-    #: clamped at the transmitter resolution.
-    rho_floor_tracking: float = (1.03e-4 / 0.0275) ** 2
-    rho_floor: float = (1.03e-4 / 0.0275) ** 2
-    #: False: the plant is disturbed (docs/reward-shaping.md).
-    floor_is_documented_minimum: bool = False
+    dp_error_max: float = 20.68  # kPa
 
 
 #: Units of the CompressorSurgeParams fields, for the generated environment pages.
@@ -204,28 +253,34 @@ PARAM_UNITS = {
     "valve_open_rate": "1/s",
     "valve_close_rate": "1/s",
     "setpoint_block_steps": "steps",
+    "setpoint_ramp_s": "s",
     "demand_block_steps": "steps",
     "demand_ramp_s": "s",
     "demand_sigma": "-",
     "demand_theta": "1/s",
     "demand_dev_reset_clip": "-",
+    "reset_margin": "-",
+    "line_shift_max": "-",
+    "machine_stratum": "-",
     "N_reset": "-",
     "x_reset": "-",
     "reset_newton_iters": "-",
     "soft_min_temperature": "-",
     "time_unit_seconds": "s",
     "reward_version": "-",
+    "energy_price": "1/kJ",
+    "zone_price": "kJ/s",
+    "surge_price": "kJ",
+    "valve_lag": "s",
+    "header_setpoint": "Pa",
+    "header_band": "Pa",
+    "surge_trip_count": "-",
+    "surge_window": "s",
     "e_floor": "kPa",
-    "e_tol": "kPa",
-    "tracking_exponent": "-",
     "dp_error_max": "kPa",
-    "failure_cost": "reward",
+    "failure_cost": "kJ",
     "restart_steps": "steps",
-    "c_hold": "W",
-    "running_weight": "-",
     "precision_floor": "kPa",
-    "rho_floor_tracking": "reward",
-    "rho_floor": "reward",
 }
 
 
@@ -245,9 +300,36 @@ class CompressorSurgeState(EnvState):
     setpoint_levels: jnp.ndarray
     #: The six consumer-opening levels. Hidden.
     demand_levels: jnp.ndarray
-    #: Steps since the schedule started. Hidden. ``reset_env`` sets it to 0, so
-    #: a trip's fresh draw restarts the schedule while ``time`` runs on.
+    #: Steps since the schedule started. Hidden. The clock the surge counter's
+    #: times count on, so it is ``time`` in a window; a renewal
+    #: (``renew_schedule``) moves it and them back together.
     block_clock: int
+    #: The valve command through the positioner's dead time [C7]: the recent
+    #: commands, newest first, one issued per step.
+    valve_cmds: jax.Array = struct.field(
+        default_factory=lambda: jnp.zeros((VALVE_HISTORY,)), kw_only=True
+    )
+    #: The times (s) of the last ``surge_trip_count`` surges, newest first; a
+    #: long-past time for none. The surge counter operators read [C5].
+    surge_times: jax.Array = struct.field(
+        default_factory=lambda: jnp.full((3,), -1.0e9), kw_only=True
+    )
+    #: Surges counted over the last step, for the reward.
+    surges: float = 0.0
+    #: The reset's own pressure above level 0 (Pa), so that the first move ramps
+    #: like the others. 0 on a state built at its target.
+    setpoint_lead: float = 0.0
+    #: The demand schedule's ramp (s), set with its levels from the scenario's
+    #: ``demand_ramp_s``, so a ramp in progress at a switch keeps its rate. A
+    #: state built by hand has none and reads the params'.
+    demand_ramp: float = struct.field(default=-1.0, kw_only=True)
+
+    #: The machine: its true surge line sits at Phi = 2W (1 + ``line_shift``).
+    #: Hidden, drawn at the reset, kept through a trip's restart. 0 on a state
+    #: built by hand: the map's own machine.
+    line_shift: float = struct.field(default=0.0, kw_only=True)
+
+    actuator_held: jax.Array = actuator_field(2)
 
 
 # ---------------------------------------------------------------------------
@@ -301,10 +383,36 @@ def surge_constant(params: CompressorSurgeParams):
 # ---------------------------------------------------------------------------
 
 
-def characteristic(phi, params: CompressorSurgeParams, xp=jnp):
+def on_the_map(phi, params: CompressorSurgeParams, xp=jnp, shift=0.0):
+    """Where on the map a machine at flow coefficient ``phi`` reads its head.
+
+    The machine's true surge line sits at Phi = 2W (1 + shift), and it cannot
+    be found from normal operation: a plant cannot measure where its line has
+    drifted [C10]. So the difference from the map is local to the line. From
+    the map's control line on, ``reset_margin`` right of the map's surge line
+    (the line the plant is established on and holds [C6; C1]), the machine is
+    its map. At and left of its true line it is the map moved by 2W shift.
+    Between the two the move fades by a smoothstep, whose slope is zero at
+    both ends, so the head has no jump in slope and stays one-humped while the
+    shift is smaller than the margin. At ``shift`` 0 it is ``phi`` itself.
+    """
+    line = 2.0 * params.W
+    start = line * (1.0 + shift)
+    end = line * (1.0 + params.reset_margin)
+    t = xp.clip((phi - start) / (end - start), 0.0, 1.0)
+    return phi - line * shift * (1.0 - 3.0 * t**2 + 2.0 * t**3)
+
+
+def characteristic(phi, params: CompressorSurgeParams, xp=jnp, shift=0.0):
     """Psi_c(Phi): the Moore-Greitzer cubic for Phi <= ``phi_join``, and its
     tangent line beyond, so the head keeps falling past the reachable range
-    without the cubic's turn."""
+    without the cubic's turn.
+
+    ``shift`` is the machine's (``state.line_shift``): near its surge line its
+    head is the map's read at ``on_the_map``, so it peaks, and its surge line
+    sits, at Phi = 2W (1 + shift), at the map's peak head. At 0 it is the map.
+    """
+    phi = on_the_map(phi, params, xp, shift)
     y = phi / params.W - 1.0
     cubic = params.psi_c0 + params.H * (1.0 + 1.5 * y - 0.5 * y**3)
     y_j = params.phi_join / params.W - 1.0
@@ -356,49 +464,101 @@ def recycle_power(state: CompressorSurgeState, params: CompressorSurgeParams, xp
 # ---------------------------------------------------------------------------
 
 
-def live_target(state: CompressorSurgeState, params: CompressorSurgeParams, xp=jnp):
-    """The header-pressure level (Pa) the state is scored against and
-    observes. The clamp holds the last level past block four; ``block_clock``
-    is traced under ``jit``, so it uses ``xp.minimum``."""
-    block = xp.minimum(
-        state.block_clock // params.setpoint_block_steps, N_SETPOINT_BLOCKS - 1
-    )
-    return state.setpoint_levels[block]
+def ramped_levels(levels, tau, block_s, ramp_s, xp=jnp):
+    """A schedule at ``tau`` seconds from its start.
 
-
-def scheduled_demand(demand_levels, tau, params: CompressorSurgeParams, xp=jnp):
-    """The scheduled consumer opening at ``tau`` seconds from the schedule's
-    start.
-
-    Block k (20 s each) holds level k after a linear ramp of ``demand_ramp_s``
-    from level k - 1 at its start; block 0 holds level 0 and the last level
-    holds past the sixth block. Written as a sum of ramps, which is the same
-    function while a ramp is shorter than a block, is continuous in ``tau``
-    and needs no index, so the RK4 stages read it at their own times.
+    Block k holds level k after a linear ramp of ``ramp_s`` from level k - 1 at
+    its start; block 0 holds level 0 and the last level holds past the last
+    block. Written as a sum of ramps, which is the same function while a ramp
+    is shorter than a block, is continuous in ``tau`` and needs no index, so
+    the RK4 stages read it at their own times.
     """
-    block_s = params.demand_block_steps * params.delta_t
-    out = demand_levels[..., 0]
-    for k in range(1, N_DEMAND_BLOCKS):
-        w = xp.clip((tau - k * block_s) / params.demand_ramp_s, 0.0, 1.0)
-        out = out + (demand_levels[..., k] - demand_levels[..., k - 1]) * w
+    out = levels[..., 0]
+    for k in range(1, levels.shape[-1]):
+        w = xp.clip((tau - k * block_s) / ramp_s, 0.0, 1.0)
+        out = out + (levels[..., k] - levels[..., k - 1]) * w
     return out
 
 
-def demand_opening(demand_levels, tau, dev, params: CompressorSurgeParams, xp=jnp):
+def scheduled_setpoint(levels, lead, tau, params: CompressorSurgeParams, xp=jnp):
+    """The header-pressure target (Pa) at ``tau`` seconds from the start: the
+    blocks, opening ``lead`` above level 0 and ramping onto it."""
+    block_s = params.setpoint_block_steps * params.delta_t
+    ramp_s = params.setpoint_ramp_s
+    opening = lead * (1.0 - xp.clip(tau / ramp_s, 0.0, 1.0))
+    return ramped_levels(levels, tau, block_s, ramp_s, xp) + opening
+
+
+def live_target(state: CompressorSurgeState, params: CompressorSurgeParams, xp=jnp):
+    """The header-pressure target (Pa) the state is scored against and
+    observes."""
+    tau = state.block_clock * params.delta_t
+    return scheduled_setpoint(
+        state.setpoint_levels, state.setpoint_lead, tau, params, xp
+    )
+
+
+def scheduled_demand(
+    demand_levels, tau, params: CompressorSurgeParams, xp=jnp, ramp=None
+):
+    """The scheduled consumer opening at ``tau`` seconds from the schedule's
+    start (``ramped_levels``), at the schedule's ``ramp`` (s), the params' by
+    default. Where the two agree the params' is read, so a window's arithmetic
+    does not depend on the stored ramp."""
+    block_s = params.demand_block_steps * params.delta_t
+    out = ramped_levels(demand_levels, tau, block_s, params.demand_ramp_s, xp)
+    if ramp is None:
+        return out
+    own = ramped_levels(demand_levels, tau, block_s, ramp, xp)
+    return xp.where(ramp == params.demand_ramp_s, out, own)
+
+
+def demand_opening(
+    demand_levels, tau, dev, params: CompressorSurgeParams, xp=jnp, ramp=None
+):
     """The consumers' total opening: the schedule plus the deviation, clipped."""
     lo, hi = params.demand_clip
-    return xp.clip(scheduled_demand(demand_levels, tau, params, xp) + dev, lo, hi)
+    scheduled = scheduled_demand(demand_levels, tau, params, xp, ramp)
+    return xp.clip(scheduled + dev, lo, hi)
+
+
+def schedule_ramp(state: CompressorSurgeState, params: CompressorSurgeParams):
+    """The demand ramp (s) the state's schedule was drawn with; the params' for
+    a state built by hand."""
+    return jnp.where(state.demand_ramp > 0.0, state.demand_ramp, params.demand_ramp_s)
+
+
+def renew_schedule(state: CompressorSurgeState, params, key, clock=None):
+    """The schedule renewed (docs/proposals/long-strata.md, S1): from the opening
+    and the header setpoint it holds at ``clock`` (its own, by default), five
+    fresh demand blocks drawn in ``demand_range`` at ``demand_ramp_s``, the
+    clock at the start of the first of them. The counter's times move back with
+    the clock, so the dynamics see no change."""
+    p = params
+    clock = state.block_clock if clock is None else clock
+    tau = clock * p.delta_t
+    held = scheduled_demand(state.demand_levels, tau, p, ramp=schedule_ramp(state, p))
+    setpoint = scheduled_setpoint(state.setpoint_levels, state.setpoint_lead, tau, p)
+    u_lo, u_hi = p.demand_range
+    fresh = jax.random.uniform(key, (N_DEMAND_BLOCKS - 1,), minval=u_lo, maxval=u_hi)
+    start = jnp.asarray(p.demand_block_steps, jnp.int32)
+    back = (state.block_clock - start) * p.delta_t
+    return state.replace(
+        demand_levels=jnp.concatenate([jnp.reshape(held, (1,)), fresh]),
+        setpoint_levels=jnp.full_like(state.setpoint_levels, setpoint),
+        setpoint_lead=jnp.zeros_like(state.setpoint_lead),
+        demand_ramp=jnp.asarray(p.demand_ramp_s, jnp.float32),
+        block_clock=start,
+        surge_times=state.surge_times - back,
+    )
 
 
 def draw_schedule(key, params: CompressorSurgeParams):
-    """Four iid uniform header-pressure levels (Pa) and six iid uniform
-    consumer-opening levels."""
+    """The header setpoint, constant [C3, p. 4], as its four levels, and six
+    iid uniform consumer-opening levels."""
     setpoint_key, demand_key = jax.random.split(key)
-    p_lo, p_hi = params.p_ref_range
     u_lo, u_hi = params.demand_range
-    setpoint_levels = jax.random.uniform(
-        setpoint_key, (N_SETPOINT_BLOCKS,), minval=p_lo, maxval=p_hi
-    )
+    setpoint_levels = jnp.full((N_SETPOINT_BLOCKS,), params.header_setpoint)
     demand_levels = jax.random.uniform(
         demand_key, (N_DEMAND_BLOCKS,), minval=u_lo, maxval=u_hi
     )
@@ -410,7 +570,9 @@ def draw_schedule(key, params: CompressorSurgeParams):
 # ---------------------------------------------------------------------------
 
 
-def compute_velocity(position, action, N_ramp, x, dev, demand_levels, params):
+def compute_velocity(
+    position, action, N_ramp, x, dev, demand_levels, params, ramp=None, shift=0.0
+):
     """d/dt of ``[m_c, dp, N, tau]``.
 
     Duct:    dm_c/dt = (A_c / L_c) (rho01 U^2 Psi_c(Phi) - dp),
@@ -426,8 +588,8 @@ def compute_velocity(position, action, N_ramp, x, dev, demand_levels, params):
     rho = suction_density(params)
     U = N * params.U_r
     phi = m_c / (rho * params.A_c * U)
-    dp_c = rho * U**2 * characteristic(phi, params)
-    opening = demand_opening(demand_levels, tau, dev, params)
+    dp_c = rho * U**2 * characteristic(phi, params, shift=shift)
+    opening = demand_opening(demand_levels, tau, dev, params, ramp=ramp)
     outflow = consumer_flow(dp, opening, params) + recycle_flow(dp, x, params)
     return (
         jnp.stack(
@@ -445,16 +607,19 @@ def compute_velocity(position, action, N_ramp, x, dev, demand_levels, params):
 
 def _substeps(integration_method: str) -> int:
     """N of ``"rk4_N"``: each substep is one rate-limit update and one RK4
-    step of ``delta_t / N``."""
+    step of ``delta_t / N``. A stepper registered by name
+    (``integration.STEPPERS``) may stand in for RK4."""
     method, _, n = integration_method.partition("_")
-    if method != "rk4" or not n.isdigit() or int(n) < 1:
+    if method not in ("rk4", *STEPPERS) or not n.isdigit() or int(n) < 1:
         raise ValueError(
             f"integration_method must be 'rk4_N' with N >= 1, got {integration_method!r}"
         )
     return int(n)
 
 
-def equilibrium_phi(N, x, opening, params: CompressorSurgeParams, iters, xp=jnp):
+def equilibrium_phi(
+    N, x, opening, params: CompressorSurgeParams, iters, xp=jnp, shift=0.0
+):
     """The right-branch equilibrium flow coefficient at speed ``N``, recycle
     ``x`` and consumer opening ``opening``, by ``iters`` Newton steps from Phi
     0.70 on rho01 A_c U Phi - m_d(dp) - m_r(dp) with dp = rho01 U^2 Psi_c(Phi).
@@ -467,7 +632,7 @@ def equilibrium_phi(N, x, opening, params: CompressorSurgeParams, iters, xp=jnp)
     U = N * params.U_r
 
     def residual(phi):
-        dp = rho * U**2 * characteristic(phi, params)
+        dp = rho * U**2 * characteristic(phi, params, shift=shift)
         return (
             rho * params.A_c * U * phi
             - consumer_flow(dp, opening, params)
@@ -481,6 +646,51 @@ def equilibrium_phi(N, x, opening, params: CompressorSurgeParams, iters, xp=jnp)
         f, df = jax.jvp(residual, (phi,), (jnp.ones_like(phi),))
         phi = phi - f / df
     return np.asarray(phi) if xp is np else phi
+
+
+def established_point(opening, params: CompressorSurgeParams, shift=0.0):
+    """Established operation (charter B5) for the consumers' ``opening``:
+    ``(m_c, dp, N, x, Phi)`` at rest at the header setpoint.
+
+    The recycle stands where a control line ``reset_margin`` right of the
+    surge line needs it: that line's flow at the setpoint, less what the
+    consumers take there, through the valve; shut where they take more, as on
+    a normal day [C3, p. 2]. The speed is then the one that holds the
+    setpoint, by bisection on the equilibrium's pressure, which rises with
+    speed. With the valve on the line the bisection lands on the line's own
+    speed; with it shut, the plant sits right of the line.
+
+    The line is the map's, the one the plant's control system knows; the
+    equilibrium is the machine's own (``shift``), so a machine whose true line
+    is right of its map starts closer to it than its controller reads.
+    """
+    p = params
+    rho, sp = suction_density(p), p.header_setpoint
+    phi_line = 2.0 * p.W * (1.0 + p.reset_margin)
+    N_line = jnp.sqrt(sp / (rho * p.U_r**2 * characteristic(phi_line, p)))
+    m_line = rho * p.A_c * p.U_r * N_line * phi_line
+    x = jnp.clip(
+        (m_line - consumer_flow(sp, opening, p)) / recycle_flow(sp, 1.0, p), 0.0, 1.0
+    )
+
+    def header_at(N):
+        phi = equilibrium_phi(N, x, opening, p, p.reset_newton_iters, shift=shift)
+        return rho * (N * p.U_r) ** 2 * characteristic(phi, p, shift=shift)
+
+    def bisect(bounds, _):
+        lo, hi = bounds
+        mid = 0.5 * (lo + hi)
+        low = header_at(mid) < sp
+        return (jnp.where(low, mid, lo), jnp.where(low, hi, mid)), None
+
+    (lo, hi), _ = jax.lax.scan(
+        bisect, (jnp.asarray(p.N_min), jnp.asarray(p.N_max)), None, length=24
+    )
+    N = 0.5 * (lo + hi)
+    phi = equilibrium_phi(N, x, opening, p, p.reset_newton_iters, shift=shift)
+    U = N * p.U_r
+    dp = rho * U**2 * characteristic(phi, p, shift=shift)
+    return rho * p.A_c * U * phi, dp, N, x, phi
 
 
 @partial(jax.jit, static_argnames=["integration_method"])
@@ -498,6 +708,17 @@ def compute_next_state(
              raw 0 is 87.5 % speed and a half-open recycle.
     """
     n_sub = _substeps(integration_method)
+    family = integration_method.partition("_")[0]
+    # Past its six demand blocks the schedule renews, so the demand keeps
+    # moving; a window never gets there (its N is the schedule's length).
+    run_out = N_DEMAND_BLOCKS * params.demand_block_steps
+    renewed = renew_schedule(
+        state, params, jax.random.fold_in(jax.random.fold_in(key, RENEW), state.time)
+    )
+    state = jax.tree_util.tree_map(
+        lambda a, b: jnp.where(state.block_clock >= run_out, a, b), renewed, state
+    )
+    ramp = schedule_ramp(state, params)
     action = jnp.reshape(action, (2,))
     N_cmd = convert_raw_action_to_range(action[0], params.N_min, params.N_max)
     x_cmd = convert_raw_action_to_range(action[1], 0.0, 1.0)
@@ -505,14 +726,32 @@ def compute_next_state(
     rho = suction_density(params)
     tau_0 = state.block_clock * params.delta_t
 
+    cmds = jnp.concatenate([jnp.reshape(x_cmd, (1,)), state.valve_cmds[:-1]])
+    # The dead time is counted in whole substeps, not read off the clock: the
+    # command at queue position i was issued i steps before this one. At 0.15 s
+    # and 0.01 s substeps a comparison of times sits on float32's rounding edge.
+    age = jnp.arange(VALVE_HISTORY) * n_sub
+    lag = params.valve_lag / h - 0.5
+
+    def delayed(j):
+        """The command the positioner passes over substep ``j``: the newest
+        issued at least ``valve_lag`` before the substep starts, or the
+        oldest kept."""
+        ready = age + j >= lag
+        k = jnp.where(jnp.any(ready), jnp.argmax(ready), VALVE_HISTORY - 1)
+        return cmds[k]
+
     def substep(carry, j):
         m_c, dp, N, N_ramp, x = carry
-        # The actuators move first, by at most one substep's reach.
+        # The actuators move first, by at most one substep's reach; the valve
+        # after its positioner's dead time [C7], then at its stroke rate.
         N_ramp = N_ramp + jnp.clip(
             N_cmd - N_ramp, -params.drive_rate * h, params.drive_rate * h
         )
         x = x + jnp.clip(
-            x_cmd - x, -params.valve_close_rate * h, params.valve_open_rate * h
+            delayed(j) - x,
+            -params.valve_close_rate * h,
+            params.valve_open_rate * h,
         )
         # The deviation is held at its start-of-step value, the value the MPC
         # reads; the schedule enters through the clock ``tau``.
@@ -524,20 +763,31 @@ def compute_next_state(
             dev=state.demand_dev,
             demand_levels=state.demand_levels,
             params=params,
+            ramp=ramp,
+            shift=state.line_shift,
         )
         new, _ = integrate_dynamics(
             positions=jnp.stack([m_c, dp, N, tau_0 + j * h]),
             delta_t=h,
-            method="rk4_1",
+            method=family + "_1",
             compute_velocity=velocity,
         )
         phi = new[0] / (rho * params.A_c * params.U_r * new[2])
-        return (new[0], new[1], new[2], N_ramp, x), phi
+        # A surge: the flow turns from forward to reverse [C1; C4].
+        reversal = jnp.logical_and(m_c >= 0.0, new[0] < 0.0)
+        return (new[0], new[1], new[2], N_ramp, x), (phi, reversal)
 
-    (m_c, dp, N, N_ramp, x), phis = jax.lax.scan(
+    (m_c, dp, N, N_ramp, x), (phis, reversals) = jax.lax.scan(
         substep,
         (state.m_c, state.dp, state.N, state.N_ramp, state.x),
         jnp.arange(n_sub),
+    )
+    surged = jnp.any(reversals)
+    now = (state.block_clock + 1) * params.delta_t
+    surge_times = jnp.where(
+        surged,
+        jnp.concatenate([jnp.reshape(now, (1,)), state.surge_times[:-1]]),
+        state.surge_times,
     )
 
     # The trip variable: a soft minimum of Phi over the substeps. The
@@ -566,33 +816,34 @@ def compute_next_state(
             demand_dev=demand_dev,
             phi_min=phi_min,
             block_clock=state.block_clock + 1,
+            valve_cmds=cmds,
+            surge_times=surge_times,
+            surges=surged.astype(m_c.dtype),
             time=state.time + 1,
         ),
         None,
     )
 
 
-# Deliberately not jitted (the shipped envs' reason). Decorated with
-# ``@partial(jax.jit, static_argnames=["params"])``, it would key the
-# compilation cache on the params object, so a fresh ``Params(...)``, which
-# every sweep, tuner and MPC builds, would be a cache miss and a full recompile,
-# measured at ~1600x the cost of a cached call. Callers that want it fused
-# already jit ``step_env``, which traces this inline.
+# Not jitted: with params static, every fresh ``Params(...)`` a sweep, tuner or
+# MPC builds would recompile. Callers jit ``step_env``, which traces this inline.
 def get_obs(state: CompressorSurgeState, params: CompressorSurgeParams):
     """``[dp (kPa), m_c (kg/s), m_d (kg/s), N (%), N_ramp (%), x (%), live
-    setpoint (kPa)]``.
+    setpoint (kPa), surge count]``.
 
     ``m_d`` is the consumers' flow at the state's clock with the deviation the
     coming step integrates with, so the total opening can be inferred; its
     split into block level and deviation, both schedules' future values, the
-    clock and ``phi_min`` are hidden. The surge margin is not a channel: it
-    is ``obs[1] / (surge_flow_per_speed * obs[3] / 100) - 1``.
+    clock and ``phi_min`` are hidden. The surge margin is not a channel: the
+    map's is ``obs[1] / (surge_flow_per_speed * obs[3] / 100) - 1``. The last
+    channel is the surge counter over its window [C5].
     """
     opening = demand_opening(
         state.demand_levels,
         state.block_clock * params.delta_t,
         state.demand_dev,
         params,
+        ramp=schedule_ramp(state, params),
     )
     return jnp.array(
         [
@@ -603,44 +854,56 @@ def get_obs(state: CompressorSurgeState, params: CompressorSurgeParams):
             100.0 * state.N_ramp,
             100.0 * state.x,
             live_target(state, params) / KPA,
+            surge_count(state, params).astype(state.dp.dtype),
         ]
     )
+
+
+def surge_count(state: CompressorSurgeState, params: CompressorSurgeParams, xp=jnp):
+    """Surges within the last ``surge_window`` seconds, as the counter reads."""
+    now = state.block_clock * params.delta_t
+    return xp.sum(state.surge_times > now - params.surge_window)
 
 
 def check_is_terminal(
     state: CompressorSurgeState, params: CompressorSurgeParams, xp=jnp
 ):
-    # One trip: the soft minimum of Phi over the step below the surge line,
-    # the peak of the characteristic at every speed. A NaN fails the
-    # comparison, so a non-finite proposal trips. There is no second trip: a
-    # header pressure under the consumers' static head closes the check valve
-    # and is charged as tracking error.
-    terminated = xp.logical_not(state.phi_min >= 2.0 * params.W)
+    """The counted-surge trip [C5; C3, p. 3]: ``surge_trip_count`` surges
+    within ``surge_window``. A NaN fails the comparison, so a non-finite
+    proposal trips. No trip on the line itself: crossing it is the start of a
+    surge, which is counted when the flow reverses."""
+    counted = surge_count(state, params, xp) >= params.surge_trip_count
+    finite = xp.isfinite(state.m_c) & xp.isfinite(state.dp)
+    terminated = xp.logical_or(counted, xp.logical_not(finite))
     truncated = state.time >= params.max_steps_in_episode
     return terminated, truncated
 
 
 def compute_reward_terms(
-    state: CompressorSurgeState, params: CompressorSurgeParams, xp=jnp
+    state: CompressorSurgeState, params: CompressorSurgeParams, xp=jnp, tripped=None
 ):
-    """The reward's additive cost terms, each >= 0 (``target_gym.reward``)."""
-    terminated, _ = check_is_terminal(state, params, xp)
+    """The reward's additive cost terms, each >= 0, in kJ (params, "Score").
+
+    - ``energy``: the recycle's power over the step [C3, p. 1; C1];
+    - ``zone``: the header pressure outside its zone, per second;
+    - ``surge``: each surge's wear [C3, p. 1];
+    - ``failure``: the counted-surge trip, through ``reward.with_trip``.
+
+    ``tripped`` overrides the trip check on ``state``, for a measured copy,
+    whose noise must not fire or hide a trip (``base.measured_reward``).
+    """
+    p = params
+    if tripped is None:
+        tripped, _ = check_is_terminal(state, p, xp)
+    off = xp.abs(live_target(state, p, xp) - state.dp) > p.header_band
     terms = {
-        "tracking": R.tracking_cost(
-            (live_target(state, params, xp) - state.dp) / KPA,
-            params.e_floor,
-            params.e_tol,
-            params.tracking_exponent,
-            xp,
+        "energy": R.priced_cost(
+            recycle_power(state, p, xp) * p.delta_t / 1000.0, p.energy_price, xp
         ),
-        "running": R.running_cost(
-            recycle_power(state, params, xp),
-            params.c_hold,
-            params.running_weight,
-            xp,
-        ),
+        "zone": xp.where(off, p.zone_price * p.delta_t, 0.0),
+        "surge": p.surge_price * state.surges,
     }
-    return R.with_trip(terms, terminated, R.trip_cost(params), xp)
+    return R.with_trip(terms, tripped, R.trip_cost(p), xp)
 
 
 def compute_reward_v1(
@@ -649,11 +912,9 @@ def compute_reward_v1(
     """Version 1 (ours): log-scaled tracking, 1 at zero error and 0 at
     ``dp_error_max``, and ``-restart_steps`` on a tripped step.
 
-    With 0 on the tripped step, a policy that trips often scored above safe
-    ones (PHYSICS.md, version-1 reward). Charging the downtime at version 1's
-    best per-step score, as version 2 prices it, puts the frequent trippers
-    below every safe policy. Version 1 is therefore not bounded in [0, 1] on
-    this task.
+    The trip charges the downtime at the best per-step score, so a policy that
+    trips often scores below every safe one (PHYSICS.md, version-1 reward).
+    Version 1 is therefore not bounded in [0, 1] on this task.
     """
     terminated, _ = check_is_terminal(state, params, xp)
     tracking = log_scaled_reward(

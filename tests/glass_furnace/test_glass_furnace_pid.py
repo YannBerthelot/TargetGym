@@ -1,68 +1,83 @@
-"""The glass furnace expert: the crown-temperature PI, SIMC-tuned.
+"""The glass furnace expert: a PI on the fining share read at the cold end, held two
+sigma above its pass mark.
 
-Contract, from the tuning recipe and furnace practice (not the code):
+Contract, from the tuning rule stored with the gains (``pid_gains.json``) and the
+charter's two-sigma back-off, not from the code:
 
-* A PI on the measured crown temperature against its target, no derivative.
-* SIMC on the integrating approximation of the stored step-test model
-  ``k' e^(-theta s) / s``: ``Kc = 1 / (k' (tau_c + theta))`` and
-  ``tau_I = 4 (tau_c + theta)`` (Skogestad 2003, Table 1).
-* Practice puts an MPC over this loop; this is the base layer under it.
+* SIMC with the closed-loop time equal to the dead time, on the stored valve step:
+  ``Kc = tau / (k (tc + theta))`` and ``Ti = min(tau, 4 (tc + theta))`` (Skogestad
+  2003), ``k`` in share per kg/s, the action's 2 raw units spanning the valve's range.
+* The setpoint is the pass mark plus twice the stored spread.
+* At its setpoint with no integral, the valve rests where the design state holds it.
+* The integral stops while the valve is at a limit.
 """
 
 import json
 
-import jax
 import numpy as np
 import pytest
 
-import target_gym as tg
+from target_gym.glass_furnace import env_jax as E
 from target_gym.provenance import GAINS_PATH
 from target_gym.registry import REGISTRY
 
+STORED = json.loads(GAINS_PATH.read_text())["glass_furnace"]
+P0 = REGISTRY["glass_furnace"].make_test_params()
+
+
+def _pi(**changes):
+    expert = REGISTRY["glass_furnace"].make_pid_controller()
+    expert = expert.replace(params=expert.params.replace(**changes)).host()
+    expert.reset()
+    return expert
+
+
+def _obs(fining):
+    obs = np.zeros(len(E.OBS_NAMES), np.float32)
+    obs[4], obs[5] = fining, P0.fining_pass
+    return obs
+
 
 def test_the_gains_follow_simc_for_the_stored_step_test():
-    m = json.loads(GAINS_PATH.read_text())["glass_furnace"]["model"]
-    k, theta, tau_c = m["k"], m["theta"], m["tau_c"]
-    Kc = 1.0 / (k * (tau_c + theta))
-    params = tg.make_expert("glass_furnace").params
-    assert params.Kp == pytest.approx(Kc, rel=1e-9)
-    assert params.Ki == pytest.approx(Kc / (4.0 * (tau_c + theta)), rel=1e-9)
-    assert params.Kd == 0.0
+    """The store keeps k, tau and theta to four or five digits and Ti to 0.1 h of
+    30.7 h, so the gains agree within 0.2 %."""
+    m = STORED["model"]
+    k, tau, theta = m["k"], m["tau_h"], m["theta_h"]
+    raw_per_kg_s = 2.0 / (P0.fuel_max - P0.fuel_min)
+    kc = raw_per_kg_s * tau / (k * (theta + theta))
+    ti = min(tau, 4.0 * (theta + theta)) * 3600.0
+    assert STORED["Kp"] == pytest.approx(kc, rel=1e-3)
+    assert STORED["Ki"] == pytest.approx(kc / ti, rel=2e-3)
+    assert STORED["Kd"] == 0.0
 
 
-# Spec, stated before measuring the crown error: a furnace's crown PID holds
-# its temperature within 2 K. On held-out seeds, over the scored hold, the
-# true crown is within 2 K of its target on at least 95 % of steps, and
-# nothing trips.
-HELD_OUT = range(200, 210)
+def test_the_setpoint_sits_two_sigma_above_the_pass_mark():
+    assert STORED["backoff"] == pytest.approx(2.0 * STORED["model"]["sigma"])
 
 
-@pytest.mark.large
-@pytest.mark.xfail(
-    strict=True,
-    reason="Finding (2026-10-28): 88.8-97.0 % of hold steps within 2 K, 6 of 10 "
-    "seeds under 95 %, peaks 4.3-6.9 K. The grid-tuned gains it replaces score "
-    "the same (88.8-96.9 %, peaks 4.4-7.1 K): the misses are the firing "
-    "interruptions at each regenerator reversal, which a PI on the crown "
-    "only meets after the fact.",
-)
-def test_the_crown_holds_within_two_kelvin_on_held_out_seeds():
-    from target_gym.eval import scored_burn_in
+def test_at_its_setpoint_the_valve_holds_the_design_fuel():
+    pi = _pi()
+    u = float(pi(_obs(P0.fining_pass + STORED["backoff"]))[0])
+    fuel, _, _ = E.design_state()
+    assert float(E.to_fuel(u, P0)) == pytest.approx(fuel, abs=1e-4)
 
-    spec = REGISTRY["glass_furnace"]
-    env, p = spec.make_env(), spec.make_test_params()
-    step = jax.jit(env.step_env)
-    burn = scored_burn_in("glass_furnace", p)
-    for seed in HELD_OUT:
-        expert = tg.make_expert("glass_furnace").host()
-        expert.reset()
-        key = jax.random.PRNGKey(seed)
-        obs, state = env.reset_env(key, p)
-        inside = []
-        for t in range(int(p.max_steps_in_episode)):
-            key, k = jax.random.split(key)
-            obs, state, _, _, info = step(k, state, expert(np.asarray(obs)), p)
-            assert not bool(info["tripped"])
-            if t >= burn:
-                inside.append(abs(float(state.target_T_crown - state.T_crown)) <= 2.0)
-        assert np.mean(inside) >= 0.95, f"seed {seed}: {np.mean(inside):.3f}"
+
+def test_a_shortfall_opens_the_valve_by_the_proportional_gain():
+    """No integral: 0.01 short at Kp 2 opens the valve 0.02 above its rest."""
+    rest = float(_pi(Kp=2.0, Ki=0.0)(_obs(P0.fining_pass + STORED["backoff"]))[0])
+    short = float(
+        _pi(Kp=2.0, Ki=0.0)(_obs(P0.fining_pass + STORED["backoff"] - 0.01))[0]
+    )
+    assert short - rest == pytest.approx(0.02, rel=1e-4)
+
+
+def test_the_integral_stops_while_the_valve_is_at_its_limit():
+    """Ten steps pinned open by a large shortfall, then on the setpoint: with the
+    integral stopped the valve returns to its rest. Wound up, it would sit 0.06 higher
+    (10 steps x 0.5 x 120 s x 1e-4)."""
+    on = P0.fining_pass + STORED["backoff"]
+    rest = float(_pi(Kp=200.0, Ki=1e-4)(_obs(on))[0])
+    pi = _pi(Kp=200.0, Ki=1e-4)
+    for _ in range(10):
+        assert float(pi(_obs(on - 0.5))[0]) == 1.0
+    assert float(pi(_obs(on))[0]) == pytest.approx(rest, abs=1e-6)

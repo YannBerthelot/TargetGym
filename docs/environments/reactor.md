@@ -2,7 +2,7 @@
 
 <p align="center"><img src="../../videos/reactor/pid_output.gif" width="480px"/></p>
 
-Follow a drifting power demand on a 3 GW pressurised-water reactor with the control rods. Xenon poisoning gives the core a memory of hours, so a power change constrains what is reachable long after it is made; rod authority is tight and insertion is faster than withdrawal; and only power, coolant temperature and rod position are measured. Costs are in dollars.
+Run a day of a pressurized water reactor somewhere in the first 90 % of its fuel cycle, with control rods, soluble boron and the turbine's loading rate, knowing the day's load plan: take as much of the plan as the core can carry, hold the average coolant temperature within 1.6 K of its program on either side and the flux difference within 5 % of its target, keep the rods above their insertion limit, and dilute for the fuel's burnup, at the least cost in lost output and effluent. A scored run is charged at its end the boron its core then owes, against what it owed at the reset. Six scenarios weigh baseload days against five kinds of load-follow day (REALITY.md sections 6 and 7).
 
 ```python
 import target_gym as tg
@@ -12,11 +12,12 @@ env, params = tg.make("reactor")
 
 | | |
 |---|---|
-| Action space | `Box((1,))`, all actions in [-1, 1] |
-| Observation space | `Box((4,))` |
-| Tracked variable(s) | neutron power (normalised) |
-| Episode length | 864 steps of 10 s (2.4 h) |
-| Cite as | `reactor-v3` |
+| Action space | `Box((3,))`, all actions in [-1, 1] |
+| Observation space | `Box((16,))` |
+| Tracked variable(s) | Tavg (K) |
+| Episode length | 2880 steps of 30 s (24 h) |
+| Cite as | `reactor-v10` |
+| Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/reactor/PHYSICS.md) |
 
 ## Action space
@@ -26,28 +27,44 @@ actuator range inside the environment.
 
 | # | meaning | min | max |
 |---|---|---|---|
-| 0 | rho_ext_norm | -1 | 1 |
+| 0 | rod demand | -1 | 1 |
+| 1 | boron flow | -1 | 1 |
+| 2 | turbine loading rate | -1 | 1 |
 
 ## Observation space
 
-4 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[0]` against `obs[3]`.
+16 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[4]` against `obs[5]`.
 
 | # | meaning |
 |---|---|
-| 0 | `n`, neutron power relative to nominal (1 is full power) |
-| 1 | coolant temperature (K) |
-| 2 | rod position, normalised to [-1, 1] |
-| 3 | target `n` |
+| 0 | `n`, power relative to rated |
+| 1 | hot-leg temperature (K) |
+| 2 | rod position, +1 fully out, -1 fully in |
+| 3 | turbine load: the plan's, or while the turbine reloads after a trip's restart, the reload's |
+| 4 | `T_avg` (K) |
+| 5 | `T_ref` (K) |
+| 6 | `delta_I`, top minus bottom, a fraction of rated |
+| 7 | boron in the core (ppm), as the boronmeter read it 20 min ago |
+| 8 | hours until the planned ramp down starts, 0 once it has, 24 at most (the dispatch is day-ahead) |
+| 9 | hours until the planned ramp up starts, 0 once it has, 24 at most |
+| 10 | the recent power the starting xenon is balanced with (rule 16: operators know their power history); after a trip's restart, the power whose balance is the restart's xenon, 1 when it is above full power's |
+| 11 | the day's ramp rate, % of rated load a minute, as the dispatch gives it (owner, 2026-11-12) |
+| 12 | the day's minimum load, a fraction of rated, as the dispatch gives it |
+| 13 | the fraction of its cycle the core has burnt, which the operator's curve book is indexed by |
+| 14 | the dispatch plan's load now, a fraction of rated: what the turbine may take, where observation 3 is what it takes |
+| 15 | the offset's penalty deviation time over the last 24 h, in hours, as the process computer keeps it (NUREG-1431, B 3.2.3A) |
 
 ## Rewards
 
 See the environment's `compute_reward`.
 
 Every environment in this suite scores on one contract. The reward is
-minus the sum of three non-negative costs,
-`-(tracking_cost + running_cost + failure_cost)`. The running cost
-charges consumption and the failure cost charges trips out of the
-operating envelope. The reward is never positive, and its scale differs
+minus the sum of non-negative costs: a tracking cost where the task
+holds a target, a running cost for what the plant consumes or fails to
+deliver, and a failure cost for trips out of the operating envelope.
+This task's terms are `tracking`, `running`, `failure`, reported
+each step in `info["reward_terms"]`.
+The reward is never positive, and its scale differs
 by orders of magnitude between plants. Some plants are
 priced in dollars or euros and the rest are dimensionless; the
 [per-plant summary](../reward-shaping.md#per-plant-summary) says which.
@@ -55,24 +72,35 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Starting state
 
-`reset` samples the initial condition and the target; state has 12 fields.
+`reset` samples the initial condition and the target; state has 49 fields.
 
 ## Episode end
 
 **Termination.** None by default. Leaving the operating envelope trips the plant: the step that leaves it is charged the trip cost and sets `info["tripped"]` and `info["trip_cost"]`, and the plant restarts as `reset_env` would while the episode clock keeps running. Episodic use is optional: with `continuing = False` the plant is lost and `terminated` is raised on that step instead. See [Reward shaping](../reward-shaping.md#failure).
 
-**Truncation.** After 864 steps.
+**Truncation.** After 2880 steps.
 
 ## Baselines
 
-Recorded over 10 seeds of the 864-step episode (see [Baseline results](../baseline-results.md)). The reward is a cost, so a return closer to zero is better.
+The expert is the task's shipped controller, frozen as its reference.
 
-| controller | mean return | cost per step |
-|---|---|---|
-| PID | -5736 | 6.639 |
-| MPC | -1205 | 1.395 |
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `c8289a8bbd` (reactor-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
 
-The MPC beats the PID on 10 of 10 seeds and does not trip the plant on any of them.
+| Baseline | J (USD a step) | Saving | Interval | `baseload` | `edf_daily` | `krsko_slow` | `fast_return` | Trips |
+|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 43.22 | -9333.6 % | [-36086.6 %, -3907.3 %] | -21043.9 % | -5717.9 % | -45262.1 % | -4503.5 % | 30 |
+| Expert (the frozen reference) | 0.4582 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 0.1438 | +68.6 % | [+53.2 %, +71.7 %] | +5.3 % | +75.8 % | +36.1 % | +77.3 % | 0 |
+| PPO, 30 runs | 1.274e+05 | -27814126.5 % | [-88024491.7 %, -6959900.9 %] | -373622395.7 % | -2219638.1 % | -16990727.6 % | -2345280.8 % | 1198 |
+| SAC, 30 runs | 9416 | -2055199.6 % | [-6575449.6 %, -804485.1 %] | -26832868.5 % | -209802.8 % | -1674846.6 % | -159109.8 % | 1173 |
+
+PPO trained 30 runs of 204,800 steps in 179 s on 24 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 16936.3 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The room, the best line's saving over the expert, is +68.6 % [+53.2 %, +71.7 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/reactor.md) also gives the prices and what the task does not model.
 
 ## Arguments
 
@@ -80,50 +108,112 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 
 | parameter | value | unit |
 |---|---|---|
-| `delta_t` | 1 | s |
-| `max_steps_in_episode` | 864 | steps |
+| `delta_t` | 5 | s |
+| `max_steps_in_episode` | 2880 | steps |
+| `sensor_noise_scale` | 1 | - |
+| `actuator_dead_band` | 0 | fraction of span |
+| `actuator_stiction` | 0 | fraction of span |
+| `action_noise` | 0 | fraction of span |
+| `actuator_rate` | 0 | fraction of span per delta_t unit |
+| `actuator_lag` | 0 | delta_t units |
 | `Lambda_gen` | 0.0001 | s |
 | `alpha_fuel` | -3e-05 | 1/K |
-| `alpha_coolant` | -5e-05 | 1/K |
-| `T_fuel_ref` | 900 | K |
-| `T_coolant_ref` | 580 | K |
-| `rho_ext_min` | -0.01 | - |
-| `rho_ext_max` | 0.005 | - |
-| `rod_speed_insert` | 0.0004 | 1/s |
-| `rod_speed_withdraw` | 0.0002 | 1/s |
+| `alpha_coolant` | -0.00012 | 1/K |
+| `alpha_tilt` | -0.0003 | 1/K |
+| `T_fuel_ref` | 1051.4 | K |
+| `T_coolant_ref` | 580.2 | K |
+| `rho_ext_min` | -0.015 | - |
+| `rho_ext_max` | 0 | - |
+| `rod_speed` | 0.00526316 | 1/s |
+| `rod_stroke_steps` | 228 | steps |
+| `rod_park` | 0.0131579 | - |
+| `boron_ref` | 1690 | ppm |
+| `boron_worth` | -8e-05 | 1/ppm |
+| `dilution_flow` | 10 | kg/s |
+| `boration_flow` | 3 | kg/s |
+| `boric_acid_ppm` | 7800 | ppm |
+| `primary_mass` | 250000 | kg |
+| `boron_delay` | 20 | 30 s steps |
+| `alpha_coolant_end` | -0.0006 | 1/K |
+| `boron_worth_end` | -0.000109 | 1/ppm |
+| `turbine_rate` | 0.000833333 | 1/s |
+| `valve_margin` | 1.05 | fraction of rated steam flow |
+| `steam_slope` | 4618.5 | K |
+| `loading_stop` | 5.55556 | K |
+| `relief_temperature` | 570 | K |
+| `relief_accumulation` | 0.03 | fraction of the set pressure |
+| `sigma_x` | 2.72e-18 | cm^2 |
+| `D_diffusion` | 4.99301 | cm |
+| `alpha_power` | 3.64e-16 | cm^2 s |
+| `Sigma_f` | 0.14 | 1/cm |
+| `nu_Sigma_f` | 0.3904 | 1/cm |
+| `gamma_x` | 0.0046 | - |
+| `gamma_I` | 0.061 | - |
+| `H_core` | 365.8 | cm |
+| `Phi_full` | 2.69333e+13 | 1/cm^2/s |
 | `P_thermal_ref` | 3e+09 | W |
 | `C_fuel` | 3.3e+07 | J/K |
-| `C_coolant` | 7e+07 | J/K |
+| `C_coolant` | 4.7e+08 | J/K |
+| `C_cold` | 9.3e+08 | J/K |
 | `UA` | 6.6e+06 | W/K |
 | `m_dot_cp` | 9e+07 | W/K |
-| `T_inlet` | 555 | K |
-| `sigma_phi0` | 7.95e-05 | 1/s |
-| `gamma_ratio` | 0.049 | - |
+| `UA_sg` | 1.36364e+08 | W/K |
+| `C_sg` | 1e+09 | J/K |
+| `T_avg_no_load` | 564.8 | K |
+| `T_avg_full_load` | 580.2 | K |
+| `sigma_phi0` | 5.75372e-05 | 1/s |
+| `gamma_ratio` | 0.0754098 | - |
 | `rho_Xe_full` | 0.025 | - |
 | `n_min` | 0.01 | - |
-| `precision_floor` | 0.0001 | - |
-| `n_max` | 1.5 | - |
+| `precision_floor` | 0.05 | K |
+| `n_max` | 1.09 | - |
 | `T_fuel_max` | 1473 | K |
 | `T_fuel_min` | 500 | K |
-| `T_coolant_max` | 620 | K |
-| `T_coolant_min` | 500 | K |
+| `T_coolant_max` | 610 | K |
+| `T_avg_min` | 556 | K |
+| `floor_allowed` | 900 | s |
 | `rod_motion_weight` | 0.02 | - |
-| `reward_band` | 0.03 | - |
-| `demand_theta` | 0.00015 | 1/s |
-| `demand_sigma` | 0.0025 | 1/s^0.5 |
+| `load_min` | 0.5 | - |
+| `load_ramp_rate` | 0.000333333 | 1/s |
+| `demand_theta` | 0.00333333 | 1/s |
+| `demand_sigma` | 0.000408 | 1/s^0.5 |
 | `P_electric_GW` | 1 | GW |
 | `spot_price_per_MWh` | 80 | $/MWh |
-| `imbalance_factor` | 3 | - |
-| `initial_T_fuel` | 900 | K |
-| `initial_T_coolant` | 580 | K |
+| `initial_tilt_share` | 0.108147 | - |
 | `reward_version` | 2 | - |
-| `e_floor` | 0.00451 | - |
-| `e_tol` | 0 | - |
+| `e_floor` | 0.05 | K |
+| `e_tol` | 1.6 | K |
 | `tracking_exponent` | 1 | - |
-| `imbalance_multiple` | 1.25 | - |
-| `rod_wear_weight` | 1 | - |
+| `imbalance_multiple` | 0.0023 | 1/K |
+| `rod_step_price` | 0 | $/step |
+| `ao_band` | 0.05 | - |
+| `ao_ref` | 0 | - |
+| `ao_allowed` | 3600 | s |
+| `ao_half_power` | 0.5 |  |
+| `ao_free_power` | 0.15 |  |
+| `derate_to` | 0.5 |  |
+| `derate_price_per_MWh` | 80 | $/MWh |
+| `ao_strict_power` | 0.9 |  |
+| `ao_strict_allowed` | 1800 | s |
+| `ao_limit_high` | 0.11 | - |
+| `ao_limit_low` | 0.31 | - |
+| `ao_limit_allowed` | 1800 | s |
+| `ril_full` | 0.22 |  |
+| `ril_half` | 0.78 |  |
+| `ril_restore` | 7200 | s |
+| `ril_allowed` | 28800 | s |
+| `dnb_margin` | 2.83333 | K |
+| `dnb_restore` | 7200 | s |
+| `dnb_allowed` | 28800 | s |
+| `mode_2_load` | 0.05 | - |
+| `effluent_price` | 0.0628 | $/kg |
 | `failure_cost` | 666.667 | reward |
-| `restart_steps` | 17280 | steps |
-| `rho_floor_tracking` | 1.25278 | reward |
-| `rho_floor` | 1.25278 | reward |
+| `restart_steps` | 5760 | steps |
+| `standby_steps` | 720 | steps |
+| `restart_load` | 0.15 | fraction of rated load |
+| `reload_knee` | 0.5 | fraction of rated load |
+| `reload_fast_rate` | 4.16667e-05 | 1/s |
+| `reload_rate` | 8.33333e-06 | 1/s |
+| `rho_floor_tracking` | 0.0766667 | reward |
+| `rho_floor` | 0.0766667 | reward |
 

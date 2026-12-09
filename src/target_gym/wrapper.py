@@ -61,6 +61,10 @@ class GymnasiumEnv(gym.Env):
                 dtype=np.float32,
             )
 
+        # Compiled once. Called as plain Python, a task's sub-step loops are
+        # rebuilt and compiled again on every step, and JAX keeps each program.
+        self._step = jax.jit(self.jax_env.step_env)
+
         # Internal state
         self.state = None
         self.env_params = (
@@ -79,8 +83,7 @@ class GymnasiumEnv(gym.Env):
         super().reset(seed=seed)
         if seed is not None:
             self.key = jax.random.PRNGKey(seed)
-        # A fresh subkey per call: reusing one key gave every unseeded
-        # episode the same start and every trip restart the same draw.
+        # A fresh subkey per call, so unseeded episodes start differently.
         self.key, key = jax.random.split(self.key)
         obs, self.state = self.jax_env.reset_env(key, self.env_params)
         self.frames = []
@@ -96,22 +99,19 @@ class GymnasiumEnv(gym.Env):
 
     def step(self, action: np.ndarray):
         self.key, key = jax.random.split(self.key)
-        obs, new_state, reward, terminated, info = self.jax_env.step_env(
+        obs, new_state, reward, terminated, info = self._step(
             key,
             self.state,
             jnp.array(action, dtype=jnp.float32),
             self.env_params,
         )
         self.state = new_state
-        # `step_env` reports natural termination only; the time limit is
-        # the env's `is_truncated`. Gymnasium wants the two apart, so
-        # report the real flag instead of the hardcoded False this used
-        # to return.
+        # `step_env` reports natural termination only; the time limit is the
+        # env's `is_truncated`, which Gymnasium wants apart.
         truncated = self.jax_env.is_truncated(new_state, self.env_params)
         # NumPy like the rest of the step: Gymnasium compares info leaves as
-        # NumPy or Python values and has no case for JAX's. It compares
-        # anything else with ``==``, which a state dataclass with an array
-        # field cannot answer, so the state goes out as a plain dict.
+        # NumPy or Python values. A state dataclass with an array field cannot
+        # be compared with ``==``, so the state goes out as a plain dict.
         info = jax.tree_util.tree_map(np.asarray, info)
         info["last_state"] = serialization.to_state_dict(info["last_state"])
         return (
@@ -129,12 +129,9 @@ class GymnasiumEnv(gym.Env):
         self.frames = frames
 
         if self.render_mode == "human":
-            # Only the renderers that open a pygame window hand a screen
-            # back; the ones rebuilt on the shared instrument kit draw to
-            # an image and return None. Pumping an uninitialised video
-            # system raises, so an environment whose renderer never opened
-            # a window is not asked about its events -- ``render()`` still
-            # produces the frame, it just does not display it live.
+            # Only renderers that open a pygame window hand a screen back.
+            # Pumping an uninitialised video system raises, so an environment
+            # with no window is not asked about its events.
             if self.screen is not None:
                 import pygame
 

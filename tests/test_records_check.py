@@ -14,18 +14,12 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "python-app.yml"
 
 #: Every test that reads the rows the ``re-record`` label writes
-#: (``baseline_returns.json`` and ``protocol_results.json``), by file.
-RECORD_CHECKS = {
-    "tests/experts/test_mpc_baselines.py": {
-        "test_recorded_baseline_still_describes_this_tree",
-        "test_mpc_controls_at_least_as_well_as_the_pid",
-        "test_an_oracle_under_the_rule_beats_its_expert_on_every_seed",
-    },
-    "tests/test_reward_contract.py": {
-        "test_recorded_protocol_row_still_describes_this_tree",
-        "test_mpc_does_not_beat_a_measured_floor",
-        "test_the_recorded_mpc_cost_is_what_the_mpc_measures_now",
-    },
+#: (``baseline_returns.json`` and ``protocol_results.json``), by file. The
+#: charter-era ones retired with the v1 records (owner, 2026-12-09), so these
+#: files hold none, and a records mark that returns there is caught.
+RECORD_CHECKS: dict[str, set[str]] = {
+    "tests/experts/test_mpc_baselines.py": set(),
+    "tests/test_reward_contract.py": set(),
 }
 
 
@@ -70,3 +64,26 @@ def test_the_tests_wait_for_the_record_checks():
     for name in testing:
         needs = jobs[name].get("needs", [])
         assert "records" in ([needs] if isinstance(needs, str) else needs), name
+
+
+def test_a_stack_sensitive_line_is_held_on_its_own_stack_in_its_own_job():
+    """wind_turbine's doing-nothing line is held to its v1 record on the stack
+    that recorded it, and on the records job's stack to its trips and its
+    scenarios only (owner, 2026-12-04, "Strict on its own stack"): a job of its
+    own runs the ``own_stack`` tests on Python 3.14 from the lock, after
+    ``records``, and fails on a skip, which would mean that stack did not
+    install."""
+    import yaml
+
+    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+    own = [
+        name
+        for name, job in jobs.items()
+        if any("own_stack" in step.get("run", "") for step in job.get("steps", []))
+    ]
+    assert own == ["own-stack"], own
+    job = jobs["own-stack"]
+    assert job["env"]["UV_PYTHON"] == "3.14"
+    run = "\n".join(step.get("run", "") for step in job["steps"])
+    assert '-m "own_stack and not records"' in run
+    assert "skipped" in run

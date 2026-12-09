@@ -34,15 +34,17 @@ pytest -m learning
 ```
 
 ```bash
-pytest                   # small, on every core
+pytest                   # small, in one process
+pytest -n 2              # small, on two workers (each is a JAX process of several GB)
 pytest -m medium -n 2    # medium; two workers keep two big compiles in memory
+pytest -m solo -n 0      # the tests that fill a runner, one at a time
 pytest -m large          # large
 pytest -m records        # records
 pytest -m ""             # everything
 ```
 
-A later `-m` replaces the default one, and `-n0` runs serially, which `--pdb`
-needs.
+A later `-m` replaces the default one. Keep `-n auto` for CI or a machine with
+the memory: on a 14-core laptop it took 123 GB.
 
 Every run ends with its 15 slowest tests, so a test that outgrows its size
 shows up there before it shows up in the budget.
@@ -56,9 +58,16 @@ property needs. That is how the glass furnace and boiler drum tests went from
 125 s and 44 s to a few seconds without changing an assertion.
 
 Mark it `medium` when it starts another process (`subprocess`, or moviepy
-running ffmpeg to write a video), or when it compiles an aircraft planner or
-gradient tuner. Those compiles peak at 2.5 to 5 GB and take up to three
-minutes on a cold cache; four at once shut CI runners down on 2026-10-27.
+running ffmpeg to write a video), or when its compile takes minutes on a cold
+cache, as an aircraft planner's does.
+
+Size and memory are separate. A test whose compile fills most of a CI runner,
+over 6 GB resident when measured alone, runs alone: `tests/conftest.py` lists
+it in `FILLS_A_RUNNER` with its measured peak and marks it `solo`, and CI runs
+the solo tests of each tier on one worker after the rest of that tier. Three
+formation compiles are small tests run that way; the aircraft gradient tuners
+and planners on the list are medium as well. Two such tests on the two
+workers of one 16 GB runner shut it down.
 
 Mark it `large` when the property only shows at the scored length: a closed
 loop that holds its target, a PID that beats the best constant action, a check

@@ -4,7 +4,8 @@ The schematic is the compressor map at the current speed: the pressure-rise
 characteristic against the flow coefficient, the surge line at its peak, the
 anti-surge controller's control line to the right of it, the throttle curves
 the plenum sees, and the operating point. The gauges and strips put the header
-pressure beside its setpoint and the surge margin beside the trip.
+pressure beside its setpoint and zone, the surge margin beside the control
+line, and the surge counter beside its trip count.
 """
 
 import numpy as np
@@ -13,15 +14,29 @@ from target_gym import render_kit as rk
 from target_gym.compressor_surge.env import (
     KPA,
     characteristic,
+    compute_reward,
     consumer_flow,
     demand_opening,
     live_target,
     recycle_flow,
     suction_density,
+    surge_count,
     surge_flow_per_speed,
 )
 
-HISTORY_KEYS = ("t", "dp", "p_ref", "margin", "N", "x", "m_c", "m_d")
+HISTORY_KEYS = (
+    "t",
+    "dp",
+    "p_ref",
+    "lo",
+    "hi",
+    "margin",
+    "N",
+    "x",
+    "m_c",
+    "m_d",
+    "reward",
+)
 
 # Map extent in (Phi, Psi), and where it sits in the schematic's unit square.
 _PHI_LO, _PHI_HI = -0.05, 0.85
@@ -75,13 +90,26 @@ def _draw_map(ax, state, params, opening, control_line):
     u, v = _to_axes(phi[keep], psi[keep])
     ax.plot(u, v, color=rk.CYAN, lw=2.0, zorder=3)
 
-    # Surge line at the peak (the trip) and the controller's control line.
+    # The map's surge line at its peak and the controller's control line, and
+    # the machine's own surge line, off the map by the hidden ``line_shift``.
     phi_surge = 2.0 * params.W
     u_s, _ = _to_axes(phi_surge, _PSI_LO)
     ax.plot([u_s, u_s], [_Y0, _Y1], color=rk.RED, lw=1.4, zorder=2)
     rk.label(
         ax, float(u_s) - 0.01, _Y1 + 0.03, "SURGE", color=rk.RED, size=7, ha="right"
     )
+    shift = float(state.line_shift)
+    if shift:
+        u_t, _ = _to_axes(phi_surge * (1.0 + shift), _PSI_LO)
+        ax.plot([u_t, u_t], [_Y0, _Y1], color=rk.RED, lw=1.0, ls=":", zorder=2)
+        rk.label(
+            ax,
+            float(u_t) - 0.01,
+            _Y0 + 0.04,
+            "machine ●",
+            color=rk.PURPLE,
+            ha="right" if shift < 0 else "left",
+        )
     u_c, _ = _to_axes(phi_surge * (1.0 + control_line), _PSI_LO)
     ax.plot([u_c, u_c], [_Y0, _Y1], color=rk.AMBER, lw=1.0, ls="--", zorder=2)
     rk.label(
@@ -113,6 +141,19 @@ def _draw_map(ax, state, params, opening, control_line):
     )
     rk.glow(ax, float(u_op), float(v_op), 0.03, color=rk.ORANGE, strength=1.2)
     ax.plot([u_op], [v_op], "o", color=rk.ORANGE, ms=7, zorder=6)
+    n = int(surge_count(state, params, np))
+    trip_n = params.surge_trip_count
+    c = rk.DIM if n == 0 else (rk.AMBER if n < trip_n - 1 else rk.RED)
+    rk.label(
+        ax,
+        _X0 + 0.02,
+        _Y1 - 0.02,
+        f"SURGES {n} / {trip_n} in {params.surge_window:.0f} s",
+        color=c,
+        size=8,
+        weight="bold",
+        ha="left",
+    )
     rk.caption(
         ax,
         f"speed {100 * N:.1f} %  ·  dotted: consumer throttle (green), with recycle (purple)",
@@ -122,7 +163,9 @@ def _draw_map(ax, state, params, opening, control_line):
 def render_compressor_surge(state, params, step, history):
     # The control line lives with the controllers, outside the version stamp;
     # imported here so the physics never depends on it.
-    from target_gym.compressor_surge.experts import SURGE_CONTROL_LINE
+    from target_gym.compressor_surge.experts import load_gains
+
+    control_line = load_gains()["surge_line"]
 
     tau = int(state.block_clock) * params.delta_t
     opening = float(
@@ -136,22 +179,29 @@ def render_compressor_surge(state, params, step, history):
     m_d = float(consumer_flow(float(state.dp), opening, params, np))
     margin = m_c / (float(surge_flow_per_speed(params)) * N) - 1.0
     err = abs(dp - target)
+    band = params.header_band / KPA
+    surges = int(surge_count(state, params, np))
 
     history["t"].append(step * params.delta_t)
     history["dp"].append(dp)
     history["p_ref"].append(target)
+    history["lo"].append(target - band)
+    history["hi"].append(target + band)
+    history["reward"].append(float(compute_reward(state, params)))
     history["margin"].append(100.0 * margin)
     history["N"].append(100.0 * N)
     history["x"].append(100.0 * x)
     history["m_c"].append(m_c)
     history["m_d"].append(m_d)
 
-    # WATCH inside the control line or a kPa off, ALARM near the line.
-    status = (
-        rk.ALARM
-        if margin <= 0.5 * SURGE_CONTROL_LINE or err >= 3.0
-        else (rk.WATCH if margin < SURGE_CONTROL_LINE or err >= 1.0 else rk.NOMINAL)
-    )
+    # ALARM one surge short of the trip or deep inside the control line;
+    # WATCH outside the header zone, inside the control line, or after a surge.
+    if surges >= params.surge_trip_count - 1 or margin <= 0.5 * control_line:
+        status = rk.ALARM
+    elif surges > 0 or margin < control_line or err > band:
+        status = rk.WATCH
+    else:
+        status = rk.NOMINAL
 
     dp_span = _DP_HI - _DP_LO
     speed_span = params.N_max - params.N_min
@@ -179,7 +229,8 @@ def render_compressor_surge(state, params, step, history):
             rk.GREEN,
             bipolar=True,
             neg_color=rk.RED,
-            target_frac=SURGE_CONTROL_LINE / _MARGIN_HI,
+            # A bipolar bar's markers read 0..1 across the whole bar.
+            target_frac=0.5 * (1.0 + control_line / _MARGIN_HI),
         ),
         rk.Gauge(
             "DEMAND DEV",
@@ -192,6 +243,14 @@ def render_compressor_surge(state, params, step, history):
             neg_color=rk.PINK,
             hidden=True,
         ),
+        rk.Gauge(
+            "SURGE COUNT",
+            f"{surges} / {params.surge_trip_count}",
+            surges / params.surge_trip_count,
+            rk.RED,
+            limit_frac=1.0,
+        ),
+        rk.cost_gauge(history["reward"], params, "kJ"),
     ]
 
     strips = [
@@ -199,6 +258,8 @@ def render_compressor_surge(state, params, step, history):
             history["t"],
             [
                 rk.Series(history["dp"], "header", rk.CYAN, fill_to=history["p_ref"]),
+                rk.Series(history["lo"], "zone", rk.GREEN, ls=":", lw=0.9),
+                rk.Series(history["hi"], "_zone_hi", rk.GREEN, ls=":", lw=0.9),
                 rk.Series(
                     history["p_ref"], "setpoint", "white", ls="--", lw=1.0, alpha=0.6
                 ),
@@ -212,7 +273,7 @@ def render_compressor_surge(state, params, step, history):
             xlabel="seconds",
             lines=[
                 (0.0, rk.RED, "surge"),
-                (100.0 * SURGE_CONTROL_LINE, rk.AMBER, "control line"),
+                (100.0 * control_line, rk.AMBER, "control line"),
             ],
         ),
     ]
@@ -220,12 +281,13 @@ def render_compressor_surge(state, params, step, history):
         title="COMPRESSOR SURGE  ·  HEADER PRESSURE",
         step=step,
         elapsed_s=step * params.delta_t * params.time_unit_seconds,
-        schematic=lambda ax: _draw_map(ax, state, params, opening, SURGE_CONTROL_LINE),
+        schematic=lambda ax: _draw_map(ax, state, params, opening, control_line),
         schematic_title="COMPRESSOR MAP",
         gauges=gauges,
         strips=strips,
         status=status,
-        subtitle="speed and recycle are the inputs  ·  the plant trips at the surge line",
+        subtitle="speed and recycle are the inputs  ·  trips on "
+        f"{params.surge_trip_count} surges in {params.surge_window:.0f} s",
     )
     return rk.finish(fig), history
 

@@ -199,3 +199,4 @@ test_readme.py
 
 # XLA persistent compilation cache (see tests/conftest.py)
 .jax_cache/
+.v1_episodes/

@@ -24,10 +24,8 @@ schedules and the same noise, and their per-episode costs can be compared
 episode by episode. The convention (:func:`episode_keys`):
 ``k_reset, k_steps = split(key)``, the episodes reset on ``split(k_reset, n)``
 and step ``t`` of episode ``i`` on ``split(k_steps, T n).reshape(T, n, 2)[t,
-i]`` (the convention of TargetFoundation's paired runs, which a policy run
-here reproduces action for action, the rewards to float rounding); the
-policy's own key is ``fold_in(key, 1)``. Each step gets its own key, as in
-gymnax. It is the only loop here: seed ``s`` of ``runners.rollout``,
+i]``; the policy's own key is ``fold_in(key, 1)``. Each step gets its own key,
+as in gymnax. It is the only loop here: seed ``s`` of ``runners.rollout``,
 ``eval.run_episode`` and the recorded baselines is the one-episode run on
 ``PRNGKey(s)``.
 
@@ -64,7 +62,7 @@ from typing import (
 
 import numpy as np
 
-from target_gym.eval import Episode, evaluate, fixed_settle, hold_settings
+from target_gym.eval import Episode, evaluate, fixed_lead, fixed_settle, hold_settings
 
 
 class Unsupported(Exception):
@@ -136,7 +134,8 @@ _OUTPUT_FLOORS: dict[str, tuple[tuple[str, float], ...]] = {
     "plane3d_racetrack": (("e_floor_altitude", 1.0),),
     "plane3d_figure8": (("e_floor_path", 1.0),),  # the distance to the curve
     "patrol": (("e_floor_slot", 1.0),),
-    "patrol_bearing_only": (("e_floor_slot", 1.0),),  # its measured slot range
+    "patrol_range_bearing": (("e_floor_slot", 1.0),),  # its measured slot range
+    "wake_surf": (("e_floor_slot", 1.0),),
     "formation": (("e_floor_altitude", 1.0), ("e_floor_slot", 1.0)),
     "distillation": (("e_floor_top", 1.0), ("e_floor_bottom", 1.0)),  # yD, xB
     "boiler_drum": (("e_floor_level", 1.0), ("e_floor_pressure", 1.0)),
@@ -201,29 +200,50 @@ def task_info(
 
 #: A step is a change when it moves a target this many times further than the
 #: target's median step over the episode. A schedule holds between changes, so
-#: its median step is zero; a drift moves every step, and a Gaussian increment
-#: ten times its median (6.7 standard deviations) does not occur by chance.
+#: its median step is zero; a drift moves every step and never reaches ten times
+#: its median.
 _CHANGE_OVER_MEDIAN_STEP = 10.0
 #: Relative movement below which a held target has only been rounded.
 _ROUNDING = 1e-6
 
 
-def target_changes(targets: np.ndarray, first: np.ndarray) -> np.ndarray:
+def target_changes(
+    targets: np.ndarray, first: np.ndarray, restarts: np.ndarray | None = None
+) -> np.ndarray:
     """``(T,)`` bool: a new target became active at the step, the rule
     :func:`target_gym.eval.run_episode` splits cycles by. Some target moved
     since the previous step by more than ``_CHANGE_OVER_MEDIAN_STEP`` times
     its median step over the episode, and by more than rounding. Every step of
     a schedule counts however small next to the target's value; a drifting or
-    smooth target, which moves about as much every step, never does.
-    ``targets`` ``(T, n_out)``, ``first`` the targets at reset."""
+    smooth target, which moves about as much every step, never does. A run of
+    such steps is one move, counted where it starts, so a ramp is not a change
+    per step.
+
+    A restart after a trip is a fresh draw of the plant, not a move: the target
+    jumps because of the run, not the schedule. It shows for two steps, the
+    reset's own target on the step of the trip, then the schedule's level at the
+    clock on the next. ``restarts`` ``(T,)`` marks the trips, and both steps are
+    left out, so a policy that trips is held over the same steps as one that does
+    not. A scheduled move landing on either step cannot be told from the restart,
+    and is not counted. ``targets`` ``(T, n_out)``, ``first`` the targets at reset.
+    """
     targets = np.asarray(targets, float)
+    kept = np.ones(len(targets), bool)
+    if restarts is not None:
+        tripped = np.asarray(restarts, bool)
+        kept = ~(tripped | np.concatenate([[False], tripped[:-1]]))
+    changes = np.zeros(len(targets), bool)
+    if not kept.any():
+        return changes
     prev = np.vstack([np.asarray(first, float)[None], targets[:-1]])
     step = np.abs(targets - prev)
     scale = np.abs(np.vstack([prev, targets])).max(axis=0)
     floor = np.maximum(
-        _CHANGE_OVER_MEDIAN_STEP * np.median(step, axis=0), _ROUNDING * scale
+        _CHANGE_OVER_MEDIAN_STEP * np.median(step[kept], axis=0), _ROUNDING * scale
     )
-    return (step > floor).any(axis=1)
+    moved = (step[kept] > floor).any(axis=1)
+    changes[kept] = moved & ~np.concatenate([[False], moved[:-1]])
+    return changes
 
 
 def episode_keys(key, n: int, n_steps: int):
@@ -236,6 +256,44 @@ def episode_keys(key, n: int, n_steps: int):
     return jax.random.split(k_reset, n), steps
 
 
+def seed_keys(seeds, n_steps: int):
+    """The keys of one episode per seed: the reset keys ``(len(seeds), 2)`` and
+    the step keys ``(n_steps, len(seeds), 2)``, seed ``s``'s being
+    ``episode_keys(PRNGKey(s), 1, n_steps)``. They are joined on the host because
+    ``jnp.concatenate`` over the seeds compiles one program with an operand per
+    seed, in time growing about as the cube of their number."""
+    import jax
+    import jax.numpy as jnp
+
+    pairs = [episode_keys(jax.random.PRNGKey(int(s)), 1, n_steps) for s in seeds]
+    reset = np.concatenate([np.asarray(r) for r, _ in pairs])
+    steps = np.concatenate([np.asarray(k) for _, k in pairs], axis=1)
+    return jnp.asarray(reset), jnp.asarray(steps)
+
+
+def seed_params(env, params, seed: int):
+    """The parameters seed ``seed`` runs on: ``params``, or what the plant's
+    ``params_for_seed`` makes of them where its protocol places something by
+    the seed (the compressor's machine, one per tenth of its range over ten
+    seeds). Every protocol run that resets a seed goes through here, so a seed
+    names the same episode in ``run_policy``, the ceiling and the scripts."""
+    hook = getattr(env, "params_for_seed", None)
+    return params if hook is None else hook(params, seed)
+
+
+def _per_seed(env, params, seeds, batched: bool):
+    """``seed_params`` for each seed, stacked on a leading episode axis;
+    ``batched`` params already have that axis."""
+    import jax
+    import jax.numpy as jnp
+
+    rows = [
+        seed_params(env, jax.tree.map(lambda x: x[i], params) if batched else params, s)
+        for i, s in enumerate(seeds)
+    ]
+    return jax.tree.map(lambda *xs: jnp.stack([jnp.asarray(x) for x in xs]), *rows)
+
+
 @functools.lru_cache(maxsize=None)
 def _batched(env, per_episode_params: bool):
     """The vmapped, jitted reset, step and reward terms of ``env``, built once
@@ -244,8 +302,12 @@ def _batched(env, per_episode_params: bool):
     import jax
     import jax.numpy as jnp
 
+    from target_gym.base import true_obs as plant_now
+
     pa = 0 if per_episode_params else None
     step_all = jax.vmap(env.step_env, in_axes=(0, 0, 0, pa))
+    true_obs = jax.vmap(lambda state, p: plant_now(env, state, p), in_axes=(0, pa))
+    instrumented = bool(getattr(env, "readings", ()))
 
     def advance(keys, state, obs, action, params, done):
         obs_n, state_n, r, term, info = step_all(keys, state, action, params)
@@ -256,7 +318,9 @@ def _batched(env, per_episode_params: bool):
                 jnp.reshape(live, live.shape + (1,) * (new.ndim - 1)), new, old
             )
 
-        return freeze(obs_n, obs), jax.tree.map(freeze, state_n, state), r, term, info
+        obs_n, state_n = freeze(obs_n, obs), jax.tree.map(freeze, state_n, state)
+        true = true_obs(state_n, params) if instrumented else obs_n
+        return obs_n, state_n, true, r, term, info
 
     terms_fn = getattr(env, "reward_terms", None)
     return (
@@ -281,9 +345,12 @@ def run_policy(
 
     Returns per-episode, per-step arrays ``(n, T)``: ``reward``, ``tripped``
     (``info["tripped"]``, False where the plant reports none), ``in_band``
-    (every tracked error within ``e_floor``), ``target_change``, ``action``
-    ``(n, T, n_act)``, ``value`` / ``target`` ``(n, T, n_out)`` (the measured
-    outputs and their targets after the step; ``value0`` / ``target0``
+    (every tracked error within ``e_floor``, on the true outputs, since this
+    KPI describes the plant and not its instruments), ``applied`` ``(n, T,
+    n_act)``, what the actuator did with each action, ``target_change``,
+    ``action`` ``(n, T, n_act)``, ``value`` / ``target`` ``(n, T, n_out)`` (the
+    outputs as the policy read them, and their targets, after the step;
+    ``value0`` / ``target0``
     ``(n, n_out)`` at the reset), ``terminated`` (latched from
     the step on which the episode terminated), and ``info_error`` where the
     plant reports its true tracking error; ``action_low`` / ``action_high``, the
@@ -298,7 +365,9 @@ def run_policy(
     here) on the state after the step, its parameters, and whether the step
     tripped (False where the plant reports no trips; after a trip the state is
     the restarted plant, so ``tripped`` is how a function scores that step).
-    Returned as ``records`` (name -> ``(n, T)``).
+    Returned as ``records`` (name -> ``(n, T)``). A plant that stores what it
+    buys (``env.stored_value(state, params)``) has that value recorded too, as
+    ``stored_value``, for its evaluation's edge charge (``evaluation.Evaluation``).
 
     ``seeds`` replaces ``key``: episode ``i`` is then the one-episode run on
     ``PRNGKey(seeds[i])``, as ``runners.rollout`` and ``eval.run_episode`` run
@@ -308,6 +377,9 @@ def run_policy(
 
     n = task.n_episodes
     T = int(task.max_steps.max()) if n_steps is None else int(n_steps)
+    if seeds is not None and hasattr(env, "params_for_seed"):
+        params = _per_seed(env, params, seeds, per_episode_params)
+        per_episode_params = True
     pa = 0 if per_episode_params else None
     if seeds is None:
         reset_keys, step_keys = episode_keys(key, n, T)
@@ -315,9 +387,7 @@ def run_policy(
         if len(seeds) != n:
             raise ValueError(f"{len(seeds)} seeds for {n} episodes")
         key = jax.random.PRNGKey(seeds[0])
-        pairs = [episode_keys(jax.random.PRNGKey(s), 1, T) for s in seeds]
-        reset_keys = jnp.concatenate([r for r, _ in pairs])
-        step_keys = jnp.concatenate([k for _, k in pairs], axis=1)
+        reset_keys, step_keys = seed_keys(seeds, T)
     try:
         reset, advance, terms_b = _batched(env, per_episode_params)
     except TypeError:  # an unhashable env: built for this run alone
@@ -327,6 +397,9 @@ def run_policy(
     first_target = np.asarray(obs)[:, list(task.target_index)]
     carry = policy.reset(jax.random.fold_in(key, 1), obs, task)
     oracle = bool(getattr(policy, "oracle", False))
+    stored = getattr(env, "stored_value", None)
+    if stored is not None:  # what an evaluation's edge charge reads
+        record = {"stored_value": lambda s, p, _: stored(s, p), **(record or {})}
     record_b = {
         k: jax.jit(jax.vmap(fn, in_axes=(0, pa, 0))) for k, fn in (record or {}).items()
     }
@@ -334,9 +407,8 @@ def run_policy(
     vi, ti = list(task.value_index), list(task.target_index)
     done = np.zeros(n, bool)
     length = np.minimum(task.max_steps, T).astype(int)
-    rec: dict[str, list] = {
-        k: [] for k in ("reward", "tripped", "terminated", "action", "value", "target")
-    }
+    names = ("reward", "tripped", "terminated", "action", "applied", "value", "target")
+    rec: dict[str, list] = {k: [] for k in names}
     err_rec, band_rec, terms_rec = [], [], {}
     t0 = time.perf_counter()
     for t in range(T):
@@ -345,7 +417,7 @@ def run_policy(
         else:
             action, carry = policy.act(carry, obs, t)
         action = jnp.reshape(jnp.asarray(action, jnp.float32), (n, task.n_act))
-        obs, state, r, term, info = advance(
+        obs, state, true, r, term, info = advance(
             step_keys[t], state, obs, action, params, jnp.asarray(done)
         )
         o = np.asarray(obs)
@@ -358,9 +430,12 @@ def run_policy(
                 np.asarray(fn(state, params, jnp.asarray(tripped)), float)
             )
         rec["action"].append(np.asarray(action))
+        applied = info.get("applied_action") if isinstance(info, dict) else None
+        applied = action if applied is None else applied
+        rec["applied"].append(np.reshape(np.asarray(applied), (n, task.n_act)))
         rec["value"].append(o[:, vi])
         rec["target"].append(o[:, ti])
-        band_rec.append(task.in_band(o))
+        band_rec.append(task.in_band(np.asarray(true)))
         if isinstance(info, dict) and "error" in info:
             err_rec.append(np.asarray(info["error"], float))
         step_terms = info.get("reward_terms") if isinstance(info, dict) else None
@@ -375,7 +450,10 @@ def run_policy(
     out: dict[str, Any] = {k: np.stack(v, axis=1) for k, v in rec.items()}
     out["in_band"] = np.stack(band_rec, axis=1)
     out["target_change"] = np.stack(
-        [target_changes(out["target"][i], first_target[i]) for i in range(n)]
+        [
+            target_changes(out["target"][i], first_target[i], out["tripped"][i])
+            for i in range(n)
+        ]
     )
     if err_rec:
         out["info_error"] = np.stack(err_rec, axis=1)
@@ -384,6 +462,7 @@ def run_policy(
     out["value0"], out["target0"] = first_value, first_target
     out["action_low"], out["action_high"] = task.action_low, task.action_high
     out["length"] = length
+    out["lead"] = fixed_lead(task.name)
     out["carry"] = carry  # the policy's final carry, for its own diagnostics
     out["wall_s"] = time.perf_counter() - t0
     return out
@@ -392,14 +471,14 @@ def run_policy(
 def episodes_of(rollout: Mapping[str, Any]) -> list[Episode]:
     """The protocol's :class:`~target_gym.eval.Episode` records of a
     :func:`run_policy` rollout, each cut at its own length. The actions are
-    clipped to the box, as the plant reads them, and given as fractions of
-    their span. A quantity the rollout recorded joins the terms."""
+    what the actuator applied, as fractions of their span. A quantity the
+    rollout recorded joins the terms."""
     out = []
     low = np.ravel(rollout["action_low"])
     span = np.ravel(rollout["action_high"]) - low
     named = {**rollout["terms"], **rollout.get("records", {})}
     for i, L in enumerate(np.asarray(rollout["length"], int)):
-        actions = np.asarray(rollout["action"][i, :L], float)
+        actions = np.asarray(rollout["applied"][i, :L], float)
         out.append(
             Episode(
                 cost=-np.asarray(rollout["reward"][i, :L], float),
@@ -408,6 +487,7 @@ def episodes_of(rollout: Mapping[str, Any]) -> list[Episode]:
                 failed=np.asarray(rollout["tripped"][i, :L], bool),
                 terms={k: np.asarray(v[i, :L], float) for k, v in named.items()},
                 actions=np.clip((actions - low) / span, 0.0, 1.0),
+                lead=rollout.get("lead", 0),
             )
         )
     return out
@@ -562,20 +642,37 @@ def shipped_policy(kind: str = "pid", test_params: bool = True) -> CallablePolic
     ``"mpc"``, ``runners.baseline_policy``) as a :class:`Policy`; a task
     without one, or not registered here, is :class:`Unsupported`. The MPC
     plans on the task's parameters, so ``test_params`` must match the run's
-    (:func:`run_policy_on_benchmark`: the registered task by default)."""
+    (:func:`run_policy_on_benchmark`: the registered task by default).
+
+    ``bind(env, params, seeds)`` sets the run's own params, as
+    ``reference_ladder.run_suite`` binds each scenario's: the oracle is the
+    problem definition, so it then plans on the scenario's values, those the
+    state does not carry included. The expert reads only
+    its observations, so binding leaves it as it is."""
     from target_gym.registry import REGISTRY
     from target_gym.runners.runners import baseline_policy
+
+    bound = {}
 
     def make(task: TaskInfo):
         spec = REGISTRY.get(task.name)
         if spec is None:  # not one of this library's tasks: nothing is shipped for it
             return None
-        params = (
-            spec.make_test_params() if test_params else spec.make_env().default_params
-        )
+        if "params" in bound:
+            params = bound["params"]
+        elif test_params:
+            params = spec.make_test_params()
+        else:
+            params = spec.make_env().default_params
         return baseline_policy(spec, kind, params)
 
-    return CallablePolicy(make, name=kind, oracle=(kind == "mpc"))
+    def bind(env, params, seeds):
+        del env, seeds
+        bound["params"] = params
+
+    policy = CallablePolicy(make, name=kind, oracle=(kind == "mpc"))
+    policy.bind = bind
+    return policy
 
 
 __all__ = [

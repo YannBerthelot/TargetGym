@@ -53,21 +53,35 @@ FIGURE_DIR = "figures"
 VIDEO_DIR = "videos"
 
 
-# ---------------------------------------------------------------------------
 # Generic rollout machinery
-# ---------------------------------------------------------------------------
 
 
-def _wants_state(policy: Callable) -> bool:
-    """True when *policy* takes ``(obs, state)`` rather than ``(obs,)``.
+def reads_state(policy: Callable) -> bool:
+    """True when ``policy`` is given the simulator's true state: only a
+    ``target_gym.FullState``, never decided from a signature. Any other policy
+    is called with the observation alone, and one that cannot be is refused, so
+    it is never handed the state by accident."""
+    from target_gym.api import FullState
 
-    Decided from the signature: catching a TypeError would also swallow one
-    raised inside a single-argument policy.
-    """
+    if isinstance(policy, FullState):
+        return True
     try:
-        return len(inspect.signature(policy).parameters) >= 2
+        params = inspect.signature(policy).parameters.values()
     except (TypeError, ValueError):  # builtins and C callables have no signature
         return False
+    positional = (
+        inspect.Parameter.POSITIONAL_ONLY,
+        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+    )
+    required = [p for p in params if p.kind in positional and p.default is p.empty]
+    if len(required) > 1:
+        raise TypeError(
+            f"{getattr(policy, '__name__', policy)!r} needs {len(required)} "
+            "arguments, but a policy is called with the observation alone. To "
+            "give it the simulator's true state as its second, wrap it: "
+            "target_gym.FullState(policy)."
+        )
+    return False
 
 
 def _as_tuple(index) -> tuple[int, ...]:
@@ -86,27 +100,32 @@ def _action_bounds(env, params) -> tuple[np.ndarray, np.ndarray]:
 
 
 def one_episode(
-    spec, params, policy: Callable, seed: int = 0, task=None, record=None
+    spec, params, policy: Callable, seed: int = 0, task=None, record=None, env=None
 ) -> dict:
     """``benchmark.run_policy``'s one-episode run of ``policy`` on
     ``PRNGKey(seed)``, the loop every helper here runs.
 
-    ``policy`` is called as ``policy(obs)`` or, when it accepts two arguments,
-    ``policy(obs, state)`` -- the MPC baselines need the full state. It gets
-    the NumPy view of the observation: given a JAX array, every operation in a
-    host PID is a separate un-jitted dispatch. ``task`` overrides the
-    :class:`~target_gym.benchmark.TaskInfo` (``eval.run_episode``'s band), and
-    ``record`` names per-step quantities to keep, as ``run_policy`` has it.
+    ``policy`` is called as ``policy(obs)``, or as ``policy(obs, state)`` when
+    it is a ``target_gym.FullState`` (:func:`reads_state`); the MPC baselines
+    read the true state. It gets the NumPy view of the observation, since a
+    host PID is slow on JAX arrays.
+    ``task`` overrides the :class:`~target_gym.benchmark.TaskInfo`
+    (``eval.run_episode``'s band), and ``record`` names per-step quantities to
+    keep, as ``run_policy`` has it. The result's ``read_state`` says whether
+    the policy was given the state. ``env`` runs that environment instead of
+    the task's own (a hidden plant, ``target_gym.transfer``).
     """
     from target_gym.benchmark import CallablePolicy, run_policy, task_info
 
-    env = spec.make_env()
-    wants_state = _wants_state(policy)
+    env = spec.make_env() if env is None else env
+    wants_state = reads_state(policy)
     call = policy if wants_state else (lambda obs, state: policy(obs))
     adapter = CallablePolicy(lambda _task: call, name="policy", oracle=wants_state)
     task = task_info(spec.name, env, params, 1) if task is None else task
     key = jax.random.PRNGKey(seed)
-    return run_policy(adapter, env, params, task, key, record=record)
+    out = run_policy(adapter, env, params, task, key, record=record)
+    out["read_state"] = wants_state
+    return out
 
 
 def _before_each_step(out: dict, key: str) -> np.ndarray:
@@ -118,8 +137,8 @@ def rollout(spec, params, policy: Callable, seed: int = 0, return_trips: bool = 
     """Run one episode (:func:`one_episode`), returning tracked values,
     targets and rewards.
 
-    A trip never ends the window (``base.failure_kernel``): the step is
-    charged the trip cost and the plant restarts. With ``return_trips`` the
+    A trip never ends the window: the step is charged the trip cost and the
+    plant restarts. With ``return_trips`` the
     number of trips in the window is returned as a fourth value.
 
     Returns
@@ -139,13 +158,12 @@ def rollout(spec, params, policy: Callable, seed: int = 0, return_trips: bool = 
 
 
 def baseline_policy(spec, kind: str, params=None) -> Callable | None:
-    """A shipped baseline as one uniform ``(obs, state) -> action`` callable.
+    """A shipped baseline as one ``(obs, state=None) -> action`` callable.
 
-    Both kinds take ``(obs, state)``, so one evaluation loop serves either,
-    and a learned policy written to the same shape drops in beside them. **The
-    PID reads only ``obs``**, as a plant controller does. **The MPC reads only
-    ``state``**, the true simulator state: it is a full-state upper bound, not
-    a peer.
+    Both kinds take ``(obs, state)``, so one evaluation loop serves either.
+    The PID reads only ``obs``, as a plant controller does. The MPC reads only
+    ``state``, the true simulator state, and is returned as a
+    ``target_gym.FullState``: it is a full-state reference, not a peer.
 
     ``kind`` is ``"pid"`` or ``"mpc"``. Returns ``None`` when the environment
     does not ship that baseline; every registered environment ships both.
@@ -163,13 +181,16 @@ def baseline_policy(spec, kind: str, params=None) -> Callable | None:
         if not spec.has_mpc:
             return None
         params = spec.make_test_params() if params is None else params
-        # The planner predicts the mean disturbance: ``plan_params`` zeroes
-        # ``spec.noise_fields``, as the batched recorder does.
+        # The planner predicts the mean disturbance (``plan_params``).
         from target_gym.experts.mpc import plan_params
 
-        mpc = spec.make_mpc(spec.make_env(), plan_params(spec, params))
+        mpc = spec.make_mpc(
+            spec.make_env(), plan_params(spec, params), disturbances=params
+        )
         mpc.reset()
-        return lambda obs, state: np.atleast_1d(mpc.step(obs, state))
+        from target_gym.api import FullState
+
+        return FullState(lambda obs, state: np.atleast_1d(mpc.step(obs, state)))
 
     raise ValueError(f"kind must be 'pid' or 'mpc', not {kind!r}")
 
@@ -177,7 +198,7 @@ def baseline_policy(spec, kind: str, params=None) -> Callable | None:
 class _BatchedPlanner:
     """A ``GradientMPC`` as a benchmark policy, its solve vmapped over the
     episodes. The carry is the warm start, shifted by one step with the last
-    action repeated, exactly as ``GradientMPC.step`` does for one episode."""
+    action repeated, as ``GradientMPC.step`` does."""
 
     name = "mpc"
     oracle = True
@@ -199,18 +220,26 @@ def rollout_mpc_batch(spec, params, n_seeds: int):
     ``s`` is the episode :func:`rollout` runs on it.
 
     Only for ``GradientMPC``, whose ``_optimize(actions_init, state)`` is a
-    pure function and vmaps as it stands; the Newton and sampling planners
-    keep host state between solves and are parallelised by process instead.
+    pure function and vmaps as it stands; the shared solver's ``Oracle`` and
+    the other planners keep host state between solves and are parallelised by
+    process instead. Any other planner raises ``TypeError``.
 
     Returns ``(values, targets, rewards, trips)``: the first three with a
     leading seed axis, matching :func:`rollout`, and the trips per seed
     (``info["tripped"]``; a trip never ends the window).
     """
     from target_gym.benchmark import run_policy, task_info
-    from target_gym.experts.mpc import plan_params
+    from target_gym.experts.mpc import GradientMPC, plan_params
 
     env = spec.make_env()
-    planner = _BatchedPlanner(spec.make_mpc(env, plan_params(spec, params)))
+    mpc = spec.make_mpc(env, plan_params(spec, params), disturbances=params)
+    if not isinstance(mpc, GradientMPC):
+        kind = f"{type(mpc).__module__}.{type(mpc).__qualname__}"
+        raise TypeError(
+            f"rollout_mpc_batch vmaps a GradientMPC; {spec.name} plans with "
+            f"{kind}, which keeps state between solves: run rollout per seed"
+        )
+    planner = _BatchedPlanner(mpc)
     task = task_info(spec.name, env, params, n_seeds)
     out = run_policy(planner, env, params, task, seeds=range(n_seeds))
     return (
@@ -241,7 +270,6 @@ def pid_policy(spec) -> Callable | None:
     pid = spec.make_pid()
     if hasattr(pid, "reset"):
         pid.reset()
-    # Some factories return an object exposing ``step``, others a callable.
     call = pid if callable(pid) else pid.step
     return lambda obs: call(obs)
 
@@ -252,21 +280,18 @@ def mpc_policy(spec, env, params) -> Callable | None:
 
     if not spec.has_mpc:
         return None
-    mpc = spec.make_mpc(env, plan_params(spec, params))
+    mpc = spec.make_mpc(env, plan_params(spec, params), disturbances=params)
     mpc.reset()
 
     def policy(obs, state):
         return np.atleast_1d(mpc.step(obs, state))
 
     # Expose the planner, so a caller can read its solver health afterwards.
-    # mypy does not model attributes on function objects, hence the ignore.
     policy.controller = mpc  # type: ignore[attr-defined]
     return policy
 
 
-# ---------------------------------------------------------------------------
 # Figures
-# ---------------------------------------------------------------------------
 
 
 def _tracked_labels(env, n: int) -> list[str]:
@@ -330,8 +355,7 @@ def figure_pid(name: str, params=None, n_seeds: int = 6, plot: bool = True):
         for i, (values, targets, _) in enumerate(runs):
             c = cmap(i / max(len(runs) - 1, 1))
             ax.plot(values[:, ch], color=c, lw=1.2)
-            # The setpoint is what the trace is trying to reach; drawing it
-            # dashed in the same colour is what makes tracking error legible.
+            # The setpoint, dashed in the trace's colour.
             ax.plot(targets[:, ch], color=c, lw=0.8, ls="--", alpha=0.6)
         ax.set_xlabel("Time step")
         ax.set_ylabel(_tracked_labels(env, n_ch)[ch])
@@ -340,9 +364,8 @@ def figure_pid(name: str, params=None, n_seeds: int = 6, plot: bool = True):
     return runs
 
 
-#: Playback rate for the gallery clips. Ten, not the 30 the GIF was written at.
-#: These are heavily time-lapsed already -- a 3D aircraft episode is 800 s of
-#: flight -- so the constraint is legibility, not smoothness.
+#: Playback rate for the gallery clips, below the rate the GIF is written at:
+#: the clips are heavily time-lapsed, so the constraint is legibility.
 GIF_FPS = 10
 
 
@@ -352,18 +375,10 @@ _MEDIA_MAX_STEPS = 1200
 #: Environments whose motion is meant to be read as motion, and the clip's
 #: playback speed for them.
 #:
-#: For these the clip shows the *opening* of an episode at a fixed speed-up
-#: rather than a whole episode time-lapsed. An aircraft episode is 800 s of
-#: flight; squeezed into a 200-frame clip at 10 fps it played at forty times
-#: real time, which reads as an aerobatic display rather than an airliner on
-#: 8 km lobes. Ten seconds of flight per second of playback is fast enough to
-#: show a full turn and slow enough that the attitude changes are legible.
-#:
-#: The process environments deliberately keep the full-episode time-lapse.
-#: Their subject is a setpoint change playing out over twenty minutes or six
-#: hours, and the first ten seconds of one says nothing at all. The point of a
-#: gallery clip is to convey the task, and for those the task *is* the whole
-#: episode.
+#: For these the clip shows the opening of an episode at a fixed speed-up (ten
+#: seconds of flight per second of playback) rather than a whole episode
+#: time-lapsed. The process environments keep the full-episode time-lapse, since
+#: their subject is a setpoint change playing out over the whole episode.
 _MEDIA_REALTIME_GROUPS = ("plane", "patrol", "formation")
 MEDIA_SPEEDUP = 10.0
 MEDIA_SECONDS = 10.0
@@ -376,8 +391,8 @@ def _media_params(spec):
     params = spec.make_test_params()
     steps = int(params.max_steps_in_episode)
     default_steps = int(spec.params_cls().max_steps_in_episode)
-    # Long enough to watch, short enough to read: the longer of the scored
-    # and default lengths, then bounded (the aircraft default to 10,000).
+    # The longer of the scored and default lengths, bounded (the aircraft
+    # default to 10,000 steps).
     target = int(np.clip(max(steps, default_steps), _MEDIA_MIN_STEPS, _MEDIA_MAX_STEPS))
     if target != steps:
         params = params.replace(max_steps_in_episode=target)
@@ -385,39 +400,27 @@ def _media_params(spec):
 
 
 def _clip_params(spec):
-    """Parameters for a gallery clip, which is not the same as for a figure.
-
-    A figure wants the whole episode: it is a record of what the controller did
-    from start to finish. A clip wants whatever length reads best as a moving
-    picture, and for the environments in ``_MEDIA_REALTIME_GROUPS`` that is a
-    short opening at a fixed speed rather than the episode compressed to fit.
+    """Parameters for a gallery clip. A figure shows the whole episode; a clip
+    uses the length that reads best, which for the environments in
+    ``_MEDIA_REALTIME_GROUPS`` is a short opening at a fixed speed.
     """
     params = _media_params(spec)
     if not spec.name.startswith(_MEDIA_REALTIME_GROUPS):
         return params
     # One rendered frame per simulated step, so the speed-up is delta_t times
     # the frame rate and the length is however many steps fill MEDIA_SECONDS of
-    # playback. The renderer's own frame_stride comes out at ``stride`` for
-    # this length, which is what makes the arithmetic hold.
+    # playback.
     dt = float(getattr(params, "delta_t", 1.0))
     stride = max(1, round(MEDIA_SPEEDUP / (dt * GIF_FPS)))
     steps = int(round(MEDIA_SECONDS * GIF_FPS * stride))
 
-    # A task whose setpoint moves needs the clip to contain a change, or it
-    # shows an aircraft holding a level and says nothing about what is being
-    # asked of it. Ten times real time covers 100 s; a level lasts 300 s. So
-    # the clip is lengthened to two of them and the speed-up rises to suit --
-    # the aircraft is pinned mid-panel in these views and has no attitude to
-    # misread, which is what made a fast time-lapse unwatchable on the 3D tasks.
+    # A task whose setpoint moves needs the clip to contain a change, so the
+    # clip is lengthened to two levels and the speed-up rises to suit.
     pattern = int(getattr(params, "target_pattern", 0))
     overrides = {}
     if pattern == 1:
         # The ladder's tread is the episode divided by ``target_steps``, so
-        # simply shortening the episode would compress the schedule and show a
-        # faster sequence of levels than the environment ever asks for. Scaling
-        # ``target_steps`` with the clip keeps each tread the length it really
-        # has, and the clip is then a window onto the task rather than a
-        # different one.
+        # ``target_steps`` is scaled with the clip to keep each tread's length.
         spec_params = spec.make_test_params()
         tread = float(spec_params.max_steps_in_episode) / max(
             float(getattr(spec_params, "target_steps", 1.0)), 1.0
@@ -426,7 +429,7 @@ def _clip_params(spec):
         overrides["target_steps"] = max(1, int(round(steps / tread)))
     elif pattern in (3, 4):
         # The sinusoid and the chirp are written against ``target_period`` in
-        # seconds, so they keep their shape whatever the episode length.
+        # seconds.
         period = float(getattr(params, "target_period", 0.0))
         if period > 0:
             steps = max(steps, int(round(2.0 * period / dt)))
@@ -440,8 +443,7 @@ def figure_comparison(name: str, params=None, n_seeds: int = 5, plot: bool = Tru
     env = spec.make_env()
     params = params or _media_params(spec)
 
-    # Bracketing constants rather than a fine sweep: the point of the bar is
-    # that the baselines beat open loop, not to find the optimal constant.
+    # Bracketing constants rather than a fine sweep.
     constants = (-0.5, 0.0, 0.5)
     scores: dict[str, list[float]] = {"Constant": [], "PID": [], "MPC": []}
     for seed in range(n_seeds):
@@ -497,17 +499,13 @@ def _save(fig, stem: str) -> None:
     plt.close(fig)
 
 
-# ---------------------------------------------------------------------------
 # Videos
-# ---------------------------------------------------------------------------
 
 
 def retime_gif(path: str, fps: int = GIF_FPS) -> str:
     """Rewrite a GIF's frame delays in place, leaving the frames alone.
 
-    Slowing playback is free, where adding frames grows the file. Done here
-    rather than in ``utils.save_video`` because ``utils`` is in the
-    fingerprints, and editing it would stale every recorded baseline.
+    Slowing playback is free, where adding frames grows the file.
     """
     from PIL import Image, ImageSequence
 
@@ -536,21 +534,18 @@ def video(name: str, params=None, seed: int = 0) -> str | None:
     params = params or _clip_params(spec)
     folder = f"{VIDEO_DIR}/{name}"
     os.makedirs(folder, exist_ok=True)
-    # FPS=30, the rate ``utils.save_video`` writes at; at the default 60,
-    # moviepy would drop every other frame.
+    # FPS=30, the rate ``utils.save_video`` writes at.
     written = env.save_video(
         policy, seed, params=params, folder=folder, format="gif", FPS=30
     )
-    # save_video names its output episode_000.gif; the gallery and
-    # scripts/shorten_gifs.py both expect pid_output.gif.
+    # save_video names its output episode_000.gif; the gallery expects
+    # pid_output.gif.
     final = os.path.join(folder, "pid_output.gif")
     os.replace(written, final)
     return retime_gif(final)
 
 
-# ---------------------------------------------------------------------------
 # Orchestration
-# ---------------------------------------------------------------------------
 
 
 def run_figures(envs: Sequence[str] | None = None) -> None:
@@ -591,8 +586,7 @@ def main() -> None:
         help="run only videos or only figures (default: both)",
     )
     args = parser.parse_args()
-    # Headless for the command line only: a library import keeps the caller's
-    # backend.
+    # Headless for the command line only.
     matplotlib.use("Agg")
     {"videos": run_videos, "figures": run_figures}.get(args.only, run_all)(args.env)
 

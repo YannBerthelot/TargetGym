@@ -36,12 +36,19 @@ env:
 
 jobs:
   compat:
-    name: compat (${{ matrix.name }})
+    name: compat (${{ matrix.name }}, ${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # The small tier in shards at each end, as the test job runs it: whole, on
+    # one runner, it ran past the 45 minutes (2026-12-02 to 2026-12-08). Six,
+    # not the test job's four: compat starts with no compile cache, and four
+    # shards were measured at about 20 minutes each on four workers, so on two
+    # they would come near the limit (run 48288297312).
     strategy:
       fail-fast: false
       matrix:
+        name: [newest, lowest]
+        shard: [1, 2, 3, 4, 5, 6]
         include:
           - name: newest
             python: "3.14"
@@ -56,6 +63,12 @@ jobs:
     env:
       UV_RESOLUTION: ${{ matrix.resolution }}
       UV_PYTHON: ${{ matrix.python }}
+      TG_SHARD: ${{ matrix.shard }}/6
+      # As the test job runs against main: the compiled programs fill a runner
+      # on the older JAX, whatever the worker count, so they are freed after
+      # each module, and two workers run. Four workers with none freed lost six
+      # of eight runners to a shutdown on 2026-12-09 (run 48288297312).
+      FREE_COMPILED_PROGRAMS: "1"
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       with:
@@ -67,4 +80,8 @@ jobs:
     - run: uv pip list
     # The small tier, as on every pull request. The records tier is left out:
     # it checks committed rows against this tree's code, not the dependencies.
-    - run: uv run --no-sync pytest -q -m "not medium and not large and not records"
+    - run: uv run --no-sync pytest -q -n 2 -m "not medium and not large and not records and not solo"
+    # A test whose compile fills most of a runner runs alone, after the rest
+    # (owner, 2026-11-25). Exit code 5 is "no tests collected": a shard may
+    # hold none of them.
+    - run: uv run --no-sync pytest -q -n 0 -m "solo and not medium and not large and not records" || test $? -eq 5

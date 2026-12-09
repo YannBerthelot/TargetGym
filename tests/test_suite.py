@@ -10,6 +10,12 @@ Contract, from the user's decisions of 2026-10-27:
 - a capability is the mean of its tasks' defined radii;
 - the expert is the 0.5 ring; the oracle's polygon comes from the records;
 - the chart is two radars side by side, hold and reach.
+
+And from the decision of 2026-11-24: an Extra task carries no tag, so the
+radar has the ten axes a core task carries. Instability and inverse response,
+which only boiler_drum and four_tank carried, are off it until a core task is
+shown to carry them. The same day the owner sent formation to Extra, the one
+task that carried multi-agent, so the radar has nine.
 """
 
 from __future__ import annotations
@@ -22,6 +28,7 @@ import matplotlib
 import pytest
 
 from target_gym import suite
+from target_gym.charter import FLAGSHIP
 from target_gym.registry import REGISTRY
 
 matplotlib.use("Agg")
@@ -33,6 +40,21 @@ def test_every_task_is_tagged_with_known_capabilities():
     assert set(suite.CAPABILITIES) == set(REGISTRY)
     used = {tag for tags in suite.CAPABILITIES.values() for tag in tags}
     assert used == set(suite.AXES)
+
+
+def test_the_radar_has_the_nine_axes_a_core_task_carries():
+    assert set(suite.AXES) == {
+        "basic",
+        "nonlinearity",
+        "delay",
+        "coupling",
+        "disturbance",
+        "moving_target",
+        "economic",
+        "partial_observability",
+        "safety",
+    }
+    assert set(suite.LABELS) == set(suite.AXES)
 
 
 def test_the_docs_table_shows_the_tags_the_suite_uses():
@@ -93,6 +115,20 @@ def test_a_task_whose_best_known_move_is_under_a_quarter_cheaper_has_no_reach_po
     assert p["reach"]["y"] == pytest.approx(0.75)
 
 
+def test_a_best_known_move_that_costs_nothing_still_puts_the_best_on_the_edge():
+    """An oracle whose moves cost nothing has an infinite transient ratio over
+    the expert. The best known still sits on the edge (radius 1) and the
+    expert on the half ring, as for any finite best known; a policy with a
+    finite ratio is no closer to an infinite edge than the expert."""
+    inf, nan = float("inf"), float("nan")
+    best = {"score": nan, "transient_ratio": inf, "oracle_transient_ratio": inf}
+    expert = {"score": nan, "transient_ratio": 1.0, "oracle_transient_ratio": inf}
+    finite = {"score": nan, "transient_ratio": 50.0, "oracle_transient_ratio": inf}
+    tags = {"best": ("x",), "expert": ("y",), "finite": ("z",)}
+    p = suite.profile({"best": best, "expert": expert, "finite": finite}, tags=tags)
+    assert p["reach"] == pytest.approx({"x": 1.0, "y": 0.5, "z": 0.5})
+
+
 def test_the_expert_is_the_half_ring_and_the_oracle_comes_from_the_records():
     """Task a: the expert holds at 100 and the oracle at 10 against a ceiling
     of 1, half the two decades (radius 0.75); the oracle's moves cost a
@@ -121,6 +157,25 @@ def test_the_expert_is_the_half_ring_and_the_oracle_comes_from_the_records():
         assert math.isnan(refs[who]["reach"]["y"])
 
 
+def test_a_task_with_no_oracle_counts_for_the_expert_only():
+    """Worked by hand: ``b`` holds at 10 against a ceiling of 1, so it has room
+    and its expert sits on the 0.5 ring; no oracle ships for it, so the oracle
+    has no point on ``y``, the axis only ``b`` carries, and its ``x`` comes
+    from ``a`` alone: 10 against 100 over a ceiling of 1, 0.75."""
+    rows = {
+        "a": {
+            "ceiling": 1.0,
+            "pid": {"hold_tracking": 100.0},
+            "mpc": {"hold_tracking": 10.0},
+        },
+        "b": {"ceiling": 1.0, "pid": {"hold_tracking": 10.0}},
+    }
+    refs = suite.references(rows, tags={"a": ("x",), "b": ("x", "y")})
+    assert refs["expert"]["hold"]["y"] == 0.5
+    assert math.isnan(refs["oracle"]["hold"]["y"])
+    assert refs["oracle"]["hold"]["x"] == pytest.approx(0.75)
+
+
 def test_the_chart_is_a_hold_and_a_reach_radar_with_every_profile():
     flat = dict.fromkeys(suite.AXES, 0.5)
     fig = suite.plot_profile({"expert": {"hold": flat, "reach": flat}})
@@ -131,20 +186,30 @@ def test_the_chart_is_a_hold_and_a_reach_radar_with_every_profile():
 
 
 @pytest.mark.large
+@pytest.mark.xfail(
+    strict=True,
+    reason="the radar is parked for 0.8.0: no scored task has a hold to draw, "
+    "docs/capability-profile.md",
+)
 def test_the_expert_run_through_the_suite_sits_on_the_half_ring():
-    """The expert scored against itself on four_tank: parity on every number,
-    so radius 0.5 on both of the task's capabilities."""
+    """The expert scored against itself on a scored task: parity on every
+    number, so radius 0.5 on each of the task's capabilities. The task is
+    scored and tagged, since only a scored task moves a spoke (owner,
+    2026-11-24); it was four_tank, which is Extra and now carries no tag."""
     from target_gym.runners.runners import baseline_policy
+
+    task = "cstr"
+    assert task in FLAGSHIP and suite.CAPABILITIES[task]
 
     def make_policy(name):
         spec = REGISTRY[name]
         return baseline_policy(spec, "pid", spec.make_test_params())
 
-    out = suite.run_suite(make_policy, seeds=2, tasks=["four_tank"])
-    m = out["tasks"]["four_tank"]
+    out = suite.run_suite(make_policy, seeds=2, tasks=[task])
+    m = out["tasks"][task]
     assert m["ratio"] == pytest.approx(1.0)
     assert m["transient_ratio"] == pytest.approx(1.0)
-    for axis in suite.CAPABILITIES["four_tank"]:
+    for axis in suite.CAPABILITIES[task]:
         assert out["profile"]["hold"][axis] == pytest.approx(0.5)
 
 
