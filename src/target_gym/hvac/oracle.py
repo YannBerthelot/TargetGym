@@ -16,11 +16,11 @@ section 5.4), run by ``target_gym.oracles.controller.Oracle``:
   work past each band edge as the published curve's terms in the distance past
   it (``curve_terms``, ``comfort_rows``; owner, 2026-11-28), and the floor's
   kelvin-hours above its limit at its price;
-- window (owner, 2026-11-25, the review's finding 1): the registry's oracle
+- window (owner, 2026-11-25): the registry's oracle
   plans on the task's scored window alone (``scenarios.hvac_evaluation``), as
   the task scores its lines, so the ceiling bounds the scored cost. A step
   outside it costs the plan nothing. The evaluation's edge charge (owner,
-  2026-11-27, the RL research review's H2) is a fourth hinge, once: the
+  2026-11-27) is a fourth hinge, once: the
   store's value at the window's start (``env.stored_value``, the dearest heat
   price) less its value at the window's end, or at the plan's end where that
   comes first. The plan carries the start's value as a third state, read as
@@ -32,27 +32,21 @@ section 5.4), run by ``target_gym.oracles.controller.Oracle``:
 - smoothed site (T5): the slab heat's two edges in ``slab_heat``, heating
   only (``max(T_sup - T_core, 0)``) and the source's size [13], which enter the
   dynamics and so cannot be epigraph rows: K2's softplus at the solve's width
-  on both, the exact edges at width 0,
-  where the planned cost of a plan is the env's
-  (``tests/oracles/test_thermal_energy_oracles.py``). Water at the valve's
+  on both, the exact edges at width 0, where the planned cost of a plan is the
+  env's (``tests/oracles/test_thermal_energy_oracles.py``). Water at the valve's
   lowest setting, which the env counts as off, is below the core, so it gives
   no heat either way;
 - no limit trips (T3) and no dropped guard (T4).
 
 Frost protection is not planned: the band keeps the room far above it.
 
-The observation-only MPC (``observation_only_mpc``; v1 item 5, as the owner
-read it on 2026-11-28) is this planner fed the shared estimator's belief
-(``estimation.Estimator``) in place of the true state, with one change to its
-objective: comfort is priced at its expected cost under the weather's forecast
-error, not on the mean path. A plan on the mean path holds the room on the band's
-edge, where the weather it did not forecast leaves it below half the time, and the
-slab cannot correct within the day. The room's error at each lead is the plant's
-own weather innovations to come, carried to the room by the building at a held
-supply (``room_spread``); the expected kelvin-hours outside the band are those of
-a normal error of that spread (``expected_excess``). This is the chance-constrained
-MPC of building climate control (Oldewurtel et al., Energy and Buildings 45, 2012,
-15-27) written as an expected cost; nothing in it is tuned.
+The observation-only MPC (``observation_only_mpc``; v1 item 5) is this planner
+fed the shared estimator's belief (``estimation.Estimator``) in place of the true
+state, with comfort priced at its expected cost under the weather's forecast
+error (``room_spread``, ``expected_excess``) rather than on the mean path. This is
+the chance-constrained MPC of building climate control (Oldewurtel et al., Energy
+and Buildings 45, 2012, 15-27) written as an expected cost; nothing in it is tuned
+(PHYSICS.md section 9).
 """
 
 import math
@@ -165,8 +159,8 @@ def comfort_rows(p) -> tuple[tuple, tuple]:
     ``curve_terms``: below, the three; above, the first two, since the cubic's
     term there is negative and a hinge cannot carry it, which overstates the
     fall by 0.0000623 d^3 of an hour's work, 0.5 % of it 1 K past the edge and
-    1.8 % 2 K past it, a room this heating task never reaches. The span the curve is read on (15 to 35 C) is left out: no plan
-    goes there."""
+    1.8 % 2 K past it, a room this heating task never reaches. The span the
+    curve is read on (15 to 35 C) is left out: no plan goes there."""
     below, above = curve_terms(p)
     return below, above[:2]
 
@@ -361,8 +355,8 @@ def ceiling_data(env, p, state, step_keys, run_as=scored_run):
     weather's deviation after every step, from the episode's step keys. The
     deviation does not depend on the moves, so it is read off a run of the env
     at any move (here the reset's supply). The run is the scored one's, in
-    float32 (``scored_run``; a test of the
-    model on x64 data passes its own ``run_as``): under x64 the weather draws other values.
+    float32 (``scored_run``): under x64 the weather draws other values. A test
+    of the model on x64 data passes its own ``run_as``.
     """
 
     def run(state, p, step_keys):
@@ -419,9 +413,9 @@ OBSERVED_CHANNELS = (0, 1, 3, 9)
 
 def observation_only_mpc(env, params, plan):
     """The MPC on the true model that reads the observation only (v1 item 5), the
-    line ``scripts/record_v1.py`` records: the window planner, pricing comfort at
-    its expected cost under the weather's forecast error (``room_spread``), fed the
-    shared estimator's belief (``estimation.ObservationOnly``). ``params`` is the
+    line ``scripts/record_v1.py`` records: the window planner with comfort at its
+    expected cost (``room_spread``), fed the shared estimator's belief
+    (``estimation.ObservationOnly``). ``params`` is the
     scenario's configuration, noise included, whose noise the estimator and the
     spread read; ``plan`` the planner's (its noise zeroed, ``plan_params``), on
     which it plans and the estimator predicts. A host policy:

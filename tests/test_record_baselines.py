@@ -81,9 +81,11 @@ def _snapshot() -> dict[str, bytes]:
 
 
 #: The two tests on ``first_order``'s recorded row: PR 9's gains moved its returns,
-#: and the row is held for the one re-record. Strict, so that run removes this.
+#: and a fixture's row is kept, not re-recorded (0.8.0).
 _HELD_ROW = pytest.mark.xfail(
-    strict=True, reason="first_order's row predates PR 9's gains until the re-record"
+    strict=True,
+    reason="first_order's row predates PR 9's gains: a fixture's row, kept and "
+    "not re-recorded (0.8.0)",
 )
 
 

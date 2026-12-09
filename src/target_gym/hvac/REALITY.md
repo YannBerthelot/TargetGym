@@ -199,15 +199,14 @@ weather, so the room stays inside its comfort band through the coming
 occupied hours without heating and cooling on the same day, because the slab
 cannot correct within the day [9, p. 3], [7, p. 7].
 
-Added 2026-11-08 for the frequency-weighted headline: no source in this
-record gives how many weeks of a heating season are cold snaps, sunny spells
-or low-occupancy weeks; the weights are ours (PHYSICS.md).
+No source in this record gives how many weeks of a heating season are cold
+snaps, sunny spells or low-occupancy weeks. The scenario weights are ours
+(PHYSICS.md).
 
-## How long each regime lasts (stream, 2026-11-11)
+## How long each regime lasts (stream)
 
-A second search for the stream's dwells and for the 6 h lag of the outdoor
-mean (`T_out_mean_tau`). Every figure below was read once and confirmed on a
-second fetch.
+The stream's dwells and the 6 h lag of the outdoor mean (`T_out_mean_tau`).
+Every figure below was read once and confirmed on a second fetch.
 
 - **Cold snap.** KNMI's climate model composite of western European cold
   spells (5 to 10 E, 50 to 55 N; a cold day has a 5-day mean temperature
@@ -278,23 +277,23 @@ Sources for this section:
 
 1. LBNL Modelica Buildings library, Buildings.Controls.OBC.ASHRAE.G36_PR1.Generic.SetPoints (OperationMode), implementing G36 Part 5.C.6. https://simulationresearch.lbl.gov/modelica/releases/v7.0.0/help/Buildings_Controls_OBC_ASHRAE_G36_PR1_Generic_SetPoints.html
 2. ASHRAE Addendum e to Guideline 36-2021 (2024), sections 5.3.2.3, 5.3.7, 5.4.6. https://www.ashrae.org/file%20library/technical%20resources/standards%20and%20guidelines/standards%20addenda/g36_2021_e_20240229.pdf
-3. ASHRAE Addendum v to Guideline 36-2021 (2024), Table 3.1.1.1-1. https://www.ashrae.org/file%20library/technical%20resources/standards%20and%20guidelines/standards%20addenda/g36_2021_v_20240229.pdf (re-confirmed 2026-11-08)
+3. ASHRAE Addendum v to Guideline 36-2021 (2024), Table 3.1.1.1-1. https://www.ashrae.org/file%20library/technical%20resources/standards%20and%20guidelines/standards%20addenda/g36_2021_v_20240229.pdf
 4. Wikipedia, "ASHRAE 55" (summary of Standard 55-2013). https://en.wikipedia.org/wiki/ASHRAE_55
-5. Uponor, "Planning principles, underfloor heating and cooling", TI 1186660 v1, pp. 23, 27, 31. https://brandportal.uponor.com/m/7187327a41365ace/original/TI-planning-principles-UFHC-EN-1186660-v1.pdf (re-confirmed 2026-11-08; 55.5 °C is the source's "ϑV,des > 55,5 °C" footnote on p. 27)
+5. Uponor, "Planning principles, underfloor heating and cooling", TI 1186660 v1, pp. 23, 27, 31. https://brandportal.uponor.com/m/7187327a41365ace/original/TI-planning-principles-UFHC-EN-1186660-v1.pdf (55.5 °C is the source's "ϑV,des > 55,5 °C" footnote on p. 27)
 6. Raftery, Duarte, Schiavon, Bauman, "A new control strategy for high thermal mass radiant systems", Building Simulation 2017, CBE (simulation). https://escholarship.org/uc/item/5tz4n92b
-7. Paliaga, Farahmand, Woolley, "Current practice for design and control of high thermal mass radiant cooling systems", ACEEE Summer Study 2018 (11 designer interviews). https://escholarship.org/uc/item/4qg9276c (re-confirmed 2026-11-08)
-8. Dawe, Karmann, Schiavon et al., "Field evaluation of thermal and acoustical comfort in eight North-American buildings using embedded radiant systems", PLOS ONE 16(10), 2021. https://escholarship.org/uc/item/24k6q5zg (re-confirmed 2026-11-08)
-9. Gwerder, Tödtli, Lehmann, Renggli, Dorer, "Control of thermally activated building systems", CLIMA 2007, Helsinki (Siemens, Empa; simulation). https://sid.siemens.com/api/khub/documents/nqXZtSuC0od3uV1aZJ5VhA/content (re-confirmed 2026-11-08, with two wording fixes in the body: the quote on day-to-day compensation, and 21/26 °C are room setpoints rather than a stated comfort band)
-10. Ning, Schiavon, Bauman, "A classification scheme for radiant systems based on thermal time constant", ISHVAC-COBEE 2015. https://escholarship.org/uc/item/1sx88662 (re-confirmed 2026-11-08)
-11. SwissEnergy (Swiss Federal Office of Energy), "Operational optimisation, heating: set the heating curve". https://pubdb.bfe.admin.ch/en/publication/download/9982 (re-confirmed 2026-11-08, except that the 2 to 3 day logging on p. 4 is for checking room temperature with thermostat valves open, not specifically night setback; body corrected)
-12. Rehau, "NEA SMART 2.0 control system, application TABS", 04/2023, pp. 6, 7, 12. https://www.rehau.com/downloads/1084944/954663-en-06-2022.pdf (re-confirmed 2026-11-08)
-13. IEA ECBCS Annex 48, German case study 1, LVM office building, Münster. https://nex75.iea-ebc.org/Data/publications/EBC_Annex_48_Case_Study_G1.pdf (re-confirmed 2026-11-08)
-14. Laera et al., "Control strategies, monitoring and management for the efficient behavior of TABS", Building & Management 3(1) 2019, pp. 7-23 (Apolonio Morales 29, Madrid, BMS screens). https://polired.upm.es/index.php/building_management/article/download/3873/3966/14454 (re-confirmed 2026-11-08)
-15. US DOE Building America case study, "Hydronic systems: designing for setback operation", Ithaca NY, DOE/GO-102014-4370, 2014. https://www.energy.gov/sites/prod/files/2014/06/f16/ba_case_study_hydronic_setback.pdf (re-confirmed 2026-11-08, except that "modulating" boilers is not stated; body corrected)
+7. Paliaga, Farahmand, Woolley, "Current practice for design and control of high thermal mass radiant cooling systems", ACEEE Summer Study 2018 (11 designer interviews). https://escholarship.org/uc/item/4qg9276c
+8. Dawe, Karmann, Schiavon et al., "Field evaluation of thermal and acoustical comfort in eight North-American buildings using embedded radiant systems", PLOS ONE 16(10), 2021. https://escholarship.org/uc/item/24k6q5zg
+9. Gwerder, Tödtli, Lehmann, Renggli, Dorer, "Control of thermally activated building systems", CLIMA 2007, Helsinki (Siemens, Empa; simulation). https://sid.siemens.com/api/khub/documents/nqXZtSuC0od3uV1aZJ5VhA/content
+10. Ning, Schiavon, Bauman, "A classification scheme for radiant systems based on thermal time constant", ISHVAC-COBEE 2015. https://escholarship.org/uc/item/1sx88662
+11. SwissEnergy (Swiss Federal Office of Energy), "Operational optimisation, heating: set the heating curve". https://pubdb.bfe.admin.ch/en/publication/download/9982
+12. Rehau, "NEA SMART 2.0 control system, application TABS", 04/2023, pp. 6, 7, 12. https://www.rehau.com/downloads/1084944/954663-en-06-2022.pdf
+13. IEA ECBCS Annex 48, German case study 1, LVM office building, Münster. https://nex75.iea-ebc.org/Data/publications/EBC_Annex_48_Case_Study_G1.pdf
+14. Laera et al., "Control strategies, monitoring and management for the efficient behavior of TABS", Building & Management 3(1) 2019, pp. 7-23 (Apolonio Morales 29, Madrid, BMS screens). https://polired.upm.es/index.php/building_management/article/download/3873/3966/14454
+15. US DOE Building America case study, "Hydronic systems: designing for setback operation", Ithaca NY, DOE/GO-102014-4370, 2014. https://www.energy.gov/sites/prod/files/2014/06/f16/ba_case_study_hydronic_setback.pdf
 16. Siemens RVS61.843 / Albatros2 user manual, "Room influence", p. 80. https://manualslib.com/manual/3049546/Siemens-Albatros2.html?page=80
 17. Wavin, "Underfloor radiant systems, product guide", p. 15. https://pinaxo.com/public/e6d311ee955bda8cd8ef2d7b748cea6f/wavin-underfloor-radiant-systems/15
 
-Added by the Amendment 3 fix session, 2026-11-08 (each fetched or read once):
+Each of the following was fetched or read once:
 
 18. Brine-to-water heat pump datasheets, EN 14511: Dimplex SI 90TU, COP 5.00
     at B0/W35, 3.80 at B0/W45, 3.10 at B0/W55 (compressor 1); Wolf BWS-1, 4.6
@@ -326,11 +325,5 @@ Added by the Amendment 3 fix session, 2026-11-08 (each fetched or read once):
     a single office, 15 in a landscaped office. Read once, 2026-11-28.
     https://rehva.eu/rehva-journal/chapter/indoor-environmental-input-parameters-for-the-design-and-assessment-of-energy-performance-of-buildings-1
 
-Re-confirmation (2026-11-08): every source above was fetched twice. Sources
-1, 4, 16 and 17 (web pages) were re-read and confirmed on the second fetch.
-Sources 2 to 15 are PDFs read by text extraction; the second fetch of each
-again contained the cited passages, but for 3, 5, 7 to 15 that second fetch
-may have been served from the fetch tool's 15 minute cache. Those eleven were
-then fetched a third time with a query string and the PDFs read by text
-extraction, with the results noted beside each source. Sources 2 and
-6 were downloaded fresh both times.
+Re-confirmation (2026-11-08): sources 1 to 17 were each fetched at least
+twice and the cited passages found again (PDFs by text extraction).

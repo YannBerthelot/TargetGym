@@ -300,8 +300,9 @@ def observation_only_mpc(env, params, plan):
     shared estimator's belief (``estimation.ObservationOnly``), paying each
     product's off spec at the score's price times the belief's chance of it
     (``Hedged``). The feed rate is the meter's; the feed composition is
-    estimated from the tray temperature and the analysers. ``params`` is the scenario's configuration, noise
-    included, whose noise the estimator reads; ``plan`` the planner's (its
-    noise zeroed, ``plan_params``), on which it plans and the estimator
-    predicts. A host policy: ``policy.reset()``, then ``policy(obs)``."""
+    estimated from the tray temperature and the analysers. ``params`` is the
+    scenario's configuration, noise included, whose noise the estimator reads;
+    ``plan`` the planner's (its noise zeroed, ``plan_params``), on which it
+    plans and the estimator predicts. A host policy: ``policy.reset()``, then
+    ``policy(obs)``."""
     return Hedged(env, params, plan)

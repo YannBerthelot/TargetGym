@@ -240,20 +240,24 @@ def _conftest():
 
 def test_the_shards_split_the_tests_into_disjoint_parts_that_cover_them_all():
     """A pull request's tests run on several runners at once (owner, 2026-11-24):
-    every test runs on exactly one of them, whatever the order of collection."""
-    in_shard = _conftest().in_shard
+    every test runs on exactly one of them, whatever the order of collection,
+    with or without a recorded duration."""
+    shards_of = _conftest().shards_of
     ids = [f"tests/test_x.py::test_{i}[case{i % 7}]" for i in range(300)]
+    durations = {t: 3.0 + i % 11 for i, t in enumerate(ids[::3])}
 
-    parts = [{t for t in ids if in_shard(t, k, 3)} for k in (1, 2, 3)]
+    shard = shards_of(ids, durations, 3)
+    parts = [{t for t in ids if shard[t] == k} for k in (1, 2, 3)]
 
     assert set().union(*parts) == set(ids)
     assert sum(len(p) for p in parts) == len(ids)
     assert all(len(p) > 50 for p in parts)  # 100 each expected; none starved
-    assert parts[0] == {t for t in reversed(ids) if in_shard(t, 1, 3)}
+    assert shards_of(list(reversed(ids)), durations, 3) == shard
 
 
 def test_one_shard_of_one_is_every_test():
-    assert _conftest().in_shard("tests/test_x.py::test_a", 1, 1)
+    ids = ["tests/test_x.py::test_a", "tests/test_x.py::test_b"]
+    assert set(_conftest().shards_of(ids, {ids[0]: 5.0}, 1).values()) == {1}
 
 
 def test_ci_shards_the_selected_run_and_requires_one_aggregate_check():
@@ -607,7 +611,7 @@ def test_a_test_with_no_recorded_duration_keeps_its_hash_shard():
 
     shard = conftest.shards_of(ids, {"tests/test_x.py::test_known": 30.0}, 3)
 
-    assert conftest.in_shard("tests/test_x.py::test_new[a]", shard[ids[1]], 3)
+    assert shard[ids[1]] == conftest.shards_of(ids[1:], {}, 3)[ids[1]]
 
 
 def test_each_shard_keeps_and_saves_its_own_compile_cache_even_on_failure():

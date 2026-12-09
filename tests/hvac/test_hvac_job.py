@@ -64,7 +64,7 @@ def _reset(env, seed=0):
 
 
 @pytest.mark.parametrize("T_air", [-5.0, 3.0, 40.0])
-def test_nothing_trips(env, T_air):
+def test_no_room_temperature_trips_the_plant(env, T_air):
     _, state = _reset(env)
     tripped, _ = check_is_terminal(state.replace(T_air=jnp.asarray(T_air)), PARAMS)
     assert not bool(tripped)

@@ -54,7 +54,7 @@ class HVACParams(EnvParams):
     # The TABS slab is a node of its own (below), so the 5R1C mass is what is
     # left beside it: ISO 13790's "light" class, whose figure does not count
     # massive floors, not the "medium" class (165 kJ), which does (owner,
-    # 2026-11-25, review finding 5).
+    # 2026-11-25).
     f_class: float = 2.5  # A_m / A_floor, "light" construction class
     cm_per_area: float = 110_000.0  # J/(K.m^2), "light" class
     h_is: float = 3.45  # W/(m^2.K) air <-> surface film
@@ -63,9 +63,9 @@ class HVACParams(EnvParams):
     # ---- Envelope (U-values x areas) ----
     A_wall: float = 120.0
     U_wall: float = 0.28  # W/(m^2.K), modern insulated wall
-    # A top storey, with its roof: the middle storey (no roof) failed the slab
-    # time constant [10] and the setback recovery [15] reality tests at the
-    # light mass, the roof restores both (owner, 2026-11-26, review finding 5).
+    # A top storey, with its roof: without it the plant fails the slab time
+    # constant [10] and setback recovery [15] tests at the light mass (owner,
+    # 2026-11-26).
     A_roof: float = 150.0
     U_roof: float = 0.18
     A_window: float = 25.0
@@ -160,11 +160,10 @@ class HVACParams(EnvParams):
     # Energy: the heat pump's electricity at a three-period tariff, so night
     # charging of the slab pays, as Madrid charges its floors on the night
     # tariff [14, p. 14]. Comfort: lost office work while occupied, per
-    # kelvin-hour outside the band or of floor above 29 C. v5 (owner,
-    # 2026-11-25): the reward's terms are v4's. The heat the mass and the slab
-    # are short at the scored window's end against its start is charged once by
-    # the evaluation, at the dearest price heat can cost (``stored_value``,
-    # ``evaluation.Evaluation.edge_charge``; owner, 2026-11-27).
+    # kelvin-hour outside the band or of floor above 29 C. The heat the mass and
+    # the slab are short at the scored window's end against its start is charged
+    # once by the evaluation, at the dearest price heat can cost
+    # (``stored_value``, ``evaluation.Evaluation.edge_charge``; owner, 2026-11-27).
     reward_version: int = 5
     #: Spanish 2.0TD energy prices, EUR/kWh, one retailer's offer (REALITY.md
     #: [19]): valle 00:00 to 08:00, llano 08:00 to 10:00, 14:00 to 18:00 and
@@ -338,8 +337,7 @@ def outdoor_temperature(time, weather_dev, params: HVACParams, level=None):
     about the outdoor mean where it stands (``level``), the regime's by default."""
     h = hour_of_day(time, params)
     # +cos peaks at h = 15 (warmest mid-afternoon) and troughs 12 h later at
-    # h = 3 (coldest before dawn). The sign was inverted originally, which put
-    # the daily maximum at 3 a.m.
+    # h = 3 (coldest before dawn).
     daily = params.T_out_amplitude * jnp.cos(2.0 * jnp.pi * (h - 15.0) / 24.0)
     mean = params.T_out_mean if level is None else level
     return mean + daily + weather_dev
@@ -378,12 +376,10 @@ def split_gains(phi_int, phi_sol, params: HVACParams):
     Half the internal gain goes to the air node; the rest, with all the solar
     gain, is split between the surface and mass nodes by area ratio.
 
-    Note the three shares deliberately do **not** sum to the total: the
-    standard withholds ``H_tr_w / (9.1 * A_tot)`` of the remainder, the radiant
-    fraction absorbed by the glazing and re-transmitted straight outdoors
-    rather than entering the zone. That is an ISO 13790 convention, not a
-    conservation error -- ``test_gain_split_follows_the_iso_convention``
-    pins the exact identity.
+    The three shares do not sum to the total: the standard withholds
+    ``H_tr_w / (9.1 * A_tot)`` of the remainder, the radiant fraction the
+    glazing absorbs and sends back outdoors. That is an ISO 13790 convention,
+    not a conservation error.
     """
     c = zone_conductances(params)
     A_tot, A_m, H_tr_w = c["A_tot"], c["A_m"], c["H_tr_w"]
@@ -449,7 +445,7 @@ def slab_conductances(params: HVACParams):
     carpet, the floor's coefficient) and the ceiling face (half the slab, the
     ceiling's coefficient): both faces of a TABS slab heat the zone, as in
     [9]'s simulated mid-floor room, kept on the top storey (owner,
-    2026-11-26, the review's finding 5).
+    2026-11-26).
     ``m_c``: the water flow's heat capacity rate.
     """
     p = params
@@ -722,7 +718,7 @@ def performance(T_air, xp=jnp):
 def work_lost(T_air, params: HVACParams, xp=jnp):
     """The share of an hour's work the room loses at ``T_air``: nothing inside
     the band, and outside it the curve's fall from the band's nearest edge,
-    ``P(edge) - P(T)`` (owner, 2026-11-28, "Published curve")."""
+    ``P(edge) - P(T)`` (owner, 2026-11-28)."""
     p = params
     below = performance(p.band_low, xp) - performance(xp.minimum(T_air, p.band_low), xp)
     above = performance(p.band_high, xp) - performance(
@@ -823,7 +819,7 @@ def shortfall_price(params: HVACParams):
     The COP rises with the supply up to 5 K over the brine and falls after, so
     its lowest is at an end of the range: at ``T_supply_max`` here. No heat the
     plant buys costs more, so a store left short at this price never pays (owner,
-    2026-11-27, the RL research review's H2; PHYSICS.md section 5)."""
+    2026-11-27; PHYSICS.md section 5)."""
     p = params
     dearest = jnp.maximum(jnp.maximum(p.price_valle, p.price_llano), p.price_punta)
     cop = jnp.minimum(

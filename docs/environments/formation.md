@@ -75,7 +75,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Episode end
 
-**Termination.** None by default. Leaving the operating envelope trips the plant: the step that leaves it is charged the trip cost and sets `info["tripped"]` and `info["trip_cost"]`, and the plant restarts as `reset_env` would while the episode clock keeps running. Episodic use is optional: with `continuing = False` the plant is lost and `terminated` is raised on that step instead. The formation trips when any aircraft leaves the 3D tasks' envelope (altitude, bank, load factor, EAS, Mach), any two aircraft come within ``min_separation`` (40 m), or any wingman is ``max_slot_error`` (1500 m) from its slot. The whole formation restarts. See [Reward shaping](../reward-shaping.md#failure).
+**Termination.** None by default. Leaving the operating envelope trips the plant: the step that leaves it is charged the trip cost and sets `info["tripped"]` and `info["trip_cost"]`, and the plant restarts as `reset_env` would while the episode clock keeps running. Episodic use is optional: with `continuing = False` the plant is lost and `terminated` is raised on that step instead. The formation trips when any aircraft leaves the 3D tasks' envelope (altitude, bank, load factor, EAS, Mach), any two aircraft come within ``min_separation`` (17 m), or any wingman is ``max_slot_error`` (1500 m) from its slot. The whole formation restarts. See [Reward shaping](../reward-shaping.md#failure).
 
 **Truncation.** After 200 steps.
 

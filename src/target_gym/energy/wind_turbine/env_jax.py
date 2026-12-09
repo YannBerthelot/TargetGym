@@ -91,7 +91,7 @@ class WindTurbine(
     tracked_names: tuple = ("electrical power (MW)",)
     obs_target_index: int = 4  # the rating's power (MW)
 
-    # Speed, pitch and torque sensors and a power meter (PHYSICS.md, Readings).
+    # Speed, pitch and torque sensors and a power meter (PHYSICS.md sec. 3).
     # Power has a field of its own because the measured reward tracks it, and a
     # channel reading stays out of the measured copy. The nacelle anemometer
     # scatters by its transfer function's residual, 0.36 m/s RMSE [S6]; the

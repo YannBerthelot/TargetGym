@@ -1,10 +1,7 @@
 """The oracle (the MPC slot) for the formation.
 
 Kept apart from the expert (``experts.py``) so that each has a fingerprint of
-its own (``provenance.oracle_fingerprint``): changing the oracle re-records
-only the oracle rows of this package's tasks. The shared machinery
-(GradientMPC, NewtonMPC, SamplingMPC and the v2 objective helpers) stays in
-``target_gym.experts.mpc``, which is in every oracle fingerprint.
+its own (``provenance.oracle_fingerprint``).
 
 The oracle (:class:`FormationOracle`) is the patrol oracle's
 design applied to the whole formation: each seat flies a law (the patrol's
@@ -181,11 +178,9 @@ def make_formation_mpc(
 
     The patrol oracle's other settings, with the residual bound at the full
     action range rather than its +-0.3: the lead has to be pulled out of the
-    climb its autopilot lets it into from the untrimmed start. Measured on
-    training seeds 100-103 (never the protocol's 0-2), over the second half
-    of the test episode: at +-1 the team costs 0.82 to 1.45 per step and the
-    lead holds 0.67 to 0.91 m of altitude error; at +-0.3 the lead is still
-    about 50 m off and the team costs about 2800."""
+    climb its autopilot lets it into from the untrimmed start. On training
+    seeds 100-103, at +-0.3 the lead stays about 50 m off its altitude, at +-1
+    under 1 m."""
     return FormationOracle(
         env,
         params,

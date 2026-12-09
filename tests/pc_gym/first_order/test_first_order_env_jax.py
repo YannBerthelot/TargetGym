@@ -16,7 +16,7 @@ def key():
     return jax.random.PRNGKey(0)
 
 
-def test_reset_initial_values_in_range(env, key):
+def test_a_reset_draws_the_start_and_target_inside_their_ranges(env, key):
     _, state = env.reset_env(key)
     p = env.default_params
     assert p.initial_x_range[0] <= state.x <= p.initial_x_range[1]

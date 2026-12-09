@@ -1,8 +1,7 @@
 """The expert (the PID slot) for the first-order task.
 
-The oracle (the MPC slot) is in ``oracle.py``, so that the expert and
-the oracle each have a fingerprint of their own
-(``provenance.expert_fingerprint``, ``provenance.oracle_fingerprint``).
+The oracle (the MPC slot) is in ``oracle.py``, so each has a fingerprint of
+its own (``provenance.expert_fingerprint``, ``provenance.oracle_fingerprint``).
 """
 
 import math

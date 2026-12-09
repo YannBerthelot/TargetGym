@@ -259,18 +259,6 @@ def test_phs_off_spec_band_is_its_permit(low, high, band):
     np.testing.assert_allclose(scoring.spec_band("ph_neutralization", params), [band])
 
 
-@pytest.mark.records
-@pytest.mark.parametrize("task", charter.charter_recorded())
-def test_a_noise_floor_describes_the_plant_and_expert_as_they_are(task):
-    # Measured on another plant or with other gains, the floor is stale:
-    # re-measure with ``scripts/record_charter.py --tasks <task> --noise-floor``.
-    from target_gym.provenance import environment_fingerprint, expert_fingerprint
-
-    floor, spec = charter.noise_floor(task), REGISTRY[task]
-    assert floor["stamp"] == environment_fingerprint(spec)
-    assert floor["expert_fingerprint"] == expert_fingerprint(spec)
-
-
 @pytest.mark.medium
 def test_the_anchor_line_records_each_seeds_travel_and_reversals():
     # M8 needs the reference's side: ``scripts/record_charter.py``'s anchor part

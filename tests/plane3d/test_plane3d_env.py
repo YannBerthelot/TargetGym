@@ -42,7 +42,7 @@ class TestWrapAngle:
 
 
 class TestHeadingReset:
-    def test_reset_state_fields(self):
+    def test_a_reset_starts_established_at_the_origin(self):
         env = Plane3DHeading()
         key = jax.random.PRNGKey(42)
         _, state = env.reset(key)
@@ -73,7 +73,7 @@ class TestHeadingReset:
 
 
 class TestHeadingStep:
-    def test_step_moves_forward(self):
+    def test_throttle_without_bank_moves_the_plane_forward(self):
         env = Plane3DHeading()
         key = jax.random.PRNGKey(42)
         _, state = env.reset(key)
