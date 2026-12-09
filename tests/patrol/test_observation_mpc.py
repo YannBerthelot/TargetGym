@@ -14,6 +14,10 @@ Contract (record_v1.py, ``mpc``; estimation.ObservationOnly's host form):
 - Over the expert's law it flies an episode's first half minute without a trip.
 - patrol_range_bearing: the lead's ADS-B fix lands on a 5.1 m grid, so the
   belief weighs it against the broadcast velocity by their documented spreads.
+- patrol_range_bearing: what no channel carries of the lead (its attitude,
+  engine and autopilot memory) is modelled from what is observed, so over the
+  planner's horizon the belief's lead flies as the scripted lead does: its
+  height and speed held (patrol/PHYSICS.md).
 """
 
 import jax
@@ -122,3 +126,47 @@ def test_the_belief_weighs_the_leads_adsb_fix_against_its_broadcast_velocity():
         obs, state, _, _, _ = step(jax.random.PRNGKey(t), state, action, params)
     rms = lambda e: float(np.sqrt(np.mean(np.square(e))))  # noqa: E731
     assert rms(kept) <= 0.5 * rms(raw), (rms(kept), rms(raw))
+
+
+def _height_and_speed(env, s, params, steps):
+    """The lead's height and speed over ``steps`` of ``env.step_env`` on
+    ``params``, the follower's controls held at zero (the lead's motion does
+    not depend on them)."""
+
+    def body(s, k):
+        _, s, _, _, _ = env.step_env(k, s, jnp.zeros((3,)), params)
+        v = jnp.sqrt(s.lead.x_dot**2 + s.lead.y_dot**2 + s.lead.z_dot**2)
+        return s, (s.lead.z, v)
+
+    keys = jax.random.split(jax.random.PRNGKey(7), steps)
+    return [np.asarray(x) for x in jax.lax.scan(body, s, keys)[1]]
+
+
+@pytest.mark.medium
+def test_the_beliefs_lead_holds_its_height_and_speed_as_the_scripted_lead_does():
+    """The scripted lead holds its height to 2 m and its schedule to 1 m/s in
+    still air (patrol/PHYSICS.md; test_the_scripted_lead_holds_its_level_on_
+    the_schedule). A belief that models what no channel carries of it (attitude,
+    engine, autopilot memory) from what is observed flies it the same way, so
+    over the planner's 30 steps the belief's lead stays within those of the
+    plant's: mean |height gap| <= 2 m and mean |speed gap| <= 1 m/s, from two
+    points of an episode with the readings' noise on (no turbulence, so the
+    plant's lead is the scripted one alone)."""
+    name = "patrol_range_bearing"
+    env, params = tg.make(name)
+    params = params.replace(turbulence_sigma=0.0)
+    env, policy = _policy(name, params)
+    plan = plan_params(get(name), params)
+    obs, state = env.reset_env(jax.random.PRNGKey(201), params)
+    policy.reset()
+    step = jax.jit(env.step_env)
+    gaps = []
+    for t in range(46):
+        action = jnp.asarray(policy(obs))
+        if t in (20, 45):
+            zb, vb = _height_and_speed(env, policy.belief, plan, 30)
+            zs, vs = _height_and_speed(env, state, params, 30)
+            gaps.append((np.abs(zb - zs).mean(), np.abs(vb - vs).mean()))
+        obs, state, _, _, _ = step(jax.random.PRNGKey(t), state, action, params)
+    for height, speed in gaps:
+        assert height <= 2.0 and speed <= 1.0, gaps
