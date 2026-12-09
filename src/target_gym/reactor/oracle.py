@@ -21,26 +21,27 @@ The planner problem:
   lost-output price, the rods' travel, the effluent, and Tavg past its free band.
   The plan's Tavg is the model's on the wobble's mean path, and the plant's wobbles
   about it with the load, so the plan pays the mean of that cost over the wobble
-  (``oracle_model.noisy_excess``): a plan that rode the band's edge paid for
-  every crossing on replay (a baseload day lost to the reference, 2026-11-15);
+  (``oracle_model.noisy_excess``), since a plan that rides the band's edge pays
+  for every crossing on replay;
 - limits, each backed off by the model's error on it: the turbine under its plan
   (or its conditioning ramps) and under what its valves pass wide open on the
-  steam it has, the rods inside their insertion limit, Tavg between
-  its floor and its DNB limit, no further under its program than the turbine's
-  loading stop, the steam under the safety valves' set temperature, delta I inside
-  the acceptable-operation limits, and the offset's penalty time inside its hour. The timed limits (floor, DNB,
-  insertion, the 30 min at 90 % and above) are planned as hard: a plan that used
-  their allowances could be cheaper, so this bounds the best cost from above;
+  steam it has, the rods inside their insertion limit, Tavg between its floor and
+  its DNB limit, no further under its program than the turbine's loading stop,
+  the steam under the safety valves' set temperature, delta I inside the
+  acceptable-operation limits, and the offset's penalty time inside its hour. The
+  timed limits (floor, DNB, insertion, the 30 min at 90 % and above) are planned
+  as hard: a plan that used their allowances could be cheaper, so this bounds the
+  best cost from above;
 - the future: the plan's load from the state (the day it carries), the burnup, and
   the load's wobble: its mean path, or with ``seed`` the path the episode's key
-  draws, averaged over each knot (the ceiling's foresight). Foreseen only at the
-  knots it did worse than on its mean path (2026-11-15): it chased a 5 min sample
-  of a noise that turns over in 5 min;
+  draws, averaged over each knot (the ceiling's foresight). Sampled at the knots
+  instead, it did worse than on its mean path: it chased a 5 min sample of a
+  noise that turns over in 5 min;
 - the tail: a window is a cut in a plant that runs on, so the plan runs
   ``TAIL_HOURS`` past its look-ahead under the same costs, as the glass furnace's
   does, and never shrinks toward the cut: the scored run charges the boron the
   core owes there (``scoring_runs``; owner, 2026-11-28), and a plan that shrank to
-  the cut stopped diluting on the last day for 75 % of its baseload saving.
+  the cut stopped diluting before it.
 
 The horizon protocol's T_c and P (``data/oracle_horizons/reactor.json``) describe
 the rods' loop on Tavg, seconds long. They are kept as the record of that loop;
@@ -110,17 +111,15 @@ WIDTH = 0.1
 #: Over its program the steam generators' safety valves relieve the steam at
 #: their set pressure (``ReactorParams.relief_temperature``), which the model
 #: does not play, so the plan keeps the steam under it. Both are backed off by
-#: ``TAVG_BACKOFF``. Until the plant carried the valves (2026-11-17) the plan
-#: kept Tavg inside its free band over the program on its own account.
+#: ``TAVG_BACKOFF``.
 #: The offset's hour is planned in two solves. With Tavg held close the plan
 #: leans on the rods, rides the offset's band for hours, and the count of the
-#: time past it is too sharp there for the solver, which stalls (2026-11-15: the
-#: hour and a band of 1.5 K together; either alone converges). So a cold solve
-#: first finds where the hour goes, with Tavg's room under its program at least
-#: this wide (K) and the time counted (it converges); the knots that plan spends outside the
-#: band are then given to every later solve as data, the band a limit on all the
-#: others, and no time counted. A plan from given knots bounds the best cost
-#: from above.
+#: time past it is too sharp there for the solver, which stalls (the hour and a
+#: band of 1.5 K together; either alone converges). So a cold solve first finds
+#: where the hour goes, with Tavg's room under its program at least this wide (K)
+#: and the time counted; the knots that plan spends outside the band are then
+#: given to every later solve as data, the band a limit on all the others, and no
+#: time counted. A plan from given knots bounds the best cost from above.
 DISCOVERY_ROOM = 6.0
 #: What a rod step costs in a cold solve's second start, $: enough that the plan
 #: it finds leaves them parked (``_attempt``), whatever the task's own price, which
@@ -546,12 +545,12 @@ class DayOracle:
         A cold solve has two plans to find. The rods' worth grows with their
         insertion, so a plan that holds them deep sees no gain in drawing them
         out a little, and one that leaves them parked none in a first step in.
-        From the first guess the solver ended in the rods' plan on baseload days
-        whose xenon dips, $13 dearer in its own model than boron alone (review
-        of 2026-11-23). So the cold solve also takes the other road: the plan
-        with a rod step at ``DEAR_ROD_STEP``, then the task's own
-        problem solved from it. Both are plans of the task's problem at its own
-        prices, and the cheaper one is kept."""
+        From the first guess the solver can end in the rods' plan on baseload
+        days whose xenon dips, dearer in its own model than boron alone. So the
+        cold solve also takes the other road: the plan with a rod step at
+        ``DEAR_ROD_STEP``, then the task's own problem solved from it. Both are
+        plans of the task's problem at its own prices, and the cheaper one is
+        kept."""
         if cold:
             found = [(self._segments(d, active, COLD_SEGMENTS), self._last())]
             dear = {**d, "rods": jnp.asarray(DEAR_ROD_STEP * self.stroke)}
@@ -685,18 +684,16 @@ def _known(params):
     return known
 
 
-#: The iteration cap of a solve's segment on the MPC's recorded line: 600, as the
-#: owner set it for the reactor's MPC line on 2026-11-26 ("Cap 600 for the MPC line
-#: too"). At ``SEGMENT``'s 150 a load-follow run's capped solves (19 on edf_daily
-#: seed 205) left its plan in a basin that cost 43 $ a step against 3.1 $ when the
-#: same run converged.
+#: The iteration cap of a solve's segment on the MPC's recorded line (owner,
+#: 2026-11-26). At ``SEGMENT``'s 150, capped solves left a load-follow run's plan
+#: in a basin that cost 43 $ a step against 3.1 $ when the same run converged.
 LINE_SEGMENT = 600
 
 
 def observation_only_mpc(env, params, plan, segment=LINE_SEGMENT, **kwargs):
-    """The MPC on the observation (v1 item 5, as the owner read it on
-    2026-11-28): the day planner on ``plan``, the planner's params, fed the shared
-    estimator's belief in place of the true state (``estimation.ObservationOnly``).
+    """The MPC on the observation (v1 item 5; owner, 2026-11-28): the day planner
+    on ``plan``, the planner's params, fed the shared estimator's belief in place
+    of the true state (``estimation.ObservationOnly``).
     ``params`` is the run's own configuration, noise included, which the filter
     reads its noise from; the record command builds one per scenario. Its solves run
     in segments of ``LINE_SEGMENT`` iterations. It returns a policy with ``reset()``

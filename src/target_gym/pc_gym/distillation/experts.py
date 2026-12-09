@@ -10,8 +10,7 @@ temperature, and two composition loops on top, reflux on the distillate and the
 temperature setpoint on the bottoms. The composition loops sit on chromatographs,
 so they count updates and act only on a move past the noise band, then wait for
 the update that can show it. The temperature setpoint ramps, so the tight loop
-never sees a step. Tuned from bump tests (``scripts/tune_process_experts.py``,
-PHYSICS.md section 8).
+never sees a step. Tuned from bump tests (``scripts/tune_process_experts.py``).
 """
 
 import math
@@ -105,7 +104,7 @@ def analyser_update(prm, loop, y, target, Kp, Ti, band, update, stop, xp):
 
 def base_layer_step(prm: BaseLayerParams, s: BaseLayerState, obs, xp=jnp):
     """One update on ``obs = [yD, xB, L_pct, V_pct, target_yD, target_xB,
-    T_15]``. Returns ``(action [shape (2,)], new_state)``. A composition loop's
+    T_15, F]`` (``F`` unused). Returns ``(action [shape (2,)], new_state)``. A composition loop's
     integral holds while its flow is saturated, and the bottoms loop's while
     boilup is, since it acts through the temperature loop."""
     first = s.started > 0

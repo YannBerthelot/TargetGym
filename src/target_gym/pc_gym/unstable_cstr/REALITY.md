@@ -13,42 +13,39 @@ of the PDF file; the printed page number follows in brackets where it differs.
 
 ## Sources
 
-Each source was fetched twice. "Checked twice" means the second fetch confirmed
-every statement cited from it. Tags S1 to S12 match `../cstr/REALITY.md`.
+Each source below was fetched twice, and the second fetch confirmed every
+statement cited from it. Tags S1 to S12 match `../cstr/REALITY.md`.
 
 - [S1] Luís, Astolfi, Kershenbaum, AIChE Annual Meeting 2005, paper 557c,
   PARSEX pilot CSTR. https://skoge.folk.ntnu.no/prost/proceedings/aiche-2005/non-topical/Non%20topical/papers/557c.pdf
-  Pages 3 to 6, Fig. 1, Tables 1 to 4, Fig. 2. Checked twice.
+  Pages 3 to 6, Fig. 1, Tables 1 to 4, Fig. 2.
 - [S2] US CSB, T2 Laboratories report 2008-3-I-FL, 2009.
   https://www.csb.gov/assets/1/20/T2_Final_Copy_9_17_09.pdf?13900
-  Fig. 9, PDF pages 17, 27, 30, 32, 33. Checked twice.
+  Fig. 9, PDF pages 17, 27, 30, 32, 33.
 - [S3] US CSB, Bayer CropScience report 2008-08-I-WV, 2011.
   https://www.csb.gov/assets/1/20/bayer_report_final.pdf
-  Fig. 11, PDF pages 36 to 48. Checked twice.
+  Fig. 11, PDF pages 36 to 48.
 - [S4] US CSB, Morton International report 1998-06-I-NJ, 2000.
   https://www.csb.gov/assets/1/20/morton_report.pdf?13798
-  Fig. 14, PDF pages 21, 25, 26, 34 to 36, 48. Checked twice.
+  Fig. 14, PDF pages 21, 25, 26, 34 to 36, 48.
 - [S5] UK HSE, INDG254(rev1), 2014. https://www.hse.gov.uk/pubns/indg254.pdf
-  Pages 1, 2, 4. Checked twice.
+  Pages 1, 2, 4.
 - [S6] Lipták et al., Control Global Ask the Experts, 14 Oct 2006.
   https://www.controlglobal.com/control/loop-control/article/11383011/jacket-temp-thermocouple-multiplexers
-  Checked twice.
 - [S7] Lipták et al., Control Global Ask the Experts, 5 Oct 2018.
   https://www.controlglobal.com/articles/2018/ask-the-experts-cascade-reactor-temperature-control
-  Checked twice.
 - [S8] US Patent 4,744,408, Herzog-Hart, 1988.
-  https://patents.google.com/patent/US4744408A/en  Checked twice.
+  https://patents.google.com/patent/US4744408A/en
 - [S10] WIKA white paper WP007, thermowell response times.
   https://www.wika.com/media/Others/EN-US/wp007_thermowells_en_us.pdf
-  Figs. 2 and 3. Checked twice.
+  Figs. 2 and 3.
 - [U1] McMillan, "Solutions for unstable industrial processes", ISA Mentor
   Program, republished by ISA Sarnia.
   https://isasarnia.com/solutions-for-unstable-industrial-processes/
-  Checked twice. Practitioner article with no numbers.
+  Practitioner article with no numbers.
 - [U2] Go, Gobaco, Ha, "Temperature control of a non-isothermal CSTR at the
   unstable region using PID mode", BSc thesis, De La Salle University, 1995.
   Abstract only. https://animorepository.dlsu.edu.ph/etd_bachelors/9284
-  Checked twice.
 
 ## The plant
 
@@ -214,12 +211,11 @@ heat release outruns the jacket [U1; S5, p.4; S3, PDF p.48].
 - CCPS guidelines and IEC 61511. Paid. Check: trip response time against
   runaway time.
 
-## Amendment 3: the LDPE autoclave family (2026-11-08)
+## The LDPE autoclave family (Amendment 3)
 
-The owner's review found industrial operation at an unstable point in the LDPE
-autoclave family, and the task is rebuilt as a member of it. These sources
-were fetched once on 2026-11-08 and read in full (L1, L2, L3) or by their
-abstract (L4). Facts used:
+Industrial operation at an unstable point is found in the LDPE autoclave
+family, and the task is a member of it. These sources were fetched once and
+read in full (L1, L2, L3) or by their abstract (L4). Facts used:
 
 - [L1] E. Caliani, M. Cavalcanti, F. A. N. Fernandes, L. M. F. Lona,
   "Modelling and simulation of high pressure industrial autoclave polyethylene
@@ -260,17 +256,17 @@ abstract (L4). Facts used:
 How often each operating window occurs (normal day, grade changes, feed
 upsets): not found in these sources.
 
-### Stream numbers, second search (2026-11-11)
+### Stream numbers
 
-A second search looked for plant records, operator surveys and standards on
-how long a plant runs between upsets and how long each upset lasts. Every
-figure below was read once and confirmed on a second fetch.
+Plant records, operator surveys and standards on how long a plant runs between
+upsets and how long each upset lasts. Every figure below was read once and
+confirmed on a second fetch.
 
 - **A normal day.** The ASM consortium's visits to large process plants found
   that abnormal situations "occur almost on a daily basis in most large
   process" plants; most are small, and they are more likely during startup,
-  feed changes, product grade changes and shutdown [ST1, p. 3]. The stream's
-  normal regime keeps its day, now sourced for a large plant.
+  feed changes, product grade changes and shutdown [ST1, p. 3]. This sources
+  the stream's one-day normal regime for a large plant.
 - **A shift.** Most US refineries have staffed process operations with two
   12-hour shifts since the 1990s, and 91.7 % of 351 refinery workers surveyed
   worked 12-hour shifts [ST2, pp. 118, 120]. Across 400 shift operations in
@@ -283,14 +279,12 @@ figure below was read once and confirmed on a second fetch.
   PDF pp. about 172 and 181]. A specialty polyethylene line averaged 2
   transitions a month [ST5, a vendor case study; the process is not stated].
   On those figures a grade holds about two weeks and the move between grades
-  takes 1 to 3 h. Until 2026-11-11 the stream's `grade_change` regime
-  stepped the setpoint for an 8 h hold and came back, about 9 grade changes a
-  month. The owner's call of 2026-11-11 makes a grade a held level: the plant
-  runs on 513 or 537 K [L1, p. 3], and a grade change moves it to the other,
-  where it holds until the next, about 2 a month. The regime is the
-  transition, 2 h (ours, the middle of 50 min to 3 h 5 min), so its weight,
-  the share of time spent in transitions, is 2 / 730.5 h x 2 h = 0.0055
-  (`PHYSICS.md`, section 5).
+  takes 1 to 3 h. A grade is a held level (owner, 2026-11-11): the plant runs
+  on 513 or 537 K [L1, p. 3], and a grade change moves it to the other, where
+  it holds until the next, about 2 a month. The stream's `grade_change`
+  regime is the transition, 2 h (ours, the middle of 50 min to 3 h 5 min), so
+  its weight, the share of time spent in transitions, is 2 / 730.5 h x 2 h =
+  0.0055 (`PHYSICS.md`, section 5).
 - **Not found.** How long an initiator batch or makeup lasts, and how fast
   the feed cooler recovers after the ethylene feed warms. Searched: LDPE
   grade changes per week or month, peroxide initiator day tanks, the

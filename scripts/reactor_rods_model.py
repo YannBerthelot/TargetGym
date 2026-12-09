@@ -1,11 +1,8 @@
 """The reactor's former oracle model, kept for the study scripts built on it.
 
-Until 2026-11-16 this was ``target_gym/reactor/oracle.py``, the registered
-oracle: a five-minute plan of the rods and the boron on the shared solver, with
-the turbine on its plan. The registry's oracle is now the whole-day planner
-(``target_gym/reactor/oracle.py`` of today), and this file left the package. It
-stays here because ``reactor_ipopt.py`` builds its whole-day problem on
-``reactor_model`` and ``reactor_foresight.py`` reads ``PLAN_BAND_WEIGHT``; it
+A five-minute plan of the rods and the boron on the shared solver, with the
+turbine on its plan. ``reactor_ipopt.py`` builds its whole-day problem on
+``reactor_model`` and ``reactor_foresight.py`` reads ``PLAN_BAND_WEIGHT``, so it
 goes when they do. Nothing registers it and no record reads it.
 
 The planner problem it states, by the smoothing protocol's inventory
@@ -14,9 +11,8 @@ The planner problem it states, by the smoothing protocol's inventory
 - model: the env's own stiff step, sub-step by sub-step, with the rods' raw move
   clip removed and the move bounded instead (T1); the rod demand within the rods'
   travel over the hold (T1r, ``reach``); the boron line's queue in the state; the
-  corner left inside the reach smoothed by softplus at the K5 width (T5; its
-  record, ``data/oracle_widths/reactor.json``, left with the registration); the load the env applies: the day the
-  state carries (its rate, depth and plan clock, which a stream rebases), at most
+  corner left inside the reach smoothed by softplus at the K5 width (T5); the load
+  the env applies: the day the state carries (its rate, depth and plan clock, which a stream rebases), at most
   the reload's ``pickup`` after a restart, and the wobble on its noise-free mean
   path; the core at its cycle point (``env.core_at``), with the burnup since the
   state's last refuelling (``burn_t0``);
@@ -26,12 +22,12 @@ The planner problem it states, by the smoothing protocol's inventory
   the plan, as the env does;
 - objective: |Tref - Tavg| past the rods' dead band, and delta I past the offset's
   band on either side, 5 % of rated at every power (a surrogate for the env's
-  offset clocks, which K8's replay leaves out), through epigraph rows on every sub-step, and the rods' travel and the
-  effluent through rows a step (T2);
+  offset clocks, which K8's replay leaves out), through epigraph rows on every
+  sub-step, and the rods' travel and the effluent through rows a step (T2);
 - limits: power, fuel temperature and the hot leg on every sub-step's state; Tavg's
   floor has time to act, so only the replay charges it;
   elastic at the trip cost per unit (T3), backed off by the planner's error on
-  them (K11, in the widths file);
+  them (K11);
 - dropped guard (T4): the rods' range clip after the rate limit, since the demand
   is already in range.
 

@@ -5,6 +5,7 @@ It was written without reading the task's code or design notes, so it can be use
 Each statement carries a source tag such as [C3 p.2]. The sources are listed at the end.
 "Not found" means no primary source read for this record says it. Nothing was filled from memory.
 Several sources are vendor documents or practitioner trade articles; they are labelled as such.
+Every source in the source lists was checked on two fetches.
 
 ## The plant
 
@@ -115,15 +116,15 @@ Meet the header pressure or flow demand while keeping the operating point right 
 
 ## Sources
 
-- [C1] G. McMillan, S. Weiner, "Fine points of compressor surge control", Control Global, 12 May 2016, quoting Serge Staroselsky (CTO, Compressor Controls Corp.), https://www.controlglobal.com/articles/2016/fine-points-of-compressor-surge-control . Trade article. The 0.1 s and 1 to 3 s periods and the 0.02 s reversal are McMillan's words; the margin, valve and transmitter figures are Staroselsky's. Checked twice.
-- [C2] C. Stuart, G. McMillan, T. Hildebrand (Emerson), "Compressor surge control: deeper understanding, simulation can eliminate instabilities", Control Global, 25 Oct 2018, https://controlglobal.com/articles/2018/compressor-surge-control-deeper-understanding-simulation-can-eliminate-instabilities . Trade article. Its Figure 2 ("severe surge") seems to come from their digital twin, not a plant, so it is not used as plant evidence. Checked twice.
-- [C3] Siemens Energy, "Compressor Train One Control: Anti-Surge Control", brochure, 2024, https://assets.siemens-energy.com/dam/de680584-da86-4302-9be2-b25d00a7b288/Compressor-Train-One-Control-2024-pdf_Original%20file.pdf , pp. 1 to 4. Vendor document. Checked twice.
-- [C4] A. Benim (Woodward), "Detection and counting of surge cycles in a compressor", US Patent 9,695,831, 2017, https://patents.google.com/patent/US9695831 , Table 1 and FIGS. 2A, 2B (figures not viewed as images). Checked twice.
-- [C5] W. Jacobson, M. Zaghloul, M. Tolmatsky, S. Staroselsky (Compressor Controls Corp.), J. McWhirter, "Compressor load sharing control and surge detection techniques", excerpted as "Surge detection systems", Turbomachinery Magazine, 18 Sep 2019, https://www.turbomachinerymag.com/surge-detection-systems/ . Checked twice.
-- [C6] R. Kurz, R. Zwerver, S. Simons, A. M. Alvarado, K. Brun, "Dynamic simulation and testing to assess rundown speed of a compressor", Asia Turbomachinery & Pump Symposium 2018, excerpted as "Five requirements for successful surge avoidance", Turbomachinery Magazine, 18 Feb 2019, https://www.turbomachinerymag.com/view/five-requirements-for-successful-surge-avoidance . Checked twice.
-- [C7] Yokogawa, "Compressor Surge Prevention Control implemented on Yokogawa Stardom", application note, June 2012, https://yokogawa.com/au/library/resources/application-notes/compressor-surge-prevention-control-implemented-on-yokogawa-stardom . Vendor document. Checked twice.
-- [C8] A. Serena, L. E. Bakken (NTNU), "System influence on the surge behaviour of a centrifugal compressor", ETC15, Budapest, 2023, paper ETC2023-136, https://www.euroturbo.eu/paper/ETC2023-136.pdf . Figures 5 (p.8) and 7 (p.10) looked at as images. A test rig on air, not a plant. Checked twice.
-- [C9] N. Hagino, K. Uda, Y. Kashiwabara, "Prediction and Active Control of Surge Inception of a Centrifugal Compressor", IGTC2003 Tokyo, TS-038, https://nippon.zaidan.info/seikabutsu/2003/00916/pdf/igtc2003tokyo_ts038.pdf . A laboratory rig, not a plant. Checked twice.
+- [C1] G. McMillan, S. Weiner, "Fine points of compressor surge control", Control Global, 12 May 2016, quoting Serge Staroselsky (CTO, Compressor Controls Corp.), https://www.controlglobal.com/articles/2016/fine-points-of-compressor-surge-control . Trade article. The 0.1 s and 1 to 3 s periods and the 0.02 s reversal are McMillan's words; the margin, valve and transmitter figures are Staroselsky's.
+- [C2] C. Stuart, G. McMillan, T. Hildebrand (Emerson), "Compressor surge control: deeper understanding, simulation can eliminate instabilities", Control Global, 25 Oct 2018, https://controlglobal.com/articles/2018/compressor-surge-control-deeper-understanding-simulation-can-eliminate-instabilities . Trade article. Its Figure 2 ("severe surge") seems to come from their digital twin, not a plant, so it is not used as plant evidence.
+- [C3] Siemens Energy, "Compressor Train One Control: Anti-Surge Control", brochure, 2024, https://assets.siemens-energy.com/dam/de680584-da86-4302-9be2-b25d00a7b288/Compressor-Train-One-Control-2024-pdf_Original%20file.pdf , pp. 1 to 4. Vendor document.
+- [C4] A. Benim (Woodward), "Detection and counting of surge cycles in a compressor", US Patent 9,695,831, 2017, https://patents.google.com/patent/US9695831 , Table 1 and FIGS. 2A, 2B (figures not viewed as images).
+- [C5] W. Jacobson, M. Zaghloul, M. Tolmatsky, S. Staroselsky (Compressor Controls Corp.), J. McWhirter, "Compressor load sharing control and surge detection techniques", excerpted as "Surge detection systems", Turbomachinery Magazine, 18 Sep 2019, https://www.turbomachinerymag.com/surge-detection-systems/ .
+- [C6] R. Kurz, R. Zwerver, S. Simons, A. M. Alvarado, K. Brun, "Dynamic simulation and testing to assess rundown speed of a compressor", Asia Turbomachinery & Pump Symposium 2018, excerpted as "Five requirements for successful surge avoidance", Turbomachinery Magazine, 18 Feb 2019, https://www.turbomachinerymag.com/view/five-requirements-for-successful-surge-avoidance .
+- [C7] Yokogawa, "Compressor Surge Prevention Control implemented on Yokogawa Stardom", application note, June 2012, https://yokogawa.com/au/library/resources/application-notes/compressor-surge-prevention-control-implemented-on-yokogawa-stardom . Vendor document.
+- [C8] A. Serena, L. E. Bakken (NTNU), "System influence on the surge behaviour of a centrifugal compressor", ETC15, Budapest, 2023, paper ETC2023-136, https://www.euroturbo.eu/paper/ETC2023-136.pdf . Figures 5 (p.8) and 7 (p.10) looked at as images. A test rig on air, not a plant.
+- [C9] N. Hagino, K. Uda, Y. Kashiwabara, "Prediction and Active Control of Surge Inception of a Centrifugal Compressor", IGTC2003 Tokyo, TS-038, https://nippon.zaidan.info/seikabutsu/2003/00916/pdf/igtc2003tokyo_ts038.pdf . A laboratory rig, not a plant.
 
 ## For the owner to open by hand
 
@@ -137,21 +138,20 @@ Meet the header pressure or flow demand while keeping the operating point right 
 - Fisher, "Optimized antisurge control valves" brochure en-127170, https://s1-live.emerson.com/documents/automation/brochure-fisher-optimized-antisurge-control-valves-en-127170.pdf (host unreachable). A search snippet says the valves open in under 2 s; confirm.
 - NOVA Gas Transmission field tests of a pipeline station, IPC1998 paper, https://asmedc.silverchair.com/IPC/proceedings-pdf/IPC1998/40238/1057/2507098/1057_1.pdf (blocked). Check station surge and valve dynamics data.
 
-## How often each window occurs (2026-11-08)
+## How often each window occurs
 
 How often a normal day and each bad day occur: not found in the sources read.
 
-### Stream numbers, second search (2026-11-11)
+### Stream numbers
 
-A second search looked for plant records, operator surveys and standards on
-how long a plant runs between upsets and how long each upset lasts. Every
-figure below was read once and confirmed on a second fetch.
+Plant records, operator surveys and standards on how long a plant runs between
+upsets and how long each upset lasts.
 
 - **A normal day.** The ASM consortium's visits to large process plants found
   that abnormal situations "occur almost on a daily basis in most large
   process" plants; most are small, and they are more likely during startup,
-  feed changes, product grade changes and shutdown [ST1, p. 3]. The stream's
-  normal regime keeps its day, now sourced for a large plant.
+  feed changes, product grade changes and shutdown [ST1, p. 3]. This sources
+  the stream's one-day normal regime for a large plant.
 - **A shift.** Most US refineries have staffed process operations with two
   12-hour shifts since the 1990s, and 91.7 % of 351 refinery workers surveyed
   worked 12-hour shifts [ST2, pp. 118, 120]. Across 400 shift operations in
@@ -173,12 +173,11 @@ figure below was read once and confirmed on a second fetch.
 - [ST3] Circadian, "8-Hour vs. 12-Hour Shift Schedules" (survey year not
   given). https://circadian.com/managing-247-article-1-0712
 
-## Why the margin is kept (third search, 2026-11-23)
+## Why the margin is kept
 
-A search for what makes plants keep 10 to 15 % between the surge line and the
-control line. Each source was fetched twice on 2026-11-23 and a statement is kept
-only where both fetches show it. [C1] and [C2] are the articles already listed
-above, read again for these statements.
+What makes plants keep 10 to 15 % between the surge line and the control line.
+A statement is kept only where both fetches show it. [C1] and [C2] are the
+articles listed above, read again for these statements.
 
 ### The surge line's position is not known exactly, and it moves
 
@@ -260,31 +259,29 @@ guideline (one copy host only), a Honeywell case study (one fetch only).
   Systems for Centrifugal Compressors", Middle East Turbomachinery Symposium 2015
   (reprint of the 2012 tutorial),
   https://turbolab.tamu.edu/wp-content/uploads/2018/08/Tutorial_12.pdf . Paper by a
-  vendor's authors. Checked twice.
+  vendor's authors.
 - [C11] R. Kurz, K. Brun, R. White, B. Winkelmann, "Surge Control and Dynamic
   Behavior for Centrifugal Gas Compressors", Middle East Turbomachinery Symposium
   2015, https://turbolab.tamu.edu/wp-content/uploads/2018/08/Tutorial_4.pdf .
-  Checked twice.
 - [C12] K. Botros, J. Grose, S. Hill, "Centrifugal Compressor Surge Control
   Systems: Fundamentals of a Good Design", Asia Turbomachinery and Pump Symposium
   2016,
   https://vdn.woodgroup.com/assets/pdfs/Centrifugal_Compressor_Surge_Control_Systems_-_Fundamentals_of_a_Good_Design_(ATPS_2016).pdf .
-  Checked twice.
 - [C13] G. McMillan, "Checklist for Compressor Surge Control Tips", Control Global,
   2012, https://www.controlglobal.com/home/blog/11339011/checklist-for-compressor-surge-control-tips .
-  Trade article. Checked twice.
+  Trade article.
 - [C14] M. Di Febo, P. Paganini (IPC), "Protecting High-Pressure Centrifugal
   Compressors", Turbomachinery International, 2013,
   https://www.turbomachinerymag.com/view/protecting-high-pressure-centrifugal-compressors .
-  Trade article. Checked twice.
+  Trade article.
 - [C15] US Patent 10,202,980 B2 (IHI), 2019,
-  https://patents.google.com/patent/US10202980B2/en . Checked twice.
+  https://patents.google.com/patent/US10202980B2/en .
 - [C16] N. Ghanbariannaeeni, G. Ghazanfarihashemi, "Protecting a Centrifugal
   Compressor From Surge", Pipeline & Gas Journal, March 2012,
   https://pgjonline.com/magazine/2012/march-2012-vol-239-no-3/features/protecting-a-centrifugal-compressor-from-surge .
-  Trade article. Checked twice.
+  Trade article.
 - [C17] D. Cook, "TPS 2024: Compressor Anti-Surge Control Improves Energy, Carbon
   Performance", Turbomachinery International, 2024 (report of a Petrobras and CCC
   talk),
   https://www.turbomachinerymag.com/view/tps-2024-compressor-anti-surge-control-improves-energy-carbon-performance .
-  Trade article. Checked twice.
+  Trade article.

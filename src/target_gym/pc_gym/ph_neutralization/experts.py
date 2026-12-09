@@ -10,7 +10,7 @@ the base valve where the curve says the target needs it. The curve is the
 one a lab titration of the streams gives, at the nominal buffer flow, so the
 expert uses datasheet values only; the buffer flow itself is unmeasured.
 SIMC-tuned from step tests (``scripts/tune_process_experts.py``, PHYSICS.md
-section 7).
+section 10).
 """
 
 import math

@@ -180,8 +180,7 @@ class ReferenceParams:
     # 5 to 15 min and the plant's lag. SIMC with tc = theta gives the boron loop
     # ``Kc = 1 / (k 2 theta)`` and ``Ti = 8 theta``, ``k`` the curve book's K of
     # Tavg per ppm. The recipe reads 660 s on this plant: its line's 600 s and a
-    # minute of the plant's own lag (2026-11-25; 600 s while the line's delay was
-    # drawn at every reset, 615 s on the plant before that).
+    # minute of the plant's own lag.
     theta: float = 660.0  # s
     ao_ref: float = 0.0
     # The rods' action band: no error while the flux difference is within half its
@@ -215,16 +214,13 @@ class ReferenceParams:
     @property
     def lead(self) -> float:
         """The plan's boron is sent this far ahead: the line's dead time, as the
-        recipe measured it on the member (owner, 2026-11-25; until then a fixed
-        600 s, the middle of a delay drawn each day)."""
+        recipe measured it on the member (owner, 2026-11-25)."""
         return self.theta
 
     @property
     def longest(self) -> float:
         """The tool's play pulls each edge in by what xenon moves Tavg before boron
-        sent now reaches the core: the member's own dead time, known now that the
-        line's delay is the plant's (until 2026-11-25 the longest of the drawn
-        delays, 900 s, since an edge is a limit)."""
+        sent now reaches the core: the member's own dead time."""
         return self.theta
 
 
@@ -399,9 +395,9 @@ def reference_step(params, state, obs, xp=jnp, book=None):
     di, boron, to_down, to_up = (obs[..., k] for k in (6, 7, 8, 9))
     planned_now = obs[..., 14]
     first = state.clock == 0.0
-    # Each day's dispatch is read as it comes (re-record pass, step 2): on the first
-    # step, and when the hours ahead show a new day once the day held has ended,
-    # with the day's own ramp rate and minimum (owner, 2026-11-12). A ramp the
+    # Each day's dispatch is read as it comes: on the first step, and when the
+    # hours ahead show a new day once the day held has ended, with the day's own
+    # ramp rate and minimum (owner, 2026-11-12). A ramp the
     # dispatch reads 0 for has already run: it is placed a ramp before now.
     held_span = state.depth / xp.maximum(state.rate, 1e-12)
     ended = state.clock >= state.up + held_span
@@ -502,9 +498,9 @@ def reference_step(params, state, obs, xp=jnp, book=None):
     Kc = 1.0 / (tavg_per_ppm(plant) * 2.0 * p.theta)  # ppm/s per K, negative
     Ti = 8.0 * p.theta
     trim = state.trim + Kc * ((e - state.last_e) + p.dt / Ti * e)
-    # Back inside the band the loop lets go: its output held there kept borating or
-    # diluting a Tavg nothing charges, which carried it to the band's far edge
-    # (package review, 2026-11-25). The tool below takes over inside the band.
+    # Back inside the band the loop lets go: held output would keep borating or
+    # diluting a Tavg nothing charges, carrying it to the band's far edge. The tool
+    # below takes over inside the band.
     trim = xp.where(e == 0.0, 0.0, xp.clip(trim, -dilute, borate))
     # The operator's tool keeps the boron that xenon and the fuel's burnup ask for
     # as a debt, the Tavg it would leave off its program, and moves it only once

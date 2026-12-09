@@ -1,8 +1,8 @@
 """
-pH neutralisation — CSTR with acid, buffer and base streams.
+pH neutralisation: CSTRs with acid, buffer and base streams.
 
-See ``PHYSICS.md`` in this directory for the sources, the limits and the
-score, and ``REALITY.md`` for the plant record they come from.
+``PHYSICS.md`` gives the sources, the limits and the score, ``REALITY.md`` the
+plant record they come from.
 
 The job (charter Amendments 2 and 3): keep the discharge of a two-stage
 neutralization inside its permit, pH 6 to 9, at the least reagent. An
@@ -40,7 +40,7 @@ Why this is a hard target MDP
 * **Buffering is the disturbance, and it is unmeasured.** Buffer flow shifts
   the operating point (pH 4.2 unbuffered to 7.9 heavily buffered) *and*
   flattens the curve by an order of magnitude. The controller sees neither the
-  buffer flow nor the invariants -- only pH.
+  buffer flow nor the invariants, only pH.
 * **pH does not determine the state.** The same pH can arise from different
   (Wa, Wb) pairs with different local gain, so the plant is genuinely
   partially observed rather than merely noisy.
@@ -62,17 +62,14 @@ from target_gym.utils import (
 )
 
 # Bisection steps for the pH root-find. The bracket is [0, 14], so 20 halvings
-# resolve to ~1.3e-5 pH units -- three orders of magnitude finer than a pH
+# resolve to ~1.3e-5 pH units, three orders of magnitude finer than a pH
 # electrode, which reads to about 0.01. Bisection rather than Newton: the
 # residual is near-vertical at the equivalence point, where Newton overshoots
 # out of the bracket.
 #
-# This was 44, on the reasoning that each halving is "a handful of scalar ops
-# and cheap". Measured, it is the whole cost of the environment: the scan is
-# sequential, and throughput is exactly linear in the count -- 44 halvings give
-# 2.03 M steps/s, 20 give 4.05, 8 give 8.09. At 44 this environment was ten
-# times slower than its compiled graph size predicts, and the extra 24 halvings
-# were resolving the pH to 1e-13, which nothing downstream can see.
+# The count is the whole cost of the environment: the scan is sequential, and
+# throughput is exactly linear in it (44 halvings give 2.03 M steps/s, 20 give
+# 4.05, 8 give 8.09). More halvings resolve digits nothing downstream can see.
 PH_BISECTION_STEPS = 20
 
 # Ornstein-Uhlenbeck buffer-flow disturbance: mean-reversion rate (1/s).
@@ -125,7 +122,7 @@ class PHParams(EnvParams):
     # nominal, ramped over 10 min. The bad day sets them to +-20 % (ours, the
     # "calm to rocking and reeling during one lunch break" of [P3, p. 8]); the
     # default is the normal day, the heaviest scenario, with none (owner,
-    # 2026-11-27, the RL research review's H1).
+    # 2026-11-27).
     acid_upset_size: float = 0.0  # fraction of Wa1
     acid_upset_ramp: float = 600.0  # s
     # Influent flow swings (Amendment 3), metered [P3, Figure 2]: two an
@@ -143,7 +140,7 @@ class PHParams(EnvParams):
     # ---- Limits (REALITY.md, "Limits"; charter rule 14) ----
     # Zone: the permit range, which the applicable guideline sets [P8]. Cited:
     # secondary treatment's "within the limits of 6.0 to 9.0" [P11] (owner,
-    # 2026-11-25, in place of [P7]'s example product spec, pH 7 +- 1).
+    # 2026-11-25).
     permit_low: float = 6.0  # pH
     permit_high: float = 9.0  # pH
     # Timed: no single excursion outside the range over 60 min [P8], diverted
@@ -171,9 +168,9 @@ class PHParams(EnvParams):
     # the discharge stays comfortably above it [P3, pp. 4-5]. Ours: 6.45, where
     # the reference's rule places it, the lowest step of the permit's grid (6.0
     # to the centre 7.5 in tenths of the way) at which the reference leaves the
-    # permit on none of its seeds (charter J1, owner, 2026-11-23 and 2026-11-25;
-    # scripts/ladder_rows/ph_neutralization.py, PHYSICS.md section 10). An agent
-    # and the reference start the same episodes.
+    # permit on none of its seeds (charter J1; owner, 2026-11-23 and 2026-11-25;
+    # reference/rows/ph_neutralization.py, PHYSICS.md section 10). An agent and
+    # the reference start the same episodes.
     # 2 h at 5 s: longer than the 60 min excursion the permit counts [P8], with
     # room for the upsets. Ours. The scenario suite (scenarios.py) sets which
     # upsets run.
@@ -193,8 +190,7 @@ class PHParams(EnvParams):
     # - a violation is charged as another hour at 13 L a step, 9360 L, above
     #   the worst episode the plant survives (8879 L on its normal day under
     #   random actions, tests/test_failure_cost_bound.py), so tripping on
-    #   purpose never pays (owner, 2026-11-27: 9 L a step held only above the
-    #   worst surviving step, and below that episode).
+    #   purpose never pays (owner, 2026-11-27).
     reward_version: int = 4
     reagent_price: float = 1.0  # per L of reagent
     excursion_price: float = 100.0 / 60.0  # L per s outside the permit
@@ -609,15 +605,15 @@ def stored_value(state: PHState, params: PHParams):
     """The capacity the tanks hold above the pH an episode starts at
     (``setpoint_pH``), at the reagent's price: what the evaluation charges for the
     capacity a scored window lost and credits for what it gained
-    (``evaluation.Evaluation.edge_charge``; owner, 2026-11-28, v1 task pages, item
-    2). Near that pH the content leaves in the outflow with no base above it, so
-    restoring a litre of capacity takes a litre of reagent, and filling one cost a
-    litre: the price is both."""
+    (``evaluation.Evaluation.edge_charge``; v1 task pages, item 2). Near that pH
+    the content leaves in the outflow with no base above it, so restoring a litre
+    of capacity takes a litre of reagent, and filling one cost a litre: the price
+    is both."""
     return params.reagent_price * stored_capacity(state, params, params.setpoint_pH)
 
 
 def steady_state_invariants(q3, q2, params: PHParams):
-    """Invariants a given pair of flows settles to -- used for reset and tests."""
+    """Invariants a given pair of flows settles to, for reset and tests."""
     p = params
     q_total = p.q1 + q2 + q3
     Wa = (p.q1 * p.Wa1 + q2 * p.Wa2 + q3 * p.Wa3) / q_total
@@ -626,7 +622,7 @@ def steady_state_invariants(q3, q2, params: PHParams):
 
 
 def process_gain(q3, q2, params: PHParams, dq: float = 0.01):
-    """Local steady-state gain dpH/dq3 -- the figure of merit for difficulty."""
+    """Local steady-state gain dpH/dq3, the figure of merit for difficulty."""
     lo = solve_pH(*steady_state_invariants(q3 - dq, q2, params), params)
     hi = solve_pH(*steady_state_invariants(q3 + dq, q2, params), params)
     return (hi - lo) / (2.0 * dq)

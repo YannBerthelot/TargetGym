@@ -11,19 +11,15 @@ NEGATIVE = (-28.2, 0.0)  # GBP/MWh: the GB 2024 low, to zero
 DEVIATION = (0.19, 0.46)  # p.u.: DR's response to 50 to 100 mHz
 WRONG = 0.20  # BMS error sd: MPS-ACCURE's outliers above 40 %, read as 2 sigma
 
-#: The stream's numbers (docs/proposals/long-strata.md, draft 4, S1; owner's calls of
-#: 2026-11-11). Each regime lasts one EFA block (4 h, NESO-SOE Table 1), the unit
-#: its weight counts in, and brings the window's one event a visit, so each upset
-#: keeps its weight's count a year: the long deviation its 20 (Q8, ours, family
-#: range 4 to 50: ENTSO-E lists the 20 most significant long deviations of 2017 to
-#: 2021, REALITY.md [ST3]). How long each regime lasts beyond its block is ours,
-#: unconfirmed by the owner. A stream starts with neither of the window's events,
-#: prices on a ring, and the BMS recalibrating once the true charge leaves the LFP
-#: plateau at 20 % or 80 % (ARX-LFP's "roughly SOC 20% to 80%", where env.py's OCV
-#: curve leaves its plateau; a TI gauge corrects outside 12 to 34 % and 92 to 93 %
-#: for two LiFePO4 cells, REALITY.md [ST1]; family range 5 to 34 % and 80 to 93 %).
-#: The wrong estimate acts
-#: through those recalibrations: each in that regime draws its error at sd 20 %.
+#: The stream's numbers (docs/proposals/long-strata.md, S1; owner, 2026-11-11). Each
+#: regime lasts one EFA block (4 h, NESO-SOE Table 1), the unit its weight counts
+#: in, and brings the window's one event a visit, so each upset keeps its weight's
+#: count a year (the long deviation's 20 is ours, family range 4 to 50, REALITY.md
+#: [ST3]). A stream starts with neither of the window's events, prices on a ring,
+#: and the BMS recalibrating once the true charge leaves the LFP plateau at 20 % or
+#: 80 % (ARX-LFP, where env.py's OCV curve leaves its plateau; family range 5 to
+#: 34 % and 80 to 93 %, REALITY.md [ST1]). The wrong estimate acts through those
+#: recalibrations: each in that regime draws its error at sd 20 %.
 _BLOCK_H = 4.0
 _STREAM = dict(
     dwell_h=_BLOCK_H,

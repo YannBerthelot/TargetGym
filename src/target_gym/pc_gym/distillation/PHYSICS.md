@@ -31,8 +31,8 @@ condenser: M dx_N/dt = V y_{N-1} − (L + D) x_N
 
 Constant molar overflow with a saturated-liquid feed, so steady liquid below the
 feed is `L + F` while vapour is constant throughout. The feed rate `F` and its
-composition `zF` are the plant's state: each steps once an episode (section 6). The feed adds to stage 21's
-balances. `D = V − L` and `B = L_2 − V` follow from the two level loops, taken as
+composition `zF` are the plant's state: each steps once an episode (section 6).
+The feed adds to stage 21's balances. `D = V − L` and `B = L_2 − V` follow from the two level loops, taken as
 perfect, so bottoms follows the liquid that reaches the reboiler.
 
 Assumptions, all from the reference model: binary mixture, constant pressure,
@@ -75,16 +75,15 @@ volatility assumption degrades.
 Reproducing yD = 0.99 / xB = 0.01 *simultaneously* from the published flows is
 the load-bearing check: it pins α, the stage count, the feed location and the
 flows jointly. The mass-balance identity is an independent cross-check on the
-gains — and it is how a first, badly-converged gain computation was caught,
-since it gave 0 rather than 1.96.
+gains: a badly converged gain computation gives 0 rather than 1.96.
 
-These figures are a float64 Newton solve and the Jacobian, reproduced by a separate
-NumPy model written from `colamod.m`. The 52, 200 and 1.94 ticked here until
-0.8.0 were central differences at ±0.01 kmol/min, too wide on a plant this
-nonlinear: ±0.003 gives 38, 153 and 1.953. The ~35 and ~142 the table once quoted
-are 35.1 and 141.7, from the rounded two-by-two model in
-[Skogestad and Morari (1987)](https://skoge.folk.ntnu.no/publications/1987/ifac87/old/ifac87.text.pdf),
-not from this column. Eq. 31's own rounded entries give 36.07 and 146.0.
+These figures are a float64 Newton solve and the Jacobian, reproduced by a
+separate NumPy model written from `colamod.m`. Central differences are too wide
+on a plant this nonlinear: ±0.01 kmol/min gives an RGA of 52, a condition number
+of 200 and 1.94, ±0.003 gives 38, 153 and 1.953. The rounded two-by-two model in
+[Skogestad and Morari (1987)](https://skoge.folk.ntnu.no/publications/1987/ifac87/old/ifac87.text.pdf)
+gives 35.1 and 141.7, and eq. 31's own rounded entries give 36.07 and 146.0;
+neither is this column.
 
 ---
 
@@ -131,8 +130,7 @@ Count: 13 cited, 11 ours.
 | Flooding | Not modelled | Kind not found [D6]; `V_max` stands in, ours | [D6] |
 | Reflux and boilup | Hardware | The flow box, clipped | ours (section 3) |
 
-The earlier composition trips at yD 0.90 and xB 0.10, with a 4 h restart, had
-no source and are gone. The task never trips.
+The task never trips: no composition trip was found in the sources.
 
 ---
 
@@ -176,8 +174,7 @@ The column starts at rest at its design point [D2]: the converged profile at L
 - **The feed composition steps by 0.1** [D1, Fig. 18], once, up or down, at
   another minute drawn in 30 to 300. Hidden.
 
-The earlier Ornstein-Uhlenbeck drift of the feed composition, whose size was
-tuned, is gone: the sources show steps. Nothing else moves.
+Nothing else moves: the sources show feed steps, not drift.
 
 ---
 
@@ -210,16 +207,15 @@ the spec's purity is D y / spec of on-spec product, D (y - spec) / spec more
 than was drawn. It is charged on the stream as it leaves, like the light key,
 so no inventory can be drawn down to earn it. This is where better control
 earns on a column: a smaller spread lets the operating target move toward the
-limit [D10, pp. 36-37]. Before it, purity past the spec cost only its boilup:
-two sigma of back-off cost 0.022 a step, against 0.064 now.
+limit [D10, pp. 36-37]. Two sigma of back-off costs 0.064 a step, against 0.022
+for its boilup alone.
 
-Off-spec distillate sells a grade down: chemical-grade propylene was 1.50
-cents/lb under polymer grade at 35.50 in August and September 2025 [D9, p. 2],
-1.5 / 35.5 of its 2 $/mol, 8.45 kmol of boilup a kmol. White's case study
-prices an off-spec top product a third lower [D10, Table 1]; those are assumed
-prices of a debutanizer, and the splitter's own grades are kept.
+Off-spec distillate sells a grade down, 1.5 / 35.5 of its 2 $/mol (section 3,
+[D9, p. 2]), 8.45 kmol of boilup a kmol. White's case study prices an off-spec
+top product a third lower [D10, Table 1], but those are assumed prices of a
+debutanizer, so the splitter's own grades are kept.
 
-The bottoms' spec is a product spec [D4, Table 1], held binding (owner, picker
+The bottoms' spec is a product spec [D4, Table 1], held binding (owner,
 2026-11-29): the recorded expert never leaves it and the MPC only briefly,
 charged 0.00002 kmol of boilup a step, so its charge trades almost nothing
 against another goal and needs no price source. Off-spec bottoms are charged the
@@ -272,19 +268,16 @@ realistic drums, against family ranges: each source span pooled over Column A
 | Product limits are zones | [D4, Table 1] | pass |
 | Inside spec, less boilup scores better | [D4, p. 5] | pass |
 
-**Test 3, restated (owner, 2026-11-12).** At D1's own 0.0027 kmol/min step
-the column is already nonlinear: the boilup step's steady effect on xD is 1.50
-times the reflux step's, where eq. 31's linear gains give 0.98. D1's Fig. 5
-draws the same asymmetry, and Column A matches it at 500 min (1.44 and 0.73
-against 1.42 and 0.73); on a step a hundredth of D1's the ratios are eq. 31's
-(0.99 and 1.01). "Almost the same" is the linear statement, so the test checks
-each statement where it holds. The plant is unchanged.
+**Test 3 (owner, 2026-11-12).** At D1's own 0.0027 kmol/min step the column
+is already nonlinear: the boilup step's steady effect on xD is 1.50 times the
+reflux step's, where eq. 31's linear gains give 0.98. D1's Fig. 5 draws the
+same asymmetry. "Almost the same" is the linear statement, so the test checks
+it on a step a hundredth of D1's, and Fig. 5 at D1's own step.
 
-**Test 4, restated (owner, 2026-11-12).** With D2's drums the internal-flow
-response is slower: the 32.1 kmol condenser adds about 10 min of lag on yD. D1
-gives no figure with liquid flow dynamics; the authored quarter was missed by
-Column A itself (0.28), so "much faster" now reads under half (ours), met by
-the shipped column (0.46) and Column A (0.28). The plant is unchanged.
+**Test 4 (owner, 2026-11-12).** With D2's drums the internal-flow response is
+slower: the 32.1 kmol condenser adds about 10 min of lag on yD. D1 gives no
+figure with liquid flow dynamics, and Column A itself misses a quarter (0.28),
+so "much faster" reads under half (ours).
 
 With realistic drums the slowest modes are 219.5, 32.2 and 11.3 min (derived).
 
@@ -322,7 +315,7 @@ the real splitter's is 111 min [D4, G2]. The task is Column A.
 - Zones: yD at least `yD_spec` (0.9857), cheap side low (less purity, less
   boilup); the reference sits 2 sigma inside that edge
   (`ladder.zone_setpoint`, rule 22). xB at most `xB_spec` (0.0143) has no
-  cheap side since the score prices the light key (v8): purer bottoms cost
+  cheap side since the score prices the light key: purer bottoms cost
   boilup, less pure bottoms lose light key, and the column at rest costs
   least at xB 0.0075 (3.567 a step, against 3.680 two sigma inside the
   spec), the bottoms over-purified as D8 finds with energy this cheap. The
@@ -342,7 +335,7 @@ the real splitter's is 111 min [D4, G2]. The task is Column A.
 ## 12. Oracle needs
 
 The oracle (`oracle.py`, GradientMPC on the env's reward) reads the true state
-and plans on the reward, which now prices zones and boilup. It must see each
+and plans on the reward, which prices zones and boilup. It must see each
 scenario's step schedule, which is in the state. Not run.
 
 ---
@@ -350,22 +343,17 @@ scenario's step schedule, which is in the state. Not run.
 ## 13. Cold review of the restated ranges
 
 A reviewer with no context read REALITY.md, D1's text and the three tests,
-without their results, on 2026-11-08. Verdicts and what changed:
+without their results (2026-11-08). Its fixes set the ranges of section 9:
 
-- Test 2, faithful with a fix: the lower end used the natural period of D4's
-  G2 (100 min), not its decay time, 2 / 0.01688 = 118.5 min, which matches
-  D4's 118.6 min term and D3's 2 h. Now 89 to 243 min.
-- Test 3, faithful with a fix: Fig. 5's 1.42 and 0.73 are transients at
-  500 min, not the steady ratio the test measures. Now 0.75 to 1.25, anchored
-  on "almost the same" and eq. 31.
-- Test 4, not faithful as written: 30 to 300 was not the stated 25 % rule
-  (eq. 31 gives 64 and 80, so 48 to 125), only xD was checked, and the speed
-  threshold is authored. Now both products, 48 to 125, the threshold labelled
-  ours, and the 63 % time read on the full trace.
-
-The fixes come from the reviewer's reading of the sources and were applied
-before the tests were run again; tests 3 and 4 then failed, and were restated
-on 2026-11-12 (section 9).
+- Test 2: the lower end is the decay time of D4's G2, 2 / 0.01688 = 118.5 min,
+  which matches D4's 118.6 min term and D3's 2 h, not its 100 min natural
+  period. Hence 89 to 243 min.
+- Test 3: Fig. 5's 1.42 and 0.73 are transients at 500 min, not the steady
+  ratio the test measures, which is anchored on "almost the same" and eq. 31,
+  within 25 %.
+- Test 4: both products, against the 25 % rule (eq. 31 gives 64 and 80, so
+  48 to 125), with the speed threshold labelled ours and the 63 % time read
+  on the full trace.
 
 ## 4. Numerics
 
@@ -373,8 +361,8 @@ on 2026-11-12 (section 9).
 mode comes from the Jacobian: `|λ|` is 32.5 min⁻¹ at the nominal point, near
 `(√L + √(V K))² / M` with `L + F` below the feed and `K = dy/dx = 1.5` at the
 bottom. Across the corners of the flow box it reaches 37.6 min⁻¹, at `L_min` and
-`V_max`. RK4 is stable only for `h·|λ| < 2.78`. The ~11.8 min⁻¹ quoted here until
-0.8.0 was the diagonal alone, which could not explain why 8 substeps fail.
+`V_max`. RK4 is stable only for `h·|λ| < 2.78`. The Jacobian's diagonal alone,
+about 11.8 min⁻¹, cannot explain why 8 substeps fail.
 
 | substeps | h·\|λ\|, nominal | h·\|λ\|, worst corner | result at nominal |
 |---|---|---|---|
@@ -386,17 +374,14 @@ bottom. Across the corners of the flow box it reaches 37.6 min⁻¹, at `L_min` 
 
 The tray flows add no new limit. Each lags at `1/tau_L = 15.9 min⁻¹`, so
 `h/tau_L = 0.99`, well inside the stiffest composition mode. The margin at the worst
-corner is 15%. The step costs about 1.75 times what it did (3.4 to 5.9 µs per env
-step at batch 256 on the owner's Mac), for 80 states against 41.
+corner is 15%.
 
 The reference implementations use adaptive implicit solvers, which hides this.
-It costs throughput -- 80 states by 64 RHS evaluations per step makes this one
-of the two or three most expensive environments here, and which one is *the*
-most expensive depends on the batch size, so see
-[docs/performance.md](../../../docs/performance.md) rather than a claim here. The fast modes are
-individual tray holdups (~10 s residence) while the profile of interest evolves
-over ~194 min, so this is stiffness, and an implicit integrator would be the
-way to buy it back.
+It costs throughput: 80 states by 64 RHS evaluations per step make this one of
+the most expensive environments here ([docs/performance.md](../../../docs/performance.md)).
+The fast modes are individual tray holdups (~10 s residence) while the profile
+of interest evolves over ~194 min, so this is stiffness, and an implicit
+integrator would be the way to buy it back.
 
 ---
 
@@ -415,12 +400,13 @@ and each upset regime a shift, 8 h, with one event per visit on average
 (`events_per_h` 1/8): it steps every feed its scenario moves, at the scenario's
 size with a drawn sign. Each step carries its own size and returns after
 `event_hold`, so it runs to its return through a switch of regime, and a step of
-one kind never ends one of the other. The normal day is sourced: abnormal situations arise almost daily in large
-process plants (`REALITY.md` [ST1]). That an upset regime lasts a shift is
-ours; shifts run 8 to 12 h ([ST2], [ST3]). The events per visit and the holds
-are ours, searched again on 2026-11-11 without a source (`REALITY.md`). A crude
-unit switches crude every 2 to 5 days ([ST4]), outside this splitter's family. In a window nothing changes: `event_hold` is never reached and a
-scored window is bit-identical.
+one kind never ends one of the other. The normal day is sourced: abnormal
+situations arise almost daily in large process plants (`REALITY.md` [ST1]).
+That an upset regime lasts a shift is ours; shifts run 8 to 12 h ([ST2],
+[ST3]). The events per visit and the holds are ours, with no source found
+(`REALITY.md`). A crude unit switches crude every 2 to 5 days ([ST4]), outside
+this splitter's family. In a window `event_hold` is never reached, so it changes
+nothing.
 
 <!-- BEGIN GENERATED FACTS -->
 
@@ -444,11 +430,10 @@ which is what the recorded baselines use.
 ## Readings
 
 The observation reports the two products and the tray temperature through their
-instruments, and the product specs, the feed flow and the column's own reflux and boilup
-exactly
-(`docs/proposals/measurement-noise.md`). `sensor_noise_scale = 0` gives the
-noise-free task. The 38 stages with no instrument stay exact, and `get_obs` does
-not show them.
+instruments, and the product specs, the feed flow and the column's own reflux and
+boilup exactly (`docs/proposals/measurement-noise.md`). `sensor_noise_scale = 0`
+gives the noise-free task. `get_obs` does not show the 38 stages with no
+instrument.
 
 | reading | sigma | step | instrument | status | source |
 | --- | --- | --- | --- | --- | --- |
@@ -457,11 +442,10 @@ not show them.
 | `x[14]`, carries `T_15` | 3e-3 mole fraction, 0.04 K on `T_15` | none | Pt100 RTD tray sensor with HART head transmitter | Confirmed | [iTEMP TMT82](https://bdih-download.endress.com/file/2c4c2c5496b6c81881df53d319b2e2f5/TI01010TDE_2725-00.pdf) |
 
 **The analyser's cycle is 5 minutes, and it is ours.** The GC8000 page gives a
-maximum analysis period of six hours and no typical cycle. The proposal's 5 to
-10 minutes comes from the research behind it, and the refuter could not find it
-on that page. 5 minutes is the fast end of that range, and it sits inside the 3
-to 6 minutes between samples that a distillation analyser patent claims, with a
-4-minute analysis in its example
+maximum analysis period of six hours and no typical cycle. 5 minutes is the fast
+end of the measurement-noise proposal's 5 to 10 minutes, and it sits inside the
+3 to 6 minutes between samples that a distillation analyser patent claims, with
+a 4-minute analysis in its example
 ([US 5464504](https://patents.google.com/patent/US5464504)). Each analyser
 holds its value and its noise for those five 1-minute steps, and what it reports
 is one cycle old, the time the analysis takes. So step `t` reads step
@@ -476,8 +460,8 @@ for liquids, under conditions it does not fix, and the 0.04 full scale is twice
 our worst target impurity. A vapour sample would give 2e-4.
 
 The tray figure assumes a Pt100 RTD, 0.04 K divided by the curve's 13.5 K per
-mole fraction. Section 5 and `env.py` speak of thermocouples on the trays; a
-type J or K would scatter about three times more.
+mole fraction. `env.py` speaks of thermocouples on the trays; a type J or K
+would scatter about three times more.
 
 The expert reads these readings, and so does every tuner. The oracle plans and
 acts on the true state, so it stays a full-state bound. `reward`, trips and the
@@ -491,7 +475,7 @@ benchmark's time-in-band KPI.
 
 ## Written exception to check 2
 
-The credibility check on a sourced real figure has nothing to read here. The owner
-accepted a class exception on 2026-11-06: no published figure could be found or opened
-after two searches with a re-fetch check. The plan in docs/proposals/industrial-fixes.md
-says what was tried.
+The credibility check on a sourced real figure has nothing to read here. The
+owner accepted a class exception on 2026-11-06: no published figure could be
+found or opened after two searches with a re-fetch check
+(docs/proposals/industrial-fixes.md).

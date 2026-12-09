@@ -58,9 +58,8 @@ _REFUEL = 0x52454655
 #: Fold for the cycle point's draw at reset, beside the burnup's and the tilts'.
 _CYCLE = 11
 
-# Number of physics sub-steps per control step. Constant so JIT can treat it
-# as static in `lax.scan(length=...)`. Change here only — `env.py` reads it
-# via ``Reactor.control_period``.
+# Number of physics sub-steps per control step, constant so JIT can treat it
+# as static in ``lax.scan(length=...)``.
 CONTROL_PERIOD: int = 6
 
 
@@ -102,13 +101,10 @@ class Reactor(
     render_reactor = classmethod(_render)
     screen_width = 700
     screen_height = 900
-    # Number of physics sub-steps per env-step. ``max_steps_in_episode`` and
-    # ``state.time`` count env steps; ``state.physics_time`` counts sub-steps.
-    # Exposed so tooling can convert between the two (a control step lasts
-    # ``delta_t * control_period`` seconds).
+    # Exposed so tooling can convert env steps to physics sub-steps (a control
+    # step lasts ``delta_t * control_period`` seconds).
     control_period: int = CONTROL_PERIOD
 
-    # obs = [n, T_hot, rod position, load, T_avg, T_ref, delta_I, boron, to_down, to_up]
     obs_value_index: int = 4  # Tavg (K)
     tracked_names: tuple = ("Tavg (K)",)
     obs_target_index: int = 5  # Tref, the program at this load (K)
@@ -175,8 +171,7 @@ class Reactor(
         # Only *natural* termination is checked inside the scan. The time
         # limit is an env-step count (``state.time``, advanced once below), so
         # it cannot fire mid-period; gymnax's ``is_truncated`` reads it off the
-        # returned state. Checking truncation on the sub-step clock is what
-        # used to freeze this plant at a tenth of its episode.
+        # returned state.
         def sub_step(carry, _):
             state, cum_reward, cum_measured, cum_terms, terminated = carry
             candidate, _metrics = compute_next_state(
@@ -227,10 +222,9 @@ class Reactor(
         )
         new_state = remember(self, state, new_state, params)
         standby = timed_out(new_state, params)
-        # A SCRAM is part of the kernel: the step that leaves the envelope is
-        # charged the trip cost and the plant restarts at once, or is lost
-        # with ``params.continuing = False`` (``base.failure_kernel``). On that step the cost is the trip cost
-        # and nothing else, whatever the sub-steps summed to.
+        # A scram is part of the kernel (``base.failure_kernel``): the step that
+        # leaves the envelope costs the trip cost and nothing else, and the plant
+        # restarts at once, or is lost with ``params.continuing = False``.
         new_state, tripped, _, terminated = failure_kernel(
             self, key, state, new_state, params
         )
@@ -245,20 +239,10 @@ class Reactor(
         terms = {k: jnp.where(tripped, 0.0, v) for k, v in terms.items()}
         terms["failure"] = jnp.where(tripped, trip, terms["failure"])
 
-        # Mean over the sub-steps rather than the sum. The action is held for
-        # ``CONTROL_PERIOD`` physics sub-steps, and summing made one environment
-        # step of this plant worth several times a step of any other -- its
-        # per-step reward peaked near 4.7 where every other environment caps
-        # around 1.0, which is misleading the moment returns are read across
-        # environments. Dividing by a positive constant leaves the optimal policy
-        # and every within-environment comparison untouched.
-        #
-        # Terminating mid-period still costs: only the sub-steps before the stop
-        # contribute to the sum, so the mean falls with them.
-        #
-        # Version 2 sums instead: its terms are dollars per physics sub-step, so
-        # the sum is the cost of the whole 30 s control step, the unit every
-        # other plant's step reward is in.
+        # Version 1 takes the mean over the sub-steps, so one environment step is
+        # on the scale of any other environment's; only the sub-steps before a
+        # mid-period stop contribute. Version 2 sums: its terms are dollars per
+        # physics sub-step, so the sum is the cost of the 30 s control step.
         obs = self.get_obs(new_state, params)
         reward = jnp.where(params.reward_version == 1, reward / CONTROL_PERIOD, reward)
         # The version-2 terms summed over the sub-steps, exactly as the reward
@@ -322,8 +306,8 @@ class Reactor(
         )
         I_hat, Xe_hat = steady_state_xenon(n_recent, params)
         # Burnup: today's rate, and the dilution earlier days left undone, which
-        # lines the day out that far below its program (D9). Folded keys keep the
-        # other draws as they were.
+        # lines the day out that far below its program (D9). Folded keys leave the
+        # split's draws unchanged.
         rate = jax.random.uniform(
             jax.random.fold_in(key, 7),
             minval=params.burnup_range[0],
@@ -334,7 +318,7 @@ class Reactor(
             minval=params.carried_days_range[0],
             maxval=params.carried_days_range[1],
         )
-        # Yesterday's axial xenon: one end-of-day pair from the table (finding 3).
+        # Yesterday's axial xenon: one end-of-day pair from ``initial_tilts``.
         tilts = jnp.asarray(params.initial_tilts, dtype=jnp.float32)
         row = jax.random.randint(jax.random.fold_in(key, 9), (), 0, tilts.shape[0])
         follow = (
@@ -364,8 +348,8 @@ class Reactor(
         # Critical on boron: the rods stay parked, whatever xenon asks for.
         needed = rod_balance(T_fuel, 0.5 * (T_hot + T_cold), Xe_hat, core)
         boron = core.boron_ref + needed / core.boron_worth
-        # The line's delay is the plant's (owner, 2026-11-25). Its key is still split
-        # off above, so every other draw stays where it was.
+        # The line's delay is the plant's (owner, 2026-11-25). Its key is still
+        # split off above so the other draws do not move.
         delay = jnp.asarray(params.boron_delay, jnp.int32)
 
         # The draw's precision: float32 as scored, float64 under enable_x64.
@@ -467,25 +451,21 @@ class Reactor(
     def restart_plant(
         self, key: chex.PRNGKey, state: ReactorState, params: ReactorParams
     ) -> ReactorState:
-        """A trip's restart (long-strata R8; owner, 2026-11-11 and 2026-11-12): the
-        plant comes back at reduced power once the lump's dead time has passed, and
-        the turbine reloads, as fast as the third action asks and the fuel's
-        conditioning ramps allow.
+        """A trip's restart (owner, 2026-11-11 and 2026-11-12).
 
         The trip's lump prices the dead time only: ``restart_steps`` after a scram,
-        ``standby_steps`` after a timed limit's hot standby. The plant restarts at
-        ``restart_load``, or the plan's load if lower, lined out on its program with
-        the rods parked, and critical on boron with the burnup since the last
-        refuelling diluted, as operators line a restart out. Iodine and xenon, means
-        and tilts, are what the dead time at zero power left
-        (``xenon_after_shutdown``). The turbine then loads from there, no faster
-        than the conditioning ramps, until it meets the plan
-        (``env.compute_next_state``); the plan it does not take is charged as lost
-        output in tracking. The turbine's load and Tref start at the restart load.
-        The core's burn rate, boron delay and cycle point are the plant's own and
-        stay, and the boron is its cycle point's. The xenon reading (obs 10) is the power whose balance is that xenon,
-        1 above full power's (``balance_power``). The rest is as at reset, and so is
-        the xenon of a solve that overflowed.
+        ``standby_steps`` after a timed limit's hot standby. The plant then
+        restarts at ``restart_load``, or the plan's load if lower, lined out on its
+        program with the rods parked, and critical on its cycle point's boron with
+        the burnup since the last refuelling diluted. Iodine and xenon, means and
+        tilts, are what the dead time at zero power left
+        (``xenon_after_shutdown``). The turbine's load and Tref start at the
+        restart load, and the turbine loads no faster than the conditioning ramps
+        until it meets the plan (``env.compute_next_state``); the plan it does not
+        take is charged as lost output. The core's burn rate, boron delay and
+        cycle point stay. The xenon reading (obs 10) is ``balance_power`` of the
+        xenon. The rest is as at reset, and so is the xenon of a solve that
+        overflowed.
         """
         p = params
         _, fresh = self.reset_env(key, p)
