@@ -2,30 +2,30 @@
  "commit": null,
  "lines": {
   "mpc": {
-   "J": 492.13991220972963,
+   "J": 161.5512759523897,
    "J_reference": 3.277628656262532,
    "beats_reference": false,
    "commit": null,
-   "probability_of_improvement": 0.0,
+   "probability_of_improvement": 0.25,
    "read_state": false,
-   "saving": -149.15121108042635,
+   "saving": -48.289072343114675,
    "saving_ci": [
-    -631.7440232793955,
-    452.5195220905179
+    -200.4946732421734,
+    143.71545683322861
    ],
    "scenarios": [
     {
-     "J_policy": 492.13991220972963,
+     "J_policy": 161.5512759523897,
      "J_reference": 3.277628656262532,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": -149.15121108042635,
+     "saving": -48.289072343114675,
      "scenario": "normal",
      "weight": 1.0
     }
    ],
-   "scoring_seconds": 1619.0,
+   "scoring_seconds": 1499.8,
    "seeds": [
     200,
     201,
