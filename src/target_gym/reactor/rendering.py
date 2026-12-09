@@ -405,7 +405,6 @@ def render_reactor(state, params, step, history):
             f"{meter:.0f} ppm",
             meter / (2.0 * p.boron_ref),
             _CYAN,
-            target_frac=0.5,
         ),
         rk.cost_gauge(history["reward"], p, "$"),
     ]

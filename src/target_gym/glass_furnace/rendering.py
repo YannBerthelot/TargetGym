@@ -486,6 +486,7 @@ def render_glass_furnace(state, params, step, history):
             rk.clamp01(fining),
             rk.CYAN,
             target_frac=float(params.fining_pass),
+            hidden=True,  # the controller reads it a transit (0.3 h) late
         ),
         rk.Gauge(
             "REFINER COOLING",
@@ -505,6 +506,7 @@ def render_glass_furnace(state, params, step, history):
             rk.clamp01(float(state.pull) / (2.0 * params.pull)),
             rk.DIM,
         ),
+        rk.cost_gauge(history["reward"], params, "EUR"),
     ]
     strips = [
         rk.Strip(

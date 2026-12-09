@@ -68,6 +68,9 @@ def _draw_reactor(ax, state, params):
     )
     rk.glow(ax, vx - 0.04, vy + vh * 0.5, 0.08, color=rk.AMBER, strength=rate * 2.0)
     rk.label(
+        ax, vx - 0.04, vy + vh * 0.5 - 0.10, "initiator", color=rk.AMBER, ha="right"
+    )
+    rk.label(
         ax, cx, vy + vh + 0.10, f"T = {T:.1f} K", color=rk.TEXT, size=11, weight="bold"
     )
     rk.caption(ax, "adiabatic autoclave  ·  initiator holds the unstable point")
@@ -94,7 +97,7 @@ def render_autoclave(state, params, step, history):
         ),
         rk.Gauge(
             "INITIATOR",
-            f"{float(state.I_f) * 1e4:.2f} e-4",
+            f"{float(state.I_f):.2e} kmol/m3",
             rk.clamp01(float(state.I_f) / params.I_f_max),
             rk.AMBER,
         ),
