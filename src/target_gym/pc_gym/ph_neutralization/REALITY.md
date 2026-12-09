@@ -9,48 +9,46 @@ record was written without reading the task's code or docs.
 
 ## Sources
 
-Each source was fetched twice: once to draft, once to check. Figures were
+Each source was fetched twice, once to draft and once to check. Figures were
 read as page images where the source is a PDF.
 
 - [P1] R.C. Hall, D.E. Seborg, "Modelling and self-tuning control of a
   multivariable pH neutralization process, Part I", American Control
   Conference, Pittsburgh, 1989, pp. 1822-1827. Abstract record only:
-  https://manuscript.isc.ac/Inventory/49/487932.htm Checked twice.
+  https://manuscript.isc.ac/Inventory/49/487932.htm
 - [P2] M.A. Henson, D.E. Seborg, "Adaptive nonlinear control of a pH
   neutralization process", IEEE TCST 2(3), 1994, pp. 169-182,
   https://doi.org/10.1109/87.317975. Abstract record only:
-  https://manuscript.isc.ac/Inventory/49/1168872.htm Checked twice.
+  https://manuscript.isc.ac/Inventory/49/1168872.htm
 - [P3] G.K. McMillan (Emerson), M.S. Sowell (Solutia), "Advances in pH
   modeling and control", ISA 54th International Instrumentation Symposium,
   2008. Field case of a plant waste treatment pH system.
   https://www.emersonautomationexperts.com/papers/AdvancespHModelingControl.pdf
-  Read: pp. 3 to 10, Figure 2 (p. 5). Checked twice.
+  Read: pp. 3 to 10, Figure 2 (p. 5).
 - [P4] Hach Company, "pH Control Systems", application note LIT2862, 2015.
   https://cdn.hach.com/7FYZVWYB/at/9z8zqtksnx6n7634rvhhsxh/LIT2862_pH_Control_Systems.pdf
-  Read: all 4 pages, Figures 1 to 4. Checked twice.
+  Read: all 4 pages, Figures 1 to 4.
 - [P5] South Fork Instruments / REFEX Sensors, "pH Neutralization in
   Industrial Wastewater", application note, 2017.
   https://www.southforkinst.com/wp-content/uploads/pH-Neutralization-in-Industrial-Wastewater-1.pdf
-  Read: all 4 pages, system figure on p. 1. Checked twice.
+  Read: all 4 pages, system figure on p. 1.
 - [P6] Emerson, "pH measurement in continuous neutralization of industrial
   wastewater", application web page (Rosemount 396P).
   https://www.emerson.com/en/measurement-instrumentation/industries/water-and-wastewater/ph-measurement-in-continuous-neutralization-of-industrial-wastewater
-  Checked twice.
 - [P7] A. Faanes, S. Skogestad, "pH-neutralization: integrated process and
   control design", IFAC ADCHEM, Pisa, 2000.
   https://folk.ntnu.no/skoge/publications/2000/pH_pisa_adchem2000/pH_pisa_adchem2000.pdf
-  Read: pp. 1 to 3, Figure 1, Table 1. Checked twice.
+  Read: pp. 1 to 3, Figure 1, Table 1.
 - [P8] US 40 CFR 401.17, "pH effluent limitations under continuous
-  monitoring". https://www.law.cornell.edu/cfr/text/40/401.17 Checked twice.
+  monitoring". https://www.law.cornell.edu/cfr/text/40/401.17
 - [P9] US 40 CFR 403.5(b)(2), pretreatment prohibited discharges.
-  https://www.law.cornell.edu/cfr/text/40/403.5 Checked twice.
+  https://www.law.cornell.edu/cfr/text/40/403.5
 - [P10] Yokogawa, "Industrial pH/ORP electrodes" product page, batch
   neutralization application note summary.
   https://yokogawa.com/solutions/products-and-services/measurement/analyzers/liquid-analyzers/ph-sensors/industrial-ph-orp-electrodes
-  Checked twice.
 - [P11] US 40 CFR 133.102(c), secondary treatment, pH.
-  https://www.law.cornell.edu/cfr/text/40/133.102 Checked twice (Cornell LII and
-  the govinfo CFR 2023 edition, 2026-11-25; eCFR refused automated reads).
+  https://www.law.cornell.edu/cfr/text/40/133.102 Checked on Cornell LII and
+  the govinfo CFR 2023 edition (2026-11-25; eCFR refused automated reads).
 
 ## The plant
 
@@ -232,21 +230,20 @@ How often a normal day and each bad day occur: not found in the sources read.
 
 ### Stream numbers, second search (2026-11-11)
 
-A second search looked for plant records, operator surveys and standards on
-how long a plant runs between upsets and how long each upset lasts. Every
-figure below was read once and confirmed on a second fetch.
+Searched plant records, operator surveys and standards for how long a plant
+runs between upsets and how long each upset lasts. Every figure below was
+confirmed on a second fetch.
 
 - **A normal day.** The ASM consortium's visits to large process plants found
   that abnormal situations "occur almost on a daily basis in most large
   process" plants; most are small, and they are more likely during startup,
-  feed changes, product grade changes and shutdown [ST1, p. 3]. The stream's
-  normal regime keeps its day, now sourced for a large plant.
+  feed changes, product grade changes and shutdown [ST1, p. 3].
 - **A shift.** Most US refineries have staffed process operations with two
   12-hour shifts since the 1990s, and 91.7 % of 351 refinery workers surveyed
   worked 12-hour shifts [ST2, pp. 118, 120]. Across 400 shift operations in
   all industries, 37 % ran 12-hour and 34 % 8-hour shifts [ST3]. Family range
-  8 to 12 h; the stream's 8 h is inside it. That an upset regime lasts a
-  shift, and brings one event a visit, is ours.
+  8 to 12 h. That an upset regime lasts a shift, and brings one event a visit,
+  is ours.
 - **Not found.** How long an influent upset (an acid or caustic slug, a
   batch dump) lasts and how often it comes. Searched: influent slugs, batch
   dumps and equalization in effluent neutralization; vendor pages describe

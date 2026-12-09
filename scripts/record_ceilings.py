@@ -19,21 +19,20 @@ the kept reference's saving over the solved ceilings has an interval that touche
 own script, ``scripts/glass_slow_oracle.py``.
 
 ``--start mpc`` (owner, 2026-11-13) also starts the solve from the oracle's realised
-moves on the same seed and scenario (not where a shooting model maps its moves to the
-env's actions, as the wind turbine's does: its oracle's actions are not its moves) (``shipped_policy("mpc")``, as the MPC line runs
-it) and keeps those moves as a candidate, so the ceiling costs no more than the oracle's
-run by construction. ``+expert`` (owner, 2026-11-14, amending G8: a ceiling may start
-from the expert's run, an oracle still never does) does the same with the shipped
-expert's run, on the reactor and on the process tasks (compressor_surge, owner,
-2026-11-15): a further solve from its moves, and its moves kept as a candidate, with ``expert_fallback`` and ``improved_on_expert``
-recorded like the oracle's.
-Without it the start is cold, as the first ceilings were. The choice is written into
-each solve's row and the file (``start_option``), with per seed ``oracle_fallback``
-(the plan kept is the oracle's moves, or one from them no cheaper) and ``improved_on_oracle`` (it costs
-less than them), counted per scenario in ``solver``.
+moves on the same seed and scenario (``shipped_policy("mpc")``, as the MPC line runs
+it) and keeps those moves as a candidate, so the ceiling costs no more than the
+oracle's run by construction. Not where a shooting model maps its moves to the env's
+actions, as the wind turbine's does: its oracle's actions are not its moves.
+``+expert`` (owner, 2026-11-14, amending G8: a ceiling may start from the expert's
+run, an oracle still never does) does the same with the shipped expert's run, on the
+reactor and on the process tasks (compressor_surge, owner, 2026-11-15), with
+``expert_fallback`` and ``improved_on_expert`` recorded like the oracle's. Without
+``--start`` the start is cold. The choice is written into each solve's row and the
+file (``start_option``), with per seed ``oracle_fallback`` (the plan kept is the
+oracle's moves, or one from them no cheaper) and ``improved_on_oracle`` (it costs less
+than them), counted per scenario in ``solver``.
 
-The protocols are the ones the ceilings were first measured with (2026-11-08 to
-2026-11-10), whose drivers were not kept:
+The protocols, by task (each bullet is also the ``method`` the file records):
 
 - process (cstr, distillation, compressor_surge, unstable_cstr, ph_neutralization): ``pc_gym.foresight``
   L-BFGS-B from the reset's hold (the reference's first move held) and the kept

@@ -21,12 +21,11 @@ section 5.4), run by ``target_gym.oracles.controller.Oracle``:
 - rest (G12): feedwater is a spare move, the level being limited but not
   priced, so it rests at normal water level;
 - dropped guards (T4): the void, circulation, pressure and volume clips,
-  which the level limits keep off their edges. Not the steam under the water
-  surface's floor at 0 (``compute_next_state``): a plan over the whole episode
-  drove it below 0 in its last steps, where the env holds it at 0 and the
-  level rose 0.19 m above the model's into a trip, so both the ceiling and
-  the receding slot hold it at or above 0 as a limit, with no back-off (the
-  env clips there, so the model is exact at the floor).
+  which the level limits keep off their edges. Not the floor at 0 of the steam
+  under the water surface (``compute_next_state``): below it the env's level
+  departs from the model's (0.19 m, into a trip, at the end of one plan), so
+  both the ceiling and the receding slot hold it at or above 0 as a limit, with
+  no back-off (the env clips there, so the model is exact at the floor).
 
 The plant draws nothing after its reset, so the reset state is the whole
 future: ``ceiling_data`` is the solve's data for a plan over the episode, the

@@ -1,11 +1,11 @@
 """Tune the aircraft's fixed inner loop once, by the accepted manual procedure.
 
 Runs section 3.2 of ``docs/proposals/expert-protocols-aircraft.md`` (ArduPlane
-4.0.9, G-MAN Method 2) with its amendment of 2026-11-06: still air, 5500 m, 230 m/s,
-with the throttle holding the speed. Roll first, bank demand 0, +45, -45, 0 deg,
-30 s each. Then pitch, trim +5, -5, trim deg, 20 s each, wings level. Steps 1 to 4
-of the recipe, and the readings of its section 2, as they stand. Steps 5 and 6 set
-guidance values and belong to PR 9.
+4.0.9, G-MAN Method 2) with its amendment of 2026-11-06: still air, 5500 m,
+230 m/s, with the throttle holding the speed. Roll first, bank demand 0, +45, -45,
+0 deg, 30 s each. Then pitch, trim +5, -5, trim deg, 20 s each, wings level. Steps
+1 to 4 of the recipe, and the readings of its section 2. Steps 5 and 6 set
+guidance values and are not run here.
 
 The result ships whatever it is. No scored or held-out seed is flown: the tests
 are in still air, so nothing here reads a result. It prints the values typed into

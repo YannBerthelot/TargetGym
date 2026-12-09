@@ -6,7 +6,8 @@ the oracle each have a fingerprint of their own
 
 The expert is the quadruple-tank rig's multi-loop PI, on the crossed
 pairing the non-minimum-phase setting needs, through a static decoupler
-built from the measured steady-state gains, SIMC-tuned from step tests (``scripts/tune_process_experts.py``, PHYSICS.md section 6).
+built from the measured steady-state gains, SIMC-tuned from step tests
+(``scripts/tune_process_experts.py``; PHYSICS.md, Status).
 """
 
 import jax.numpy as jnp
@@ -23,8 +24,7 @@ class DecoupledPIParams:
     ``D = G(0)^-1 diag(G12, G21)``, so at steady state ``w1`` moves h1 alone
     as pump 2 alone would and ``w2`` moves h2 as pump 1 would. ``v*`` is the
     pair of voltages that holds the targets, from the steady-state balances
-    and the task's constants (orifice areas, pump constants, valve splits),
-    PC-gym's and not the Johansson rig's (PHYSICS.md).
+    and the task's constants (orifice areas, pump constants, valve splits).
     """
 
     Kp_1: float

@@ -39,9 +39,9 @@ __all__ = [
 def in_stream(params, stream_value, window_value, xp=jnp):
     """``stream_value`` in a stream (``params.stream_mode``), else
     ``window_value``. Where the params are constants (closed over, a Python
-    bool) the choice is made in Python, so a window's graph is the one it had:
-    a select there would turn constants XLA folds into arrays it does not,
-    which moves the last bit of a window."""
+    bool) the choice is made in Python, so a window's graph has no select: one
+    would turn constants XLA folds into arrays it does not, which moves the
+    last bit of a window's result."""
     flag = params.stream_mode
     if isinstance(flag, bool):
         return stream_value if flag else window_value
@@ -50,7 +50,7 @@ def in_stream(params, stream_value, window_value, xp=jnp):
 
 def in_window(params) -> bool:
     """Whether ``params`` are a window's, known in Python: the window's graph
-    must then be built exactly as it was (``in_stream``)."""
+    must then be built without stream selects (``in_stream``)."""
     flag = params.stream_mode
     return isinstance(flag, bool) and not flag
 

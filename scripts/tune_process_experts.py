@@ -231,9 +231,8 @@ CSTR_VALVES = (0.99, 0.98, 0.95, 0.9)
 #: its source asks for at least [S13]. Its dead time is read off the noise band,
 #: so a quieter plant reads a shorter one and gets a faster loop, which at half
 #: the noise swings with the temperature loop (measured 2026-11-24). The recipe
-#: slows it rung by rung until a set point keeps the band, as a loop that swings
-#: with the one it watches is slowed; the last rung ships with the seeds it lost if
-#: none does (C9). The project's own rule, a fixed step at every level (owner,
+#: slows it rung by rung until a set point keeps the band. If none does, the last
+#: rung ships with the seeds it lost (C9). A fixed step at every level (owner,
 #: 2026-11-24).
 CSTR_SLOWER = (1.0, 2.0, 4.0)
 
@@ -243,8 +242,7 @@ def _cstr_place(gains: dict) -> tuple:
     on the fixed grid, the cheapest setting at which no deciding training seed
     of the normal day leaves the band or trips. A seed that does so at every
     setting does not decide, and is returned by number. Where no setting holds,
-    the one the fewest seeds leave, then the cheapest, with those seeds. The
-    project's own function until the ladder's shared placement is merged."""
+    the one the fewest seeds leave, then the cheapest, with those seeds."""
     from reference_ladder import Reference
 
     from target_gym.benchmark import episodes_of, run_policy, task_info
@@ -614,9 +612,8 @@ def tune_distillation() -> dict:
         loops=held,
     )
     T_loop = rescaled(T_loop, per_V)
-    # The feed's sourced composition step (distillation v5, which replaced the
-    # 3 sd of the retired drift) moves distillate, and so boilup at fixed
-    # reflux, F dz (mass balance over the column at fixed purities).
+    # The feed's sourced composition step moves distillate, and so boilup at
+    # fixed reflux, F dz (mass balance over the column at fixed purities).
     u_d = float(_params(name).zF_step) * float(p.F)
     T_out = tuned(T_loop, inst_T.h, DEAD_BAND * V_span, u_d)
     Kp_T, Ti_T, Tf_T = T_out["Kc"], T_out["Ti"], T_out["Tf"]

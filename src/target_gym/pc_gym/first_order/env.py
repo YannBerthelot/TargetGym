@@ -22,17 +22,17 @@ class FirstOrderParams(EnvParams):
 
     # ---- Reward (docs/reward-shaping.md; version 2) ----
     # No disturbance and a fixed target: the achievable hold error is zero
-    # (the shipped MPC holds 0.0 after settling, `scripts/measure_hold.py`), so
-    # the floor-normalisation uses a documented minimum instead -- a thousandth
-    # of the span, finer than any sensor this dimensionless plant stands in
-    # for. An error of one such unit costs 1 per step; the span costs
-    # (6 / 6e-3)^2 = 1e6, and a failure twice that.
+    # (`scripts/measure_hold.py`), so the floor-normalisation uses a documented
+    # minimum instead: a thousandth of the span, finer than any sensor this
+    # dimensionless plant stands in for. An error of one such unit costs 1 per
+    # step; the span costs (6 / 6e-3)^2 = 1e6, and a failure twice that.
     reward_version: int = 2
     e_floor: float = 6e-3
     e_tol: float = 0.0
     tracking_exponent: float = 2.0
     failure_cost: float = 2.0e6
-    #: Restart time priced into a trip (``reward.trip_cost``; 5 s at 0.05 s steps; a generic loop's reset, provisional).
+    #: Restart time priced into a trip (``reward.trip_cost``): 5 s at 0.05 s
+    #: steps, a generic loop's reset (provisional).
     restart_steps: int = 100
     #: The oracle's best hold. Zero: the plant is deterministic, so exact hold
     #: is achievable and ``e_floor`` is a scale, not a floor.
@@ -50,7 +50,7 @@ class FirstOrderParams(EnvParams):
     #: established operation (docs/proposals/long-strata.md, S1).
     start_on_target: float = 0.0
     delta_t: float = 0.05
-    # Twice the SIMC expert's 63-step settle (v3; 100 in v2).
+    # At least twice the SIMC expert's 63-step settle.
     max_steps_in_episode: int = 150
 
 
@@ -111,12 +111,8 @@ def compute_next_state(
     return state.replace(x=x, u=u, time=state.time + 1), metrics
 
 
-# Deliberately not jitted. It was decorated with
-# ``@partial(jax.jit, static_argnames=["params"])``, which keys the compilation
-# cache on the params object: a fresh ``Params(...)`` -- what every sweep, tuner
-# and MPC builds -- was a cache miss and a full recompile, measured at ~1600x the
-# cost of a cached call. Callers that want it fused already jit ``step_env``,
-# which traces this inline.
+# Not jitted: with params static, every fresh ``Params(...)`` a sweep, tuner or
+# MPC builds would recompile. Callers jit ``step_env``, which traces this inline.
 def get_obs(state: FirstOrderState, params: FirstOrderParams):
     return jnp.array([state.x, state.target_x])
 

@@ -1,8 +1,8 @@
 """
-Binary distillation — Skogestad's "Column A".
+Binary distillation: Skogestad's "Column A".
 
-See ``PHYSICS.md`` in this directory for provenance, the sourced parameter
-table and validation targets. Method: ``docs/PHYSICS_METHODOLOGY.md``.
+``PHYSICS.md`` gives the provenance, the sourced parameter table and the
+validation targets. Method: ``docs/PHYSICS_METHODOLOGY.md``.
 
 Model
 -----
@@ -33,9 +33,9 @@ Why this is a hard target MDP
 * **Slow and high-order.** 41 states with a dominant time constant of hours,
   and the composition profile inside the column is the memory.
 * **Only the products are analysed.** 39 of the 41 stage compositions are
-  hidden -- a real column has analysers on the product streams and
+  hidden. A real column has analysers on the product streams and
   thermocouples on a few trays, here one, on stage 15.
-* **Feed composition drifts and is unmeasured**, which moves the whole profile.
+* **Feed composition steps and is unmeasured**, which moves the whole profile.
 """
 
 from typing import Tuple
@@ -142,9 +142,9 @@ class DistillationParams(EnvParams):
     # The bottoms' spec is a product spec [D4, Table 1], held binding: the
     # recorded expert never leaves it and the MPC only briefly (0.00002 kmol of
     # boilup a step), so its charge trades almost nothing against another goal
-    # and needs no price source (owner, picker 2026-11-29). Off-spec
-    # bottoms are run through the column again at the nominal V/F = 3.206 kmol
-    # of boilup per kmol, the cheapest way to recover them.
+    # and needs no price source (owner, 2026-11-29). Off-spec bottoms are run
+    # through the column again at the nominal V/F = 3.206 kmol of boilup per
+    # kmol, the cheapest way to recover them.
     reprocess_price: float = 3.206  # kmol of boilup per kmol of bottoms off spec
     # Off-spec distillate sells a grade down. US contract polymer-grade
     # propylene was 35.50 cents/lb and chemical grade 34.00 in August and
@@ -347,15 +347,15 @@ def compute_next_state(
     stiffest composition mode is |lambda| = 32.5 /min at the nominal point and
     37.6 /min across the flow box, and the tray flows lag at 1 / tau_L = 15.9
     /min, inside that. RK4 is stable only for h*|lambda| < 2.78, and 16 substeps
-    give 2.35 at worst. Fewer substeps do not merely lose accuracy -- the
+    give 2.35 at worst. Fewer substeps do not merely lose accuracy: the
     profile saturates to 0/1 within a few steps.
 
-    They are also what resolves the tray flows. A stiff step is stable at one
-    per minute, but the 39 flow lags are real dynamics that every input step
-    excites: on the square wave of ``tests/test_plant_numerics.py`` one RODAS3
-    or Rodas5P step per minute costs 3e-4 to 4e-4 more or less than the
-    converged plant, where these 16 substeps are 2.5e-7 from it, and with the
-    column's tridiagonal solve it is no faster (measured 2026-11-24).
+    They also resolve the tray flows. A stiff step is stable at one per minute,
+    but the 39 flow lags are real dynamics that every input step excites: on
+    the square wave of ``tests/test_plant_numerics.py`` one RODAS3 or Rodas5P
+    step per minute is 3e-4 to 4e-4 off the converged plant, where these 16
+    substeps are 2.5e-7 from it, and with the column's tridiagonal solve it is
+    no faster.
     """
     p = params
     L = convert_raw_action_to_range(
@@ -395,12 +395,10 @@ def compute_next_state(
     )
 
 
-# Deliberately not jitted. It was decorated with
-# ``@partial(jax.jit, static_argnames=["params"])``, which keys the compilation
-# cache on the params object: a fresh ``Params(...)`` -- what every sweep, tuner
-# and MPC builds -- was a cache miss and a full recompile, measured at ~1600x the
-# cost of a cached call. Callers that want it fused already jit ``step_env``,
-# which traces this inline.
+# Deliberately not jitted: a jit with static ``params`` keys its cache on the
+# params object, so every fresh ``Params(...)`` a sweep, tuner or MPC builds
+# recompiles, about 1600x a cached call. Callers that want it fused jit
+# ``step_env``, which traces this inline.
 def tray_temperature(state: DistillationState):
     """The stage-15 tray sensor's reading, K (``TEMPERATURE_STAGE``)."""
     x = state.x[TEMPERATURE_STAGE - 1]

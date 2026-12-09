@@ -24,14 +24,14 @@ Rungs, each adding to the last:
 5. Rung 3 with an override on the rods' saturation instead: at their top stop with
    Tavg still low, boron takes Tavg, the textbook answer to a saturated actuator.
 
-The published rod program is a row beside them twice: with rung 1's boron, and with
-rung 5's. The owner chose the second as the reference on 2026-11-08, after the first
-was traced to its boron: it never dilutes for xenon or ahead of the return to power.
-The published program's nonlinear speed (8 to 72 steps/min) also copes with the rods'
-7-fold gain swing, which a linear PI tuned for the worst point cannot. If that pairing
-trips a seed, the best clean rung is the reference instead.
+The published rod program is a row beside them twice, with rung 1's boron and with
+rung 5's, and so is the Westinghouse procedure (``procedure``). The reference is the
+cheapest of the rungs, the program with rung 5's boron and the procedure that trips
+no seed (owner, 2026-11-08). The program's nonlinear speed (8 to 72 steps/min) copes
+with the rods' 7-fold gain swing, which a linear PI tuned for the worst point cannot.
 
-    uv run python scripts/reactor_ladder.py
+    uv run python scripts/reactor_ladder.py           # the ladder, as JSON
+    uv run python scripts/reactor_ladder.py --book    # the measured curve book
 """
 
 import json
@@ -377,7 +377,7 @@ def _refuse_a_trip(tripped, n):
 def closed(env, q, s, act, memory, n):
     """``n`` steps of ``act`` on ``q`` from ``s``; the states. A trip raises
     ``TrippedDuringTest``: a test that trips the plant reads its restart, not its
-    response (the v9 sweep's sign flip), so it is refused, never fitted."""
+    response, so it is refused, never fitted."""
     states, tripped = _run(env, q, s, act, memory, n)
     _refuse_a_trip(tripped, n)
     return states
@@ -395,8 +395,8 @@ def rod_bump(env, q, s, n=BUMP_STEPS):
     so the operator watches Tavg against its floor, ``T_avg_min``. A bump that
     crosses it is stopped there and repeated from the lined-out plant at half its
     size, at most ``ROD_BUMP_HALVINGS`` times, then refused. A bump that stays
-    above the floor runs at its full size, so a member far from it reads what it
-    always read. A trip with Tavg above its floor is refused as before."""
+    above the floor runs at its full size. A trip with Tavg above its floor is
+    refused."""
     size = ROD_BUMP
     for _ in range(ROD_BUMP_HALVINGS + 1):
         a = jnp.array([1.0 - 2.0 * s.rod_in - 2.0 * size / 228.0, 0.0, 1.0])
@@ -446,12 +446,13 @@ def tavg_bump(q, s):
     """The dilution step for the Tavg bump, sized from the curve book (owner,
     2026-11-10): an operator knows the boron worth and the MTC, and steps so that
     the predicted rise over the hour after the line's delay ends at the DNB limit,
-    never more than ``BORON_BUMP``. Since the plant has its safety valves
-    (2026-11-17) the step also keeps the steam under their set temperature, which
-    at part load comes first: a bump that lifts the valves reads the valves. That
-    room is counted from the line's shortest delay in the family, 5 min (OAPS
-    section 2.1), since the bump runs before the recipe has read its member's. A ppm moves Tavg ``-boron_worth / (alpha_coolant + alpha_fuel)`` K; a
-    unit of dilution takes ``dilution_flow * boron / primary_mass`` ppm a second."""
+    never more than ``BORON_BUMP``. The step also keeps the steam under the
+    safety valves' set temperature, which at part load comes first: a bump that
+    lifts the valves reads the valves. That room is counted from the line's
+    shortest delay in the family, 5 min (OAPS section 2.1), since the bump runs
+    before the recipe has read its member's. A ppm moves Tavg
+    ``-boron_worth / (alpha_coolant + alpha_fuel)`` K, and a unit of dilution
+    takes ``dilution_flow * boron / primary_mass`` ppm a second."""
     per_ppm = -q.boron_worth / (q.alpha_coolant + q.alpha_fuel)
     per_unit = per_ppm * q.dilution_flow * float(s.boron) / q.primary_mass  # K/s
     now = float(tavg(s))
@@ -609,9 +610,9 @@ def book_at(env, q, s):
     coolant. Then the worth is ``-K x feedback``, and the moderator coefficient the
     feedback less the fuel's Doppler coefficient, which is the core's design value.
 
-    A turbine swing at fixed rods was tried first and read the moderator
-    coefficient 25 % too negative: the swing moves the axial tilt's reactivity too
-    (``alpha_tilt``), which its balance leaves out."""
+    Not a turbine swing at fixed rods: it reads the moderator coefficient 25 % too
+    negative, since the swing also moves the axial tilt's reactivity
+    (``alpha_tilt``)."""
     per_action, _ = boron_on_tavg(env, q, s)
     k = per_action / (q.dilution_flow / q.primary_mass * float(s.boron))  # K/ppm
     rods = 1.0 - 2.0 * s.rod_in

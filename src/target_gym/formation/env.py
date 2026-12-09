@@ -6,9 +6,9 @@ team shares one cost.
 The patrol (``target_gym.patrol``) scripts its lead. Here the lead is flown by
 the policy too: it must fly the patrol's route (an altitude and a heading that
 turns onto a new rate every leg) while ``num_wingmen`` wingmen (two in the
-scored task) hold their slots on it, in a V spread evenly over both sides. Every aircraft is the patrol's
-3D airframe (:func:`compute_next_state_3d`), each in the part of the air it is
-flying through (``patrol.env.advance_air``).
+scored task) hold their slots on it, in a V spread evenly over both sides.
+Every aircraft is the patrol's 3D airframe (:func:`compute_next_state_3d`),
+each in the part of the air it is flying through (``patrol.env.advance_air``).
 
 The task is cooperative: one team cost, the lead's tracking cost plus each
 wingman's slot and heading-alignment cost, each in the units of its own
@@ -164,7 +164,7 @@ class FormationParams(PatrolParams):
         + (1.133e-3 / 0.0087) ** 2
     )
 
-    # ---- Version 1 (the team reward the unregistered module shipped) ----
+    # ---- Version 1 reward ----
     #: Weight of the wingmen's mean slot-keeping in the version-1 reward.
     w_track: float = 0.6
     #: Weight of the lead's altitude and heading tracking in it.
@@ -243,7 +243,7 @@ def min_separation(state: FormationState):
 def check_is_terminal(state: FormationState, params: FormationParams, xp=jnp):
     """The formation trips when any aircraft leaves the 3D tasks' envelope
     (altitude, bank, load factor, EAS, Mach), any two aircraft come within
-    ``min_separation`` (40 m), or any wingman is ``max_slot_error`` (1500 m) from
+    ``min_separation`` (17 m), or any wingman is ``max_slot_error`` (1500 m) from
     its slot. The whole formation restarts.
 
     Returns (terminated, truncated).
@@ -309,16 +309,14 @@ def compute_reward_terms(
 
 
 def compute_reward_v1(state: FormationState, params: FormationParams, xp=jnp):
-    """Version 1: the team reward the unregistered formation module shipped,
-    in [0, 1], and ``-restart_steps`` on a tripped step.
+    """Version 1: a team reward in [0, 1], and ``-restart_steps`` on a
+    tripped step.
 
     ``w_lead`` times the lead's log-scaled altitude and heading tracking plus
     ``w_track`` times the wingmen's mean log-scaled slot-keeping, each times
-    its heading alignment. That module ended the episode on a trip; under the
-    restart (``base.failure_kernel``) a 0 on the tripped step would make a
-    trip nearly free, since the formation restarts in its slots, so the
-    downtime is charged at version 1's best per-step score, as
-    ``unstable_cstr`` and ``compressor_surge`` do.
+    its heading alignment. The formation restarts in its slots
+    (``base.failure_kernel``), so a 0 on the tripped step would make a trip
+    nearly free: the downtime is charged at version 1's best per-step score.
     """
     terminated, _ = check_is_terminal(state, params, xp)
     lead = state.lead
