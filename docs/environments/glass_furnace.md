@@ -1,7 +1,7 @@
 # Glass Furnace
 
 !!! note "Under review"
-    Glass Furnace is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
+    Glass Furnace is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
 
 <p align="center"><img src="../../videos/glass_furnace/pid_output.gif" width="480px"/></p>
 

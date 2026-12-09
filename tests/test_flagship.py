@@ -181,11 +181,29 @@ def test_a_page_outside_the_suite_prints_no_recorded_number(name):
     assert "\n## Reference and ceiling\n" not in text
 
 
+#: A v1 record's lines, as its card and its page name them.
+V1_LINES = [
+    "Doing nothing (actuators held)",
+    "Expert (the frozen reference)",
+    "MPC on the observation",
+    "PPO, 30 runs",
+    "SAC, 30 runs",
+]
+
+
 @pytest.mark.parametrize("name", sorted(SCORED))
-def test_a_scored_page_shows_the_four_charter_lines(name):
+def test_a_scored_page_shows_its_recorded_lines(name):
     """Charter J3: the best null policy, the reference, the MPC and the
-    ceiling, each with its cost or "not measured"."""
-    section = _page(name).split("\n## Reference and ceiling\n")[1].split("\n## ")[0]
+    ceiling, each with its cost or "not measured". A task frozen as v1 shows
+    its v1 record's five lines instead, in its Baselines, with a link to its
+    card (owner, 2026-12-09)."""
+    text = _page(name)
+    if "\n## Reference and ceiling\n" not in text:
+        section = text.split("\n## Baselines\n")[1].split("\n## ")[0]
+        assert [row["Baseline"] for row in _table(section)] == V1_LINES
+        assert f"(../cards/{name}.md)" in section
+        return
+    section = text.split("\n## Reference and ceiling\n")[1].split("\n## ")[0]
     lines = re.findall(r"^\| (\w[\w ]*?) \|", section, re.MULTILINE)
     assert lines[1:] == ["Best null policy", "Reference", "MPC", "Ceiling"]
 

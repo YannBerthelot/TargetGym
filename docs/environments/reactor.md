@@ -80,24 +80,27 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 2880 steps.
 
-## Reference and ceiling
-
-What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
-
-| Line | What it is | Cost per step | Trips |
-|---|---|---|---|
-| Best null policy | the cheapest of the simple policies | not current | |
-| Reference | the controller to beat | not current | |
-| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
-| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
-
-Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
-
-The ceiling reads what the policy does not observe: the core's xenon and iodine, top and bottom; the boron in the core now, where the policy reads it 20 min late; the load's frequency-control wobble ahead. Part of the room may be out of reach of a policy that reads only the observations.
-
 ## Baselines
 
-The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
+The expert is the task's shipped controller, frozen as its reference.
+
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `c8289a8bbd` (reactor-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+
+| Baseline | J (USD a step) | Saving | Interval | `baseload` | `edf_daily` | `krsko_slow` | `fast_return` | Trips |
+|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 43.22 | -9333.6 % | [-36086.6 %, -3907.3 %] | -21043.9 % | -5717.9 % | -45262.1 % | -4503.5 % | 30 |
+| Expert (the frozen reference) | 0.4582 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 0.1438 | +68.6 % | [+53.2 %, +71.7 %] | +5.3 % | +75.8 % | +36.1 % | +77.3 % | 0 |
+| PPO, 30 runs | 1.274e+05 | -27814126.5 % | [-88024491.7 %, -6959900.9 %] | -373622395.7 % | -2219638.1 % | -16990727.6 % | -2345280.8 % | 1198 |
+| SAC, 30 runs | 9416 | -2055199.6 % | [-6575449.6 %, -804485.1 %] | -26832868.5 % | -209802.8 % | -1674846.6 % | -159109.8 % | 1173 |
+
+PPO trained 30 runs of 204,800 steps in 179 s on 24 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 16936.3 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The room, the best line's saving over the expert, is +68.6 % [+53.2 %, +71.7 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/reactor.md) also gives the prices and what the task does not model.
 
 ## Arguments
 
