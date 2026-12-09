@@ -16,10 +16,9 @@ Two estimators, both unbiased:
   reset) read scrambled Sobol points through :func:`scripted_draws`, while
   each step's draws stay on the episode's own key. Its error comes from
   independent replicates. Where the reset carries most of the variance it
-  needs far fewer episodes (docs/proposals/certified-evaluation.md, section
-  9, on branch ``study/certified-eval``).
+  needs far fewer episodes.
 
-``method="auto"`` takes the one that study found better for the task.
+``method="auto"`` takes the one measured better for the task.
 ``gap(task, policy, plant)`` is the sim-to-real gap: the value on a hidden
 plant less the value on the design model, paired seed for seed on common
 random numbers, so its error is far smaller than either value's.
@@ -39,18 +38,10 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-#: The estimator measured best per task and scenario, on tg.score's own cost
-#: with the reference (bob, 2026-12-02 and 03, again 2026-12-08 after the reset
-#: fix; scripts/certified_compare.py and
-#: certified_anti_compare.py). How many MC rollouts one RQMC rollout is worth:
-#: cstr 100 to 123 000, the reactor 9 to 108, distillation 1 on normal days and
-#: 20 to 11 500 on its steps, hvac 1.2 to 2.7. Over RQMC, at equal work:
-#: antithetic pairs 275x on distillation's normal days, 0.3 to 1 on its steps,
-#: 0.1 to 0.6 on cstr and the reactor, 0.5 to 7 on hvac; hvac's weather in KL
-#: order 17 to 22x (1x on shoulder_season). wind_turbine's expected cost is set
-#: by rare trip cascades that RQMC's few replicates can miss outright, so since
-#: its re-freeze (PR 373) it is reported on its record's seeds (owner,
-#: 2026-12-05).
+#: The estimator measured best per task and scenario on tg.score's own cost
+#: (scripts/certified_compare.py, certified_anti_compare.py). wind_turbine's
+#: expected cost is set by rare trip cascades that RQMC's few replicates can
+#: miss, so it is reported on its record's seeds.
 AUTO = {
     "wind_turbine": "seed_set",
     "cstr": "rqmc",
@@ -68,10 +59,9 @@ SOBOL_MAX_DIM = 21_201
 class Value(NamedTuple):
     """An estimate and its standard error. ``scenarios`` maps each scenario to
     its own ``Value`` when the estimate is a suite's. On a seed set, ``se`` is 0
-    (the value is exact for those episodes) and ``sample_se`` is what it would
-    carry as an estimate of the expectation. ``trip_rate`` is the share
-    of episodes with at least one trip (weighted like the mean over a suite;
-    on a gap, the plant's episodes), None where nothing reports trips."""
+    and ``sample_se`` is what it would carry as an estimate of the expectation.
+    ``trip_rate`` is the share of episodes with at least one trip (on a gap,
+    the plant's), None where nothing reports trips."""
 
     mean: float
     se: float
@@ -168,9 +158,7 @@ _DRAWS = ("uniform", "normal", "truncated_normal", "randint", "bernoulli")
 
 
 def _open(v):
-    """``v`` kept off 0 and 1, where the normal's inverse is infinite: a float32
-    point rounds to 1.0 above 1 - 3e-8 (cutting at 1e-7 moves a normal by less
-    than 0.1)."""
+    """``v`` kept off 0 and 1, where the normal's inverse is infinite."""
     return jnp.clip(v, 1e-7, 1.0 - 1e-7)
 
 
@@ -181,16 +169,14 @@ def scripted_draws(u, log=None, inline=False, raw=None):
     a normal by the inverse normal CDF, a truncated normal by its inverse CDF,
     ``randint`` as the floor of the uniform, ``bernoulli`` as ``u < p``.
     ``log`` collects each draw's kind, size, start and range. Draws that JAX
-    makes internally (``exponential``, ``choice``, ...) and code that imported
-    a draw by name stay on their keys; no task does the latter. ``raw`` (booleans
-    like ``u``) marks entries that already are standard normal values, which a
-    normal draw returns as they are.
+    makes internally (``exponential``, ``choice``, ...) stay on their keys.
+    ``raw`` (booleans like ``u``) marks entries that already are standard normal
+    values, which a normal draw returns as they are.
 
-    Compiled helpers would replay draws baked into an earlier trace. By default
-    the compiled caches are cleared on entry and on exit, so everything traced
-    inside reads the script and is traced afresh outside it. ``inline`` turns
-    jit off inside the block instead, so helpers are traced inline (their loops
-    unrolled) and no cache, the caller's included, is touched."""
+    Compiled helpers would replay draws baked into an earlier trace, so by
+    default the compiled caches are cleared on entry and on exit. ``inline``
+    turns jit off inside the block instead, so helpers are traced inline and no
+    cache, the caller's included, is touched."""
     from jax.scipy.special import ndtr, ndtri
 
     u, pos = jnp.asarray(u), [0]
@@ -260,8 +246,7 @@ def scripted_draws(u, log=None, inline=False, raw=None):
 def mirrored():
     """Within the block, every normal draw is its antithetic twin: ``-x``, and a
     truncated normal ``Phi^-1(Phi(a) + Phi(b) - Phi(x))``, the same law. Other
-    draws keep their values. Jit is off inside, so a plant's jitted helpers are
-    traced inline and cannot replay unmirrored draws from an earlier trace."""
+    draws keep their values. Jit is off inside."""
     from jax.scipy.special import ndtr, ndtri
 
     original = {n: getattr(jax.random, n) for n in ("normal", "truncated_normal")}
@@ -287,7 +272,7 @@ def scripted_reset(env):
     """``reset(u, key, params)``: ``env.reset_env`` with its draws read from
     ``u``; draws ``scripted_draws`` does not script stay on ``key``. The
     observation is read after the script, from the state, as every step reads
-    it: a held reading's noise is the state's at the reset as at step 1."""
+    it."""
 
     def reset(u, key, params):
         with scripted_draws(u, inline=True):
@@ -799,12 +784,10 @@ class StateEvaluator:
 
     Built for a task, a policy and its weights' shape (``theta``, None for a
     fixed controller; ``certified.Policy`` for one with weights), a scenario,
-    a batch size of ``states`` and a first step ``t_min``: the program scans
-    only the ``T - t_min`` steps left, every state from its own ``t`` on. A
-    call, ``sev(theta, states, obs, t, memory=None, seed=0)``, compiles
-    nothing. With ``population=P``, ``theta`` carries P members, each run on
-    every state. Returns ``(mean, se, trip_rate)`` arrays of shape ``(S,)``,
-    or ``(P, S)``."""
+    a batch size of ``states`` and a first step ``t_min``. A call,
+    ``sev(theta, states, obs, t, memory=None, seed=0)``, compiles nothing. With
+    ``population=P``, ``theta`` carries P members, each run on every state.
+    Returns ``(mean, se, trip_rate)`` arrays of shape ``(S,)``, or ``(P, S)``."""
 
     def __init__(
         self,
@@ -857,8 +840,7 @@ class StateEvaluator:
             last_obs, last, last_memory, cost, ahead, tripped = out
             charge = jnp.float32(0.0)
             if stock is not None:
-                # Before the window the store at its start still lies ahead;
-                # inside it, it is ``before`` (the start value, or the state's).
+                # Before the window the store at its start still lies ahead.
                 lost = jnp.where(t0 <= a - 1, ahead, before) - stock(last, params)
                 lost = lost if credit else jnp.maximum(lost, 0.0)
                 charge = jnp.where(t0 < b, lost, 0.0)
@@ -989,7 +971,7 @@ def value_at(
 
 #: Per task, the state field of an AR(1) disturbance drawn at reset and driven
 #: by one normal innovation per step, which "+kl" rebuilds from its
-#: Karhunen-Loeve coordinates (certified-evaluation study, 2026-12-02).
+#: Karhunen-Loeve coordinates.
 SLOW_NOISE = {"hvac": "weather_dev"}
 
 
@@ -1120,11 +1102,10 @@ class Evaluator:
     Built for a task, a policy, its weights' shape (``theta``, None for a fixed
     controller), scenarios (all by default) and hidden plants: every program is
     traced and compiled here, ahead of time. A call, ``ev(theta, seed)``, only
-    runs them: new weights, seeds and plants compile nothing, and no cache of
-    the caller's is touched. The same ``seed`` reuses the same points and keys,
-    so two checkpoints' values are paired on common random numbers. With
-    ``population=P``, ``theta`` carries a leading axis of P members, all run in
-    one call. Costs accumulate inside the loop; no step is stored.
+    runs them: new weights, seeds and plants compile nothing. The same ``seed``
+    reuses the same points and keys, so two checkpoints' values are paired on
+    common random numbers. With ``population=P``, ``theta`` carries a leading
+    axis of P members, all run in one call.
 
     A call returns ``{"design": Value, "scenarios": {s: Value}, "plants":
     [{"value": Value, "gap": Value}]}`` (a list of these with ``population``),

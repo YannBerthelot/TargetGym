@@ -76,7 +76,7 @@ class Entry:
     parameter's spread over the family, from ``ours.json`` or a cited range)
     or ``deviation`` (what the design model omits, as a field of the task's
     ``hidden_env()``). ``source`` cites the magnitude, or states the rationale
-    it was set on before any controller ran on it. ``splits`` names the splits
+    it was set on. ``splits`` names the splits
     whose plants carry it: an entry only ``test`` carries is a class ``dev``
     lacks.
     """

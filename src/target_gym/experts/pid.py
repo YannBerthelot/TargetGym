@@ -24,9 +24,7 @@ import jax.numpy as jnp
 import numpy as np
 from flax import struct
 
-# ---------------------------------------------------------------------------
 # Persistent gains store
-# ---------------------------------------------------------------------------
 
 # Inside the package, so it resolves from a checkout and from an installed wheel.
 _GAINS_FILE = pathlib.Path(__file__).resolve().parents[1] / "data" / "pid_gains.json"
@@ -54,8 +52,7 @@ def load_gains() -> dict:
 
 def gain(env: str, key: str, default: float | None = None) -> float:
     """Gain ``key`` of task ``env`` from the tuned gains. A missing key raises
-    (expert-protocols-process.md, D8): ``default`` is read by nothing, and the
-    literals call sites still pass leave with the protocols' rewrite."""
+    ``KeyError``; ``default`` is unused."""
     stored = load_gains().get(env, {})
     if key not in stored:
         raise KeyError(f"no gain {key!r} for {env!r} in the gains store")
@@ -74,9 +71,7 @@ def gains_from(stored: dict):
         _gains_cache = kept
 
 
-# ---------------------------------------------------------------------------
 # One controller, two runtimes
-# ---------------------------------------------------------------------------
 
 
 @struct.dataclass
@@ -84,14 +79,13 @@ class Controller:
     """A controller as data: one pure step function and what it carries.
 
     ``step(params, state, obs, xp=jnp) -> (action, new_state)`` is written once
-    against an array module. Under ``jnp`` it traces, so it can sit inside
-    ``jit``, ``vmap`` and ``lax.scan`` and run on GPU; under ``numpy`` it is the
-    host controller every baseline is scored with. Running both from the same
-    function is what keeps the trainable controller and the scored one equal.
+    against an array module. Under ``jnp`` it traces (``jit``, ``vmap``,
+    ``lax.scan``, GPU); under ``numpy`` it is the host controller every
+    baseline is scored with, so the two forms stay equal.
 
     ``params`` and ``init_state`` are pytrees. Keep their floats as Python
     floats: NumPy treats those as weakly typed, so the host arithmetic stays in
-    the observation's float32 exactly as the scored controller ran it.
+    the observation's float32.
     """
 
     params: object
@@ -101,9 +95,9 @@ class Controller:
     def act(self, state, obs):
         """One traced step for a single environment; vmap it for a batch.
 
-        Pure, not memoryless: the PID's memory is ``state``, which the caller
-        passes in and keeps. Start from ``init_state`` and reset with
-        ``reset_where_done`` at episode ends.
+        The PID's memory is ``state``, which the caller passes in and keeps.
+        Start from ``init_state`` and reset with ``reset_where_done`` at
+        episode ends.
         """
         return self.step(self.params, state, obs, jnp)
 
@@ -178,9 +172,7 @@ def mimo_pid(loop1: Controller, loop2: Controller) -> Controller:
     )
 
 
-# ---------------------------------------------------------------------------
 # JAX state and params structs (jit/vmap/scan compatible)
-# ---------------------------------------------------------------------------
 
 
 @struct.dataclass
@@ -222,9 +214,7 @@ class MIMOPIDParams:
     pid2: PIDParams
 
 
-# ---------------------------------------------------------------------------
-# Pure JAX step functions — jit/vmap/scan compatible
-# ---------------------------------------------------------------------------
+# Pure JAX step functions (jit, vmap and scan compatible)
 
 
 #: The derivative filter's time is the derivative time over this. Commercial
@@ -238,14 +228,13 @@ def filtered_derivative(signal, memory, Kp, Kd, dt):
     """The derivative of ``signal`` through the first-order filter of
     ``Kd s / (1 + T_f s)``, with ``T_f = |Kd / Kp| / DERIVATIVE_FILTER_RATIO``.
 
-    ``memory`` is the filtered signal, zero or the first sample at the start,
-    and this is backward differences over ``dt``: the filter's output moves
-    ``dt / (T_f + dt)`` of the way to ``signal``, and the derivative is that
-    move over ``dt``. Without derivative action (``Kd = 0``) there is no lag,
-    and ``Kp = 0`` gives no derivative time, so the term dies away.
+    ``memory`` is the filtered signal, zero or the first sample at the start.
+    The filter's output moves ``dt / (T_f + dt)`` of the way to ``signal``
+    (backward differences), and the derivative is that move over ``dt``.
+    ``Kd = 0`` gives no lag, and ``Kp = 0`` gives no derivative time.
 
-    The arithmetic stays on Python floats and ``abs``, so the host form keeps
-    the observation's float32 and a traced gain still traces.
+    The arithmetic uses Python floats and ``abs``, so the host form keeps the
+    observation's float32 and a traced gain still traces.
 
     Returns ``(derivative, new memory)``.
     """
@@ -258,10 +247,9 @@ def pid_update(e, integral, prev_error, Kp, Ki, Kd, dt, action_min, action_max, 
     """The PID recurrence, over whichever array module is passed (``jnp``
     under trace, ``numpy`` on the host), so both forms run one function.
 
-    Anti-windup: on saturation the integral is left where it was, so a
-    controller pinned at its limit does not wind up a term it cannot spend.
-    The derivative is filtered (``filtered_derivative``), and ``prev_error``
-    carries the filtered error.
+    Anti-windup: on saturation the integral is left where it was. The
+    derivative is filtered (``filtered_derivative``), and ``prev_error`` carries
+    the filtered error.
 
     Returns ``(u_clipped, new_integral, new_prev_error)``.
     """
@@ -329,9 +317,7 @@ def mimo_pid_step(
     return xp.concatenate([u1, u2]), new_state
 
 
-# ---------------------------------------------------------------------------
 # JAX-functional 3D plane PIDs  (jit/vmap/scan compatible)
-# ---------------------------------------------------------------------------
 
 
 @struct.dataclass
@@ -344,22 +330,18 @@ class Plane3DPIDState:
         float  # heading integral (heading/fig-8) or radial integral (circle)
     )
     track_prev: float
-    # Separate integrator for the power loop (heading task MIMO altitude control)
     power_integral: float
     power_prev: float
     # Previous lead heading, for the patrol follower's turn-rate feedforward.
-    # Unused by the other variants, and defaulted so their constructors are
-    # untouched.
     lead_psi_prev: float = 0.0
 
 
 @struct.dataclass
 class Plane3DHeadingPIDParams:
-    """Static params for the heading and figure-8 task PIDs (identical structure).
+    """Static params for the heading and figure-8 task PIDs.
 
-    The altitude loop is MIMO: altitude error drives BOTH stick (fast pitch) and
-    power (slow thrust), mirroring the 2D Airplane2D PID. `power` is a cruise
-    bias added on top of the power PID output.
+    The altitude loop is MIMO: altitude error drives both stick (fast pitch) and
+    power (slow thrust). ``power`` is a cruise bias added to the power PID output.
     """
 
     Kp_alt: float
@@ -375,7 +357,7 @@ class Plane3DHeadingPIDParams:
     Kp_power: float
     Ki_power: float
     Kd_power: float
-    Kd_bank: float = 1.5  # roll-rate (phi_dot) damping — kills the bank wobble
+    Kd_bank: float = 1.5  # roll-rate (phi_dot) damping, kills the bank wobble
 
 
 def plane3d_pid_reset(params) -> Plane3DPIDState:  # noqa: ARG001
@@ -448,9 +430,7 @@ def plane3d_heading_pid_step(
     return jnp.array([power, stick, aileron]), new_state
 
 
-# ---------------------------------------------------------------------------
 # Close-patrol (station-keeping) pursuit-guidance PID
-# ---------------------------------------------------------------------------
 
 
 @struct.dataclass
@@ -462,12 +442,10 @@ class PatrolPIDParams:
       - along-track: slot back-error -> power (throttle, on a cruise bias)
       - horizontal : slot in-plane error -> desired heading -> bank -> aileron
 
-    The horizontal loop is a *pursuit* controller (position error steers a
-    desired heading, not the bank directly), mirroring the circle/figure-8
-    experts — direct position->bank bleeds energy in turns and destabilises
-    station-keeping.  When the follower is far from the slot it points at
-    it; as it closes (within ``blend_dist``) it blends onto the lead heading
-    so the two fly parallel.
+    The horizontal loop is a pursuit controller: position error steers a
+    desired heading, not the bank directly. Far from the slot the follower
+    points at it; within ``blend_dist`` it blends onto the lead heading so the
+    two fly parallel.
 
     Reads the full-obs vector from
     :func:`target_gym.patrol.env.get_obs_full` (indices documented there).
@@ -484,19 +462,14 @@ class PatrolPIDParams:
     Ki_hdg: float
     Kd_hdg: float
     Kp_bank: float
-    Kd_bank: float  # roll-rate (phi_dot) damping — kills the bank wobble
+    Kd_bank: float  # roll-rate (phi_dot) damping, kills the bank wobble
     max_bank_rad: float
     blend_dist: float  # in-plane distance (m) over which to blend to lead heading
-    #: Fraction of the lead's estimated turn rate fed forward. 1.0 is the
-    #: physically right value: in a steady turn the follower has to turn at the
-    #: lead's rate whatever its position error happens to be. Exposed as a gain
-    #: only so it can be swept, and so a tuner can back it off if the estimate
-    #: ever gets noisy.
+    #: Fraction of the lead's estimated turn rate fed forward; 1.0 matches the
+    #: lead's rate in a steady turn.
     Kff_lead: float
-    #: Clamp on the estimated lead turn rate (rad/s). The estimate is a
-    #: one-step difference of the lead heading, and on the very first call
-    #: there is no previous sample, so it is bounded to something the lead can
-    #: physically fly rather than special-cased.
+    #: Clamp on the estimated lead turn rate (rad/s). The estimate is a one-step
+    #: difference of the lead heading, so the first call is bounded by this.
     lead_rate_max: float
     dt: float
 
@@ -504,15 +477,14 @@ class PatrolPIDParams:
 _PATROL_NOMINAL_SPEED = 230.0  # m/s, the follower's cruise
 
 # Standard gravity, for the coordinated-turn relation tan(phi) = v^2 / (g R).
-# A plant configured with a different ``gravity`` would disagree with this.
 _G = 9.81
 
 
 def make_patrol_pid() -> tuple[PatrolPIDParams, Plane3DPIDState]:
     """JAX-functional close-patrol follower PID (pursuit guidance).
 
-    Gains default to hand-set values that hold a trailing slot; they can be
-    overridden from ``src/target_gym/data/pid_gains.json`` under the ``patrol`` key.
+    Gains default to hand-set values that hold a trailing slot; the ``patrol``
+    key of ``src/target_gym/data/pid_gains.json`` overrides them.
     """
     _p = load_gains().get("patrol", {})
     params = PatrolPIDParams(
@@ -523,11 +495,7 @@ def make_patrol_pid() -> tuple[PatrolPIDParams, Plane3DPIDState]:
         Ki_power=float(_p.get("Ki_power", 3e-5)),
         Kd_power=float(_p.get("Kd_power", 0.15)),
         cruise=float(_p.get("cruise", 0.6)),
-        # Re-searched after the heading loop was changed to command turn rate
-        # rather than bank. Chosen for survival, not for settled error: they
-        # take the follower from 2 of 6 encounters completed to 5 of 6, at a
-        # mean slot error of 135 m against the old 130 m. Departing is the
-        # worse failure.
+        # Chosen for survival of the encounter, not for settled slot error.
         Kp_hdg=float(_p.get("Kp_hdg", 0.284)),
         Ki_hdg=float(_p.get("Ki_hdg", 0.0)),
         Kd_hdg=float(_p.get("Kd_hdg", 1.808)),
@@ -542,15 +510,12 @@ def make_patrol_pid() -> tuple[PatrolPIDParams, Plane3DPIDState]:
     return params, plane3d_pid_reset(params)
 
 
-# ---------------------------------------------------------------------------
-# FunctionalExpertPolicy — JAX-compatible, stateless expert wrapper
-# ---------------------------------------------------------------------------
+# FunctionalExpertPolicy: JAX-compatible, stateless expert wrapper
 
 
-# Registry: which PID param fields are learnable gains for each step_fn.
-# Other fields (power, max_bank_rad, dt, gravity) are treated as structural
-# constants. The order here is the canonical ordering used by the gain-policy
-# action pipeline and by anchor_gains.
+# Registry: which PID param fields are learnable gains for each step_fn. Other
+# fields (power, max_bank_rad, dt, gravity) are structural constants. The order
+# is the canonical gain order of ``anchor_gains`` and ``step_with_gains``.
 _LEARNABLE_GAINS_BY_STEP_FN: dict[str, tuple[str, ...]] = {}
 
 
@@ -586,7 +551,6 @@ class FunctionalExpertPolicy:
         self._zero_state = zero_state
         self._step_fn = step_fn
         self._vmapped_step = jax.vmap(step_fn, in_axes=(None, 0, 0))
-        # vmap over (params, state, obs) for per-env gain overrides.
         self._vmapped_step_per_env_params = jax.vmap(step_fn, in_axes=(0, 0, 0))
 
     @property
@@ -615,7 +579,6 @@ class FunctionalExpertPolicy:
         """
         fields = self.learnable_fields
         n = len(fields)
-        # Build per-env params by broadcasting self._params and overriding learnable fields.
         num_envs = gains.shape[0]
         base = jax.tree.map(
             lambda x: jnp.broadcast_to(jnp.asarray(x), (num_envs,) + jnp.shape(x)),
@@ -633,11 +596,9 @@ class FunctionalExpertPolicy:
         )
 
     def __call__(self, *args):
-        # Two-arg form: (state, obs) -> (action, new_state). State threaded by caller.
-        # One-arg form: (obs,) -> action. Stateless per call (fresh zero state),
-        # matching the pre-state-threading interface still used across Ajax agents.
-        # It has no memory, so it is not the tuned PID: no integral, and a
-        # derivative against a zero last error on every call.
+        # Two-arg form: (state, obs) -> (action, new_state), state threaded by
+        # the caller. One-arg form: (obs,) -> action from a fresh zero state on
+        # every call, so it has no memory and is not the tuned PID.
         if len(args) == 2:
             state, obs = args
             return self._vmapped_step(self._params, state, obs)
@@ -677,7 +638,7 @@ def make_plane3d_heading_pid() -> tuple[Plane3DHeadingPIDParams, Plane3DPIDState
     """JAX-functional heading-task PID. Gains from src/target_gym/data/pid_gains.json.
 
     Altitude is MIMO-controlled: alt_err drives both stick (pitch) and power
-    (throttle, added on top of a cruise bias), matching the 2D Airplane2D PID.
+    (throttle, added on top of a cruise bias).
     """
     params = Plane3DHeadingPIDParams(
         Kp_alt=_g3d("heading", "alt", "Kp", 0.0005),
@@ -697,26 +658,9 @@ def make_plane3d_heading_pid() -> tuple[Plane3DHeadingPIDParams, Plane3DPIDState
     return params, plane3d_pid_reset(params)
 
 
-# ---------------------------------------------------------------------------
 # 3D plane controllers (3 actions: power, stick, aileron)
-# ---------------------------------------------------------------------------
 #
-# All three tasks share an altitude loop (PID on z → stick) and use a
-# task-specific lateral loop (heading / circle radius / figure-8 phase →
-# desired bank → aileron). Gains are stored under "plane3d_<task>" in
-# src/target_gym/data/pid_gains.json so each task can be tuned independently.
-#
-# Structure of the gains dict for each task::
-#
-#   {
-#     "alt":   {"Kp": ..., "Ki": ..., "Kd": ...},   # altitude → stick
-#     "lat":   {"Kp": ..., "Ki": ..., "Kd": ...},   # task error → desired bank
-#     "bank":  {"Kp": ...},                         # bank error → aileron
-#     "power": <float>,                             # fixed cruise throttle
-#   }
-#
-# For the figure-8 task an additional ``period`` field controls the bank
-# oscillation period.
+# Gains are stored under "plane3d_<task>" in src/target_gym/data/pid_gains.json.
 
 
 def _wrap_angle(a, xp=jnp):

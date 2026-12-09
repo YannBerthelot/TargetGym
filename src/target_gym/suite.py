@@ -41,10 +41,7 @@ __all__ = ["AXES", "CAPABILITIES", "LABELS", "plot_profile", "profile"]
 __all__ += ["MIN_REACH_ROOM", "radius", "references", "run_suite"]
 
 #: The capabilities, in their order around the radar. An Extra task carries no
-#: tag (owner, 2026-11-24), so an axis is here only while a core task carries
-#: it: instability and inverse response, which only boiler_drum and four_tank
-#: carried, and multi-agent, which only formation carried, come back when a
-#: core task is shown to carry them.
+#: tag, so an axis is here only while a core task carries it.
 AXES = (
     "basic",
     "nonlinearity",
@@ -75,8 +72,8 @@ LABELS = {
 CAPABILITIES = {
     "first_order": (),  # a sanity fixture: it runs, and moves no spoke
     "cstr": ("basic", "nonlinearity"),
-    # Extra (owner, 2026-11-15): its room measures a perfect state reading,
-    # not control, so it moves no spoke (pc_gym/unstable_cstr/PHYSICS.md).
+    # Extra: its room measures a perfect state reading, not control, so it moves
+    # no spoke (pc_gym/unstable_cstr/PHYSICS.md).
     "unstable_cstr": (),
     "ph_neutralization": ("nonlinearity", "disturbance"),
     "four_tank": (),  # Extra: a lab rig (pc_gym/four_tank/PHYSICS.md, Status)
@@ -88,16 +85,14 @@ CAPABILITIES = {
     "reactor": ("delay", "partial_observability", "economic", "moving_target"),
     "compressor_surge": ("safety", "nonlinearity", "disturbance"),
     "wind_turbine": ("disturbance", "economic", "safety"),
-    # Extra (owner, 2026-11-15): out of the capability claims, so like the
-    # first_order fixture it moves no spoke (energy/battery/PHYSICS.md, Status).
+    # Extra: out of the capability claims, so it moves no spoke.
     "battery": (),
     "plane": ("disturbance",),
     "plane_energy": ("moving_target", "coupling"),
     "plane_sine": ("moving_target",),
     "plane3d_heading": ("coupling",),
-    # Extra (owner, 2026-11-24, the aircraft five-task review): circle and
-    # figure8 have no airliner duty, patrol and patrol_range_bearing are solved,
-    # formation is several agents (each package's PHYSICS.md, Status).
+    # Extra: circle and figure8 have no airliner duty, patrol and
+    # patrol_range_bearing are solved, formation is several agents.
     "plane3d_circle": (),
     "plane3d_racetrack": ("moving_target",),
     "plane3d_figure8": (),

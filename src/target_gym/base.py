@@ -27,14 +27,13 @@ def canonical_reset(reset_env):
     """Give ``reset_env`` the same state dtypes a stepped state has, and store
     the episode's ``sensor_key``.
 
-    A state built from Python floats is weakly typed, and one ``step_env``
-    promotes it, so without this anything jitted over the state compiles twice:
-    once for a reset state and once for a stepped one. The cast is trace-time
-    only.
+    A state built from Python floats is weakly typed and one ``step_env``
+    promotes it, so without this anything jitted over the state compiles twice.
+    The cast is trace-time only.
 
-    The key is folded from the episode's, so it takes nothing from the draws
-    ``reset_env`` made, and those keep their values. The observation is taken
-    again because ``reset_env`` took its own before the key was there.
+    The key is folded from the episode's, so the draws ``reset_env`` made keep
+    their values. The observation is taken again because ``reset_env`` took its
+    own before the key was there.
 
     Late instruments start out reading the reset plant, and a task with an
     ``initial_action(state, params)`` starts its actuator where the plant is.
@@ -65,8 +64,7 @@ class EnvParams:
     #: (``failure_kernel``); ``False`` ends the episode instead.
     continuing: bool = True
     #: Multiplies every reading's ``sigma`` (``Reading``). 0 is the noise-free
-    #: task, rounding included; other values test how far a result depends on
-    #: the figures.
+    #: task, rounding included.
     sensor_noise_scale: float = 1.0
     #: Opt-in actuator defects, as fractions of the action's span (``actuate``).
     actuator_dead_band: float = 0.0
@@ -105,16 +103,15 @@ class EnvState:
         default_factory=lambda: jnp.zeros(2, jnp.uint32), kw_only=True
     )
     #: ``(late readings, steps)``, newest first: what ``Reading.dead_time`` and
-    #: ``Reading.sampled`` read back from. A placeholder on a task with none:
-    #: one element and not zero, because whatever reshapes every field of a
-    #: batched state cannot reshape an empty one.
+    #: ``Reading.sampled`` read back from. One element, not zero, on a task with
+    #: none, so every field of a batched state can be reshaped.
     sensor_history: jax.Array = struct.field(
         default_factory=lambda: jnp.zeros((1, 1)), kw_only=True
     )
 
 
 # ---------------------------------------------------------------------------
-# Sensors (docs/proposals/measurement-noise.md)
+# Sensors
 # ---------------------------------------------------------------------------
 
 
@@ -203,9 +200,9 @@ def _delayed(env):
 
 
 def _history_steps(env) -> int:
-    """How far back a late reading reaches. From the default step, because the
-    history's shape cannot depend on a traced ``delta_t``. At least 2, so a
-    history is never the shape of the placeholder on a state built by hand."""
+    """How far back a late reading reaches, from the default step (the history's
+    shape cannot depend on a traced ``delta_t``). At least 2, so a history is
+    never the shape of the placeholder."""
     dt = float(_control_step(env, env.default_params))
     return 1 + max(
         1,
@@ -314,7 +311,7 @@ def measured_obs(get_obs):
     """Make an environment's ``get_obs`` return readings.
 
     A reading is a pure function of the state, so experts, tuners and Ajax's
-    ``get_raw_obs`` see what the step returned, with no key to pass.
+    ``get_raw_obs`` see what the step returned.
     """
 
     @functools.wraps(get_obs)
@@ -356,8 +353,8 @@ def measured_reward(env, scored, tripped, reward, params):
 
 
 def actuator_field(actions: int):
-    """The state field ``actuator_held`` that ``actuate`` needs, for a task
-    with ``actions`` actions: ``actuator_held: jax.Array = actuator_field(2)``."""
+    """The ``actuator_held`` state field ``actuate`` needs, for ``actions``
+    actions: ``actuator_held: jax.Array = actuator_field(2)``."""
     return struct.field(default_factory=lambda: jnp.zeros(actions), kw_only=True)
 
 
@@ -394,12 +391,8 @@ def actuate(env, state, action, params):
     ``|e| > f_S`` and otherwise holds. ``actuator_dead_band`` D and
     ``actuator_stiction`` S are fractions of the action's span, with
     ``f_D = D / 2`` and ``f_S = D / 2 + S``. So D alone is a pure dead band of
-    width D, S alone sticks through S and slips onto the command, and in
-    Choudhury, Thornhill and Shah's terms (ADCHEM 2003) deadband plus stickband
-    is ``D + S`` and the slip jump ``S``. Their stuck point resets at each
-    reversal, so a command that zigzags as it climbs may not break free; here the
-    force follows the command's distance from the stem. A command at the end
-    of its range reaches it, as in their model.
+    width D, and S alone sticks through S and slips onto the command. A command
+    at the end of its range reaches it.
 
     ``action_noise`` is positioner repeatability: the output's scatter as a
     fraction of the span, on top of the held output and not stored in it. It
@@ -451,8 +444,7 @@ def restart_key(key, time):
     """The key a trip at step ``time`` restarts the plant from.
 
     Folding in the step makes each restart a fresh draw under a constant
-    rollout key, and the salt keeps it apart from the noise keys
-    (``fold_in(key, time)``).
+    rollout key; the salt keeps it apart from the noise keys.
     """
     return jax.random.fold_in(jax.random.fold_in(key, time), _RESTART)
 
@@ -464,7 +456,7 @@ def failure_kernel(env, key, state, new_state, params):
     envelope the plant trips: the step is charged ``reward.trip_cost``
     (``restart_steps * failure_cost``) and the plant restarts at once, as
     ``reset_env`` would, on the same window clock. Two kinds of field carry on
-    from the proposal (long-strata S2):
+    from the proposal:
 
     - ``env.OUTSIDE_WORLD``: disturbances, targets, schedules and events, which
       depend on the seed and the time only, so a policy that trips meets the
@@ -514,8 +506,7 @@ def failure_kernel(env, key, state, new_state, params):
 
 def charged_trip_cost(tripped, params):
     """The trip cost a step charged, for ``info["trip_cost"]``: ``reward.trip_cost``
-    when it tripped, else 0. The reward already contains it; this is so a
-    learner can normalise or subtract it separately."""
+    when it tripped, else 0. The reward already contains it."""
     return jnp.where(tripped, trip_cost(params), 0.0)
 
 
@@ -531,20 +522,17 @@ def finish_step(env, key, state, new_state, params, **info):
     Returns ``(state, reward, terminated, info)``. ``info`` holds the keyword
     arguments (``metrics``, say), plus:
 
-    - ``last_state``: the returned state. gymnax's ``step`` resets a finished
-      episode and keeps its final observation, not its final state, so this
-      keeps the state. After a trip in continuing mode it is the restart
-      state, not the state that tripped.
+    - ``last_state``: the returned state, which gymnax's ``step`` would
+      otherwise lose on reset. After a trip in continuing mode it is the
+      restart state, not the state that tripped.
     - ``tripped`` and ``trip_cost`` (``charged_trip_cost``).
     - ``measured_reward`` (``measured_reward``), what a learner trains on
-      (docs/rl-protocol.md, section 2: the owner's decision of 2026-11-05).
-      ``reward``, which ``step`` returns, stays the true cost: the score and
-      the evaluation read it, and training on it uses readings no plant has.
+      (docs/rl-protocol.md, section 2). ``reward``, which ``step`` returns,
+      stays the true cost: the score and the evaluation read it.
     - ``applied_action`` (``applied_action``), what the actuator did, from the
       ``state`` ``actuate`` returned.
     - ``reward_terms``, where the environment has them: the terms of this
-      step's reward, on the state the kernel scores. After a trip the returned
-      state is the restarted plant, whose terms are not this step's.
+      step's reward, on the state the kernel scores.
     """
     new_state = remember(env, state, new_state, params)
     new_state, tripped, scored, terminated = failure_kernel(

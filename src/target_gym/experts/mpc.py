@@ -1,10 +1,8 @@
 """
 Shared machinery for the reference controllers (the MPC slot of each task).
 
-Each task's oracle lives in its own package's ``oracle.py``, so changing one
-re-records only that package's oracle rows. This module holds what they
-share, and it is in every task's oracle fingerprint, so editing it
-re-records all of them.
+Each task's oracle lives in its own package's ``oracle.py``. This module holds
+what they share, and it is in every task's oracle fingerprint.
 
 GradientMPC  (JAX)
     Single-shooting gradient MPC: differentiates through a ``lax.scan``
@@ -43,9 +41,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-# ============================================================================
 # Gradient MPC (JAX)
-# ============================================================================
 
 
 def plan_params(spec, params):
@@ -53,12 +49,9 @@ def plan_params(spec, params):
 
     Identical to *params* except that anything named in ``spec.noise_fields``
     is zeroed, so the planner predicts the **mean** disturbance (certainty
-    equivalence). Without it a planner rolling the environment under a fixed
-    key would plan on one invented noise path, which is the plant's own path
-    on seed 0 and gives the MPC perfect foresight there.
-
-    Sensor and actuator noise go too: the oracle stays a full-state bound, and
-    what it reads through ``get_obs`` is the exact state.
+    equivalence) rather than planning on one fixed noise path. Sensor and
+    actuator noise go too: the oracle is a full-state bound and reads the exact
+    state through ``get_obs``.
     """
     fields = (*getattr(spec, "noise_fields", ()), "sensor_noise_scale", "action_noise")
     return params.replace(**{f: 0.0 for f in fields})
@@ -82,28 +75,21 @@ class GradientMPC:
         Learning rate for gradient descent.
     lr_end : float or None
         If set, the step decays geometrically from ``lr`` to ``lr_end`` over
-        the ``n_iter`` iterations of each solve. A fixed normalised step cannot
-        place an action closer than about ``lr`` to the optimum, which leaves a
-        steady offset; a decaying one keeps the early reach and resolves the
-        end. ``None`` keeps the fixed step.
+        the ``n_iter`` iterations of each solve; a fixed normalised step cannot
+        place an action closer than about ``lr`` to the optimum. ``None`` keeps
+        the fixed step.
     action_dim : int
         Dimensionality of the action vector.
     action_lb, action_ub : float
         Lower/upper bounds applied via clip after each gradient step.
     n_tail : int
         Extra steps simulated past the optimised horizon, holding the last
-        action, whose reward is added to the objective. This is a terminal cost:
-        it charges the plan for the state it *leaves the plant in*, without
-        adding decision variables, so the controller stops preferring plans that
-        look excellent for ``horizon`` steps and reach a terminal state just
-        after it.
-
+        action, whose reward is added to the objective as a terminal cost.
         It assumes holding the last action approximates continuing sensibly,
-        so it is enabled per environment (``make_plane_mpc``).
+        so it is enabled per environment.
     done_value : float
         Per-step objective charged for every step after the planned rollout
-        reaches a terminal state, so a plan that trips the plant early is not
-        scored as if it flew on. 0.0 suits an objective that is positive while
+        reaches a terminal state. 0.0 suits an objective that is positive while
         healthy; a negative objective must set this below its worst per-step
         value.
     objective_fn : callable or None
@@ -142,22 +128,17 @@ class GradientMPC:
         self.done_value = float(done_value)
         self.objective_fn = objective_fn
         # ``f(state, params) -> raw action`` (or a whole ``(horizon,
-        # action_dim)`` plan) for the first plan of an episode. Without it the
-        # plan starts mid-range and takes several steps to reach the operating
-        # point; a real MPC warm-starts from the actuator state.
+        # action_dim)`` plan) for the first plan of an episode; without it the
+        # plan starts mid-range.
         self.initial_plan_fn = initial_plan_fn
         self._fresh = True
-        # ``f(state, params) -> plan`` evaluated at every step: the descent
-        # runs from the shifted previous plan, and the better of the two under
-        # the planner's objective is kept. With a stabilising controller's
-        # rollout as the guide, the plan is never worse than that controller's
-        # under the planner's model.
+        # ``f(state, params) -> plan`` evaluated at every step: the better of it
+        # and the descent from the shifted previous plan is kept.
         self.guide_plan_fn = guide_plan_fn
         self._jit_rollout = jax.jit(self._rollout)
 
         self._actions = jnp.zeros((horizon, action_dim))
-        # One jitted entry point: two with the same body compile twice, about
-        # 50 s each for the patrol planner.
+        # One jitted entry point: two with the same body compile twice.
         self._jit_optimize = jax.jit(self._optimize)
 
     def _env_action(self, u: jnp.ndarray):
@@ -176,8 +157,7 @@ class GradientMPC:
             )
             if self.objective_fn is not None:
                 r = self.objective_fn(new_s, self.params)
-            # Past a terminal state the plant no longer exists; charge the rest
-            # of the horizon rather than pretending it kept earning.
+            # Past a terminal state, charge the rest of the horizon.
             r = jnp.where(done, self.done_value, r)
             return (new_s, jnp.logical_or(done, terminated)), r
 
@@ -191,7 +171,7 @@ class GradientMPC:
         return total
 
     # Iterates are held this far inside the action bounds, as a fraction of the
-    # half-range. See ``_optimize`` for why sitting exactly on a bound is fatal.
+    # half-range (see ``_descend``).
     _BOUND_MARGIN = 1e-3
 
     def _descend(self, actions_init: jnp.ndarray, state, n_iter: int) -> jnp.ndarray:
@@ -199,22 +179,15 @@ class GradientMPC:
 
         These plants saturate, written with ``clip`` or ``maximum``, whose
         derivative at the kink is zero. An action projected exactly onto a
-        bound therefore never moves again: the bound is absorbing. Holding the
-        iterates ``_BOUND_MARGIN`` inside the bounds is the interior-point
-        principle in miniature, and on the 2D aircraft it was the difference
-        between gliding into the ground and flying the episode.
-
-        The NaN scrub below guards against a known, unlocalised reverse-mode
-        NaN in the aircraft dynamics (``NAN_TUNERS`` in
-        ``tests/experts/test_pid_tuning.py``).
+        bound therefore never moves again, so the iterates are held
+        ``_BOUND_MARGIN`` inside the bounds. The NaN scrub below guards against
+        a reverse-mode NaN in the aircraft dynamics.
         """
         cost_and_grad = jax.value_and_grad(lambda a: -self._rollout(a, state))
         margin = self._BOUND_MARGIN * 0.5 * (self.action_ub - self.action_lb)
 
-        # The descent is not monotone: a fixed step along a normalised gradient
-        # overshoots wherever the objective has an edge (a tolerance band, a
-        # barrier). So the plan returned is the best iterate seen, the warm
-        # start included, and a solve never leaves a worse plan than it found.
+        # The descent is not monotone, so the plan returned is the best iterate
+        # seen, the warm start included.
         lb, ub, lr = self.action_lb + margin, self.action_ub - margin, self.lr
         if self.lr_end is None:
 
@@ -233,10 +206,8 @@ class GradientMPC:
             better = cost < best_cost
             best = jnp.where(better, actions, best)
             best_cost = jnp.where(better, cost, best_cost)
-            # Replace NaN gradients with zero (can arise from numerically
-            # unstable rollouts, e.g. near-stall flight dynamics)
+            # Replace NaN gradients with zero (unstable rollouts, e.g. near stall)
             g = jnp.where(jnp.isnan(g), 0.0, g)
-            # Clip gradient norm
             g_norm = jnp.sqrt(jnp.sum(g**2) + 1e-8)
             g = jnp.where(g_norm > 1.0, g / g_norm, g)
             return jnp.clip(actions - step_size(i) * g, lb, ub), best, best_cost
@@ -253,14 +224,7 @@ class GradientMPC:
         return self._descend(actions_init, state, self.n_iter)
 
     def solver_report(self) -> dict:
-        """No external solver, so no convergence to report.
-
-        Part of the planner interface rather than a special case at the call
-        site: the recorder asks every controller for its solver health, and a
-        planner that has none should say so rather than raise. Leaving it off
-        cost a 44-minute record that crashed on the one sampling planner in the
-        suite after every other environment had already finished.
-        """
+        """No external solver, so no convergence to report (returns ``{}``)."""
         return {}
 
     def step(self, _obs, state):
@@ -301,9 +265,7 @@ class GradientMPC:
                 fn.reset()
 
 
-# ============================================================================
 # Newton MPC (JAX): box-constrained iterative LQR
-# ============================================================================
 
 _PLAN_KEY = jax.random.PRNGKey(0)
 #: Step lengths the line search tries along the Newton step, all at once.
@@ -507,12 +469,10 @@ class NewtonMPC:
     a Riccati sweep backwards gives a step and a feedback gain at every
     stage; the line search rolls the plant forward under that feedback, so
     an unstable plant is not driven off by an open-loop replay. The step
-    solves a small box-constrained QP, exactly (Tassa, Mansard and Todorov,
-    ICRA 2014), so the actions stay in ``[-1, 1]`` and a bound is not
-    absorbing as it is for a projected gradient. Near the optimum it
-    converges quadratically, which is what lets it hold a plant to float32
-    rounding, as the IPOPT oracles it replaced did, where ``GradientMPC``
-    leaves a step-size offset.
+    solves a small box-constrained QP exactly (Tassa, Mansard and Todorov,
+    ICRA 2014), so the actions stay in ``[-1, 1]``. Near the optimum it
+    converges quadratically, which holds a plant to float32 rounding where
+    ``GradientMPC`` leaves a step-size offset.
 
     The model is the environment's own ``step_env`` on the full state, with
     ``plan_params``: no restated physics and no model error beyond the
@@ -530,9 +490,7 @@ class NewtonMPC:
     better of the previous plan and the guide's rollout, so the plan is never
     worse than the guide under the planner's model. Every solve runs a fixed
     number of iterations, ``n_iter_cold`` for an episode's first and
-    ``n_iter`` after, so a record reproduces on another machine; both are
-    arguments, not compile-time constants, and every planner with the same
-    configuration shares one compilation.
+    ``n_iter`` after, so a record reproduces on another machine.
     """
 
     def __init__(
@@ -631,10 +589,7 @@ def protocol_burn_in(name: str, params) -> int:
 
     ``eval.scored_burn_in``: the hold row's burn-in, capped at half the
     episode, which is what ``eval.evaluate_controller`` scores from. An
-    oracle that weights the scored window reads it here so that it
-    optimises the window the protocol scores. The burn-in is in both of
-    every task's record fingerprints (``provenance``), so a record taken
-    under one burn-in is stale under another.
+    oracle that weights the scored window reads it here.
     """
     from target_gym.eval import scored_burn_in
 
@@ -679,11 +634,9 @@ def _done_value(params, squared: bool = False) -> float:
     """What a planner on the environment's own reward charges per step once
     the plant has terminated: 0 for the non-negative version-1 reward (the
     forgone reward is the penalty), the failure charge for version 2, whose
-    healthy steps are negative -- in the planner's units. Under version 2 no
-    plant raises ``terminated`` any more (a trip is charged the trip cost and
-    the plant restarts, ``base.failure_kernel``), so the planner sees the
-    trip's cost in the rollout itself and this value is never applied; it is
-    kept for the version-1 planners."""
+    healthy steps are negative, in the planner's units. Under version 2 a trip
+    is charged inside the rollout and the plant restarts, so this value is
+    not applied there."""
     if _is_v1(params):
         return 0.0
     return -_failure_units(params, squared)
@@ -694,15 +647,11 @@ class _PIDRolloutPlan:
     from the current state over the horizon and hands its action sequence to
     the planner.
 
-    A normalised-gradient planner cannot travel far from where a solve
-    starts, so from a constant plan it can miss a manoeuvre the plant needs.
-    Starting from, and at every step compared against, a stabilising
-    controller's plan makes the planner an upper bound over that controller
-    under its own model.
+    Starting from, and comparing against, a stabilising controller's plan makes
+    the planner an upper bound over that controller under its own model.
 
     The PID is cold-started for every rollout, as a controller switched on in
-    this state would be: one stepped along the planner's trajectory winds its
-    integrators up on a control history that is not its own.
+    this state would be.
     """
 
     def __init__(self, env, make_pid, horizon: int, action_dim: int):
@@ -759,15 +708,11 @@ def _v2_objective(reward_fn, barrier_fn=None, terms_fn=None, shaping_fn=None):
     weighted like the failure charge.
 
     ``terms_fn`` (the environment's ``compute_reward_terms``) is passed for
-    the plants whose tracking cost is linear in |error| (p = 1). Normalised
-    descent on a linear cost never shrinks its step near the optimum, so the
-    plan chatters; the tracking term is squared in floor units instead (same
-    minimiser, a gradient that vanishes at it), and the other terms are kept.
-
-    The version-2 reward is convex and additive, so the planner descends the
-    plant's own cost, which is what makes the MPC an upper bound on that
-    cost. A trip is a boolean with no derivative pointing away from it, so
-    the barrier stays, weighted at the failure charge in the same units.
+    the plants whose tracking cost is linear in |error| (p = 1): the tracking
+    term is squared in floor units instead (same minimiser, a gradient that
+    vanishes at it) and the other terms are kept. A trip has no derivative
+    pointing away from it, so the barrier is weighted at the failure charge in
+    the same units.
     """
 
     def f(state, params):
@@ -784,8 +729,7 @@ def _v2_objective(reward_fn, barrier_fn=None, terms_fn=None, shaping_fn=None):
                 state, params
             )
         if shaping_fn is not None:
-            # Planner-side shaping already expressed in floor units (a
-            # regulation preference, not a trip): see the wind turbine.
+            # Planner-side shaping already in floor units (not a trip).
             obj = obj - shaping_fn(state, params)
         return obj
 
@@ -793,12 +737,10 @@ def _v2_objective(reward_fn, barrier_fn=None, terms_fn=None, shaping_fn=None):
 
 
 class SamplingMPC:
-    """Cross-entropy-method MPC — a gradient-free shooting controller.
+    """Cross-entropy-method MPC, a gradient-free shooting controller.
 
-    For plants whose forward rollout is well behaved but whose adjoint is not:
-    on the cement kiln, reverse-mode gradients through the Arrhenius term and
-    the kiln's transport delay overflow to NaN after about eight steps. So
-    this samples instead: draw action sequences, roll them out, keep the elite
+    For plants whose forward rollout is well behaved but whose adjoint is not
+    (the cement kiln): draw action sequences, roll them out, keep the elite
     fraction, refit, repeat. Everything is vmapped and jitted.
     """
 
@@ -824,10 +766,7 @@ class SamplingMPC:
         self.params = params
         self.objective = objective
         # Return the best sequence evaluated in the solve (the warm start and
-        # the final smoothed mean included) instead of the smoothed mean. The
-        # mean is an average of elites, so it can score worse than any of
-        # them, and under the model a solve then leaves a worse plan than it
-        # entered with. The distribution is refitted exactly as without it.
+        # the final smoothed mean included) instead of the smoothed mean.
         self.return_best = return_best
         self.action_dim = action_dim
         self.action_lb, self.action_ub = float(action_lb), float(action_ub)
@@ -920,14 +859,7 @@ class SamplingMPC:
         return jnp.where(last > best_score, mean, best), std
 
     def solver_report(self) -> dict:
-        """No external solver, so no convergence to report.
-
-        Part of the planner interface rather than a special case at the call
-        site: the recorder asks every controller for its solver health, and a
-        planner that has none should say so rather than raise. Leaving it off
-        cost a 44-minute record that crashed on the one sampling planner in the
-        suite after every other environment had already finished.
-        """
+        """No external solver, so no convergence to report (returns ``{}``)."""
         return {}
 
     def step(self, _obs, state):

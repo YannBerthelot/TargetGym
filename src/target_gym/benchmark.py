@@ -24,10 +24,8 @@ schedules and the same noise, and their per-episode costs can be compared
 episode by episode. The convention (:func:`episode_keys`):
 ``k_reset, k_steps = split(key)``, the episodes reset on ``split(k_reset, n)``
 and step ``t`` of episode ``i`` on ``split(k_steps, T n).reshape(T, n, 2)[t,
-i]`` (the convention of TargetFoundation's paired runs, which a policy run
-here reproduces action for action, the rewards to float rounding); the
-policy's own key is ``fold_in(key, 1)``. Each step gets its own key, as in
-gymnax. It is the only loop here: seed ``s`` of ``runners.rollout``,
+i]``; the policy's own key is ``fold_in(key, 1)``. Each step gets its own key,
+as in gymnax. It is the only loop here: seed ``s`` of ``runners.rollout``,
 ``eval.run_episode`` and the recorded baselines is the one-episode run on
 ``PRNGKey(s)``.
 
@@ -202,8 +200,8 @@ def task_info(
 
 #: A step is a change when it moves a target this many times further than the
 #: target's median step over the episode. A schedule holds between changes, so
-#: its median step is zero; a drift moves every step, and a Gaussian increment
-#: ten times its median (6.7 standard deviations) does not occur by chance.
+#: its median step is zero; a drift moves every step and never reaches ten times
+#: its median.
 _CHANGE_OVER_MEDIAN_STEP = 10.0
 #: Relative movement below which a held target has only been rounded.
 _ROUNDING = 1e-6
@@ -261,11 +259,9 @@ def episode_keys(key, n: int, n_steps: int):
 def seed_keys(seeds, n_steps: int):
     """The keys of one episode per seed: the reset keys ``(len(seeds), 2)`` and
     the step keys ``(n_steps, len(seeds), 2)``, seed ``s``'s being
-    ``episode_keys(PRNGKey(s), 1, n_steps)``. They are joined on the host, to
-    the same values: on JAX 0.11, ``jnp.concatenate`` over the seeds compiles
-    one program with an operand per seed, in time growing about as the cube of
-    their number (0.05 s for 64 seeds, 3.9 s for 256; a test of 2048 seeds ran
-    44 minutes on py3.14 in CI, 21 s on py3.13)."""
+    ``episode_keys(PRNGKey(s), 1, n_steps)``. They are joined on the host because
+    ``jnp.concatenate`` over the seeds compiles one program with an operand per
+    seed, in time growing about as the cube of their number."""
     import jax
     import jax.numpy as jnp
 
@@ -651,7 +647,7 @@ def shipped_policy(kind: str = "pid", test_params: bool = True) -> CallablePolic
     ``bind(env, params, seeds)`` sets the run's own params, as
     ``reference_ladder.run_suite`` binds each scenario's: the oracle is the
     problem definition, so it then plans on the scenario's values, those the
-    state does not carry included (owner, 2026-11-23). The expert reads only
+    state does not carry included. The expert reads only
     its observations, so binding leaves it as it is."""
     from target_gym.registry import REGISTRY
     from target_gym.runners.runners import baseline_policy

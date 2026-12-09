@@ -1,21 +1,17 @@
 """Scoring runs: a task scored on its stream pinned to each scenario.
 
-docs/proposals/long-strata.md, R2, as the owner cut it on 2026-11-24 ("a scenario,
-a seed or a day of simulation stays only if removing it would hide a named
-behaviour or change which controller looks better"). A task with a
-:data:`PROTOCOLS` entry is scored on the scenarios it keeps, a dropped scenario's
+A task with a :data:`PROTOCOLS` entry is scored on the scenarios it keeps, a dropped scenario's
 weight going to the twin named for it; each seed is one run of the stream pinned
 to the scenario, from the reset as it is, scored over ``days`` from its first
 step; a seed's cost is its mean cost per step over the run (J4), and with an
 ``edge_charge`` the plant's stock lost from the reset to the run's last step, spread
 over its steps, less what it gained with ``edge_credit`` (the reactor: the boron its
-core owes, owner, 2026-11-28). Ten seeds, and ten more for a scenario whose room
-interval contains 1, once (:func:`needs_more`), set before any result.
+core owes). Ten seeds, and ten more for a scenario whose room interval
+contains 1, once (:func:`needs_more`).
 
 No burn-in: on the reactor the slowest thing the reference leaves is the phase of
-its calm-day boron cycle, about 8 days, which never decays, so a burn-in would
-remove nothing; 7 days score one cycle. Measured in docs/proposals/reactor-axial.md
-(the evaluation cut).
+its calm-day boron cycle, which never decays, so a burn-in would remove
+nothing; 7 days score one cycle.
 
     out = run("reactor", "baseload", "pid", seeds=seeds("reactor"))
 
@@ -140,7 +136,7 @@ def stream(name: str, scenario: str, steps: int | None = None, params=None, env=
     pin = [s.name for s in suite].index(scenario)
     scored = scored_steps(name) if steps is None else int(steps)
     # The plant knows the run's length: a core drawn at reset stays inside its
-    # load-following range for all of it (owner, 2026-11-25).
+    # load-following range for all of it.
     params = params.replace(max_steps_in_episode=scored)
     from target_gym.registry import control_step_seconds
 

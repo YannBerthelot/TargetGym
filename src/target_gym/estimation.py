@@ -1,10 +1,9 @@
 """The state estimator an observation-only MPC plans from.
 
-Item 5 of the task protocol, as the owner read it on 2026-11-28: the room
-comes from an MPC on the true model that estimates the hidden state from the
-observations, never from one that reads it. This module is that estimator,
-the same for every task: an extended Kalman filter on the task's own JAX
-model.
+The room comes from an MPC on the true model that estimates the hidden state
+from the observations, never from one that reads it. This module is that
+estimator, the same for every task: an extended Kalman filter on the task's own
+JAX model.
 
 - **Model.** The env's ``step_env`` predicts on the planner's params, the
   process noise zeroed (``experts.mpc.plan_params``), which the caller passes
@@ -24,27 +23,23 @@ model.
 
 A task says which state fields the filter estimates (``fields``): its plant's
 hidden and measured states, and the sensor history if a reading is late. Every
-other field is carried by the model from the filter's own start, the reset's
-mean, so a disturbance the env draws once at its reset, a schedule say, is
-something the filter cannot know. A task estimates such a disturbance as a
-field with a ``random_walk``, and writes what the controller knows exactly,
-such as a metered input, with ``known``.
+other field is carried by the model from the reset's mean, so a disturbance
+the env draws once at its reset is something the filter cannot know. A task
+estimates such a disturbance as a field with a ``random_walk``, and writes what
+the controller knows exactly, such as a metered input, with ``known``.
 
-A solve whose JAX derivative is wrong, such as a bisection (pH's), takes
+A solve whose JAX derivative is wrong, such as a bisection, takes
 ``linearize="secant"``: central differences across one standard deviation of
 the belief, in place of ``jax.jacfwd``. A plant that is strongly nonlinear
 where its belief is spread takes ``linearize="cubature"``, the cubature Kalman
 filter (Arasaratnam and Haykin, IEEE Trans. Automatic Control 54(6), 2009): no
 derivative, but 2n points at +-sqrt(n) spreads along the belief's principal
 axes, each stepped through the model and read through the instruments. It is
-exact on a linear model, and a belief that lies on a curve, as pH's reset puts
-it, keeps its points on that curve, where secants along each field leave it.
+exact on a linear model and keeps a belief that lies on a curve on that curve.
 
 A Gaussian filter's own error can outgrow a field the plant leaves without
 noise, and the filter then trusts its model over its readings. A task allows
-for it with a ``random_walk`` on that field: pH's four invariants take 1e-5 a
-step, about 5 % of their prior spread (``tests/test_estimation.py``). The plant
-is unchanged.
+for it with a ``random_walk`` on that field. The plant is unchanged.
 """
 
 from __future__ import annotations
@@ -112,8 +107,8 @@ def _cov(samples):
     four standard errors of a sample correlation, 4 / sqrt(n), set to 0.
 
     Fields drawn apart are correlated by a few hundredths in any finite sample,
-    and a filter would learn a field no reading sees through that correlation.
-    A real one, such as a sensor history's with its field, is far above it."""
+    and a filter would learn a field no reading sees through that. A real one,
+    such as a sensor history's with its field, is far above it."""
     n = samples.shape[0]
     centred = samples - jnp.mean(samples, axis=0)
     cov = centred.T @ centred / (n - 1)
@@ -278,8 +273,7 @@ class Estimator:
         if self.linearize == "cubature":
             return self._cubature_correct(mean, cov, x, observe, r, w, y)
         h = self._jacobian(observe, mean, cov) * self._scale[None, :]
-        # In units of the prior's spread and of each reading's noise, which
-        # keeps float32 well away from its limits on every task.
+        # In units of the prior's spread and of each reading's noise (float32).
         hw, rw = h / w[:, None], r / jnp.outer(w, w)
         pz = cov / jnp.outer(self._scale, self._scale)
         innovation = (y - observe(x)) / w

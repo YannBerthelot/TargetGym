@@ -6,7 +6,7 @@ stage 1's base valve on its probe, stage 2's trim valve on the discharge probe. 
 discharge is a zone, pH 6 to 9 [P11], cheap side low (less base holds a lower pH).
 The score charges every step outside it as an excursion, the price of a violation,
 so its loop holds the lowest tenth of a pH above 6 at which the reference leaves the
-permit on none of its seeds (J1, owner, 2026-11-23), not 2 sigma above 6; stage 1
+permit on none of its seeds (J1), not 2 sigma above 6; stage 1
 has no zone and follows the same setpoint. An episode starts on the set point the
 operator holds (rule 17), so each candidate is run from its own.
 """
@@ -129,7 +129,7 @@ def row() -> Row:
     # slightest error, and the 60 min excursion clock trips it during the hold.
     buffer_high = q2_nominal + 2.0 * float(p.q2_noise_std)
     # The sizes are the bad day's: the scored configuration is the normal day, with
-    # none (owner, 2026-11-27, the RL research review's H1).
+    # none.
     bad = {s.name: s for s in scenarios.suite(spec)}["bad_day"]
     acid, swing = (float(bad.overrides[k]) for k in ("acid_upset_size", "flow_swing"))
     points = (
