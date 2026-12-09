@@ -1,13 +1,13 @@
 """The distillation expert is the base layer practice runs under its MPC.
 
-Contract (PHYSICS.md section 8; Skogestad, "Distillation control: dos and
-don'ts", sections 6.3 to 6.5): the LV-configuration with a temperature loop,
-boilup holding the stage-15 temperature, reflux holding the distillate and
-the temperature setpoint holding the bottoms. A colder stage 15 gets more
-boilup; a distillate below spec gets more reflux; a bottoms above spec gets a
-hotter stage 15. The switch to automatic is bumpless: on target, the first
-move keeps the flows where they are. Stage 15 is the bottom-section stage the
-maximum gain rule picks.
+Contract (PHYSICS.md section 11; REALITY.md, "What they move, and in which
+mode"; Skogestad, "Distillation control: dos and don'ts", sections 6.3 to 6.5):
+the LV-configuration with a temperature loop, boilup holding the stage-15
+temperature, reflux holding the distillate and the temperature setpoint holding
+the bottoms. A colder stage 15 gets more boilup; a distillate below spec gets
+more reflux; a bottoms above spec gets a hotter stage 15. The switch to
+automatic is bumpless: on target, the first move keeps the flows where they
+are. Stage 15 is the bottom-section stage the maximum gain rule picks.
 """
 
 import jax
