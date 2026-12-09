@@ -132,9 +132,10 @@ def _observe(name, params, env):
     broadcast velocity outdoes over a step. Not against the model's step, which
     flies a lead whose attitude and autopilot no channel carries. Those it models
     from what is observed instead (``_trimmed_lead``), its autopilot memory as at
-    a reset, engaging on that trim: carried from step to step, they took the
-    readings' noise into the lead's autopilot, whose integrators then flew the
-    planner's lead away from the plant's.
+    a reset, engaging on that trim. Carried from step to step, they cost the
+    station: on seed 201 the planner held its slot to 79 m RMS past the join-up,
+    5.9 m with the lead's true attitude and autopilot memory written in, and 1.7 m
+    with the lead trimmed (2026-12-09).
     What no channel carries (the lead's attitude and autopilot memory, the wake,
     the follower's inner loop) stays the prediction's, from a design reset; the
     lead's engine and pitch start as the follower's own (one type, both spawned
