@@ -221,7 +221,8 @@ def test_reward_version_1_is_still_the_shipped_reward(spec):
             "first_order",
             marks=pytest.mark.xfail(
                 strict=True,
-                reason="recorded on the gains PR 9 replaced; needs a new v1 baseline",
+                reason="recorded on the gains PR 9 replaced: a fixture's row, kept and "
+                "not re-recorded (0.8.0)",
             ),
         ),
         pytest.param(
