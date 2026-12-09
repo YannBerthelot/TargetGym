@@ -283,7 +283,7 @@ def _draw_kiln(ax, state, params):
         ax,
         0.98,
         0.97,
-        f"BURNING ZONE {float(burning_zone_temperature(state)) - 273:.0f} C"
+        f"BURNING ZONE {float(burning_zone_temperature(state)) - 273.15:.0f} C"
         f"  ·  {float(state.rpm):.2f} rpm  ·  residence {tau_min:.1f} min",
         color=rk.TEXT,
         size=8,
@@ -294,8 +294,9 @@ def _draw_kiln(ax, state, params):
         ax,
         0.98,
         0.93,
-        f"HOT MEAL {float(state.raw_meal):.1f} kg/s, 800 C  ·  exhaust "
-        f"{float(state.T_exhaust) - 273:.0f} C -> precalciner",
+        f"HOT MEAL {float(state.raw_meal):.1f} kg/s, {params.T_feed - 273.15:.0f} C"
+        "  ·  exhaust "
+        f"{float(state.T_exhaust) - 273.15:.0f} C -> precalciner",
         color=rk.CYAN,
         size=6.5,
         ha="right",
@@ -335,8 +336,8 @@ def render_cement_kiln(state, params, step, history):
     history["t"].append(step * params.delta_t / 60.0)
     history["lime"].append(lime)
     history["target"].append(float(state.target_lime) * 100.0)
-    history["T_bz"].append(float(burning_zone_temperature(state)) - 273.0)
-    history["T_exh"].append(float(state.T_exhaust) - 273.0)
+    history["T_bz"].append(float(burning_zone_temperature(state)) - 273.15)
+    history["T_exh"].append(float(state.T_exhaust) - 273.15)
     history["fuel"].append(float(state.fuel))
     history["rpm"].append(float(state.rpm))
     history["feed"].append(float(state.raw_meal))
@@ -373,14 +374,14 @@ def render_cement_kiln(state, params, step, history):
         ),
         rk.Gauge(
             "BURNING ZONE",
-            f"{T_bz - 273:.0f} C",
+            f"{T_bz - 273.15:.0f} C",
             (T_bz - params.T_bz_min) / bz_span,
             rk.ORANGE,
             limit_frac=1.0,
         ),
         rk.Gauge(
-            "BACK END",
-            f"{float(state.T_exhaust) - 273:.0f} C",
+            "BACK-END GAS",
+            f"{float(state.T_exhaust) - 273.15:.0f} C",
             (float(state.T_exhaust) - 900.0) / 500.0,
             rk.AMBER,
         ),
@@ -409,6 +410,7 @@ def render_cement_kiln(state, params, step, history):
             float(specific_heat_consumption(state, params)) / 5.0,
             rk.GREEN,
         ),
+        rk.cost_gauge(history["reward"], params),
     ]
 
     strips = [
@@ -425,19 +427,26 @@ def render_cement_kiln(state, params, step, history):
             ylabel="free lime  [%]",
             bands=[tuple(100.0 * v for v in params.target_lime_range) + (rk.GREEN,)],
             lines=[(lime_max, rk.RED, "raw trip")],
+            ylim=(0.0, 1.25 * lime_max),  # headroom: the line's label clears the legend
         ),
         rk.Strip(
             history["t"],
             [
                 rk.Series(history["T_bz"], "burning zone", rk.ORANGE),
-                rk.Series(history["T_exh"], "back end", rk.AMBER, lw=1.1, alpha=0.75),
+                rk.Series(
+                    history["T_exh"], "back-end gas", rk.AMBER, lw=1.1, alpha=0.75
+                ),
             ],
             ylabel="temperature  [C]",
             xlabel="minutes",
             lines=[
-                (params.T_bz_max - 273, rk.RED, "rings"),
-                (params.T_bz_min - 273, rk.BLUE, "cold"),
+                (params.T_bz_max - 273.15, rk.RED, "rings"),
+                (params.T_bz_min - 273.15, rk.BLUE, "cold"),
             ],
+            ylim=(
+                min(min(history["T_exh"]), params.T_bz_min - 273.15) - 100.0,
+                params.T_bz_max - 273.15 + 150.0,
+            ),
         ),
     ]
     fig = rk.frame(

@@ -12,7 +12,14 @@ The feed rate is metered; its composition is not.
 import numpy as np
 
 from target_gym import render_kit as rk
-from target_gym.pc_gym.distillation.env import N_STAGES, compute_reward
+from target_gym.pc_gym.distillation.env import (
+    N_STAGES,
+    T_BOIL_HEAVY,
+    T_BOIL_LIGHT,
+    TEMPERATURE_STAGE,
+    compute_reward,
+    tray_temperature,
+)
 
 HISTORY_KEYS = (
     "t",
@@ -252,6 +259,7 @@ def render_distillation(state, params, step, history):
         float(x[0]) - float(state.target_xB),
     )
     status = rk.NOMINAL if e <= 0.0 else (rk.WATCH if e < 0.01 else rk.ALARM)
+    T_tray = float(tray_temperature(state))
 
     gauges = [
         rk.Gauge(
@@ -270,17 +278,23 @@ def render_distillation(state, params, step, history):
         ),
         rk.Gauge(
             "REFLUX L",
-            f"{float(state.L):.3f}",
+            f"{float(state.L):.3f} kmol/min",
             (float(state.L) - params.L_min) / (params.L_max - params.L_min),
             rk.BLUE,
             limit_frac=1.0,
         ),
         rk.Gauge(
             "BOIL-UP V",
-            f"{float(state.V):.3f}",
+            f"{float(state.V):.3f} kmol/min",
             (float(state.V) - params.V_min) / (params.V_max - params.V_min),
             rk.RED,
             limit_frac=1.0,
+        ),
+        rk.Gauge(
+            f"TRAY {TEMPERATURE_STAGE}  T",
+            f"{T_tray:.2f} K",
+            (T_tray - T_BOIL_LIGHT) / (T_BOIL_HEAVY - T_BOIL_LIGHT),
+            rk.ORANGE,
         ),
         rk.Gauge(
             "FEED F",
