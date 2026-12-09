@@ -454,19 +454,12 @@ def test_the_capability_radar_is_out_of_the_built_docs(results):
 
 # --- the records ------------------------------------------------------------
 
+#: The charter-era record checks retired with the v1 records (owner,
+#: 2026-12-09); a frozen task has its v1 record checked (test_v1_freeze.py).
 RECORD_FILES = (
-    "tests/test_charter_records.py",
     "tests/experts/test_mpc_baselines.py",
     "tests/test_reward_contract.py",
 )
-#: The checks every scored task not frozen as v1 has a case in: its charter
-#: record is present, current and measured, and its protocol row describes this
-#: tree. A frozen task has its v1 record checked instead (test_v1_freeze.py).
-HELD_CURRENT = {
-    "test_each_charter_task_has_a_current_valid_record",
-    "test_a_scored_task_has_its_lines_measured_and_is_accepted",
-    "test_recorded_protocol_row_still_describes_this_tree",
-}
 #: A baseline row compares the PID with the MPC, so it exists only where both
 #: ship. A scored task may ship no MPC in this release (owner, 2026-11-24).
 WITH_MPC = {name for name in HELD if registry.get(name).has_mpc}
@@ -499,10 +492,6 @@ def test_the_records_job_covers_the_scored_tasks_and_only_them():
     assert out.returncode in (0, 5), out.stdout[-2000:] + out.stderr[-2000:]
     for test, tasks in cases.items():
         assert tasks <= SCORED, test
-    for test in HELD_CURRENT:
-        assert cases.get(test, set()) == HELD, test
-    baseline = cases.get("test_recorded_baseline_still_describes_this_tree", set())
-    assert baseline == WITH_MPC
 
 
 def test_the_stale_list_names_held_scored_tasks_only(capsys):

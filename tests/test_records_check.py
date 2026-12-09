@@ -14,22 +14,12 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "python-app.yml"
 
 #: Every test that reads the rows the ``re-record`` label writes
-#: (``baseline_returns.json`` and ``protocol_results.json``), by file.
-RECORD_CHECKS = {
-    "tests/experts/test_mpc_baselines.py": {
-        "test_recorded_baseline_still_describes_this_tree",
-        "test_mpc_controls_at_least_as_well_as_the_pid",
-        "test_an_oracle_under_the_rule_beats_its_expert_on_every_seed",
-    },
-    "tests/test_reward_contract.py": {
-        "test_recorded_protocol_row_still_describes_this_tree",
-        "test_mpc_does_not_beat_a_measured_floor",
-    },
-    "tests/test_charter_records.py": {
-        "test_each_charter_task_has_a_current_valid_record",
-        "test_a_scored_task_has_its_lines_measured_and_is_accepted",
-        "test_the_ceiling_never_costs_more_than_the_oracle_on_the_same_seed",
-    },
+#: (``baseline_returns.json`` and ``protocol_results.json``), by file. The
+#: charter-era ones retired with the v1 records (owner, 2026-12-09), so these
+#: files hold none, and a records mark that returns there is caught.
+RECORD_CHECKS: dict[str, set[str]] = {
+    "tests/experts/test_mpc_baselines.py": set(),
+    "tests/test_reward_contract.py": set(),
 }
 
 
