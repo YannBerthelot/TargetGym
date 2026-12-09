@@ -219,34 +219,42 @@ def _action_labels(env, n: int) -> list[str]:
     the meanings are written down, so it is the only honest source for them --
     inventing labels here would put words in the environment's mouth.
     """
-    doc = type(env).__doc__ or ""
-    for line in doc.splitlines():
+    lines = (type(env).__doc__ or "").splitlines()
+    for i, line in enumerate(lines):
         if "ction" not in line or "):" not in line:
             continue
-        # Everything after the arity marker. Two spellings are in use and both
-        # are read here: the bracketed list the aircraft carry,
+        # Everything after the arity marker, in one of the spellings in use:
         #   Action (3,): [power, stick, aileron] each in [-1, 1]
-        # and the prose form the process plants carry,
         #   Action (1,): base flow, raw in [-1, 1] -> [q3_min, q3_max]
-        # The earlier version took the first "[" on the line, which on the
-        # second spelling is the *range* -- so it read "-1, 1" as two labels,
-        # matched no single-action environment, and left eleven of twenty-two
-        # pages with a blank meaning column.
-        text = line.split("):", 1)[1].strip()
-        for cut in (", raw in", " raw in", " each in", "->"):
-            at = text.find(cut)
-            if at >= 0:
-                text = text[:at]
-        text = text.strip().rstrip(",").strip()
-        if text.startswith("["):
-            stop = text.find("]")
-            if stop < 0:
-                continue
-            text = text[1:stop]
-        parts = [x.strip() for x in text.split(",") if x.strip()]
+        #   Action (2,): stage-1 base flow and stage-2 trim, raw in [-1, 1]
+        # or one action a line, each line but the last ending in ";":
+        #   Action (2,): cooling water, raw in [-1, 1] -> [Fw_min, Fw_max];
+        #                feed, raw in [-1, 1] -> [q_min, q_max]
+        texts = [line.split("):", 1)[1]]
+        for nxt in lines[i + 1 :]:
+            if not texts[-1].rstrip().endswith(";"):
+                break
+            texts.append(nxt)
+        parts = [p for text in texts for p in _labels(text)]
+        if len(parts) == 1 and n > 1:
+            parts = [p.strip() for p in parts[0].split(" and ")]
         if len(parts) == n:
             return parts
     return []
+
+
+def _labels(text: str) -> list[str]:
+    """The action names in one docstring line, before its range."""
+    text = text.strip()
+    for cut in (", raw in", " raw in", " each in", "->"):
+        at = text.find(cut)
+        if at >= 0:
+            text = text[:at]
+    text = text.strip().rstrip(",;").strip()
+    if text.startswith("["):
+        stop = text.find("]")
+        text = text[1:stop] if stop >= 0 else ""
+    return [x.strip() for x in text.split(",") if x.strip()]
 
 
 def _space_table(space, labels: list[str]) -> str:

@@ -71,17 +71,27 @@ draws through it. Build a frame from a schematic callback, a list of `Gauge`s
 and a list of `Strip`s:
 
 ```python
-# doc: skip (shape of the call; the state and helpers are the caller's)
+import numpy as np
 from target_gym import render_kit as rk
 
-gauges = [rk.Gauge("POWER", f"{p:.2f}", frac=p, color=rk.CYAN)]
+t = np.arange(60) * 2.0  # seconds
+x = np.sin(t / 20.0)  # a tracked value, drawn as a strip chart
+p = 0.4  # an actuator's share of its span, drawn as a gauge
+
+
+def draw_my_plant(ax):  # your schematic, on the frame's matplotlib axis
+    ax.text(0.5, 0.5, "MY PLANT", ha="center", color=rk.CYAN)
+
+
 fig = rk.frame(
-    title="MY PLANT", step=step, params=params,
-    schematic=lambda ax: draw_my_plant(ax, state, params),
-    gauges=gauges,
-    strips=[rk.Strip(t, [rk.Series(values, "x", rk.CYAN)], ylabel="x")],
+    title="MY PLANT",
+    step=len(t),
+    elapsed_s=float(t[-1]),
+    schematic=draw_my_plant,
+    gauges=[rk.Gauge("POWER", f"{p:.2f}", frac=p, color=rk.CYAN)],
+    strips=[rk.Strip(t, [rk.Series(x, "x", rk.CYAN)], ylabel="x")],
 )
-frame_array = rk.finish(fig)
+frame_array = rk.finish(fig)  # an RGB array: one video frame
 ```
 
 **`target_gym.render_aircraft`** is pygame, because the aircraft project a

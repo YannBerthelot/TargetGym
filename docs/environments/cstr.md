@@ -27,8 +27,8 @@ actuator range inside the environment.
 
 | # | meaning | min | max |
 |---|---|---|---|
-| 0 |  | -1 | 1 |
-| 1 |  | -1 | 1 |
+| 0 | cooling water | -1 | 1 |
+| 1 | feed | -1 | 1 |
 
 ## Observation space
 

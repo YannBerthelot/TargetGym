@@ -30,8 +30,8 @@ actuator range inside the environment.
 
 | # | meaning | min | max |
 |---|---|---|---|
-| 0 |  | -1 | 1 |
-| 1 |  | -1 | 1 |
+| 0 | stage-1 base flow | -1 | 1 |
+| 1 | stage-2 trim | -1 | 1 |
 
 ## Observation space
 
