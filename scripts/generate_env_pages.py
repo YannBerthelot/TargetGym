@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import json
 import pathlib
 import re
 import sys
@@ -42,9 +43,10 @@ import numpy as np  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from generate_cards import CARDS, NAMES, ROOM, _baselines, _expert, _pct  # noqa: E402
 from generate_env_reference import BLOB, physics_path, status_label  # noqa: E402
 
-from target_gym import charter, records  # noqa: E402
+from target_gym import charter, records, scorecard, v1  # noqa: E402
 from target_gym.provenance import (  # noqa: E402
     BASELINES_PATH,
     fingerprints,
@@ -304,7 +306,7 @@ def _status_note(name: str, title: str) -> list[str]:
             '!!! note "Under review"',
             f"    {title} is registered and runs like every other task, but it "
             "is not scored in this release. It is under review, so its "
-            "reference, its ceiling and its room are not measured and no result "
+            "reference and its room are not measured and no result "
             "is published for it. It can join the scored suite in a later "
             "release, once it passes the bar the scored tasks passed.",
             "",
@@ -413,6 +415,39 @@ def charter_section(record: dict, stale=(), reads=()) -> str:
                 if reads
                 else []
             ),
+        ]
+    )
+
+
+def v1_section(name: str) -> str | None:
+    """A frozen task's baselines from its v1 record, as its card gives them, with
+    its room and a link to the card. None when the task has no v1 record or the
+    tree has moved from its parts: the page then shows its charter record, as
+    the results page does."""
+    rec = v1.record(name)
+    if not rec or rec["parts"] != v1.manifest(name)["parts"]:
+        return None
+    unit = json.loads((CARDS / f"{name}.json").read_text())["unit"]
+    names = list(v1.manifest(name)["scoring"]["scenarios"])
+    got = scorecard.lines(name)
+    room = ROOM
+    if got["room"] != charter.NOT_MEASURED:
+        lo, hi = got["room_ci"]
+        room = (
+            f"The room, the best line's saving over the expert, is "
+            f"{_pct(got['room'])} [{_pct(lo)}, {_pct(hi)}], from the "
+            f"{NAMES[got['room_line']]} line. It is " + ROOM.split(" is ", 1)[1]
+        )
+    return "\n".join(
+        [
+            _expert(name),
+            "",
+            *_baselines(name, rec, unit, names),
+            "",
+            room,
+            "",
+            f"The [task card](../cards/{name}.md) also gives the prices and what "
+            "the task does not model.",
         ]
     )
 
@@ -581,6 +616,7 @@ def page(name: str, spec, recorded: dict) -> tuple[str, str]:
     episode = int(params.max_steps_in_episode)
 
     scored = charter.status(name) == charter.SCORED
+    frozen = v1_section(name) if scored else None
     record = (charter.load(name) or {}) if scored else {}
     current = charter.current(name) if scored else None
     out = [f"# {title}", "", *_status_note(name, title)]
@@ -715,12 +751,13 @@ def page(name: str, spec, recorded: dict) -> tuple[str, str]:
                 ),
                 "",
             ]
-            if scored
+            if scored and frozen is None
             else []
         ),
         "## Baselines",
         "",
-        _baseline_section(spec, recorded.get(name), scored, fingerprints(spec)),
+        frozen
+        or _baseline_section(spec, recorded.get(name), scored, fingerprints(spec)),
         "",
         "## Arguments",
         "",
