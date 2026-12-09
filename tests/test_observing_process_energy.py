@@ -134,3 +134,62 @@ def test_the_boilers_belief_holds_an_upset_once_it_shows():
     assert int(belief.event_kind) == 1
     Q_cap, _ = actuator_caps(belief, plan_seconds(belief, params), params)
     assert float(Q_cap) < float(params.Q_max)
+
+
+def _boiler(scenario):
+    import record_v1
+
+    spec = registry.get("boiler_drum")
+    params = record_v1.scenario_params("boiler_drum", scenario)
+    env, plan = spec.make_env(), plan_params(spec, params)
+    policy = importlib.import_module("target_gym.observing.boiler_drum")
+    policy = policy.observation_only_mpc(env, params, plan)
+    policy.reset()
+    obs, _ = env.reset_env(jax.random.PRNGKey(200), params)
+    policy(obs)
+    return policy, np.asarray(obs).copy(), plan
+
+
+@pytest.mark.medium
+def test_the_boilers_runback_runs_on_from_the_load_it_reads():
+    # A runback shows as the load now (obs 7) falling toward the runback's load
+    # (obs 8) while the fans hold the firing (obs 10). Its rate is the load's
+    # move over a step. So from now the belief's plan starts at the load read
+    # and falls at the rate read, the runback already run counted once.
+    from target_gym.boiler_drum.env import load_plan, plan_seconds, runback_target
+
+    policy, obs, plan = _boiler("id_fan_runback")
+    load, rate = float(obs[7]), 0.3  # kg/s, and kg/s a second
+    struck = obs.copy()
+    struck[8], struck[10] = float(runback_target(plan)), 33.3
+    policy(struck)
+    struck[7] = load - rate * float(plan.delta_t)
+    policy(struck)
+    belief = policy.belief.state
+    now = plan_seconds(belief, plan)
+    np.testing.assert_allclose(
+        float(load_plan(belief, now, plan)), struck[7], rtol=1e-5
+    )
+    # 20 s on: 6 kg/s lower, still above the runback's load (46.7 kg/s).
+    np.testing.assert_allclose(
+        float(load_plan(belief, now + 20.0, plan)), struck[7] - 20.0 * rate, atol=0.01
+    )
+
+
+@pytest.mark.medium
+def test_the_boilers_feed_cap_lifts_once_the_standby_pump_shows():
+    from target_gym.boiler_drum.env import actuator_caps, plan_seconds, runback_target
+
+    policy, obs, plan = _boiler("feed_pump_trip")
+    struck = obs.copy()
+    struck[8], struck[11] = float(runback_target(plan)), 40.0
+    policy(struck)
+    _, q_cap = actuator_caps(
+        policy.belief.state, plan_seconds(policy.belief.state, plan), plan
+    )
+    assert float(q_cap) < float(plan.q_feed_max)
+    struck[11] = 100.0  # the standby pump delivers
+    policy(struck)
+    belief = policy.belief.state
+    _, q_cap = actuator_caps(belief, plan_seconds(belief, plan), plan)
+    assert float(q_cap) == float(plan.q_feed_max)

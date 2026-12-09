@@ -14,8 +14,11 @@ def observation_only_mpc(env, params, plan):
     not show, is the load's move over a step while it ramps. Neither the filter
     nor the plan expects an upset (``event_kind`` 0) until it shows: an ID fan
     trip as the firing cap (obs 10), a feed pump trip as the feedwater cap (obs
-    11). From the step it shows, the belief holds it, struck then, with the
-    runback's rate and the standby pump's delay at their means."""
+    11). From the step it shows, the belief holds it, re-anchored each step as
+    the plan is: the runback runs on from the load read now, at the rate the
+    load's last move shows (the mean until it shows one), and the standby
+    pump's delay counts down from the step the feed cap showed (its mean),
+    ending once the cap lifts."""
     import jax.numpy as jnp
 
     from target_gym.boiler_drum.env import plan_seconds, steady_state
@@ -32,7 +35,8 @@ def observation_only_mpc(env, params, plan):
         # the scenario's fastest ramp is the first step's anchor, not a rate.
         seconds = plan_seconds(state, model)
         fastest = model.ramp_rate_range[1] / 100.0 * model.q_steam_nominal / 60.0
-        seen = jnp.abs(obs[7] - state.load_from) / model.delta_t
+        fall = (state.load_from - obs[7]) / model.delta_t  # the last step's
+        seen = jnp.abs(fall)
         moving = (obs[9] <= 0.0) & (jnp.abs(obs[8] - obs[7]) > 1e-3)
         moving = moving & (seen > 0.0) & (seen <= 1.2 * fastest)
         state = state.replace(
@@ -58,15 +62,29 @@ def observation_only_mpc(env, params, plan):
         held = env.initial_action(state, model)
         state = state.replace(actuator_held=jnp.where(first, held, state.actuator_held))
         # An upset shows as a cap below full (obs 10, 11): the belief holds it
-        # from the step it is first read, as the plant's struck then.
+        # from the step it is first read. Its strike is re-anchored at now each
+        # step, as the plan is, so the runback runs on from the load read now
+        # and the part already run is not counted again (load_plan). Its rate
+        # is the load's fall over the last step, once the runback has run one.
         kind = jnp.where(obs[10] < 99.99, 1, jnp.where(obs[11] < 99.99, 2, 0))
         new = (kind > 0) & (state.event_kind == 0)
+        held = jnp.where(new, kind, state.event_kind)
+        since = jnp.where(new, 0.0, seconds - state.event_time)
+        steepest = model.runback_rate_range[1] / 100.0 * model.q_steam_nominal / 60.0
+        running = (held > 0) & ~new & (fall > 0.0) & (fall <= 1.2 * steepest)
+        # The standby pump's delay counts down from the step the feed cap
+        # showed, and ends once the cap lifts (obs 11 back at full).
+        pump = jnp.where(
+            obs[11] < 99.99,
+            jnp.maximum(state.standby_delay - since, model.delta_t),
+            0.0,
+        )
         return state.replace(
-            event_kind=jnp.where(new, kind, state.event_kind).astype(
-                jnp.asarray(state.event_kind).dtype
-            ),
-            event_time=jnp.where(new, seconds, state.event_time),
+            event_kind=held.astype(jnp.asarray(state.event_kind).dtype),
+            event_time=jnp.where(held > 0, seconds, state.event_time),
             event_until=jnp.where(new, seconds + model.event_hold, state.event_until),
+            event_rate=jnp.where(running, fall, state.event_rate),
+            standby_delay=jnp.where(held == 2, pump, state.standby_delay),
         )
 
     fields = ("V_wt", "alpha_r", "V_sd", "pressure", "level")
@@ -77,4 +95,19 @@ def observation_only_mpc(env, params, plan):
         env, params.replace(event_kind=0), fields, model=model, channels=(0, 1, 2),
         known=known, random_walk=walk,
     )  # fmt: skip
-    return ObservationOnly(Oracle(env, model, "boiler_drum", boiler_model), estimator)
+    # The planner holds the level inside the trips, backed off by the widths
+    # file's 0.5 mm (K11), which covers a plan on the true state. On the
+    # belief, the level is known to the filter's error, so each trip is backed
+    # off by two sigma of the level's reading more (the 2-sigma rule for
+    # give-away zones, charter amendment 7): on a runback the plan rides the
+    # low trip for minutes, and at 0.5 mm the plant spent 10 s past it.
+    (sigma,) = [r.sigma for r in env.readings if r.field == "level"]
+    margin = 2.0 * float(sigma)
+
+    def backed_off(env, p):
+        built = boiler_model(env, p)
+        level, *others = built.limits
+        level = level._replace(lo=level.lo + margin, hi=level.hi - margin)
+        return built._replace(limits=(level, *others))
+
+    return ObservationOnly(Oracle(env, model, "boiler_drum", backed_off), estimator)
