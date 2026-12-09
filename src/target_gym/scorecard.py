@@ -16,7 +16,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from target_gym import evaluation
-from target_gym.benchmark import _per_seed, episode_keys
+from target_gym.benchmark import _per_seed, seed_keys
 
 __all__ = ["BASELOAD", "episode_costs", "lines", "rollouts", "score"]
 
@@ -60,9 +60,7 @@ def rollouts(
     per_seed = hasattr(env, "params_for_seed")
     p = _per_seed(env, params, seeds, False) if per_seed else params
     pa = 0 if per_seed else None
-    pairs = [episode_keys(jax.random.PRNGKey(int(s)), 1, T) for s in seeds]
-    reset_keys = jnp.concatenate([r for r, _ in pairs])
-    step_keys = jnp.concatenate([k for _, k in pairs], axis=1)
+    reset_keys, step_keys = seed_keys(seeds, T)
     stored = getattr(env, "stored_value", None)
     n_act = env.action_space(params).shape[0]
     at_reset = getattr(policy, "start", None)

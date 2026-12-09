@@ -511,6 +511,35 @@ def test_no_parallel_step_runs_a_solo_test_and_one_worker_runs_them_all():
     assert "if" not in solo_step and "TG_SHARD" not in solo_step.get("env", {})
 
 
+def test_the_compatibility_job_shards_the_small_tier_and_runs_solo_tests_alone():
+    """The compatibility job runs the small tier at both ends of the declared
+    ranges. Whole, on one runner, it ran past its 45 minutes on every pull
+    request run from 2026-12-02 (run 48169714504 among them; py3.14's four test
+    shards of run 48169714649 spent 4409 s on the tier), and its one parallel
+    call ran the solo tests beside other workers, which the owner's rule of
+    2026-11-25 forbids. So it runs in shards as the test job does, at each end,
+    its parallel call leaves solo tests out, and one worker runs them."""
+    import yaml
+
+    compat = (ROOT / ".github" / "workflows" / "compat.yml").read_text()
+    job = yaml.safe_load(compat)["jobs"]["compat"]
+    matrix = job["strategy"]["matrix"]
+    calls = [
+        line
+        for step in job["steps"]
+        for line in step.get("run", "").splitlines()
+        if "pytest" in line and "-m " in line
+    ]
+    parallel = [c for c in calls if "-n auto" in c or "-n 2" in c]
+    alone = [c for c in calls if "-n 0" in c and "solo and" in c]
+
+    assert len(matrix["shard"]) > 1 and "TG_SHARD" in job["env"]
+    assert {e["name"] for e in matrix["include"]} == {"newest", "lowest"}
+    assert all(set(e) - {"name"} for e in matrix["include"])  # each end's own stack
+    assert parallel and all("not solo" in c for c in parallel), parallel
+    assert any("not medium" in c for c in alone), alone
+
+
 # Owner's picks of 2026-11-25 (picker, after the timing study in the side
 # session notes, ci-test-speed-study.md): the compile cache per shard and saved
 # even when a job fails, the medium tier in jobs of its own, shards balanced by

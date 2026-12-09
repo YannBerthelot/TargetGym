@@ -258,6 +258,23 @@ def episode_keys(key, n: int, n_steps: int):
     return jax.random.split(k_reset, n), steps
 
 
+def seed_keys(seeds, n_steps: int):
+    """The keys of one episode per seed: the reset keys ``(len(seeds), 2)`` and
+    the step keys ``(n_steps, len(seeds), 2)``, seed ``s``'s being
+    ``episode_keys(PRNGKey(s), 1, n_steps)``. They are joined on the host, to
+    the same values: on JAX 0.11, ``jnp.concatenate`` over the seeds compiles
+    one program with an operand per seed, in time growing about as the cube of
+    their number (0.05 s for 64 seeds, 3.9 s for 256; a test of 2048 seeds ran
+    44 minutes on py3.14 in CI, 21 s on py3.13)."""
+    import jax
+    import jax.numpy as jnp
+
+    pairs = [episode_keys(jax.random.PRNGKey(int(s)), 1, n_steps) for s in seeds]
+    reset = np.concatenate([np.asarray(r) for r, _ in pairs])
+    steps = np.concatenate([np.asarray(k) for _, k in pairs], axis=1)
+    return jnp.asarray(reset), jnp.asarray(steps)
+
+
 def seed_params(env, params, seed: int):
     """The parameters seed ``seed`` runs on: ``params``, or what the plant's
     ``params_for_seed`` makes of them where its protocol places something by
@@ -374,9 +391,7 @@ def run_policy(
         if len(seeds) != n:
             raise ValueError(f"{len(seeds)} seeds for {n} episodes")
         key = jax.random.PRNGKey(seeds[0])
-        pairs = [episode_keys(jax.random.PRNGKey(s), 1, T) for s in seeds]
-        reset_keys = jnp.concatenate([r for r, _ in pairs])
-        step_keys = jnp.concatenate([k for _, k in pairs], axis=1)
+        reset_keys, step_keys = seed_keys(seeds, T)
     try:
         reset, advance, terms_b = _batched(env, per_episode_params)
     except TypeError:  # an unhashable env: built for this run alone
