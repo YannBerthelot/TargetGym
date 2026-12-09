@@ -164,6 +164,30 @@ def test_the_belief_holds_through_a_hard_turn_entry(task):
         assert miss < 10.0, (seed, miss)
 
 
+# -- Through the figure-8's crossing (2026-12-09) ----------------------------------
+#
+# Contract: the same, over the lobe the reset starts the figure-8 on, through
+# its crossing at the curve's centre. The curve's points are its radius times
+# sines and cosines about that centre, so their float32 rounding is the radius's
+# wherever the aircraft is, the centre included. A rounding sized by the
+# aircraft's own coordinates alone left the compiled update singular 2 to 3 km
+# from the centre: under the expert, the belief went NaN at 205 to 243 s on
+# seeds 200 to 203 and at 230 s on seed 10 000, within 1.3 m of the plant until
+# then, and the scored line's planner then held its plan off the curve
+# (bob, 2026-12-09).
+
+
+def test_the_belief_holds_through_the_figure8_crossing():
+    task = "plane3d_figure8"
+    misses = []
+
+    def check(t, b, s):
+        misses.append(np.hypot(float(b.x - s.x), float(b.y - s.y)))
+
+    _fly(task, 10_000, 300, check)
+    assert max(misses) < 10.0, max(misses)
+
+
 # -- How the MPC engages (pilot, 2026-12-08) ---------------------------------------
 #
 # Contract: the planner engages from where the reset leaves the actuators, the

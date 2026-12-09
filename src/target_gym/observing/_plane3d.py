@@ -113,11 +113,19 @@ def observing_filter(env, params, plan, task: Task):
         def _measurement_noise(self, state):
             # Each offset is a difference of coordinates rounded to their float32
             # spacing (about 0.004 m at 37 km): an error of spacing^2 / 6 of its
-            # own, which the readings, shared by every offset, leave out.
+            # own, which the readings, shared by every offset, leave out. The
+            # curve's points are its radius times sines and cosines about its
+            # centre, rounded at the radius's spacing wherever they fall, the
+            # centre included.
             r = super()._measurement_noise(state)
             if not task.offsets:
                 return r
-            size = jnp.maximum(jnp.abs(state.x), jnp.abs(state.y)).astype(jnp.float32)
+            curve = state.target_radius + jnp.maximum(
+                jnp.abs(state.target_x), jnp.abs(state.target_y)
+            )
+            size = jnp.maximum(
+                jnp.maximum(jnp.abs(state.x), jnp.abs(state.y)), curve
+            ).astype(jnp.float32)
             spacing = jnp.nextafter(size, jnp.float32(jnp.inf)) - size
             idx = jnp.asarray([self.channels.index(c) for c in task.offsets])
             return r.at[idx, idx].add(spacing**2 / 6.0)
