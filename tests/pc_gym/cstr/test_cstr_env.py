@@ -70,7 +70,7 @@ def test_integration_methods_agree_for_small_dt():
         assert jnp.allclose(getattr(euler, f), getattr(rk4, f), atol=1e-5)
 
 
-def test_action_clipping():
+def test_a_command_past_the_box_runs_each_valve_at_its_end():
     """A raw command past the box runs each valve at its end."""
     params = CSTRParams(delta_t=0.1)
     s, _ = compute_next_state(

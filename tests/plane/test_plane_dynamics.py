@@ -84,7 +84,7 @@ def test_compute_acceleration_consistency():
     assert jnp.isfinite(alpha_y), "Angular acceleration is not finite"
 
 
-def test_clamp_altitude():
+def test_the_ground_stops_a_descent_and_leaves_flight_above_it():
     """Ensure aircraft does not go below ground."""
     z_clamped, z_dot_clamped = clamp_altitude(-10, -5)
     assert z_clamped == 0, "Altitude not clamped at ground"

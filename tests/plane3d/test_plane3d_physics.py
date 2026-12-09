@@ -233,6 +233,7 @@ def test_still_air_gust_has_a_finite_derivative_in_airspeed(params):
     assert float(slope) == 0.0
 
 
+@pytest.mark.medium  # reverse mode through an RK4 aircraft: 36 to 54 s on CI
 @pytest.mark.parametrize("task", ["plane3d_circle", "plane3d_heading"])
 def test_the_planners_model_of_each_aircraft_task_has_a_finite_gradient(task):
     """Every gradient planner on these tasks differentiates the summed reward
