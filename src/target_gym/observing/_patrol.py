@@ -97,8 +97,11 @@ def _observe(name, params, env):
     """``correct(predicted, obs, filt) -> (belief, filt)``: the model's one-step
     prediction with every measured quantity written over it (the follower's own
     state, the lead's place and velocity, the slot). On range_bearing the lead's
-    place is weighed against the prediction instead (``_fix_gains``): its ADS-B
-    fix lands on a 5.1 m grid, which the broadcast velocity outdoes over a step.
+    place relative to the follower is weighed (``_fix_gains``) against where the
+    last belief's goes when both measured velocities carry it a step, averaged
+    over the step's two readings: the ADS-B fix lands on a 5.1 m grid, which the
+    broadcast velocity outdoes over a step. Not against the model's step, which
+    flies a lead whose attitude and autopilot no channel carries.
     What no channel carries (the lead's attitude and autopilot memory, the wake,
     the follower's inner loop) stays the prediction's, from a design reset; the
     lead's engine and pitch start as the follower's own (one type, both spawned
@@ -108,16 +111,21 @@ def _observe(name, params, env):
 
     place = _lead_patrol if name == "patrol" else _lead_range_bearing
     gains = None if name == "patrol" else _fix_gains(env, params)
+    dt = float(params.delta_t)
 
     def correct(pred, o, filt):
         first = filt["t"] == 0
         f = _own(pred.follower, o, _POWER[name])
         xy, z, v, vz = place(f, o)
-        if gains is not None:  # the fix weighed against the prediction
+        rel, vrel = filt["rel"], filt["vrel"]
+        if gains is not None:  # the fix weighed against the carried place
             k = jnp.where(first, 1.0, gains)
-            ahead = jnp.array([pred.lead.x, pred.lead.y])
-            xy = ahead + k[:2] * (xy - ahead)
-            z = pred.lead.z + k[2] * (z - pred.lead.z)
+            own = jnp.array([f.x, f.y, f.z])
+            vrel = jnp.array([v[0] - f.x_dot, v[1] - f.y_dot, vz - f.z_dot])
+            ahead = rel + dt * 0.5 * (filt["vrel"] + vrel)
+            fix = jnp.array([xy[0], xy[1], z]) - own
+            rel = ahead + k * (fix - ahead)
+            xy, z = own[:2] + rel[:2], own[2] + rel[2]
         psi = jnp.arctan2(v[1], v[0])
         om = filt["om"] + OBS_K_OMEGA * (wrap_angle(psi - filt["psi"]) - filt["om"])
         om = jnp.where(first, 0.0, om)
@@ -144,7 +152,7 @@ def _observe(name, params, env):
             gust_history=jnp.where(first, 0.0 * b.gust_history, b.gust_history),
             gust_own=jnp.where(first, 0.0 * b.gust_own, b.gust_own),
         )
-        return b, dict(om=om, psi=psi, t=filt["t"] + 1, alt=alt)
+        return b, dict(om=om, psi=psi, t=filt["t"] + 1, alt=alt, rel=rel, vrel=vrel)
 
     return correct
 
@@ -244,8 +252,9 @@ class PatrolObservationMPC:
         self.plan = jnp.zeros((OBS_HORIZON, 3), jnp.float32)
         self.belief, self.a = self._template, jnp.zeros((3,), jnp.float32)
         self.filt = dict(
-            om=jnp.float32(0), psi=jnp.float32(0), t=jnp.int32(0), alt=jnp.float32(0)
-        )
+            om=jnp.float32(0), psi=jnp.float32(0), t=jnp.int32(0), alt=jnp.float32(0),
+            rel=jnp.zeros((3,), jnp.float32), vrel=jnp.zeros((3,), jnp.float32),
+        )  # fmt: skip
 
     def __call__(self, obs):
         obs = jnp.asarray(obs, jnp.float32)
