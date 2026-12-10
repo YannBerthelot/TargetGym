@@ -306,3 +306,33 @@ def test_a_saved_episode_carries_its_cost_by_term(saved_once):
         assert sum(episode["terms"].values()) == pytest.approx(
             episode["cost"], rel=1e-9, abs=1e-12
         )
+
+
+def test_batch_runs_only_with_episodes(capsys):
+    # --batch steps a run's episodes in lockstep (target_gym.lockstep): it is a
+    # way to run --episodes, so it is refused without them.
+    with pytest.raises(SystemExit):
+        record_v1.main(["cstr", "--lines", "mpc", "--batch", "2"])
+    refusal = capsys.readouterr().err
+    assert "--batch" in refusal and "--episodes" in refusal
+    assert "unrecognized" not in refusal
+
+
+@pytest.mark.medium
+def test_batched_episodes_are_saved_as_the_serial_ones_and_say_so(
+    saved_once, tmp_path, stand_in_reference
+):
+    # Doing nothing makes no solve, so its episodes run batched are the serial
+    # ones exactly; each saved result names its batch, and the line assembled
+    # from them lists the batch with the host.
+    root = tmp_path / "batched"
+    record_v1.run_episodes("cstr", "nothing", JOBS, root=root, batch=2)
+    batched, serial = _results(root), _results(saved_once)
+    assert [p.name for p in batched] == [p.name for p in serial]
+    for b, s in zip(batched, serial):
+        b, s = json.loads(b.read_text()), json.loads(s.read_text())
+        assert b["batch"] == 2 and "batch" not in s
+        assert b["episode"] == s["episode"]
+    line = _assembled(root, tmp_path)
+    assert line["episodes"]["one_host"]
+    assert all("batch 2" in host for host in line["episodes"]["hosts"])
