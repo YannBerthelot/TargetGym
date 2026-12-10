@@ -144,4 +144,6 @@ still seeds from the previous cache instead of starting empty.
   `medium` or `large` removes it from the gate. Check the number before doing
   it.
 - `strict=True` on every xfail. A known defect that gets fixed must fail the
-  suite until its annotation is updated, so the record cannot quietly rot.
+  suite until its annotation is updated, so the record cannot quietly rot. The
+  one exception is a result that sits on its threshold and passes or fails by
+  platform: it is non-strict, with an open issue that says so (issue 381).

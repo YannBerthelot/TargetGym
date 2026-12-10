@@ -78,7 +78,10 @@ def test_the_pid_team_flies_any_formation(k):
 
 
 @pytest.mark.large
-@pytest.mark.xfail(strict=True, reason="PR 9: the hold's gains predate the plant")
+# Non-strict: it sits on its threshold and passes or fails by platform
+# (https://github.com/YannBerthelot/TargetGym/issues/381; owner, picker
+# 2026-12-10, "Non-strict plus an issue").
+@pytest.mark.xfail(strict=False, reason="PR 9: the hold's gains predate the plant")
 def test_the_pid_team_holds_the_formation():
     """A full test episode on two seeds: no trip, and every wingman ends
     within patrol's 60 m formation tolerance of its slot."""
