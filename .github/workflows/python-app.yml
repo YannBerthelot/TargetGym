@@ -39,10 +39,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
-    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -71,10 +71,10 @@ jobs:
     env:
       UV_PYTHON: "3.13"
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
-    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -127,10 +127,10 @@ jobs:
       UV_PYTHON: "3.13"
       JAX_PLATFORMS: cpu
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
-    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -165,10 +165,10 @@ jobs:
       UV_PYTHON: "3.14"
       JAX_PLATFORMS: cpu
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
-    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -244,7 +244,7 @@ jobs:
       INTEGRATION_ARGS: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') && '-n 2 --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:2] --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:6]' || (github.ref == 'refs/heads/main' || github.base_ref == 'main') && '-n 2' || '' }}
 
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         # Two commits: a pull request's merge commit and its first parent, the
         # base it is read against by scripts/ci_select_tests.py.
@@ -252,7 +252,7 @@ jobs:
         persist-credentials: false
 
     - name: Install uv
-      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -277,7 +277,7 @@ jobs:
       # 3.11 and 3.14 never passed on the integration branch, so they compiled
       # cold on every push (run 45655952101). A pull request reads the
       # entries its base branch saved.
-      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .jax_cache
         key: jax-${{ runner.os }}-py${{ matrix.python-version }}-s${{ matrix.shard }}-${{ hashFiles('src/**/*.py', 'uv.lock') }}
@@ -325,7 +325,7 @@ jobs:
     # 'tests pass', over the three shards' data combined.
     - name: Keep this shard's coverage
       if: matrix.python-version == '3.13' && github.base_ref != 'int/amendment3' && matrix.shard != 0
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: coverage-${{ matrix.shard }}
         path: coverage-${{ matrix.shard }}.data
@@ -351,7 +351,7 @@ jobs:
 
     - name: Save the XLA compilation cache
       if: always() && github.event_name == 'push'
-      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .jax_cache
         key: jax-${{ runner.os }}-py${{ matrix.python-version }}-s${{ matrix.shard }}-${{ hashFiles('src/**/*.py', 'uv.lock') }}
@@ -381,12 +381,12 @@ jobs:
       FREE_COMPILED_PROGRAMS: ${{ (github.head_ref == 'feat/sensor-noise' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '1' || '' }}
 
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
 
     - name: Install uv
-      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -394,7 +394,7 @@ jobs:
 
     - name: Restore the XLA compilation cache
       # As in the test job: one entry per shard, saved by every push.
-      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .jax_cache
         key: jax-${{ runner.os }}-py${{ matrix.python-version }}-medium-s${{ matrix.shard }}-${{ hashFiles('src/**/*.py', 'uv.lock') }}
@@ -423,7 +423,7 @@ jobs:
 
     - name: Save the XLA compilation cache
       if: always() && github.event_name == 'push'
-      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .jax_cache
         key: jax-${{ runner.os }}-py${{ matrix.python-version }}-medium-s${{ matrix.shard }}-${{ hashFiles('src/**/*.py', 'uv.lock') }}
@@ -450,19 +450,19 @@ jobs:
       FREE_COMPILED_PROGRAMS: "1"
 
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
 
     - name: Install uv
-      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
         cache-dependency-glob: "uv.lock"
 
     - name: Restore the XLA compilation cache
-      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .jax_cache
         key: jax-${{ runner.os }}-py${{ matrix.python-version }}-light-${{ hashFiles('src/**/*.py', 'uv.lock') }}
@@ -487,7 +487,7 @@ jobs:
 
     - name: Save the XLA compilation cache
       if: always() && github.event_name == 'push'
-      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .jax_cache
         key: jax-${{ runner.os }}-py${{ matrix.python-version }}-light-${{ hashFiles('src/**/*.py', 'uv.lock') }}
@@ -513,15 +513,15 @@ jobs:
         done
     # The push's shards each kept their coverage; the floor in
     # pyproject.toml is enforced here, over all of them.
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       if: github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main'
       with:
         persist-credentials: false
-    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       if: github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main'
       with:
         version: ${{ env.UV_VERSION }}
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       if: github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main'
       with:
         pattern: coverage-*
@@ -589,12 +589,12 @@ jobs:
       FREE_COMPILED_PROGRAMS: "1"
 
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
 
     - name: Install uv
-      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -613,7 +613,7 @@ jobs:
       # interpreter, and any computation that changed simply misses and is
       # recompiled. Entries are keyed internally by jaxpr, backend and JAX
       # version, so a stale one is never wrongly reused.
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .jax_cache
         # One entry per shard, as in the test job.
@@ -660,10 +660,10 @@ jobs:
       UV_PYTHON: "3.14"
       JAX_PLATFORMS: cpu
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
-    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -694,12 +694,12 @@ jobs:
       UV_PYTHON: "3.13"
 
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
 
     - name: Install uv
-      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
