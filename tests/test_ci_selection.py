@@ -431,6 +431,18 @@ def test_a_push_run_is_never_cancelled_by_a_later_push():
 #: py3.11 and shard 3 of py3.14 that way, and a replay of those shards' medium
 #: tier on bob put two workers at 24 to 29 GB together.
 _MEASURED_OVER_6_GB = [
+    # The large tier's, measured on bob on 2026-12-10 after main's push run
+    # lost two hosted runners (owner, picker 2026-12-10).
+    "tests/formation/test_formation_experts.py::"
+    "test_the_oracle_holds_the_whole_formation",  # 22.5 GB
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[formation]",  # 22.5 GB
+    "tests/reactor/test_reactor_rod_bump.py::"
+    "test_the_recipe_runs_on_the_weakest_member_drawn",  # 6.8 GB
+    "tests/test_benchmark_runner.py::"
+    "test_the_batched_oracle_runs_the_same_episodes",  # 6.8 GB
+    "tests/reactor/test_reactor_bumps.py::"
+    "test_the_experts_bump_numbers_are_the_recipes_on_the_shipped_member",  # 6.1 GB
     "tests/oracles/test_process_oracles.py::"
     "test_the_column_solves_its_reset_to_the_solvers_tolerance",  # 15.3 GB
     "tests/experts/test_pid_tuning.py::"

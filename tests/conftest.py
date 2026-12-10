@@ -145,7 +145,15 @@ def pytest_configure(config):
 #: solo here, where a parametrised case can be named on its own, so CI runs them
 #: on one worker (owner's rule, 2026-11-25): two of them on the two workers of
 #: one runner shut push run 45655952101's shards down. A test past 6 GB joins.
+#: The large tier's were measured on 2026-12-10 (bob, JAX 0.6.2, cold cache, each
+#: test's own peak in its shard, the formation pair also alone with
+#: /usr/bin/time), after main's push run lost two hosted runners (owner, picker
+#: 2026-12-10, "Measure, then run solo").
 FILLS_A_RUNNER = {
+    "tests/formation/test_formation_experts.py::"
+    "test_the_oracle_holds_the_whole_formation": 22.5,
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[formation]": 22.5,
     "tests/oracles/test_process_oracles.py::"
     "test_the_column_solves_its_reset_to_the_solvers_tolerance": 15.3,
     "tests/experts/test_pid_tuning.py::"
@@ -167,10 +175,15 @@ FILLS_A_RUNNER = {
     "test_the_lead_rolls_at_the_parade_rate_through_route_reversals": 9.6,
     "tests/boiler_drum/test_boiler_drum_reality.py::"
     "test_feedwater_steps_show_inverse_response_and_stay_in_band": 7.1,
+    "tests/reactor/test_reactor_rod_bump.py::"
+    "test_the_recipe_runs_on_the_weakest_member_drawn": 6.8,
+    "tests/test_benchmark_runner.py::test_the_batched_oracle_runs_the_same_episodes": 6.8,
     "tests/boiler_drum/test_boiler_drum_reality.py::"
     "test_swell_grows_toward_low_load": 6.4,
     "tests/experts/test_mpc_baselines.py::"
     "test_registered_mpc_builds_and_controls[plane3d_figure8]": 6.1,
+    "tests/reactor/test_reactor_bumps.py::"
+    "test_the_experts_bump_numbers_are_the_recipes_on_the_shipped_member": 6.1,
 }
 
 
