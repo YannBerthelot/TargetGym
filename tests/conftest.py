@@ -187,12 +187,27 @@ FILLS_A_RUNNER = {
 }
 
 
+#: Of those, the tests no hosted runner holds even alone: 22.5 GB each against a
+#: runner's 16 GB (bob, 2026-12-10). They are marked oversize, which hosted CI
+#: leaves out; a release runs them on a machine with the memory first (owner,
+#: picker 2026-12-10, "Run them on bob").
+OVERSIZE = {
+    "tests/formation/test_formation_experts.py::"
+    "test_the_oracle_holds_the_whole_formation",
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[formation]",
+}
+
+
 @pytest.hookimpl(tryfirst=True)  # before ``-m`` deselects on the marks
 def pytest_collection_modifyitems(items):
-    """Mark the tests in ``FILLS_A_RUNNER`` solo."""
+    """Mark the tests in ``FILLS_A_RUNNER`` solo, and those in ``OVERSIZE``
+    oversize."""
     for item in items:
         if item.nodeid in FILLS_A_RUNNER:
             item.add_marker(pytest.mark.solo)
+        if item.nodeid in OVERSIZE:
+            item.add_marker(pytest.mark.oversize)
 
 
 #: Seconds per test, for the tests of 3 s or more, as CI's ``--durations``

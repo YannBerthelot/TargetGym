@@ -504,6 +504,57 @@ def test_a_test_measured_to_fill_a_runner_runs_alone():
     assert [n for n in _MEASURED_OVER_6_GB if n not in collected] == []
 
 
+#: Large tests that need more memory than a 16 GB hosted runner has, even
+#: alone (bob, 2026-12-10, /usr/bin/time: 22.5 GB each). Main's push run lost
+#: two runners to them. The hosted large tier and the release's fallback leave
+#: them out, and a release runs them on a machine with the memory first
+#: (owner, picker 2026-12-10, "Run them on bob").
+_OVERSIZE = [
+    "tests/formation/test_formation_experts.py::"
+    "test_the_oracle_holds_the_whole_formation",
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[formation]",
+]
+
+
+def test_no_hosted_run_of_the_large_tier_picks_an_oversize_test():
+    """Every pytest call of the large tier on a hosted runner, the push's and
+    the release's fallback, leaves the oversize tests out, and the marker is
+    declared."""
+    import tomllib
+
+    import yaml
+
+    calls = []
+    for workflow, job in (("python-app.yml", "large-test"), ("release.yml", "slow")):
+        text = (ROOT / ".github" / "workflows" / workflow).read_text()
+        for step in yaml.safe_load(text)["jobs"][job]["steps"]:
+            for line in step.get("run", "").splitlines():
+                if "pytest" in line and '-m "large' in line:
+                    calls.append(line)
+    markers = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["pytest"][
+        "ini_options"
+    ]["markers"]
+
+    assert len(calls) == 4, calls
+    assert all("not oversize" in c for c in calls), calls
+    assert any(m.startswith("oversize:") for m in markers)
+
+
+@pytest.mark.medium  # a pytest collection in another process
+def test_the_tests_no_runner_holds_are_marked_oversize():
+    files = sorted({nodeid.split("::")[0] for nodeid in _OVERSIZE})
+    out = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p",
+         "no:cacheprovider", "-n", "0", "-m", "oversize", *files],
+        cwd=ROOT, capture_output=True, text=True,
+        env={**__import__("os").environ, "TG_SHARD": ""},
+    )  # fmt: skip
+
+    assert out.returncode == 0, out.stdout[-2000:] + out.stderr[-2000:]
+    assert sorted(n for n in out.stdout.split() if "::" in n) == sorted(_OVERSIZE)
+
+
 def test_no_parallel_step_runs_a_solo_test_and_one_worker_runs_them_all():
     """Every pytest call on more than one worker leaves solo tests out, and the
     solo tests of each tier run on one worker in every shard, since thirteen of
@@ -765,8 +816,9 @@ def test_the_large_tier_runs_in_shards_and_reports_as_one_check(github):
         if "pytest" in s.get("run", "")
     )
     assert "-n auto" not in runs and "-n 2" in runs
-    assert '-m "large and not solo and not records"' in runs
-    assert '-n 0 -m "large and solo and not records"' in runs
+    # The oversize tests stay off hosted runners (owner, picker 2026-12-10).
+    assert '-m "large and not solo and not records and not oversize"' in runs
+    assert '-n 0 -m "large and solo and not records and not oversize"' in runs
     assert len(gates) == 1 and gates[0]["needs"] in ("large-test", ["large-test"])
     assert "needs.large-test.result" in " ".join(
         s.get("run", "") for s in gates[0]["steps"]

@@ -38,6 +38,7 @@ pytest                   # small, in one process
 pytest -n 2              # small, on two workers (each is a JAX process of several GB)
 pytest -m medium -n 2    # medium; two workers keep two big compiles in memory
 pytest -m solo -n 0      # the tests that fill a runner, one at a time
+pytest -m oversize -n 0  # the two tests no CI runner holds; at least 24 GB
 pytest -m large          # large
 pytest -m records        # records
 pytest -m ""             # everything
@@ -68,6 +69,11 @@ the solo tests of each tier on one worker after the rest of that tier. Three
 formation compiles are small tests run that way; the aircraft gradient tuners
 and planners on the list are medium as well. Two such tests on the two
 workers of one 16 GB runner shut it down.
+
+Two large tests need about 22.5 GB even alone, more than a CI runner has: the
+formation oracle and the formation MPC. They are marked `oversize`, CI leaves
+them out, and a release runs them first on a machine with the memory
+(CONTRIBUTING.md, Releases).
 
 Mark it `large` when the property only shows at the scored length: a closed
 loop that holds its target, a PID that beats the best constant action, a check
