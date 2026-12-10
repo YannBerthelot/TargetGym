@@ -690,9 +690,12 @@ def planned_gas_onset(onsets, logw, hours):
     return jnp.where(share >= 0.5, mean, NEVER)
 
 
-def roughened(states, key, n):
+def roughened(states, key, n, window):
     """``states``, ``n`` copies, after a resample: their walks and gas onsets jittered
-    (``ROUGHEN_K``). A walk the readings tell exactly has no range and takes none."""
+    (``ROUGHEN_K``). A walk the readings tell exactly has no range and takes none. An
+    onset stays in the reset law's ``window`` (h), where all the prior's mass is: no
+    reading tells a future onset, so a jitter sized on the copies' range alone would
+    widen that range at each resample (the gas-swing trace, 2026-12-10)."""
     k_walk, k_onset = jax.random.split(key)
     shrink = ROUGHEN_K * n ** (-1.0 / ROUGHEN_DIMS)
 
@@ -700,7 +703,7 @@ def roughened(states, key, n):
         sd = shrink * (jnp.max(a, 0) - jnp.min(a, 0))
         return (a + sd * jax.random.normal(k, a.shape, a.dtype)).astype(a.dtype)
 
-    onset = jitter(states.events[:, 1], k_onset)
+    onset = jnp.clip(jitter(states.events[:, 1], k_onset), *window)
     hold = states.event_until[:, 1] - states.events[:, 1]
     return states.replace(
         walk=jitter(states.walk, k_walk),
@@ -746,7 +749,8 @@ class ReadingsFilter:
             pick = jnp.clip(jnp.searchsorted(jnp.cumsum(w), at), 0, n - 1)
             again = count < n / 2
             key, k_rough = jax.random.split(key)
-            picked = roughened(jax.tree.map(lambda a: a[pick], states), k_rough, n)
+            picked = jax.tree.map(lambda a: a[pick], states)
+            picked = roughened(picked, k_rough, n, p.pull_change_window_h)
             states = jax.tree.map(lambda a, b: jnp.where(again, a, b), picked, states)
             return (states, jnp.where(again, jnp.zeros(n), logw), key), count
 

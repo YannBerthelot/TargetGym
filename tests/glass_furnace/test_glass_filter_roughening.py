@@ -61,3 +61,33 @@ def test_a_resample_leaves_no_two_copies_alike():
     )  # fmt: skip
     for i in (E.WALKS.index("pull"), E.WALKS.index("cullet")):
         assert len(np.unique(walk[:, i])) == 1  # told by the readings: no jitter
+
+
+def test_a_roughened_gas_onset_stays_in_the_reset_laws_window():
+    # Contract (the gas-swing trace of 2026-12-10, notes
+    # glass-gas-swing-trace-2026-12-10.md): the reset law draws the gas swing's onset
+    # uniformly in ``pull_change_window_h``, so the posterior has no mass outside it,
+    # and a roughened copy's onset stays in it. A jitter sized on the copies' range
+    # alone grows that range at each resample while the swing is yet to come, as no
+    # reading tells a future onset: on gas_rich seed 201 the copies' onsets ran to
+    # 290 h by hour 30 and to 76 000 h by the week's end, so the filter never planned
+    # on the swing. Copies stepped as in ``_first_resample``, through several
+    # resamples.
+    env = SPEC.make_env()
+    p = SPEC.make_test_params()
+    lo, hi = p.pull_change_window_h
+    filt = O.ReadingsFilter(env, p, N)
+    key = jax.random.PRNGKey(3)
+    y, state = env.reset_env(key, p)
+    carry = filt.start(O.OWN, y, jnp.float32(O.NEVER))
+    action = E.to_action(jnp.float32(0.47), p)
+    step = jax.jit(env.step_env)
+    resamples, onsets = 0, []
+    for t in range(400):
+        y, state, *_ = step(jax.random.fold_in(key, t), state, action, p)
+        carry, count = filt.step(carry, action, y, jnp.float32(O.NEVER))
+        resamples += float(count) < N / 2
+        onsets.append(np.asarray(carry[0].events[:, 1]))
+    assert resamples >= 5  # the premise: the copies were roughened again and again
+    onsets = np.stack(onsets)
+    assert onsets.min() >= lo and onsets.max() <= hi
