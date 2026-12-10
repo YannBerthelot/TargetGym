@@ -1,0 +1,4005 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="JAX reinforcement learning environments for target MDPs: reach a setpoint and hold it, across aircraft, process control and industrial plants.">
+      
+      
+      
+        <link rel="canonical" href="https://yannberthelot.github.io/TargetGym/0.8/rl-protocol/">
+      
+      
+        <link rel="prev" href="../baseline-results/">
+      
+      
+        <link rel="next" href="../rl-baselines/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>RL protocol - TargetGym</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../stylesheets/results-chart.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#measurement-protocol-for-learned-policies" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  
+    This is the documentation of an earlier release.
+  
+  <a href="../..">
+    <strong>Read the latest release's documentation.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL(".."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="TargetGym" class="md-header__button md-logo" aria-label="TargetGym" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            TargetGym
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              RL protocol
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Follow system theme"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Follow system theme" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/YannBerthelot/TargetGym" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    YannBerthelot/TargetGym
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="TargetGym" class="md-nav__button md-logo" aria-label="TargetGym" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    TargetGym
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/YannBerthelot/TargetGym" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    YannBerthelot/TargetGym
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vision
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../task-protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Task protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Comparing an agent with the reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../certified-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Certified values
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../transfer-track/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Transfer track
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_5" id="__nav_4_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hidden-plant catalogues
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Hidden-plant catalogues
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../transfer/hvac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    hvac: hidden plants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../transfer/cstr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cstr: hidden plants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../transfer/reactor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    reactor: hidden plants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../transfer/wind_turbine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    wind_turbine: hidden plants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../transfer/distillation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    distillation: hidden plants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../known-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Known limits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../continuing-tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Continuing tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../using-the-pids/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the PIDs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rendering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rendering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../performance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Throughput
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Environments
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Environments
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../complexity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing an environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Task cards
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Task cards
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cards/reactor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reactor: the task card
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cards/hvac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building HVAC: the task card
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cards/cstr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSTR: the task card
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cards/wind_turbine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wind Turbine: the task card
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cards/distillation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Distillation: the task card
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Aircraft
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Aircraft
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/plane/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Altitude hold
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/plane_sine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Altitude - sinusoid
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/plane_energy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Altitude and airspeed
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/plane3d_heading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3D heading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/plane3d_circle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3D circle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/plane3d_racetrack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3D holding pattern
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/plane3d_figure8/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3D figure-8
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/patrol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Patrol - wingman
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/patrol_range_bearing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Patrol - wingman, range and bearing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/formation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/wake_surf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wake surfing - A320 in trail
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multi-agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-agent formation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_5" id="__nav_5_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process control
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process control
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/cstr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSTR
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/first_order/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First order
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/four_tank/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Four-tank
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/ph_neutralization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pH neutralisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/distillation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Distillation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/unstable_cstr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unstable CSTR
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_6" id="__nav_5_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Industrial
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Industrial
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/glass_furnace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glass Furnace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/reactor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reactor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/hvac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building HVAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/cement_kiln/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cement Kiln
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/boiler_drum/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boiler Drum
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/compressor_surge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compressor Surge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_7" id="__nav_5_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Energy
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Energy
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/wind_turbine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wind Turbine
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environments/battery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Battery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Results
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Results
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../baseline-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Baseline results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RL protocol
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RL protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-two-questions-not-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Two questions, not one
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-what-every-comparison-holds-fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. What every comparison holds fixed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-information-asymmetry-stated-up-front" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. The information asymmetry, stated up front
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Metrics
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Metrics">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-tracking-numbers-outside-the-scored-suite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tracking numbers, outside the scored suite
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-algorithms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Algorithms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-discount-factor-and-the-window-t" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Discount factor and the window T
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-hyperparameters-and-why-they-must-be-tuned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Hyperparameters, and why they must be tuned
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. Hyperparameters, and why they must be tuned">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-search-space" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The search space
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-sample-budget-reported-as-a-curve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Sample budget, reported as a curve
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-seeds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Seeds
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-the-expert-based-arm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. The expert-based arm
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-controls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Controls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-how-to-read-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. How to read the result
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-what-is-recorded" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. What is recorded
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rl-baselines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RL results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Background
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../target-mdp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Target MDPs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../baselines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How the baselines work
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reward-shaping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reward shaping
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PHYSICS_METHODOLOGY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Physics methodology
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../model-review-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model review checklist
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../functional-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Functional structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../certainty-equivalence-study/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Certainty-equivalence study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-two-questions-not-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Two questions, not one
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-what-every-comparison-holds-fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. What every comparison holds fixed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-information-asymmetry-stated-up-front" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. The information asymmetry, stated up front
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Metrics
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Metrics">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-tracking-numbers-outside-the-scored-suite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tracking numbers, outside the scored suite
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-algorithms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Algorithms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-discount-factor-and-the-window-t" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Discount factor and the window T
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-hyperparameters-and-why-they-must-be-tuned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Hyperparameters, and why they must be tuned
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. Hyperparameters, and why they must be tuned">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-search-space" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The search space
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-sample-budget-reported-as-a-curve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Sample budget, reported as a curve
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-seeds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Seeds
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-the-expert-based-arm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. The expert-based arm
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-controls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Controls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-how-to-read-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. How to read the result
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-what-is-recorded" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. What is recorded
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/YannBerthelot/TargetGym/edit/main/docs/rl-protocol.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="measurement-protocol-for-learned-policies">Measurement protocol for learned policies<a class="headerlink" href="#measurement-protocol-for-learned-policies" title="Permanent link">&para;</a></h1>
+<p>The library exists to ask whether reinforcement learning can beat classical
+control on tasks that look like industrial ones. That question is easy to answer
+badly: almost every choice below can be made in a way that decides the result
+before any training starts. This page fixes those choices in advance and says
+why each one is what it is.</p>
+<p>Nothing here presumes an answer. The protocol has to be one that would convince a
+reader who wanted the opposite conclusion.</p>
+<h2 id="1-two-questions-not-one">1. Two questions, not one<a class="headerlink" href="#1-two-questions-not-one" title="Permanent link">&para;</a></h2>
+<p>They need different experiments and they have different audiences.</p>
+<p><strong>Q1 — tabula rasa.</strong> <em>Can a learned policy, starting from nothing, beat a tuned
+PID?</em> The academic framing, and the one that tests the environments as an RL
+benchmark.</p>
+<p><strong>Q2 — expert-based.</strong> <em>Given a tuned PID, can a learned policy improve on it?</em>
+The industrial framing. Nobody replaces a working loop with a random network;
+they ask whether learning buys anything on top of what they have. A negative
+answer to Q1 and a positive answer to Q2 is a coherent and interesting result,
+and it is the outcome plant engineers would care about most.</p>
+<p>Both are run. They are reported separately and never averaged together.</p>
+<h2 id="2-what-every-comparison-holds-fixed">2. What every comparison holds fixed<a class="headerlink" href="#2-what-every-comparison-holds-fixed" title="Permanent link">&para;</a></h2>
+<p>A number is only comparable to the reference beside it if it was produced
+under the same conditions:</p>
+<ul>
+<li>the same reward. A learner trains on <code>info["measured_reward"]</code>, the cost a
+  plant could compute from its own sensors, and is scored on the true cost,
+  the reward <code>step</code> returns, which the score reads (the owner's decision of
+  2026-11-05, "learners train on measured reward, and scoring uses the true
+  cost"). Training on the true reward would feed the agent readings no plant
+  has. No auxiliary shaping; how rewards are scaled is section 6's;</li>
+<li>the scored configuration: every scenario of the task's suite at its weight
+  (charter J4), each episode read over the task's scored window with its edge
+  charge (<code>evaluation.episode_cost</code>);</li>
+<li>the same evaluation episodes, so differences are paired per seed: the scoring
+  seeds 200 to 209 in every scenario, on which the reference's anchor line was
+  recorded (section 4);</li>
+<li>a deterministic policy at evaluation (the distribution's mean action), because
+  the reference is deterministic and a stochastic policy would be scored on a
+  different object than it is compared against.</li>
+</ul>
+<p>Any deviation makes the row incomparable, and <code>tests/rl/test_rl_results.py</code>
+rejects the ones that can be checked mechanically.</p>
+<h2 id="3-the-information-asymmetry-stated-up-front">3. The information asymmetry, stated up front<a class="headerlink" href="#3-the-information-asymmetry-stated-up-front" title="Permanent link">&para;</a></h2>
+<p>These three controllers do not see the same thing:</p>
+<table>
+<thead>
+<tr>
+<th>controller</th>
+<th>sees</th>
+<th>has a model</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>reference (charter J1)</td>
+<td>observations</td>
+<td>no</td>
+</tr>
+<tr>
+<td><strong>learned policy</strong></td>
+<td><strong>observations</strong></td>
+<td>no</td>
+</tr>
+<tr>
+<td>MPC</td>
+<td><strong>true environment state</strong></td>
+<td><strong>yes, exact</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The MPC calls <code>_extract_x0(state)</code> and reads state fields directly, and it plans
+against the real dynamics. Several environments are deliberately partially
+observed — the glass furnace hides 6 of 9 dynamic states, the reactor 7 of 11,
+the kiln 64 behind 8 measurements — so on those the MPC is solving a materially
+easier problem than the one the agent faces.</p>
+<p>Therefore: <strong>the reference is the learned policy's peer, and the MPC is the best
+known plan, with more information.</strong> The reference is the ladder's kept rung, a
+textbook recipe of PI loops built from bump tests (on the reactor, the published
+rod procedure the shipped expert follows), not the shipped expert of every task.
+Beating it is the result. Approaching the MPC is
+interesting. Beating the MPC would be a claim requiring explanation, not a
+victory lap, and the first hypothesis should be a simulator exploit rather than
+superior control.</p>
+<h2 id="4-metrics">4. Metrics<a class="headerlink" href="#4-metrics" title="Permanent link">&para;</a></h2>
+<p>The verdict is the charter's headline (J4), <code>scoring.headline</code>, and one
+statistic decides it: the weighted-mean saving over the reference. This
+protocol and the charter are the same protocol (owner, 2026-11-27, "Fixed seeds,
+run-level bootstrap"). Costs are per step, in the task's money, and lower is
+better.</p>
+<p><strong>The saving.</strong> Each scenario is a stratum with its weight <code>w_s</code>, its share of
+operating time. <code>J = sum over scenarios of w_s times the mean cost in s</code>, over
+the scoring seeds and, for an agent, over its training runs:</p>
+<div class="highlight"><pre><span></span><code>saving = 1 - J_agent / J_reference
+</code></pre></div>
+<p>0 at the reference, above 0 cheaper, defined while <code>J_reference</code> is above 0. A
+seed's cost may be negative (an edge credit) and still counts. Means are used,
+not trimmed or interquartile means: a bad seed costs real money, and on the
+outside review's short PPO runs the interquartile mean of per-seed ratios and
+the ratio of means gave opposite signs on pH's bad day. The reference is the
+ladder's kept rung on the scoring seeds, the charter record's anchor line
+(<code>charter.load(task)["anchor"]</code>), not the shipped expert, which costs 2 to
+47 % more on four of the five tasks the review measured.</p>
+<p><strong>An agent is its training runs.</strong> Train 30 runs, agent seeds 10 to 39 (section
+9). Choose each run's checkpoint on the validation seeds, then score every run
+once on the scoring seeds 200 to 209 of every scenario, with a deterministic
+policy. The interval is a two-level bootstrap: resample the runs, then the seeds
+within each scenario. Every run and the reference ran the same seeds, so one
+draw of seed indices serves them all, and every scenario that shares the seeds;
+resampling seeds apart for each run would leave out the spread the runs share,
+and declared 29 % false wins in a simulation where the seeds carry the spread.
+The percentiles are expanded so that one level reproduces a t interval
+(Hesterberg's expanded percentile), since a plain percentile bootstrap
+under-covers at ten seeds.</p>
+<p><strong>The verdict.</strong> An agent beats the reference when the 95 % interval of its
+saving lies above 0 and it trips, per run on average, no more than the
+reference in any scenario. Publish each run's own saving (<code>run_savings</code>) beside
+the headline, as the 30 points or their quartiles: it shows whether a result is
+the method or one lucky run. One policy on its own (a checkpoint, a classical
+controller) gets a 95 % t interval on its paired per-seed costs instead,
+Fieller's, which excludes a saving of 0 exactly when a paired t test would.</p>
+<p><strong>Seeds are fixed.</strong> Ten scoring seeds per scenario, looked at once. No rule
+adds seeds after a look: the stop rule of 2026-11-24 looked up to five times and
+declared a false win 10 to 11.5 % of the time against a nominal 2.5 %, and a
+percentile bootstrap at ten seeds 5.5 %. With no real saving and a 5 % spread
+per seed, one look with the t interval declares a false win 2.5 % of the time
+within Monte Carlo error where paired differences are normal, and 2.1 % on the
+review's design, whose differences grow with the seed's cost. The two-level
+bootstrap stays at 2.1 to 2.5 % whether the runs or the seeds carry the spread
+(<code>tests/rl/test_verdict_statistics.py</code>).</p>
+<p><strong>Selection never sees the scoring seeds.</strong> Checkpoints, hyperparameters and
+early stopping are chosen on the validation block, seeds 300 to 349 in every
+scenario (<code>charter.VALIDATION_SEEDS</code>). The scoring seeds are run once, at the
+end. A result chosen on them carries the bias of its choice.</p>
+<p><strong>Beside the headline</strong>, none of them part of the verdict:</p>
+<ul>
+<li>each scenario's saving and the worst scenario;</li>
+<li>the trip rate per scenario;</li>
+<li>the probability of improvement: the weighted share of seeds where the agent
+  costs less than the reference by more than the task's noise floor (below),
+  with the share within it reported as <code>ties</code>;</li>
+<li><code>travel_ratio</code> and <code>reversal_ratio</code>: the agent's full strokes and changes of
+  direction per episode over the reference's, from each scenario's per-seed
+  <code>travel</code> and <code>reversals</code> (the anchor line records the reference's). A win
+  that wears a valve out twenty times faster is a different claim: the
+  review's PPO runs moved pH's valves 10 to 20 times further than the expert.</li>
+</ul>
+<p><strong>The noise floor.</strong> One controller run through two code paths, the host <code>pid</code>
+slot and the jitted <code>make_expert</code>, does not cost exactly the same on every seed.
+A seed within that gap is a tie, never a win (<code>charter.tie_tolerance</code>), in the
+probability of improvement and in <code>score_policy</code>'s win rates. Each scored task's
+floor is the largest relative gap per seed over the scoring seeds of every
+scenario (<code>scripts/record_charter.py --tasks &lt;task&gt; --noise-floor</code>, stored in
+<code>data/charter/noise_floor/</code>):</p>
+<table>
+<thead>
+<tr>
+<th>task</th>
+<th>noise floor</th>
+<th>median gap per seed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>reactor</td>
+<td>1.1e-3</td>
+<td>6e-7</td>
+</tr>
+<tr>
+<td>hvac</td>
+<td>1.1e-6</td>
+<td>6e-8</td>
+</tr>
+<tr>
+<td>cstr</td>
+<td>2.0e-3</td>
+<td>3e-8</td>
+</tr>
+<tr>
+<td>wind_turbine</td>
+<td>3.2e-5</td>
+<td>2e-5</td>
+</tr>
+<tr>
+<td>compressor_surge</td>
+<td>0.19</td>
+<td>0.02</td>
+</tr>
+<tr>
+<td>ph_neutralization</td>
+<td>2.2e-7</td>
+<td>4e-8</td>
+</tr>
+</tbody>
+</table>
+<p>compressor_surge amplifies rounding: one controller through its two code paths
+ends up 0.7 to 8 % apart per seed (the median in each scenario), 19 % at most,
+and after a small excursion its state never reconverges with an undisturbed run
+(section 6). A per-seed win on it means little below that, so read its
+probability of improvement with care; its saving, a mean over every seed, is
+not biased by it.</p>
+<p><strong>Recording a result.</strong> <code>rl_results.record_result(..., costs=..., seeds=...)</code>
+keeps each run's cost on each scoring seed of each scenario, stamped with the
+charter's fingerprints of the reference it is read against, so a re-record of
+the reference marks it stale. The headline reads it against the anchor line:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">target_gym</span><span class="w"> </span><span class="kn">import</span> <span class="n">charter</span><span class="p">,</span> <span class="n">scoring</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">task</span> <span class="o">=</span> <span class="s2">"ph_neutralization"</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">record</span> <span class="o">=</span> <span class="n">charter</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">anchor</span> <span class="o">=</span> <span class="n">record</span><span class="p">[</span><span class="s2">"anchor"</span><span class="p">][</span><span class="s2">"line"</span><span class="p">][</span><span class="s2">"scenarios"</span><span class="p">]</span>  <span class="c1"># the reference on seeds 200 to 209</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="c1"># One row per training run, one cost per scoring seed, in every scenario. Here a</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="c1"># stand-in: 30 runs, each the reference's costs times a factor of its own.</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">costs</span> <span class="o">=</span> <span class="p">{</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">s</span><span class="p">:</span> <span class="p">{</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>        <span class="s2">"policy"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">outer</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mf">0.97</span><span class="p">,</span> <span class="mf">1.01</span><span class="p">,</span> <span class="mi">30</span><span class="p">),</span> <span class="n">v</span><span class="p">[</span><span class="s2">"costs"</span><span class="p">]),</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>        <span class="s2">"reference"</span><span class="p">:</span> <span class="n">v</span><span class="p">[</span><span class="s2">"costs"</span><span class="p">],</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    <span class="p">}</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>    <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">anchor</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="p">}</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="n">h</span> <span class="o">=</span> <span class="n">scoring</span><span class="o">.</span><span class="n">headline</span><span class="p">(</span><span class="n">costs</span><span class="p">,</span> <span class="n">record</span><span class="p">[</span><span class="s2">"weights"</span><span class="p">],</span> <span class="n">tie</span><span class="o">=</span><span class="n">charter</span><span class="o">.</span><span class="n">tie_tolerance</span><span class="p">(</span><span class="n">task</span><span class="p">))</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="n">h</span><span class="p">[</span><span class="s2">"saving_ci"</span><span class="p">]</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"saving </span><span class="si">{</span><span class="n">h</span><span class="p">[</span><span class="s1">'saving'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2">, 95 % interval </span><span class="si">{</span><span class="n">low</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">high</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"each run:"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="s2">"run_savings"</span><span class="p">],</span> <span class="mi">3</span><span class="p">))</span>
+</code></pre></div>
+<h3 id="the-tracking-numbers-outside-the-scored-suite">The tracking numbers, outside the scored suite<a class="headerlink" href="#the-tracking-numbers-outside-the-scored-suite" title="Permanent link">&para;</a></h3>
+<p><code>scoring.score_policy</code> scores a policy against the shipped expert on one
+configuration, for the tasks scored on tracking. Its <code>ratio</code> (<code>b / x</code> per seed,
+an interquartile mean) and <code>win_rate</code>, the holding score
+<code>S = log(b / x) / log(b / c)</code> against the ceiling <code>c</code> of every tracked quantity
+within its instrument's resolution, the room <code>H = log10(b / c)</code>, the transient
+and settling ratios, the travel, reversals and off-spec share, and
+<code>seed_scores</code>' clipped log ratio per training seed are described in the module's
+docstring. They are reported, never the verdict on a scored task: there the
+headline above is the one statistic, and its <code>run_savings</code> give one number per
+training run to any further test across agents, such as AdaStop. The capability
+profile, a radar of both kinds of score per kind of difficulty, is not published
+in this release: it was drawn from the tracking score, which the scored tasks
+priced in money do not have. It returns when it is rebuilt on the saving over the
+reference.</p>
+<h2 id="5-algorithms">5. Algorithms<a class="headerlink" href="#5-algorithms" title="Permanent link">&para;</a></h2>
+<p><strong>Headline: SAC and PPO.</strong> One off-policy and one on-policy, so that a poor
+result cannot be pinned on the quirks of a single family. Both are standard,
+widely reimplemented, and what a sceptical reader will ask for. SAC is the
+default choice for continuous control with dense rewards; PPO is the robust
+on-policy reference and benefits most from the massively parallel environments
+JAX makes cheap.</p>
+<p><strong>In the same table: an average-reward agent, APO on Ajax's PPO.</strong> A task is a
+plant that runs without end, scored on its average cost per step (charter J4),
+so the average-reward formulation is the natural fit, and a discount imposes a
+horizon the task does not have. The agent runs on the same budget, seeds and
+scoring. If the discounted agents fall short, it tells "RL cannot do this" from
+"the discounted formulation was the wrong tool". Which agents form the headline
+was fixed before any result (decided 2026-11-10,
+<code>docs/proposals/long-strata.md</code>, S4).</p>
+<p>Not used for headline numbers: REDQ, AVG, UDRL, TD3. They are fine algorithms
+and each invites "why that one?", which is a question a benchmark should not have
+to answer.</p>
+<h2 id="6-discount-factor-and-the-window-t">6. Discount factor and the window T<a class="headerlink" href="#6-discount-factor-and-the-window-t" title="Permanent link">&para;</a></h2>
+<p><code>gamma</code> belongs to the learner, not to the task: the task's objective is J4's
+average cost per step, whatever the algorithm. SAC and PPO set it by one rule,
+fixed before any result (decided 2026-11-10, long strata S4), in control steps:</p>
+<div class="highlight"><pre><span></span><code>gamma = 1 - 1 / (c * T),   c = 10,   T = max(t_s, the longest preview in the observation)
+</code></pre></div>
+<ul>
+<li><code>t_s</code> is the task's slow mode: how long the plant takes to forget where it
+  started under the reference, the decay time of the extra cost a run from
+  another state the plant visits still pays (<code>scripts/slow_modes.py</code>, rule R1).
+  It replaces the open-loop step response <code>tau</code>, which is one step on the
+  reactor's rods and misses hidden states such as cstr's composition.</li>
+<li>A preview is what the observation announces ahead: hvac's next-24 h outdoor
+  mean, the reactor's planned ramps, up to 10.4 h from the dispatch's notice to
+  the end of a day's hold. The horizon covers what the agent is told about.</li>
+<li><code>gamma</code> is never searched. <code>c = 5</code> and <code>c = 20</code> are run as a check and
+  reported beside the headline.</li>
+<li>With <code>gamma</code> this close to 1, values are roughly <code>J / (1 - gamma)</code>, so
+  rewards are scaled, never shaped, the same way for every agent: by a running
+  estimate of the return's spread, as the learning check (charter J7) runs.</li>
+</ul>
+<p>A driver takes <code>T</code> from this table and computes <code>gamma</code> from it:</p>
+<table>
+<thead>
+<tr>
+<th>task</th>
+<th>step</th>
+<th>t_s (steps)</th>
+<th>longest preview (steps)</th>
+<th>T (steps)</th>
+<th>gamma</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>reactor</td>
+<td>30 s</td>
+<td>not measured</td>
+<td>1250</td>
+<td>open</td>
+<td>open</td>
+</tr>
+<tr>
+<td>hvac</td>
+<td>900 s</td>
+<td>69</td>
+<td>96</td>
+<td>96</td>
+<td>0.99896</td>
+</tr>
+<tr>
+<td>cstr</td>
+<td>15 s</td>
+<td>not measured</td>
+<td>none</td>
+<td>open</td>
+<td>open</td>
+</tr>
+<tr>
+<td>wind_turbine</td>
+<td>0.25 s</td>
+<td>not measured</td>
+<td>none</td>
+<td>open</td>
+<td>open</td>
+</tr>
+<tr>
+<td>distillation</td>
+<td>60 s</td>
+<td>not measured</td>
+<td>none</td>
+<td>open</td>
+<td>open</td>
+</tr>
+</tbody>
+</table>
+<p>The two tasks that left the scored suite on 2026-11-29 had their rows measured
+the same way: on <code>compressor_surge</code> (0.1 s steps) <code>T</code> is its slow mode of 1599
+steps, gamma 0.99994, and on <code>ph_neutralization</code> (5 s steps) 197 steps, gamma
+0.99949. Neither observation announces anything ahead.</p>
+<p>Two slow modes are not measured. After a 5 % excursion for a fifth of a
+window, the pairs of cstr (over ten windows) and of the reactor (over six)
+never reconverge in state, and the extra cost the excursion leaves flips sign
+instead of decaying, so the rule gives no <code>T</code>: cstr's composition, temperature
+and flows, the reactor's boron line. Their <code>T</code> and <code>gamma</code> stay open until the
+rule is extended to such a plant, and a result on them states the <code>gamma</code> it
+used; the reactor's <code>T</code> is at least its 1250-step preview. compressor_surge's
+cost forgets its start after 1599 steps while its state never reconverges, as
+its noise floor suggests. wind_turbine's slow mode is not measured either: it
+joined the scored suite on 2026-11-30, and <code>scripts/slow_modes.py</code> has not been
+run on it. distillation's was run on 2026-12-01, on distillation-v9 with the same
+flags, and gives no <code>T</code>: over three windows its pairs never reconverge in state
+(every stage's composition and holdup, the reflux and the boilup). Its
+observation announces nothing ahead.</p>
+<p><code>t_s</code> here was measured on 2026-11-27, on the plants of <code>int/amendment3</code> at
+<code>dceb2537</code>, with <code>scripts/slow_modes.py --bias --offset 0.05 --pre 0.2</code>; a task
+version that changes its plant measures it again. The tasks outside the scored
+suite have no <code>T</code> yet: their slow modes predate their rebuilds.</p>
+<p>The window an episode scores is the task's own (charter J4: its evaluation's
+burn-in and scored window, or the reactor's 7-day scoring runs), never set
+from <code>gamma</code>.</p>
+<h2 id="7-hyperparameters-and-why-they-must-be-tuned">7. Hyperparameters, and why they must be tuned<a class="headerlink" href="#7-hyperparameters-and-why-they-must-be-tuned" title="Permanent link">&para;</a></h2>
+<p><strong>The PID and the MPC are tuned per environment. If the learned policy is not,
+the comparison is rigged in classical control's favour and the result is
+worthless.</strong></p>
+<p>Re-tuning the aircraft PIDs was worth 26% to 139% on held-out seeds, so a
+comparison against an untuned opponent measures the tuning, not the method.</p>
+<p>So: a <strong>per-environment, per-algorithm hyperparameter search</strong>, from a single
+published search space, with a declared and equal budget (TPE, 64 trials, 3
+seeds per trial). The space is fixed across environments so that "tuned" means
+the same mechanical procedure everywhere and not the experimenter's taste.</p>
+<p><strong>Tune on seeds disjoint from the ones reported.</strong> The winner of a search is the
+maximum of many noisy draws and is biased upward; reporting it on the same seeds
+publishes that bias. Search on agent seeds 0–2, report on 10–39.</p>
+<h3 id="the-search-space">The search space<a class="headerlink" href="#the-search-space" title="Permanent link">&para;</a></h3>
+<p>Published here so that "tuned" means one mechanical procedure rather than the
+experimenter's taste, and so a reader can see what was and was not allowed to
+vary. It is identical for every environment.</p>
+<p><strong>Shared</strong></p>
+<table>
+<thead>
+<tr>
+<th>parameter</th>
+<th>values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>hidden sizes</td>
+<td><code>(64, 64)</code>, <code>(256, 256)</code>, <code>(400, 300)</code></td>
+</tr>
+<tr>
+<td>activation</td>
+<td><code>tanh</code>, <code>relu</code></td>
+</tr>
+<tr>
+<td>learning rate</td>
+<td>log-uniform <code>[1e-4, 3e-3]</code></td>
+</tr>
+<tr>
+<td>observation normalisation</td>
+<td><strong>fixed on</strong> — not searched</td>
+</tr>
+<tr>
+<td><code>gamma</code></td>
+<td><strong>fixed by the rule in section 6</strong> — not searched</td>
+</tr>
+</tbody>
+</table>
+<p><strong>SAC</strong></p>
+<table>
+<thead>
+<tr>
+<th>parameter</th>
+<th>values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>batch size</td>
+<td><code>128</code>, <code>256</code>, <code>512</code></td>
+</tr>
+<tr>
+<td><code>tau</code> (target smoothing)</td>
+<td><code>0.005</code>, <code>0.02</code></td>
+</tr>
+<tr>
+<td>target entropy scale</td>
+<td><code>0.5</code>, <code>1.0</code> (times <code>-dim(A)</code>)</td>
+</tr>
+<tr>
+<td>gradient steps per env step</td>
+<td><code>0.25</code>, <code>0.5</code>, <code>1.0</code></td>
+</tr>
+<tr>
+<td><code>n_envs</code></td>
+<td><code>16</code>, <code>64</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>PPO</strong></p>
+<table>
+<thead>
+<tr>
+<th>parameter</th>
+<th>values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rollout length</td>
+<td><code>128</code>, <code>512</code></td>
+</tr>
+<tr>
+<td>clip range</td>
+<td><code>0.1</code>, <code>0.2</code>, <code>0.3</code></td>
+</tr>
+<tr>
+<td>entropy coefficient</td>
+<td>log-uniform <code>[1e-5, 1e-2]</code></td>
+</tr>
+<tr>
+<td>GAE <code>lambda</code></td>
+<td><code>0.9</code>, <code>0.95</code>, <code>0.99</code></td>
+</tr>
+<tr>
+<td>epochs per batch</td>
+<td><code>4</code>, <code>10</code></td>
+</tr>
+<tr>
+<td><code>n_envs</code></td>
+<td><code>64</code>, <code>256</code></td>
+</tr>
+</tbody>
+</table>
+<p>Ranges are the conventional ones for continuous control rather than anything
+bespoke; the point is that they were chosen before any result existed, not that
+they are optimal. Two entries deserve their exclusions explained. <code>gamma</code> is
+fixed because it sets what the agent is asked to optimise, and tuning the
+objective is not tuning the agent. Observation normalisation is fixed because
+the alternative is not a worse agent but a different experiment -- see below.</p>
+<p>Budget: <strong>64 TPE trials per environment per algorithm</strong>, 3 agent seeds each,
+selected on the mean of the trial's seeds. Roughly proportionate to what the
+classical side received: the aircraft PID search is a coordinate descent over
+seven gains, and the glass furnace's is a 90-point grid.</p>
+<p><strong>Observation normalisation is on, always, and is not a tuned choice.</strong>
+Observations span 9e-3 to 8.4e3 across the suite and about four orders of
+magnitude <em>within</em> single environments — an aircraft reports altitude in
+thousands of metres beside angles in radians. Without normalisation the
+experiment would partly measure a network's tolerance of unscaled inputs. Every
+run uses a running normaliser, and the fact is stated rather than swept into a
+hyperparameter table.</p>
+<h2 id="8-sample-budget-reported-as-a-curve">8. Sample budget, reported as a curve<a class="headerlink" href="#8-sample-budget-reported-as-a-curve" title="Permanent link">&para;</a></h2>
+<p>"Can RL beat a PID" has no answer without "at what cost". A policy that wins
+after 50 million environment steps has not answered the industrial question,
+because nobody runs 50 million steps on a real furnace.</p>
+<p>Train to a fixed cap and report the <strong>learning curve</strong>, with results tabulated at
+three budgets: <strong>1e5, 1e6 and 1e7</strong> environment steps. The cheapest column is the
+one an engineer reads; the most expensive is the one that says whether the
+method can do it at all. A single final number would hide the most
+decision-relevant fact in the experiment.</p>
+<p>Wall-clock and total environment steps are recorded alongside every result.</p>
+<h2 id="9-seeds">9. Seeds<a class="headerlink" href="#9-seeds" title="Permanent link">&para;</a></h2>
+<p>Two distinct axes, routinely conflated:</p>
+<ul>
+<li>the <strong>agent seed</strong> — network initialisation, exploration, batch order;</li>
+<li>the <strong>episode seed</strong> — a scenario's draw: its start, its disturbances and its
+  events.</li>
+</ul>
+<p>Variation is reported over <strong>agent seeds</strong>: 30 training runs, agent seeds 10 to
+39 (0 to 2 tune, section 7). Each is evaluated once on the <strong>same fixed set of
+episodes</strong> the reference was recorded on, which is what makes the comparison
+paired. Episode seeds come in blocks, the same in every scenario:</p>
+<table>
+<thead>
+<tr>
+<th>block</th>
+<th>episode seeds</th>
+<th>read by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ladder</td>
+<td>100 to 109</td>
+<td>the reference's design and the charter's four lines (J1, J3)</td>
+</tr>
+<tr>
+<td>scoring</td>
+<td>200 to 209</td>
+<td>the one final scoring run, and the reference's anchor line (J4)</td>
+</tr>
+<tr>
+<td>validation</td>
+<td>300 to 349</td>
+<td>every choice of checkpoint, hyperparameter or stopping point</td>
+</tr>
+</tbody>
+</table>
+<p>J2's acceptance seeds come from a hash of the commit, above 1000. Training draws
+its own episodes, from the stream or from seeds outside these blocks.</p>
+<p>Thirty is affordable: in JAX, compilation dominates, so a hundred seeds cost
+little more than one (15.8 s against 18.4 s on <code>Plane3DCircle</code> in Ajax). Small
+seed counts have misled this project three times, each overturned by widening
+the count.</p>
+<h2 id="10-the-expert-based-arm">10. The expert-based arm<a class="headerlink" href="#10-the-expert-based-arm" title="Permanent link">&para;</a></h2>
+<p>Three structures, answering progressively weaker versions of Q2. The first is
+the headline.</p>
+<p><strong>Residual policy (primary).</strong></p>
+<div class="highlight"><pre><span></span><code>a = clip(PID(obs) + alpha * (high - low) / 2 * pi_theta(obs), low, high)
+</code></pre></div>
+<p>The agent learns a bounded correction to the shipped controller: <code>pi_theta</code>
+outputs values in [-1, 1], and <code>alpha</code> is the correction's share of the action
+range. This is the
+right primary for four reasons: it answers Q2 literally; it is the form industry
+would actually deploy, since deviation from a known-good controller is bounded by
+construction; it degrades gracefully, because <code>pi_theta -&gt; 0</code> recovers the PID
+exactly; and its failure mode is visible rather than silent.</p>
+<p><code>alpha</code> is swept over <code>{0.1, 0.25, 1.0}</code> and always reported. The sweep is not a
+detail — at <code>alpha = 1</code> the residual can overwrite the expert entirely and the
+method degenerates toward tabula rasa with an unusual prior. Showing the sweep is
+what separates "learning improved the PID" from "learning ignored the PID", and
+without it the claim is unfalsifiable.</p>
+<p><strong>Expert-guided exploration (secondary).</strong> Expert actions mixed into exploration
+on an annealed schedule; Ajax implements this directly. Answers a weaker
+question — whether the expert helps the agent <em>find</em> a good policy — while
+leaving the final policy unconstrained.</p>
+<p><strong>Behavioural cloning then fine-tuning (tertiary).</strong> Pretrain on expert
+trajectories, then train normally. The weakest form, because the expert's
+influence decays with no guarantee and the result after enough steps is
+indistinguishable from tabula rasa.</p>
+<h2 id="11-controls">11. Controls<a class="headerlink" href="#11-controls" title="Permanent link">&para;</a></h2>
+<p>Every scored task's page carries the charter's four lines (J3), so a result is
+bracketed rather than floating:</p>
+<table>
+<thead>
+<tr>
+<th>line</th>
+<th>what it establishes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>best null policy</td>
+<td>that the task has a control problem</td>
+</tr>
+<tr>
+<td><strong>reference</strong></td>
+<td><strong>the peer, and the headline's anchor</strong></td>
+</tr>
+<tr>
+<td>MPC</td>
+<td>the model-based, full-state plan, as context</td>
+</tr>
+<tr>
+<td>ceiling</td>
+<td>the best known plan with foresight, as context</td>
+</tr>
+</tbody>
+</table>
+<p>The reference's anchor line on the scoring seeds, in the task's charter record
+(<code>data/charter/&lt;task&gt;.json</code>), is what a learned policy is compared against. The
+shipped PID and MPC rows in <code>src/target_gym/data/baseline_returns/</code> are the
+tracking protocol's, ten episode seeds each.</p>
+<p>No random-policy floor is recorded: on a setpoint task it is a number everyone
+can predict. The conformance suite already asserts that every PID beats the
+best constant action.</p>
+<p>Null policies are the row below those: what does no real control, such as a
+constant action or a static table of the target. If one passes for the expert, the
+task has no control problem to learn. <code>target_gym.null_policies.null_policies(name)</code>
+returns them as policies for <code>benchmark.run_policy</code>, and each task's results on the
+held-out seeds are in <code>records.load("credibility")</code>.</p>
+<h2 id="12-how-to-read-the-result">12. How to read the result<a class="headerlink" href="#12-how-to-read-the-result" title="Permanent link">&para;</a></h2>
+<p><strong>If RL loses</strong>, the result is on trial rather than the environments, and it has
+to survive "your agent was under-trained". Cross-check three or four
+environments against stable-baselines3, the opt-in <code>agent</code> group
+(<code>uv sync --group agent</code>) with a working PPO smoke test. If the two agree within noise, the JAX numbers inherit that
+credibility; if they do not, that is a finding worth having before publishing.</p>
+<p><strong>If RL wins</strong>, check what it beat. This library has shipped a PID pinned to the
+edge of its search grid, and one that could not fly a third of its task's radius
+range. A win against a defective baseline measures the defect.</p>
+<p><strong>If RL wins on a partially observed environment</strong>, suspect a simulator exploit
+before celebrating. The figure-8's reward once paid for tracking precision its
+own error metric could not resolve — an aircraft flying the commanded curve
+exactly was scored as 66 m off it. A learned policy is far better than a PID at
+finding that kind of seam, and check 11 of the model review checklist exists
+because of it.</p>
+<h2 id="13-what-is-recorded">13. What is recorded<a class="headerlink" href="#13-what-is-recorded" title="Permanent link">&para;</a></h2>
+<p>Every run is written through <code>target_gym.rl_results.record_result</code>, which stamps
+the environment fingerprint so a result cannot outlive the environment it
+describes. A run whose agent used the expert, in training or at deployment,
+passes <code>expert_based=True</code> to stamp the expert fingerprint too, so retuning the
+expert marks it stale. A run on the charter's protocol passes <code>costs</code> and <code>seeds</code>
+too, each run's cost on each scoring seed of each scenario, which stamps the
+charter's fingerprints of its reference (section 4). See
+<a href="../rl-baselines/">docs/rl-baselines.md</a>.</p>
+<p>Tags distinguish the arms: <code>{algorithm}/{tabula|residual-a0.25|guided}/{budget}</code>.
+Learning curves are stored alongside the final returns, since section 8 makes
+them part of the result rather than a diagnostic.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; Yann Berthelot
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.top", "navigation.indexes", "toc.follow", "content.code.copy", "content.action.edit", "search.suggest", "search.highlight"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+        <script src="../javascripts/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+        <script src="../javascripts/results-chart.js"></script>
+      
+    
+  </body>
+</html>
