@@ -277,6 +277,7 @@ markers = [
     "large: closed-loop or multi-seed behaviour that only shows at the scored length; runs on merges to main",
     "records: reads the rows the re-record label writes; CI runs these in the records job",
     "solo: compiles so much it fills a CI runner alone (about 11 GB); CI runs these on one worker after the tier",
+    "oversize: needs more memory than a 16 GB CI runner has, even alone; hosted CI leaves these out, and a release runs them on a machine with the memory first",
     "agent: needs the opt-in agent group (stable-baselines3, torch) and skips without it; CI runs these in the agent job",
     "learning: needs the opt-in learning group (ajax-rl, on Python 3.14) and skips without it; CI runs these in the learning job",
     "own_stack: a frozen line held to its v1 record on the Python and JAX that recorded it, and skipped elsewhere; CI runs these in the own-stack job",

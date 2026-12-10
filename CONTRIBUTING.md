@@ -65,6 +65,16 @@ with the version. It publishes only once the version's CHANGELOG entry is on
 `main` and those gates have passed on that exact commit, then creates the
 GitHub Release with that entry as its notes.
 
+Two large tests need more memory than a hosted runner has, even alone (about
+22.5 GB), so they carry the `oversize` marker, which CI leaves out. Before
+starting the Release workflow, the maintainer runs them on `main`'s commit on a
+machine with at least 24 GB of memory, and starts the release only if they
+pass:
+
+```bash
+uv run pytest -q -n 0 -m oversize
+```
+
 ## Style
 
 `ruff` lints and formats (`ruff format`), both enforced in CI and configured in
