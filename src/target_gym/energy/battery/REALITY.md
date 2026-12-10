@@ -244,7 +244,7 @@ changes, never under-delivery. [NESO-ST, para. 6.11-6.13; PJM-M12, sec. 4.4.5]
   https://docs.nrel.gov/docs/fy25osti/93281.pdf
 - **Photos or videos of real BESS control screens:** none found to cite.
 
-## 7. Prices (added for Amendment 3, fetched once, 2026-11-08)
+## 7. Prices (fetched once)
 
 - **GB day-ahead prices.** Mean GBP 74.0/MWh in 2024 and GBP 81.2 in 2025. The
   highest hourly price was GBP 491.0 (12 Dec 2024, 16:00) and GBP 958.5 (22 Jan
@@ -265,9 +265,9 @@ Sources for this section:
   response in January 2024, 4 Jan 2024.
   https://modoenergy.com/research/battery-energy-storage-revenue-janauary-2024-balancing-mechanism-wholesale-frequency-response-stack-capacity-market-triads
 
-## Added by the fix session (fetched once, 2026-11-08)
+## Further rules and cell data (read once)
 
-These were read once, by text extraction of the PDFs, and not re-fetched.
+Read once, by text extraction of the PDFs.
 
 - **Gate closure (GB).** Physical Notifications serve as the Operational
   Baseline "for an upcoming Settlement Period". Gate Closure is "the time 60
@@ -338,12 +338,11 @@ These were read once, by text extraction of the PDFs, and not re-fetched.
 
 ## How often each window occurs
 
-Added 2026-11-08 for the frequency-weighted headline: no source in this record
-gives how many EFA blocks a year hold a price spike, a negative hour, a long
-one-way frequency deviation or a BMS error near its outliers; the weights are
-ours (PHYSICS.md).
+No source in this record gives how many EFA blocks a year hold a price spike,
+a negative hour, a long one-way frequency deviation or a BMS error near its
+outliers, so the weights are ours (PHYSICS.md).
 
-### Stream numbers, second search (2026-11-11)
+### Stream numbers
 
 Every figure below was read once and confirmed on a second fetch.
 

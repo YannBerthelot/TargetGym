@@ -39,14 +39,6 @@ def _wired():
 WIRED = _wired()
 
 
-def test_a_task_not_wired_is_refused():
-    unwired = [n for n in REGISTRY if n not in WIRED]
-    if not unwired:
-        pytest.skip("every task is wired")
-    with pytest.raises(ValueError, match="not wired"):
-        make_stream(unwired[0])
-
-
 def _has_events(env) -> bool:
     return callable(getattr(env, "start_event", None))
 

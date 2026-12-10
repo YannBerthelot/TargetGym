@@ -16,13 +16,13 @@ Every task by its registry name, from the package root:
 | `make(name, scenario=None, **overrides)` | `(env, params)`: the environment and its scored configuration, or one of its scenarios, with `overrides` replacing single fields |
 | `list_scenarios(name)` | Each scenario's share of operating time, the weight the score gives it |
 | `make_expert(name)` | The shipped expert: `memory = expert.reset()`, then `action, memory = expert.step(memory, obs)`, in a Python loop or under `jit` and `vmap`; `expert.params` holds its gains |
-| `make_reference(name)` | A scored task's reference, the controller the charter's headline compares with, stepped as the expert is; `ref.params(scenario)` is the configuration its line runs on |
+| `make_reference(name)` | A scored task's reference, the controller `score` compares with, stepped as the expert is; `ref.params(scenario)` is the configuration its line runs on |
 | `FullState(policy)` | A `policy(obs, state)` given the simulator's true state; every other policy is called with the observation alone |
 | `make_oracle(name, params=None)` | The full-state MPC, reset and planning on the mean disturbance |
 | `make_gymnasium(name, render_mode=None, stream=False, **overrides)` | A Gymnasium environment on the scored configuration; `stream=True` gives the continuing plant |
 | `make_stream(name, length=None)` | The task as a [continuing plant](continuing-tasks.md): it never ends, and the reset key fixes its world |
 | `list_envs(group=None)` | Registry names, of every task or of one group |
-| `score(name, policy, seeds=None, jit=True)` | The charter's comparison on a scored task: the saving over the reference with its interval, one row per scenario, and the record's lines and room |
+| `score(name, policy, seeds=None, jit=True)` | The comparison on a scored task: the saving over the reference with its interval, one row per scenario, and the record's lines and room |
 | `score_policy(name, policy, seeds=10, params=None)` | On a scored task, `score`'s comparison; elsewhere, or with `params`, `policy(obs) -> action` against the expert and the ceiling (`target_gym.scoring`) |
 
 ```python
@@ -90,6 +90,7 @@ print(len(REGISTRY), "environments in", len(GROUPS), "groups")
 | `target_gym.render_kit` | The dashboard toolkit. Stable enough to build on, but its primitives are still moving. |
 | `target_gym.utils` | Small numeric helpers. Video writing lives in `target_gym.video`. |
 | `target_gym.benchmark` | One policy interface and a paired runner over every task (`Policy`, `TaskInfo`, `run_policy`, `run_policy_on_benchmark`, `shipped_policy`). `run_policy` is the one rollout loop, and `episode_keys` its key convention: a fresh key every step. New; its `TaskInfo.extras` conventions are still settling with its first downstream user. |
+| `target_gym.certified` | New in 0.8.0: `value(task, policy, scenario=None)`, a policy's expected score with its standard error, and `gap(task, policy, plant)`, the sim-to-real gap on a hidden plant ([Certified values](certified-evaluation.md)). Its estimators may still change. |
 
 ## Deprecated
 

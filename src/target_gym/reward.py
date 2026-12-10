@@ -38,9 +38,8 @@ def running_cost(quantity, c_hold, weight=1.0, xp=jnp):
     bill charges it: a saving below ``c_hold`` pays, and swinging around it
     costs nothing extra.
 
-    ``c_hold`` must be positive: it is a measured MPC consumption, and a plant
-    whose controller consumes nothing while holding has no running cost to
-    charge.
+    ``c_hold`` must be positive: a plant whose controller consumes nothing
+    while holding has no running cost to charge.
     """
     return weight * quantity / c_hold
 

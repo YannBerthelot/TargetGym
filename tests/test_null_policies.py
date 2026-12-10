@@ -40,28 +40,15 @@ FIT = _script()
 fit_table, i_gains, simc_i_gain = FIT.fit_table, FIT.i_gains, FIT.simc_i_gain
 
 
-#: What an aircraft expert loses to, until PR 9. TECS's ``time_const`` of 2 pulls
-#: past the limit load on a height capture, and each trip costs far more than a
-#: null policy's error. With the protocol's start of 5 all seven tasks pass.
-_STALE_TECS = "PR 9: TECS's time_const 2 trips the new envelope; at 5 this passes"
-
 #: The tasks a null policy beats today, each a finding of the industrial review.
-#: The PR that fixes one removes its line. ``reactor``'s stays, with no PR to remove
-#: it: its win is an exception the owner accepted, so the mark shows if it ever stops.
-KNOWN = {
-    "formation": "the hold's gains predate the envelope and the 0.03 rad/s route; "
-    "PR 9 retunes it",
-    "patrol_range_bearing": "the estimator's filter predates the 0.03 rad/s route; "
-    "PR 9 replaces it",
-    "plane": _STALE_TECS,
-    "plane3d_circle": _STALE_TECS,
-    "plane3d_figure8": _STALE_TECS,
-    "plane3d_heading": _STALE_TECS,
-    "plane3d_racetrack": _STALE_TECS,
-    "plane_energy": _STALE_TECS,
-    "plane_sine": _STALE_TECS,
-    "reactor": "Accepted exception, 2026-11-07: an integrator on Tavg beats the rod "
-    "program's dead band at the $1 rod step, which the owner kept",
+#: The PR that fixes one removes its line. None does on the large tier of
+#: 2026-12-02, where every earlier line passed: the aircraft, formation and
+#: patrol experts no longer lose to a null policy, and the reactor's accepted
+#: exception of 2026-11-07, an integrator on Tavg beating the rod program's dead
+#: band, no longer holds. four_tank's line is a known failure on a task outside
+#: the scored suite (owner, 2026-12-02).
+KNOWN: dict[str, str] = {
+    "four_tank": "the table policy wins on all 10 seeds, ratio 1.20: https://github.com/YannBerthelot/TargetGym/issues/371",
 }
 
 

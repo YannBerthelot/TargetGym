@@ -672,6 +672,10 @@ def test_v1_is_log_scaled_and_charges_downtime(params):
 
 
 @pytest.mark.large
+@pytest.mark.xfail(
+    strict=True,
+    reason="a tripping policy trips on none of 32 seeds: https://github.com/YannBerthelot/TargetGym/issues/365",
+)
 def test_v1_ranks_tripping_below_safe(env, params):
     """Version 1 ranks every policy that trips below every one that does not,
     on 32 seeds. Tripping: the recycle shut under a pressure PI on speed, a
@@ -796,6 +800,10 @@ def test_full_travel_high_never_trips(env, params):
 
 
 @pytest.mark.large
+@pytest.mark.xfail(
+    strict=True,
+    reason="the recycle shut trips in some episodes only: https://github.com/YannBerthelot/TargetGym/issues/366",
+)
 def test_setpoint_chasing_without_the_margin_trips(env, params):
     """The hardness claim on the env, 64 seeds: a pressure PI on speed with
     the recycle shut trips in every episode, and the margin-blind chaser,

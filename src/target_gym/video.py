@@ -41,7 +41,8 @@ def save_video(
         folder: folder to save the video
         episode_index: index for the filename
         FPS: frames per second
-        params: optional environment parameters
+        params: the parameters the episode resets and steps on, by default
+            ``env.default_params``
         seed: optional seed for environment reset
         format: output format, "mp4" or "gif"
     Returns:
@@ -66,20 +67,14 @@ def save_video(
         )
     except (TypeError, ValueError):
         needs_state = False
-    if seed is not None:
-        key = jax.random.PRNGKey(seed=seed)
-        obs_state = (
-            env.reset(seed=seed)
-            if not hasattr(env, "default_params")
-            else env.reset(key=key, params=env.default_params)
-        )
+    # The episode resets and steps on the same params.
+    if params is None and hasattr(env, "default_params"):
+        params = env.default_params
+    key = jax.random.PRNGKey(seed=42 if seed is None else seed)
+    if hasattr(env, "default_params"):
+        obs_state = env.reset(key=key, params=params)
     else:
-        key = jax.random.PRNGKey(seed=42)
-        obs_state = (
-            env.reset()
-            if not hasattr(env, "default_params")
-            else env.reset(key=key, params=env.default_params)
-        )
+        obs_state = env.reset() if seed is None else env.reset(seed=seed)
 
     if isinstance(obs_state, tuple) and len(obs_state) == 2:
         obs, state = obs_state
@@ -112,8 +107,6 @@ def save_video(
             obs, state, reward, terminated, info = env.step(state, action, params)
         states.append(to_state_dict(state))
         rewards += reward
-        if params is None and hasattr(env, "default_params"):
-            params = env.default_params
         truncated = state.time >= params.max_steps_in_episode
         done = bool(terminated) | bool(truncated)
 

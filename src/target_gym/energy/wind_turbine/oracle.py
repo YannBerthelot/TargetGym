@@ -26,38 +26,28 @@ section 5.4), run by ``target_gym.oracles.controller.Oracle``:
   the env's rainflow count of the base moment (ASTM E1049), which reads the
   history's turning points and so can't be planned through by a gradient
   planner. It is planned by online rainflow counting (Loew and Bottasso, WES 7,
-  1605, 2022): the count is run outside the solver on a plan's own moments
-  (``rainflow_rows``), which pairs up the record's turning points, and frozen
-  in the data as rows. Each pair's range is charged at its two ends: about the
-  partner's moment where the partner is already past, exactly, and about the
-  pair's midpoint where both ends are in the plan, |a - b|^m <= 2^(m-1) (|a -
-  c|^m + |b - c|^m), which is exact at the plan the rows were counted on and
-  never under the count elsewhere. A driver re-solves on the new plan's rows
-  until they stop changing. With no rows (the registry's receding slot) the
-  fatigue is not planned. The receding slot keeps the speed's resting target
-  at rated (G12); the ceiling plans the score alone;
+  1605, 2022): the count is run outside the solver on a plan's own moments and
+  frozen in the data as rows (``rainflow_rows``), and a driver re-solves on
+  the new plan's rows until they stop changing. With no rows (the registry's
+  receding slot) the fatigue is not planned. The receding slot keeps the
+  speed's resting target at rated (G12); the ceiling plans the score alone;
 - limit: on every visited state, the rotor speed under the safety system's
   overspeed level less K11h's hold, and the overspeed supervisor's margin h
   (``env.supervisor_margin``, on the model's own acceleration) under the h at
   which its level sigmoid(h / eps) is ``SUPERVISOR_LEVEL``, as one row, their
-  smooth maximum, elastic at the trip cost per unit (T3). The row bounds that
-  margin term alone: the plant's level s is the smooth maximum of it and the
-  gust look-ahead (``env.run_on``), which the row leaves out. The model leaves
-  the supervisor's blend out, which moves a command s of the way to feather, so
-  the model is the plant's only while s is small. Run in closed loop on the
-  plant (2026-12-08), normal turbulence kept s under 4e-4 at 19 and 25 m/s;
-  in the extreme operating gust the row held the margin term under the level
-  while the look-ahead took s to 1.6e-3 at 19 m/s and 0.015 at 25 m/s (Iref
-  0.14), 3.5e-3 and 0.11 at Iref 0.16. The hold is the trip's alone;
+  smooth maximum, elastic at the trip cost per unit (T3). The row leaves out
+  the level's gust look-ahead (``env.run_on``), and the model leaves out the
+  supervisor's blend, which moves a command s of the way to feather, so the
+  model is the plant's only while s is small (closed-loop checks in PHYSICS.md
+  sec. 9). The hold is the trip's alone;
 - the converter's power limit: the env loads the rotor with no more torque than
   delivers the set point (``env.compute_velocity``). The model keeps its torque
   free and pays for power above the set point at ten times the energy price, a
   surrogate (the env charges nothing there: it never delivers it), so a plan
   stays where the model and the env agree. Ten times is ours: an exact penalty
-  only has to exceed what shedding power can buy. The solver's
-  model reads the tables smoothed, so a plan resting on the set point there
-  ends a little over it on the exact ones: a ceiling's plan is trimmed to the
-  cap on the exact tables before the env runs it (``trim_plan``);
+  only has to exceed what shedding power can buy. The solver's model reads the
+  tables smoothed, so a ceiling's plan is trimmed to the cap on the exact
+  tables before the env runs it (``trim_plan``);
 - dropped guards (T4): the speed and wind floors, and the pitch and torque
   clips after the step, since a ramp toward an in-range command stays in range.
 
@@ -259,7 +249,7 @@ def wind_step(env, p, x, v, t, task, widths):
 #: The share of the set point a trimmed plan keeps under it (``trim_plan``). Off
 #: the cap the float32 plant follows a float64 plan: over an episode's 2400
 #: steps no step clipped and the speeds ended 1.2e-5 of rated apart (normal
-#: seed 102, 2026-11-24).
+#: seed 102).
 TRIM_MARGIN = 1.0e-5
 
 
@@ -269,15 +259,12 @@ def trim_plan(env, p, task, x0, moves):
     plant's exact tables (owner, 2026-11-24).
 
     The solver's model reads Cp and Ct smoothed (K2), so a plan that rests on
-    the set point there ends over it on the exact tables: by 0.8 to 11 kW of
-    5 MW on the plans measured, and by 0 W in its own model, so the price on
-    the model's excess does not see it. The env runs a plan open loop, each
-    move from the torque the plant is at (``wind_model``'s action): where the
-    plant ends a step over the set point the converter clips its torque, the
-    moves that follow start from the clipped torque, and the rotor is braked
-    less than planned from then on. Plans 3.8 to 5.5 kW over tripped the plant
-    on every re-solve of normal seed 102, and one 11 kW over on near_rated seed
-    101 (2026-11-24).
+    the set point there ends over it on the exact tables (by 0.8 to 11 kW of
+    5 MW on the plans measured), which the price on the model's excess does not
+    see. The env runs a plan open loop, each move from the torque the plant is
+    at (``wind_model``'s action): where the plant ends a step over the set
+    point the converter clips its torque, and the rotor is braked less than
+    planned from then on. Untrimmed plans 3.8 to 11 kW over tripped the plant.
 
     So the plan is run here on the exact tables (width 0), toward the pitch and
     torque it asks for after every step. Where a step would end over the set
@@ -329,7 +316,8 @@ def rainflow_rows(stack, depth, moment, moments, exponent):
       its moment and the scale ``count^(1/m)``, so the row is the range itself.
     - Partner at another step of the plan: the centre is the pair's midpoint on
       this plan and the scale ``(2^(m-1) count)^(1/m)`` at both ends, which
-      adds up to the range's own charge at this plan.
+      adds up to the range's own charge at this plan and is never under it
+      elsewhere: |a - b|^m <= 2^(m-1) (|a - c|^m + |b - c|^m).
     - ``constant``, (MN m)^m: the ranges between two past points, less what the
       record has been charged already (its open ranges as half cycles).
 
@@ -421,9 +409,7 @@ def wind_model(
     width = float(p.supervisor_width) * float(rated)
     # h where s is SUPERVISOR_LEVEL, and the trip's speed less K11h's hold: the
     # hold is the trip's alone (an unforecast gust carried over the supervisor's
-    # onset costs production, not a trip). Stacked on the supervisor's margin it
-    # put the ceiling under rated on normal, 0.98 times, and the MPC held the
-    # rotor there (2026-12-03).
+    # onset costs production, not a trip; PHYSICS.md sec. 9).
     edge = width * float(np.log(SUPERVISOR_LEVEL / (1.0 - SUPERVISOR_LEVEL)))
     trip = float(p.overspeed_factor * rated) - hold
     smooth = 0.1 * width
@@ -624,7 +610,7 @@ FILTERED = (
 #: The observing MPC's horizon, 0.25 s steps: 30 s, the horizon the item-5 probe
 #: measured the room at (docs/proposals/v1-wind-turbine.md), in place of the
 #: horizon file's 66.5 s. A solve's cost grows with the horizon, and at 30 s a
-#: window already takes about 6.5 h on bob (2026-11-29).
+#: window already takes about 6.5 h on bob.
 OBSERVING_HORIZON = 120
 
 

@@ -19,9 +19,18 @@ hide:
 [gallery](environments.md) with its own page and clip.
 
 **Five of them are scored:** `reactor`, `hvac`, `cstr`, `wind_turbine` and
-`distillation`. Each has a measured reference to beat and a ceiling, and their numbers are in
-[Baseline results](baseline-results.md). The other twenty run the same way
-and are not scored yet: each one's page says where it stands.
+`distillation`. Each ships a frozen reference controller to beat, the room an
+MPC reading only the observation found over it,
+[certified values](certified-evaluation.md) with their standard error and a
+[transfer record](transfer-track.md) on hidden plants. The other twenty run
+the same way and are not scored yet: each one's page says where it stands.
+
+Each scored task is frozen as `TargetGym/<task>-v1`, which `gymnasium.make`
+finds once `target_gym` is imported, and has a task card that says what the job
+is, what each trade-off costs and how each baseline did:
+[reactor](cards/reactor.md), [hvac](cards/hvac.md), [cstr](cards/cstr.md),
+[wind_turbine](cards/wind_turbine.md) and [distillation](cards/distillation.md).
+Read [Known limits](known-limits.md) before quoting a number.
 
 ---
 
@@ -74,10 +83,12 @@ these are the failure modes that come with it:
 | **Multi-timescale** | Millisecond neutronics against hour-long xenon; sub-second flame gas against 30 h glass residence |
 | **A trip the reward does not track** | A compressor trips when its flow margin to surge runs out. No reward term reads that margin, and the recycle valve that protects it has no tracked output of its own |
 
-Every environment ships a tuned PID, and 20 of the 25 ship an MPC (on
+Every environment ships a tuned PID, and 19 of the 25 ship an MPC (on
 `patrol_range_bearing` it reads the true state, a full-state bound), so a learned
-policy has something real to beat. The five without one, `plane`, `plane_energy`,
-`plane3d_heading`, `plane3d_racetrack` and `wake_surf`, say why on their pages. And **where a baseline is weak, the docs say how weak**.
+policy has something real to beat. The six without one, `plane`, `plane_energy`,
+`plane3d_heading`, `plane3d_racetrack`, `cstr` and `wake_surf`, say why on their
+pages; cstr's card records an MPC that reads only the observation. Where a
+baseline is weak, the docs say how weak.
 
 ## Documentation
 
@@ -92,7 +103,8 @@ policy has something real to beat. The five without one, `plane`, `plane_energy`
 - **Beat the reference**
 
     [Comparing an agent with the reference](comparing.md) ·
-    [Baseline results](baseline-results.md) ·
+    [Certified values](certified-evaluation.md) ·
+    [Transfer track](transfer-track.md) ·
     [RL protocol](rl-protocol.md) ·
     [RL results](rl-baselines.md)
 

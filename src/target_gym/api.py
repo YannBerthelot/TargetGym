@@ -120,7 +120,7 @@ class Expert:
         environment's units and bounds, and its memory after it."""
         return self._step(memory, obs)
 
-    # Deprecated in 0.8.0: one form replaces the three of 0.7.0.
+    # Deprecated: one form replaces the three of 0.7.0.
 
     def host(self):
         _deprecated("make_expert(name).host()")

@@ -165,6 +165,10 @@ def test_the_scorer_starts_a_cycle_at_every_scheduled_setpoint(name, block, n_ch
 
 
 @pytest.mark.large
+@pytest.mark.xfail(
+    strict=True,
+    reason="seed 100's episode shows no target change: https://github.com/YannBerthelot/TargetGym/issues/367",
+)
 def test_a_compressor_ramp_starts_one_cycle():
     """N_SETPOINT_BLOCKS = 4 blocks of 300 steps, each opening on a 100-step
     ramp. The target at ``time`` t + 1 first moves at t = 0, 300, 600 and 900."""

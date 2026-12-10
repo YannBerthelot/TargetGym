@@ -1,7 +1,7 @@
 # Wake surfing - A320 in trail
 
 !!! note "Under review"
-    Wake surfing - A320 in trail is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
+    Wake surfing - A320 in trail is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
 
 <p align="center"><img src="../../videos/wake_surf/pid_output.gif" width="480px"/></p>
 
@@ -82,7 +82,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 Not measured. A PID ships and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
 
-No MPC ships yet: the patrol's twin-autopilot oracle plans the slot, not the station's economy, and the shared solver is not wired to this task (owner, 2026-11-10).
+No MPC ships yet: the patrol's twin-autopilot oracle plans the slot, not the station's economy, and the shared solver is not wired to this task.
 
 ## Arguments
 

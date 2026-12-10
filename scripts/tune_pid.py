@@ -1,16 +1,11 @@
 #!/usr/bin/env python
 """
-Model-free PID gain tuner — relay autotuning (Astrom-Hagglund method).
+Model-free PID gain tuner, writing src/target_gym/data/pid_gains.json.
 
-Runs relay feedback experiments on each environment to extract ultimate gain
-(Ku) and period (Tu), then computes PID gains from standard tuning rules
-(AMIGO by default). Gains are computed at multiple operating points for
-gain scheduling.
-
-This is what industrial autotuners (Honeywell, ABB, Siemens) do on real
-plants. Budget: ~5 oscillation cycles per operating point, N=8 points
-per env → ~40 episodes of plant interaction. Realistic for commissioning
-a real control loop.
+Each row of ``TUNERS`` (the 2D aircraft and plane3d_heading) runs a coordinate
+descent on the shipped controller's own gains, scored on episode return.
+``--n-points`` and ``--tuning-rule`` are accepted and recorded, but no row
+reads them.
 
 Usage
 -----
@@ -19,20 +14,7 @@ Usage
     python scripts/tune_pid.py
 
     # Tune specific envs, re-tuning them if they already have gains
-    python scripts/tune_pid.py --envs glass_furnace reactor
-
-    # More operating points for finer gain scheduling
-    python scripts/tune_pid.py --n-points 16
-
-    # Different tuning rule
-    python scripts/tune_pid.py --tuning-rule tyreus_luyben
-
-Plane 3D tasks
---------------
-The plane3d tasks (heading, circle, figure8) use gradient-based tuning
-because they have multi-loop cascaded structures (altitude PID + heading
-PID + bank P) that don't decompose into relay experiments on a single
-SISO loop. These are kept as-is from pid_tuning.py.
+    python scripts/tune_pid.py --envs plane plane3d_heading
 """
 
 from __future__ import annotations
@@ -51,603 +33,17 @@ sys.path.insert(0, str(ROOT / "src"))
 
 
 # ---------------------------------------------------------------------------
-# Per-environment relay tuners
-# ---------------------------------------------------------------------------
-
-
-def _tune_plane(n_points: int, tuning_rule: str, **kw) -> dict:
-    """Plane 2D: relay on stick (altitude loop), power fixed at cruise."""
-    from target_gym.experts.relay_autotune import relay_sweep
-    from target_gym.plane.env import PlaneParams
-    from target_gym.plane.env_jax import Airplane2D
-
-    env = Airplane2D()
-    params = PlaneParams()
-
-    # obs: [x_dot, z, z_dot, theta, theta_dot, gamma, target_altitude, power, stick]
-    # Relay on stick (action index 1), power fixed at cruise (action index 0).
-    # Positive stick -> nose up -> altitude increases -> Kp > 0.
-    def reset_fn(key, p, t):
-        _, state = env.reset_env(key, p)
-        return state.replace(target_altitude=t, z=t)
-
-    res_stick = relay_sweep(
-        env,
-        params,
-        reset_fn,
-        state_index=1,  # z
-        setpoint_index=6,  # target_altitude
-        target_range=tuple(params.target_altitude_range),
-        n_points=n_points,
-        sign=1,
-        tuning_rule=tuning_rule,
-        relay_amplitude=0.3,
-        max_steps=10000,
-        action_dim=2,
-        action_index=1,
-    )
-
-    # Power loop: very slow, use conservative fixed gains from relay
-    res_power = relay_sweep(
-        env,
-        params,
-        reset_fn,
-        state_index=1,
-        setpoint_index=6,
-        target_range=tuple(params.target_altitude_range),
-        n_points=n_points,
-        sign=1,
-        tuning_rule=tuning_rule,
-        relay_amplitude=0.2,
-        max_steps=10000,
-        action_dim=2,
-        action_index=0,
-    )
-
-    mid = len(res_stick["operating_points"]) // 2
-    return {
-        "pid1": {
-            "Kp": round(res_power["Kp"][mid], 8),
-            "Ki": round(res_power["Ki"][mid], 8),
-            "Kd": round(res_power["Kd"][mid], 8),
-        },
-        "pid2": {
-            "Kp": round(res_stick["Kp"][mid], 8),
-            "Ki": round(res_stick["Ki"][mid], 8),
-            "Kd": round(res_stick["Kd"][mid], 8),
-        },
-        "gain_schedule_pid1": {
-            "operating_points": res_power["operating_points"],
-            "Kp": [round(k, 8) for k in res_power["Kp"]],
-            "Ki": [round(k, 8) for k in res_power["Ki"]],
-            "Kd": [round(k, 8) for k in res_power["Kd"]],
-        },
-        "gain_schedule_pid2": {
-            "operating_points": res_stick["operating_points"],
-            "Kp": [round(k, 8) for k in res_stick["Kp"]],
-            "Ki": [round(k, 8) for k in res_stick["Ki"]],
-            "Kd": [round(k, 8) for k in res_stick["Kd"]],
-        },
-        "tuning_rule": tuning_rule,
-        "note": "MIMO relay: pid1=power loop, pid2=stick loop, both on altitude error.",
-    }
-
-
-# ---------------------------------------------------------------------------
-# Plane3D tasks — sequential loop closing with relay autotuning.
-#
-# Each task has a cascaded multi-loop structure:
-#   inner:  bank angle (phi) → aileron       (P-controller)
-#   middle: task error → desired bank         (PID, task-specific)
-#   outer:  altitude error → stick            (PID)
-#   power:  fixed cruise                      (no feedback)
-#
-# A commissioning engineer would tune these inside-out, closing each loop
-# before exciting the next one — standard Skogestad practice for cascade
-# systems. Each sub-loop is treated as SISO and tuned with one relay
-# experiment at a representative operating point.
-# ---------------------------------------------------------------------------
-
-
-def _plane3d_bank_relay(env, params, tuning_rule, cruise_action, max_steps=3000):
-    """Step 1 (common): tune bank P-controller (phi → aileron) via relay."""
-    import numpy as np
-
-    from target_gym.experts.relay_autotune import relay_experiment
-
-    mid_alt = (params.target_altitude_range[0] + params.target_altitude_range[1]) / 2
-
-    def reset_level(key, p, _target):
-        _, st = env.reset_env(key, p)
-        return st.replace(target_altitude=mid_alt, z=mid_alt)
-
-    def build_bank_action(relay_out, obs):
-        return np.array([cruise_action, 0.0, float(np.clip(relay_out, -1, 1))])
-
-    res = relay_experiment(
-        env,
-        params,
-        reset_level,
-        state_index=6,
-        setpoint_index=6,
-        operating_point=0.0,
-        fixed_setpoint=0.0,  # desired bank = 0 (level)
-        relay_amplitude=0.5,
-        max_steps=max_steps,
-        build_action=build_bank_action,
-        action_bias=0.0,
-        plant_sign=1,
-        n_settle_cycles=1,
-        n_measure_cycles=3,
-    )
-
-    if res["success"]:
-        # P-only: Kp = 0.5 * Ku.  Negative because phi > desired → aileron < 0.
-        Kp_bank = -0.5 * res["Ku"]
-        print(f"    Ku={res['Ku']:.4f}, Tu={res['Tu']:.4f}s → Kp_bank={Kp_bank:.4f}")
-    else:
-        Kp_bank = -2.0
-        print(f"    Bank relay failed → fallback Kp_bank={Kp_bank}")
-
-    return Kp_bank
-
-
-def _plane3d_altitude_relay(
-    env,
-    params,
-    tuning_rule,
-    cruise_action,
-    n_points=8,
-    max_steps=10000,
-):
-    """Sweep altitude PID (z → stick) across target_altitude_range.
-
-    Matches the 2D Airplane2D methodology (relay_sweep, pick midpoint gain).
-    """
-    import numpy as np
-
-    from target_gym.experts.relay_autotune import relay_sweep
-
-    def reset_at_alt(key, p, target):
-        _, st = env.reset_env(key, p)
-        return st.replace(target_altitude=float(target), z=float(target))
-
-    def build_alt_action(relay_out, obs):
-        return np.array([cruise_action, float(np.clip(relay_out, -1, 1)), 0.0])
-
-    res = relay_sweep(
-        env,
-        params,
-        reset_at_alt,
-        state_index=2,
-        setpoint_index=10,
-        target_range=tuple(params.target_altitude_range),
-        n_points=n_points,
-        sign=1,
-        tuning_rule=tuning_rule,
-        relay_amplitude=0.3,
-        max_steps=max_steps,
-        action_dim=3,
-        action_index=1,
-        action_bias=0.0,
-        build_action=build_alt_action,
-    )
-    mid = len(res["operating_points"]) // 2
-    Kp, Ki, Kd = res["Kp"][mid], res["Ki"][mid], res["Kd"][mid]
-    if Kp is None:
-        Kp, Ki, Kd = 0.0005, 1e-5, 0.001
-        print("    All altitude relays failed → fallback gains")
-    return Kp, Ki, Kd
-
-
-def _plane3d_power_relay(
-    env,
-    params,
-    tuning_rule,
-    cruise_action,
-    n_points=8,
-    max_steps=10000,
-):
-    """Sweep power PID (z → power, stick=0) across target_altitude_range.
-
-    Mirrors the 2D Airplane2D pid1 methodology: altitude-error-to-power loop.
-    """
-    import numpy as np
-
-    from target_gym.experts.relay_autotune import relay_sweep
-
-    def reset_at_alt(key, p, target):
-        _, st = env.reset_env(key, p)
-        return st.replace(target_altitude=float(target), z=float(target))
-
-    def build_power_action(relay_out, obs):
-        return np.array([float(np.clip(relay_out, -1, 1)), 0.0, 0.0])
-
-    res = relay_sweep(
-        env,
-        params,
-        reset_at_alt,
-        state_index=2,
-        setpoint_index=10,
-        target_range=tuple(params.target_altitude_range),
-        n_points=n_points,
-        sign=1,
-        tuning_rule=tuning_rule,
-        relay_amplitude=0.2,
-        max_steps=max_steps,
-        action_dim=3,
-        action_index=0,
-        action_bias=cruise_action,
-        build_action=build_power_action,
-    )
-    mid = len(res["operating_points"]) // 2
-    Kp, Ki, Kd = res["Kp"][mid], res["Ki"][mid], res["Kd"][mid]
-    if Kp is None:
-        Kp, Ki, Kd = 2e-4, 5e-6, 0.0
-        print("    All power relays failed → fallback gains")
-    return Kp, Ki, Kd
-
-
-def _tune_plane3d_heading(n_points: int, tuning_rule: str, **kw) -> dict:
-    """Sequential relay: bank → heading → altitude (stick) → altitude (power)."""
-    import numpy as np
-
-    from target_gym.experts.relay_autotune import TUNING_RULES, relay_experiment
-    from target_gym.plane3d.env_jax import Plane3DHeading
-
-    env = Plane3DHeading()
-    params = env.default_params
-    rule_fn = TUNING_RULES[tuning_rule]
-    cruise_action = 0.6 * 2.0 - 1.0  # power 0.6 → action [-1, 1]
-
-    # ── Step 1: bank inner loop ──
-    print("  [1/3] Bank relay (phi → aileron)...")
-    Kp_bank = _plane3d_bank_relay(env, params, tuning_rule, cruise_action)
-
-    # ── Step 2: heading loop (ψ → desired_bank → [bank] → aileron) ──
-    print("  [2/3] Heading relay (ψ → desired_bank, bank loop closed)...")
-    mid_alt = (params.target_altitude_range[0] + params.target_altitude_range[1]) / 2
-
-    def reset_heading(key, p, _target):
-        _, st = env.reset_env(key, p)
-        return st.replace(target_altitude=mid_alt, z=mid_alt, target_heading=0.0)
-
-    def build_heading_action(relay_out, obs):
-        """relay_out = desired bank angle (rad); inner loop converts to aileron."""
-        phi = float(obs[6])
-        aileron = float(np.clip(Kp_bank * (phi - relay_out), -1, 1))
-        return np.array([cruise_action, 0.0, aileron])
-
-    def wrap_error(measured, setpoint):
-        return float(
-            np.arctan2(np.sin(setpoint - measured), np.cos(setpoint - measured))
-        )
-
-    hdg_res = relay_experiment(
-        env,
-        params,
-        reset_heading,
-        state_index=9,
-        setpoint_index=11,  # psi, target_heading
-        operating_point=0.0,
-        relay_amplitude=0.10,  # ±0.10 rad desired bank (~6°)
-        max_steps=5000,
-        build_action=build_heading_action,
-        error_fn=wrap_error,
-        action_bias=0.0,
-        plant_sign=1,
-        n_settle_cycles=2,
-        n_measure_cycles=3,
-    )
-
-    if hdg_res["success"]:
-        Kp_hdg, Ki_hdg, Kd_hdg = rule_fn(hdg_res["Ku"], hdg_res["Tu"])
-        print(
-            f"    Ku={hdg_res['Ku']:.4f}, Tu={hdg_res['Tu']:.2f}s → "
-            f"Kp={Kp_hdg:.4f}, Ki={Ki_hdg:.6f}, Kd={Kd_hdg:.4f}"
-        )
-    else:
-        Kp_hdg, Ki_hdg, Kd_hdg = 0.5, 0.0, 0.0
-        print("    Heading relay failed → fallback gains")
-
-    # ── Step 3: altitude loop (z → stick, level flight) ──
-    print("  [3/4] Altitude stick relay (z → stick)...")
-    Kp_alt, Ki_alt, Kd_alt = _plane3d_altitude_relay(
-        env,
-        params,
-        tuning_rule,
-        cruise_action,
-        n_points=n_points,
-    )
-
-    # ── Step 4: altitude loop (z → power, level flight) ──
-    print("  [4/4] Altitude power relay (z → power)...")
-    Kp_pow, Ki_pow, Kd_pow = _plane3d_power_relay(
-        env,
-        params,
-        tuning_rule,
-        cruise_action,
-        n_points=n_points,
-    )
-
-    return {
-        "alt": {"Kp": round(Kp_alt, 8), "Ki": round(Ki_alt, 8), "Kd": round(Kd_alt, 8)},
-        "hdg": {"Kp": round(Kp_hdg, 6), "Ki": round(Ki_hdg, 6), "Kd": round(Kd_hdg, 6)},
-        "bank": {"Kp": round(Kp_bank, 6)},
-        "power_pid": {
-            "Kp": round(Kp_pow, 8),
-            "Ki": round(Ki_pow, 8),
-            "Kd": round(Kd_pow, 8),
-        },
-        "power": 0.6,
-        "note": "Sequential relay autotuning: bank → heading → altitude stick → altitude power.",
-    }
-
-
-def _tune_plane3d_circle(n_points: int, tuning_rule: str, **kw) -> dict:
-    """Sequential relay: bank → radial → altitude."""
-    import numpy as np
-
-    from target_gym.experts.relay_autotune import TUNING_RULES, relay_experiment
-    from target_gym.plane3d.env_jax import Plane3DCircle
-
-    env = Plane3DCircle()
-    params = env.default_params
-    rule_fn = TUNING_RULES[tuning_rule]
-    cruise_action = 0.6 * 2.0 - 1.0
-    target_bank_rad = float(np.deg2rad(15.0))
-    max_bank_rad = float(np.deg2rad(25.0))
-
-    # ── Step 1: bank inner loop ──
-    print("  [1/3] Bank relay (phi → aileron)...")
-    Kp_bank = _plane3d_bank_relay(env, params, tuning_rule, cruise_action)
-
-    # ── Step 2: radial loop (distance error → bank correction → [bank] → aileron) ──
-    print("  [2/3] Radial relay (dist error → bank correction, bank loop closed)...")
-    mid_alt = (params.target_altitude_range[0] + params.target_altitude_range[1]) / 2
-    mid_rad = (params.target_radius_range[0] + params.target_radius_range[1]) / 2
-
-    def reset_circle(key, p, _target):
-        _, st = env.reset_env(key, p)
-        # Position on the circle (east of center, heading north = tangent)
-        return st.replace(
-            target_altitude=mid_alt,
-            z=mid_alt,
-            target_radius=mid_rad,
-            x=st.target_x + mid_rad,
-            y=st.target_y,
-        )
-
-    def measure_radial_dist(obs):
-        rel_x, rel_y = float(obs[11]), float(obs[12])
-        return float(np.sqrt(rel_x**2 + rel_y**2))
-
-    def build_radial_action(relay_out, obs):
-        """relay_out = bank correction (rad); add to nominal turn bank."""
-        phi = float(obs[6])
-        desired_bank = float(
-            np.clip(
-                target_bank_rad + relay_out,
-                -max_bank_rad,
-                max_bank_rad,
-            )
-        )
-        aileron = float(np.clip(Kp_bank * (phi - desired_bank), -1, 1))
-        return np.array([cruise_action, 0.0, aileron])
-
-    rad_res = relay_experiment(
-        env,
-        params,
-        reset_circle,
-        state_index=11,
-        setpoint_index=13,  # unused when measure_fn provided
-        operating_point=mid_rad,
-        measure_fn=measure_radial_dist,
-        fixed_setpoint=mid_rad,
-        relay_amplitude=0.08,  # ±0.08 rad bank correction (~5°)
-        max_steps=5000,
-        build_action=build_radial_action,
-        action_bias=0.0,
-        plant_sign=-1,  # more bank → smaller radius (neg gain)
-        n_settle_cycles=2,
-        n_measure_cycles=3,
-    )
-
-    if rad_res["success"]:
-        Kp_rad, Ki_rad, Kd_rad = rule_fn(rad_res["Ku"], rad_res["Tu"])
-        print(
-            f"    Ku={rad_res['Ku']:.6f}, Tu={rad_res['Tu']:.2f}s → "
-            f"Kp={Kp_rad:.6f}, Ki={Ki_rad:.8f}, Kd={Kd_rad:.6f}"
-        )
-    else:
-        Kp_rad, Ki_rad, Kd_rad = 1e-5, 0.0, 0.0
-        print("    Radial relay failed → fallback gains")
-
-    # ── Step 3: altitude loop (stick) ──
-    print("  [3/4] Altitude stick relay (z → stick)...")
-    Kp_alt, Ki_alt, Kd_alt = _plane3d_altitude_relay(
-        env,
-        params,
-        tuning_rule,
-        cruise_action,
-        n_points=n_points,
-    )
-
-    # ── Step 4: altitude loop (power) ──
-    print("  [4/4] Altitude power relay (z → power)...")
-    Kp_pow, Ki_pow, Kd_pow = _plane3d_power_relay(
-        env,
-        params,
-        tuning_rule,
-        cruise_action,
-        n_points=n_points,
-    )
-
-    return {
-        "alt": {"Kp": round(Kp_alt, 8), "Ki": round(Ki_alt, 8), "Kd": round(Kd_alt, 8)},
-        "rad": {"Kp": round(Kp_rad, 8), "Ki": round(Ki_rad, 8), "Kd": round(Kd_rad, 8)},
-        "bank": {"Kp": round(Kp_bank, 6)},
-        "power_pid": {
-            "Kp": round(Kp_pow, 8),
-            "Ki": round(Ki_pow, 8),
-            "Kd": round(Kd_pow, 8),
-        },
-        "power": 0.6,
-        "target_bank_deg": 15.0,
-        "note": "Sequential relay autotuning: bank → radial → altitude stick → altitude power.",
-    }
-
-
-def _tune_plane3d_figure8(n_points: int, tuning_rule: str, **kw) -> dict:
-    """Sequential relay: bank → heading (via relay) → altitude stick → altitude power.
-
-    The figure-8 PID tracks the twisted 3D lemniscate. Obs layout:
-      [... psi(9), target_alt(10), target_radius(11),
-       nearest_dx(12), nearest_dy(13), nearest_dz(14), tangent_heading(15), ...]
-    Altitude PID drives nearest_dz → 0; heading loop drives psi → tangent_heading
-    (relay is tuned at a point on the curve, matching the heading-task protocol).
-    """
-    import numpy as np
-
-    from target_gym.experts.relay_autotune import TUNING_RULES, relay_experiment
-    from target_gym.plane3d.env_jax import Plane3DFigureEight
-
-    env = Plane3DFigureEight()
-    params = env.default_params
-    rule_fn = TUNING_RULES[tuning_rule]
-    cruise_action = 0.6 * 2.0 - 1.0
-
-    # ── Step 1: bank inner loop ──
-    print("  [1/4] Bank relay (phi → aileron)...")
-    Kp_bank = _plane3d_bank_relay(env, params, tuning_rule, cruise_action)
-
-    # ── Step 2: heading loop (relay on desired_bank, bank closed) ──
-    # Fig-8's heading tracks a tangent that rotates around the curve; to stay
-    # consistent with the heading task we tune at a point where the tangent is
-    # locally stationary (treat fig-8 as "follow a fixed tangent direction"
-    # during the relay).
-    print("  [2/4] Heading relay (ψ → desired_bank, bank loop closed)...")
-    mid_alt = (params.target_altitude_range[0] + params.target_altitude_range[1]) / 2
-
-    def reset_fig8_heading(key, p, _target):
-        _, st = env.reset_env(key, p)
-        return st.replace(target_altitude=mid_alt, z=mid_alt, target_heading=0.0)
-
-    def build_heading_action(relay_out, obs):
-        phi = float(obs[6])
-        aileron = float(np.clip(Kp_bank * (phi - relay_out), -1, 1))
-        return np.array([cruise_action, 0.0, aileron])
-
-    def wrap_error(measured, setpoint):
-        return float(
-            np.arctan2(np.sin(setpoint - measured), np.cos(setpoint - measured))
-        )
-
-    hdg_res = relay_experiment(
-        env,
-        params,
-        reset_fig8_heading,
-        state_index=9,
-        setpoint_index=15,  # tangent_heading (figure-8 obs layout)
-        operating_point=0.0,
-        fixed_setpoint=0.0,
-        relay_amplitude=0.10,
-        max_steps=5000,
-        build_action=build_heading_action,
-        error_fn=wrap_error,
-        action_bias=0.0,
-        plant_sign=1,
-        n_settle_cycles=2,
-        n_measure_cycles=3,
-    )
-
-    if hdg_res["success"]:
-        Kp_hdg, Ki_hdg, Kd_hdg = rule_fn(hdg_res["Ku"], hdg_res["Tu"])
-        print(
-            f"    Ku={hdg_res['Ku']:.4f}, Tu={hdg_res['Tu']:.2f}s → "
-            f"Kp={Kp_hdg:.4f}, Ki={Ki_hdg:.6f}, Kd={Kd_hdg:.4f}"
-        )
-    else:
-        Kp_hdg, Ki_hdg, Kd_hdg = 0.5, 0.0, 0.0
-        print("    Heading relay failed → fallback gains")
-
-    # ── Step 3: altitude loop (stick) ──
-    print("  [3/4] Altitude stick relay (z → stick)...")
-    Kp_alt, Ki_alt, Kd_alt = _plane3d_altitude_relay(
-        env,
-        params,
-        tuning_rule,
-        cruise_action,
-        n_points=n_points,
-    )
-
-    # ── Step 4: altitude loop (power) ──
-    print("  [4/4] Altitude power relay (z → power)...")
-    Kp_pow, Ki_pow, Kd_pow = _plane3d_power_relay(
-        env,
-        params,
-        tuning_rule,
-        cruise_action,
-        n_points=n_points,
-    )
-
-    return {
-        "alt": {"Kp": round(Kp_alt, 8), "Ki": round(Ki_alt, 8), "Kd": round(Kd_alt, 8)},
-        "hdg": {"Kp": round(Kp_hdg, 6), "Ki": round(Ki_hdg, 6), "Kd": round(Kd_hdg, 6)},
-        "bank": {"Kp": round(Kp_bank, 6)},
-        "power_pid": {
-            "Kp": round(Kp_pow, 8),
-            "Ki": round(Ki_pow, 8),
-            "Kd": round(Kd_pow, 8),
-        },
-        "power": 0.6,
-        "note": "Sequential relay autotuning: bank → heading → altitude stick → altitude power.",
-    }
-
-
-# ---------------------------------------------------------------------------
-# Registry: env_name -> (tuner_fn, display_name)
-# ---------------------------------------------------------------------------
-
-# ---------------------------------------------------------------------------
 # Derivative-free search, for the aircraft
 # ---------------------------------------------------------------------------
 #
-# Neither existing method works on these plants, and both fail structurally
-# rather than by bad luck:
-#
-#   relay     "every operating point failed (no zero-crossings)" -- the
-#             altitude/power loop does not sustain a bang-bang oscillation, so
-#             Astrom-Hagglund has no Ku/Tu to extract. True of all three 3D tasks
-#             and of the figure-8 for longer.
-#   gradient  returns NaN gains: the loss evaluates and its gradient does not.
-#             Documented in tests/experts/test_pid_tuning.py as an xfail and not
-#             localised; the machinery there is already hardened against the
-#             obvious causes (post-terminal divergence, the where-VJP trap).
-#
-# Coordinate descent needs neither an oscillation nor a derivative -- only
-# forward rollouts, which are finite. It is slower and it is not going to find a
-# global optimum, but it does what the documented command promises: improve the
-# gains that are actually shipped, against the plant that is actually shipped.
-#
-# Scoring is episode return, which is what the benchmark reports, rather than a
-# tracking error that measures one term of a multi-objective reward -- that
-# mistake cost a lot of time when the MPC baselines were being judged.
+# Relay fails on these plants: the altitude/power loop does not sustain a
+# bang-bang oscillation, so there is no Ku/Tu to extract. Gradient tuning
+# returns NaN gains (tests/experts/test_pid_tuning.py). Coordinate descent
+# needs only forward rollouts. It finds no global optimum, but it improves the
+# shipped gains against the shipped plant. It scores episode return, which is
+# what the benchmark reports, not one tracking term of the reward.
 
 _SEARCH_FACTORS = (0.5, 0.7, 1.4, 2.0)
-
-
-def _controller_defaults(gains_key):
-    """Starting point for a controller that has never had a tuned entry.
-
-    ``plane_cascaded`` is the case this exists for. The 2D aircraft's shipped
-    autopilot reads that key, it has never been in
-    src/target_gym/data/pid_gains.json, and both tuners wrote ``plane`` instead --
-    a different, no-longer-shipped MIMO controller -- so ``make tuning-plane``
-    reported success and changed nothing. Seeding from the constructor's own
-    defaults is what the controller has in fact been running on.
-    """
-    return None
 
 
 def _task_experts(env_name):
@@ -675,7 +71,7 @@ def _task_defaults(env_name):
     """Starting point for a task added after the 21 that has no tuned entry
     yet: the ``DEFAULT_GAINS`` of its own package's experts.py.
 
-    None for the 21, so their start is what it always was.
+    None for the 21.
     """
     defaults = getattr(_task_experts(env_name), "DEFAULT_GAINS", None)
     return dict(defaults) if defaults else None
@@ -713,9 +109,7 @@ def _tune_aircraft_search(
     """Coordinate descent on the shipped controller's own gains.
 
     ``hold`` names dotted gain paths the search may not move, for gains whose
-    right value is set by something the episode return cannot see. Descending
-    the return is the whole method, so a gain the return is indifferent to,
-    or actively wrong about, has to be excluded rather than argued with.
+    right value is set by something the episode return cannot see.
 
     ``seeds`` is a count (seeds ``0 .. seeds - 1``) or the seeds themselves.
     """
@@ -729,11 +123,7 @@ def _tune_aircraft_search(
     params = spec.make_test_params(max_steps_in_episode=steps)
     seed_list = range(seeds) if isinstance(seeds, int) else list(seeds)
     all_gains = dict(pid_mod.load_gains())
-    start = (
-        all_gains.get(gains_key)
-        or _controller_defaults(gains_key)
-        or _task_defaults(env_name)
-    )
+    start = all_gains.get(gains_key) or _task_defaults(env_name)
     if not start:
         raise RuntimeError(
             f"{env_name}: no '{gains_key}' entry and no known defaults to start "
@@ -786,8 +176,7 @@ GAINS_KEY = {"plane": "plane_cascaded"}
 # Copies of a tuned entry, written with it. The plane_sine and plane_energy
 # oracles read their own copy of plane_cascaded (plane/oracle.py), a key
 # their oracle fingerprint collects, and tests/plane/test_plane_experts.py
-# holds each copy equal to it, so a retune that wrote plane_cascaded alone
-# left that test failing until the copies were edited by hand.
+# holds each copy equal to it.
 GAINS_COPIES = {"plane_cascaded": ("plane_sine_cascaded", "plane_energy_cascaded")}
 
 
@@ -827,10 +216,9 @@ TUNERS = {
 
 def _plain_run_envs():
     """The rows a run without ``--envs`` (``make tuning``) covers: those of the
-    21 tasks registered before the new task families, as before any was added.
-    A task added after them is tuned only when named
-    (``make tuning-<name>``), so its gains are set once, on purpose, before its
-    baselines are recorded."""
+    21 tasks registered before the new task families. A task added after them
+    is tuned only when named (``make tuning-<name>``), so its gains are set
+    once, on purpose, before its baselines are recorded."""
     from target_gym.registry import env_names
 
     first_21 = set(env_names()[:21])
@@ -844,7 +232,7 @@ def _plain_run_envs():
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Tune PID gains via relay autotuning and save to src/target_gym/data/pid_gains.json"
+        description="Tune PID gains by coordinate descent on episode return and save to src/target_gym/data/pid_gains.json"
     )
     parser.add_argument(
         "--envs",
@@ -908,9 +296,8 @@ def main():
         print(f"\n{'=' * 60}")
         print(f"Tuning {display}  (n_points={args.n_points}, rule={args.tuning_rule})")
         print("=" * 60)
-        # Some controllers read a different key than their environment name --
-        # the 2D aircraft's autopilot reads ``plane_cascaded`` -- so the tuner
-        # says where its result belongs rather than the caller assuming.
+        # Some controllers read a different key than their environment name
+        # (the 2D aircraft's autopilot reads ``plane_cascaded``).
         save_key = GAINS_KEY.get(env_name, env_name)
         gains[save_key] = tuner_fn(
             n_points=args.n_points,

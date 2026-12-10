@@ -1,7 +1,7 @@
 """The reference ladder's row for ``compressor_surge`` (docs/proposals/task-charter.md, J1).
 
 What the plant's datasheet and balances say, and nothing read from a score
-(PHYSICS.md, version 4, "What the reference ladder row needs"). The header pressure
+(PHYSICS.md, "What the reference ladder row needs"). The header pressure
 is a two-sided zone, 24 +- 1.2 kPa, with no cheap side of its own, so its loop on
 the drive speed holds the zone's centre. The cost lever is the recycle, cheapest
 shut: it rests where the steady balance keeps the machine on its control line, and

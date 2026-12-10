@@ -11,56 +11,52 @@ of the PDF file; the printed page number follows in brackets where it differs.
 
 ## Sources
 
-Each source was fetched twice. "Checked twice" means the second fetch confirmed
-every statement cited from it.
+Each source was fetched twice, and the second fetch confirmed every statement
+cited from it.
 
 - [S1] Luís, Astolfi, Kershenbaum, "Application of a Lyapunov-based nonlinear
   controller to a reactor with highly exothermic reactions", AIChE Annual
   Meeting 2005, paper 557c. Pilot CSTR (PARSEX) at Imperial College London.
   https://skoge.folk.ntnu.no/prost/proceedings/aiche-2005/non-topical/Non%20topical/papers/557c.pdf
-  Pages 3 to 6, Figure 1, Tables 1 to 4, Figure 2. Checked twice.
+  Pages 3 to 6, Figure 1, Tables 1 to 4, Figure 2.
 - [S2] US CSB, "T2 Laboratories, Inc. Runaway Reaction", Report 2008-3-I-FL,
   Board voting copy, 15 Sept 2009.
   https://www.csb.gov/assets/1/20/T2_Final_Copy_9_17_09.pdf?13900
-  Figures 8 and 9, PDF pages 12, 25, 27 to 33. Checked twice.
+  Figures 8 and 9, PDF pages 12, 25, 27 to 33.
 - [S3] US CSB, "Bayer CropScience LP, Pesticide Chemical Runaway Reaction
   Pressure Vessel Explosion", Report 2008-08-I-WV, 2011.
   https://www.csb.gov/assets/1/20/bayer_report_final.pdf
-  Figure 11, PDF pages 36 to 48. Checked twice.
+  Figure 11, PDF pages 36 to 48.
 - [S4] US CSB, "Morton International, Inc. Runaway Chemical Reaction", Report
   1998-06-I-NJ, 2000. https://www.csb.gov/assets/1/20/morton_report.pdf?13798
-  Figures 4, 5 and 14, PDF pages 20 to 36 and 48. Checked twice.
+  Figures 4, 5 and 14, PDF pages 20 to 36 and 48.
 - [S5] UK HSE, "Chemical reaction hazards and the risk of thermal runaway",
   INDG254(rev1), 2014. https://www.hse.gov.uk/pubns/indg254.pdf
-  Pages 1, 2 and 4. Checked twice.
+  Pages 1, 2 and 4.
 - [S6] Lipták (with Langford, Wade), "Jacket temp: thermocouple multiplexers"
   (Ask the Experts), Control Global, 14 Oct 2006.
   https://www.controlglobal.com/control/loop-control/article/11383011/jacket-temp-thermocouple-multiplexers
-  Checked twice.
 - [S7] Lipták (with Langford, Caro), "Ask the Experts: Cascade reactor
   temperature control", Control Global, 5 Oct 2018.
   https://www.controlglobal.com/articles/2018/ask-the-experts-cascade-reactor-temperature-control
-  Checked twice.
 - [S8] Pearson and Cordino (Herzog-Hart Corp), US Patent 4,744,408,
   "Temperature control method and apparatus", 1988.
   https://patents.google.com/patent/US4744408A/en  Figures 2, 3 and 6.
-  Checked twice.
 - [S9] Grady and Gregorovich (DuPont), US Patent 5,447,998, "Clear coat resins
   by continuous polymerization", 1995.
   https://patents.google.com/patent/US5447998A/en  Detailed description,
-  claims 1 and 3, Examples II and V. Checked twice.
+  claims 1 and 3, Examples II and V.
 - [S10] Delancey (WIKA), "Thermowells: what to know about response times in
   electrical temperature measurements", white paper WP007.
   https://www.wika.com/media/Others/EN-US/wp007_thermowells_en_us.pdf
-  Figures 2 and 3, PDF pages 4 and 6. Checked twice.
+  Figures 2 and 3, PDF pages 4 and 6.
 - [S11] Buchelli, Haynie, Wicker (Equistar), US Patent 7,786,227, "Monomer
   concentration prediction and control in a polymerization process", 2010.
   https://patents.google.com/patent/US7786227B2/en  Background and Figure 1
-  description. Checked twice.
+  description.
 - [S12] Cahill (Emerson), "Improving jacket heating and cooling temperature
   control", Emerson Automation Experts blog, 30 Jan 2019.
   https://www.emersonautomationexperts.com/2019/services-consulting-training/improving-jacket-heating-and-cooling-temperature-control/
-  Checked twice.
 
 ## The plant
 
@@ -247,26 +243,25 @@ How often a normal day and each bad day occur: not found in the sources read.
 
 ### Stream numbers, second search (2026-11-11)
 
-A second search looked for plant records, operator surveys and standards on
-how long a plant runs between upsets and how long each upset lasts. Every
-figure below was read once and confirmed on a second fetch.
+Searched plant records, operator surveys and standards for how long a plant
+runs between upsets and how long each upset lasts. Every figure below was
+confirmed on a second fetch.
 
 - **A normal day.** The ASM consortium's visits to large process plants found
   that abnormal situations "occur almost on a daily basis in most large
   process" plants; most are small, and they are more likely during startup,
-  feed changes, product grade changes and shutdown [ST1, p. 3]. The stream's
-  normal regime keeps its day, now sourced for a large plant.
+  feed changes, product grade changes and shutdown [ST1, p. 3].
 - **A shift.** Most US refineries have staffed process operations with two
   12-hour shifts since the 1990s, and 91.7 % of 351 refinery workers surveyed
   worked 12-hour shifts [ST2, pp. 118, 120]. Across 400 shift operations in
   all industries, 37 % ran 12-hour and 34 % 8-hour shifts [ST3]. Family range
-  8 to 12 h; the stream's 8 h is inside it. That an upset regime lasts a
-  shift, and brings one event a visit, is ours.
-- **Not found.** How long a cooling water interruption lasts: searched
-  cooling water failure durations and pump trip statistics, which gave
-  incident timelines only. How often the feed or the catalyst is changed and
-  how long a setpoint move holds were not searched further: a generic A to B
-  reactor has no plant record to search. The holds stay ours.
+  8 to 12 h. That an upset regime lasts a shift, and brings one event a
+  visit, is ours.
+- **Not found.** How long a cooling water interruption lasts: searches on
+  cooling water failure durations and pump trip statistics gave incident
+  timelines only. How often the feed or the catalyst is changed and how long a
+  setpoint move holds were not searched further: a generic A to B reactor has
+  no plant record to search. The holds stay ours.
 
 - [ST1] P. Bullemer, D. Reising, "Managing Human Reliability: An Abnormal
   Situation Management Historical Perspective", Mary Kay O'Connor Process
@@ -316,20 +311,18 @@ below was fetched twice and the two fetches agree.
 
 ### The temperature band, fourth search (2026-11-25)
 
-The owner asked for one more search for how closely such a reactor's temperature
-must be held, and to keep the 1 K band as ours if none was found. Four queries:
-on CSTR temperature tolerances for product quality, on tolerances of 0.5 C or 1 C
-with side reactions and selectivity, on McMillan's reactor articles, and on
+Four queries for how closely such a reactor's temperature must be held: CSTR
+temperature tolerances for product quality, tolerances of 0.5 C or 1 C with
+side reactions and selectivity, McMillan's reactor articles, and
 polymerisation reactors held within a degree for molecular weight.
 
 - **Found, not used.** A University of Michigan teaching module (Process Dynamics
   and Control, Safety Module 1, on the T2 Laboratories explosion; safeche.engin.
   umich.edu) sets, as an exercise's controller design specification for a CSTR
   model of T2's first step, "Offsets, if any, must be less than half a degree K".
-  Both fetches returned the same file (same SHA-1). It is a homework
-  specification on the steady offset, written for that exercise and given no
-  source, not a plant's tolerance on how far the temperature may stray, so it
-  does not set this task's band.
+  Both fetches returned the same file. It is a homework specification on the
+  steady offset, with no source, not a plant's tolerance on how far the
+  temperature may stray, so it does not set this task's band.
 - **Not found.** Every other hit says only that running hot costs selectivity
   through side reactions, with no figure in degrees (a Control Global batch
   reactor checklist, ethylene oxide and polyisobutylene patents).

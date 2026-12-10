@@ -22,7 +22,7 @@ The cost is in EUR, averaged over steps 288 to 960 of each episode, charged once
 
 The expert is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
 
-Recorded on the scoring seeds at commit `847ed54820` (hvac-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `847ed54820` (hvac-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | `shoulder_season` | `cold_snap` | Trips |
 |---|---|---|---|---|---|---|---|

@@ -57,7 +57,7 @@ On a scored task, compare your agent with the task's reference, not with the
 expert: `tg.score` runs both on the scoring seeds 200 to 209, as
 [Comparing an agent with the reference](comparing.md) explains. The baselines
 here were recorded on seeds 0 to 9, a separate comparison of the two shipped
-controllers, and the charter's lines on seeds 100 to 109.
+controllers. Each scored task's card gives its baselines on the scoring seeds.
 [Using the PIDs](using-the-pids.md) walks through scoring against the expert,
 and through using the PID in training.
 
@@ -92,11 +92,12 @@ tests on training seeds, with a held-out check on seeds 200 to 209:
 uv run python scripts/tune_process_experts.py --envs cstr --write --check
 ```
 
-The other gains are tuned by `scripts/tune_pid.py` (a search on episode
-return, or relay autotuning) and live in `src/target_gym/data/pid_gains.json`:
+Every PID's gains live in `src/target_gym/data/pid_gains.json`.
+`scripts/tune_pid.py` re-tunes the rows it has a recipe for, `plane` and
+`plane3d_heading`, by a search on episode return:
 
 ```bash
-uv run python scripts/tune_pid.py --envs reactor    # or `make tuning-reactor`
+uv run python scripts/tune_pid.py --envs plane    # or `make tuning-plane`
 ```
 
 That script skips environments already in the file, so naming one with

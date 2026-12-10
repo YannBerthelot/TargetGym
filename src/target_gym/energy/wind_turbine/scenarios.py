@@ -6,21 +6,14 @@ events' timing from their ranges. Sources are REALITY.md's. Each is a dict that
 the registry turns into a ``target_gym.scenarios.Scenario``.
 """
 
-#: The stream's numbers (docs/proposals/long-strata.md, draft 4, S1). The extreme
-#: operating gust is a one-year event [S13]. REALITY.md ("How often each window
-#: occurs", second search 2026-11-11) puts a curtailment at 2 to 12 h [ST1], so the
-#: curtailment's 8 h dwell and hold are sourced; near cut-out's 8 h sits inside the
-#: 4 to 11.5 h of high-wind shutdowns [ST2], and the 6 h correlation time inside the
-#: 4.5 to 19.5 h of measured hourly autocorrelations [ST3]. Every other number here
-#: is ours, set once without tuning and open for the owner:
-#: - a normal day and a gusty day last a day; near rated and near cut-out last a
-#:   shift; none brings an event;
-#: - the extreme gust's regime lasts its 10 min window and brings one gust a visit,
-#:   so its 0.17 h a year make the one gust a year [S13];
-#: - a curtailment lasts a shift, brings one de-rate a visit and holds it that shift;
-#: - the mean wind's correlation time is 6 h.
+#: The stream's dwell times, h (docs/proposals/long-strata.md, S1; PHYSICS.md, "The
+#: stream"). A curtailment's 8 h sits inside 2 to 12 h [ST1] and near cut-out's
+#: inside 4 to 11.5 h [ST2]; the day and the other shifts are ours. The extreme
+#: gust's regime lasts its 10 min window, so its 0.17 h a year make the one gust a
+#: year [S13].
 _DAY_H, _SHIFT_H, _GUST_WINDOW_H = 24.0, 8.0, 10.0 / 60.0
-#: A stream starts with neither of the window's events, and its mean wind moves.
+#: A stream starts with neither of the window's events, and its mean wind moves
+#: with a 6 h correlation time, inside [ST3]'s 4.5 to 19.5 h.
 _STREAM = {
     "gust_window": (-1.0, -1.0),
     "derate_window": (-1.0, -1.0),

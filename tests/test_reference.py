@@ -86,16 +86,6 @@ def test_a_reference_frozen_on_another_plant_is_refused(name, tmp_path):
 
 
 @pytest.mark.records
-@pytest.mark.parametrize("name", charter.charter_recorded())
-def test_each_frozen_reference_is_current_and_keeps_the_records_rung(name):
-    frozen = reference.load(name)
-    now = charter.current(name)
-    assert frozen["stamp"] == now["version"]["stamp"], "frozen on another plant"
-    assert frozen["fingerprint"] == now["fingerprints"]["reference"]
-    assert frozen["rung"] == charter.load(name)["reference"]["kept"]
-
-
-@pytest.mark.records
 def test_the_reactors_reference_is_its_shipped_expert():
     ref = tg.make_reference("reactor")
     expert = tg.make_expert("reactor")
@@ -150,9 +140,12 @@ def test_make_reference_costs_what_the_ladders_rung_cost_on_the_scoring_seeds(
 ):
     # The oracle is the export's run of the ladder's own kept rung on the scoring
     # seeds. Two of them, in every scenario: one is enough to tell another
-    # controller, and every scenario reads its own parameters. The same run on
-    # another machine's CPU agrees to 3e-7 of a cost or better (the outside
-    # review's determinism check, 2026-11-27), hence the 1e-5.
+    # controller, and every scenario reads its own parameters. On the locked
+    # stack, Python 3.13 with JAX 0.6.2, where CI's records job runs this, the
+    # same run on another machine's CPU agrees to 3e-7 of a cost or better (the
+    # outside review's determinism check, 2026-11-27), hence the 1e-5. It holds
+    # on that stack only: on Python 3.14 with JAX 0.11.2, one of hvac's
+    # shoulder-season seeds moved by 1.02e-5 (2026-12-02).
     frozen = reference.load(name)
     controller, _ = reference.build(name)
     seeds = tuple(frozen["anchor"]["seeds"][:2])

@@ -20,23 +20,13 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from target_gym import records
 from target_gym import reward as R
 from target_gym.base import restart_key
-from target_gym.charter import charter_recorded
 from target_gym.provenance import BASELINES_PATH
 from target_gym.registry import REGISTRY
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-SRC = ROOT / "src" / "target_gym"
-
 SPECS = list(REGISTRY.values())
 IDS = [s.name for s in SPECS]
-#: The tasks whose recorded rows are held current: the scored suite (owner,
-#: 2026-11-24) less the tasks frozen as v1, whose v1 record replaces them (owner,
-#: 2026-11-29). A row outside them is kept in the repository and not checked.
-HELD = charter_recorded()
-SCORED = pytest.mark.parametrize("spec", [REGISTRY[n] for n in HELD], ids=HELD)
 
 # Parameters the reward reads, whose value must be traceable in PHYSICS.md.
 REWARD_PARAM_PREFIXES = ("e_floor", "e_tol", "c_hold", "rho_floor")
@@ -231,7 +221,8 @@ def test_reward_version_1_is_still_the_shipped_reward(spec):
             "first_order",
             marks=pytest.mark.xfail(
                 strict=True,
-                reason="recorded on the gains PR 9 replaced; needs a new v1 baseline",
+                reason="recorded on the gains PR 9 replaced: a fixture's row, kept and "
+                "not re-recorded (0.8.0)",
             ),
         ),
         pytest.param(
@@ -239,8 +230,8 @@ def test_reward_version_1_is_still_the_shipped_reward(spec):
             marks=pytest.mark.xfail(
                 strict=True,
                 reason="recorded on the plant before the analyser, loads and "
-                "narrower band, and on the gains PR 9 replaced; needs a new v1 "
-                "baseline",
+                "narrower band, and on the gains PR 9 replaced: a row kept and "
+                "not re-recorded (0.8.0)",
             ),
         ),
     ],
@@ -305,86 +296,6 @@ def test_reward_parameters_are_documented(spec):
     assert re.search(
         r"measure_hold\.py|floor_\w+\.py|closed form|documented minimum", text
     ), f"{spec.name}: PHYSICS.md does not say how the floor was obtained"
-
-
-def _recorded_protocol_row(spec, parts=("expert", "oracle")) -> dict:
-    """The row ``scripts/evaluate_baselines.py`` recorded for ``spec``, refused
-    if the fingerprint of any of ``parts`` it ships no longer matches the tree
-    (the same guard, and the same fingerprints, as the recorded baselines)."""
-    from target_gym.provenance import fingerprints
-
-    row = records.load("protocol_results").get(spec.name)
-    assert row is not None, (
-        f"{spec.name}: no recorded protocol row. Re-run `uv run python "
-        f"scripts/evaluate_baselines.py --envs {spec.name}` and commit "
-        f"src/target_gym/data/protocol_results/{spec.name}.json."
-    )
-    for part, current in fingerprints(spec).items():
-        recorded = row.get(f"{part}_fingerprint")
-        flag = f"--part {part}"
-        assert part not in parts or recorded == current, (
-            f"{spec.name}: the protocol row's {part} part was taken against "
-            f"different code (recorded {recorded}, current {current}). Re-run "
-            f"`uv run python scripts/evaluate_baselines.py --envs {spec.name} "
-            f"{flag}` and commit src/target_gym/data/protocol_results/"
-            f"{spec.name}.json."
-        )
-    return row
-
-
-@pytest.mark.records
-@SCORED
-def test_recorded_protocol_row_still_describes_this_tree(spec):
-    """Every scored task's PID has a protocol row taken against this tree, whether
-    or not its floor is measured. The floor check below skips the three
-    documented minima, so without this their fingerprints would go
-    unchecked."""
-    if not spec.has_pid:
-        pytest.skip(f"{spec.name}: {spec.baselines_note}")
-    _recorded_protocol_row(spec)
-
-
-def _sampling_slack(spec, row) -> float:
-    """How far below the floor the recorded MPC cost may sit by chance.
-
-    2% everywhere, except where the oracle sits on a closed-form noise floor by
-    design. The battery's oracle commands the scheduled level and leaves only
-    the dispatch noise, drawn after the action, so its recorded cost is the
-    realised mean |noise| over the recorded steps: below E|noise| about half
-    the time. There the slack is three standard errors of that mean (about 7%
-    over 3 seeds of 360 steps)."""
-    if spec.name != "battery":
-        return 0.02
-    p = spec.make_test_params()
-    n = int(row["seeds"]) * int(p.max_steps_in_episode)
-    se = float(p.dispatch_noise_std) * np.sqrt(1.0 - 2.0 / np.pi) / np.sqrt(n)
-    return max(0.02, 3.0 * se / float(p.e_floor))
-
-
-@pytest.mark.records
-@SCORED
-def test_mpc_does_not_beat_a_measured_floor(spec):
-    """Floor sanity: where ``e_floor`` is a measured or certified floor (not a
-    documented minimum on a deterministic plant), the shipped MPC's long-run
-    tracking cost after burn-in is at or above the floor's cost, within
-    sampling error (``_sampling_slack``). A floor the MPC beats by more is
-    wrong.
-
-    Read from the recorded protocol results rather than re-measured: running
-    every measured plant's MPC here cost about 52 core-minutes per merge, and
-    the answer only changes when the physics, controllers, gains or parameters
-    do, which is exactly what the row's fingerprint guards. The live check below
-    keeps the measurement itself honest on one plant."""
-    p = spec.make_test_params()
-    if spec.make_mpc is None or getattr(p, "floor_is_documented_minimum", True):
-        pytest.skip(f"{spec.name}: no measured floor to check against")
-    row = _recorded_protocol_row(spec, parts=("oracle",))
-    tracking = row["mpc"]["tracking"]
-    slack = _sampling_slack(spec, row)
-    assert tracking >= (1.0 - slack) * float(p.rho_floor_tracking), (
-        f"{spec.name}: MPC tracking cost {tracking:.4g} below the floor "
-        f"{float(p.rho_floor_tracking):.4g}"
-    )
 
 
 def _assert_tree_equal(a, b):

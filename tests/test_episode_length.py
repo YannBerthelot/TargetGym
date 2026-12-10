@@ -43,16 +43,15 @@ SEEDS = (100, 101, 102)
 # Known gaps, each owned by the session rebuilding that task's expert, whose
 # PR lengthens the episode to its new expert and removes the mark. Strict, so a
 # task that starts passing says so.
-_STALE_TECS = "TECS's time_const 2 trips the new envelope; PR 9 retunes it"
-_STALE_HOLD = "the hold's gains predate the envelope, the 0.03 rad/s route and the "
-_STALE_HOLD += "decorrelated gust; PR 9 retunes it"
+# unstable_cstr's cycles and the formation, plane3d_racetrack and unstable_cstr
+# doublings passed on the large tier of 2026-12-02 and left. The lines below are
+# known failures on tasks outside the scored suite (owner, 2026-12-02).
 CYCLE_GAPS: dict[str, str] = {
-    "unstable_cstr": "the datasheet's inner PD still trips, and trips restart cycles",
+    "battery": "2-step cycles against a settle of 6: https://github.com/YannBerthelot/TargetGym/issues/368",
+    "four_tank": "cycles of 299 and 1000 steps against a settle of 581: https://github.com/YannBerthelot/TargetGym/issues/369",
 }
 DOUBLING_GAPS: dict[str, str] = {
-    "formation": _STALE_HOLD,
-    "plane3d_racetrack": _STALE_TECS,
-    "unstable_cstr": "its hold is 2.30x a doubled run's, from early trips",
+    "four_tank": "its scored level is 2.07x a doubled run's: https://github.com/YannBerthelot/TargetGym/issues/370",
 }
 # compressor_surge's schedule ends at step 1200 and then holds its last levels,
 # so a run twice as long adds 1200 quiet steps and its hold falls 2.2x without

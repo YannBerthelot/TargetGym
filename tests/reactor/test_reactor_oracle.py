@@ -67,6 +67,8 @@ from target_gym.reactor import Reactor, ReactorParams
 from target_gym.reactor import oracle_model as M
 from target_gym.reactor.experts import make_reactor_pid_controller
 from target_gym.reactor.oracle import (
+    LINE_SEGMENT,
+    SEGMENT,
     DayOracle,
     look_ahead,
     plant_x,
@@ -262,11 +264,12 @@ def test_the_foreseen_wobble_is_the_one_the_env_draws():
 # --- the oracle on the scored plant ---
 
 
-def _run(scenario, cycle, steps, seed=100, under=None):
+def _run(scenario, cycle, steps, seed=100, under=None, segment=SEGMENT):
     """``steps`` control steps of ``scenario`` under the oracle and under the
     reference, on the same seed: each one's (cost, trips, penalty time in h), the
     oracle's actions and its solver report. ``under`` collects how far under its
-    program the oracle's Tavg is after each step (K)."""
+    program the oracle's Tavg is after each step (K). ``segment`` is the
+    iteration cap of each of a solve's segments."""
     spec, env = REGISTRY["reactor"], Reactor()
     (sc,) = [s for s in scenarios.suite(spec) if s.name == scenario]
     p = scenarios.params_for(spec, sc, cycle_range=(cycle, cycle))
@@ -285,7 +288,7 @@ def _run(scenario, cycle, steps, seed=100, under=None):
                 under.append(float(s.T_ref - 0.5 * (s.T_coolant + s.T_cold)))
         return (cost, trips, float(s.ao_outside) / 3600.0), np.array(actions)
 
-    oracle = DayOracle(env, plan_params(spec, p))
+    oracle = DayOracle(env, plan_params(spec, p), segment=segment)
     expert, memory = make_reactor_pid_controller(), {}
 
     def reference(obs, _s):
@@ -315,8 +318,14 @@ def test_the_oracle_holds_a_baseload_hour_as_cheaply_as_the_reference():
 
 @pytest.mark.large
 def test_the_oracle_halves_the_references_cost_late_in_the_cycle():
+    """With the recorded MPC line's budget (``LINE_SEGMENT``, owner, 2026-12-10).
+    At ``SEGMENT``'s 150 one of the day's 48 solves stops at its cap on some
+    machines and not others: 136 iterations on one floating-point path, 311 on
+    another (bob and GitHub's runners, 2026-12-10)."""
     under = []
-    planned, reference, actions, report = _run("edf_daily", 0.8, 2880, under=under)
+    planned, reference, actions, report = _run(
+        "edf_daily", 0.8, 2880, under=under, segment=LINE_SEGMENT
+    )
     _well_run(planned, actions, report)
     assert max(under) < 10.0 / 1.8  # the turbine never runs into its stop
     assert reference[1] == 0  # the reference does not trip either

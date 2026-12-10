@@ -71,24 +71,29 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 2400 steps.
 
-## Reference and ceiling
-
-What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
-
-| Line | What it is | Cost per step | Trips |
-|---|---|---|---|
-| Best null policy | the cheapest of the simple policies | not current | |
-| Reference | the controller to beat | not current | |
-| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
-| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
-
-Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
-
-The ceiling reads what the policy does not observe: the wind the rotor will see, step by step, from the episode's draws; when the gust comes and how strong it is; when a curtailment starts and the level it holds; the window's mean wind and the turbulence in the rotor's filter now. Part of the room may be out of reach of a policy that reads only the observations.
-
 ## Baselines
 
-The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
+The expert is the reference ladder's `published` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
+
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `ce82b336ca` (wind_turbine-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+
+| Baseline | J (USD a step) | Saving | Interval | `normal` | `near_rated` | `gusty_class_a` | `curtailment` | `near_cut_out` | `extreme_gust` | Trips |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 0.002537 | -4037.5 % | [-5723.3 %, -2681.0 %] | -2251.3 % | -7210.6 % | -1939.6 % | -1679.4 % | -1776.3 % | -61.4 % | 0 |
+| Expert (the frozen reference) | 6.13e-05 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 2.379e-05 | +64.9 % | [+53.1 %, +71.4 %] | +66.4 % | +60.8 % | +69.7 % | +67.9 % | +72.3 % | +96.5 % | 0 |
+| PPO, 30 runs | 0.003548 | -5687.3 % | [-6892.2 %, -4729.8 %] | -2650.8 % | -8992.5 % | -1785.8 % | -17047.3 % | -2183.5 % | -176.3 % | 0 |
+| SAC, 30 runs | 0.02719 | -44244.3 % | [-116818.7 %, -15902.8 %] | -28799.0 % | -73493.8 % | -15447.8 % | -33113.8 % | -30025.5 % | -1237.6 % | 0 |
+
+PPO trained 30 runs of 204,800 steps in 341.4 s on 132 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 29411.5 s on 132 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The room, the best line's saving over the expert, is +64.9 % [+53.1 %, +71.4 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/wind_turbine.md) also gives the prices and what the task does not model.
 
 ## Arguments
 

@@ -1,7 +1,7 @@
 # Patrol - wingman
 
 !!! note "Extra task"
-    Patrol - wingman is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: solved (2026-11-24, owner's decision, aircraft five-task review): after its start the reference already holds its slot to 4.0 m RMS, inside NASA AFF's 10 ft, so a score from that source leaves it near 0; 63 % of its cost is the start, and its oracle loses to it (patrol/PHYSICS.md, Status).
+    Patrol - wingman is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: already solved: after its start the reference holds its slot to 4.0 m RMS, inside NASA AFF's 10 ft, so a score from that source leaves it near 0; 63 % of its cost is the start, and its oracle loses to it (patrol/PHYSICS.md, Status).
 
 <p align="center"><img src="../../videos/patrol/pid_output.gif" width="480px"/></p>
 

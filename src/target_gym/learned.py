@@ -1,12 +1,11 @@
-"""PPO and SAC at one cheap budget: the learned baselines of the task protocol's
-item 4.
+"""PPO and SAC at one cheap budget: the learned baselines.
 
 Ajax's PPO with the learning check's settings (``tests/rl/test_learning.py``)
 and Ajax's SAC with its shipped ones, each trained on 30 seeds at once for
 204,800 steps on the task's scored configuration (``tg.make``), on the measured
 reward (docs/rl-protocol.md, section 2). No setting is tuned and no checkpoint
 chosen: each run's last policy is scored as it ended, so no evaluation seed is
-spent. The numbers are reported whatever they are; they are not a pass mark.
+spent. The numbers are not a pass mark.
 
     policies, run = train("cstr", "PPO")
     result = tg.score("cstr", policies)   # the interval covers runs

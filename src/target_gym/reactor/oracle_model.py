@@ -23,10 +23,9 @@ offset is the env's (``env.flux_tilt``) at those temperatures.
 
 What the model leaves out is the lag of that balance: the loop's heat capacity
 warms on the power the core makes over the load, which closes the gap in 76 s at
-the start of the cycle and 22 s at 80 % of it. A first-order correction for it was
-tried and did not bring the model nearer the env on a followed plan (0.80 K worst
-with it, 0.68 K without), so the planner backs its Tavg limits off by the gap
-instead (``oracle.TAVG_BACKOFF``).
+the start of the cycle and 22 s at 80 % of it. A first-order correction for it
+did not bring the model nearer the env on a followed plan, so the planner backs
+its Tavg limits off by the gap instead (``oracle.TAVG_BACKOFF``).
 ``tests/reactor/test_reactor_oracle_model.py`` holds the model to the env at the
 knots.
 """

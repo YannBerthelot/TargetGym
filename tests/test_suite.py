@@ -186,6 +186,11 @@ def test_the_chart_is_a_hold_and_a_reach_radar_with_every_profile():
 
 
 @pytest.mark.large
+@pytest.mark.xfail(
+    strict=True,
+    reason="the radar is parked for 0.8.0: no scored task has a hold to draw, "
+    "docs/capability-profile.md",
+)
 def test_the_expert_run_through_the_suite_sits_on_the_half_ring():
     """The expert scored against itself on a scored task: parity on every
     number, so radius 0.5 on each of the task's capabilities. The task is

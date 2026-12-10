@@ -13,7 +13,7 @@ quantity, with the widths found, plus one noise innovation's quantile.
 
 Writes ``data/oracle_widths/<task>.json`` for every task on the shared
 solver: its sites (none but the compressor's) and its dropped guards (T4).
-Run once, before the re-record; the file is in the oracle's fingerprint.
+Run it before re-recording the oracles: the file is in the oracle's fingerprint.
 
     uv run python scripts/measure_oracle_widths.py [--tasks cstr ...]
 """
@@ -729,10 +729,10 @@ def hold_std(a: float, sigma: float, j: int) -> float:
 def noise_terms(name: str, points) -> list:
     """K11's noise term of each limit, in ``TaskModel.limits`` order: one
     innovation of the deviation, a field of the model's task data. For a task
-    in ``HOLD_NOISE``, the worst over j = 1..``uncorrected_steps`` of the limited quantity j
-    steps on, under a deviation held from the solve's start, with the std of
-    j innovations, s sqrt(sum_{m<j} a^2m): an upper bound on innovations
-    that arrive within the hold."""
+    in ``HOLD_NOISE``, the worst over j = 1..``uncorrected_steps`` of the
+    limited quantity j steps on, under a deviation held from the solve's start,
+    with the std of j innovations, s sqrt(sum_{m<j} a^2m): an upper bound on
+    innovations that arrive within the hold."""
     where, decay = NOISY[name]
     module, attr = where.split(":")
     build = getattr(importlib.import_module(module), attr)

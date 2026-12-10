@@ -113,7 +113,7 @@ class Row:
     and ``score`` then show the pi rung's until ``keep_rung`` shows the kept one's.
     ``schedules`` are the practitioner laws that are not loops of PIs, by rung name,
     each a function of its zone loop's set point giving a ``Controller``; each is
-    placed by the exit rule like the PI rungs (owner, 2026-11-25).
+    placed by the exit rule like the PI rungs.
     ``bumpless`` starts every rung from ``rest`` at the reset
     (``ladder_controller``'s ``start``), for a task whose reset stands on a steady
     state its balances can't compute, because something they need is hidden."""

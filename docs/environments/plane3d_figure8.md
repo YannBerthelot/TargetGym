@@ -1,7 +1,7 @@
 # 3D figure-8
 
 !!! note "Extra task"
-    3D figure-8 is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: no airliner duty and solved (2026-11-24, owner's decision, aircraft five-task review): no transport duty and no sourced manoeuvre stand behind the pattern, 84 % of the reference's cost is its wings-level start, and after it the reference is 1 m from the curve (plane3d/PHYSICS.md, Status).
+    3D figure-8 is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: no airliner duty, and already solved: no transport duty and no sourced manoeuvre stand behind the pattern, 84 % of the reference's cost is its wings-level start, and after it the reference is 1 m from the curve (plane3d/PHYSICS.md, Status).
 
 <p align="center"><img src="../../videos/plane3d_figure8/pid_output.gif" width="480px"/></p>
 

@@ -1,9 +1,9 @@
 """The null policies: what a task must beat to be a control problem.
 
 A task is a control problem only if something that does no real control cannot
-pass for the expert (docs/proposals/industrial-fixes.md, check 1). The rule,
-fixed before any result was seen: a null policy fails the task if it wins 6 or
-more of the 10 held-out seeds with a ratio above 1.
+pass for the expert (docs/proposals/industrial-fixes.md, check 1). A null
+policy fails the task if it wins 6 or more of the 10 held-out seeds with a
+ratio above 1.
 
 The null policies know no physics. Each is a static function of the target,
 with at most one integrator:
@@ -15,9 +15,9 @@ with at most one integrator:
 - that table with an I-only trim on each tracked output, tuned by SIMC where the
   recorded bump test is valid.
 
-A policy a review found to beat the expert stays as a witness on that task
-(``WITNESSES``). It needs no tuning rule, because a win proves the defect however
-the gain was chosen, and it can only make the gate stricter.
+A policy known to beat the expert stays as a witness on that task
+(``WITNESSES``). It needs no tuning rule, because a win proves the defect
+however the gain was chosen.
 
 Each is a ``benchmark.Policy``, so it runs as a reference row beside the expert::
 
@@ -64,8 +64,7 @@ _RVSM = {
     "status": "read, primary",
 }
 
-#: What a credibility row says of a task with no sourced figure. Only the owner
-#: can grant an exception to check 2 (docs/proposals/industrial-fixes.md).
+#: What a credibility row says of a task with no sourced figure.
 NO_FIGURE = {"status": "no sourced figure"}
 
 #: Per task, the sourced real-world figure its expert's hold answers to
@@ -174,13 +173,13 @@ EXPERT_FIGURES = {
     },
 }
 
-#: The class exception to check 2 (docs/proposals/industrial-fixes.md).
+#: The class exception to check 2.
 _NO_FIGURE_FOUND = (
     "check 2: no published figure could be found or opened, after two searches "
     "with a re-fetch check (accepted 2026-11-06)"
 )
 
-#: Per task, the written exception the owner accepted.
+#: Per task, the written exception accepted.
 EXCEPTIONS = {
     "compressor_surge": _NO_FIGURE_FOUND,
     "cstr": _NO_FIGURE_FOUND,
@@ -194,8 +193,7 @@ EXCEPTIONS = {
     "(accepted 2026-11-07)",
     "unstable_cstr": "check 2: tau_j of 6 s is synthetic, and PHYSICS.md says so "
     "(accepted 2026-11-06)",
-    # Searched 2026-11-11: AFRL's $AVE release (C-17, 4,000 ft or more in trail,
-    # up to 10 % fuel, re-read) and the fello'fly reports give spacing and fuel,
+    # AFRL's $AVE release and the fello'fly reports give spacing and fuel,
     # never how closely the follower held its station.
     "wake_surf": _NO_FIGURE_FOUND,
 }
@@ -214,35 +212,36 @@ class Table(NamedTuple):
     scale: np.ndarray
     coef: np.ndarray
 
-    def features(self, targets) -> np.ndarray:
-        z = (np.asarray(targets, float) - self.mean) / self.scale
+    def features(self, targets, xp=np) -> np.ndarray:
+        z = (xp.asarray(targets) - self.mean) / self.scale
         i, j = np.triu_indices(z.shape[1])
-        return np.hstack([np.ones((len(z), 1)), z, z[:, i] * z[:, j]])
+        return xp.hstack([xp.ones((len(z), 1)), z, z[:, i] * z[:, j]])
 
-    def __call__(self, targets) -> np.ndarray:
-        return self.features(targets) @ self.coef
+    def __call__(self, targets, xp=np) -> np.ndarray:
+        if xp is np:
+            targets = np.asarray(targets, float)
+        return self.features(targets, xp) @ self.coef
 
 
-def _rod_integrator(obs):
-    """The review's rod integrator: 0.0163 per step on the reactivity, whose
+def _rod_integrator(obs, xp=np):
+    """A rod integrator: 0.0163 per step on the reactivity, whose
     span is 0.015, moving the rod from where it is read. No boron, and the turbine
     on its plan (the third action at +1)."""
     rod = obs[:, [2]] + 2.0 / 0.015 * 0.0163 * (obs[:, [3]] - obs[:, [0]])
-    return np.hstack([rod, np.zeros_like(rod), np.ones_like(rod)])
+    return xp.hstack([rod, xp.zeros_like(rod), xp.ones_like(rod)])
 
 
-def _tavg_integrator(obs):
+def _tavg_integrator(obs, xp=np):
     """A plain integrator on what the rods control, moving the rod from where it is
-    read. SIMC's gain on a hand bump test of the rebuilt plant: 19 K per unit of
-    action, a lag of one 30 s step and a step of delay, so 1 / (2 * 19 * 2). No
-    boron, and the turbine on its plan (the third action at +1)."""
+    read. SIMC's gain on a hand bump test: 19 K per unit of action, a lag of one
+    30 s step and a step of delay, so 1 / (2 * 19 * 2). No boron, and the turbine
+    on its plan (the third action at +1)."""
     rod = obs[:, [2]] + 0.0132 * (obs[:, [5]] - obs[:, [4]])
-    return np.hstack([rod, np.zeros_like(rod), np.ones_like(rod)])
+    return xp.hstack([rod, xp.zeros_like(rod), xp.ones_like(rod)])
 
 
-#: Per task, the policies a review found to beat the expert. The rebuild's
-#: secondary side ended the first of these: power follows the turbine, and
-#: holding it says nothing about Tavg.
+#: Per task, the policies known to beat the expert. Power follows the turbine,
+#: so holding it says nothing about Tavg.
 WITNESSES = {
     "reactor": (
         ("rod integrator", _rod_integrator),
@@ -304,6 +303,68 @@ def null_policies(name: str) -> list[Null]:
         gains = np.asarray(row["i_gains"], float)
         out.append(Null("I-only", lambda o: table(o[:, targets]), gains))
     out.extend(Null(*witness) for witness in WITNESSES.get(name, ()))
+    return out
+
+
+class _Compiled:
+    """A ``Null`` in the experts' form, pure JAX: ``feedforward(obs, xp)`` on a
+    batch of one, and the integrator on the tracked errors in ``memory``."""
+
+    def __init__(self, feedforward, gains, info):
+        self.feedforward, self.gains = feedforward, gains
+        self.target, self.value = list(info.target_index), list(info.value_index)
+        self.low, self.high = info.action_low, info.action_high
+
+    def reset(self, n_envs=None):
+        import jax.numpy as jnp
+
+        n = len(self.low)
+        return jnp.zeros((n,) if n_envs is None else (n_envs, n), jnp.float32)
+
+    def step(self, memory, obs):
+        import jax.numpy as jnp
+
+        ff = self.feedforward(obs[None], jnp)[0].astype(jnp.float32)
+        # One column of feedforward moves every actuator, as Null's carry
+        # broadcasts it.
+        ff = jnp.broadcast_to(ff, jnp.shape(self.low))
+        if self.gains is None:
+            return ff, memory
+        error = obs[jnp.asarray(self.target)] - obs[jnp.asarray(self.value)]
+        memory = jnp.clip(memory + self.gains @ error, self.low - ff, self.high - ff)
+        return ff + memory, memory
+
+
+def compiled(name: str) -> dict:
+    """Every null policy of ``name`` (:func:`null_policies`), by name, in the
+    experts' form and pure JAX, so it runs compiled beside a scored line
+    (``target_gym.certified``). Each acts as its ``Null`` does."""
+    import jax.numpy as jnp
+
+    row = records.load_row("null_policies", name)
+    if not row:
+        raise ValueError(f"no stored null policies for {name!r}")
+    spec = REGISTRY[name]
+    info = task_info(name, spec.make_env(), spec.make_test_params(), 1)
+    low, high = info.action_low, info.action_high
+    targets = list(info.target_index)
+    table = Table(*(np.asarray(row["table"][k], float) for k in Table._fields))
+
+    def constant(u):
+        return lambda o, xp: xp.tile(xp.asarray(u, xp.float32), (len(o), 1))
+
+    out = {
+        f"constant {f}": _Compiled(constant(low + f * (high - low)), None, info)
+        for f in (0.0, 0.5, 1.0)
+    }
+    if name in ECHO:
+        out["echo"] = _Compiled(lambda o, xp: o[:, targets], None, info)
+    out["table"] = _Compiled(lambda o, xp: table(o[:, targets], xp), None, info)
+    if row["i_gains"] is not None:
+        gains = jnp.asarray(row["i_gains"], jnp.float32)
+        out["I-only"] = _Compiled(lambda o, xp: table(o[:, targets], xp), gains, info)
+    for witness, fn in WITNESSES.get(name, ()):
+        out[witness] = _Compiled(fn, None, info)
     return out
 
 

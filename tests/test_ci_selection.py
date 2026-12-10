@@ -240,20 +240,24 @@ def _conftest():
 
 def test_the_shards_split_the_tests_into_disjoint_parts_that_cover_them_all():
     """A pull request's tests run on several runners at once (owner, 2026-11-24):
-    every test runs on exactly one of them, whatever the order of collection."""
-    in_shard = _conftest().in_shard
+    every test runs on exactly one of them, whatever the order of collection,
+    with or without a recorded duration."""
+    shards_of = _conftest().shards_of
     ids = [f"tests/test_x.py::test_{i}[case{i % 7}]" for i in range(300)]
+    durations = {t: 3.0 + i % 11 for i, t in enumerate(ids[::3])}
 
-    parts = [{t for t in ids if in_shard(t, k, 3)} for k in (1, 2, 3)]
+    shard = shards_of(ids, durations, 3)
+    parts = [{t for t in ids if shard[t] == k} for k in (1, 2, 3)]
 
     assert set().union(*parts) == set(ids)
     assert sum(len(p) for p in parts) == len(ids)
     assert all(len(p) > 50 for p in parts)  # 100 each expected; none starved
-    assert parts[0] == {t for t in reversed(ids) if in_shard(t, 1, 3)}
+    assert shards_of(list(reversed(ids)), durations, 3) == shard
 
 
 def test_one_shard_of_one_is_every_test():
-    assert _conftest().in_shard("tests/test_x.py::test_a", 1, 1)
+    ids = ["tests/test_x.py::test_a", "tests/test_x.py::test_b"]
+    assert set(_conftest().shards_of(ids, {ids[0]: 5.0}, 1).values()) == {1}
 
 
 def test_ci_shards_the_selected_run_and_requires_one_aggregate_check():
@@ -307,6 +311,85 @@ def test_sharded_coverage_is_combined_and_gated_once():
     assert "coverage combine" in runs and "coverage report" in runs
 
 
+def _evaluate(text, github, condition=False):
+    """A workflow value with its ``${{ }}`` expressions evaluated as GitHub
+    does, for the operators this workflow uses: ``&&`` and ``||`` return an
+    operand, as Python's ``and`` and ``or`` do. An ``if:`` (``condition``) is
+    an expression even without ``${{ }}``."""
+    import json
+    import re
+    import types
+
+    def expression(source):
+        source = re.sub(r"!(?!=)", " not ", source)
+        source = source.replace("&&", " and ").replace("||", " or ")
+        names = {
+            "github": types.SimpleNamespace(**github),
+            "needs": types.SimpleNamespace(
+                records=types.SimpleNamespace(result="success")
+            ),
+            "matrix": types.SimpleNamespace(shard=1),  # one shard's steps
+            "fromJSON": json.loads,
+            "cancelled": lambda: False,
+            "always": lambda: True,
+        }
+        return eval(source, {"__builtins__": {}}, names)
+
+    text = str(text).strip()
+    whole = re.fullmatch(r"\$\{\{(.*)\}\}", text, re.S)
+    if whole:
+        return expression(whole.group(1))
+    if condition and "${{" not in text:
+        return expression(text)
+    return re.sub(r"\$\{\{(.*?)\}\}", lambda m: str(expression(m.group(1))), text)
+
+
+@pytest.mark.parametrize(
+    "github",
+    [
+        {"ref": "refs/pull/362/merge", "base_ref": "main", "head_ref": "release"},
+        {"ref": "refs/heads/main", "base_ref": "", "head_ref": ""},
+    ],
+    ids=["pull request into main", "push to main"],
+)
+def test_main_runs_the_integration_push_setup(github):
+    """Owner, picker 2026-12-01, "Main runs int's setup": int's suite fills an
+    unsharded runner, so a pull request into main and a push to main run as
+    the push to int does. 3.13 and 3.14 run the small tier in four shards with
+    compiled programs freed, 3.11 and 3.12 the light job, the medium tier three
+    shards, and 'tests pass' gates the combined coverage. Main deselects no
+    test."""
+    jobs = _workflow_jobs()
+    test, medium, light, gate = (
+        jobs[name] for name in ("test", "medium", "light", "tests-pass")
+    )
+
+    assert _evaluate(test["if"], github, condition=True)
+    assert _evaluate(test["strategy"]["matrix"]["python-version"], github) == [
+        "3.13",
+        "3.14",
+    ]
+    assert _evaluate(test["strategy"]["matrix"]["shard"], github) == [1, 2, 3, 4]
+    assert _evaluate(test["timeout-minutes"], github) == 60
+    assert _evaluate(test["env"]["FREE_COMPILED_PROGRAMS"], github) == "1"
+    assert "-n 2" in _evaluate(test["env"]["INTEGRATION_ARGS"], github)
+    assert _evaluate(medium["if"], github, condition=True)
+    assert _evaluate(medium["strategy"]["matrix"]["shard"], github) == [1, 2, 3]
+    assert _evaluate(medium["env"]["FREE_COMPILED_PROGRAMS"], github) == "1"
+    assert _evaluate(light["if"], github, condition=True)
+    assert _evaluate(gate["if"], github, condition=True)
+    combine = [s for s in gate["steps"] if "coverage combine" in s.get("run", "")]
+    assert combine and _evaluate(combine[0]["if"], github, condition=True)
+    runs = [
+        _evaluate(s["run"], github)
+        for job in (test, medium, light)
+        for s in job["steps"]
+        if "pytest" in s.get("run", "")
+    ]
+    assert not any("--deselect" in run for run in runs)
+    assert "--deselect" not in _evaluate(test["env"]["INTEGRATION_ARGS"], github)
+
+
 def test_a_solo_test_never_shares_a_runner_with_another_worker():
     """Owner, 2026-11-25: a test whose compile fills a runner (the four-wingman
     formation rollout, about 11 GB of a 16 GB runner) runs alone. Every
@@ -348,6 +431,18 @@ def test_a_push_run_is_never_cancelled_by_a_later_push():
 #: py3.11 and shard 3 of py3.14 that way, and a replay of those shards' medium
 #: tier on bob put two workers at 24 to 29 GB together.
 _MEASURED_OVER_6_GB = [
+    # The large tier's, measured on bob on 2026-12-10 after main's push run
+    # lost two hosted runners (owner, picker 2026-12-10).
+    "tests/formation/test_formation_experts.py::"
+    "test_the_oracle_holds_the_whole_formation",  # 22.5 GB
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[formation]",  # 22.5 GB
+    "tests/reactor/test_reactor_rod_bump.py::"
+    "test_the_recipe_runs_on_the_weakest_member_drawn",  # 6.8 GB
+    "tests/test_benchmark_runner.py::"
+    "test_the_batched_oracle_runs_the_same_episodes",  # 6.8 GB
+    "tests/reactor/test_reactor_bumps.py::"
+    "test_the_experts_bump_numbers_are_the_recipes_on_the_shipped_member",  # 6.1 GB
     "tests/oracles/test_process_oracles.py::"
     "test_the_column_solves_its_reset_to_the_solvers_tolerance",  # 15.3 GB
     "tests/experts/test_pid_tuning.py::"
@@ -409,6 +504,57 @@ def test_a_test_measured_to_fill_a_runner_runs_alone():
     assert [n for n in _MEASURED_OVER_6_GB if n not in collected] == []
 
 
+#: Large tests that need more memory than a 16 GB hosted runner has, even
+#: alone (bob, 2026-12-10, /usr/bin/time: 22.5 GB each). Main's push run lost
+#: two runners to them. The hosted large tier and the release's fallback leave
+#: them out, and a release runs them on a machine with the memory first
+#: (owner, picker 2026-12-10, "Run them on bob").
+_OVERSIZE = [
+    "tests/formation/test_formation_experts.py::"
+    "test_the_oracle_holds_the_whole_formation",
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[formation]",
+]
+
+
+def test_no_hosted_run_of_the_large_tier_picks_an_oversize_test():
+    """Every pytest call of the large tier on a hosted runner, the push's and
+    the release's fallback, leaves the oversize tests out, and the marker is
+    declared."""
+    import tomllib
+
+    import yaml
+
+    calls = []
+    for workflow, job in (("python-app.yml", "large-test"), ("release.yml", "slow")):
+        text = (ROOT / ".github" / "workflows" / workflow).read_text()
+        for step in yaml.safe_load(text)["jobs"][job]["steps"]:
+            for line in step.get("run", "").splitlines():
+                if "pytest" in line and '-m "large' in line:
+                    calls.append(line)
+    markers = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["pytest"][
+        "ini_options"
+    ]["markers"]
+
+    assert len(calls) == 4, calls
+    assert all("not oversize" in c for c in calls), calls
+    assert any(m.startswith("oversize:") for m in markers)
+
+
+@pytest.mark.medium  # a pytest collection in another process
+def test_the_tests_no_runner_holds_are_marked_oversize():
+    files = sorted({nodeid.split("::")[0] for nodeid in _OVERSIZE})
+    out = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p",
+         "no:cacheprovider", "-n", "0", "-m", "oversize", *files],
+        cwd=ROOT, capture_output=True, text=True,
+        env={**__import__("os").environ, "TG_SHARD": ""},
+    )  # fmt: skip
+
+    assert out.returncode == 0, out.stdout[-2000:] + out.stderr[-2000:]
+    assert sorted(n for n in out.stdout.split() if "::" in n) == sorted(_OVERSIZE)
+
+
 def test_no_parallel_step_runs_a_solo_test_and_one_worker_runs_them_all():
     """Every pytest call on more than one worker leaves solo tests out, and the
     solo tests of each tier run on one worker in every shard, since thirteen of
@@ -430,6 +576,59 @@ def test_no_parallel_step_runs_a_solo_test_and_one_worker_runs_them_all():
     assert any('"medium and solo' in c for c in alone), alone  # the medium's
     solo_step = next(s for s in jobs["test"]["steps"] if '-m "solo' in s.get("run", ""))
     assert "if" not in solo_step and "TG_SHARD" not in solo_step.get("env", {})
+
+
+def test_the_compatibility_job_shards_the_small_tier_and_runs_solo_tests_alone():
+    """The compatibility job runs the small tier at both ends of the declared
+    ranges. Whole, on one runner, it ran past its 45 minutes on every pull
+    request run from 2026-12-02 (run 48169714504 among them; py3.14's four test
+    shards of run 48169714649 spent 4409 s on the tier), and its one parallel
+    call ran the solo tests beside other workers, which the owner's rule of
+    2026-11-25 forbids. So it runs in shards as the test job does, at each end,
+    its parallel call leaves solo tests out, and one worker runs them."""
+    import yaml
+
+    compat = (ROOT / ".github" / "workflows" / "compat.yml").read_text()
+    job = yaml.safe_load(compat)["jobs"]["compat"]
+    matrix = job["strategy"]["matrix"]
+    calls = [
+        line
+        for step in job["steps"]
+        for line in step.get("run", "").splitlines()
+        if "pytest" in line and "-m " in line
+    ]
+    parallel = [c for c in calls if "-n auto" in c or "-n 2" in c]
+    alone = [c for c in calls if "-n 0" in c and "solo and" in c]
+
+    assert len(matrix["shard"]) > 1 and "TG_SHARD" in job["env"]
+    assert job["env"]["TG_SHARD"].endswith(f"/{len(matrix['shard'])}")
+    assert {e["name"] for e in matrix["include"]} == {"newest", "lowest"}
+    assert all(set(e) - {"name"} for e in matrix["include"])  # each end's own stack
+    assert parallel and all("not solo" in c for c in parallel), parallel
+    assert any("not medium" in c for c in alone), alone
+
+
+def test_the_compatibility_job_keeps_a_runner_within_its_memory_as_the_test_job_does():
+    """Run 48288297312 (2026-12-09): six of compat's eight shards lost their
+    runner ("received a shutdown signal") 6 to 16 minutes in and the other two
+    ran past 45 minutes with no log. Each ran four workers on a 16 GB runner
+    and freed no compiled program, where the test job, on the same tier against
+    main, runs two workers and frees them after each module, since the compiled
+    programs fill a runner on the older JAX whatever the worker count
+    (python-app.yml). Compat runs as that job does."""
+    import yaml
+
+    compat = (ROOT / ".github" / "workflows" / "compat.yml").read_text()
+    job = yaml.safe_load(compat)["jobs"]["compat"]
+    parallel = [
+        line
+        for step in job["steps"]
+        for line in step.get("run", "").splitlines()
+        if "pytest" in line and "-n 0" not in line
+    ]
+
+    assert parallel and all("-n 2" in c and "-n auto" not in c for c in parallel)
+    assert str(job["env"].get("FREE_COMPILED_PROGRAMS")) == "1"
 
 
 # Owner's picks of 2026-11-25 (picker, after the timing study in the side
@@ -475,7 +674,7 @@ def test_a_test_with_no_recorded_duration_keeps_its_hash_shard():
 
     shard = conftest.shards_of(ids, {"tests/test_x.py::test_known": 30.0}, 3)
 
-    assert conftest.in_shard("tests/test_x.py::test_new[a]", shard[ids[1]], 3)
+    assert shard[ids[1]] == conftest.shards_of(ids[1:], {}, 3)[ids[1]]
 
 
 def test_each_shard_keeps_and_saves_its_own_compile_cache_even_on_failure():
@@ -586,3 +785,41 @@ def test_tests_pass_fails_when_any_job_it_needs_did_not_pass(
     event, test, medium, light, passes
 ):
     assert _gate_passes(event, test, medium, light) is passes
+
+
+@pytest.mark.parametrize(
+    "github",
+    [
+        {"ref": "refs/heads/int/amendment3", "base_ref": "", "event_name": "push"},
+        {"ref": "refs/heads/main", "base_ref": "", "event_name": "push"},
+    ],
+    ids=["push to int", "push to main"],
+)
+def test_the_large_tier_runs_in_shards_and_reports_as_one_check(github):
+    """Run 46648063528 (int, 2026-12-01): the large tier, unsplit on four
+    workers with no compiled program freed, shut its runner down at 12 min
+    and died again at 51 min. It runs as the medium tier does: in shards,
+    each on two workers with compiled programs freed and its solo tests
+    alone. One job keeps the name release.yml's slow check looks for, and
+    passes only when every shard did."""
+    jobs = _workflow_jobs()
+    large = jobs["large-test"]
+    gates = [job for job in jobs.values() if job.get("name") == "large tests"]
+
+    assert _evaluate(large["if"], {"head_ref": "", **github}, condition=True)
+    assert len(large["strategy"]["matrix"]["shard"]) >= 2
+    assert "TG_SHARD" in large["env"]
+    assert _evaluate(large["env"]["FREE_COMPILED_PROGRAMS"], github) == "1"
+    runs = " ".join(
+        _evaluate(s["run"], github)
+        for s in large["steps"]
+        if "pytest" in s.get("run", "")
+    )
+    assert "-n auto" not in runs and "-n 2" in runs
+    # The oversize tests stay off hosted runners (owner, picker 2026-12-10).
+    assert '-m "large and not solo and not records and not oversize"' in runs
+    assert '-n 0 -m "large and solo and not records and not oversize"' in runs
+    assert len(gates) == 1 and gates[0]["needs"] in ("large-test", ["large-test"])
+    assert "needs.large-test.result" in " ".join(
+        s.get("run", "") for s in gates[0]["steps"]
+    )

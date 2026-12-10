@@ -30,16 +30,21 @@ reactor, a cement kiln, a grid battery and a wind turbine.
 
 **0.8.0 is a beta.** Five tasks are scored, each against a reference
 controller frozen in the package. To compare an agent with it, start with
-[Comparing an agent with the reference](docs/comparing.md).
+[Comparing an agent with the reference](docs/comparing.md), and read
+[Known limits](docs/known-limits.md) before quoting a number.
 
 - **Five scored tasks.** `reactor`, `hvac`, `cstr`, `wind_turbine` and
-  `distillation` are scored: each has a measured reference to beat and a
-  ceiling. The other twenty run the same way and are not scored yet, so no
-  result is published for them. See [Environments](#environments).
+  `distillation` are scored. Each ships a frozen reference controller to beat,
+  the room an MPC reading only the observation found over it, a
+  [certified evaluator](docs/certified-evaluation.md) that gives a policy's
+  expected cost with its standard error, and a
+  [transfer record](docs/transfer-track.md) of the reference on hidden plants.
+  The other twenty run the same way and are not scored yet, so no result is
+  published for them. See [Environments](#environments).
 - **Baselines included.** Every environment ships a tuned PID, and all but six
-  an MPC with full state access: a line for context, which can lose to the
-  reference, not a bound. For the scored tasks both are recorded in
-  `src/target_gym/data/`, beside each task's reference.
+  an MPC with full state access, a line for context rather than a bound. Each
+  scored task's card also records doing nothing, an MPC that reads only the
+  observation, and PPO and SAC.
 - **Validated physics.** Each environment carries a `PHYSICS.md` with a sourced
   parameter table, published validation targets asserted by tests, and its
   documented approximations.
@@ -49,8 +54,9 @@ controller frozen in the package. To compare an agent with it, start with
 - **gymnax API**, with a Gymnasium wrapper for non-JAX libraries and a JaxMARL
   interface for the multi-agent formation task.
 
-Learned-policy results are not published yet. The measurement protocol is
-defined in [docs/rl-protocol.md](docs/rl-protocol.md).
+PPO and SAC, 30 runs each, are recorded on every scored task, and lose to its
+reference on all five. [RL protocol](docs/rl-protocol.md) says how to measure
+a learned policy.
 
 ---
 
@@ -158,19 +164,19 @@ print(f"saving {m['saving']:+.1%} over the reference, interval {m['saving_ci']}"
 ```
 
 `tg.make_reference(name)` is that reference, stepped as the expert is. On the
-reactor it is the shipped expert; on the other two the shipped expert,
-`tg.make_expert(name)`, is a different controller, so beating it is not the
-charter's claim. Outside the scored suite, `tg.score_policy` runs a task
-against its expert.
+reactor it is the shipped expert. On the other four it is a rung of the task's
+reference ladder, frozen as data, which can differ from the shipped expert,
+`tg.make_expert(name)`; each card says which rung. A result is a saving over
+the reference, not over the expert. Outside the scored suite,
+`tg.score_policy` runs a task against its expert.
 [Comparing an agent with the reference](docs/comparing.md) says how to train
 on the scenarios, where to choose checkpoints and how to read the result.
 
 The expert and the reference read `obs` only, as a plant controller does. The
 oracle (`tg.make_oracle`) reads the full state, including quantities the
 observation withholds, so it shows what a model-based controller could do
-rather than competing with a policy;
-[Baseline results](https://yannberthelot.github.io/TargetGym/latest/baseline-results/)
-gives the numbers.
+rather than competing with a policy. Its numbers on the scored tasks were
+recorded on earlier versions of those tasks, so 0.8.0 does not show them.
 
 Vectorised rollouts, the registry, the patrol interface and the wind model
 are covered in [docs/getting-started.md](docs/getting-started.md).
@@ -185,17 +191,34 @@ Extra and one is a test fixture.
 
 ### The scored suite
 
-A scored task has a measured reference to beat, a ceiling and the room between
-them on its page, and its numbers are kept current with the code. Results are
-published for these five only.
+A scored task is frozen as `TargetGym/<task>-v1`: its plant, its score and its
+reference controller are fixed in the package, and a change to any of them
+becomes `<task>-v2` beside it. Its card says what the job is, what each
+trade-off costs and how each baseline did. Results are published for these
+five only.
 
-| Task | Family | Plant |
-|---|---|---|
-| [`reactor`](docs/environments/reactor.md) | Industrial / Energy | A pressurised water reactor following a day's load plan |
-| [`hvac`](docs/environments/hvac.md) | Industrial / Energy | An office heated through a concrete slab |
-| [`cstr`](docs/environments/cstr.md) | Process Control | A jacketed exothermic reactor |
-| [`wind_turbine`](docs/environments/wind_turbine.md) | Renewable Energy | A 5 MW turbine above rated wind, sparing its tower and pitch system |
-| [`distillation`](docs/environments/distillation.md) | Process Control | A 40-tray binary column held on spec with the least boilup |
+| Task | Plant | Gymnasium ID | Card | Room |
+|---|---|---|---|---|
+| [`reactor`](docs/environments/reactor.md) | A pressurised water reactor following a day's load plan | `TargetGym/reactor-v1` | [card](docs/cards/reactor.md) | +68.6 % |
+| [`hvac`](docs/environments/hvac.md) | An office heated through a concrete slab | `TargetGym/hvac-v1` | [card](docs/cards/hvac.md) | +20.5 % |
+| [`cstr`](docs/environments/cstr.md) | A jacketed exothermic reactor run for what it makes | `TargetGym/cstr-v1` | [card](docs/cards/cstr.md) | +14.1 % |
+| [`wind_turbine`](docs/environments/wind_turbine.md) | A 5 MW turbine above rated wind, sparing its tower and pitch system | `TargetGym/wind_turbine-v1` | [card](docs/cards/wind_turbine.md) | +64.9 % |
+| [`distillation`](docs/environments/distillation.md) | A 40-tray binary column held on spec with the least boilup | `TargetGym/distillation-v1` | [card](docs/cards/distillation.md) | +6.6 % |
+
+The room is how much an MPC that reads only the observation saves over the
+reference, on the scoring seeds (on wind_turbine, seeds 200 to 203 of each
+scenario, since a window takes its MPC 5 to 11 h on one CPU); each card gives
+its interval and every other baseline. It is an upper bound on what a deployed
+controller would gain, not a ceiling on the score: the MPC plans on the task's
+own model, and a policy may beat it. PPO and SAC, 30 runs each of about 200,000
+steps, lose to the reference on every frozen task.
+
+```python
+import gymnasium
+import target_gym  # registers the frozen tasks
+
+env = gymnasium.make("TargetGym/hvac-v1")  # the scored episode, heaviest scenario
+```
 
 ### Registered, not scored
 
@@ -257,15 +280,15 @@ Ornstein-Uhlenbeck turbulence, unobservable by default.
 
 ## Baselines
 
-How the two shipped controllers compare on the scored tasks: how many times
-cheaper the oracle (a full-state MPC) holds each target than the expert, and
-where the ceiling sits, tracking within the instruments' resolution. The
-[interactive version](https://yannberthelot.github.io/TargetGym/latest/baseline-results/#at-a-glance)
-can also anchor on the ceiling and gives the numbers.
+The chart below compares the shipped controllers on each scored task with its
+expert. Its rows were recorded on earlier versions of the tasks, so 0.8.0 draws
+none; they show again once re-recorded, here and in the
+[interactive version](https://yannberthelot.github.io/TargetGym/latest/baseline-results/#at-a-glance).
+Until then, each scored task's card gives every baseline's numbers.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://yannberthelot.github.io/TargetGym/latest/images/results-vs-expert-dark.svg">
-  <img alt="Each task's oracle hold cost and ceiling relative to its expert, on a log scale" src="https://yannberthelot.github.io/TargetGym/latest/images/results-vs-expert.svg" width="680">
+  <img alt="Each scored task's shipped controllers against its expert, on a log scale; no rows until re-recorded" src="https://yannberthelot.github.io/TargetGym/latest/images/results-vs-expert.svg" width="680">
 </picture>
 
 Every environment ships a tuned PID, and all but six (`cstr`, `wake_surf`,
@@ -313,8 +336,8 @@ documented as such on their environment page.
 > cancels.
 
 **[How the baselines work](docs/baselines.md)** says how each controller is
-built and what to know before quoting an MPC number; the numbers are on
-**[Baseline results](https://yannberthelot.github.io/TargetGym/latest/baseline-results/)**.
+built and what to know before quoting an MPC number; each scored task's card
+gives its numbers.
 
 ---
 
@@ -344,12 +367,14 @@ method and lists what each model is validated against.
 | | |
 |---|---|
 | **[Comparing an agent with the reference](docs/comparing.md)** | `tg.score`: the saving over each scored task's reference, and how to read it |
+| **[Known limits](docs/known-limits.md)** | What a 0.8.0 number can and cannot tell you |
 | **[Getting started](docs/getting-started.md)** | Episodes, vectorised rollouts, the registry, Gymnasium |
 | **[Using the PIDs](docs/using-the-pids.md)** | Running the baseline, scoring against it, using it in training |
 | **[Environment reference](docs/environments.md)** | All 25: shapes, tracked variables, baselines, contracts |
 | **[Choosing an environment](docs/complexity.md)** | Which task to start with for what you want to test |
 | **[Public API](docs/api.md)** | Stable and provisional surface |
-| **[Baseline results](https://yannberthelot.github.io/TargetGym/latest/baseline-results/)** | PID and MPC scores on every environment |
+| **[Certified values](docs/certified-evaluation.md)** | A policy's expected cost on a scored task, with its standard error |
+| **[Transfer track](docs/transfer-track.md)** | Scoring a policy on hidden plants that differ from the design model |
 | **[RL protocol](docs/rl-protocol.md)** | Measuring a learned policy |
 | **[Target MDPs](docs/target-mdp.md)** | The formal setting |
 | **[How the baselines work](docs/baselines.md)** | PID and MPC controllers, tuning, solver reporting |
@@ -385,8 +410,9 @@ GitHub and is rewritten for the site at build time.
 
 ## Roadmap
 
-Rewards, physics, baselines and the measurement protocol are settled.
-Outstanding before 1.0: published learned-policy results. Known gaps are recorded rather than omitted.
+0.8.0 scores five tasks. Later releases add tasks to the scored suite as
+they pass the same bar, and learned-policy results beyond the PPO and SAC
+lines. Known gaps are recorded rather than omitted.
 
 **[Full roadmap →](docs/roadmap.md)**
 

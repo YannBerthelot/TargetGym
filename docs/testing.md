@@ -37,6 +37,8 @@ pytest -m learning
 pytest                   # small, in one process
 pytest -n 2              # small, on two workers (each is a JAX process of several GB)
 pytest -m medium -n 2    # medium; two workers keep two big compiles in memory
+pytest -m solo -n 0      # the tests that fill a runner, one at a time
+pytest -m oversize -n 0  # the two tests no CI runner holds; at least 24 GB
 pytest -m large          # large
 pytest -m records        # records
 pytest -m ""             # everything
@@ -57,9 +59,21 @@ property needs. That is how the glass furnace and boiler drum tests went from
 125 s and 44 s to a few seconds without changing an assertion.
 
 Mark it `medium` when it starts another process (`subprocess`, or moviepy
-running ffmpeg to write a video), or when it compiles an aircraft planner or
-gradient tuner. Those compiles peak at 2.5 to 5 GB and take up to three
-minutes on a cold cache; four at once shut CI runners down on 2026-10-27.
+running ffmpeg to write a video), or when its compile takes minutes on a cold
+cache, as an aircraft planner's does.
+
+Size and memory are separate. A test whose compile fills most of a CI runner,
+over 6 GB resident when measured alone, runs alone: `tests/conftest.py` lists
+it in `FILLS_A_RUNNER` with its measured peak and marks it `solo`, and CI runs
+the solo tests of each tier on one worker after the rest of that tier. Three
+formation compiles are small tests run that way; the aircraft gradient tuners
+and planners on the list are medium as well. Two such tests on the two
+workers of one 16 GB runner shut it down.
+
+Two large tests need about 22.5 GB even alone, more than a CI runner has: the
+formation oracle and the formation MPC. They are marked `oversize`, CI leaves
+them out, and a release runs them first on a machine with the memory
+(CONTRIBUTING.md, Releases).
 
 Mark it `large` when the property only shows at the scored length: a closed
 loop that holds its target, a PID that beats the best constant action, a check
@@ -130,4 +144,6 @@ still seeds from the previous cache instead of starting empty.
   `medium` or `large` removes it from the gate. Check the number before doing
   it.
 - `strict=True` on every xfail. A known defect that gets fixed must fail the
-  suite until its annotation is updated, so the record cannot quietly rot.
+  suite until its annotation is updated, so the record cannot quietly rot. The
+  one exception is a result that sits on its threshold and passes or fails by
+  platform: it is non-strict, with an open issue that says so (issue 381).
