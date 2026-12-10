@@ -474,8 +474,11 @@ def _hold(right, strength, seed):
     [
         pytest.param(
             13.0,
+            # Non-strict: it sits on its threshold and passes or fails by
+            # platform (https://github.com/YannBerthelot/TargetGym/issues/381;
+            # owner, picker 2026-12-10, "Non-strict plus an issue").
             marks=pytest.mark.xfail(
-                strict=True,
+                strict=False,
                 reason="PR 9: the hold has no allowance for a slot in the wake",
             ),
         ),
