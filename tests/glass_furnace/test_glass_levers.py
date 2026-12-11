@@ -276,7 +276,7 @@ def test_the_observation_reads_the_boost_power_and_the_silo():
     a = E.to_action(state.fuel, p).at[1].set(0.0)  # half the boost's range
     _, new, _, _, _ = ENV.step_env(jax.random.PRNGKey(1), state, a, p)
     obs = ENV.get_obs(new, p)
-    assert obs.shape == (15,)
-    assert len(E.OBS_NAMES) == 15
+    assert obs.shape == (16,)  # the chromatograph's reading follows (2026-12-11)
+    assert len(E.OBS_NAMES) == 16
     assert float(obs[13]) == pytest.approx(1.2, rel=1e-6)  # MW
     assert float(obs[14]) == pytest.approx(float(new.silo) / 1000.0, rel=1e-6)

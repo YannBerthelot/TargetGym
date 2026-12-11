@@ -29,7 +29,29 @@ modelling choice.
 - **Gas quality.** Natural gas composition "is usually weekly and sometimes even daily"
   [S19]; a stabiliser measures the Wobbe index to correct it [S19]. Network figures:
   entry points vary within 4 MJ/m3, mixed exit points by more than 6 MJ/m3 over a month,
-  LNG and biomethane by more than 3 MJ/m3 within a day [S20].
+  LNG and biomethane by more than 3 MJ/m3 within a day [S20]. On one glass melting tank
+  the net calorific value jumped from 9.6 to 10.1 kWh/m3(n) within 10 minutes [S49, pp.
+  101-102].
+- **Gas quality, measured on site (2026-12-11).** A minority of plants read it: in a
+  2016 survey of thermal-process operators, 23 % had local gas quality in real time, at
+  intervals of 15 min or less [S49, p. 2, citing DVGW], and the equipment "is not yet
+  commonly found in industrial plants" [ST1, slide 24]. Glass plants that do: a
+  glassworks near Leipzig whose Wobbe meter missed the swings bought a process gas
+  chromatograph; a UK glass-fibre plant controls on the Wobbe index [S49, pp. 6-8]; a
+  stabiliser's chromatograph transmits the Wobbe index [S19, p. 43]. In France the grid
+  operator installs a chromatograph at the delivery station and retransmits its heating
+  value in real time to the customer's site, and always does above 80 000 m3(n)/h [S51,
+  pp. 31-32]. Calorimeters, correlative analysers and process chromatographs were all
+  found suitable, and no one type could readily be recommended [S49, p. 104]. A
+  chromatograph measures discontinuously, at intervals of several minutes [S49, p.
+  104]: about 5 min on the ABB NGC8206, 3 min on the Emerson 770XA, repeatable to 0.025
+  % over the temperature range on the ABB [S50]. The sample line adds a dead time,
+  named but given no number [S49, p. 25]. The task reads the chromatograph: a 4 min
+  cycle within that range (ours), the ABB's repeatability, no sample-line delay (ours).
+- **What a plant does with it.** STG's energy-based control for glass furnaces sets the
+  gas flow to the energy set point over the measured net calorific value, SP_Gas =
+  SP_E * 1000 / Hu, and the air with it [S49, pp. 109-111, eq. 3.20]. The task's
+  reference does the same with the valve (its row's balance).
 
 ## 2. What they move, and in which mode
 
@@ -393,3 +415,6 @@ say of each, as read on 2026-12-08:
 - [S46] US6871514B2, critical path residence, https://patents.google.com/patent/US6871514B2/en
 - [S47] Karakus et al., ORNL/TM-13757 (1999), silica and other refractories in oxy-fuel glass furnaces, https://www.osti.gov/servlets/purl/4204
 - [S48] EERC 2001-EERC-09-05, refractories for glass furnaces, https://www.osti.gov/servlets/purl/790130
+- [S49] GWI, HVG, BFI and STG, GasqualitaetGlas, final report (2018), https://www.gwi-essen.de/medien/publikationen/abschlussberichte/2018/gasqualitaetgas_abschlussbericht.pdf (printed pages; read twice, 2026-12-11)
+- [S50] ABB NGC8206 datasheet, p. 6, https://library.e.abb.com/public/49a53cb7564a4df1bff251e93d00ab58/DS_NGC8206-EN_RevB.pdf ; Emerson Rosemount 770XA, https://www.emerson.com/en-us/catalog/rosemount-770xa-gas-chromatograph (read twice, 2026-12-11)
+- [S51] GRTgaz, Catalogue des Prestations 2024, pp. 31-32, https://www.natrangroupe.com/sites/default/files/2024-01/catalogue-prestations-clients.pdf (read twice, 2026-12-11)

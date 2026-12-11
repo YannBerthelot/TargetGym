@@ -1146,7 +1146,10 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_glass_furnace_scenarios,
         # v5: fining is a time-temperature integral, not the peak (PHYSICS.md).
         # v6: re-record pass, 2026-11-12: long strata (#173), stream fixes.
-        version=6,
+        # v7 (0.8.0 shipped v6 at 13 observations and one action): sub-stepping past
+        # Courant 1 (2026-12-07), the boost, tilt and cullet levers with the silo
+        # (2026-12-08), and the gas chromatograph's reading (owner, 2026-12-11).
+        version=7,
     ),
     EnvSpec(
         name="reactor",

@@ -109,7 +109,8 @@ Keep a float furnace's glass fined and at forming temperature where it leaves fo
 bath, at the least cost, by setting the fuel valve, the electric boost, the firing's
 tilt along the ports and the cullet share drawn from the silo. Quality is read only at the cold end,
 about 18 minutes after the glass leaves; the melt answers a valve move over about two
-days; and gas quality, the batch blanket and the sulfate walk unseen. Backing off too far
+days; the gas's heating value is read every 4 minutes, and the batch blanket and the
+sulfate walk unseen. Backing off too far
 from the defect limit costs fuel, too little loses glass. Every rise of the bath where
 it touches its hot blocks, and fining pushed past the last port, costs plates.
 
@@ -130,6 +131,7 @@ it touches its hot blocks, and fining pushed past the last port, costs plates.
 | 12 | defects per plate read at the cold end, 0.3 h late |
 | 13 | boost power, MW |
 | 14 | cullet silo, t |
+| 15 | gas heating value read by the plant's chromatograph, MJ/kg, one 4 min cycle late |
 
 **Scenarios.** Five, weighted by their share of operating time (`physical_scenarios.py`):
 the normal day (0.7), a planned 10 % rise or fall in pull shown 8 h ahead (0.05 each),
@@ -262,7 +264,10 @@ low side is not modelled: it never binds, since the hottest face sits far above 
 - **Other limits:** the canal (held by the plant's loop) and the crown (held by the plant's
   override) need no rung of the reference.
 - **Measured disturbances for feedforward:** pull (observation 8) and planned pull (9),
-  cullet ratio (10), batch line (11). Observation 6 is the refiner cooling's share of its
+  cullet ratio (10), batch line (11), the gas's heating value (15). The balance reads the
+  pull and cullet charged and the heating value: the gas set point is the energy set
+  point over the net heating value measured, as STG's energy-based control does on
+  glass furnaces [S49, pp. 109-111]. Observation 6 is the refiner cooling's share of its
   capacity, 7 the valve after the override.
 - **Readings:** couples and canal at 0.36 K; the fining share and the defects per plate
   (observation 12) 0.3 h late at 0.005; the batch line sampled every 30 min. All through `target_gym.base`'s instruments, so they
@@ -329,8 +334,9 @@ for a step lost.
 
 ## 5. Readings
 
-The observation is the table in section 2. Gas quality, the blanket's thickness and the
-sulfate stay hidden. `sensor_noise_scale = 0` gives the noise-free task.
+The observation is the table in section 2. The blanket's thickness and the sulfate stay
+hidden; the gas's heating value is read by the plant's process chromatograph (owner,
+2026-12-11), not split into its wander and its swing. `sensor_noise_scale = 0` gives the noise-free task.
 
 | reading | sigma | timing | status | source |
 | --- | --- | --- | --- | --- |
@@ -341,6 +347,7 @@ sulfate stay hidden. `sensor_noise_scale = 0` gives the noise-free task.
 | defects per plate | 0.005 | 1080 s late | Ours | the fining share's figures, from the same scanners, for want of their own [S38] |
 | boost power | 0 | | Ours | the meter is exact here; the hidden plants add its error |
 | cullet silo | 0 | | Ours | hopper load cells weighed about every 2 min [S43] |
+| gas heating value | 0.0125 MJ/kg | every 240 s, the sample taken at the cycle's start | Read; the cycle ours within the range | a process chromatograph's cycle is 3 to 5 min (Emerson 770XA, 3 min; ABB NGC8206, about 5 min [S50]); its scatter is the ABB's repeatability over its temperature range, 0.025 % of the value [S50]; the sample line's own delay, given by no source, is taken as none (ours) |
 
 `reward`, the override and the refiner loop read the true state.
 

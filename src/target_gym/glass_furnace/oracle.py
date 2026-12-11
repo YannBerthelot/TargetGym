@@ -95,6 +95,7 @@ while its replay showed the fining under the mark).
 
 from __future__ import annotations
 
+import math
 from typing import NamedTuple
 
 import jax
@@ -622,13 +623,14 @@ def make_glass_furnace_mpc(env, params, seed=None, **kwargs):
 #
 # - The filter is 512 copies of the plant on paths of the walks of their own, started
 #   from the task's reset law on a key no episode runs on, weighed on the crown, floor
-#   and canal couples (1 K), the fining share and the defects, and the batch line
-#   (0.5 m), and resampled under half the effective count. It is told what the
+#   and canal couples (1 K), the fining share and the defects, the batch line (0.5 m)
+#   and the chromatograph's heating value (at its own scatter), and resampled under
+#   half the effective count. It is told what the
 #   controller knows exactly: the pull and cullet charged (observations 8 and 10), and a
 #   planned pull change once the pull planned ahead (observation 9) announces it, its
 #   start read off the ramp (``PullAnnouncement``). Before that no copy expects one. A
 #   gas swing is never announced: each copy keeps the onset its reset drew, and the
-#   readings weigh them.
+#   readings weigh them, the chromatograph's most of all.
 # - The planner gets the filter's weighted mean, a new plan each knot, the fining mark
 #   priced at the spread of the filter's own copies on sampled paths of the walks (64
 #   of them). It plans a gas swing only once most of the weight says it has started, at
@@ -643,10 +645,19 @@ def make_glass_furnace_mpc(env, params, seed=None, **kwargs):
 NEVER = 1.0e9
 #: The filter's own key: no episode runs on it.
 OWN = jax.random.fold_in(jax.random.PRNGKey(0), 2)
+#: The chromatograph's heating value is weighed at the gas walk's spread over one of
+#: its cycles, MJ/kg (ours, 2026-12-11): the copies' gas moves about that much between
+#: two results, and weighed at its own 0.025 % the weights fell on one copy.
+_GAS = E.GlassFurnaceParams()
+_GAS_SD = _GAS.walk_sd[E.WALKS.index("gas")]  # of the heating value, per unit
+_GAS_PHI2 = -math.expm1(-2.0 * E.GAS_CYCLE / (3600.0 * _GAS.walk_hours[0]))
+GAS_WEIGHED = float(_GAS.plant.LHV) / 1.0e6 * _GAS_SD * math.sqrt(_GAS_PHI2)
 #: Readings weighed, and the scatter each is weighed at (ours: 1 K a couple, the
-#: fining scatter, 0.5 m on the batch line).
-CHANNELS = np.array([0, 1, 2, 3, 4, 11, 12])
-SCATTER = np.array([1.0, 1.0, 1.0, 1.0, E.FINING_SCATTER, 0.5, E.FINING_SCATTER])
+#: fining scatter, 0.5 m on the batch line, ``GAS_WEIGHED`` on the chromatograph).
+CHANNELS = np.array([0, 1, 2, 3, 4, 11, 12, 15])
+SCATTER = np.array(
+    [1.0, 1.0, 1.0, 1.0, E.FINING_SCATTER, 0.5, E.FINING_SCATTER, GAS_WEIGHED]
+)
 PULL, CULLET = E.WALKS.index("pull"), E.WALKS.index("cullet")
 PARTICLES, PRICED = 512, 64
 #: Roughening after a resample (Gordon, Salmond and Smith, IEE Proc. F 140, 1993,
@@ -690,23 +701,26 @@ def planned_gas_onset(onsets, logw, hours):
     return jnp.where(share >= 0.5, mean, NEVER)
 
 
-def roughened(states, key, n, window):
+def roughened(states, key, n, window, before):
     """``states``, ``n`` copies, after a resample: their walks and gas onsets jittered
-    (``ROUGHEN_K``). A walk the readings tell exactly has no range and takes none. An
-    onset stays in the reset law's ``window`` (h), where all the prior's mass is: no
-    reading tells a future onset, so a jitter sized on the copies' range alone would
-    widen that range at each resample (the gas-swing trace, 2026-12-10)."""
+    (``ROUGHEN_K``), each by its range over the copies ``before`` the resample (ours,
+    2026-12-11: sized after it, a resample onto one heavy copy left no range, so its
+    duplicates stayed alike). A walk the readings tell exactly has no range and takes
+    none. An onset stays in the reset law's ``window`` (h), where all the prior's mass
+    is: no reading tells a future onset, so a jitter sized on the copies' range alone
+    would widen that range at each resample (the gas-swing trace, 2026-12-10)."""
     k_walk, k_onset = jax.random.split(key)
     shrink = ROUGHEN_K * n ** (-1.0 / ROUGHEN_DIMS)
 
-    def jitter(a, k):
-        sd = shrink * (jnp.max(a, 0) - jnp.min(a, 0))
+    def jitter(a, k, b):
+        sd = shrink * (jnp.max(b, 0) - jnp.min(b, 0))
         return (a + sd * jax.random.normal(k, a.shape, a.dtype)).astype(a.dtype)
 
-    onset = jnp.clip(jitter(states.events[:, 1], k_onset), *window)
+    onset = states.events[:, 1]
+    onset = jnp.clip(jitter(onset, k_onset, before.events[:, 1]), *window)
     hold = states.event_until[:, 1] - states.events[:, 1]
     return states.replace(
-        walk=jitter(states.walk, k_walk),
+        walk=jitter(states.walk, k_walk, before.walk),
         events=states.events.at[:, 1].set(onset),
         event_until=states.event_until.at[:, 1].set(onset + hold),
     )
@@ -750,7 +764,7 @@ class ReadingsFilter:
             again = count < n / 2
             key, k_rough = jax.random.split(key)
             picked = jax.tree.map(lambda a: a[pick], states)
-            picked = roughened(picked, k_rough, n, p.pull_change_window_h)
+            picked = roughened(picked, k_rough, n, p.pull_change_window_h, states)
             states = jax.tree.map(lambda a, b: jnp.where(again, a, b), picked, states)
             return (states, jnp.where(again, jnp.zeros(n), logw), key), count
 

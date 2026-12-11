@@ -14,7 +14,8 @@ Sizes come from the plant's own figures:
 - the crown's step on the fuel, 808 K per kg/s over a 4.1 h lag (``env_jax``, where the
   override is designed on it);
 - the walks' spreads (``GlassFurnaceParams.walk_sd``): the gas's heating value wanders by
-  2 % on a 24 h memory, which a bump reads against;
+  2 % on a 24 h memory, which a bump reads against, and which the chromatograph's reading
+  (observation 15) lets the balance hold the heat through;
 - the design state (``design_state.npz``): the valve and the cooling that settled it, and
   its balance sheet from one plant step (``physical.plant_step``'s books).
 """
@@ -73,13 +74,18 @@ def row() -> Row:
 
     base_need = float(need(pull0, cullet0))
 
-    # The steady feedforward reads the pull and cullet charged (observations 8, 10).
-    # Not the pull planned ahead (9): moving on it is a lead, dynamics a steady balance
-    # does not give. Not the gas, which is hidden, nor the batch line (11), a state of
-    # the blanket rather than a load.
+    # The steady feedforward reads the pull and cullet charged (observations 8, 10) and
+    # the gas's heating value from the plant's chromatograph (15). The heat is held as
+    # practice holds it: the gas set point is the energy set point over the net heating
+    # value measured (STG's energy-based control for glass furnaces, GWI/HVG
+    # GasqualitaetGlas 2018, pp. 109-111). Not the pull planned ahead (9): moving on it
+    # is a lead, dynamics a steady balance does not give. Nor the batch line (11), a
+    # state of the blanket rather than a load.
+    lhv = float(pp.LHV) / 1.0e6  # MJ/kg, the chromatograph's reading at nominal gas
+
     def fuel_for(o):
-        """kg/s on the valve for the pull and cullet charged."""
-        return fuel0 + (need(o[8], o[10]) - base_need) / available
+        """kg/s on the valve for the pull and cullet charged, at the gas read."""
+        return (fuel0 + (need(o[8], o[10]) - base_need) / available) * lhv / o[15]
 
     # The levers of 2026-12-08 (docs/proposals/glass-furnace-levers.md, the recipe):
     # the boost off, raised only by its override below; the tilt held at its design
@@ -105,11 +111,6 @@ def row() -> Row:
 
     def balance(o, xp):
         return raw(fuel_for(o), o, xp)
-
-    def rest_at(q):
-        # The same heat at a point's gas: the valve over its heating value's factor.
-        gas = 1.0 + float(q.gas_swing)
-        return lambda o, xp: raw(fuel_for(o) / gas, o, xp)
 
     # Each load range's ends, from the scenario suite, the event moved to the episode's
     # start so the plant holds it a whole episode before its test.
@@ -181,7 +182,6 @@ def row() -> Row:
         balance,
         (fining,),
         points=points,
-        rest_at=rest_at,
         balance=balance,
         cascades=(crown,),
         limits=(boost,),
