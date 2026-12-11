@@ -627,8 +627,9 @@ def make_glass_furnace_mpc(env, params, seed=None, **kwargs):
 #   controller knows exactly: the pull and cullet charged (observations 8 and 10), and a
 #   planned pull change once the pull planned ahead (observation 9) announces it, its
 #   start read off the ramp (``PullAnnouncement``). Before that no copy expects one. A
-#   gas swing is never announced: each copy keeps the onset its reset drew, and the
-#   readings weigh them.
+#   gas swing is never announced: each copy draws its onset from the reset law, the
+#   readings weigh them, and at a resample a copy yet to swing draws again over the
+#   hours left (``roughened``).
 # - The planner gets the filter's weighted mean, a new plan each knot, the fining mark
 #   priced at the spread of the filter's own copies on sampled paths of the walks (64
 #   of them). It plans a gas swing only once most of the weight says it has started, at
@@ -650,9 +651,10 @@ SCATTER = np.array([1.0, 1.0, 1.0, 1.0, E.FINING_SCATTER, 0.5, E.FINING_SCATTER]
 PULL, CULLET = E.WALKS.index("pull"), E.WALKS.index("cullet")
 PARTICLES, PRICED = 512, 64
 #: Roughening after a resample (Gordon, Salmond and Smith, IEE Proc. F 140, 1993,
-#: section 4.2): each copy's walks and gas onset jittered by a normal of sd
+#: section 4.2): each copy's walks and started gas onset jittered by a normal of sd
 #: ``ROUGHEN_K`` * (their range over the copies) * N^(-1/``ROUGHEN_DIMS``), their K and
-#: d the five walks and the onset. Without it the copies collapsed onto one history:
+#: d the five walks and the onset; an onset yet to come is drawn again (``roughened``).
+#: Without it the copies collapsed onto one history:
 #: on pull_up seed 202 the fining estimate sat up to 0.0043 off with a spread of 1e-4;
 #: replayed on the same readings, roughened, its daily rms error was 0.0004 to 0.0012
 #: (the pilot's ruling, 2026-12-08; notes glass-seed202-trace-2026-12-08.md).
@@ -690,23 +692,41 @@ def planned_gas_onset(onsets, logw, hours):
     return jnp.where(share >= 0.5, mean, NEVER)
 
 
-def roughened(states, key, n, window):
-    """``states``, ``n`` copies, after a resample: their walks and gas onsets jittered
-    (``ROUGHEN_K``). A walk the readings tell exactly has no range and takes none. An
-    onset stays in the reset law's ``window`` (h), where all the prior's mass is: no
-    reading tells a future onset, so a jitter sized on the copies' range alone would
-    widen that range at each resample (the gas-swing trace, 2026-12-10)."""
+def roughened(states, key, n, params):
+    """``states``, ``n`` copies, after a resample: their walks jittered (``ROUGHEN_K``)
+    and their gas onsets kept in the reset law's window, ``pull_change_window_h``. A
+    walk the readings tell exactly has no range and takes none. A copy whose swing has
+    started has its onset jittered too, kept in the hours passed: its walk was weighed
+    with the swing on. A copy whose swing is yet to come ran as it would under any later
+    onset, so no reading tells that onset: it takes a fresh one from the reset law,
+    uniform over the hours left in the window. Jittered alone, onsets to come first
+    spread past the window (the gas-swing trace, 2026-12-10), then, clipped to it,
+    collapsed onto a few: on gas_lean seed 200 all lay past 62 h at 46 h, and the swing
+    at 47.8 h went into the gas walk (2026-12-11)."""
+    # The walks draw as before the onsets were redrawn (2026-12-11).
     k_walk, k_onset = jax.random.split(key)
+    k_fresh = jax.random.fold_in(k_onset, 1)
     shrink = ROUGHEN_K * n ** (-1.0 / ROUGHEN_DIMS)
-
-    def jitter(a, k):
-        sd = shrink * (jnp.max(a, 0) - jnp.min(a, 0))
-        return (a + sd * jax.random.normal(k, a.shape, a.dtype)).astype(a.dtype)
-
-    onset = jnp.clip(jitter(states.events[:, 1], k_onset), *window)
+    lo, hi = params.pull_change_window_h
+    walk = states.walk
+    sd_walk = shrink * (jnp.max(walk, 0) - jnp.min(walk, 0))
+    walk = walk + sd_walk * jax.random.normal(k_walk, walk.shape, walk.dtype)
+    onset = states.events[:, 1]
+    now = E.event_hours(states.time, states, params)
+    started = onset <= now
+    some = jnp.any(started)
+    first = jnp.min(jnp.where(started, onset, hi))
+    span = jnp.max(jnp.where(started, onset, lo)) - first
+    sd_onset = shrink * jnp.where(some, span, 0.0)
+    moved = onset + sd_onset * jax.random.normal(k_onset, onset.shape, onset.dtype)
+    moved = jnp.clip(moved, lo, jnp.minimum(now, hi))
+    fresh = jax.random.uniform(
+        k_fresh, onset.shape, onset.dtype, minval=jnp.maximum(now, lo), maxval=hi
+    )
+    onset = jnp.where(started, moved, fresh).astype(onset.dtype)
     hold = states.event_until[:, 1] - states.events[:, 1]
     return states.replace(
-        walk=jitter(states.walk, k_walk),
+        walk=walk.astype(states.walk.dtype),
         events=states.events.at[:, 1].set(onset),
         event_until=states.event_until.at[:, 1].set(onset + hold),
     )
@@ -750,7 +770,7 @@ class ReadingsFilter:
             again = count < n / 2
             key, k_rough = jax.random.split(key)
             picked = jax.tree.map(lambda a: a[pick], states)
-            picked = roughened(picked, k_rough, n, p.pull_change_window_h)
+            picked = roughened(picked, k_rough, n, p)
             states = jax.tree.map(lambda a, b: jnp.where(again, a, b), picked, states)
             return (states, jnp.where(again, jnp.zeros(n), logw), key), count
 
