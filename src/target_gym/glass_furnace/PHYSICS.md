@@ -363,7 +363,7 @@ hidden; the gas's heating value is read by the plant's process chromatograph (ow
 
 | environment | steps | step (s) | episode | action | obs | float state |
 | --- | --- | --- | --- | --- | --- | --- |
-| `glass_furnace` | 5040 | 120 | 168.0 h | 1 in [-1, 1] | 13 | 63 |
+| `glass_furnace` | 5040 | 120 | 168.0 h | 4 in [-1, 1] | 16 | 88 |
 
 `float state` counts the scalar and array float fields the state carries,
 `time` excluded; the gap between it and `obs` is what the controller cannot
