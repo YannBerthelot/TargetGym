@@ -9,6 +9,28 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### `glass_furnace-v7`
+
+- **Breaking.** `glass_furnace-v7` replaces the `glass_furnace-v6` that 0.8.0
+  shipped. The action has four entries: the fuel valve, the electric boost, the port
+  tilt and the cullet share drawn from a silo. The observation has 16 channels, and
+  channels 0 to 12 keep their indices. The bill adds CO2, electricity, the cullet
+  credit and crown wear. The plant also sub-steps where its along-tank Courant
+  number passes 1.
+- **The gas's heating value is read.** Observation 15 is the net heating value from
+  the plant's process gas chromatograph, in MJ/kg. A result arrives every 4 min and
+  reports the sample taken at the start of its cycle, with a scatter of 0.025 %.
+  Sources are in `glass_furnace/REALITY.md` section 1.
+- **The reference reads it too.** Its balance holds the heat as STG's energy-based
+  control does on glass furnaces: the gas set point is the energy set point divided
+  by the measured heating value.
+- **The reference is re-frozen on v7.** The ladder keeps the cascade, and its fining
+  set point moves from 0.5645 to 0.5628. Every saving on this task is quoted against
+  this new comparator.
+
+Upgrade notes: a policy trained on v6 sees three more observations and three more
+actions. Rescale and retrain it.
+
 ## [0.8.0] - unreleased (beta)
 
 0.8.0 is a beta, and the first release with a scored suite. A scored task is
