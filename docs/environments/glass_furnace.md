@@ -2,7 +2,7 @@
 
 <p align="center"><img src="../../videos/glass_furnace/pid_output.gif" width="480px"/></p>
 
-Keep a float furnace's glass fined and at forming temperature where it leaves for the bath, at the least fuel, by setting the fuel valve. Quality is read only at the cold end, about 18 minutes after the glass leaves; the melt answers a valve move over about two days; and gas quality, the batch blanket and the sulfate walk unseen. Backing off too far from the defect limit costs fuel, too little loses glass. Every rise of the bath where it touches its hot blocks, and fining pushed past the last port, costs plates.
+Keep a float furnace's glass fined and at forming temperature where it leaves for the bath, at the least cost, by setting the fuel valve, the electric boost, the firing's tilt along the ports and the cullet share drawn from the silo. Quality is read only at the cold end, about 18 minutes after the glass leaves; the melt answers a valve move over about two days; the gas's heating value is read every 4 minutes, and the batch blanket and the sulfate walk unseen. Backing off too far from the defect limit costs fuel, too little loses glass. Every rise of the bath where it touches its hot blocks, and fining pushed past the last port, costs plates.
 
 ```python
 import target_gym as tg
@@ -12,11 +12,11 @@ env, params = tg.make("glass_furnace")
 
 | | |
 |---|---|
-| Action space | `Box((1,))`, all actions in [-1, 1] |
-| Observation space | `Box((13,))` |
+| Action space | `Box((4,))`, all actions in [-1, 1] |
+| Observation space | `Box((16,))` |
 | Tracked variable(s) | fining share read at the cold end |
 | Episode length | 5040 steps of 120 s (7 days) |
-| Cite as | `glass_furnace-v6` |
+| Cite as | `glass_furnace-v7` |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/glass_furnace/PHYSICS.md) |
 
@@ -28,10 +28,13 @@ actuator range inside the environment.
 | # | meaning | min | max |
 |---|---|---|---|
 | 0 | fuel valve | -1 | 1 |
+| 1 | boost | -1 | 1 |
+| 2 | port tilt | -1 | 1 |
+| 3 | cullet share | -1 | 1 |
 
 ## Observation space
 
-13 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[4]` against `obs[5]`.
+16 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[4]` against `obs[5]`.
 
 | # | meaning |
 |---|---|
@@ -48,6 +51,9 @@ actuator range inside the environment.
 | 10 | cullet ratio charged |
 | 11 | batch line, m, every 30 min |
 | 12 | defects per plate read at the cold end, 0.3 h late |
+| 13 | boost power, MW |
+| 14 | cullet silo, t |
+| 15 | gas heating value read by the plant's chromatograph, MJ/kg, one 4 min cycle late |
 
 ## Rewards
 
@@ -67,7 +73,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Starting state
 
-`reset` samples the initial condition and the target; state has 16 fields.
+`reset` samples the initial condition and the target; state has 23 fields.
 
 ## Episode end
 
@@ -119,7 +125,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `canal_target` | 1373.15 | K |
 | `fining_pass` | 0.5 | - |
 | `e_floor` | 0.005 | - |
-| `crown_high` | 1893.15 | K |
+| `crown_high` | 1903.15 | K |
 | `fuel_min` | 0.25 | kg/s |
 | `fuel_max` | 0.75 | kg/s |
 | `override_margin` | 5 | K |
@@ -135,6 +141,20 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `gas_swing` | 0 | - |
 | `gas_swing_h` | 6 | h |
 | `event_hold_h` | 1e+09 | h |
+| `electricity_price` | 183.7 | EUR/MWh |
+| `co2_price` | 74 | EUR/t |
+| `gas_co2` | 0.20196 | t/MWh |
+| `boost_max` | 2.4e+06 | W |
+| `tilt_max` | 0.3 | - |
+| `tilt` | 0 | - |
+| `cullet_min` | 0.1 | - |
+| `cullet_max` | 0.45 | - |
+| `silo_start` | 125064 | kg |
+| `cullet_saving` | 0.25 | - |
+| `crown_campaign_cost` | 3.5e+07 | EUR |
+| `crown_campaign_years` | 18 | years |
+| `crown_sd_ref` | 9.72272 | K |
+| `crown_day_h` | 24 | h |
 | `reward_version` | 2 | - |
 | `failure_cost` | 0 | reward |
 | `restart_steps` | 0 | steps |

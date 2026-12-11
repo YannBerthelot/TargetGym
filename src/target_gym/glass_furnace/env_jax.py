@@ -486,10 +486,10 @@ class GlassFurnace(
     """A regenerative float glass furnace, its melt in two dimensions.
 
     Observation (16,): OBS_NAMES.
-    Action (4,), each raw in [-1, 1]: the fuel valve (``fuel_min`` to ``fuel_max``
-    kg/s), the boost (0 to ``boost_max`` W), the firing's tilt along the ports
-    (``-tilt_max`` to ``tilt_max``) and the cullet share asked (``cullet_min`` to
-    ``cullet_max``).
+    Action (4,): [fuel valve, boost, port tilt, cullet share] each in [-1, 1]: the fuel
+    valve (``fuel_min`` to ``fuel_max`` kg/s), the boost (0 to ``boost_max`` W), the
+    firing's tilt along the ports (``-tilt_max`` to ``tilt_max``) and the cullet share
+    asked (``cullet_min`` to ``cullet_max``).
     """
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
