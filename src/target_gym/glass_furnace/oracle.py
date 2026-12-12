@@ -661,9 +661,10 @@ SCATTER = np.array(
 PULL, CULLET = E.WALKS.index("pull"), E.WALKS.index("cullet")
 PARTICLES, PRICED = 512, 64
 #: Roughening after a resample (Gordon, Salmond and Smith, IEE Proc. F 140, 1993,
-#: section 4.2): each copy's walks and gas onset jittered by a normal of sd
-#: ``ROUGHEN_K`` * (their range over the copies) * N^(-1/``ROUGHEN_DIMS``), their K and
-#: d the five walks and the onset. Without it the copies collapsed onto one history:
+#: section 4.2): each copy's gas onset jittered by a normal of sd ``ROUGHEN_K`` * (its
+#: range over the copies) * N^(-1/``ROUGHEN_DIMS``), their K and d the five walks and the
+#: onset; since 2026-12-12 each walk by one step of its own wander instead
+#: (``roughened``). Without it the copies collapsed onto one history:
 #: on pull_up seed 202 the fining estimate sat up to 0.0043 off with a spread of 1e-4;
 #: replayed on the same readings, roughened, its daily rms error was 0.0004 to 0.0012
 #: (the pilot's ruling, 2026-12-08; notes glass-seed202-trace-2026-12-08.md).
@@ -701,26 +702,30 @@ def planned_gas_onset(onsets, logw, hours):
     return jnp.where(share >= 0.5, mean, NEVER)
 
 
-def roughened(states, key, n, window, before):
-    """``states``, ``n`` copies, after a resample: their walks and gas onsets jittered
-    (``ROUGHEN_K``), each by its range over the copies ``before`` the resample (ours,
-    2026-12-11: sized after it, a resample onto one heavy copy left no range, so its
-    duplicates stayed alike). A walk the readings tell exactly has no range and takes
-    none. An onset stays in the reset law's ``window`` (h), where all the prior's mass
-    is: no reading tells a future onset, so a jitter sized on the copies' range alone
-    would widen that range at each resample (the gas-swing trace, 2026-12-10)."""
+def roughened(states, key, n, window, before, wander):
+    """``states``, ``n`` copies, after a resample: each walk jittered by ``wander``, one
+    step of its own wander (none for a walk the readings tell exactly), and each gas
+    onset by ``ROUGHEN_K`` times its range over the copies ``before`` the resample, kept
+    in the reset law's ``window`` (h), where all the prior's mass is.
+
+    Ours, on three traces. Sized on the copies' range, a walk the readings barely tell
+    widened at each resample once the chromatograph made them come nearly every step:
+    on gas_rich seed 200 the blanket's walk reached 40 of its spreads and one copy's
+    plant went NaN, and every weight with it (2026-12-12). Sized on the range after the
+    resample, a resample onto one heavy copy left no range, and its duplicates stayed
+    alike (2026-12-11). No reading tells a future onset, so an onset's jitter sized on
+    the copies' range alone widened that range at each resample until the window held
+    it (the gas-swing trace, 2026-12-10)."""
     k_walk, k_onset = jax.random.split(key)
     shrink = ROUGHEN_K * n ** (-1.0 / ROUGHEN_DIMS)
-
-    def jitter(a, k, b):
-        sd = shrink * (jnp.max(b, 0) - jnp.min(b, 0))
-        return (a + sd * jax.random.normal(k, a.shape, a.dtype)).astype(a.dtype)
-
-    onset = states.events[:, 1]
-    onset = jnp.clip(jitter(onset, k_onset, before.events[:, 1]), *window)
+    walk = states.walk
+    walk = walk + wander * jax.random.normal(k_walk, walk.shape, walk.dtype)
+    onset, span = states.events[:, 1], jnp.ptp(before.events[:, 1])
+    onset = onset + shrink * span * jax.random.normal(k_onset, onset.shape, onset.dtype)
+    onset = jnp.clip(onset, *window).astype(states.events.dtype)
     hold = states.event_until[:, 1] - states.events[:, 1]
     return states.replace(
-        walk=jitter(states.walk, k_walk, before.walk),
+        walk=walk.astype(states.walk.dtype),
         events=states.events.at[:, 1].set(onset),
         event_until=states.event_until.at[:, 1].set(onset + hold),
     )
@@ -735,6 +740,9 @@ class ReadingsFilter:
     def __init__(self, env, params, n=PARTICLES):
         self.env, self.p, self.n = env, params, n
         p, quiet = params, params.replace(sensor_noise_scale=0.0)
+        # One step of each walk's own wander, none for those the readings tell exactly.
+        told = jnp.zeros(len(E.WALKS), bool).at[PULL].set(True).at[CULLET].set(True)
+        wander = jnp.where(told, 0.0, E._decay(p)[1])
 
         def told(states, y, pull_start, supply):  # what the controller knows exactly
             events = states.events.at[:, 0].set(pull_start)
@@ -764,7 +772,8 @@ class ReadingsFilter:
             again = count < n / 2
             key, k_rough = jax.random.split(key)
             picked = jax.tree.map(lambda a: a[pick], states)
-            picked = roughened(picked, k_rough, n, p.pull_change_window_h, states)
+            window = p.pull_change_window_h
+            picked = roughened(picked, k_rough, n, window, states, wander)
             states = jax.tree.map(lambda a, b: jnp.where(again, a, b), picked, states)
             return (states, jnp.where(again, jnp.zeros(n), logw), key), count
 

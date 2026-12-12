@@ -18,6 +18,7 @@ import pytest
 
 from target_gym.glass_furnace import env_jax as E
 from target_gym.glass_furnace import oracle as O
+from target_gym.glass_furnace.physical_scenarios import GAS_STEP
 from target_gym.registry import REGISTRY
 
 SPEC = REGISTRY["glass_furnace"]
@@ -91,3 +92,33 @@ def test_a_roughened_gas_onset_stays_in_the_reset_laws_window():
     assert resamples >= 5  # the premise: the copies were roughened again and again
     onsets = np.stack(onsets)
     assert onsets.min() >= lo and onsets.max() <= hi
+
+
+def test_walks_the_readings_barely_tell_stay_near_their_stationary_spread():
+    # Contract (the v7 probe of 2026-12-12, gas_rich and gas_lean seed 200): the
+    # chromatograph's reading makes the filter resample nearly every step, and a
+    # roughening sized on the copies before the resample, far-off copies included,
+    # widened a walk the readings barely tell at each resample: by 62 h on gas_rich 200
+    # the blanket's thickness walk spread from -1.49 to 4.00 across the copies (its
+    # stationary spread is 0.10), one copy's plant went NaN, and every weight with it.
+    # The walks' stationary law (``walk_sd``) puts a copy more than 6 spreads out with
+    # odds of 2e-9: no copy goes there, at any step. The MPC's 512 copies, two days of
+    # the gas_rich scenario at the design valve.
+    n = O.PARTICLES
+    env = SPEC.make_env()
+    p = SPEC.make_test_params(gas_swing=GAS_STEP)
+    sd = np.asarray(p.walk_sd)
+    filt = O.ReadingsFilter(env, p, n)
+    key = jax.random.PRNGKey(3)
+    y, state = env.reset_env(key, p)
+    carry = filt.start(O.OWN, y, jnp.float32(O.NEVER))
+    action = E.to_action(jnp.float32(0.47), p)
+    step = jax.jit(env.step_env)
+    resamples, worst = 0, 0.0
+    for t in range(1440):
+        y, state, *_ = step(jax.random.fold_in(key, t), state, action, p)
+        carry, count = filt.step(carry, action, y, jnp.float32(O.NEVER))
+        resamples += float(count) < n / 2
+        worst = max(worst, float(np.max(np.abs(np.asarray(carry[0].walk)) / sd)))
+    assert resamples >= 500  # the premise: resampled again and again
+    assert worst <= 6.0
