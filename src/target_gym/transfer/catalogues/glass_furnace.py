@@ -171,6 +171,34 @@ ENTRIES = (
         f"1 % (spec), 5 % (new valves), 8 % (found); {VALVE_DEAD_BAND}",
     ),
     Entry(
+        "gas_chromatograph_bias",
+        "generic",
+        "bias",
+        15,
+        (0.0, 0.0035 * 50.0, 0.005 * 50.0, 0.010 * 50.0),
+        "a calorific value device's maximum permissible error, class A 0.50 %, "
+        "classes B and C 1.00 % (OIML R 140:2007, Table 2, p. 20: https://www.oiml."
+        "org/en/files/pdf_r/r140-e07.pdf), and before 2017 Ofgem's 0.14 MJ/m3 "
+        "against its own '0.2MJ/m3 (approx. 0.5%)', about 0.35 % (Ofgem decision "
+        "letter on approved CVDDs, 13 April 2017, p. 1: https://www.ofgem.gov.uk/"
+        "system/files/docs/2017/04/approvedcvdddecisionletter130417final_0.pdf): "
+        "0.35, 0.5 and 1 % of the design gas's 50 MJ/kg",
+    ),
+    Entry(
+        "gas_sample_line_delay",
+        "generic",
+        "delay",
+        15,
+        thirds(600.0),
+        "sample systems 'often fail to achieve the industry standard of a one-minute "
+        "response'; 100 ft of 1/2 in tubing at 5 L/min delays a gas sample 10 min "
+        "at 285 psig, 1 min regulated to 15 psig (Nordstrom and Waters, Swagelok, "
+        "Understanding and Measuring Time Delay, 2017, pp. 1 and 3: https://"
+        "swagelok.com/-/media/distributor-media/c-g/calgary/services/content-"
+        "download/understanding-and-measuring-time-delay.ashx): the unregulated "
+        "line at level 3, on top of the analyser's own cycle",
+    ),
+    Entry(
         "crown_reversal_ripple",
         "deviation",
         "shift",

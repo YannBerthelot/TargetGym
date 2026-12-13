@@ -199,8 +199,11 @@ the default MC instead.
 
 **A held reading.** RQMC scripts the reset's draws, its reading noise among
 them, and that breaks a reading the plant holds between samples. glass_furnace
-holds one, its batch line, sampled every 30 min, so its `auto` is MC until that
-is fixed: 6 to 14 episodes give 1 % of a scenario's value.
+holds two: its batch line, sampled every 30 min, and its gas chromatograph's
+heating value, every 4 min. So its `auto` is MC until that is fixed: 8 to 15
+episodes give 1 % of a scenario's value (`glass_furnace-v7`, 4 096 episodes a
+scenario). Its RQMC and pairs figures in the table were measured on
+`glass_furnace-v6`, before the chromatograph.
 
 The figures come from `scripts/certified_compare.py` (the reference, 1 024
 episodes each way, per scenario) and `scripts/certified_anti_compare.py` (256

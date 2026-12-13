@@ -53,7 +53,9 @@ import numpy as np
 #: over it (flanders, 2026-12-07), but RQMC's scripted reset breaks a held
 #: reading (found on wake_surf, 2026-12-05), and glass holds its batch line
 #: between 30 min samples, so it stays on MC until that is fixed (the
-#: coordinating session, 2026-12-07): 6 to 14 episodes for 1 % a scenario.
+#: coordinating session, 2026-12-07). glass_furnace-v7 holds a second, its gas
+#: chromatograph's 4 min heating value: 8 to 15 episodes for 1 % a scenario
+#: (4 096 episodes each, smithers, 2026-12-13).
 AUTO = {
     "wind_turbine": "seed_set",
     "cstr": "rqmc",
