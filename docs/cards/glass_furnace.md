@@ -1,6 +1,6 @@
 # Glass Furnace: the task card
 
-A v1 candidate, not frozen yet; its development stamp is glass_furnace-v6.
+A v1 candidate, not frozen yet; its development stamp is glass_furnace-v7.
 
 ## The job
 
