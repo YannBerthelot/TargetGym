@@ -13,7 +13,9 @@ on the same windows, and its line names them.
 - ``nothing``: the actuators held where the reset left them;
 - ``expert``: the frozen reference, ``tg.make_reference``;
 - ``mpc``: the task's observation-only MPC, ``observation_only_mpc(env,
-  params, plan)`` in its package's ``oracle`` module, built on each scenario's
+  params, plan)`` in ``target_gym/observing/<task>.py``, which no part hashes (a
+  module added to the package would move a stamp), else in its package's
+  ``oracle`` module, which may serve several tasks, built on each scenario's
   configuration ``params`` and the planner's ``plan``, its noise zeroed
   (``experts.mpc.plan_params``), as ``make_mpc`` is handed them
   (``target_gym.estimation.ObservationOnly`` makes one);
@@ -24,6 +26,12 @@ on the same windows, and its line names them.
 The record is ``src/target_gym/data/v1_records/<task>.json``, written after each
 line, so a stopped run resumes with the lines it lacks; ``--again`` records
 the named lines again.
+
+A task outside the scored set (``charter.FLAGSHIP``) that has a frozen
+reference is recorded in unscored mode: only the lines ``--lines`` names, on
+the same seeds, protocol and assembly, into
+``src/target_gym/data/unscored_lines/<task>.json``, with no readiness check and
+no card, since no freeze reads it.
 
 A line run on the host (``nothing``, ``mpc``) can be recorded in parallel, for
 an MPC whose episode takes hours. ``--episodes normal:200,normal:201 --lines
@@ -39,6 +47,14 @@ run saves and reads nothing. It is stamped with the task's parts
 end it says what keeps the task from freezing (``target_gym.v1.ready``) and
 writes the task's card (``scripts/generate_cards.py``). Run it on bob or
 flanders: the MPC and the learned lines take hours.
+
+A killed run resumes when run again with the same command (labd's ``checkpoint =
+true``). Each host episode in flight saves itself in ``.v1_checkpoints/`` about
+every 20 minutes (``target_gym.checkpoint``) and resumes from there, bit for
+bit; ``--episodes`` keeps the episodes this host already saved on the tree's
+parts and code, and a plain run keeps its finished episodes there until its
+line is recorded; a learned line saves its training state after each eighth of
+its budget (``learned.TrainingCheckpoint``). ``--no-checkpoints`` keeps nothing.
 """
 
 from __future__ import annotations
@@ -47,6 +63,7 @@ import argparse
 import importlib
 import json
 import pathlib
+import shutil
 import subprocess
 import sys
 import time
@@ -73,6 +90,9 @@ from target_gym.api import FullState  # noqa: E402
 
 #: Where ``--episodes`` saves a host line's episodes and ``--assemble`` reads them.
 EPISODES = ROOT / ".v1_episodes"
+#: Where a run keeps what lets it resume: each host episode in flight, a plain
+#: run's finished episodes and a learned line's training state.
+CHECKPOINTS = ROOT / ".v1_checkpoints"
 
 #: What a line's summary keeps of ``tg.score``'s result.
 KEPT = ("saving", "saving_ci", "probability_of_improvement", "ties", "worst")
@@ -155,19 +175,35 @@ def mpc(task: str):
     from target_gym.experts.mpc import plan_params
 
     spec = registry.get(task)
-    module = type(spec.make_env()).__module__.rsplit(".", 1)[0]
-    oracle = importlib.import_module(f"{module}.oracle")
-    build = getattr(oracle, "observation_only_mpc", None)
-    if build is None:
-        raise LookupError(
-            f"{task} has no observation-only MPC yet: add "
-            f"observation_only_mpc(env, params, plan) to {module}.oracle"
-        )
+    build = _builder(task)
     env, out = spec.make_env(), {}
     for s in v1.scenario_names(task):
         params = scenario_params(task, s)
         out[s] = build(env, params, plan_params(spec, params))
     return out
+
+
+def _builder(task: str):
+    """``observation_only_mpc(env, params, plan)`` from the task's own
+    ``target_gym.observing.<task>``, which no part hashes
+    (``provenance.OBSERVING``), else from its package's ``oracle`` module, which
+    may serve several tasks (plane3d's): a task's own builder wins."""
+    package = type(registry.get(task).make_env()).__module__.rsplit(".", 1)[0]
+    places = (f"target_gym.observing.{task}", f"{package}.oracle")
+    for name in places:
+        try:
+            module = importlib.import_module(name)
+        except ModuleNotFoundError as missing:
+            if missing.name not in (name, name.rsplit(".", 1)[0]):
+                raise
+            continue
+        build = getattr(module, "observation_only_mpc", None)
+        if build is not None:
+            return build
+    raise LookupError(
+        f"{task} has no observation-only MPC yet: add "
+        f"observation_only_mpc(env, params, plan) to {places[0]}"
+    )
 
 
 def host() -> dict:
@@ -199,7 +235,7 @@ def _stamp(task: str, line: str) -> dict:
     """What a host line's episode depends on in the tree: the task's parts and
     the line's own code (the MPC's oracle fingerprint, which the parts leave out)."""
     spec = registry.get(task)
-    code = provenance.oracle_fingerprint(spec) if line == "mpc" else None
+    code = provenance.mpc_line_fingerprint(spec) if line == "mpc" else None
     return {"parts": v1.manifest(task)["parts"], "code": code}
 
 
@@ -208,18 +244,47 @@ class Saving:
     runs, one file per episode at ``<root>/<task>/<line>/<scenario>_<seed>_<host>
     .json``: its task, line, scenario, seed, the tree's parts and the line's
     code, the commit, the host, and the episode as ``scorecard.host_episode``
-    gives it, its cost at ``["episode"]["cost"]``. It reads none back."""
+    gives it, its cost at ``["episode"]["cost"]``. It reads back the episodes
+    this host saved on the tree's parts and code, so a run killed and run again
+    runs them no more. With ``checkpoints``, each episode in flight is kept there
+    (``target_gym.checkpoint``) until it is saved."""
 
-    def __init__(self, task: str, line: str, root=EPISODES):
+    def __init__(self, task: str, line: str, root=EPISODES, checkpoints=None):
         self.task, self.line = task, line
         self.folder = pathlib.Path(root) / task / line
         self.stamp, self.host = _stamp(task, line), host()
+        self.checkpoints = checkpoints and pathlib.Path(checkpoints) / task / line
 
-    def get(self, scenario: str, seed: int) -> None:
-        return None
+    def _name(self, scenario: str, seed: int) -> str:
+        return f"{scenario}_{int(seed)}_{self.host['name']}"
+
+    def get(self, scenario: str, seed: int) -> dict | None:
+        path = self.folder / f"{self._name(scenario, seed)}.json"
+        try:
+            result = json.loads(path.read_text())
+        except (FileNotFoundError, json.JSONDecodeError):
+            return None
+        if (result["parts"], result["code"]) != (
+            self.stamp["parts"],
+            self.stamp["code"],
+        ):
+            return None
+        return result["episode"]
+
+    def checkpoint(self, scenario: str, seed: int):
+        """Where episode ``seed`` of ``scenario`` keeps itself in flight, None
+        without ``checkpoints``: a save of other parts, code or stack is not
+        resumed."""
+        from target_gym.checkpoint import EpisodeCheckpoint
+
+        if not self.checkpoints:
+            return None
+        path = self.checkpoints / f"{self._name(scenario, seed)}.ckpt"
+        return EpisodeCheckpoint(path, stamp={**self.stamp, **stack()})
 
     def put(self, scenario: str, seed: int, episode: dict) -> None:
-        self.folder.mkdir(parents=True, exist_ok=True)
+        from target_gym.checkpoint import write_atomically
+
         result = {
             "task": self.task,
             "line": self.line,
@@ -230,8 +295,11 @@ class Saving:
             "host": self.host,
             "episode": episode,
         }
-        name = f"{scenario}_{int(seed)}_{self.host['name']}.json"
-        (self.folder / name).write_text(json.dumps(result, default=_plain) + "\n")
+        path = self.folder / f"{self._name(scenario, seed)}.json"
+        write_atomically(path, (json.dumps(result, default=_plain) + "\n").encode())
+        ckpt = self.checkpoint(scenario, seed)
+        if ckpt is not None:
+            ckpt.clear()
 
 
 class Saved:
@@ -274,15 +342,16 @@ class Saved:
 HOST_LINES = {"nothing": nothing, "mpc": mpc}
 
 
-def run_episodes(task: str, line: str, jobs, root=EPISODES) -> Saving:
+def run_episodes(task: str, line: str, jobs, root=EPISODES, checkpoints=None):
     """Run the episodes ``jobs``, ``(scenario, seed)`` pairs, of host ``line`` of
     ``task``, each through the path ``tg.score`` takes
-    (``scorecard._scenario_run``), and save each (``Saving``)."""
+    (``scorecard._scenario_run``), and save each (``Saving``), keeping each in
+    flight in ``checkpoints`` where given."""
     if line not in HOST_LINES:
         raise ValueError(f"{line} is not run on the host: {sorted(HOST_LINES)} are")
     if task in scoring_runs.PROTOCOLS:
         raise ValueError(f"{task} is scored on runs: its episodes are not saved apart")
-    saving, spec = Saving(task, line, root), registry.get(task)
+    saving, spec = Saving(task, line, root, checkpoints), registry.get(task)
     policies = HOST_LINES[line](task)
     for scenario, seed in jobs:
         form, policy = scorecard._form(policies[scenario], True)
@@ -312,19 +381,29 @@ def _plain(value):
 
 
 def record_line(
-    task: str, line: str, seeds=None, runs=None, steps=None, assemble=None
+    task: str,
+    line: str,
+    seeds=None,
+    runs=None,
+    steps=None,
+    assemble=None,
+    checkpoints=None,
 ) -> dict:
     """One line of ``task``'s record: its policy built, scored and summed up, with
     the stack that scored it (:func:`stack`). A host line is assembled from the
     episodes saved under ``assemble``, when given (``Saved``), and lists the hosts
     they ran on; its stack is then the assembling process's, which the record
-    command runs on the episodes' environment."""
+    command runs on the episodes' environment. With ``checkpoints``, a run keeps
+    there what lets it resume (:data:`CHECKPOINTS`)."""
     training = None
     if line in ("ppo", "sac"):
         from target_gym import learned
 
+        ckpt = checkpoints and learned.TrainingCheckpoint(
+            pathlib.Path(checkpoints) / task / line / "training"
+        )
         policy, training = learned.train(
-            task, line.upper(), runs or learned.RUNS, steps or learned.BUDGET
+            task, line.upper(), runs or learned.RUNS, steps or learned.BUDGET, ckpt
         )
     else:
         policy = HOST_LINES.get(line, tg.make_reference)(task)
@@ -333,11 +412,16 @@ def record_line(
         if line not in HOST_LINES:
             raise ValueError(f"{line} is not run on the host, so not assembled")
         saved = Saved(task, line, assemble)
+    elif checkpoints and line in HOST_LINES:  # its finished episodes kept
+        saved = Saving(task, line, pathlib.Path(checkpoints) / "episodes", checkpoints)
     start = time.perf_counter()
-    result = scorecard.score(task, policy, seeds=seeds, episodes=saved)
+    unscored = mode(task) == "unscored"  # measured for its record, not published
+    result = scorecard.score(
+        task, policy, seeds=seeds, episodes=saved, unscored=unscored
+    )
     out = summary(result, time.perf_counter() - start)
     out["stack"] = stack()
-    if saved is not None:
+    if isinstance(saved, Saved):
         out["episodes"] = {"hosts": saved.hosts, "one_host": len(saved.hosts) == 1}
     if training is not None:
         out["training"] = training
@@ -358,9 +442,12 @@ def record(
     steps=None,
     root=v1.RECORDS,
     assemble=None,
+    checkpoints=None,
 ):
     """Record ``lines`` of ``task`` into ``root``; returns the record. With
-    ``assemble``, host lines are assembled from the episodes saved there."""
+    ``assemble``, host lines are assembled from the episodes saved there. With
+    ``checkpoints``, each line keeps there what lets a killed run resume, until
+    the line is recorded."""
     entry = v1.manifest(task)
     rec = v1.record(task, root)
     if rec is None or rec["parts"] != entry["parts"]:
@@ -379,7 +466,7 @@ def record(
             continue
         own = rec["seeds"][: line_seeds(task, line, len(rec["seeds"]))]
         try:
-            got = record_line(task, line, own, runs, steps, assemble)
+            got = record_line(task, line, own, runs, steps, assemble, checkpoints)
         except LookupError as missing:  # an MPC the task does not ship yet
             print(f"{line}: {missing}")
             continue
@@ -392,6 +479,12 @@ def record(
         path.write_text(
             json.dumps(rec, indent=1, sort_keys=True, default=_plain) + "\n"
         )
+        if checkpoints:  # recorded: what let it resume is spent
+            for kept in (
+                pathlib.Path(checkpoints) / task / line,
+                pathlib.Path(checkpoints) / "episodes" / task / line,
+            ):
+                shutil.rmtree(kept, ignore_errors=True)
         got = rec["lines"][line]
         lo, hi = got["saving_ci"]
         print(
@@ -400,10 +493,30 @@ def record(
     return rec
 
 
+def mode(task: str) -> str:
+    """``"scored"`` for a task of ``charter.FLAGSHIP``, ``"unscored"`` for any
+    other with a frozen reference (``data/reference/<task>.json``), whose lines
+    are recorded apart (``v1.UNSCORED``); a task with neither is refused."""
+    from target_gym import reference
+
+    if task in charter.FLAGSHIP:
+        return "scored"
+    if reference.path(task).is_file():
+        return "unscored"
+    raise ValueError(
+        f"{task} is not scored and has no frozen reference "
+        f"({reference.path(task)}): freeze one first"
+    )
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("task", choices=sorted(charter.FLAGSHIP))
-    parser.add_argument("--lines", default=",".join(v1.LINES))
+    parser.add_argument(
+        "task",
+        help="a scored task, or any other with a frozen reference, whose lines "
+        "--lines names are recorded apart",
+    )
+    parser.add_argument("--lines", help=f"default: all of {','.join(v1.LINES)}")
     parser.add_argument("--again", action="store_true", help="record the lines again")
     parser.add_argument(
         "--episodes",
@@ -415,8 +528,20 @@ def main(argv=None) -> int:
         action="store_true",
         help="record the host lines --lines names from .v1_episodes/ alone",
     )
+    parser.add_argument(
+        "--no-checkpoints",
+        action="store_true",
+        help="keep nothing in .v1_checkpoints/: a killed run starts afresh",
+    )
     args = parser.parse_args(argv)
-    lines = [x for x in args.lines.split(",") if x]
+    checkpoints = None if args.no_checkpoints else CHECKPOINTS
+    try:
+        kind = mode(args.task)
+    except ValueError as refused:
+        parser.error(str(refused))
+    if kind == "unscored" and not args.lines:
+        parser.error(f"{args.task} is unscored: name the lines it records, --lines")
+    lines = [x for x in (args.lines or ",".join(v1.LINES)).split(",") if x]
     unknown = sorted(set(lines) - set(v1.LINES))
     if unknown:
         parser.error(f"no such lines {unknown}; the lines are {list(v1.LINES)}")
@@ -429,13 +554,23 @@ def main(argv=None) -> int:
             (s, int(seed))
             for s, seed in (j.split(":") for j in args.episodes.split(","))
         ]
-        run_episodes(args.task, lines[0], jobs)
+        run_episodes(args.task, lines[0], jobs, checkpoints=checkpoints)
         return 0
     if args.assemble and not set(lines) <= set(HOST_LINES):
         parser.error(f"--assemble records host lines only: {'|'.join(HOST_LINES)}")
+    root = v1.RECORDS if kind == "scored" else v1.UNSCORED
+    assemble = EPISODES if args.assemble else None
     rec = record(
-        args.task, lines, args.again, assemble=EPISODES if args.assemble else None
+        args.task,
+        lines,
+        args.again,
+        root=root,
+        assemble=assemble,
+        checkpoints=checkpoints,
     )
+    if kind == "unscored":  # no freeze reads it: no readiness, no card
+        print(f"unscored lines {sorted(rec['lines'])}: {root / f'{args.task}.json'}")
+        return 0
     missing = v1.ready(rec, v1.manifest(args.task)["parts"])
     print("ready to freeze" if not missing else "not ready: " + "; ".join(missing))
     import generate_cards

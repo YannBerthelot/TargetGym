@@ -102,7 +102,14 @@ def _action_bounds(env, params) -> tuple[np.ndarray, np.ndarray]:
 
 
 def one_episode(
-    spec, params, policy: Callable, seed: int = 0, task=None, record=None, env=None
+    spec,
+    params,
+    policy: Callable,
+    seed: int = 0,
+    task=None,
+    record=None,
+    env=None,
+    checkpoint=None,
 ) -> dict:
     """``benchmark.run_policy``'s one-episode run of ``policy`` on
     ``PRNGKey(seed)``, the loop every helper here runs.
@@ -113,7 +120,8 @@ def one_episode(
     JAX array, every operation in a host PID is a separate un-jitted dispatch.
     ``task`` overrides the :class:`~target_gym.benchmark.TaskInfo`
     (``eval.run_episode``'s band), and ``record`` names per-step quantities to
-    keep, as ``run_policy`` has it. The result's ``read_state`` says whether
+    keep, as ``run_policy`` has it, and so does ``checkpoint``, which keeps the
+    run so that a killed run resumes. The result's ``read_state`` says whether
     the policy was given the state. ``env`` runs that environment instead of
     the task's own (a hidden plant, ``target_gym.transfer``).
     """
@@ -125,7 +133,9 @@ def one_episode(
     adapter = CallablePolicy(lambda _task: call, name="policy", oracle=wants_state)
     task = task_info(spec.name, env, params, 1) if task is None else task
     key = jax.random.PRNGKey(seed)
-    out = run_policy(adapter, env, params, task, key, record=record)
+    out = run_policy(
+        adapter, env, params, task, key, record=record, checkpoint=checkpoint
+    )
     out["read_state"] = wants_state
     return out
 
@@ -281,19 +291,17 @@ def pid_policy(spec) -> Callable | None:
 
 
 def mpc_policy(spec, env, params) -> Callable | None:
-    """The registered MPC baseline, reset and ready."""
+    """The registered MPC baseline, reset and ready: it plans on the true
+    state, so it is a ``FullState`` (outside review M3)."""
+    from target_gym.api import FullState
     from target_gym.experts.mpc import plan_params
 
     if not spec.has_mpc:
         return None
     mpc = spec.make_mpc(env, plan_params(spec, params), disturbances=params)
     mpc.reset()
-
-    def policy(obs, state):
-        return np.atleast_1d(mpc.step(obs, state))
-
+    policy = FullState(lambda obs, state: np.atleast_1d(mpc.step(obs, state)))
     # Expose the planner, so a caller can read its solver health afterwards.
-    # mypy does not model attributes on function objects, hence the ignore.
     policy.controller = mpc  # type: ignore[attr-defined]
     return policy
 

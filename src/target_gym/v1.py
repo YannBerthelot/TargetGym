@@ -42,6 +42,9 @@ NAMESPACE = "TargetGym"
 MANIFESTS = pathlib.Path(__file__).resolve().parent / "data" / "v1"
 #: Each task's baselines (``scripts/record_v1.py``), the record a freeze reads.
 RECORDS = MANIFESTS.parent / "v1_records"
+#: The lines of a task outside the scored set that has a frozen reference
+#: (``scripts/record_v1.py``'s unscored mode): no freeze reads them.
+UNSCORED = MANIFESTS.parent / "unscored_lines"
 #: The baselines of item 4: doing nothing, the expert, the observation-only
 #: MPC, and PPO and SAC at one cheap budget.
 LINES = ("nothing", "expert", "mpc", "ppo", "sac")

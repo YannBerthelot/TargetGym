@@ -31,6 +31,29 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 Upgrade notes: a policy trained on v6 sees three more observations and three more
 actions. Rescale and retrain it.
 
+### Long recording runs resume where they were killed (2026-12-09)
+
+Owner, 2026-12-09: "Can we make it default to have checkpoints to prevent data
+loss on long runs?" Two reboots of bob lost about 258 job-hours of runs that
+kept no checkpoint.
+
+- `scripts/record_v1.py` resumes a killed run when the same command runs again,
+  as labd's `checkpoint = true` asks. Each host episode in flight, such as an
+  observation-only MPC window, saves itself in `.v1_checkpoints/` about every
+  20 minutes and resumes from there, bit for bit. `--episodes` keeps the
+  episodes this host already saved on the tree's parts and code, and runs them
+  no more. `--no-checkpoints` keeps nothing.
+- A PPO or SAC line trains in eighths of its budget and saves Ajax's training
+  state after each (`learned.TrainingCheckpoint`), and resumes as the same run
+  never interrupted. Trained in chunks, its weights differ from one call's at
+  float32 rounding (Ajax 0.5.0), so `--no-checkpoints` trains in one call as
+  before.
+- `benchmark.run_policy`, `runners.one_episode`, `eval.run_episode` and
+  `scorecard.host_episode` take a `checkpoint`
+  (`target_gym.checkpoint.EpisodeCheckpoint`), and `run_policy` also returns
+  the plant's last `state`. A policy's memory is saved from its own objects,
+  so no policy changes, and no stamp moves.
+
 ## [0.8.0] - unreleased (beta)
 
 0.8.0 is a beta, and the first release with a scored suite. A scored task is
