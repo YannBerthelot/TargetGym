@@ -48,6 +48,13 @@ modelling choice.
   % over the temperature range on the ABB [S50]. The sample line adds a dead time,
   named but given no number [S49, p. 25]. The task reads the chromatograph: a 4 min
   cycle within that range (ours), the ABB's repeatability, no sample-line delay (ours).
+  The hidden plants add the device's error and up to 10 min of sample line (the
+  transfer catalogue's `gas_chromatograph_bias` and `gas_sample_line_delay`).
+- **What the room's MPC assumes (ours, 2026-12-11 to 12-12).** Its particle filter
+  weighs the heating value at about 6 times the analyser's scatter, 0.0744 against
+  0.0125 MJ/kg, and jitters its copies' walks after each resample. No plant source sets
+  either. The filter is overconfident about fining: only 8 to 15 % of the true values
+  fall inside two of its standard deviations. PHYSICS.md, section 2, gives the details.
 - **What a plant does with it.** STG's energy-based control for glass furnaces sets the
   gas flow to the energy set point over the measured net calorific value, SP_Gas =
   SP_E * 1000 / Hu, and the air with it [S49, pp. 109-111, eq. 3.20]. The task's

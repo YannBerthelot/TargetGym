@@ -241,11 +241,13 @@ low side is not modelled: it never binds, since the hottest face sits far above 
 | Tilt range | -0.3 to 0.3 | Not found; ours. The design tilt, 0, is the normal day's steady optimum (`glass_slow_settle.py tilt`, 2026-12-08: least cost at 0 among -0.3 to 0.3) |
 | Cullet share range, silo start | 0.10 to 0.45; a day of the design supply, 125 t | Ours, around AGC's average close to 30 % [N3] |
 | Crown wear's square law | `(s / 9.72 K)^2` campaigns per 18 years | The doubling at a 27.5 K peak-to-peak swing is sourced [TR5]; the square is ours. Owner, 2026-12-08: accepted |
+| Chromatograph cycle, sample line | 240 s (`env_jax.GAS_CYCLE`); no delay | Ours, inside the 3 to 5 min of the two instruments found (Emerson 770XA, ABB NGC8206 [S50]). The sample line's dead time is named but not sized [S49, p. 25]; the hidden plants add up to 10 min |
 | Scenario weights | Normal 0.7; pull up and down 0.05 each; gas rich and lean 0.1 each | Gas swings: none at stable entry points to weekly where LNG blends [S19; S20], each 0 to 0.3. Pull changes: none on a steady float line [S5] to about 20 job changes a month on a container line [S9], each 0 to 0.3. Normal: the rest, 0.4 to 1 |
 
 ### The reference ladder's row (rule 3, for `scripts/reference_ladder.py`)
 
-- **Registered** as `glass_furnace-v6`: `env_jax.GlassFurnace` with `GlassFurnaceParams`,
+- **Registered** as `glass_furnace-v7`, frozen as `TargetGym/glass_furnace-v1`
+  (2026-12-14): `env_jax.GlassFurnace` with `GlassFurnaceParams`,
   the scored configuration as `default_params`, starting from the packaged
   `design_state.npz`. Its scenarios are `EnvSpec.scenarios`, five, weighted
   (`physical_scenarios.suite`), and their overrides `pull_change` and `gas_swing` are
@@ -272,6 +274,31 @@ low side is not modelled: it never binds, since the hottest face sits far above 
 - **Readings:** couples and canal at 0.36 K; the fining share and the defects per plate
   (observation 12) 0.3 h late at 0.005; the batch line sampled every 30 min. All through `target_gym.base`'s instruments, so they
   are a function of the state and the episode's key.
+
+### The observation-only MPC's filter: what is ours (v1 item 5)
+
+The room line (`oracle.observation_only_mpc`) plans on a particle filter's estimate:
+512 copies of the plant, weighed on the readings and resampled. No source sets these
+choices. They are ours, set on traces of single episodes, and the v1 record's room
+(+2.36 %, 1.22 to 3.48, on ten seeds a scenario) is the room this filter gets.
+
+- **The heating value is weighed at about 6 times its scatter.** `oracle.GAS_WEIGHED`,
+  0.0744 MJ/kg, is the gas walk's own step over one 240 s cycle, against the analyser's
+  0.0125 MJ/kg. At 0.0125 the weights fell on one copy, the 512 copies collapsed onto one
+  history, and two filter tests failed (2026-12-11).
+- **The walk jitter after a resample.** Each walk moves by one step of its own wander;
+  the pull and the cullet, which the readings tell, do not move. Each copy's gas onset
+  is jittered by 0.2 times its range over the copies times 512^(-1/6) (`ROUGHEN_K` and
+  `ROUGHEN_DIMS`, after Gordon, Salmond and Smith 1993, section 4.2), kept inside the
+  reset law's window. A jitter sized on the copies' range made the blanket's walk run
+  out to 40 of its spreads on gas_rich seed 200, and the episode crashed (2026-12-12).
+- **Known weakness: the filter is overconfident about fining.** Its estimate is close
+  (rms error 0.0012 to 0.0013 of share on seed 202), but only 8 to 15 % of the true
+  values fall inside two of its standard deviations, where a calibrated filter holds
+  about 95 %. Every variant tried before (2026-12-11) held 21 to 57 %. The planner
+  prices the fining mark on the spread of these copies, so it plans on a narrower risk
+  of missing the mark than there is. A better-calibrated filter could move the room
+  either way. It is left as it is, measured and reported.
 
 ### What the registration retired (charter D2)
 
