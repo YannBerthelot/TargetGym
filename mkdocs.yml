@@ -108,6 +108,7 @@ nav:
           - transfer/wind_turbine.md
           - transfer/distillation.md
           - transfer/glass_furnace.md
+          - transfer/overhead_crane.md
       - Known limits: known-limits.md
       - Continuing tasks: continuing-tasks.md
       - Using the PIDs: using-the-pids.md
@@ -124,6 +125,7 @@ nav:
           - cards/cstr.md
           - cards/wind_turbine.md
           - cards/distillation.md
+          - cards/overhead_crane.md
       # Environment pages take their nav title from their heading, which
       # scripts/generate_env_pages.py writes from registry.display_name.
       - Aircraft:
@@ -153,6 +155,7 @@ nav:
           - environments/cement_kiln.md
           - environments/boiler_drum.md
           - environments/compressor_surge.md
+          - environments/overhead_crane.md
       - Energy:
           - environments/wind_turbine.md
           - environments/battery.md

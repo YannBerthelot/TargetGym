@@ -93,6 +93,7 @@ Each tag comes from the task's PHYSICS.md (line numbers in brackets).
 | `four_tank` | none | Extra since 2026-11-08: a lab rig with no industrial job, so it is in no aggregate (an Extra task carries no tag, owner's decision of 2026-11-24). Its reason is in `pc_gym/four_tank/PHYSICS.md`, Status. |
 | `distillation` | coupling, delay and slow | Ill-conditioned, relative gain about 52 (4, 58); dominant time constant about 194 min (123). |
 | `boiler_drum` | none | Extra since 2026-11-24 (owner's decision): solved as scored, its reference costs nothing on normal days, so it is in no aggregate. Its reason is in `boiler_drum/PHYSICS.md`, Status. |
+| `overhead_crane` | partial observability, economic | The swing's rate and the drive's acceleration are hidden behind the camera's noisy angle (Task); the crane's time priced in dollars (Score). |
 | `cement_kiln` | delay and slow, partial observability, nonlinearity | The suite's transport-delay problem (26); the axial profile is hidden (144); free lime is steeply temperature-sensitive. |
 | `glass_furnace` | delay and slow, partial observability | Quality is read only at the cold end, about 18 minutes after the glass leaves, and the melt answers a valve move over about two days (91, 92); gas quality, the batch blanket and the sulfate are hidden (92, 284 to 285). |
 | `hvac` | delay and slow, economic, partial observability | A heavyweight building with hours of memory; comfort and gas priced in euros (216, 217); surface temperature and weather hidden (119). |

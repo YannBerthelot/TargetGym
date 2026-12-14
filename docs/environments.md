@@ -1,10 +1,10 @@
 # Environment reference
 
-Twenty-five environments, every one a *target MDP*: the objective is
+Twenty-six environments, every one a *target MDP*: the objective is
 to reach and hold a subset of the state space against disturbances, not to reach
 a goal and stop.
 
-Six of them are scored: `reactor`, `hvac`, `cstr`, `wind_turbine`, `distillation` and `glass_furnace`. A scored task is frozen with its reference controller,
+Seven of them are scored: `reactor`, `hvac`, `cstr`, `wind_turbine`, `distillation`, `glass_furnace` and `overhead_crane`. A scored task is frozen with its reference controller,
 and its card gives every baseline's result. The others run
 the same way but have no published result: the **Status** column says whether
 a task is under review, Extra (kept with its reason, never scored) or a test
@@ -98,6 +98,7 @@ To pick one by what you want to test, see
 | `cement_kiln` | `cement_kiln-v5` | Under review, not scored | (8,) | (2,) | discharge free lime (%) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/cement_kiln/PHYSICS.md) |
 | `boiler_drum` | `boiler_drum-v6` | Extra, never scored | (12,) | (2,) | drum level (m), drum pressure (bar) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/boiler_drum/PHYSICS.md) |
 | `compressor_surge` | `compressor_surge-v5` | Under review, not scored | (8,) | (2,) | header pressure (kPa) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/compressor_surge/PHYSICS.md) |
+| `overhead_crane` | `overhead_crane-v2` | Scored | (5,) | (1,) | trolley x (m) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/overhead_crane/PHYSICS.md) |
 
 > `glass_furnace` -- The PID is the reference ladder's first rung, a PI on the cold-end fining reading two sigma above its pass mark. The oracle plans the valve on the env's own step and reward, foreseeing the episode's walks when given its seed, by SLSQP. SLSQP does not converge on this plant, so the oracle's plans bound the best cost from above (glass_furnace/oracle.py).
 

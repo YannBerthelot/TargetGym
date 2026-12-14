@@ -52,6 +52,7 @@ AUTO = {
     "hvac": "rqmc+kl",
     "distillation": {"normal": "rqmc+anti", "*": "rqmc"},
     "glass_furnace": "mc",
+    "overhead_crane": "rqmc",
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.

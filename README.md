@@ -1,7 +1,7 @@
 <h1 align="center">TargetGym</h1>
 
 <h3 align="center">
-  25 JAX environments for setpoint tracking,<br/>
+  26 JAX environments for setpoint tracking,<br/>
   with tuned PID and MPC baselines.
 </h3>
 
@@ -33,9 +33,10 @@ reference controller frozen in the package. To compare an agent with it, start
 with [Comparing an agent with the reference](docs/comparing.md), and read
 [Known limits](docs/known-limits.md) before quoting a number.
 
-- **Six scored tasks.** `reactor`, `hvac`, `cstr`, `wind_turbine`,
-  `distillation` and `glass_furnace` are scored. Each ships a frozen reference controller to beat,
-  the room an MPC reading only the observation found over it, a
+- **Seven scored tasks.** `reactor`, `hvac`, `cstr`, `wind_turbine`,
+  `distillation`, `glass_furnace` and `overhead_crane` are scored. Each ships a
+  frozen reference controller to beat, the room an MPC reading only the
+  observation found over it, a
   [certified evaluator](docs/certified-evaluation.md) that gives a policy's
   expected cost with its standard error, and a
   [transfer record](docs/transfer-track.md) of the reference on hidden plants.
@@ -112,7 +113,7 @@ baselines are scored on, as `gymnax.make` does, and `reset` and `step` follow
 the [gymnax](https://github.com/RobertTLange/gymnax) API. Keyword arguments
 change single fields, as in `tg.make("hvac", max_steps_in_episode=500)`, and
 `tg.make("hvac", scenario="cold_snap")` gives one of the task's scenarios.
-`tg.list_envs()` gives the 25 names, and `tg.FLAGSHIP` the scored ones.
+`tg.list_envs()` gives the 26 names, and `tg.FLAGSHIP` the scored ones.
 
 The expert's memory is its PID's integral and last error. You carry it as
 you carry `state`, so the same `expert.step` also runs under `jit`, `vmap`
@@ -185,15 +186,17 @@ are covered in [docs/getting-started.md](docs/getting-started.md).
 
 ## Environments
 
-25 tasks are registered, and every one of them runs through `tg.make`. Those
+26 tasks are registered, and every one of them runs through `tg.make`. Those
 in the scored suite have published results. Each of the others is under
 review, kept as Extra or a test fixture, and its page says which.
 
 ### The scored suite
 
-A scored task has a measured reference to beat, a ceiling and the room between
-them on its page, and its numbers are kept current with the code. Results are
-published for these only.
+A scored task is frozen as `TargetGym/<task>-v1`: its plant, its score and its
+reference controller are fixed in the package, and a change to any of them
+becomes `<task>-v2` beside it. Its card says what the job is, what each
+trade-off costs and how each baseline did. Results are published for these
+only.
 
 | Task | Plant | Gymnasium ID | Card | Room |
 |---|---|---|---|---|
@@ -203,10 +206,12 @@ published for these only.
 | [`wind_turbine`](docs/environments/wind_turbine.md) | A 5 MW turbine above rated wind, sparing its tower and pitch system | `TargetGym/wind_turbine-v1` | [card](docs/cards/wind_turbine.md) | +64.9 % |
 | [`distillation`](docs/environments/distillation.md) | A 40-tray binary column held on spec with the least boilup | `TargetGym/distillation-v1` | [card](docs/cards/distillation.md) | +6.6 % |
 | [`glass_furnace`](docs/environments/glass_furnace.md) | A 500 t/day float furnace keeping its glass fined on the least gas | `TargetGym/glass_furnace-v1` | [card](docs/cards/glass_furnace.md) | +2.4 % |
+| [`overhead_crane`](docs/environments/overhead_crane.md) | A 30-ton bridge crane landing its load steady on the spot | `TargetGym/overhead_crane-v1` | [card](docs/cards/overhead_crane.md) | +17.3 % |
 
 The room is how much an MPC that reads only the observation saves over the
 reference, on the scoring seeds (on wind_turbine, seeds 200 to 203 of each
-scenario, since a window takes its MPC 5 to 11 h on one CPU); each card gives
+scenario, since a window takes its MPC 5 to 11 h on one CPU; on overhead_crane
+the same four, the default for a new record since 2026-12-05); each card gives
 its interval and every other baseline. It is an upper bound on what a deployed
 controller would gain, not a ceiling on the score: the MPC plans on the task's
 own model, and a policy may beat it. PPO and SAC, 30 runs each of about 200,000
@@ -351,7 +356,7 @@ Tests assert consequences rather than formulas: ISA table values, L/D ratios,
 thermal time constants, energy balances, equilibria. A test that recomputes the
 implementation's own expression would pass on a wrong one.
 
-All 25 environments are covered by eighteen contracts, since aircraft variants
+All 26 environments are covered by nineteen contracts, since aircraft variants
 share a plant. A shared conformance suite additionally checks determinism, PRNG
 handling, `jit`/`vmap`/`scan` compatibility and numerical health over full
 episodes.

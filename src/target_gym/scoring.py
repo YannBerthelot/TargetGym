@@ -106,6 +106,7 @@ JOB_SCORED = frozenset(
         "cstr",
         "distillation",
         "hvac",
+        "overhead_crane",
         "ph_neutralization",
         "wind_turbine",
     }
@@ -191,6 +192,11 @@ SPEC_BAND = {
         "NRC HRTD 8.1, which no second pass could re-open",
     ),
     "hvac": None,  # one-sided at night, and the reward prices comfort itself
+    "overhead_crane": (
+        (0.04,),
+        "remote crane positioning at Hanford needed better than 4 cm (Sorensen, "
+        "Singhose and Dickerson, IFAC 2005; overhead_crane/REALITY.md [S05])",
+    ),
 }
 SPEC_RULE_FLOORS = 10.0
 

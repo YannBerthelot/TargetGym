@@ -525,6 +525,10 @@ FIXED_SETTLE = {
     "formation": 45,
     # Provisional: the patrol's 84, until scripts/measure_hold.py measures it.
     "wake_surf": 84,
+    # overhead_crane joined 2026-12-08, scored in dollars, the hold read as
+    # context: measured that day (scripts/measure_hold.py, seeds 0 to 2), the
+    # expert settling in 335 steps and the oracle in 346.
+    "overhead_crane": 346,
 }
 
 

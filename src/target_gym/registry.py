@@ -44,6 +44,7 @@ DISPLAY_NAMES: dict[str, str] = {
     "patrol_range_bearing": "Patrol - wingman, range and bearing",
     "wake_surf": "Wake surfing - A320 in trail",
     "unstable_cstr": "Unstable CSTR",
+    "overhead_crane": "Overhead crane",
 }
 
 
@@ -398,6 +399,12 @@ def _cement_kiln():
     from target_gym.cement_kiln.env_jax import CementKiln
 
     return CementKiln()
+
+
+def _overhead_crane():
+    from target_gym.overhead_crane.env_jax import OverheadCrane
+
+    return OverheadCrane()
 
 
 def _boiler_drum_scenarios():
@@ -1189,6 +1196,29 @@ _SPECS: tuple[EnvSpec, ...] = (
         version=5,
         scenarios=_scenarios(
             "compressor_surge_scenarios", module="target_gym.compressor_surge.scenarios"
+        ),
+    ),
+    EnvSpec(
+        name="overhead_crane",
+        group="industrial",
+        # A new task ships as -v2 (test_registry_rules), its version-1 reward
+        # the suite's legacy log-scaled tracking.
+        version=2,
+        env_factory=_overhead_crane,
+        params_cls=_LazyParams("target_gym.overhead_crane.env", "CraneParams"),
+        # The shaped move with swing damping (Sorensen et al., IFAC 2008), its
+        # gains in its package's experts.py, so no pid_gains.json entry.
+        make_pid=_pid(
+            "make_overhead_crane_expert", module="target_gym.overhead_crane.experts"
+        ),
+        make_mpc=_mpc(
+            "make_overhead_crane_mpc", module="target_gym.overhead_crane.oracle"
+        ),
+        oracle_data=_shared_oracle("overhead_crane"),
+        # No process noise: the move is drawn at the reset, and only the
+        # readings are noisy (sensor_noise_scale).
+        scenarios=_scenarios(
+            "overhead_crane_scenarios", module="target_gym.overhead_crane.scenarios"
         ),
     ),
     EnvSpec(

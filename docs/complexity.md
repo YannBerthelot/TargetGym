@@ -74,6 +74,7 @@ are the observation and action lengths, and the episode is the scored one.
 | [Cement Kiln](environments/cement_kiln.md) | `cement_kiln` | Under review, not scored | Hold the free lime in the clinker leaving a 3000 t/day rotary kiln with fuel and kiln speed. | 8 | 2 | 700 steps, 5.83 h |
 | [Boiler Drum](environments/boiler_drum.md) | `boiler_drum` | Extra, never scored | Keep a boiler's drum water level between its low and high trip levels while the load moves, using the feedwater and the firing, and deliver the steam the load plan asks for. | 12 | 2 | 1800 steps, 60 min |
 | [Compressor Surge](environments/compressor_surge.md) | `compressor_surge` | Under review, not scored | Hold the header pressure of a variable-speed compressor inside its zone about a constant setpoint while the consumers' demand ramps between levels, with the drive speed and an anti-surge recycle valve, at the least recycle energy. | 8 | 2 | 1200 steps, 2 min |
+| [Overhead crane](environments/overhead_crane.md) | `overhead_crane` | Scored | Move the load across the bay to its set-down spot and hold it there steady, so the slinger can land it: every 50 ms the agent sets the trolley drive's speed reference. | 5 | 1 | 1200 steps, 60 s |
 
 ### Renewable Energy
 

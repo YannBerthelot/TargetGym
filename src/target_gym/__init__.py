@@ -30,6 +30,8 @@ from target_gym.formation.marl import FormationMARL
 from target_gym.glass_furnace.env_jax import GlassFurnace, GlassFurnaceParams
 from target_gym.hvac.env import HVACParams
 from target_gym.hvac.env_jax import BuildingHVAC
+from target_gym.overhead_crane.env import CraneParams
+from target_gym.overhead_crane.env_jax import OverheadCrane
 from target_gym.patrol.env import PatrolParams, WakeSurfParams
 from target_gym.patrol.env_jax import PlanePatrol, PlanePatrolRangeBearing, WakeSurf
 from target_gym.pc_gym.cstr.env_jax import CSTR, CSTRParams
@@ -157,6 +159,9 @@ __all__ = (
     # Cement kiln
     "CementKiln",
     "CementKilnParams",
+    # Overhead crane
+    "OverheadCrane",
+    "CraneParams",
     # Compressor surge
     "CompressorSurge",
     "CompressorSurgeParams",
