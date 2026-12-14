@@ -42,6 +42,7 @@ from target_gym.patrol.env import (
     lead_leg,
     make_cruise_state,
 )
+from target_gym.patrol.env_jax import trim_action
 from target_gym.plane.dynamics import LATERAL, LONGITUDINAL, POSITION, instruments
 from target_gym.plane.stream_events import (
     fuel_for,
@@ -131,6 +132,17 @@ class Formation(
         self.tracked_names = ("lead altitude (m)",) + tuple(
             f"wingman {i} slot error (m)" for i in range(num_wingmen)
         )
+
+    def initial_action(self, state, params):
+        """Where the reset leaves every aircraft's controls, the lead's first:
+        each one's throttle, attitude and bank (``patrol.env_jax.trim_action``),
+        which doing nothing holds."""
+        fleet = jax.tree.map(
+            lambda lead, wingmen: jnp.concatenate([lead[None], wingmen]),
+            state.lead,
+            state.wingmen,
+        )
+        return jnp.reshape(trim_action(fleet), (-1,))
 
     @property
     def default_params(self) -> FormationParams:

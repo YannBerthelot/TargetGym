@@ -4,7 +4,8 @@ Contract (charter J3, the task's oracle rule; ``glass_furnace/oracle.py``):
 - the cost the oracle reports for a plan is the cost the env charges when that plan is
   replayed through the benchmark's runner on the same seed;
 - that cost is the reward's: on a step that loses no glass, the fuel burnt at its heating
-  value and the gas price (env_jax.compute_reward's docstring, REALITY.md section 6);
+  value and the gas price, and the CO2 it emits at the ETS price (env_jax.compute_reward's
+  docstring, REALITY.md section 6; the CO2 added by the owner, 2026-12-08);
 - a solve meets the fining and canal limits on every step and stops at a KKT point;
 - the furnace is continuing and the episode's time limit cuts it, unseen by any agent
   (docs/rl-protocol.md), so the plan's last knot, held for ``TAIL_HOURS`` past the
@@ -84,15 +85,21 @@ def _held_past_the_episode(env, p, state, keys, plan):
 
 def test_a_step_without_lost_glass_costs_its_fuel_at_the_gas_price():
     # No walk and no event: the gas sits at its nominal heating value, so each step
-    # costs fuel * mean firing * 120 s * LHV / 3.6e9 J/MWh * 60.5 EUR/MWh.
+    # costs fuel * mean firing * 120 s * LHV / 3.6e9 J/MWh * (60.5 EUR/MWh of gas
+    # + 0.20196 t CO2/MWh * 74 EUR/t). The boost is off and the cullet drawn is the
+    # silo's supply, so neither adds to it; the crown's cycling charge, which has its
+    # own tests, is off. (CO2 added and the crown off: owner, 2026-12-08.)
     env = SPEC.make_env()
-    p = SPEC.make_test_params(max_steps_in_episode=4, walk_sd=(0.0,) * 5)
+    p = SPEC.make_test_params(
+        max_steps_in_episode=4, walk_sd=(0.0,) * 5, crown_campaign_cost=0.0
+    )
     reset, keys = O.episode_keys(7, 4)
     _, state = env.reset_env(reset, p)
     cost, running, fining, canal, _ = O.rollout(env, p, state, keys, jnp.full(4, 0.5))
     assert np.all(np.asarray(fining) >= p.fining_pass)  # the design state passes
     assert np.all(np.asarray(canal) >= p.canal_target)
-    by_hand = 0.5 * float(E.P.mean_firing(p.plant)) * 120.0 * p.plant.LHV / 3.6e9 * 60.5
+    mwh = 0.5 * float(E.P.mean_firing(p.plant)) * 120.0 * p.plant.LHV / 3.6e9
+    by_hand = mwh * (60.5 + 0.20196 * 74.0)
     np.testing.assert_allclose(np.asarray(cost), by_hand, rtol=1e-5)
     np.testing.assert_allclose(np.asarray(running), by_hand, rtol=1e-5)
 
@@ -170,9 +177,12 @@ def test_a_last_iterate_that_loses_glass_is_raised_at_least_cost():
     # is that start repaired. Raising where the glass is lost costs about the plan it
     # came from; raising every knot alike also pays for the last knot's fuel through the
     # 24 h tail. Margin: 1e-3 of the bill, above a first-order repair's overshoot and
-    # float32's 1e-5 (ours).
+    # float32's 1e-5 (ours). On the gas bill it was written for, the crown's wear and
+    # the CO2 off: the crown's price stops a plan coasting (owner, 2026-12-08).
     env = SPEC.make_env()
-    p = SPEC.make_test_params(max_steps_in_episode=180)
+    p = SPEC.make_test_params(
+        max_steps_in_episode=180, crown_campaign_cost=0.0, co2_price=0.0
+    )
     reset, keys = O.episode_keys(5, 180)
     _, state = env.reset_env(reset, p)
     best = O.solve(env, p, state, keys, knot_steps=60)
@@ -197,7 +207,10 @@ def test_the_registered_oracle_plays_its_plan_for_the_seed():
     reset, _ = O.episode_keys(5, 30)
     obs, state = env.reset_env(reset, p)
     action = oracle.step(obs, state)
-    assert action == pytest.approx(float(E.to_action(oracle.plans[0].valve[0], p)[0]))
+    # Entry 0 is the valve; the levers are test_glass_levers_planner's (owner, 2026-12-08).
+    assert action[0] == pytest.approx(
+        float(E.to_action(oracle.plans[0].valve[0], p)[0])
+    )
     assert len(oracle.plans) == 1 and oracle.plans[0].lost_steps == 0
 
 
@@ -256,9 +269,12 @@ def test_a_priced_fining_mark_is_kept_further_the_wider_the_spread():
     # 416.88 EUR * 0.02275 = 9.5 EUR, a fifth of its fuel bill, so the plan stays
     # further than that, and further the wider the spread. A priced plan meets the
     # limit's own rows, so on the env's bill it is no cheaper than the limit's plan,
-    # which is the cheapest there. Margin on the bills: 1e-3, as above (ours).
+    # which is the cheapest there. Margin on the bills: 1e-3, as above (ours). On the
+    # gas bill, as above (owner, 2026-12-08).
     env = SPEC.make_env()
-    p = SPEC.make_test_params(max_steps_in_episode=180)
+    p = SPEC.make_test_params(
+        max_steps_in_episode=180, crown_campaign_cost=0.0, co2_price=0.0
+    )
     reset, keys = O.episode_keys(5, 180)
     _, state = env.reset_env(reset, p)
     over, bills = {}, {}
@@ -290,8 +306,8 @@ def _first_plans(oracle, env, p, seed, n):
     for t in range(n):
         action = oracle.step(obs, state)
         made.append(len(oracle.plans))
-        played.append(action)
-        obs, state, _, _, _ = step(keys[t], state, jnp.asarray([action]), p)
+        played.append(action[0])  # the valve (owner, 2026-12-08)
+        obs, state, _, _, _ = step(keys[t], state, jnp.asarray(action), p)
         read = P.sensors(state.plant, p.grid, p.plant)
         kept.append(bool(read["fining"] >= p.fining_pass and read["canal"] >= p.canal_target))  # fmt: skip
     return made, played, kept
@@ -324,7 +340,7 @@ def test_when_no_valve_can_meet_the_canal_the_plan_it_had_goes_on():
         time=state.time + 10, plant=state.plant.replace(T=state.plant.T - 20.0)
     )
     action = oracle.step(obs, cold)
-    assert action == pytest.approx(float(E.to_action(had.knots[1], p)[0]))
+    assert action[0] == pytest.approx(float(E.to_action(had.knots[1], p)[0]))
     assert oracle.kept == 1
 
 

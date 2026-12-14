@@ -1,7 +1,7 @@
 # 3D figure-8
 
 !!! note "Extra task"
-    3D figure-8 is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: no airliner duty and solved (2026-11-24, owner's decision, aircraft five-task review): no transport duty and no sourced manoeuvre stand behind the pattern, 84 % of the reference's cost is its wings-level start, and after it the reference is 1 m from the curve (plane3d/PHYSICS.md, Status).
+    3D figure-8 is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: no airliner duty, and already solved: no transport duty and no sourced manoeuvre stand behind the pattern, 84 % of the reference's cost is its wings-level start, and after it the reference is 1 m from the curve (plane3d/PHYSICS.md, Status).
 
 <p align="center"><img src="../../videos/plane3d_figure8/pid_output.gif" width="480px"/></p>
 
@@ -19,7 +19,7 @@ env, params = tg.make("plane3d_figure8")
 | Observation space | `Box((21,))` |
 | Tracked variable(s) | distance to path (m) |
 | Episode length | 1000 steps of 1 s (16.7 min) |
-| Cite as | `plane3d_figure8-v7` |
+| Cite as | `plane3d_figure8-v8` |
 | Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane3d/PHYSICS.md) |
 
@@ -97,7 +97,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `actuator_lag` | 0 | delta_t units |
 | `gravity` | 9.81 | m/s^2 |
 | `initial_mass` | 73500 | kg |
-| `thrust_output_at_sea_level` | 240000 | N |
+| `thrust_output_at_sea_level` | 197840 | N |
 | `air_density_at_sea_level` | 1.225 | kg/m^3 |
 | `frontal_surface` | 12.6 | m^2 |
 | `wings_surface` | 122.6 | m^2 |
@@ -105,6 +105,8 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `C_z0` | 0.9 | - |
 | `initial_fuel_quantity` | 19088 | kg |
 | `specific_fuel_consumption` | 0.0175 | kg/(kN.s) |
+| `fuel_static` | 1.04e-05 | kg/(N.s) |
+| `fuel_speed_slope` | 3.38e-08 | kg/(N.m) |
 | `power_response_rate` | 0.588235 | 1/s |
 | `idle_power` | 0.05 | - |
 | `stick_response_rate` | 16.6667 | 1/s |
@@ -201,7 +203,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `hold_design_bank` | 0.436332 | rad |
 | `cost_index` | 30 | kg/min |
 | `economy_weight` | 0 | - |
-| `economy_scale` | 1.242 | kg/s |
+| `economy_scale` | 1.231 | kg/s |
 | `heading_clearance_period` | 0 | s |
 | `protected_bank` | 0.523599 | rad |
 | `holding_split_altitude` | 4267.2 | m |

@@ -202,8 +202,29 @@ def test_runs_on_different_seeds_are_not_paired():
 
 @pytest.mark.medium
 @pytest.mark.parametrize("method", ["mc", "rqmc"])
-def test_a_plant_equal_to_the_design_has_no_gap(method):
+def test_a_plant_equal_to_the_design_has_no_gap_beyond_float32_rounding(method):
+    # Bit for bit on the locked stack; on JAX 0.11 the plant's program rounds
+    # apart from the design's by at most about N * 2**-24 of an episode's cost,
+    # N the window's steps (the reasoning is in test_evaluator.py's twin).
     same = certified.Plant(REGISTRY["cstr"].make_env(), lambda params: params)
     ref = tg.make_reference("cstr")
     g = certified.gap("cstr", ref, same, "normal", method=method, episodes=64)
-    assert g.mean == 0.0 and g.se == 0.0
+    v = certified.value("cstr", ref, "normal", method=method, episodes=64)
+    bound = int(ref.params("normal").max_steps_in_episode) * 2.0**-24 * v.mean
+    assert abs(g.mean) <= bound and g.se <= bound
+
+
+#: The estimators docs/certified-evaluation.md offers.
+_OFFERED = {"mc", "rqmc", "rqmc+anti", "rqmc+kl", "seed_set"}
+
+
+@pytest.mark.parametrize("task", sorted(certified.AUTO))
+def test_auto_names_an_offered_method_for_scenarios_the_task_has(task):
+    # Contract: AUTO maps a task to a method, or each of its scenarios to one
+    # with "*" for the rest. A key naming no scenario of the task would leave
+    # that scenario on "*" without a word.
+    pick = certified.AUTO[task]
+    picks = pick if isinstance(pick, dict) else {"*": pick}
+    assert set(picks) <= set(tg.list_scenarios(task)) | {"*"}
+    assert set(picks.values()) <= _OFFERED
+    assert isinstance(pick, str) or "*" in pick

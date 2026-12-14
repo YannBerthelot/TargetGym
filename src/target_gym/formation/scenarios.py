@@ -1,10 +1,9 @@
-"""The formation's scenario suite: its one window, the normal formation, as the
-benchmark has always scored it (one scenario, weight 1).
+"""The formation's scenario suite: one window, the normal formation (weight 1).
 
-It is declared only to give the stream its numbers (docs/proposals/long-strata.md,
-draft 4, S1b): a continuing formation is a sequence of the patrol's sorties, each
-starting on a fresh route and slots, each aircraft at a fresh mass. Sources and
-searches: plane/REALITY.md, "The stream".
+It is declared to give the stream its numbers (docs/proposals/long-strata.md,
+S1b): a continuing formation is a sequence of the patrol's sorties, each
+starting on a fresh route and slots, each aircraft at a fresh mass. Sources:
+plane/REALITY.md, "The stream".
 """
 
 from target_gym.patrol.scenarios import HORNET_SORTIE_H

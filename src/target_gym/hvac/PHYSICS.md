@@ -1,13 +1,9 @@
 # Building heating with a TABS slab: model, sources, limits and deviations
 
-Version 6: the plant rebuilt as version 5 on 2026-11-08 under charter
-Amendments 1 to 3, with the stream of 2026-11-11 (section 5), and the heat
-source's size and the reset that meets the band of 2026-11-23. The plant
-record is `REALITY.md`, and its cold review `COLD_REVIEW.md`. Source numbers
-[1] to [23] are REALITY.md's. Under Amendment 3 the task represents the
-family of slab-heated offices, not one building: numbers outside the record
-are labelled "ours" with the family's range. Nothing here is compared with an earlier version
-of the task (rule 11).
+The plant record is `REALITY.md`, and its cold review `COLD_REVIEW.md`.
+Source numbers [1] to [23] are REALITY.md's. The task represents the family of
+slab-heated offices, not one building (Amendment 3): numbers outside the record
+are labelled "ours" with the family's range.
 
 ## 1. The job
 
@@ -70,11 +66,11 @@ T_floor    = T_air + (T_core - T_air) (1 / h_floor) / R_up
 The core couples to the air node, and the air and surface nodes are solved in
 closed form each step. Both faces of the slab heat the zone, as in [9]'s
 simulated mid-floor room, kept on the top storey with its roof (owner,
-2026-11-26, the review's finding 5). The plant heats
-only: water below the core gives no heat, since it has no chiller. The slab
-takes no more than the heat source gives (section 4): at that size the water
-the plant makes, `T_made`, is cooler than the valve asks, and it is what the
-supply sensor reads and what the heat pump's COP is taken at.
+2026-11-26). The plant heats only: water below the core gives no heat, since it
+has no chiller. The slab takes no more than the heat source gives (section 4).
+At that size the water the plant makes, `T_made`, is cooler than the valve
+asks. It is what the supply sensor reads and what the heat pump's COP is taken
+at.
 
 Measured on the plant: the slab's heat into the room after a 1 K supply step
 reaches 63.2 % of its change in 150 min (test 1); at design (-10 C, 21 C) the
@@ -119,10 +115,9 @@ The building around the slab keeps its ISO 13790 envelope: 150 m^2 floor,
 wall, roof and window U-values 0.28, 0.18 and 1.30 W/(m^2 K) on 120, 150 and
 25 m^2, 0.5 air changes per hour; H = 159.4 W/K. The zone is a top storey,
 with its roof, and the slab is a node of its own, so the 5R1C mass beside it
-is the "light" class, whose figure counts no massive floor (owner, 2026-11-25
-and 2026-11-26, the review's finding 5: a middle storey with no roof failed
-the slab time-constant and setback reality tests at the light mass, and the
-roof restores both; before, the "medium" class). These, the weather (5 C mean, 5 K daily half swing, 3 K OU deviation
+is the "light" class, whose figure counts no massive floor (owner, 2026-11-26:
+without the roof the plant fails the slab time-constant and setback tests).
+These, the weather (5 C mean, 5 K daily half swing, 3 K OU deviation
 with a 12 h correlation), the solar peak (175 W/m^2, a PVGIS heating-season
 mean over four facades) and the internal gains (8 and 2 W/m^2, over the
 office day of [6]) are **ours**: REALITY.md has no weather statistics.
@@ -143,7 +138,7 @@ the true outdoor history, so it carries no noise worth modelling (0.023 K over
 | Floor surface 29 C [5], [4] | Zone | Each occupied kelvin-hour above costs `comfort_price` |
 | ASHRAE 55 drift [4] | Not priced | No source prices it; test 11 checks the plant stays inside it |
 
-Nothing trips. The old 5 C and 35 C trips had no source and are gone.
+Nothing trips.
 
 **Zones and cheap side (rule 22).** The comfort band, 21 to 26 C, is the
 zone; its cheap side is the low edge, since heat costs and the band's top is
@@ -151,32 +146,31 @@ reached only by the sun. Leaving the band in office hours is charged as lost
 work, so each rung of the reference's ladder holds the lowest candidate of the
 zone's grid (21 C and 0.25 K steps to the centre, 23.5 C) at which it leaves
 the band on none of the ladder's seeds in any scenario, and the ladder keeps
-the cheapest rung (charter J1, owner, 2026-11-23). The floor limit never binds
-in the heating season (22.2 C at design).
+the cheapest rung (charter J1; owner, 2026-11-23). The frozen reference is the
+ladder's `pi` rung (`data/reference/hvac.json`). The floor limit never binds in
+the heating season (22.2 C at design).
 
 ## 5. Observation, episode and score
 
-**Observation** (rule 16): room air [6, 14], outdoor air and its mean over
-the last 24 h [9, 13], slab core [7, p. 8], [12, p. 12], return water [12, 14],
-the supply, the clock, the band's centre, the next 24 h's forecast mean
-outdoor temperature, and the tariff now with the hours to its next change.
-The forecast is what the job sentence plans on, "a day ahead from the
-weather": the daily cycle plus today's deviation decaying at the weather's
-rate, so its error is the weather's unforecast part. The tariff is a schedule
-known ahead (rule 16). The building's other mass is hidden.
+**Observation** (rule 16, the table in section 1): room air [6, 14], outdoor
+air and its mean over the last 24 h [9, 13], slab core [7, p. 8], [12, p. 12],
+return water [12, 14]. The forecast is what the job sentence plans on: the
+daily cycle plus today's deviation decaying at the weather's rate, so its
+error is the weather's unforecast part. The tariff is a schedule known ahead.
+The building's other mass is hidden.
 
 **Episode** (rule 17) and **scenarios** (rule 20): twelve days from established
-operation, scored on days 4 to 10 (`scenarios.hvac_evaluation`). The reset settles the building, slab included, for the last day's
-mean weather and gains, with the supply that holds it there, as a heating
-curve runs it [7, p. 7], at the level that meets the band: held on that
-supply through a night with no unforecast weather, the room is at the 21 C
-edge when the office opens (21.01 C in every scenario; the room at the
-midnight reset is 21.4 to 21.6 C). The level is found in closed form: the
-balances are linear, so two settled buildings give the one whose room opens
-at the edge, each taken through the night on its mean weather and gains by
-the exact solution of the two slow nodes (`env.drift_over`). No night setback: slab buildings hold a
-near-constant slab setpoint [7, p. 7], and [15] advises against setback for
-radiant floors. The suite (`scenarios.py`):
+operation, scored on days 4 to 10 (`scenarios.hvac_evaluation`). The reset
+settles the building, slab included, for the last day's mean weather and gains,
+with the supply that holds it there, as a heating curve runs it [7, p. 7]. That
+supply is set at the level that meets the band: held through a night with no
+unforecast weather, the room is at the 21 C edge when the office opens (21.01 C
+in every scenario, 21.4 to 21.6 C at the midnight reset). The balances are
+linear, so the level is found in closed form from two settled buildings, each
+taken through the night by the exact solution of the two slow nodes
+(`env.drift_over`). No night setback: slab buildings hold a near-constant slab
+setpoint [7, p. 7], and [15] advises against setback for radiant floors. The
+suite (`scenarios.py`):
 
 | Scenario | Overrides | Source |
 |---|---|---|
@@ -190,59 +184,53 @@ ours, with family ranges in `scenarios.py`; REALITY.md has no weather statistics
 
 **The evaluation cut** (owner, 2026-11-24). A scenario, a seed or a simulated
 step stays only if removing it would hide a named behaviour or change which
-controller looks better. Measured on the 50 seeds of the review (feedforward
-reference against the ceiling, 14-day episodes):
+controller looks better (measured on 50 seeds, 14-day episodes):
 
 - Three behaviours, one scenario each: the night's charge of the slab
   (normal), the heat source at its size (the cold snap, which alone places the
   reference's set point), and the work near the heating limit (the shoulder
-  season). A sunny spell (twice the sun, 1.5 fortnights a season) repeated the
+  season). A sunny spell (twice the sun, 1.5 fortnights a season) repeats the
   shoulder's limit and low gains (0.5) normal's night charge, so their weights
   fold into those two. Their overrides stay plant parameters.
 - The start: day 1 held 46 % of the fortnight's gap between the reference and
-  the ceiling, the building warming from its reset, and the gap was gone after
-  day 3. Days 1 to 3 burn in, charged in training and read by no evaluation.
+  the ceiling, and the gap was gone after day 3. Days 1 to 3 burn in, charged
+  in training and read by no evaluation.
 - The end: day 14 held 11 % of the gap, the ceiling spending the slab's charge
   on a last night. Its plan charges two days past the scored ones (days 11 and
   12), which no line reads.
 - Seeds: every line runs on seeds 100 to 104, and 105 to 109 too in a scenario
   whose paired saving of the reference over the ceiling has a 95 % Student t
-  interval that touches 0 (`target_gym.evaluation.line_seeds`, written before any
-  result). The placement of the set point keeps the ladder's ten seeds.
+  interval that touches 0 (`target_gym.evaluation.line_seeds`). The placement
+  of the set point keeps the ladder's ten seeds.
 
 **The stream** (docs/proposals/long-strata.md, S1). As a continuing plant
 (`target_gym.stream`) a cold snap lasts 5.5 d on average, as western European
 cold spells do (`REALITY.md` [ST1]), and the other regimes a fortnight
-(`dwell_h` 336), inside the week to a month weather regimes hold ([ST2]). Each
-brings no event of its own (`events_per_h` 0): the building's scenarios are
-weather and gains, not upsets. A sunny spell's fortnight is ours: blocking highs
-last 5.7 to 10 d ([ST3], [ST4]), and no source gives how long a clear spell or an
-office's low-gain spell lasts (schools close 1 to 2 weeks, [ST5]). The day
-(weather cycle, sun, office hours, tariff) reads a step count wrapped on
-`DAY_STEPS`, exact however long the plant runs; the weather's deviation is
-already mean-reverting from its long-run law. At a switch the outdoor mean does
-not jump: it moves to the new regime's as a first-order lag of `T_out_mean_tau`,
-6 h, as a front takes hours to pass (ours, owner 2026-11-11; no source gives it
-as a time constant, `REALITY.md` [ST6]). A linear lag keeps the long-run mean and the regimes'
-shares. The 24 h forecast includes where the mean is heading, as a forecast sees
-a front coming. In a window nothing changes: a scored window is bit-identical to
-what it was.
+(`dwell_h` 336), inside the week to a month weather regimes hold ([ST2]). No
+regime brings an event of its own (`events_per_h` 0). A sunny spell's
+fortnight is ours: blocking highs last 5.7 to 10 d ([ST3], [ST4]), and no
+source gives how long a clear or low-gain spell lasts (schools close 1 to 2
+weeks, [ST5]). The day (weather cycle, sun, office hours, tariff) reads a step
+count wrapped on `DAY_STEPS`, exact however long the plant runs. At a switch
+the outdoor mean moves to the new regime's as a first-order lag of
+`T_out_mean_tau`, 6 h, as a front takes hours to pass (ours, owner 2026-11-11;
+no source gives it as a time constant, `REALITY.md` [ST6]). A linear lag keeps
+the long-run mean and the regimes' shares. The 24 h forecast includes where
+the mean is heading. Inside a scored window the stream changes nothing.
 
 **Score** (rule 15, Amendment 3), in euros: the heat pump's electricity, the
 slab's heat over its COP at the supply temperature, at the tariff; and the
 occupants' work lost while occupied. Outside the band the room loses the share
 of an hour's work the published curve of performance against temperature gives,
 P(edge) - P(T) from the band's nearer edge ([22], read between its 15 and 35 C
-ends; owner, 2026-11-28, "Published curve"): 0.44 % at 20 C, 1.30 % at 19 C,
-1.28 % at 27 C. The floor above 29 C costs 2 % of an hour's work per kelvin-hour,
-a price of ours that no controller comes near (owner, 2026-11-28). Before
-2026-11-28 the room cost 2 % per kelvin-hour on both sides, the figure [20]
-gives above 25 C, which overstated the loss below the band 3 to 4 times. Every
-term is a cost, as the shared reward contract asks. Night charging pays twice:
+ends; owner, 2026-11-28): 0.44 % at 20 C, 1.30 % at 19 C, 1.28 % at 27 C. The
+floor above 29 C costs 2 % of an hour's work per kelvin-hour, a price of ours
+that no controller comes near (owner, 2026-11-28). Night charging pays twice:
 the night tariff is 0.53 of the peak's, and the slab carries the heat into the
-day. Inside the band being nearer its middle earns nothing (rule 15; [22]'s loss
-inside 21 to 26 C, under 3 %, is not counted). The floor of the score, in closed form: a room held
-in the band costs only its electricity.
+day. Inside the band
+being nearer its middle earns nothing (rule 15; [22]'s loss inside 21 to 26 C,
+under 3 %, is not counted). The floor of the score: a room held in the band
+costs only its electricity.
 
 **What is scored, and how it differs from the reward.** The reward is minus the
 step's electricity and lost work, every step of the episode, and nothing else: a
@@ -250,28 +238,23 @@ policy trained on it is never told about the scored window or the store. The
 evaluation reads something else (`scenarios.hvac_evaluation`): the mean of those
 costs over days 4 to 10 alone, plus one charge at the window's edge. The store,
 `E = C_m T_mass + C_slab T_core` (J above 0 C), is valued at the shortfall
-price below (`env.stored_value`, recorded on every run); its value after the step before the
-window less its value after the window's last step, where that is positive, is
-charged once, spread over the scored steps (`evaluation.Evaluation.edge_charge`).
-A store left fuller earns nothing (owner, 2026-11-27, the RL research review's H2,
-"No credit, charge a shortfall"). So ending at the start level is neutral: heat
-bought in the burn-in and run down in the window, or a store run down on the last
-scored evening, is paid for, and heat left over is not bought back. A policy that
-would end short pays the dearest price for it, so topping the store back up with
-cheaper night heat before the window ends pays against being charged: the end
-behaves as a cyclic condition, as a storage plan's does. Before, the store's whole
-change was charged or credited at the valle tariff over the design supply's COP,
-which an agent could game: on the review's protocol a night at full supply on day
-10 scored 0.9 % under the expert while the same night on day 5 or 7 cost 1.1 to
-1.2 % more, and the supply shut after 08:00 on day 10 scored 4.8 % under it
-(`tests/hvac/test_hvac_window_edge.py`). Before that (owner, 2026-11-25, the hvac
-review's finding 1), with no edge at all, a policy at full supply on the last
-unscored evening and off on the last scored one had cut the reference's scored
-cost 7 to 53 % at no loss of comfort.
+price below (`env.stored_value`, recorded on every run). Its value after the
+step before the window less its value after the window's last step, where that
+is positive, is charged once, spread over the scored steps
+(`evaluation.Evaluation.edge_charge`).
+A store left fuller earns nothing (owner, 2026-11-27). So ending at the start
+level is neutral: heat bought in the burn-in and run down in the window, or a
+store run down on the last scored evening, is paid for, and heat left over is
+not bought back. A policy that would end short pays the dearest price for it,
+so topping the store up with cheaper night heat before the window ends pays.
+The end behaves as a cyclic condition, as a storage plan's does. Without the
+edge charge, or with a credit for a fuller store, a policy could cut its scored
+cost by moving heat across the window's edges
+(`tests/hvac/test_hvac_window_edge.py`).
 
-**The dearest price heat can cost**, the shortfall price (`env.shortfall_price`), is
-read off the plant: the highest tariff over the lowest COP its heat pump reaches in the
-valve's supply range. The COP, `0.52 (T + 273.15) / max(T - T_brine, 5)`, rises
+**The dearest price heat can cost**, the shortfall price
+(`env.shortfall_price`), is read off the plant: the highest tariff over the
+lowest COP its heat pump reaches in the valve's supply range. The COP, `0.52 (T + 273.15) / max(T - T_brine, 5)`, rises
 with the supply up to 5 K over the brine and falls after it, so its lowest on
 the range is at an end: at the top, `T_supply_max` = 49 C, where it is
 0.52 x 322.15 / 49 = 3.4187 (the brine at 0 C; the 15 C bottom gives 9.99). The
@@ -284,50 +267,34 @@ building no longer loses, which the comfort band bounds. For scale, the slab's
 1 K is 90 MJ, EUR 1.92 at that price, and the store is worth about EUR 55 at a
 21 C mass and a 25 C core.
 
-**The published heating curve measured per scenario** (`experts.py`, seeds 100
-to 109, sensor noise on; measured on 2026-11-08, before the source had its
-size and the reset met the band, and due again with the records), euros per
-fortnight. It is the ladder's `published`
-rung; the ladder keeps its cascade rung as the reference (charter J1), which
-costs less on every scenario and pays no lost work:
-
-| Scenario | Electricity | Lost work | Occupied mean room |
-|---|---|---|---|
-| `normal` | 13.9 to 18.5 | 0.2 to 9.9 | 22.7 C |
-| `cold_snap` | 32.1 to 37.4 | 0.3 to 11.0 | 22.6 C |
-| `shoulder_season` | 3.5 to 6.8 | 0.1 to 9.2 | 22.9 C |
-| `sunny_spell` | 8.7 to 13.1 | 0.5 to 8.3 | 23.7 C |
-| `low_gains` | 16.6 to 21.3 | 1.1 to 17.0 | 22.1 C |
-
-The curve undershoots 21 C on cold mornings (minimum 20.1 C) and never reaches
-the band's top. Rule 23: every seed costs more than zero.
+**The published heating curve** (`experts.py`) is the ladder's `published`
+rung. Rule 23: every seed costs more than zero.
 
 ## 6. Behaviour tests (charter step 3, Amendment 3)
 
 `tests/hvac/test_hvac_reality.py` runs the cold review's eleven tests. Tests 2
-and 6 are restated as family properties, written in the tests before the
-rerun:
+and 6 are restated as family properties. The results were measured with the
+tests' own helpers on 2026-12-09:
 
 | Test | Source | Result |
 |---|---|---|
-| 1. Slab time constant 145 to 462 min, on a step the source can follow (+1 K) | [10], [6] | Pass, 165 min (the roof restored at the light mass, 2026-11-26) |
-| 2. Family: an ordinary change (+5 K supply, the size of a curve shift [11]) felt after 60 min or more | [8], [11] | Pass, 435 min: the source's size cuts the step |
+| 1. Slab time constant 145 to 462 min, on a step the source can follow (+1 K) | [10], [6] | Pass, 165 min |
+| 2. Family: an ordinary change (+5 K supply, the size of a curve shift [11]) felt after 60 min or more | [8], [11] | Pass, 450 min: the source's size cuts the step |
 | 3. Curve shift moves the room one for one | [11] | Pass, ratio 0.77 |
 | 4. Slab output falls when gains rise | [7], [9] | Pass |
-| 5. Setback recovery 1 h or more | [15] | Pass, 17.0 h: 8 h with the water off cools the room, and the source at 1.15 times the design load brings it back slowly |
+| 5. Setback recovery 1 h or more | [15] | Pass, 17.25 h: 8 h with the water off cools the room, and the source at 1.15 times the design load brings it back slowly |
 | 6. Family: the steady supply at -8 C lies in the TABS range, above 20 C and at most 30 C | [13] | Pass, 26.0 C |
-| 7. Heating limit 8 to 15 C | [11], [9] | Pass |
+| 7. Heating limit 8 to 15 C | [11], [9] | Pass, 10.2 C |
 | 8. Floor at most 29 C, supply at most 49 C at design | [5], [14] | Pass: 22.2 C and 27.7 C |
 | 9. Morning overshoot after reduced mode | [12] | Pass |
 | 10. Design supply never recovers a setback | [15] | Pass, 20.40 C after 15 h (limit 20.5) |
-| 11. ASHRAE 55 drift under the curve | [4] | Pass: at most 0.24 K in 15 min and 0.43 K in 1 h |
+| 11. ASHRAE 55 drift under the curve | [4] | Pass: at most 0.24 K in 15 min and 0.48 K in 1 h |
 
-Test 5 failed (45 min) while the source had no size: full heat was 39 kW into
-a zone whose design load is 4.9 kW. With Muenster's 38 W/m^2 [13] the plant
-recovered in 16.5 h (17.0 h at the light mass since 2026-11-26), beyond [15]'s 1.0 to 6.9 h, which are for baseboard homes
-with boilers at twice the design load; [15] says of a source sized to the load
-that it "may never recover". The fix was a missing piece of the plant (charter
-B6), not a number moved until the test passed.
+Test 5's 17.25 h is beyond [15]'s 1.0 to 6.9 h, which are for baseboard homes
+with boilers at twice the design load. [15] says a source sized to the load
+"may never recover". The heat source's size (Muenster's 38 W/m^2 [13]) is what
+makes the recovery slow: without it, full heat was 39 kW into a 4.9 kW design
+load.
 
 ## 7. Deviations still in the model
 
@@ -341,15 +308,15 @@ B6), not a number moved until the test passed.
 - One retailer's tariff [19] stands for the family's day-night prices.
 - The forecast is the weather model's own conditional mean; real day-ahead
   forecasts carry their own error, not modelled.
-- The slab gives all its heat, the radiant share included, to the air node;
-  in a room about half of a floor's or a ceiling's exchange is radiant, to the
-  surfaces (the owner kept this, 2026-11-25).
+- The slab gives all its heat, the radiant share included, to the air node.
+  In a room about half of a floor's or a ceiling's exchange is radiant, to the
+  surfaces (kept, owner 2026-11-25).
 - One size for the heat source, whatever the water it makes; a heat pump's
   capacity moves with its supply and brine temperatures, not modelled.
 - The COP below W35. The ceiling's plan heats with supply water at 24 to 31 C
   and the cascade mostly below 35 C, under the lowest datasheet point read
-  (W35, [18]). Their COPs there, 5.3 to 6.5 over a fortnight, are the fixed
-  Carnot share carried down, ours.
+  (W35, [18]). There the model's COP is 6.44 at 24 C and 5.10 at 31 C (4.58 at
+  W35), the fixed Carnot share carried down, ours.
 
 ## 8. What the reference ladder's row needs
 
@@ -357,24 +324,15 @@ B6), not a number moved until the test passed.
   the slab's time constant is hours (test 1), so bumps need about a day.
 - The zone's set point (section 4): each rung's own lowest candidate of the
   band's grid with no exit, by `ladder.zone_grid` and
-  `ladder.first_without_exit`; the row names the score's `comfort` term as the
-  exit's charge, and the cheap side "low". Measured on 2026-11-24, of 50
-  episodes: the pi rung leaves on 48, 40, 16, 5 and 0 at 21.00 to 22.00 C, the
-  feedforward on 48, 36, 16, 5 and 0, the cascade on 49, 49, 46, 23, 5 and 0
-  at 21.00 to 22.25 C. So the pi and the feedforward hold 22.00 C and the
-  cascade 22.25 C; the feedforward is the cheapest and is kept. Every seed is
-  held by some candidate, so none is left out of a placement. Those numbers are
-  of 14-day episodes read whole; since the evaluation cut an exit counts only on
-  the scored days 4 to 10, so the set points and the kept rung are measured
-  again with the records (on the review's runs, pi is the cheaper rung on
-  established days).
+  `ladder.first_without_exit`. The row names the score's `comfort` term as the
+  exit's charge, and the cheap side "low". An exit counts only on the scored
+  days 4 to 10.
 - The steady-state feedforward rung is the heating curve from the plant's
   balance (hvac/experts.py), read on the 24 h mean or the forecast (channel 9).
 - The cascade rung has measured inner variables: the slab core (channel 3) or
   the return water (channel 4) [7, 12].
-- The night-charging rung (owner, 2026-11-25, the review's P2): Madrid charges
-  its floors at night on the cheap tariff and lets them release heat by day
-  [14, p. 14]. The water runs only from 00:00 to 07:00, at a lift above the
+- The night-charging rung (owner, 2026-11-25): Madrid charges its floors at
+  night on the cheap tariff and lets them release heat by day [14, p. 14]. The water runs only from 00:00 to 07:00, at a lift above the
   core that puts the day's balance heat in those 7 hours, and the lift is
   trimmed each day on the last day's occupied room mean, 1 K per K [11, p. 2],
   held to 5 K [9, part 2]. It is placed by the exit rule like the PI rungs.
@@ -383,13 +341,12 @@ B6), not a number moved until the test passed.
 
 ## 9. What the oracle needs
 
-- `oracle.py` plans the v5 score (COP, tariff, occupied hinges at the
-  work-loss price) and the evaluation's edge. Its ceiling was first recorded on
-  2026-11-08 (`data/oracle_ceilings/hvac.json`): one plan over the episode,
-  with the episode's own weather. Since 2026-11-25 the plan, and the receding
-  oracle's, charges the scored days 4 to 10 alone, as the lines are read
-  (`oracle.scored_window`). Since 2026-11-27 it pays the store's shortfall at
-  the window's end, once, at the shortfall price, and nothing for a fuller store: a fourth
+- `oracle.py` plans the score (COP, tariff, occupied hinges at the work-loss
+  price) and the evaluation's edge: one plan over the episode, with the
+  episode's own weather (`data/oracle_ceilings/hvac.json`). The plan, and the
+  receding oracle's, charges the scored days 4 to 10 alone, as the lines are
+  read (`oracle.scored_window`). It pays the store's shortfall at the window's
+  end, once, at the shortfall price, and nothing for a fuller store: a fourth
   hinge on the store's value at the window's start, carried as a third planned
   state, less its value at the end. The receding oracle reads the start's value
   as the run passes it (`oracle.WindowOracle`). So the ceiling plans the
@@ -397,14 +354,13 @@ B6), not a number moved until the test passed.
 - Its horizon must reach across a night to the next occupied day, at least 24
   h (96 steps), for night charging to show; the slab's time constant (150 min
   for its flux) sets how far ahead a supply move pays.
-- **The observation-only MPC** (`oracle.observation_only_mpc`; v1 item 5, the
-  owner's reading of 2026-11-28: room comes from an MPC on the true model that
-  estimates the hidden state from the observation). It is the window planner
-  fed the shared estimator's belief (`estimation.ObservationOnly`) over the
-  mass, the slab core, the room and outdoor air and the weather's deviation,
-  read from the room, outdoor and core sensors and the day-ahead forecast; the
-  forecast is a function of the deviation, so the deviation is all but exact,
-  and the mass is the one state the filter really estimates. One change to the
+- **The observation-only MPC** (`oracle.observation_only_mpc`; v1 item 5,
+  owner 2026-11-28) is the window planner fed the shared estimator's belief
+  (`estimation.ObservationOnly`) over the mass, the slab core, the room and
+  outdoor air and the weather's deviation, read from the room, outdoor and core
+  sensors and the day-ahead forecast. The forecast is a function of the
+  deviation, so the deviation is all but exact, and the mass is the one state
+  the filter really estimates. One change to the
   objective: comfort is priced at its expected cost under the weather's
   forecast error. On the mean path the plan holds the room on the band's edge,
   where the weather it did not forecast leaves it below half the time, and the

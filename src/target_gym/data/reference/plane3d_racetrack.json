@@ -1,0 +1,16 @@
+{
+ "commit": "4c316b07d22bc7a01a0db1deb3acce57a8efe8e5",
+ "dirty": false,
+ "env": "plane3d_racetrack-v11",
+ "expert": "57176336a646d98e",
+ "fingerprint": "8b7bdad01b02b6ad",
+ "format": 1,
+ "generated": "2026-12-06T18:28:18+00:00",
+ "kind": "expert",
+ "params": {
+  "sensor_noise_scale": 1.0
+ },
+ "rung": "expert",
+ "stamp": "6329362e1aa9a1fa",
+ "task": "plane3d_racetrack"
+}

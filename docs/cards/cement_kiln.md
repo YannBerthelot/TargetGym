@@ -22,7 +22,7 @@ The cost is in EUR, averaged over each episode after its first 120 steps, charge
 
 The expert is the task's shipped controller, frozen as its reference.
 
-Recorded on the scoring seeds at commit `87a43a0295` (cement_kiln-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `87a43a0295` (cement_kiln-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | Trips |
 |---|---|---|---|---|---|

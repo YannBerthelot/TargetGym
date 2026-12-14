@@ -22,7 +22,21 @@ from target_gym.transfer import catalogue, make_plant
 from target_gym.transfer.hidden import widen
 from target_gym.transfer.perturbations import ACTUATOR_OPS, SENSOR_OPS
 
-TASKS = ("cstr", "distillation", "hvac", "reactor", "wind_turbine", "cement_kiln")
+TASKS = (
+    "cstr",
+    "distillation",
+    "hvac",
+    "plane3d_circle",
+    "plane3d_figure8",
+    "plane3d_heading",
+    "plane3d_racetrack",
+    "reactor",
+    "wind_turbine",
+    "wake_surf",
+    "patrol",
+    "patrol_range_bearing",
+)
+TASKS += ("glass_furnace", "overhead_crane", "cement_kiln")
 #: The kiln's reset marches its lined-out profile 4,000 steps, which a run with
 #: jit off (``certified.reset_draws``) or many resets takes minutes over.
 RESET_HEAVY = tuple(

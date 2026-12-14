@@ -141,6 +141,9 @@ def test_a_task_page_shows_its_baseline_row_only_while_it_is_current(
     """cstr's page published v7's "PID -5038" under v8: a row recorded on
     another tree is not shown, one recorded on this tree is."""
     gen = _script("generate_env_pages", monkeypatch)
+    # cstr is frozen, so its page shows its v1 record; without one it shows the
+    # protocol row this test is about (owner, 2026-12-09).
+    monkeypatch.setattr(v1, "record", lambda task, root=None: None)
     spec = REGISTRY["cstr"]
     fps = provenance.fingerprints(spec)
     row = _row(fps["expert"] if current else "an earlier tree", fps.get("oracle"))
@@ -155,11 +158,16 @@ def test_a_task_page_shows_its_baseline_row_only_while_it_is_current(
 @pytest.mark.parametrize("name", charter.FLAGSHIP)
 def test_a_scored_page_gives_no_cost_for_a_stale_charter_line(name):
     """On the committed pages: each J3 line whose record part is stale reads
-    "not current"."""
+    "not current". A page that shows its v1 record instead, with no charter
+    section, shows only a record of the tree's parts (owner, 2026-12-09)."""
+    text = (ROOT / "docs" / "environments" / f"{name}.md").read_text()
+    if "\n## Reference and ceiling\n" not in text:
+        assert v1.record(name)["parts"] == v1.manifest(name)["parts"], name
+        assert f"(../cards/{name}.md)" in text, name
+        return
     part = {"Best null policy": "nulls", "Reference": "reference"}
     part |= {"MPC": "mpc", "Ceiling": "ceiling"}
     stale = set(charter.stale_parts(charter.load(name), charter.current(name)))
-    text = (ROOT / "docs" / "environments" / f"{name}.md").read_text()
     section = text.split("\n## Reference and ceiling\n")[1].split("\n## ")[0]
     costs = _costs(section)
     for label, p in part.items():

@@ -50,11 +50,10 @@ def rolling_gust(key, speed, params):
     level = sigma_w2 / (speed * length)
     level = level * 0.8 * (jnp.pi * length / (4.0 * span)) ** (1.0 / 3.0)
     # A planner's model zeroes the turbulence (``plan_params``), and the square
-    # root's derivative at 0 is infinite: times the zero derivative of
-    # ``level`` in airspeed it was NaN, which reached every action a gradient
-    # planner differentiates. The guard keeps the root's argument off 0 in the
-    # branch it does not take, so every value is the same and the derivative
-    # in still air is 0.
+    # root's derivative at 0 is infinite: times the zero derivative of ``level``
+    # it is NaN, which would reach every action a gradient planner
+    # differentiates. The guard keeps the root's argument off 0 in the branch it
+    # does not take, so the derivative in still air is 0.
     size2 = jnp.pi * level / dt
     windy = size2 > 0.0
     size = jnp.where(windy, jnp.sqrt(jnp.where(windy, size2, 1.0)), 0.0)
@@ -193,13 +192,12 @@ def compute_acceleration_3d(
     Returns: (accelerations [a_x, a_y, a_z, alpha_pitch, alpha_roll], metrics)
 
     Aerodynamics (and the thrust direction) use the **air-relative** velocity
-    ``V_ground - wind`` (wind from ``params.wind_x/y/z`` — a physics-engine
-    property inherited by every plane-based env): angle of attack, flight-path
-    angle, the heading used to orient the forces, airspeed, Mach and dynamic
-    pressure all derive from it.  In coordinated flight the nose points into the
-    air-relative wind, so under a crosswind the ground track differs from the
-    heading (crab).  The accelerations still act on the ground velocity and
-    position integrates it, so ``wind = 0`` reproduces the original behaviour.
+    ``V_ground - wind`` (wind from ``params.wind_x/y/z``, shared by every
+    plane-based env): angle of attack, flight-path angle, the heading used to
+    orient the forces, airspeed, Mach and dynamic pressure all derive from it.
+    In coordinated flight the nose points into the air-relative wind, so under a
+    crosswind the ground track differs from the heading (crab). The
+    accelerations act on the ground velocity, which position integrates.
     """
     xp = jnp
     thrust, stick, aileron = action

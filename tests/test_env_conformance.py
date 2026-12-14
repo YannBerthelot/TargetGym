@@ -312,9 +312,20 @@ def test_state_space_has_one_dimension_per_state_field(spec):
     assert env.state_space(params).shape == len(state.__dataclass_fields__)
 
 
+def _left_where_it_was(state, new_state):
+    ticked = state.replace(time=new_state.time)
+    return all(
+        np.array_equal(old, new)
+        for old, new in zip(_leaves(ticked), _leaves(new_state))
+    )
+
+
 def test_every_integrator_family_steps_the_plant(spec):
     """Each family the constructor accepts gives a finite next state one tick
-    on; a plant may refuse one (the compressor is RK4 only) at construction."""
+    on; a plant may refuse one (the compressor is RK4 only) at construction.
+    A plant at rest under the zero action (the crane, holding still) shows
+    nothing there, so it is stepped at the action space's high bound instead
+    (amendment approved by the owner, 2026-12-08)."""
     shipped, params = spec.make_env(), spec.make_test_params()
     substeps = shipped.integration_method.rsplit("_", 1)[1]
     key = jax.random.PRNGKey(0)
@@ -328,14 +339,23 @@ def test_every_integrator_family_steps_the_plant(spec):
         _, state = env.reset_env(key, params)
         action = _zero_action(env, params)
         _, new_state, reward, _, _ = env.step_env(key, state, action, params)
+        at_rest = _left_where_it_was(state, new_state)
+        if at_rest:
+            # The held action moves with any action, so the step is judged by
+            # what the instruments read, noise-free.
+            high = jnp.asarray(env.action_space(params).high, jnp.float32)
+            quiet = params.replace(sensor_noise_scale=0.0)
+            _, new_state, reward, _, _ = env.step_env(key, state, high, quiet)
         assert int(new_state.time) == int(state.time) + 1, family
         assert np.isfinite(float(reward)), family
         assert _state_is_finite(new_state), family
-        ticked = state.replace(time=new_state.time)
-        assert not all(
-            np.array_equal(old, new)
-            for old, new in zip(_leaves(ticked), _leaves(new_state))
-        ), f"{family} left the state where it was"
+        if at_rest:
+            moved = env.get_obs(new_state, quiet) != env.get_obs(state, quiet)
+            assert bool(jnp.any(moved)), f"{family} left the plant where it was"
+        else:
+            assert not _left_where_it_was(state, new_state), (
+                f"{family} left the state where it was"
+            )
     assert accepted, f"{spec.name}: no integrator family was accepted"
 
 
@@ -785,8 +805,6 @@ def test_pid_outperforms_the_best_constant_action(spec, request):
     """
     if not spec.has_pid:
         pytest.skip(f"{spec.name}: {spec.baselines_note}")
-    if spec.expert_degraded:
-        pytest.xfail(f"{spec.name}: {spec.expert_degraded}")
     if spec.name in STALE_EXPERTS:
         request.applymarker(
             pytest.mark.xfail(strict=True, reason=STALE_EXPERTS[spec.name])

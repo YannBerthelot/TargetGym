@@ -1,7 +1,7 @@
 # Four-tank
 
 !!! note "Extra task"
-    Four-tank is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: a lab rig with no industrial job: Johansson's teaching process tracks levels to 1 mm, and no plant family stands behind its flow-split zero (charter Amendment 3).
+    Four-tank is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: a lab rig with no industrial job: Johansson's teaching process tracks levels to 1 mm, and no plant family stands behind its flow-split zero.
 
 <p align="center"><img src="../../videos/four_tank/pid_output.gif" width="480px"/></p>
 

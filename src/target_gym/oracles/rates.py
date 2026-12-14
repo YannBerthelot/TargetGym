@@ -1,18 +1,16 @@
 """Planning through an actuator's rate limit, by rate.
 
 ``base.actuate`` closes a share of the gap to its command and clips that move
-to the rate limit. A planner on commands sees nothing past the clip: on
-``glass_furnace`` the fuel stuck, 8.84 K off the crown (PR 158).
+to the rate limit. A planner on commands sees nothing past the clip.
 
 So a plan's move on such an actuator is its rate, v in [-1, 1] of the limit, held
-over the T_c (docs/proposals/oracle-smoothing-protocol.md, Amendment 3). The
-position is a state of the plan, ``reached`` moves it by exactly v of the limit,
-and on each task step the env is sent ``command``, the action that does that,
-through ``TaskModel.action``. No clip of ``actuate`` binds on it, so no site is
-left to smooth (T1r's corner goes), and ``rows`` keeps every command of the ramp
-in the action box (T1). At a hold of one step every path the env allows is such
-a plan. Over longer holds the plan reaches the same positions at each T_c, by a
-ramp where a held command would arrive and wait.
+over the T_c. The position is a state of the plan, ``reached`` moves it by
+exactly v of the limit, and on each task step the env is sent ``command``, the
+action that does that, through ``TaskModel.action``. No clip of ``actuate``
+binds on it, so no site is left to smooth, and ``rows`` keeps every command of
+the ramp in the action box. At a hold of one step every path the env allows is
+such a plan. Over longer holds the plan reaches the same positions at each T_c,
+by a ramp where a held command would arrive and wait.
 """
 
 from __future__ import annotations
@@ -64,7 +62,7 @@ class RateLimit(NamedTuple):
 
     def move(self, held, command):
         """The rate the env gives ``command`` from ``held``: the plan's move for
-        a step someone else commanded, such as the expert's at a K5 probe."""
+        a step someone else commanded, such as the expert's at a probe."""
         return jnp.clip(self.closes * (command - held) / self.travel, -1.0, 1.0)
 
     def rows(self, held, v, steps):

@@ -1,21 +1,20 @@
 """A task's slow mode ``t_s``: how long the cost takes to forget where the plant started.
 
-docs/proposals/long-strata.md, rule R1. Two runs of the reference share one seed, so
+Two runs of the reference share one seed, so
 every outside process (events, walks, prices, noise) is identical between them. Run A
 is the reference throughout. Run B is first in manual mode, holding the reference's
 first action moved by ``offset`` for ``pre`` steps, which puts its plant in another
 state the plant can visit; then the reference takes over. From that hand-over the two
 plants differ only by where they were. ``t_s`` is the decay time of the extra cost
-B still has to pay for its start, the bias a burn-in removes (owner, 2026-11-10);
-the state's own decay is reported beside it.
+B still has to pay for its start, the bias a burn-in removes; the state's own
+decay is reported beside it.
 
 The gap is taken over every element of the state, each scaled by its spread in run A,
 and the largest element is kept, so the slowest state sets ``t_s`` whether or not it
 is observed. Bookkeeping that only accumulates (a cumulative cost, a counter) never
-forgets by construction, but neither does a plant integrator, and the data cannot
-tell them apart. So nothing is dropped on its own: the caller names bookkeeping
-fields in ``ignore``, with a reason, and every element whose gap never fell to
-``e^-1`` is reported, so a missing name shows as ``t_s = inf``, never as a fast mode.
+forgets, and the data cannot tell it from a plant integrator, so the caller
+names bookkeeping fields in ``ignore``, and every element whose gap never fell to ``e^-1`` is
+reported, so a missing name shows as ``t_s = inf``, never as a fast mode.
 
 Nothing here knows a task's physics, so it sits outside the fingerprinted sources.
 """
@@ -79,7 +78,7 @@ class SlowMode(NamedTuple):
     state_t_s: float = np.nan
     #: The largest summed excess cost over the pairs that did not trip: the
     #: reference's bias difference between two starts, so a lower bound on the
-    #: span of its bias (long-strata R1), which the trip check reads (R8).
+    #: span of its bias, which the trip check reads.
     span: float = np.nan
     #: The share of the clean pairs' mean excess still to come, per step after
     #: the hand-over: 1 at the hand-over.
@@ -87,7 +86,7 @@ class SlowMode(NamedTuple):
 
     def residual(self, steps) -> float:
         """The share of the start's bias still to come ``steps`` after the
-        hand-over, measured rather than assumed (long-strata R1, R2); ``nan``
+        hand-over, measured rather than assumed; ``nan``
         past the run, where the pairs cannot say."""
         if self.to_come is None or not 0 <= steps < len(self.to_come):
             return np.nan

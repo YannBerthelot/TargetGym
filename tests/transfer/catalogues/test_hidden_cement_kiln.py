@@ -69,7 +69,9 @@ def test_a_kiln_past_its_trip_at_nominal_coal_starts_at_the_designs_free_lime():
     design, params = tg.make("cement_kiln")
     key = jax.random.PRNGKey(2)
     _, at_design = design.reset_env(key, params)
-    cold = params.replace(T_secondary_air=1103.15)  # an 830 C cooler, in its source range
+    cold = params.replace(
+        T_secondary_air=1103.15
+    )  # an 830 C cooler, in its source range
     _, at_nominal = design.reset_env(key, cold)
     assert _tripped(at_nominal, cold)  # the case: over 5 % free lime at nominal coal
 
