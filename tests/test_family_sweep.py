@@ -128,7 +128,16 @@ def test_no_rung_kept_or_no_null_run_breaks_the_property():
 # --- every charter task has a table (B7) --------------------------------------
 
 
-@pytest.mark.parametrize("task", charter.charter_tasks())
+#: Expert-reference tasks frozen under the v1 task protocol, with no family sweep:
+#: v1's nine items replaced the charter gates, B7 among them, and their hidden
+#: plants cover the family spread (owner, picker 2026-12-14). The sweep covers
+#: the charter's B7 tasks, the ladder tasks and the reactor.
+V1_WITHOUT_SWEEP = ("cement_kiln", "overhead_crane", "plane", "plane3d_racetrack")
+
+
+@pytest.mark.parametrize(
+    "task", [t for t in charter.charter_tasks() if t not in V1_WITHOUT_SWEEP]
+)
 def test_every_charter_task_has_a_sweep_table_on_its_own_params(task):
     table = sweep.table(task)
     assert table is not None, f"{task}: no ours.json"
