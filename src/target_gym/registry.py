@@ -703,6 +703,9 @@ _SPECS: tuple[EnvSpec, ...] = (
             "make_plane3d_circle_pid_controller", module="target_gym.plane3d.experts"
         ),
         make_mpc=_mpc("make_plane3d_mpc", module="target_gym.plane3d.oracle"),
+        # plane3d/oracle.py's v1 builder imports the racetrack's set-point planner,
+        # which runs the expert's loops (plane3d/oracle_hold.py).
+        oracle_reads=("experts/pid.py", "plane/experts_tecs.py", "plane3d/experts.py"),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
         disturbance_overrides={
             "turbulence_sigma": 3.0,
@@ -766,6 +769,9 @@ _SPECS: tuple[EnvSpec, ...] = (
             "make_plane3d_figure8_pid_controller", module="target_gym.plane3d.experts"
         ),
         make_mpc=_mpc("make_plane3d_mpc", module="target_gym.plane3d.oracle"),
+        # plane3d/oracle.py's v1 builder imports the racetrack's set-point planner,
+        # which runs the expert's loops (plane3d/oracle_hold.py).
+        oracle_reads=("experts/pid.py", "plane/experts_tecs.py", "plane3d/experts.py"),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
         disturbance_overrides={
             "turbulence_sigma": 3.0,
