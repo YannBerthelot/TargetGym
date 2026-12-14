@@ -98,10 +98,10 @@ def test_the_plan_charges_the_energy_it_spends_at_the_scores_store():
 
 def test_plane_hands_record_v1_its_observation_only_mpc():
     from target_gym.experts.mpc import plan_params
-    from target_gym.plane import oracle
+    from target_gym.observing import plane as observing
 
     env, params, obs, _ = _start("plane", seed=5)
-    pol = oracle.observation_only_mpc(env, params, plan_params(get("plane"), params))
+    pol = observing.observation_only_mpc(env, params, plan_params(get("plane"), params))
     pol.reset()
     a = np.asarray(pol(jnp.asarray(obs)))
     assert a.shape == env.action_space(params).shape and np.all(np.abs(a) <= 1.0)
