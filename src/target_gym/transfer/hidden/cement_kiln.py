@@ -83,10 +83,22 @@ class HotMealKiln(CementKiln):
     def reset_env(self, key, params=None):
         params = self.default_params if params is None else params
         fed = _fed(params)
-        with jax.ensure_compile_time_eval():  # decided now where params are known
-            T_solid, _, _, lime = steady_profile(fed)
-            past = _past_trip(T_solid, lime, fed)
-        if not isinstance(past, jax.core.Tracer) and not bool(past):
+        # Decided now where params are known. The march runs as one compiled
+        # executable, which runs at once even inside a trace: evaluated op by op,
+        # JAX 0.6.2 has no eager rule for a primitive inside its scan.
+        leaves = jax.tree_util.tree_leaves(fed)
+        if any(isinstance(x, jax.core.Tracer) for x in leaves):
+            past = None  # traced params: line_out_coal decides in the program
+        else:
+            march = jax.jit(steady_profile).lower(fed).compile()
+            T_solid, _, _, lime = march(fed)
+            with jax.ensure_compile_time_eval():
+                past = _past_trip(T_solid, lime, fed)
+        if (
+            past is not None
+            and not isinstance(past, jax.core.Tracer)
+            and not bool(past)
+        ):
             # The design's own reset, so constant params fold as they do there.
             return super().reset_env(key, fed)
         # Only the reset reads ``fuel_nominal``: the coal it lines out at.
