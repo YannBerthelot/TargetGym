@@ -141,6 +141,7 @@ _OUTPUT_FLOORS: dict[str, tuple[tuple[str, float], ...]] = {
     "boiler_drum": (("e_floor_level", 1.0), ("e_floor_pressure", 1.0)),
     "hvac": (("comfort_tolerance", 1.0),),  # the reward's dead band; no e_floor
     "cement_kiln": (("e_floor", 100.0),),  # a mass fraction; observed in %
+    "overhead_crane": (("band", 1.0),),  # the set-down spot's 4 cm [S05]; no e_floor
     "battery": (("e_floor", 1e-6),),  # W; observed in MW
     "wind_turbine": (("e_floor", 1e-6),),  # W; observed in MW
 }
