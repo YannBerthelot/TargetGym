@@ -81,6 +81,14 @@ def _roll(stream, side, steps_key):
     return jax.lax.scan(body, state, steps_key)[1]
 
 
+#: OUTSIDE_WORLD fields a task's policy moves, which two policies need not meet
+#: alike: glass_furnace-v7 draws its cullet share from the silo by its fourth
+#: action (the owner's levers, 2026-12-08), and the silo holds what that draw
+#: leaves. They stay in OUTSIDE_WORLD, hashed into TargetGym/glass_furnace-v1's
+#: plant; glass never trips, so no restart carries them (owner, 2026-12-14).
+DECIDED = {"glass_furnace": ("cullet", "silo")}
+
+
 @pytest.mark.parametrize("name", WIRED)
 def test_a_wired_task_never_ends_and_both_policies_meet_one_world(name):
     stream, steps = _busy(name)
@@ -95,6 +103,8 @@ def test_a_wired_task_never_ends_and_both_policies_meet_one_world(name):
     if len(stream.scenarios) > 1:
         assert len(set(np.asarray(low[2]).tolist())) > 1
     for field in stream.env.OUTSIDE_WORLD:
+        if field in DECIDED.get(name, ()):
+            continue
         # A field may be an aircraft of its own (a patrol's scripted lead).
         flat, _ = jax.tree_util.tree_flatten_with_path(low[4][field])
         for (path, a), b in zip(flat, jax.tree_util.tree_leaves(high[4][field])):
