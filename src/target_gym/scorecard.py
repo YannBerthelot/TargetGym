@@ -1,4 +1,4 @@
-"""The charter's comparison as one call (charter J4; outside review C1 and L2).
+"""The charter's comparison as one call (charter J4).
 
 :func:`rollouts` runs a policy in the experts' form on every seed of a task at
 once, compiled once: the episodes ``benchmark.run_policy`` runs one step at a
@@ -16,7 +16,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from target_gym import evaluation
-from target_gym.benchmark import _per_seed, episode_keys
+from target_gym.benchmark import _per_seed, seed_keys
 
 __all__ = ["BASELOAD", "episode_costs", "lines", "rollouts", "score"]
 
@@ -60,9 +60,7 @@ def rollouts(
     per_seed = hasattr(env, "params_for_seed")
     p = _per_seed(env, params, seeds, False) if per_seed else params
     pa = 0 if per_seed else None
-    pairs = [episode_keys(jax.random.PRNGKey(int(s)), 1, T) for s in seeds]
-    reset_keys = jnp.concatenate([r for r, _ in pairs])
-    step_keys = jnp.concatenate([k for _, k in pairs], axis=1)
+    reset_keys, step_keys = seed_keys(seeds, T)
     stored = getattr(env, "stored_value", None)
     n_act = env.action_space(params).shape[0]
     at_reset = getattr(policy, "start", None)
@@ -177,7 +175,7 @@ def episode_costs(spec, out: dict) -> np.ndarray:
 # --- the charter's comparison -------------------------------------------------
 
 #: The scenario a load-following plant spends holding full power, which J4 reads
-#: apart from its load-following days (owner, 2026-11-27).
+#: apart from its load-following days.
 BASELOAD = "baseload"
 
 
@@ -322,9 +320,8 @@ def _scenario_run(
     from target_gym.api import FullState
 
     if protocol:
-        # A FullState that reads the state only at the reset (the experts' form
-        # with ``start``) runs compiled: a run's episodes are not kept apart, and
-        # on the host one is a week of steps.
+        # A FullState that reads the state only at the reset runs compiled: on
+        # the host one episode is a week of steps.
         inner = policy.policy if isinstance(policy, FullState) else None
         if all(callable(getattr(inner, m, None)) for m in ("reset", "step", "start")):
             form, policy = "compiled", inner
@@ -340,10 +337,8 @@ def _scenario_run(
             return {"costs": out["costs"], "trips": out["trips"]}
         return host_run(name, scenario, policy, seeds)
     if isinstance(policy, FullState):
-        # A FullState that reads the state only at the reset (the experts' form
-        # with ``start``) runs compiled, as on the host doing nothing on
-        # wind_turbine's 60 windows takes 12 min. Its episodes run apart, so one
-        # kept and assembled is the one a whole run gives.
+        # Compiled, its episodes run apart, so one kept and assembled is the one a
+        # whole run gives.
         inner = policy.policy
         if all(callable(getattr(inner, m, None)) for m in ("reset", "step", "start")):
             return _kept(spec, scenario, params, inner, seeds, episodes)
@@ -377,15 +372,13 @@ def _scenario_run(
 def lines(name: str) -> dict:
     """The recorded lines :func:`score` reports beside a policy's saving.
 
-    On a frozen task they are its v1 record's, the ones its card shows: ``J``,
-    each recorded baseline's cost (``nothing``, ``expert``, which is the frozen
-    reference, ``mpc``, ``ppo`` and ``sac``); ``room``, the best of the MPC's
-    and the learned agents' savings over the reference, with ``room_ci``, its
-    interval, ``room_line``, the line it is, and ``room_by_scenario``, that
-    line's saving on each scenario; and ``current``, whether the record was
-    measured on the tree as it is now. ``record`` is ``"v1"``. On a scored task
-    not frozen yet they are the charter record's, and ``record`` is
-    ``"charter"``.
+    On a frozen task they are its v1 record's: ``J``, each recorded baseline's cost
+    (``nothing``, ``expert`` (the frozen reference), ``mpc``, ``ppo``, ``sac``);
+    ``room``, the best of the MPC's and the learned agents' savings over the
+    reference, with ``room_ci``, ``room_line`` (the line it is) and
+    ``room_by_scenario``; and ``current``, whether the record was measured on the
+    tree as it is now. ``record`` is ``"v1"``. On a scored task not frozen yet they
+    are the charter record's, and ``record`` is ``"charter"``.
     """
     from target_gym import v1
 

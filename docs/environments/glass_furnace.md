@@ -81,26 +81,29 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 5040 steps.
 
-## Reference and ceiling
-
-What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
-
-| Line | What it is | Cost per step | Trips |
-|---|---|---|---|
-| Best null policy | the cheapest of the simple policies | not current | |
-| Reference | the controller to beat | not current | |
-| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
-| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
-
-Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
-
-The ceiling reads what the policy does not observe: the glass's temperature and fining through the tank; the gas's heating value, the blanket's thickness and the sulfate, now and ahead; when the gas swing comes and which way; when the pull changes, past its 8 h notice. Part of the room may be out of reach of a policy that reads only the observations.
-
 ## Baselines
 
-The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
+The expert is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
 
-The plant was rebuilt (attempt 3: a float melter in two dimensions, scored in money on fuel and lost glass). The PID is the reference ladder's first rung, a PI on the cold-end fining reading two sigma above its pass mark. The oracle plans the valve on the env's own step and reward, with the episode's walks foreseen when given its seed, by SLSQP, which does not converge on this plant: its plans bound the ceiling from above (glass_furnace/oracle.py).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d36855b3ea` (glass_furnace-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+
+| Baseline | J (EUR a step) | Saving | Interval | `normal` | `gas_rich` | `gas_lean` | `pull_up` | `pull_down` | Trips |
+|---|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 99.61 | -58.7 % | [-68.1 %, -49.3 %] | -12.5 % | -39.2 % | -298.2 % | -250.2 % | -56.4 % | 0 |
+| Expert (the frozen reference) | 62.78 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 61.29 | +2.4 % | [+1.2 %, +3.5 %] | +2.4 % | +1.7 % | +1.2 % | +3.9 % | +3.6 % | 0 |
+| PPO, 30 runs | 447.3 | -612.5 % | [-794.0 %, -442.7 %] | -616.9 % | -572.1 % | -696.3 % | -545.0 % | -531.8 % | 0 |
+| SAC, 30 runs | 174.5 | -178.0 % | [-261.9 %, -114.6 %] | -178.2 % | -174.3 % | -180.6 % | -169.2 % | -186.1 % | 0 |
+
+PPO trained 30 runs of 204,800 steps in 82.6 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 13467.7 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The room, the best line's saving over the expert, is +2.4 % [+1.2 %, +3.5 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/glass_furnace.md) also gives the prices and what the task does not model.
 
 ## Arguments
 

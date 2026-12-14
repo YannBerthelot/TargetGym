@@ -54,7 +54,7 @@ kept no checkpoint.
   the plant's last `state`. A policy's memory is saved from its own objects,
   so no policy changes, and no stamp moves.
 
-## [0.8.0] - unreleased (beta)
+## [0.8.0] - 2026-12-10 (beta)
 
 0.8.0 is a beta, and the first release with a scored suite. A scored task is
 frozen as `TargetGym/<task>-v1`: its plant, its score and its reference
@@ -429,6 +429,19 @@ The largest single changes, by task:
   every task.
 - `cement_kiln.env.compute_next_state` defaulted to a different integrator from
   the registered plant.
+- `certified`'s RQMC scripted the reset observation's sensor noise along with
+  the reset, so a reading held over an interval (distillation's analysers,
+  held 5 s) read one value at the reset and another from step 1. The reset now
+  observes its own state, as every step does (a scoring stream now has
+  `get_obs`). The transfer records of cstr, the reactor, distillation and hvac
+  were recorded again: every value moved by under 1.4 standard errors and no
+  gate changed. Antithetic pairs on distillation's normal days now refine RQMC
+  275x, not 2 026x, since the reset's held reading is no longer paired; `auto`
+  picks the same methods.
+- On JAX 0.11, a certified MC value or `scorecard.rollouts` over many seeds
+  spent most of its time compiling the join of the seeds' keys: 2048 episodes of
+  distillation took 44 minutes, against 21 s on JAX 0.6. The keys are now
+  joined on the host, to the same values.
 - The discount table in `docs/rl-protocol.md` had three stale rows, and the
   docs misstated what `b / x` covers.
 

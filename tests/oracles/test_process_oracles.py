@@ -53,10 +53,15 @@ DIST = ("distillation",)
 #: influent's upsets and swings, held at the solve's strength and flow), and
 #: a score term it does not price (the turbine tower's fatigue, which reads
 #: the history's turning points; the compressor's header zone, an indicator
-#: the plan prices as a smooth hinge).
+#: the plan prices as a smooth hinge). The turbine's overspeed supervisor is off
+#: too: the planner leaves its blend out by design, keeping its level under
+#: ``SUPERVISOR_LEVEL`` (wind oracle.py), and the level, a sigmoid, moves the
+#: plant 1.8e-9 off the plan even at the reset. That the plan keeps it under
+#: that level on the shipped plant is checked in test_thermal_energy_oracles.py
+#: (owner, 2026-12-07).
 QUIET = {
     "unstable_cstr": {"feed_T_wander": 0.0},
-    "wind_turbine": {"tower_share": 0.0},
+    "wind_turbine": {"tower_share": 0.0, "supervisor": 0.0},
     "compressor_surge": {"demand_sigma": 0.0, "zone_price": 0.0},
     "ph_neutralization": {"window_upsets": 0.0},
     "distillation": {"feed_step": 0.0, "zF_step": 0.0},

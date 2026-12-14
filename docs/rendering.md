@@ -35,7 +35,7 @@ and the default of 60 against a clip built at 30 makes moviepy drop every other
 frame, so a 100-step episode comes out 49 frames and plays at twice the speed
 the length arithmetic suggests.
 
-**Headless machines** — CI, a container, a server — need two environment
+**Headless machines** (CI, a container, a server) need two environment
 variables set *before* importing anything, or the renderers abort with no
 display:
 
@@ -56,7 +56,7 @@ renderer:
 | **Strip chart** (bottom) | The controlled variable against its setpoint |
 | **Header** | Run clock and a status pill |
 
-The schematic is drawn from state the *controller* often cannot see — riser
+The schematic is drawn from state the *controller* often cannot see: riser
 voidage, thermal mass, the kiln's axial profile. A gauge marked `hidden=True`
 carries a dot and the frame gains a legend, so you can tell at a glance which
 quantities the agent is flying blind on. On the glass furnace that is 6 of 9
@@ -71,17 +71,27 @@ draws through it. Build a frame from a schematic callback, a list of `Gauge`s
 and a list of `Strip`s:
 
 ```python
-# doc: skip (shape of the call; the state and helpers are the caller's)
+import numpy as np
 from target_gym import render_kit as rk
 
-gauges = [rk.Gauge("POWER", f"{p:.2f}", frac=p, color=rk.CYAN)]
+t = np.arange(60) * 2.0  # seconds
+x = np.sin(t / 20.0)  # a tracked value, drawn as a strip chart
+p = 0.4  # an actuator's share of its span, drawn as a gauge
+
+
+def draw_my_plant(ax):  # your schematic, on the frame's matplotlib axis
+    ax.text(0.5, 0.5, "MY PLANT", ha="center", color=rk.CYAN)
+
+
 fig = rk.frame(
-    title="MY PLANT", step=step, params=params,
-    schematic=lambda ax: draw_my_plant(ax, state, params),
-    gauges=gauges,
-    strips=[rk.Strip(t, [rk.Series(values, "x", rk.CYAN)], ylabel="x")],
+    title="MY PLANT",
+    step=len(t),
+    elapsed_s=float(t[-1]),
+    schematic=draw_my_plant,
+    gauges=[rk.Gauge("POWER", f"{p:.2f}", frac=p, color=rk.CYAN)],
+    strips=[rk.Strip(t, [rk.Series(x, "x", rk.CYAN)], ylabel="x")],
 )
-frame_array = rk.finish(fig)
+frame_array = rk.finish(fig)  # an RGB array: one video frame
 ```
 
 **`target_gym.render_aircraft`** is pygame, because the aircraft project a
@@ -91,9 +101,7 @@ projections (side, top-down, rear), and all four aircraft modules import from
 it rather than from each other. Each task is drawn as the airframe it flies,
 picked by wingspan (`model_for`): an F/A-18 Hornet for `patrol`,
 `patrol_range_bearing` and `formation`, an A320 for the rest. A new airframe is
-one more builder in `MODEL_BUILDERS`, put together from the same part helpers. They used to reach into each other — `patrol` imported eleven
-private names out of `plane3d` — so a palette change in one environment
-silently restyled another.
+one more builder in `MODEL_BUILDERS`, put together from the same part helpers.
 
 Neither module is fingerprinted: `provenance._env_sources` skips `rendering*`
 modules inside an environment package, and these live outside one. Moving code
@@ -123,7 +131,7 @@ a clean checkout stays light and the published pages still have pictures.
 Implement `render(self, screen, state, params, frames, clock)` on the
 environment and return `(frames, screen, clock)`. Draw through `render_kit` for
 a plant or `render_aircraft` for anything flying, rather than starting a third
-visual language — the suite reading as one instrument suite is the point.
+visual language: the suite reads as one set of instruments.
 
 Mark every gauge the observation does not expose with `hidden=True`. It costs
 one keyword and it is the difference between a viewer understanding the task

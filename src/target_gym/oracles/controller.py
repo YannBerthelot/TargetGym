@@ -4,19 +4,17 @@ A task states its planner problem as a ``TaskModel`` in its own ``oracle.py``;
 ``Oracle`` runs it as the accepted specs execute it:
 
 - horizon: the task's summary in ``data/oracle_horizons/`` (Cooper's T_c
-  and P), shrinking as H_k = min(P, N_ep - k) at sample k
-  (oracle-horizon-protocol.md, H12);
+  and P), shrinking as H_k = min(P, N_ep - k) at sample k;
 - execution: one solve every T_c, its first move held over the T_c, on the
   noise-free params the caller passes (``plan_params``); a cold start puts
-  every planned state at the measured one and holds the reset actuators
-  (oracle-solver.md, G8), a warm start shifts the last plan, a warm solve
-  that fails or hits the cap is solved again cold (G11), and a solve that
-  still fails applies what it started from, so the previous plan's next move
-  (owner decision, oracle-audit.md: never the expert);
-- smoothing: the K5 widths in ``data/oracle_widths/``, with K7's
-  continuation on cold solves (oracle-smoothing-protocol.md);
+  every planned state at the measured one and holds the reset actuators, a
+  warm start shifts the last plan, a warm solve that fails or hits the cap is
+  solved again cold, and a solve that still fails applies what it started
+  from, so the previous plan's next move (never the expert's);
+- smoothing: the widths in ``data/oracle_widths/``, with a continuation on
+  cold solves;
 - certificate: per solve, the solver's (KKT error, iterations, capped,
-  failed, violation) and K8's replay of the planned moves on the exact
+  failed, violation) and a replay of the planned moves on the exact
   ``step_env`` from the same start.
 """
 
@@ -39,9 +37,9 @@ except ImportError:  # JAX 0.6; 0.10 removed the experimental name
     from jax.experimental import enable_x64
 
 
-#: G10: the tie-break's worst case over an episode, every move of every solve
-#: at full size, in reward units: what an error of half the resolution costs
-#: in one step, (q / 2)^2 / e_floor^2 with e_floor clamped at the resolution q.
+#: The tie-break's worst case over an episode, every move of every solve at
+#: full size, in reward units: what an error of half the resolution costs in
+#: one step, (q / 2)^2 / e_floor^2 with e_floor clamped at the resolution q.
 TIE_BUDGET = 0.25
 
 
@@ -51,24 +49,24 @@ class TaskModel(NamedTuple):
     plan, and returns ``(x_next, cost, y, tracked, guards)``: the reward's
     smooth terms on the state reached, the hinge arguments then the limited
     quantities (``StageModel``), the tracked outputs, and the arguments of the
-    dropped guards (T4), each at its edge at 0 and inside above it. ``d``
-    holds ``task`` (``data`` of the solve's start), ``widths`` (the T5
+    dropped guards, each at its edge at 0 and inside above it. ``d``
+    holds ``task`` (``data`` of the solve's start), ``widths`` (the smoothing
     sites') and ``end`` (the steps the plan covers). ``move_rows(x, u,
     steps)``: rows >= 0 bounding each move from its stage's state over a
-    hold of ``steps`` task steps (T1r, ``StageModel``), and
+    hold of ``steps`` task steps (``StageModel``), and
     ``move_scale(steps)`` each move's reach over that hold, its range if not
     given. A reward not in floors gives ``tie_budget``, ``TIE_BUDGET`` in its
-    units. A plant with a spare move (G12) gives ``rest(x)``, the state's
+    units. A plant with a spare move gives ``rest(x)``, the state's
     distance from its resting target, 1 at the edge of its limit: its square
-    costs the plan the budget over an episode spent there, and K8's replay
+    costs the plan the budget over an episode spent there, and the replay
     never sees it. Nor does it see a hinge marked ``surrogate``
     (``Hinge.surrogate``), which the plan pays in place of a cost the env
     charges another way. ``action(state, u)`` is what the env is sent, each
     task step, for a move that is not a raw command, such as a rate
-    (``oracles.rates``): the raw move itself if not given, and K8's replay
+    (``oracles.rates``): the raw move itself if not given, and the replay
     sends the same. ``replay_cost(state, next_state, reward)`` is what the
     task's evaluation charges an env step, for a task whose evaluation reads a
-    window or charges a store's edges (hvac): K8's replay sums it in place of
+    window or charges a store's edges (hvac): the replay sums it in place of
     minus the reward, which it is if not given."""
 
     nx: int
@@ -126,9 +124,9 @@ def raw_of(value, lo, hi):
 
 
 def softplus_clip(z, lo, hi, w):
-    """clip(z, lo, hi) smoothed by the softplus of width ``w`` (K2):
+    """clip(z, lo, hi) smoothed by the softplus of width ``w``:
     z - p_w(z - hi) + p_w(lo - z); the exact clip at ``w`` = 0, with the
-    width guarded so that branch's derivative stays finite (JAX FAQ)."""
+    width guarded so that branch's derivative stays finite."""
     v = jnp.where(w > 0.0, w, 1.0)
     smooth = z - v * jax.nn.softplus((z - hi) / v) + v * jax.nn.softplus((lo - z) / v)
     return jnp.where(w > 0.0, smooth, jnp.clip(z, lo, hi))
@@ -157,10 +155,9 @@ class Oracle:
 
     ``params`` are the planner's (noise zeroed by ``plan_params``, as the
     runners pass them), cast to float64; ``build(env, params)`` states the
-    task's ``TaskModel`` on them, and K8's replay runs ``env.step_env`` on
-    them too.
-    ``certificates`` keeps every solve's certificate, ``solver_report`` sums
-    them for the record.
+    task's ``TaskModel`` on them, and the replay runs ``env.step_env`` on
+    them too. ``certificates`` keeps every solve's certificate, ``solver_report``
+    sums them for the record.
     """
 
     def __init__(self, env, params, name: str, build: Callable):
@@ -168,7 +165,7 @@ class Oracle:
         horizon = records.load_row("oracle_horizons", name)
         self.tc = int(horizon["T_c_steps"])
         self.n_ep = episode_samples(int(params.max_steps_in_episode), self.tc)
-        self.P = min(int(horizon["P"]), self.n_ep)  # H12: never past the episode
+        self.P = min(int(horizon["P"]), self.n_ep)  # never past the episode
         smoothing = widths_row(name)
         sites = smoothing["sites"].values()
         self.widths = np.array([s["width"] for s in sites], float)
@@ -176,7 +173,7 @@ class Oracle:
         with enable_x64():
             self.params = float64(params)
             self.model = model = build(env, self.params)
-            # K11: each limit backed off by the planner's error on it (none
+            # Each limit is backed off by the planner's error on it (none
             # recorded where nothing is smoothed: the model is exact there).
             back = smoothing.get("limit_backoffs") or [0.0] * len(model.limits)
             rows, rest, scale = model.move_rows, model.rest, model.move_scale
@@ -206,8 +203,8 @@ class Oracle:
         self._plan, self._move, self._last = None, None, None
 
     def _rungs(self) -> list:
-        """K7: the widths of a cold solve's continuation, a tenth of each
-        site's scale down to its width by tenths; one rung with no site."""
+        """The widths of a cold solve's continuation, a tenth of each site's
+        scale down to its width by tenths; one rung with no site."""
         if not len(self.widths):
             return [self.widths]
         n = int(np.max(np.round(np.log10(self.scales / self.widths))))
@@ -219,7 +216,7 @@ class Oracle:
         """The raw move for the true ``state``; ``_obs`` is ignored."""
         t = int(state.time)
         clock = int(getattr(state, "block_clock", t))
-        # A restart (a trip's fresh draw, or a new episode) moves a clock back.
+        # A restart (a trip or a new episode) moves a clock back.
         last = self._last or (t, clock)
         cold = self._plan is None or t < last[0] or clock < last[1]
         if cold or t % self.tc == 0:
@@ -243,8 +240,8 @@ class Oracle:
             plan = self._attempt(d, st, x0, hold, active, cold)
             c = plan.certificate
             if not cold and (bool(c.failed) or bool(c.capped)):
-                # G11: a warm start jams when the active set must change, its
-                # slacks a hair off their bounds, where a cold solve succeeds.
+                # A warm start jams when the active set must change; a cold
+                # solve succeeds.
                 self.certificates[-1]["retried"] = True
                 again = self._attempt(d, st, x0, hold, active, True)
                 if not bool(again.certificate.failed):
@@ -253,7 +250,7 @@ class Oracle:
         self._move = np.asarray(self.shooting.moves(self._plan)[0])
 
     def _attempt(self, d, st, x0, hold, active: int, cold: bool):
-        """One solve, through K7's rungs when cold; its last plan."""
+        """One solve, through the continuation's rungs when cold; its last plan."""
         plans, rungs = [], self._rungs() if cold else [self.widths]
         for i, widths in enumerate(rungs):
             d["widths"] = jnp.asarray(widths)
@@ -283,7 +280,7 @@ class Oracle:
         })  # fmt: skip
 
     def _replay(self, d, st, x0, moves, active):
-        """K8 for the planned ``moves``, each held one T_c: the planner's model
+        """Replay the planned ``moves``, each held one T_c: the planner's model
         and ``step_env`` run from the same start, over the planned steps. The
         planned reward is what the model says the env charges: no surrogate."""
         m, b, n = self.model, self.tc, self.P * self.tc
@@ -314,7 +311,7 @@ class Oracle:
         return {
             "reward_plan": R_plan,
             "reward_replay": R_env,
-            # Relative to the larger reward, or to 1, a step at the floor.
+            # Relative to the larger reward, or to 1 (a step at the floor).
             "replay_gap": jnp.abs(R_plan - R_env)
             / jnp.maximum(1.0, jnp.maximum(jnp.abs(R_plan), jnp.abs(R_env))),
             "output_gap": jnp.max(gap),
@@ -324,15 +321,15 @@ class Oracle:
 
     def solver_report(self) -> dict:
         """The certificates summed for the record: the solves, those a cold
-        retry superseded (G11), and over the rest the failed and capped ones,
-        the worst KKT error and row violation over the finite values (a failed
+        retry superseded, and over the rest the failed and capped ones, the
+        worst KKT error and row violation over the finite values (a failed
         solve's start may hold none: -1 then). Over the plans that applied,
-        K7's wider rungs left out: the worst replay gaps, and the solves whose
-        replay tripped or whose plan crossed a dropped guard (K9's flag). Mean
+        the continuation's wider rungs left out: the worst replay gaps, and the
+        solves whose replay tripped or whose plan crossed a dropped guard. Mean
         iterations are over every solve."""
         every = self.certificates
         c = [x for x in every if not x["retried"]]
-        applied = [x for x in c if x["applies"]]  # K7's wider rungs only start it
+        applied = [x for x in c if x["applies"]]  # wider rungs only start it
         calls = max(len(every), 1)
 
         def worst(key, solves=c):

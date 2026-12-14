@@ -17,23 +17,19 @@ def _row(name, overrides, **kw):
     return dict(name=name, overrides=overrides, **kw)
 
 
-#: The stream's numbers (docs/proposals/long-strata.md, draft 4, S1), from REALITY.md
-#: ("How often each window occurs", second search 2026-11-11). A normal day lasts a
-#: day: a large process plant meets an abnormal situation almost daily [ST1]. The
-#: rest is ours, set once without tuning and open for the owner (no source gives how
-#: long low or swinging demand lasts): an upset regime lasts a shift, 8 h (shifts
-#: run 8 to 12 h [ST2, ST3]). No regime brings events of its own: its demand moves
-#: are its 20 s blocks, which keep coming as the schedule renews
-#: (``env.renew_schedule``), so the window's event-free suite carries over as it is.
+#: The stream's mean dwells (docs/proposals/long-strata.md, S1; REALITY.md "Stream
+#: numbers"). A normal day lasts a day: a large process plant meets an abnormal
+#: situation almost daily [ST1]. An upset regime lasts a shift, 8 h (ours, set once
+#: without tuning; shifts run 8 to 12 h [ST2, ST3]). No regime brings events of its
+#: own: its demand moves are its 20 s blocks, which keep coming as the schedule
+#: renews (``env.renew_schedule``).
 _DAY_H, _SHIFT_H = 24.0, 8.0
 
-#: The evaluation cut (owner, picker 2026-11-24, ruling E): a scenario stays only
-#: if removing it would hide a named behaviour or change which controller looks
-#: better. Load swings (demand 0.35 to 0.95, 5 s ramps, weight 0.15) showed no
-#: behaviour of its own: the reference priced it like 43 % slow approach and 57 %
-#: normal, and dropping it kept the order of every line (room on J 1.52 with it,
-#: 1.48 without; the compressor_surge review notes, 2026-11-24). Its weight goes
-#: to those two in that split.
+#: The evaluation cut (owner, 2026-11-24): a scenario stays only if removing it
+#: would hide a named behaviour or change which controller looks better. Load
+#: swings (demand 0.35 to 0.95, 5 s ramps, weight 0.15) showed no behaviour of
+#: their own: the reference priced them like 43 % slow approach and 57 % normal,
+#: so their weight goes to those two in that split.
 _SWINGS, _SWINGS_TO_NORMAL = 0.15, 0.57
 
 

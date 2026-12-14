@@ -785,8 +785,6 @@ def test_pid_outperforms_the_best_constant_action(spec, request):
     """
     if not spec.has_pid:
         pytest.skip(f"{spec.name}: {spec.baselines_note}")
-    if spec.expert_degraded:
-        pytest.xfail(f"{spec.name}: {spec.expert_degraded}")
     if spec.name in STALE_EXPERTS:
         request.applymarker(
             pytest.mark.xfail(strict=True, reason=STALE_EXPERTS[spec.name])

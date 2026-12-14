@@ -1,15 +1,11 @@
 """Recorded results for learned policies, and the shape they are recorded in.
 
 The library ships a tuned PID and an MPC upper bound for every environment so a
-learned policy has something real to beat. This is where the learned side of
-that comparison is kept.
-
-It is recorded rather than reproduced, for the same reason the MPC baselines
-are: training costs GPU-hours, and the answer only moves when the environment
-or the agent moves. The mechanism is the one already used for
-``src/target_gym/data/baseline_returns/`` -- each record carries a fingerprint of what
-determines it, and a record whose fingerprint no longer matches the tree is
-refused rather than believed.
+learned policy has something real to beat. This is where the learned side of that
+comparison is kept. It is recorded rather than reproduced: training costs
+GPU-hours, and the answer only moves when the environment or the agent moves.
+Each record carries a fingerprint of what determines it, and a record whose
+fingerprint no longer matches the tree is refused rather than believed.
 
 The fingerprint here is :func:`~target_gym.provenance.environment_fingerprint`,
 which is narrower than the baselines' one: a tabula-rasa agent never runs a PID,
@@ -19,12 +15,12 @@ to the reward or the integrator must.
 An expert-based agent does run the PID, in training or at deployment, so what it
 learned depends on the gains. ``record_result(..., expert_based=True)`` stamps
 :func:`~target_gym.provenance.expert_fingerprint` beside the environment's, and
-a retune then marks that record stale. Records without the field, including any
-written before it existed, are judged on the environment alone.
+a retune then marks that record stale. Records without the field are judged on
+the environment alone.
 
 Writing results
 ---------------
-Training happens outside this package -- the dependency runs one way, from the
+Training happens outside this package: the dependency runs one way, from the
 RL library to here, so that installing TargetGym never drags in an RL framework.
 A runner calls :func:`record_result` with what it measured and this module
 stamps the provenance:
@@ -51,8 +47,8 @@ part's fingerprint), so a re-record of the reference marks it stale too, and
 
 ``config`` is free-form and is stored verbatim. It is not fingerprinted: two
 runs of the same agent at different learning rates are different *results*, not
-stale ones, and both are worth keeping. What the fingerprint protects is the
-claim that a number describes *this* environment.
+stale ones. What the fingerprint protects is the claim that a number describes
+*this* environment.
 """
 
 from __future__ import annotations
@@ -115,8 +111,8 @@ def record_result(
 
     ``returns`` is one undiscounted episode return per seed, measured the same
     way the shipped baselines are, so the numbers sit in the same column as the
-    PID's and the MPC's. Anything else -- a training curve, a normalised score --
-    is not comparable to them and does not belong here.
+    PID's and the MPC's. Anything else (a training curve, a normalised score) is
+    not comparable to them and does not belong here.
 
     ``expert_based`` says the agent ran the expert, in training or at
     deployment, and stamps ``expert_fingerprint`` so a retune marks the record
@@ -136,10 +132,8 @@ def record_result(
 
     record = {
         "env": env,
-        # The citable identity, alongside the registry key. A published result
-        # belongs to a *version* of an environment: the key says which entry it
-        # came from, this says what that entry meant when the number was
-        # measured, and the fingerprint below is what proves the two agree.
+        # The citable identity, alongside the registry key: what that entry meant
+        # when the number was measured.
         "env_version": REGISTRY[env].versioned_name,
         "algorithm": algorithm,
         "library": library,
