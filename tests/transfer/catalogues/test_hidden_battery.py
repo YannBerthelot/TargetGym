@@ -39,7 +39,6 @@ def test_a_unit_at_end_of_life_is_the_design_unit_on_65_percent_cells():
     np.testing.assert_allclose(np.asarray(out_h[0]), np.asarray(out_d[0]), rtol=1e-5)
 
 
-
 def test_every_plant_can_hold_its_contracted_response_both_ways():
     # The reset draws a window's reported energy where it meets the block's
     # requirement both ways (PHYSICS.md section 5): the response volume of
