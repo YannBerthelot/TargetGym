@@ -223,15 +223,3 @@ def plane_model(env, p) -> TaskModel:
 def make_plane_mpc(env, params) -> Oracle:
     """Registry factory: the shared solver's oracle on ``plane_model``."""
     return Oracle(env, params, env.registry_name, plane_model)
-
-
-def observation_only_mpc(env, params, plan):
-    """The 2D aircraft's observation-only MPC for ``record_v1`` (v1 item 5):
-    the expert's set points planned over its closed loop within half the bands
-    (``oracles.aircraft_setpoint``), fed the shared estimator's belief.
-    ``plan`` is ``plan_params``'s; the builder takes the same with no restart.
-    A host policy: ``policy.reset()``, then ``policy(obs)``."""
-    from target_gym.oracles import aircraft_setpoint
-
-    del plan  # aircraft_setpoint.plan_for builds the same from params
-    return aircraft_setpoint.observation_only_mpc(env.registry_name, env, params)
