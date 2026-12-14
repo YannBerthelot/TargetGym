@@ -109,6 +109,10 @@ nav:
           - transfer/distillation.md
           - transfer/glass_furnace.md
           - transfer/overhead_crane.md
+          - transfer/plane3d_racetrack.md
+          - transfer/plane3d_heading.md
+          - transfer/plane3d_circle.md
+          - transfer/plane3d_figure8.md
       - Known limits: known-limits.md
       - Continuing tasks: continuing-tasks.md
       - Using the PIDs: using-the-pids.md

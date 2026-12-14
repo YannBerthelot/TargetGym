@@ -19,7 +19,7 @@ env, params = tg.make("plane")
 | Observation space | `Box((12,))` |
 | Tracked variable(s) | altitude (m) |
 | Episode length | 1800 steps of 1 s (30 min) |
-| Cite as | `plane-v7` |
+| Cite as | `plane-v8` |
 | Status | Under review, not scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 
@@ -70,7 +70,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Starting state
 
-`reset` samples the initial condition and the target; state has 29 fields.
+`reset` samples the initial condition and the target; state has 33 fields.
 
 ## Episode end
 
@@ -100,14 +100,15 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `actuator_lag` | 0 | delta_t units |
 | `gravity` | 9.81 | m/s^2 |
 | `initial_mass` | 73500 | kg |
-| `thrust_output_at_sea_level` | 240000 | N |
+| `thrust_output_at_sea_level` | 197840 | N |
 | `air_density_at_sea_level` | 1.225 | kg/m^3 |
 | `frontal_surface` | 12.6 | m^2 |
 | `wings_surface` | 122.6 | m^2 |
 | `C_x0` | 0.095 | - |
 | `C_z0` | 0.9 | - |
 | `initial_fuel_quantity` | 19088 | kg |
-| `specific_fuel_consumption` | 0.0175 | kg/(kN.s) |
+| `fuel_static` | 1.04e-05 | kg/(N.s) |
+| `fuel_speed_slope` | 3.38e-08 | kg/(N.m) |
 | `cl_alpha` | 0.08378 | 1/deg |
 | `sweep_half_chord` | 0.38186 | rad |
 | `cl0` | 0.2 | - |
@@ -181,11 +182,12 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `turbulence_sigma` | 0.684 | m/s |
 | `turbulence_theta` | 0.2 | 1/s |
 | `gust_scale_length` | 533.4 | m |
+| `wave_length` | 25000 | m |
 | `speed_band` | 5.14444 | m/s |
 | `mach_band` | 0.02 | - |
 | `cost_index` | 30 | kg/min |
 | `economy_weight` | 1 | - |
-| `economy_scale` | 1.242 | kg/s |
+| `economy_scale` | 1.231 | kg/s |
 | `clearance_period` | 300 | s |
 | `level_change_rate_min` | 2.54 | m/s |
 | `level_off_height` | 304.8 | m |

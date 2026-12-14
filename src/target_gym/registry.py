@@ -436,6 +436,13 @@ def _ph_evaluation():
     return Evaluation(**ph_neutralization_evaluation())
 
 
+def _racetrack_evaluation():
+    from target_gym.evaluation import Evaluation
+    from target_gym.plane3d.scenarios import racetrack_evaluation
+
+    return Evaluation(**racetrack_evaluation())
+
+
 def _hvac_evaluation():
     from target_gym.evaluation import Evaluation
     from target_gym.hvac.scenarios import hvac_evaluation
@@ -599,7 +606,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         noise_fields=("turbulence_sigma",),
         fingerprint_sources=("scenarios.py",),
         scenarios=_scenarios("suite", module="target_gym.plane.scenarios"),
-        version=7,
+        version=8,
     ),
     # The same aircraft on ATC's level and speed clearances (plane_energy, Extra
     # under rule 18: thrust never runs out, plane/EXTRA.md), and on a sinusoid
@@ -627,7 +634,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         },
         noise_fields=("turbulence_sigma",),
         scenarios=_scenarios("energy_suite", module="target_gym.plane.scenarios"),
-        version=10,
+        version=11,
     ),
     EnvSpec(
         name="plane_sine",
@@ -645,7 +652,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         },
         noise_fields=("turbulence_sigma",),
         scenarios=_scenarios("sine_suite", module="target_gym.plane.scenarios"),
-        version=6,
+        version=7,
     ),
     EnvSpec(
         name="plane3d_heading",
@@ -679,7 +686,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("heading_suite", module="target_gym.plane3d.scenarios"),
-        version=9,
+        version=10,
     ),
     EnvSpec(
         name="plane3d_circle",
@@ -696,6 +703,9 @@ _SPECS: tuple[EnvSpec, ...] = (
             "make_plane3d_circle_pid_controller", module="target_gym.plane3d.experts"
         ),
         make_mpc=_mpc("make_plane3d_mpc", module="target_gym.plane3d.oracle"),
+        # plane3d/oracle.py's v1 builder imports the racetrack's set-point planner,
+        # which runs the expert's loops (plane3d/oracle_hold.py).
+        oracle_reads=("experts/pid.py", "plane/experts_tecs.py", "plane3d/experts.py"),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
         disturbance_overrides={
             "turbulence_sigma": 3.0,
@@ -709,7 +719,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("circle_suite", module="target_gym.plane3d.scenarios"),
-        version=6,
+        version=7,
     ),
     EnvSpec(
         name="plane3d_racetrack",
@@ -721,9 +731,11 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         make_mpc=None,
         baselines_note=(
-            "No oracle ships: the shipped planner still plans the earlier "
-            "cost, not the holding pattern's scored bands and its fuel "
-            "(plane3d/PHYSICS.md), so the room is not measured."
+            "No MPC is registered: the one the v1 record runs plans two set "
+            "points of the expert's own loops from the estimator's belief "
+            "(plane3d/oracle_hold.py, scripts/record_v1.py), and saves 2.95 % "
+            "[2.66 %, 3.24 %] of the expert's fuel; the card gives every line "
+            "(docs/cards/plane3d_racetrack.md)."
         ),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
         disturbance_overrides={
@@ -739,7 +751,8 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("racetrack_suite", module="target_gym.plane3d.scenarios"),
-        version=10,
+        evaluation=_racetrack_evaluation,
+        version=11,
     ),
     EnvSpec(
         name="plane3d_figure8",
@@ -756,6 +769,9 @@ _SPECS: tuple[EnvSpec, ...] = (
             "make_plane3d_figure8_pid_controller", module="target_gym.plane3d.experts"
         ),
         make_mpc=_mpc("make_plane3d_mpc", module="target_gym.plane3d.oracle"),
+        # plane3d/oracle.py's v1 builder imports the racetrack's set-point planner,
+        # which runs the expert's loops (plane3d/oracle_hold.py).
+        oracle_reads=("experts/pid.py", "plane/experts_tecs.py", "plane3d/experts.py"),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
         disturbance_overrides={
             "turbulence_sigma": 3.0,
@@ -769,7 +785,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("figure8_suite", module="target_gym.plane3d.scenarios"),
-        version=7,
+        version=8,
     ),
     EnvSpec(
         name="patrol",
@@ -807,7 +823,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("patrol_suite", module="target_gym.patrol.scenarios"),
-        version=6,
+        version=7,
     ),
     EnvSpec(
         name="patrol_range_bearing",
@@ -855,7 +871,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("patrol_suite", module="target_gym.patrol.scenarios"),
-        version=6,
+        version=7,
     ),
     # -- Process control ----------------------------------------------------
     EnvSpec(
@@ -1272,7 +1288,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_scenarios(
             "formation_suite", module="target_gym.formation.scenarios"
         ),
-        version=5,
+        version=6,
     ),
     EnvSpec(
         name="wake_surf",
@@ -1301,7 +1317,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("wake_surf_suite", module="target_gym.patrol.scenarios"),
-        version=3,
+        version=4,
     ),
 )
 

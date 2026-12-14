@@ -180,6 +180,10 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | wind_turbine | seed_set | about 1: see below | |
 | glass_furnace | mc | 2.2 to 4.4: not used, a held reading (below) | pairs 1.3 to 1.6: not used |
 | overhead_crane | rqmc | 23 to 525 (525 on long moves, 115 off-centre) | pairs 0.2 to 1.2: not used |
+| plane3d_racetrack | rqmc | 2.4 to 386 (52 on normal, 386 on calm, 37 in a 30 kt wind) | pairs 0.6 to 0.7 where 79 % of the weight is, 2 to 7.6 on the other four: not used |
+| plane3d_heading | rqmc | 2.2 to 10.5 | pairs 0.5 to 0.75: not used |
+| plane3d_circle | rqmc | 22 | pairs 0.47: not used |
+| plane3d_figure8 | rqmc | 2.8 | pairs 0.81: not used |
 
 **A published seed set.** `method="seed_set"` gives the value on the task's
 scoring seeds (its record's, 200 to 209 in every scenario), the number
@@ -211,7 +215,9 @@ episodes each way, per scenario) and `scripts/certified_anti_compare.py` (256
 episodes, pairs counted as two rollouts), measured again on 2026-12-08 after the
 reset's fix (it observes its own state). As a guide, 1 024 episodes of the reactor's
 reference take about 3 minutes per scenario on two CPU cores, and of cstr a few
-seconds.
+seconds. The 3D aircraft's ran at 256 episodes each way: past a few hundred,
+one call stalls XLA compiling the episodes' keys. The heading, circle and
+figure-8 run on their shipped experts, frozen as their references for this.
 
 ## What it cannot tell you
 

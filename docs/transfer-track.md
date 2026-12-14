@@ -77,8 +77,12 @@ summed values with its interval. Use `dev` plants to develop, and report
   [cstr](transfer/cstr.md), [reactor](transfer/reactor.md),
   [wind_turbine](transfer/wind_turbine.md),
   [distillation](transfer/distillation.md),
-  [glass_furnace](transfer/glass_furnace.md) and
-  [overhead_crane](transfer/overhead_crane.md).
+  [glass_furnace](transfer/glass_furnace.md),
+  [overhead_crane](transfer/overhead_crane.md),
+  [plane3d_racetrack](transfer/plane3d_racetrack.md),
+  [plane3d_heading](transfer/plane3d_heading.md),
+  [plane3d_circle](transfer/plane3d_circle.md) and
+  [plane3d_figure8](transfer/plane3d_figure8.md).
 - **Same job.** A hidden plant keeps the task's observation and action spaces,
   its scenarios and its score. Only the plant changes.
 - **wind_turbine's record is on its seed set.** Its design and plant values

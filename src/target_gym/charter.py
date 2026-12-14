@@ -65,7 +65,9 @@ DEFAULT_TIE = 1e-3
 #: Rows that are test fixtures, not tasks.
 FIXTURES = ("first_order",)
 #: Tasks whose reference is the shipped expert (reference_ladder ``--expert``).
-EXPERT_REFERENCE = ("reactor", "overhead_crane")
+#: plane3d_racetrack's is its L1 guidance over TECS at green dot, tuned by
+#: ArduPilot's guide (docs/proposals/v1-plane3d-racetrack.md, item 3).
+EXPERT_REFERENCE = ("reactor", "overhead_crane", "plane3d_racetrack")
 #: Tasks whose oracle may not be run, with the reason J3 prints.
 MPC_NOT_MEASURED: dict[str, str] = {
     "distillation": (
@@ -88,7 +90,8 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: it as a ladder task; if it joins ``EXPERT_REFERENCE``, its name in the
 #: expected lists of the two tests that hard-code the tasks the recorder can
 #: run, ``tests/test_charter.py``'s
-#: ``test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_reactor`` and
+#: ``test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_the_expert_references``
+#: and
 #: ``test_charter_tasks_leave_out_extra_tasks``; what its ceiling reads in
 #: ``CEILING_READS``, with a few of its words in
 #: ``tests/test_ceiling_foresight.py``'s ``NAMED``; its observation ranges in
@@ -115,6 +118,7 @@ FLAGSHIP = (
     "distillation",
     "glass_furnace",
     "overhead_crane",
+    "plane3d_racetrack",
 )
 
 #: What each scored task's ceiling reads that its policy does not observe: the
@@ -175,6 +179,11 @@ CEILING_READS = {
         "the swing's rate, where the policy reads only the camera's angle",
         "the drive's acceleration",
     ),
+    # plane3d/oracle_hold.py: the set-point MPC plans on the plant's physics at
+    # the scenario's params, its turbulence zeroed, from the estimator's belief;
+    # the steady wind along x is a param, which the policy reads only through
+    # its ground speed against its airspeed and heading.
+    "plane3d_racetrack": ("the steady wind aloft its scenario sets",),
 }
 
 SCORED, UNDER_REVIEW, EXTRA, FIXTURE = "scored", "under review", "extra", "fixture"

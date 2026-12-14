@@ -95,7 +95,7 @@ CAPABILITIES = {
     # Extra: circle and figure8 have no airliner duty, patrol and
     # patrol_range_bearing are solved, formation is several agents.
     "plane3d_circle": (),
-    "plane3d_racetrack": ("moving_target",),
+    "plane3d_racetrack": ("moving_target", "economic", "disturbance"),
     "plane3d_figure8": (),
     "patrol": (),
     "patrol_range_bearing": (),

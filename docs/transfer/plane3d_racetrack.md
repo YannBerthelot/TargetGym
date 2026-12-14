@@ -1,0 +1,52 @@
+# plane3d_racetrack: hidden plants
+
+A hidden plant of `plane3d_racetrack` is the design model with the errors below drawn in: `transfer.make_plant("plane3d_racetrack", split, index, level)` builds one, and `transfer.catalogue("plane3d_racetrack")` returns these entries. Level 0 is the design model. At levels 1 to 3 each plant draws every value once, up to the level's bound: a bound marked ± takes either sign, the others are one-sided. Entries marked test only are a class the dev plants never show.
+
+Each magnitude was set from its source before any controller ran on it. A source that gives one figure sets level 3, with levels 1 and 2 at one and two thirds of it. Times are in seconds, the task's step; a delay is rounded to whole steps.
+
+## The documented deviation
+
+On the design model the hold's level band and its speed limit read the true height and airspeed, and the readings differ from them only by their noise. A crew flies the level and the speed on what the altimeter and the airspeed indicator show, and ATC judges the level on the transponder's report of the same altimetry (owner, 2026-12-06, "Bands on indicated values"). Here an altimetry system error and an airspeed system error, drawn per plant, reach the observation and the limits alike: the level band reads the indicated height, the holding cap the indicated speed's CAS, and the path and track bands the GNSS. The engines burn, and the fuel is scored, on the aircraft's true state. The aircraft starts established where its altimeter shows the level, the altimetry error below or above the true level, as a crew flying the level on the altimeter is (owner, 2026-12-08). At no error the plant is the design model bit for bit (`transfer.hidden.plane3d_racetrack`, plane3d/PHYSICS.md, Readings).
+
+## Entries
+
+| Entry | Kind | What it changes | Level 1 | Level 2 | Level 3 | Unit | Splits | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `altimeter_bias` | deviation | Shift of `altimeter_error` | ±8.128 | ±16.26 | ±24.38 | m | dev, test | a group's mean altimetry system error "should not exceed 80 ft" (FAA AC 91-85B, App. A, A.5.2.1: [faa.gov](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_91-85B.pdf)); 14 CFR 91 App. G |
+| `static_port_delay` | generic | Extra delay on the height (obs 2) | 0.6667 | 1.333 | 2 | s | dev, test | weak: a lag can's "one to two second delay in the static pressure measurement" (US 5,349,347, [patents.google.com](https://patents.google.com/patent/US5349347A/en)); NASA TN D-7819, "several seconds at high altitudes" (YF-12A); no airliner figure |
+| `airspeed_bias` | deviation | Shift of `airspeed_error` | ±0.01 | ±0.02 | ±0.03 | of the airspeed | dev, test | airspeed system error "may not exceed three percent or five knots, whichever is greater" (14 CFR 25.1323(c): [ecfr.gov](https://www.ecfr.gov/current/title-14/section-25.1323)) |
+| `airspeed_drift` | deviation | Shift of `airspeed_drift` | ±0.0001429 | ±0.0002858 | ±0.0004287 | m/s a second | dev, test | ours, not sourced: a probe drifting a knot over the 20 min window (owner, 2026-12-06: accepted, noted) |
+| `gps_noise_x` | generic | Extra noise on the x offset from the pattern's centre (obs 11) | 1.088 | 2.177 | 3.265 | m | dev, test | "<= 8 m 95% Horizontal Error" (GPS SPS Performance Standard, 5th ed., 2020, Table 3.8-3: [gps.gov](https://www.gps.gov/sites/default/files/2025-07/2020-SPS-performance-standard.pdf)), 8 / 2.45 m an axis |
+| `gps_noise_y` | generic | Extra noise on the y offset from the pattern's centre (obs 12) | 1.088 | 2.177 | 3.265 | m | dev, test | as `gps_noise_x` |
+| `pitch_attitude_bias` | generic | Bias on the pitch (obs 4) | ±0.0002909 | ±0.0005818 | ±0.0008727 | rad | dev, test | weak: "Attitude 0.05 degree 2 sigma" (Honeywell Laseref VI, a flight-inspection unit: [honeywellaerospace.com](https://www.honeywellaerospace.com/us/en/learn/products/sensors/laseref-vi-micro-inertial-reference-system-special-missions)); no figure for the A320's own IRS |
+| `bank_attitude_bias` | generic | Bias on the bank (obs 6) | ±0.0002909 | ±0.0005818 | ±0.0008727 | rad | dev, test | as `pitch_attitude_bias` |
+| `bank_demand_rate` | generic | Rate limit on the bank demand | 2 | 4 | 6 | s, full stroke | dev, test | roll at a "maximum rate of 15 deg/second when the sidestick is at the stop" (A320 FCOM, quoted by NTSB DCA19LA134: [ntsb.gov](https://data.ntsb.gov/Docket/Document/docBLOB?ID=10016489&FileExtension=pdf&FileName=DCA19LA134+-+Ops+HP+Group+Factual+-+FINAL-Rel.pdf)): the demand's 90 deg in 6 s |
+| `pitch_demand_dead_band` | generic | Dead band on the pitch demand | 0.003333 | 0.006667 | 0.01 | of span | test only | ours, not sourced: 0.3 deg of play between the autopilot's command and the elevator; FAA AC 25.629-1C treats freeplay qualitatively (owner, 2026-12-06: accepted, noted) |
+
+The static port's delay is accepted as weakly sourced at 0 to 2 s (owner, 2026-12-08, "Accept, noted as weak"). No public source gives an airliner figure: the certified one would sit in ARINC 706, SAE AS8002 or MIL-P-26292, all paywalled. Modern airliners carry air data modules mounted beside their probes, so they likely lag less than the lag can the figure comes from, and the gaps the delay drives on this page are upper estimates.
+
+## Beside the catalogue: mass and drag
+
+Two parameter errors a hold meets are run apart from the plants, with `transfer.register` (`catalogues.plane3d_racetrack.PARAMETERS`), so the record's plants carry the instruments alone (owner, 2026-12-05): the aircraft's mass, under-declared by up to 1.1 % on passengers and bags (EASA's 2009 mass survey) and, on test only, 0.57 % of empty-mass growth over five years; and its zero-lift drag, up to 1.3 % above the model's in service (Boeing at ICAO, 2002).
+
+## Left out, and why
+
+An altimeter drift (the holds fly flight levels on the standard setting, so no QNH change reaches the reading); a slower engine (the design engine takes the certification's 5 s from flight idle to 95 % thrust, 14 CFR 33.73(b), so a slower one is not certifiable).
+
+## The record
+
+`data/transfer/plane3d_racetrack.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 128 episodes each, on `rqmc`, the evaluator's pick for this task. Its null policies are doing nothing, the constant demands and the table.
+
+Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: the closest, doing nothing, costs 7 549 times as much. No episode trips at levels 2 and 3 either, on either split.
+
+The gap to the design model, as a share of the reference's design value (0.6506), at the median plant and over the worst decile:
+
+| Level | dev median | dev worst | test median | test worst |
+| --- | --- | --- | --- | --- |
+| 1 | -0.05 % | +0.35 % | -0.15 % | +0.30 % |
+| 2 | -0.09 % | +0.73 % | -0.29 % | +0.67 % |
+| 3 | -0.09 % | +1.61 % | -0.41 % | +1.04 % |
+
+Each gap is measured to within 0.13 % of the design value. The gap follows the airspeed system's error. A plant whose indicator reads low flies faster than it shows and burns more: at level 3, dev plant 4, reading 2.5 % low, costs +1.61 %, and test plant 2, reading 2.3 % low, +1.04 %. A plant whose indicator reads high flies slower and burns less than the design model, down to -0.83 % (test plant 6, reading 2.6 % high). The static port's delay costs nothing here: dev plants 3 and 6, delayed two steps, cost -0.65 % and -0.58 %. Neither does the altimetry error, since the aircraft starts on the level its altimeter shows. Starting on the true level instead, as the first record of 2026-12-08 did, the worst dev plant cost +60.6 %.
+
+Re-run on the fixed evaluator (2026-12-08), where under `rqmc` the scripted reset's first reading matches the state it scripts: the dev level 3 worst decile moved from +1.57 % to +1.61 %, every other figure by 0.01 point or less, and no gate moved.

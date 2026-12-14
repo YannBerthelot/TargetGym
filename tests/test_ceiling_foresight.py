@@ -34,6 +34,7 @@ NAMED = {
     "distillation": ("every stage", "feed's composition"),
     "glass_furnace": ("gas swing", "through the tank"),
     "overhead_crane": ("swing's rate",),
+    "plane3d_racetrack": ("steady wind",),
 }
 
 

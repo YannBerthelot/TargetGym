@@ -22,7 +22,17 @@ from target_gym.transfer import catalogue, make_plant
 from target_gym.transfer.hidden import widen
 from target_gym.transfer.perturbations import ACTUATOR_OPS, SENSOR_OPS
 
-TASKS = ("cstr", "distillation", "hvac", "reactor", "wind_turbine")
+TASKS = (
+    "cstr",
+    "distillation",
+    "hvac",
+    "plane3d_circle",
+    "plane3d_figure8",
+    "plane3d_heading",
+    "plane3d_racetrack",
+    "reactor",
+    "wind_turbine",
+)
 TASKS += ("glass_furnace", "overhead_crane")
 
 

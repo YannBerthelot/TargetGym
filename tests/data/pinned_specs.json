@@ -2,7 +2,7 @@
   {
     "name": "plane",
     "group": "aircraft",
-    "version": 7,
+    "version": 8,
     "display_name": "Altitude hold",
     "params_cls": [
       "target_gym.plane.env",
@@ -28,11 +28,11 @@
       "rho_floor": 0.0,
       "target_altitude_range": [
         8839.2,
-        11277.6
+        10668.0
       ],
       "initial_altitude_range": [
         8839.2,
-        11277.6
+        10668.0
       ],
       "turbulence_sigma": 0.684,
       "speed_band_cost": true,
@@ -62,7 +62,7 @@
   {
     "name": "plane_energy",
     "group": "aircraft",
-    "version": 10,
+    "version": 11,
     "display_name": "Altitude and airspeed",
     "params_cls": [
       "target_gym.plane.env",
@@ -117,7 +117,7 @@
   {
     "name": "plane_sine",
     "group": "aircraft",
-    "version": 6,
+    "version": 7,
     "display_name": "Altitude - sinusoid",
     "params_cls": [
       "target_gym.plane.env",
@@ -172,7 +172,7 @@
   {
     "name": "plane3d_heading",
     "group": "aircraft",
-    "version": 9,
+    "version": 10,
     "display_name": "3D heading",
     "params_cls": [
       "target_gym.plane3d.env",
@@ -233,7 +233,7 @@
   {
     "name": "plane3d_circle",
     "group": "aircraft",
-    "version": 6,
+    "version": 7,
     "display_name": "3D circle",
     "params_cls": [
       "target_gym.plane3d.env",
@@ -296,7 +296,7 @@
   {
     "name": "plane3d_racetrack",
     "group": "aircraft",
-    "version": 10,
+    "version": 11,
     "display_name": "3D holding pattern",
     "params_cls": [
       "target_gym.plane3d.env",
@@ -341,7 +341,7 @@
     },
     "tuned_gains_key": null,
     "gains_keys": [],
-    "baselines_note": "No oracle ships: the shipped planner still plans the earlier cost, not the holding pattern's scored bands and its fuel (plane3d/PHYSICS.md), so the room is not measured.",
+    "baselines_note": "No MPC is registered: the one the v1 record runs plans two set points of the expert's own loops from the estimator's belief (plane3d/oracle_hold.py, scripts/record_v1.py), and saves 2.95 % [2.66 %, 3.24 %] of the expert's fuel; the card gives every line (docs/cards/plane3d_racetrack.md).",
     "disturbance_fields": [
       "gust_x",
       "gust_y",
@@ -364,7 +364,7 @@
   {
     "name": "plane3d_figure8",
     "group": "aircraft",
-    "version": 7,
+    "version": 8,
     "display_name": "3D figure-8",
     "params_cls": [
       "target_gym.plane3d.env",
@@ -426,7 +426,7 @@
   {
     "name": "patrol",
     "group": "aircraft",
-    "version": 6,
+    "version": 7,
     "display_name": "Patrol - wingman",
     "params_cls": [
       "target_gym.patrol.env",
@@ -467,7 +467,7 @@
   {
     "name": "patrol_range_bearing",
     "group": "aircraft",
-    "version": 6,
+    "version": 7,
     "display_name": "Patrol - wingman, range and bearing",
     "params_cls": [
       "target_gym.patrol.env",
