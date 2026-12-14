@@ -304,6 +304,36 @@ def test_a_breakdown_of_a_line_run_on_fewer_seeds_takes_the_expert_on_them(
         )
 
 
+@pytest.mark.parametrize(
+    "allotted, says",
+    [
+        ({}, "in 1234.5 s on 192 cores (cpu,"),
+        ({"allotted": None}, "in 1234.5 s on 192 cores (cpu,"),
+        (
+            {"allotted": 8},
+            "in 1234.5 s on 8 CPUs allotted by labd, of the 192 it could run on (cpu,",
+        ),
+    ],
+)
+def test_a_card_says_the_cpus_labd_allotted_a_training_run(
+    recorded, tmp_path, allotted, says
+):
+    """Contract (pilot, 2026-12-07): a learned line's sentence gives the CPUs
+    labd allotted its training job beside the CPUs it could run on; a run with no
+    allotment, or recorded before runs said, gives the CPUs it could run on."""
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    machine = {"cpu": "x86_64", "cores": 192, "jax": "0.11.2", "backend": "cpu"}
+    training = {"algorithm": "PPO", "library": "ajax", "version": "0.4.0"}
+    training |= {"runs": 30, "steps": 204_800, "training_seconds": 1234.5}
+    training["machine"] = machine | allotted
+    rec["lines"]["ppo"] = _line(-2.0, -3.0, -1.0, PER["nothing"])
+    rec["lines"]["ppo"]["training"] = training
+    path.write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert says in text
+
+
 def test_a_price_that_is_no_parameter_is_refused(recorded, tmp_path):
     wrong = {**INPUTS, "prices": [{"field": "no_such", "trades": "-", "unit": "-"}]}
     with pytest.raises(SystemExit, match="no_such"):

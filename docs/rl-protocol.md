@@ -268,6 +268,7 @@ A driver takes `T` from this table and computes `gamma` from it:
 | cstr | 15 s | not measured | none | open | open |
 | wind_turbine | 0.25 s | not measured | none | open | open |
 | distillation | 60 s | not measured | none | open | open |
+| glass_furnace | 120 s | not measured | 240 | open | open |
 
 The two tasks that left the scored suite on 2026-11-29 had their rows measured
 the same way: on `compressor_surge` (0.1 s steps) `T` is its slow mode of 1599
@@ -287,7 +288,10 @@ joined the scored suite on 2026-11-30, and `scripts/slow_modes.py` has not been
 run on it. distillation's was run on 2026-12-01, on distillation-v9 with the same
 flags, and gives no `T`: over three windows its pairs never reconverge in state
 (every stage's composition and holdup, the reflux and the boilup). Its
-observation announces nothing ahead.
+observation announces nothing ahead. glass_furnace joined the scored suite on
+2026-12-07 and `scripts/slow_modes.py` has not been run on it; its pull planned
+reading announces a pull change 8 h, 240 steps, ahead, so its `T` is at least
+that.
 
 `t_s` here was measured on 2026-11-27, on the plants of `int/amendment3` at
 `dceb2537`, with `scripts/slow_modes.py --bias --offset 0.05 --pre 0.2`; a task

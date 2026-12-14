@@ -23,6 +23,7 @@ from target_gym.transfer.hidden import widen
 from target_gym.transfer.perturbations import ACTUATOR_OPS, SENSOR_OPS
 
 TASKS = ("cstr", "distillation", "hvac", "reactor", "wind_turbine")
+TASKS += ("glass_furnace",)
 
 
 def _fields(params):

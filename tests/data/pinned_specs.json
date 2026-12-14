@@ -683,7 +683,7 @@
   {
     "name": "glass_furnace",
     "group": "industrial",
-    "version": 6,
+    "version": 7,
     "display_name": "Glass Furnace",
     "params_cls": [
       "target_gym.glass_furnace.env_jax",

@@ -130,7 +130,13 @@ def fit(model: str, dt: float, dy, U, theta=None, first=None) -> dict:
         best = r if best is None or r.cost < best.cost else best
     Q, sse = best.x.reshape(n, 3), 2 * best.cost
     jac = best.jac if theta is None else np.delete(best.jac, 2, axis=1)
-    cov = np.linalg.pinv(jac.T @ jac) * sse / max(len(dy) - jac.shape[1], 1)
+    # The covariance from the Jacobian's own pseudo-inverse: forming J'J squares
+    # its condition number, and where a first-order model follows a ramp with tau
+    # far past the window (H16) the k-tau ridge's eigenvalue then sat at pinv's
+    # cutoff, kept on one stack and dropped on another, so k's 3 sigma read 486
+    # or 3e7 for the same fit. (J+)(J+)' is (J'J)+ with the condition unsquared.
+    jinv = np.linalg.pinv(jac)
+    cov = jinv @ jinv.T * sse / max(len(dy) - jac.shape[1], 1)
     lag = _LAG[model]
     out = {"model": model, "k": Q[0, 0], lag: Q[0, 1], "theta": Q[0, 2]}
     if n > 1:
@@ -381,13 +387,23 @@ def pick_fit(fits):
     """C5 as decided for noise: ``(fit, spread, explained)``. The median model,
     unless the spread passes the 1.5 by more than the measured noise stretches
     any spread (the ratio of the median gain plus and minus its 3 sigma). Then
-    the highest gain, with its own model."""
+    the highest gain, with its own model.
+
+    The spread and the highest gain are over the fits that read a gain: one whose
+    3 sigma interval holds zero reads none (H16, on the fit), as a zero response
+    or a ramp a first-order model follows with a lag far past the window, where
+    only k / tau shows. Its k would set a spread or be kept as the highest; in the
+    median it cannot pull far, so the median stays over every fit."""
     gains = np.abs([f["k"] for f in fits])
-    spread = float(gains.max() / gains.min()) if gains.min() else math.inf
+    read = [i for i, f in enumerate(fits) if gains[i] > f["k_3sigma"]] or range(
+        len(fits)
+    )
+    some = gains[list(read)]
+    spread = float(some.max() / some.min()) if some.min() else math.inf
     mid, half = np.median(gains), np.median([f["k_3sigma"] for f in fits])
     explained = float((mid + half) / (mid - half)) if mid > half else math.inf
     if spread > SPREAD * explained:
-        return fits[int(np.argmax(gains))], spread, explained
+        return fits[read[int(np.argmax(some))]], spread, explained
     keys = "k", _LAG[fits[0]["model"]], "theta"
     median = {key: float(np.median([f[key] for f in fits])) for key in keys}
     return {**fits[0], **median}, spread, explained

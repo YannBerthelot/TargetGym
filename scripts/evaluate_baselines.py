@@ -79,9 +79,12 @@ def table(rows: dict) -> str:
                 f"{_fmt(b)}{mark} ({_fmt(t)})" if t is not None else f"{_fmt(b)}{mark}"
             )
 
-        b = pid["hold_tracking"] if pid else float("nan")
-        room = headroom(b, c) if pid else float("nan")
-        s = score(mpc["hold_tracking"], b, c) if (pid and mpc) else float("nan")
+        # A job-scored row has its reward's own terms and no tracking split,
+        # and its ceiling is unknown: no room or score is read on it.
+        nan = float("nan")
+        b = pid.get("hold_tracking", nan) if pid else nan
+        room = headroom(b, c) if pid else nan
+        s = score(mpc.get("hold_tracking", nan), b, c) if (pid and mpc) else nan
         fail = max((m["failure_rate"] for m in (pid, mpc) if m), default=float("nan"))
         lines.append(
             f"| `{name}` | {_fmt(c)} | {cell(pid)} | {cell(mpc)} | {_fmt(room)} | {_fmt(s)} | "

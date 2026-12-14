@@ -160,10 +160,16 @@ def _baselines(task: str, rec: dict | None, unit: str, names: list) -> list[str]
     trained = [rec["lines"][x]["training"] for x in ("ppo", "sac") if x in rec["lines"]]
     for run in trained:
         machine = run["machine"]
+        on = f"{machine['cores']} cores"
+        if machine.get("allotted"):
+            on = (
+                f"{machine['allotted']} CPUs allotted by labd, "
+                f"of the {machine['cores']} it could run on"
+            )
         out.append("")
         out.append(
             f"{run['algorithm']} trained {run['runs']} runs of {run['steps']:,} steps "
-            f"in {run['training_seconds']:g} s on {machine['cores']} cores "
+            f"in {run['training_seconds']:g} s on {on} "
             f"({machine['backend']}, JAX {machine['jax']}, {run['library']} "
             f"{run['version']})."
         )

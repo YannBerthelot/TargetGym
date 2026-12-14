@@ -12,18 +12,37 @@ spent. The numbers are not a pass mark.
 
 Ajax is the opt-in ``learning`` group (Python 3.14), imported only when a run
 starts, so installing TargetGym never brings in an RL library.
+
+Given a :class:`TrainingCheckpoint`, a run trains in chunks of whole iterations
+and saves its training state after each, through Ajax's own checkpoint; run
+again on it, it resumes from the last save, and its policies are those of the
+same run never interrupted, bit for bit. A run in chunks is not the run in one
+call bit for bit: with Ajax 0.5.0 each seam moves the weights at float32
+rounding (1.5e-8 at most after two PPO iterations on cstr, 2026-12-09).
 """
 
 from __future__ import annotations
 
+import json
 import os
+import pathlib
 import platform
+import shutil
 import time
 
 import jax
 import jax.numpy as jnp
 
-__all__ = ["BUDGET", "RUNS", "SETTINGS", "MeasuredReward", "Run", "train"]
+__all__ = [
+    "BUDGET",
+    "RUNS",
+    "SETTINGS",
+    "MeasuredReward",
+    "Run",
+    "TrainingCheckpoint",
+    "cpus",
+    "train",
+]
 
 BUDGET = 204_800
 RUNS = 30
@@ -89,6 +108,21 @@ class Run:
         return action[0], memory
 
 
+def cpus(environ=os.environ) -> dict:
+    """The CPUs a run had: ``cores``, those the process may run on, and
+    ``allotted``, those labd allotted its job, else None. labd hands a job its
+    CPUs as ``OMP_NUM_THREADS`` and pins only timing jobs, so a learning job
+    given 8 on bob may still run on all 192: its ``LAB_CPUS`` and its affinity
+    both say 192 (``lab run --cpus 8``, 2026-12-07)."""
+    cores = (
+        len(os.sched_getaffinity(0))
+        if hasattr(os, "sched_getaffinity")
+        else os.cpu_count()
+    )
+    allotted = environ.get("OMP_NUM_THREADS") if "LAB_JOB" in environ else None
+    return {"cores": cores, "allotted": None if allotted is None else int(allotted)}
+
+
 def _slim(state):
     """The trained state without what only training reads, the replay buffer
     and the last rollout, so a policy compiled on it stays small."""
@@ -98,10 +132,102 @@ def _slim(state):
     )
 
 
-def train(task: str, algorithm: str, runs: int = RUNS, steps: int = BUDGET):
+#: How many chunks a checkpointed run trains in: a save every eighth of the
+#: budget, 25,600 steps (25 of PPO's iterations) at 204,800.
+CHUNKS = 8
+
+
+class TrainingCheckpoint:
+    """Where a training run saves itself, after every ``every_steps`` steps (an
+    eighth of its budget when None; whole iterations either way): Ajax's
+    checkpoint of the training state (``ajax.checkpoint``), and beside it
+    ``latest.json``, written last and atomically, naming it with the steps
+    trained, the seconds they took and the run's stamp. A save of another run is
+    not resumed."""
+
+    def __init__(self, folder, every_steps: int | None = None):
+        self.folder, self.every_steps = pathlib.Path(folder), every_steps
+        self.stamp = None
+
+    def load(self, skeleton, stamp):
+        """``(state, steps, seconds)`` of the last save of the run ``stamp``,
+        restored into ``skeleton()``, a 0-step state; None if there is none."""
+        from ajax.checkpoint import restore_into
+
+        self.stamp = stamp
+        try:
+            latest = json.loads((self.folder / "latest.json").read_text())
+        except (FileNotFoundError, json.JSONDecodeError):
+            return None
+        if latest["stamp"] != stamp:
+            return None
+        state = restore_into(skeleton(), str(self.folder / latest["file"]))
+        return state, latest["steps"], latest["seconds"]
+
+    def save(self, state, steps: int, seconds: float) -> None:
+        from ajax.checkpoint import save_checkpoint
+
+        from target_gym.checkpoint import write_atomically
+
+        name = f"state-{steps}.pkl"
+        self.folder.mkdir(parents=True, exist_ok=True)
+        save_checkpoint(state, str(self.folder / name))
+        latest = {"file": name, "steps": steps, "seconds": seconds}
+        latest["stamp"] = self.stamp
+        write_atomically(self.folder / "latest.json", json.dumps(latest).encode())
+        for old in self.folder.glob("state-*.pkl"):
+            if old.name != name:
+                old.unlink()
+
+    def clear(self) -> None:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def _trained(agent, task, algorithm, runs, steps, checkpoint):
+    """``(state, seconds, resumed_from)``: the run trained in one call, or in
+    chunks with a save after each where ``checkpoint`` is given."""
+    import ajax
+
+    from target_gym.provenance import environment_fingerprint
+    from target_gym.registry import REGISTRY
+
+    seeds = list(range(runs))
+    if checkpoint is None:
+        start = time.perf_counter()
+        state, _ = agent.train(seed=seeds, n_timesteps=steps)
+        jax.block_until_ready(jax.tree.leaves(state))
+        return state, time.perf_counter() - start, None
+    stamp = {"task": task, "algorithm": algorithm, "runs": runs, "steps": steps}
+    stamp |= {"settings": SETTINGS[algorithm], "ajax": ajax.__version__}
+    stamp["plant"] = environment_fingerprint(REGISTRY[task])
+    got = checkpoint.load(lambda: agent.train(seed=seeds, n_timesteps=0)[0], stamp)
+    state, done, seconds = (None, 0, 0.0) if got is None else got
+    resumed_from = None if got is None else done
+    every = checkpoint.every_steps or max(steps // CHUNKS, 1)
+    while done < steps:
+        chunk = min(every, steps - done)
+        start = time.perf_counter()
+        state, _ = agent.train(
+            seed=seeds, n_timesteps=chunk, initial_state=state, total_timesteps=steps
+        )
+        jax.block_until_ready(jax.tree.leaves(state))
+        done, seconds = done + chunk, seconds + time.perf_counter() - start
+        checkpoint.save(state, done, seconds)
+    return state, seconds, resumed_from
+
+
+def train(
+    task: str,
+    algorithm: str,
+    runs: int = RUNS,
+    steps: int = BUDGET,
+    checkpoint: TrainingCheckpoint | None = None,
+):
     """``(policies, run)``: ``runs`` trained policies of ``algorithm`` (``"PPO"``
     or ``"SAC"``) on ``task``, and what the run was, its training wall-clock and
-    the machine it ran on included."""
+    the machine it ran on included. With ``checkpoint``, it trains in chunks and
+    saves after each, resumes from the last save, and says where it resumed
+    from (``resumed_from``, None for a run trained from the start)."""
     import ajax
 
     import target_gym as tg
@@ -109,12 +235,12 @@ def train(task: str, algorithm: str, runs: int = RUNS, steps: int = BUDGET):
     env, params = tg.make(task)
     settings = SETTINGS[algorithm]
     agent = getattr(ajax, algorithm)(MeasuredReward(env), env_params=params, **settings)
-    start = time.perf_counter()
-    state, _ = agent.train(seed=list(range(runs)), n_timesteps=steps)
-    jax.block_until_ready(jax.tree.leaves(state))
-    seconds = time.perf_counter() - start
+    state, seconds, resumed_from = _trained(
+        agent, task, algorithm, runs, steps, checkpoint
+    )
     slim = _slim(state)
     policies = [Run(agent.policy(slim, seed_index=i)) for i in range(runs)]
+    extra = {} if checkpoint is None else {"resumed_from": resumed_from}
     return policies, {
         "algorithm": algorithm,
         "library": "ajax",
@@ -125,12 +251,9 @@ def train(task: str, algorithm: str, runs: int = RUNS, steps: int = BUDGET):
         "training_seconds": round(seconds, 1),
         "machine": {
             "cpu": platform.processor() or platform.machine(),
-            "cores": (
-                len(os.sched_getaffinity(0))
-                if hasattr(os, "sched_getaffinity")
-                else os.cpu_count()
-            ),
+            **cpus(),
             "jax": jax.__version__,
             "backend": jax.default_backend(),
         },
+        **extra,
     }

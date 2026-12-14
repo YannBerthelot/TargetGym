@@ -41,13 +41,17 @@ import numpy as np
 #: The estimator measured best per task and scenario on tg.score's own cost
 #: (scripts/certified_compare.py, certified_anti_compare.py). wind_turbine's
 #: expected cost is set by rare trip cascades that RQMC's few replicates can
-#: miss, so it is reported on its record's seeds.
+#: miss, so it is reported on its record's seeds. glass_furnace stays on MC:
+#: RQMC's scripted reset breaks a held reading, and glass holds its batch line
+#: between 30 min samples and its gas chromatograph's heating value between
+#: 4 min results.
 AUTO = {
     "wind_turbine": "seed_set",
     "cstr": "rqmc",
     "reactor": "rqmc",
     "hvac": "rqmc+kl",
     "distillation": {"normal": "rqmc+anti", "*": "rqmc"},
+    "glass_furnace": "mc",
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.

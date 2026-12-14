@@ -992,7 +992,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         tuned_gains_key="glass_furnace",
         disturbance_fields=("walk",),
         scenarios=_glass_furnace_scenarios,
-        version=6,
+        version=7,
     ),
     EnvSpec(
         name="reactor",

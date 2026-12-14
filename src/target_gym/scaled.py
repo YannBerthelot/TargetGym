@@ -118,6 +118,31 @@ SCALES = {
         high=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 355.4, 1.2),
         reward=3.206,
     ),
+    # Temperatures in K: the crown couple over its limits, 1400 to 1620 C
+    # (crown_high); the floor couples over the glass's working range, the canal's
+    # 1100 C to the top of the fining band, 1500 C [S31]; the canal its 1100 C
+    # target 100 K either side (ours). The fining share, its pass mark and the
+    # refiner's cooling as shares, 0 to 1; the valve's range, fuel_min 0.25 to
+    # fuel_max 0.75 kg/s; the pull and the pull planned 15 % either side of the
+    # design 5.79 kg/s (the scenarios' 10 % change and the 2 % wander); the cullet
+    # ratio 0 to 1; the batch line over the melter's 21.5 m; defects per plate
+    # from ten of their reading's 0.005 scatters under 0, -0.05, to 1, where 63 %
+    # of the plates are rejected. The boost over its 0 to boost_max 2.4 MW; the
+    # cullet silo from empty to its 125 t start (silo_start) plus a week drawn at
+    # cullet_min against the design supply, 0.15 of 5.79 kg/s for 7 days, 525 t:
+    # 0 to 650 t (ours); the gas's heating value read, 50 MJ/kg nominal (LHV),
+    # 12 % either side: a 6 % step (GAS_STEP) on three of its walk's 2 % sigmas.
+    # Reward: a lost step, the step's whole pull, 5.79 kg/s for 120 s, at the
+    # lost glass price, 600 EUR/t.
+    "glass_furnace": Scale(
+        low=(1673.15, 1373.15, 1373.15, 1273.15, 0.0, 0.0, 0.0)
+        + (0.25, 4.92, 4.92, 0.0, 0.0, -0.05)
+        + (0.0, 0.0, 44.0),
+        high=(1893.15, 1773.15, 1773.15, 1473.15, 1.0, 1.0, 1.0)
+        + (0.75, 6.66, 6.66, 1.0, 21.5, 1.0)
+        + (2.4, 650.0, 56.0),
+        reward=416.88,
+    ),
 }
 
 

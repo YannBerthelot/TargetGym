@@ -79,7 +79,42 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: The flagship (charter Words and J5): the scored suite. This is the one place
 #: its membership is written; the results, the headline, the radar and the records
 #: held current all follow it, and a task outside it ships registered, not scored.
-FLAGSHIP = ("reactor", "hvac", "cstr", "wind_turbine", "distillation")
+#:
+#: A task joins with the owner's pick by appending its name here, on a line of
+#: its own, and one entry in each place that reads the set: the same name in
+#: ``tests/test_flagship.py``'s ``ORDER``; ``extra=None`` in the registry (and out
+#: of ``tests/test_charter.py``'s Extra list); its name in ``EXPERT_REFERENCE``
+#: if its reference is its shipped expert, or ``tests/test_reference.py`` reads
+#: it as a ladder task; if it joins ``EXPERT_REFERENCE``, its name in the
+#: expected lists of the two tests that hard-code the tasks the recorder can
+#: run, ``tests/test_charter.py``'s
+#: ``test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_reactor`` and
+#: ``test_charter_tasks_leave_out_extra_tasks``; what its ceiling reads in
+#: ``CEILING_READS``, with a few of its words in
+#: ``tests/test_ceiling_foresight.py``'s ``NAMED``; its observation ranges in
+#: ``scaled.SCALES``; its tags in ``suite.CAPABILITIES`` and their row in
+#: ``docs/capability-profile.md``; its row in ``docs/rl-protocol.md``'s discount
+#: table; its row in the README's scored suite (out of the table below it) and
+#: its name in ``docs/index.md``'s list; its status in its ``PHYSICS.md``; its
+#: noise floor (``scripts/record_charter.py --noise-floor``), committed before
+#: anything of its v1 record runs, since the record's scoring part holds the tie
+#: tolerance the floor sets and a line stamped without it is started afresh; a
+#: ``TASK_LINE_SEEDS`` entry in ``scripts/record_v1.py`` if the owner picked more
+#: than 4 MPC seeds; and its v1 record and card (``scripts/record_v1.py``). Then
+#: the generated pages: ``scripts/generate_env_pages.py`` and
+#: ``generate_env_reference.py`` (the results page is built with the docs).
+#: ``first_order`` never joins and never gets a frozen reference: it is a
+#: fixture (``FIXTURES``) and the example of ``tests/test_reference.py``'s
+#: ``test_a_task_with_no_frozen_reference_is_refused_with_those_that_have_one``
+#: (owner, via the pilot, 2026-12-07).
+FLAGSHIP = (
+    "reactor",
+    "hvac",
+    "cstr",
+    "wind_turbine",
+    "distillation",
+    "glass_furnace",
+)
 
 #: What each scored task's ceiling reads that its policy does not observe: the
 #: ceiling stays the room's top, and its page says so in these words. What is
@@ -119,6 +154,17 @@ CEILING_READS = {
         "the composition on every stage of the column",
         "the feed's composition",
         "when the feed's rate and composition steps come, and their sizes",
+    ),
+    # glass_furnace/oracle.py with a seed: the true state and the episode's keys, so
+    # every walk innovation ahead and both events drawn at reset. The policy reads
+    # four couples and the cold end's fining and defects, the pull now and 8 h
+    # ahead, the cullet and the batch line (env_jax.OBS_NAMES).
+    "glass_furnace": (
+        "the glass's temperature and fining through the tank",
+        "the gas's heating value, the blanket's thickness and the sulfate, now and "
+        "ahead",
+        "when the gas swing comes and which way",
+        "when the pull changes, past its 8 h notice",
     ),
 }
 

@@ -152,6 +152,27 @@ def test_the_record_scores_doing_nothing_and_the_expert(stand_in_reference, tmp_
 
 def test_an_mpc_line_runs_four_seeds_a_scenario():
     assert record_v1.LINE_SEEDS == {"mpc": 4}
+    assert record_v1.line_seeds("hvac", "mpc", 10) == 4
+    assert record_v1.line_seeds("hvac", "expert", 10) == 10
+
+
+def test_a_tasks_own_line_size_overrides_the_default(monkeypatch):
+    """A task whose owner picked more MPC seeds than the default four names them
+    in ``TASK_LINE_SEEDS``, one entry per task that its build adds: that task's
+    line runs them, never more than the record has, and every other task keeps
+    the default."""
+    monkeypatch.setitem(record_v1.TASK_LINE_SEEDS, "stand_in", {"mpc": 10})
+    assert record_v1.line_seeds("stand_in", "mpc", 10) == 10
+    assert record_v1.line_seeds("stand_in", "mpc", 6) == 6
+    assert record_v1.line_seeds("stand_in", "expert", 10) == 10
+    assert record_v1.line_seeds("hvac", "mpc", 10) == 4
+
+
+def test_glass_furnaces_mpc_line_runs_the_owners_ten_seeds():
+    """The owner's pick of 2026-12-06, "Run seeds 204 to 209": glass_furnace's room
+    is read on seeds 200 to 209 of every scenario, so its MPC line keeps all ten."""
+    assert record_v1.line_seeds("glass_furnace", "mpc", 10) == 10
+    assert record_v1.line_seeds("glass_furnace", "expert", 10) == 10
 
 
 @pytest.mark.medium
@@ -306,3 +327,275 @@ def test_a_saved_episode_carries_its_cost_by_term(saved_once):
         assert sum(episode["terms"].values()) == pytest.approx(
             episode["cost"], rel=1e-9, abs=1e-12
         )
+
+
+# A job killed and run again (owner, 2026-12-09: "Can we make it default to have
+# checkpoints to prevent data loss on long runs?"). Contract, from the pilot's
+# brief: run again, the same ``--episodes`` command keeps each episode this host
+# already saved on the tree's parts and code and runs it no more; an episode saved
+# on other parts is run again. Given a checkpoint folder, an episode in flight
+# resumes from its last save (``target_gym.checkpoint``), as the episode never
+# interrupted, and leaves no checkpoint once it is saved.
+
+
+class Killed(Exception):
+    """The job killed at a policy call."""
+
+
+CALLS: list[int] = []  # the policy calls of the latest run, outside its memory
+KILL_AT: list[int] = []  # the call the job is killed at, if any, outside it too
+
+
+class KilledAt:
+    """``policy``, killed at call ``KILL_AT`` of a run."""
+
+    def __init__(self, policy):
+        self.policy = policy
+
+    def reset(self):
+        self.policy.reset()
+
+    def __call__(self, obs):
+        CALLS.append(1)
+        if KILL_AT and len(CALLS) == KILL_AT[0]:
+            raise Killed
+        return self.policy(obs)
+
+
+def _host_expert(task):
+    """cstr's expert run on the host as its ``mpc`` line."""
+    from target_gym.api import as_policy
+
+    return {
+        s: KilledAt(as_policy(tg.make_expert(task))) for s in tg.list_scenarios(task)
+    }
+
+
+@pytest.mark.medium
+def test_a_killed_episodes_job_run_again_resumes_its_episode_in_flight(
+    stand_in_reference, tmp_path, monkeypatch
+):
+    from target_gym import checkpoint
+
+    job = [("normal", 200)]
+    monkeypatch.setitem(record_v1.HOST_LINES, "mpc", _host_expert)
+    KILL_AT.clear()
+    CALLS.clear()
+    record_v1.run_episodes("cstr", "mpc", job, root=tmp_path / "whole")
+    steps = len(CALLS)
+
+    ckpts = tmp_path / "checkpoints"
+    monkeypatch.setattr(checkpoint, "EVERY_S", 0.0)  # a save after every step
+    KILL_AT.append(5)
+    CALLS.clear()
+    with pytest.raises(Killed):
+        record_v1.run_episodes("cstr", "mpc", job, tmp_path / "eps", ckpts)
+    monkeypatch.setattr(checkpoint, "EVERY_S", float("inf"))
+    KILL_AT.clear()
+    CALLS.clear()
+    record_v1.run_episodes("cstr", "mpc", job, tmp_path / "eps", ckpts)
+
+    assert len(CALLS) == steps - 4  # four steps were saved before the kill
+    (whole,) = (tmp_path / "whole" / "cstr" / "mpc").glob("*.json")
+    (resumed,) = (tmp_path / "eps" / "cstr" / "mpc").glob("*.json")
+    episode = json.loads(resumed.read_text())["episode"]
+    assert episode == json.loads(whole.read_text())["episode"]
+    assert not [p for p in ckpts.rglob("*") if p.is_file()]
+
+
+@pytest.mark.medium
+def test_a_rerun_keeps_the_episodes_this_host_saved(saved):
+    first = _results(saved)[0]
+    _edit(first, lambda r: r["episode"].update(cost=r["episode"]["cost"] + 1.0))
+    kept = first.read_text()
+    record_v1.run_episodes("cstr", "nothing", JOBS, root=saved)
+    assert first.read_text() == kept
+
+
+@pytest.mark.medium
+def test_an_episode_saved_on_other_parts_is_run_again(saved):
+    first = _results(saved)[0]
+    _edit(first, lambda r: r["parts"].update(plant="another plant"))
+    record_v1.run_episodes("cstr", "nothing", JOBS, root=saved)
+    assert json.loads(first.read_text())["parts"] == v1.manifest("cstr")["parts"]
+
+
+# An unscored task's lines (the pilot, 2026-12-08: a finished task has an
+# observation-only MPC line, scored or not). Contract: a task outside
+# ``charter.FLAGSHIP`` with a frozen reference (``data/reference/<task>.json``)
+# is recorded in unscored mode: only the lines ``--lines`` names, on the same
+# seeds, protocol and assembly, into ``v1.UNSCORED/<task>.json``, with no
+# readiness check and no card. A task with neither is refused, and so is an
+# unscored run that names no line. A scored task is recorded as before.
+
+
+def test_a_task_outside_the_scored_set_with_a_frozen_reference_is_unscored():
+    assert record_v1.mode("ph_neutralization") == "unscored"
+    assert record_v1.mode("cstr") == "scored"
+    with pytest.raises(ValueError, match="frozen reference"):
+        record_v1.mode("first_order")
+
+
+@pytest.mark.parametrize(
+    "argv", [["first_order", "--lines", "expert"], ["ph_neutralization"]]
+)
+def test_the_recorder_refuses_a_task_with_no_reference_or_a_run_naming_no_line(
+    argv,
+):
+    with pytest.raises(SystemExit):
+        record_v1.main(argv)
+
+
+def test_the_public_score_still_refuses_an_unscored_task():
+    # Only the recorder's unscored mode measures one, for its own record: a
+    # number for a task outside the scored set is never a published score.
+    with pytest.raises(ValueError, match="not scored"):
+        tg.score("ph_neutralization", tg.make_reference("ph_neutralization"))
+
+
+@pytest.mark.medium
+def test_an_unscored_tasks_lines_are_recorded_apart_with_no_readiness_or_card(
+    tmp_path, monkeypatch, capsys
+):
+    from target_gym import charter
+
+    monkeypatch.setattr(v1, "UNSCORED", tmp_path / "unscored")
+    monkeypatch.setattr(v1, "RECORDS", tmp_path / "v1_records")
+    monkeypatch.setattr(charter, "ANCHOR_SEEDS", (200,))
+    assert record_v1.main(["ph_neutralization", "--lines", "expert"]) == 0
+    rec = json.loads((tmp_path / "unscored" / "ph_neutralization.json").read_text())
+    assert rec["lines"].keys() == {"expert"}
+    assert rec["seeds"] == [200]
+    assert rec["lines"]["expert"]["saving"] == 0.0
+    assert not (tmp_path / "v1_records").exists()
+    out = capsys.readouterr().out
+    assert "ready to freeze" not in out and "not ready" not in out
+    assert "card:" not in out
+
+
+# Where an observation-only MPC is built (the pilot, 2026-12-08). Contract: every
+# module in a task's package is hashed (``provenance``: the plant stamp, or the
+# oracle's or the expert's part by its name), so a builder added there moves a
+# stamp. ``target_gym/observing/<task>.py`` is in no task's sources. The MPC
+# line is built by ``observation_only_mpc(env, params, plan)`` from that module
+# when the task has one, else from its package's ``oracle`` module, which may
+# serve several tasks, on each scenario's params and the planner's; and the line's code stamp then covers that
+# module too, so a saved episode of another builder is refused. With no such
+# module the stamp is the oracle's fingerprint, as before.
+
+
+def test_no_task_hashes_the_observing_folder():
+    for name, spec in REGISTRY.items():
+        for path in (
+            *provenance.expert_sources(spec),
+            *provenance.oracle_sources(spec),
+        ):
+            assert provenance.OBSERVING not in path.parents, (name, path)
+
+
+def _stand_in_module(monkeypatch, name, build=None):
+    """``name`` in ``sys.modules`` for the test: ``build`` as its
+    ``observation_only_mpc``, or no builder at all."""
+    import types
+
+    module = types.ModuleType(name)
+    if build is not None:
+        module.observation_only_mpc = build
+    monkeypatch.setitem(sys.modules, name, module)
+
+
+def _stand_in_builder(monkeypatch, task, build):
+    _stand_in_module(monkeypatch, f"target_gym.observing.{task}", build)
+
+
+def test_the_line_takes_its_builder_from_the_tasks_observing_module(monkeypatch):
+    _stand_in_builder(monkeypatch, "ph_neutralization", lambda e, p, plan: (p, plan))
+    built = record_v1.mpc("ph_neutralization")
+    assert built.keys() == set(v1.scenario_names("ph_neutralization"))
+    params, plan = built["buffer_loss"]
+    assert float(params.q2_nominal) == 0.0  # the buffer-loss scenario's own
+    assert float(params.sensor_noise_scale) == 1.0
+    assert float(plan.sensor_noise_scale) == 0.0  # the planner's, noise zeroed
+
+
+def test_a_tasks_own_observing_module_wins_over_its_packages_oracle(monkeypatch):
+    def own(env, params, plan):
+        return "own"
+
+    _stand_in_builder(monkeypatch, "cstr", own)
+    assert record_v1._builder("cstr") is own
+
+
+def test_a_package_oracle_serving_several_tasks_builds_only_those_without_their_own(
+    monkeypatch,
+):
+    """One oracle module for a package of several tasks (plane3d: heading, circle,
+    figure8 and the racetrack): a task with its own observing module takes that
+    one, the others the package's, and a module with no builder counts as none."""
+
+    def package(env, params, plan):
+        return "package"
+
+    def heading(env, params, plan):
+        return "heading"
+
+    _stand_in_module(monkeypatch, "target_gym.plane3d.oracle", package)
+    _stand_in_builder(monkeypatch, "plane3d_heading", heading)
+    _stand_in_module(monkeypatch, "target_gym.observing.plane3d_circle")
+    assert record_v1._builder("plane3d_heading") is heading
+    assert record_v1._builder("plane3d_circle") is package
+
+
+def test_an_mpc_line_built_outside_its_package_stamps_that_module_too(
+    tmp_path, monkeypatch
+):
+    spec = REGISTRY["ph_neutralization"]
+    oracle = provenance.oracle_fingerprint(spec)
+    monkeypatch.setattr(provenance, "OBSERVING", tmp_path / "observing")
+
+    def code():
+        return record_v1.Saving("ph_neutralization", "mpc", tmp_path).stamp["code"]
+
+    assert code() == oracle  # no module of its own there
+    (tmp_path / "observing").mkdir()
+    builder = tmp_path / "observing" / "ph_neutralization.py"
+    builder.write_text("def observation_only_mpc(env, params, plan):\n    return 1\n")
+    one = code()
+    builder.write_text("def observation_only_mpc(env, params, plan):\n    return 2\n")
+    assert one != oracle and code() not in (one, oracle)
+
+
+def test_a_helper_moves_the_stamp_of_every_builder_importing_it_and_no_other(
+    tmp_path, monkeypatch
+):
+    """A module of ``observing/`` that a task's builder imports, directly or
+    through another helper, absolutely or relatively, is covered by that task's
+    MPC line stamp, and by no other task's (the pilot, 2026-12-08: three 3D
+    aircraft builders share one helper)."""
+    folder = tmp_path / "observing"
+    folder.mkdir()
+    monkeypatch.setattr(provenance, "OBSERVING", folder)
+    deeper, shared = folder / "_deeper.py", folder / "_shared.py"
+    deeper.write_text("K = 1\n")
+    shared.write_text("from target_gym.observing._deeper import K\n\nJ = K\n")
+    (folder / "ph_neutralization.py").write_text(
+        "from ._shared import J\n\n\ndef observation_only_mpc(env, params, plan):\n"
+        "    return J\n"
+    )
+    (folder / "compressor_surge.py").write_text(
+        "def observation_only_mpc(env, params, plan):\n    return 0\n"
+    )
+
+    def stamps():
+        return tuple(
+            provenance.mpc_line_fingerprint(REGISTRY[t])
+            for t in ("ph_neutralization", "compressor_surge")
+        )
+
+    first = stamps()
+    shared.write_text("from target_gym.observing._deeper import K\n\nJ = K + 1\n")
+    second = stamps()
+    assert second[0] != first[0] and second[1] == first[1]
+    deeper.write_text("K = 2\n")
+    third = stamps()
+    assert third[0] != second[0] and third[1] == second[1]
