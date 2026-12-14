@@ -19,7 +19,7 @@ env, params = tg.make("plane_sine")
 | Observation space | `Box((12,))` |
 | Tracked variable(s) | altitude (m) |
 | Episode length | 480 steps of 1 s (8 min) |
-| Cite as | `plane_sine-v6` |
+| Cite as | `plane_sine-v7` |
 | Status | Under review, not scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 

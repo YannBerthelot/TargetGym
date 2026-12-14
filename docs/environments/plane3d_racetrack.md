@@ -16,7 +16,7 @@ env, params = tg.make("plane3d_racetrack")
 | Observation space | `Box((25,))` |
 | Tracked variable(s) | altitude (m) |
 | Episode length | 1200 steps of 1 s (20 min) |
-| Cite as | `plane3d_racetrack-v10` |
+| Cite as | `plane3d_racetrack-v11` |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane3d/PHYSICS.md) |
 

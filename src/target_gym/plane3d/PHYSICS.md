@@ -28,7 +28,7 @@ the fuel the engines burn for a joule of thrust work (`hold.stored_value`), so
 slowing down is not free fuel. The reference is the shipped expert, held at
 green dot (`charter.EXPERT_REFERENCE`).
 
-On the v1 record (`plane3d_racetrack-v10`, commit cbd76288), the MPC that reads
+On the v1 record (`plane3d_racetrack-v11`, named v10 until the 0.8.0 tag; commit cbd76288), the MPC that reads
 only the observation saves 2.95 % [2.66 %, 3.24 %] of the expert's fuel, with no
 trip: 3.3 to 3.6 % in still air and one zone, 2.7 % in a 30 kt wind, 2.3 % on
 the high hold in 50 kt, and 0.5 to 0.8 % on the low holds, whose reference already

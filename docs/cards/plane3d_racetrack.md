@@ -1,6 +1,6 @@
 # 3D holding pattern: the task card
 
-Frozen as `TargetGym/plane3d_racetrack-v1` on 2026-12-07 at commit `39bdd1574c` (plane3d_racetrack-v10).
+Frozen as `TargetGym/plane3d_racetrack-v1` on 2026-12-07 at commit `39bdd1574c` (plane3d_racetrack-v11).
 
 ## The job
 
@@ -26,7 +26,7 @@ The cost is in kg of fuel a second, averaged over each whole episode. The score 
 
 The expert is the task's shipped controller, frozen as its reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `cbd762885d` (plane3d_racetrack-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `cbd762885d` (plane3d_racetrack-v11). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
 
 | Baseline | J (kg of fuel a second a step) | Saving | Interval | `normal` | `calm` | `moderate_wind` | `high_hold_wind` | `low_hold_wind` | `worst_zone` | `design_wind_low` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|---|
