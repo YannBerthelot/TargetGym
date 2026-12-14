@@ -342,8 +342,9 @@ to ±10 °C (Hegde, Indian Cement Review, 13 Dec 2022). The design model keeps 8
   178,381 and 222,977, against the worst episode the kiln survives under random
   and extreme actions, EUR 50,340). At a 3 h restart (EUR 22,298) it could.
 - `reward_version = 1` reconstructs the capped log-scaled reward of the first
-  version; the old tracking fields (`e_floor`, `e_tol`, `c_hold`,
-  `running_weight`, `rho_floor*`) are read by no score.
+  version; the old tracking fields (`e_floor`, `e_tol`, `tracking_exponent`,
+  `c_hold`, `running_weight`, `rho_floor` and `rho_floor_tracking`) are read by
+  no score.
 
 ## Readings
 
