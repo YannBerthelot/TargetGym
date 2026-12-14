@@ -187,8 +187,8 @@ def render_ph(state, params, step, history):
             f"{pH:.2f}",
             f(pH),
             indicator_hex(pH),
-            limit_frac=f(p.permit_high),
             target_frac=f(state.target_pH),
+            band=(f(p.permit_low), f(p.permit_high)),
         ),
         rk.Gauge(
             "BASE q3",
@@ -207,7 +207,6 @@ def render_ph(state, params, step, history):
             f"{float(state.q1):.1f} mL/s",
             float(state.q1) / (1.5 * p.q1),
             rk.RED,
-            target_frac=1.0 / 1.5,
         ),
         rk.Gauge(
             "BUFFER q2",

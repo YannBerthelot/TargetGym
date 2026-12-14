@@ -4,9 +4,9 @@ This record describes how pressurised-water reactors of the large Western family
 (EDF's 900 to 1450 MWe units, Westinghouse 2 to 4-loop plants and their licensees)
 follow load: what operators read, what they move, which limits they keep and what a
 day of load follow looks like. It pools sources across the family (charter rule 19),
-listed at the end as [S1] to [S17] (no S5). EDF practice is the frame; a Westinghouse figure
-is used where EDF's was not found, and says so. Numbers read off a figure are
-labelled "read from fig. N".
+listed at the end as [S1] to [S24] (no S5) and [ST1] to [ST4]. EDF practice is the
+frame; a Westinghouse figure is used where EDF's was not found, and says so. Numbers
+read off a figure are labelled "read from fig. N".
 
 ## 1. The job
 
@@ -116,7 +116,7 @@ achieve, as flexibility can be limited by the core control system" [S2, section 
   condenser is not: heat the reactor makes beyond what the turbine takes raises
   the steam's pressure until they open, and they are sized to hold it under 110 %
   of the steam generators' design pressure, on staggered set pressures so that
-  only the valves needed lift [ST1, Bases B 3.7.1, read in full on 2026-11-17].
+  only the valves needed lift [ST1, Bases B 3.7.1, read in full].
   The atmospheric valves below them are for cooldown and are opened by hand [ST1,
   Bases B 3.7.4]. The condenser steam dump (40 % of the full-load steam) acts on
   Tavg over its reference only once a load rejection has unblocked it, a 10 %
@@ -137,8 +137,8 @@ achieve, as flexibility can be limited by the core control system" [S2, section 
   3-15), $0.040 to $0.159 per kg; the task's $0.0628 is inside.
 - Rod wear: no price per rod step found, only the mechanisms' design lives
   (AP1000's 9 million steps, from a search summary; the U.S. EPR's prototype tests
-  ran 3 million steps and 6 million more, FSAR Tier 2 section 3.9.4.4). The owner
-  dropped the price on 2026-11-28.
+  ran 3 million steps and 6 million more, FSAR Tier 2 section 3.9.4.4). The task
+  prices a step at $0 (owner, 2026-11-28).
 - Lost output's price: PJM's 2022 real-time load-weighted average, $80.14/MWh,
   against $75.35 to $75.44 day-ahead (IMM report to the Members Committee, January
   2023, slides 12 and 13); Germany's day-ahead averaged EUR 78.51/MWh in 2024 and
@@ -168,7 +168,7 @@ off full power for about 6.3 h, so 250 h is about 40 days a year, 11 % of days. 
 task weighs baseload days (with frequency control) at 0.892 and the five load-follow
 days at 0.0216 each, an equal split that no source gives (ours).
 
-## 8. The stream: regimes, restarts and the cycle (2026-11-11)
+## 8. The stream: regimes, restarts and the cycle
 
 Searched for the continuing plant (docs/proposals/long-strata.md, S1 and R8). A
 figure counts when it was read twice on separate fetches; "seen once" marks the
@@ -178,8 +178,8 @@ rest.
   50 % and 90 % of rated power the flux difference may sit outside its target band
   for "a 1 hour cumulative penalty deviation time limit, cumulative during the
   preceding 24 hours", alarmed past "1 hour in the previous 24 hours"; below 50 %
-  the time counts half [ST1, B 3.2.3A]. The task's clock looks back 24 h, and
-  since 2026-11-15 it counts by the power as these bases state it (section 4).
+  the time counts half [ST1, B 3.2.3A]. The task's clock looks back 24 h and
+  counts by the power as these bases state it (section 4).
 - **How load-follow days come.** EDF's units load-follow 250 h a year [S17]; units
   stood at their minimum on weekend nights "and sometimes longer", and one made two
   variations a day down to 20 % [S17, slides 4 and 5]. How many days in a row a unit
@@ -206,8 +206,8 @@ rest.
   was, so a mid-cycle trip does not restart the conditioning (IRSN 2023-00018). The
   post-trip state operators restart from: not found. The restart's xenon is the
   plant's own zero-power decay over the lump's time (PHYSICS.md section 4).
-- **The return to power after a trip** (re-record pass, step 2, 2026-11-11). Doel-3's
-  return after its 6 h scram was held at 15 % of rated power, because the xenon
+- **The return to power after a trip.** Doel-3's return after its 6 h scram was
+  held at 15 % of rated power, because the xenon
   built while it was down put the axial offset off its band, and the unit ran 18 h
   at reduced power before it reached full power again [S15]. APR1400's restart time
   of 22 to 70 h runs from the scram to the withdrawal of the rods for the restart:

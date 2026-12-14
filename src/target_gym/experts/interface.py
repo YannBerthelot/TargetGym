@@ -8,21 +8,19 @@ dotted where nested, by the names the law uses. A gain whose tuned value is 0 is
 left out, as no multiplier moves it.
 
 This file is not in any fingerprint, and nothing a task's expert computes reads
-it, so changing a row stales no record. A row changes when its law does, which the
-tests here catch for a name that stops being a live gain.
+it. A row changes when its law does.
 
 Gaps a row shows on purpose:
 
 - ``reactor`` has no gains: its rod program steps on deadbands.
 - ``hvac`` has no gains: its heating curve is two points from the building's
-  design calculation (charter Amendment 2 rebuild).
+  design calculation.
 - ``battery`` has no gains: its expert re-declares baselines from the reported
-  state of charge (charter Amendment 2 rebuild).
+  state of charge.
 - ``cement_kiln`` lists the inner burning-zone PI only: its fuzzy rule base has no
   gains.
-- The aircraft list TECS and guidance gains only. Their attitude loops move into the
-  plant as a fixed inner loop (docs/proposals/industrial-fixes.md, PR 7), so no
-  learner should come to rely on those gains.
+- The aircraft list TECS and guidance gains only: their attitude loops are a
+  fixed inner loop of the plant.
 """
 
 _TECS = ("tecs.time_const", "tecs.thr_damp", "tecs.ptch_damp", "tecs.integ_gain")

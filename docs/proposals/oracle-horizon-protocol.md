@@ -4,6 +4,9 @@ Specification of 2026-11-03, for owner review. Nothing here has been run or
 implemented. It replaces the audit's rule B, max(expert settle, 5 x tau_63),
 which had no source (`oracle-audit.md`, section 5, Horizon).
 
+> Amendment 6, 2026-12-08 (section 15), the owner's: a physics horizon for a
+> dominant mode outside the recipe's classes (H26).
+>
 > Amendment 5, 2026-11-07 (section 14): the aircraft's test, H23 to H25.
 >
 > Amendment 3, 2026-11-04 (section 12): a rate limit's ramp joins P (H21).
@@ -932,3 +935,45 @@ patrol tasks have no valid or quiet fit outside the table, so nothing moves ther
 | `formation` | 1 | 374 | throttle to altitude, seed 100 | 200 | to the end |
 
 T_c on the 3D tasks comes from bank to heading, seed 101.
+
+## 15. Amendment 6, a physics horizon
+
+**The owner's amendment, 2026-12-08** ("Amend H13: physics horizon"). A task whose
+dominant mode lies outside the recipe's classes, such as an underdamped swing, ships a
+physics-derived horizon that covers its longest period.
+
+**Why.** Sections 4.1 to 4.5 fit a first order lag with dead time or an integrating
+lag. `overhead_crane` (2026-12-08) carries a load on a rope under a trolley, and its
+dominant mode is the load's swing: damped at 0.01, with a period of 3.47 to 6.34 s drawn
+with the rope. A step in the trolley's speed leaves the swing oscillating about zero,
+with no steady gain for either model to fit. The trolley's own integrating fit would
+set P from the drive's lag alone. An estimate made before this amendment, and not run,
+put it near 4.4 s, shorter than one swing at the longest rope. A plan that ends before
+the swing it starts has come back cannot see what that swing costs.
+
+**H26, a physics horizon (owner's amendment, 2026-12-08).** Such a task's T_c and P
+come from the plant's own constants, written down as a derivation, and P covers the
+longest period of the dominant mode. Its summary (H13) is non-compliant, since no recipe
+ran, and carries:
+
+- `T_c_steps` and `P`, with `T_c_set_by` and `P_set_by` naming the constants that set
+  each;
+- `horizon_derived`, the derivation in one line;
+- `classes`, the dominant mode per CV.
+
+It carries no N, M or label counts, which only the recipe produces. The evidence file
+holds the reasoning, step by step, under `derivation`. The task's MPC line is recorded
+on this horizon as on any other.
+
+**The crane's horizon.**
+
+- **T_c, 0.2 s (4 steps of 0.05 s).** This is 17 samples in the shortest swing, 3.47 s
+  at the 3 m rope, with omega_0 T_c = 0.36. It is ours, the build spec's figure.
+- **P, 40 samples of T_c (8 s).** This is the drive's stop from its top speed, 0.75 m/s
+  at 0.63 m/s^2 (1.19 s), plus the longest swing period, 6.34 s at the 10 m rope. The
+  sum, 7.53 s, is rounded up to the whole second.
+
+**Provenance of H26.** The owner made it on 2026-12-08, after the crane's room had been
+recorded on this horizon: +17.3 % for the observation-only MPC on seeds 200 to 203. The
+horizon itself was fixed in the build spec before any run. No return enters the rule,
+and it moves only `overhead_crane`.

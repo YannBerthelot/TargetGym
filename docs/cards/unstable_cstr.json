@@ -1,0 +1,25 @@
+{
+  "job": "An LDPE operator holds an adiabatic high-pressure autoclave at its open-loop unstable operating point by the initiator fed into it, so the zone stays within 1 K of its grade's setpoint and the polymer it makes is on grade.",
+  "decision": "Every second the agent sets the initiator's concentration in the feed, 0 to 1e-3 kmol/m3. It reads the zone's temperature through its thermocouple (0.5 K scatter, a 2 s lag), the initiator pump's rate and the setpoint; never the initiator or the ethylene in the reactor, the feed's temperature or flow, or the initiator's efficiency.",
+  "unit": "kg of polymer a step (1 s)",
+  "prices": [
+    {
+      "field": "T_band",
+      "trades": "a second with the zone more than this far from its setpoint, which loses the second's design production (0.959 kg, the feed times the adiabatic conversion at 513 K), made off grade or not made: on-grade polymer against the initiator's effort to hold it",
+      "unit": "K",
+      "source": null
+    },
+    {
+      "field": "restart_steps",
+      "trades": "a high-temperature trip, which vents the reactor: a day of design production lost, each 1 s step at a step of design production (failure_cost)",
+      "unit": "1 s steps",
+      "source": "a day: \"it takes one day to change the mixer\" after a decomposition on a 205 t/d autoclave LDPE line (Hydrocarbon Engineering, 6 Sep 2021)"
+    }
+  ],
+  "not_modelled": [
+    "The polymer's value. No open price for off-grade LDPE against prime was found (ICIS, Argus and Platts are paywalled), so the score counts kilograms, not money (owner, 2026-12-06). A grade-change study's own model prices put off-grade 29 to 40 % below prime (Larsson, Akesson and Andersson, IEEE CDC-ECC 2011, Tables II and III), for a gas-phase reactor and with no source given.",
+    "A published on-grade tolerance on the zone's temperature. The 1 K band is the project's own. A patent brackets it: a zone held to +-0.75 to 1 C kept the melt index to +-0.1 g/10 min, and +-2.5 to 3 C let it move +-0.3 (US 5,965,674, Table 1, Example 3).",
+    "Credit for conversion inside the band. Production rises 0.6 % a kelvin, which the grade, not the score, bounds: inside the band nothing is charged or credited.",
+    "The initiator's cost, the ethylene vented on a trip, and the reactor's other zones: one perfectly mixed zone stands for the autoclave."
+  ]
+}

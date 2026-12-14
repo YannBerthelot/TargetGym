@@ -1,11 +1,11 @@
 # Wake surfing - A320 in trail
 
 !!! note "Under review"
-    Wake surfing - A320 in trail is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
+    Wake surfing - A320 in trail is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
 
 <p align="center"><img src="../../videos/wake_surf/pid_output.gif" width="480px"/></p>
 
-Surf a lead airliner's wake: hold an A320 at a station 3 km behind another, where the lead's upwash lifts it, and pay for fuel and time as an operator does. The station sits 1.2 to 1.3 spans from the lead's centreline, where the extended-formation trials flew, and on the vortex plane, below the lead by the pair's sink. Inside a 30 m box across the wake and 250 ft along it only the economy counts, so the cost falls where the follower finds the upwash. The upwash grows toward the vortex core, 0.8 to 0.9 span inboard, where a vortex can roll the follower past 60 deg, an upset (REALITY.md).
+Surf a lead airliner's wake: hold an A320 at a station 1.2 to 1.8 km behind another, where the lead's upwash lifts it, and pay for fuel and time as an operator does. The wake drifts with the air the lead left it in, and the station the follower is given is only a prediction, off by its wind estimate's error. Within 250 ft of its distance in trail only the economy counts, so the cost falls where the follower finds the upwash. The upwash grows toward the near vortex, a span inboard, and passing through it trips the plant, as does a bank past 60 deg (REALITY.md).
 
 ```python
 import target_gym as tg
@@ -19,7 +19,7 @@ env, params = tg.make("wake_surf")
 | Observation space | `Box((26,))` |
 | Tracked variable(s) | distance across the wake (m) |
 | Episode length | 1800 steps of 1 s (30 min) |
-| Cite as | `wake_surf-v3` |
+| Cite as | `wake_surf-v4` |
 | Status | Under review, not scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/patrol/PHYSICS.md) |
 
@@ -41,9 +41,9 @@ actuator range inside the environment.
 | # | meaning |
 |---|---|
 | 0-9 | the follower's own state, as in `plane3d_heading` |
-| 10-12 | offset from the station in the lead's frame: back, right, up (m) |
+| 10-12 | offset from the station as given, in the lead's frame: back, right, up (m) |
 | 13-15 | velocity relative to the lead in the lead's frame: forward, right, up (m/s) |
-| 16-18 | the station in the lead's frame: back, right, up (m) |
+| 16-18 | the station as given, in the lead's frame: back, right (the predicted one), up (m) |
 | 19 | the lead's heading relative to the follower's (rad) |
 | 20 | the lead's speed (m/s) |
 | 21 | throttle, 0 to 1 |
@@ -82,7 +82,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 Not measured. A PID ships and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
 
-No MPC ships yet: the patrol's twin-autopilot oracle plans the slot, not the station's economy, and the shared solver is not wired to this task (owner, 2026-11-10).
+No MPC ships yet: the patrol's twin-autopilot oracle plans the slot, not the station's economy, and the shared solver is not wired to this task.
 
 ## Arguments
 
@@ -100,7 +100,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `actuator_lag` | 0 | delta_t units |
 | `gravity` | 9.81 | m/s^2 |
 | `initial_mass` | 73500 | kg |
-| `thrust_output_at_sea_level` | 240000 | N |
+| `thrust_output_at_sea_level` | 197840 | N |
 | `air_density_at_sea_level` | 1.225 | kg/m^3 |
 | `frontal_surface` | 12.6 | m^2 |
 | `wings_surface` | 122.6 | m^2 |
@@ -108,6 +108,8 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `C_z0` | 0.9 | - |
 | `initial_fuel_quantity` | 19088 | kg |
 | `specific_fuel_consumption` | 0.0175 | kg/(kN.s) |
+| `fuel_static` | 1.04e-05 | kg/(N.s) |
+| `fuel_speed_slope` | 3.38e-08 | kg/(N.m) |
 | `power_response_rate` | 0.588235 | 1/s |
 | `idle_power` | 0.05 | - |
 | `stick_response_rate` | 16.6667 | 1/s |
@@ -161,8 +163,8 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `heading_precision_floor` | 0.0087 | rad |
 | `position_precision_floor` | 3 | m |
 | `reward_version` | 2 | - |
-| `e_floor_altitude` | 1.44 | m |
-| `e_tol_altitude` | 0 | m |
+| `e_floor_altitude` | 19.812 | m |
+| `e_tol_altitude` | 19.812 | m |
 | `e_floor_heading` | 0.0087 | rad |
 | `e_floor_path` | 3 | m |
 | `tracking_exponent` | 2 | - |
@@ -204,7 +206,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `hold_design_bank` | 0.436332 | rad |
 | `cost_index` | 30 | kg/min |
 | `economy_weight` | 1 | - |
-| `economy_scale` | 1.242 | kg/s |
+| `economy_scale` | 1.231 | kg/s |
 | `heading_clearance_period` | 0 | s |
 | `protected_bank` | 0.523599 | rad |
 | `holding_split_altitude` | 4267.2 | m |
@@ -219,12 +221,14 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `max_slot_error` | 1500 | m |
 | `slot_precision_floor` | 3 | m |
 | `e_floor_slot` | 30 | m |
-| `e_tol_slot` | 30 | m |
+| `e_tol_slot` | 0 | m |
 | `lead_leg_seconds` | 300 | s |
 | `wake_strength` | 1 | - |
 | `wake_core_ratio` | 0.0582 | - |
 | `wake_decay_rate` | 0.2 | - |
+| `wake_drift` | 1 | - |
 | `follower_spawn_noise` | 2 | m |
 | `upset_bank` | 1.0472 | rad |
+| `wind_estimate_sigma` | 1 | m/s |
 | `spacing_tolerance` | 76.2 | m |
 

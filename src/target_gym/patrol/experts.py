@@ -10,15 +10,16 @@ the oracle each have a fingerprint of their own
 (``provenance.expert_fingerprint``, ``provenance.oracle_fingerprint``).
 """
 
+import dataclasses
+
 import jax
 import jax.numpy as jnp
+import numpy as np
 from flax import struct
 
 from target_gym.experts.pid import (
-    DERIVATIVE_FILTER_RATIO,
     Controller,
     _wrap_angle,
-    filtered_derivative,
 )
 from target_gym.plane.dynamics import BANK_DEMAND_MAX, PITCH_DEMAND_MAX
 from target_gym.plane.experts_tecs import AIRLINER, TECSParams
@@ -38,10 +39,15 @@ _PSI, _E_BACK, _E_RIGHT, _E_UP = 9, 10, 11, 12
 _RV_FWD, _RV_RIGHT, _SLOT_BACK, _SLOT_RIGHT = 13, 14, 16, 17
 _RV_UP, _POWER = 15, 21
 _REL_HEADING = 19
+_AILERON = 23
+#: The observation's axis of the offset across the track, for moving a station.
+_E_RIGHT_AXIS = np.eye(26, dtype=np.float32)[_E_RIGHT]
 # Indices into the range-and-bearing observation; 0-9 are as above.
 _RANGE, _AZ, _EL = 10, 11, 12
 _RB_SLOT_BACK, _RB_SLOT_RIGHT, _RB_SLOT_UP = 13, 14, 15
 _RB_POWER = 16
+#: The lead's broadcast ground velocity (x, y, z) in the range-and-bearing one.
+_RB_V_LEAD = 21
 
 
 #: The Hornet's TECS: AIRLINER's gains with the Hornet's own flight test at the
@@ -81,8 +87,6 @@ class FormationHoldParams(HornetGuidanceParams):
     ``y_band`` of the slot, and to at most ``int_max``. ``k_omega`` filters
     the lead's turn rate, ``k_ref`` the demands' rates the autopilot is fed
     forward, and ``k_eng`` closes the throttle on the engine's power state.
-    ``t_rate`` is the filter time on the range-and-bearing estimator's lead
-    velocity, 0 for the raw difference.
     """
 
     # Tuned on training seeds 100-109, one set for every follower (both
@@ -99,7 +103,6 @@ class FormationHoldParams(HornetGuidanceParams):
     k_ref: float = 0.3  # per step [engine and energy]
     # Provisional: lowest mean RMS slot error of 15, 20, 30, 40 and 60 s on the
     # noisy training seeds, ahead of the expert protocol on noisy plants.
-    t_rate: float = 20.0  # s
     # Set, not tuned: limits for a join from far out, beyond the 40 m spawn
     # noise. The closure reaches 20 m/s 500 m out, about 9% of cruise. A correction of 0.5 rad off the
     # slot's track, inside L1's 45 deg capture limit, binds 1.3 km out, short
@@ -137,10 +140,9 @@ class FormationHoldParams(HornetGuidanceParams):
 
 @struct.dataclass
 class FormationHoldState(Plane3DGuidanceState):
-    """The autopilot's memory, the two integrals, the lead's last heading and
-    filtered turn rate, the last demands and their filtered rates, and for
-    the range-and-bearing estimator the filtered relative position and the last own
-    velocity (``started`` is set from the second step on)."""
+    """The autopilot's memory, the integrals, the lead's last heading and
+    filtered turn rate, and the last demands and their filtered rates
+    (``started`` is set from the second step on)."""
 
     started: float = 0.0
     int_back: float = 0.0
@@ -151,10 +153,6 @@ class FormationHoldState(Plane3DGuidanceState):
     v_dem_prev: float = 0.0
     h_rate: float = 0.0
     v_rate: float = 0.0
-    dx_prev: float = 0.0
-    dy_prev: float = 0.0
-    vx_prev: float = 0.0
-    vy_prev: float = 0.0
     int_up: float = 0.0
 
 
@@ -346,13 +344,11 @@ def patrol_hold_step(params, state, obs, xp=jnp):
 
 
 def patrol_range_bearing_hold_step(params, state, obs, xp=jnp):
-    """The same hold behind an estimator of the lead from range and bearings.
-
-    Range, azimuth and elevation fix where the lead is; its velocity is the
-    filtered rate of that position, taken with the follower's own motion over
-    the last step added back. Both aircraft fly in much the same air, so the lead's heading is its
-    track less the crab the follower itself flies at. The slot error follows
-    from the relative position in that lead frame.
+    """The same hold on what ADS-B In gives: range, azimuth and elevation fix
+    where the lead is, and the lead's broadcast ground velocity is its
+    velocity (the owner, 2026-12-08). Both aircraft fly in much the same air, so
+    the lead's heading is its track less the crab the follower itself flies at.
+    The slot error follows from the relative position in that lead frame.
     """
     psi = obs[_PSI]
     rng, az, el = obs[_RANGE], obs[_AZ], obs[_EL]
@@ -362,21 +358,7 @@ def patrol_range_bearing_hold_step(params, state, obs, xp=jnp):
     dx = ahead * xp.cos(psi) + aside * xp.sin(psi)
     dy = ahead * xp.sin(psi) - aside * xp.cos(psi)
     dz = rng * xp.sin(el)
-    # The lead's velocity is the filtered rate of its position, which the
-    # follower knows relative to itself, so the filter's memory slides back
-    # with the follower. It starts as if the lead flew the follower's velocity.
-    started = state.started > 0.0
-    v_own = obs[0:2]
-    v_prev = xp.where(started, xp.stack([state.vx_prev, state.vy_prev]), v_own)
-    v_mean, dt = 0.5 * (v_own + v_prev), params.dt
-    slide = xp.where(started, dt, params.t_rate + dt)
-    memory = xp.where(
-        started, xp.stack([state.dx_prev, state.dy_prev]), xp.stack([dx, dy])
-    )
-    Kd_rate = DERIVATIVE_FILTER_RATIO * params.t_rate
-    v_lead, filtered = filtered_derivative(
-        xp.stack([dx, dy]), memory - slide * v_mean, 1.0, Kd_rate, dt
-    )
+    v_lead = obs[_RB_V_LEAD : _RB_V_LEAD + 2]
     crab = _wrap_angle(xp.arctan2(obs[1], obs[0]) - psi, xp)
     psi_lead = xp.arctan2(v_lead[1], v_lead[0]) - crab
     fwd, right = _lead_axes(psi_lead, xp)
@@ -396,11 +378,7 @@ def patrol_range_bearing_hold_step(params, state, obs, xp=jnp):
         psi_lead,
         (slot_back, slot_right),
         obs[_RB_POWER],
-        obs[3],
-        dx_prev=filtered[0],
-        dy_prev=filtered[1],
-        vx_prev=obs[0],
-        vy_prev=obs[1],
+        obs[3] - obs[_RB_V_LEAD + 2],
     )
 
 
@@ -416,10 +394,6 @@ HOLD = FormationHoldParams(
     tau_hdg=3.0,
     tecs=HORNET_TECS.replace(spd_weight=0.5),
     law=1.0,
-    # The range from vision, not TCAS's 15 m, so the lead's velocity is the
-    # raw difference: the lowest mean RMS slot error of 0, 0.25, 0.5, 1, 2, 3,
-    # 5, 10 and 20 s on training seeds 100-103 (2026-11-10).
-    t_rate=0.0,
     # The lead's turn rate unfiltered, its heading's raw difference: filtered
     # (0.3 and 0.6), the formation's wingmen fell a step further behind a
     # reversal and tripped (training seeds 100-109, 2026-11-10).
@@ -430,15 +404,65 @@ HOLD = FormationHoldParams(
 )
 
 
+@struct.dataclass
+class WakeSurfHoldParams(FormationHoldParams):
+    """The formation hold on a station it finds by its roll trim.
+
+    The station ``wake_surf`` gives is a prediction, off by the wind estimate's
+    error times the time in trail. NASA's crews found the wake by its effect
+    instead [patrol/REALITY.md, N1 III.D]: they stepped inward and let each
+    step settle until the steady roll trim passed a set level, then held. Here
+    that is a loop: the station moves outboard while the filtered aileron holds
+    more than ``trim_level``, inboard while less, at ``trim_rate`` per radian
+    past it, at most ``trim_reach`` either way.
+    """
+
+    #: The aileron the hold shows on the task's station, 1.38 spans from the
+    #: wake, read on training seeds 100 to 109 with the wind known
+    #: (2026-11-23): 1.35 deg. Where the station sits is the zone rule's
+    #: (``WakeSurfParams.slot_right_range``), so this is its reading, not a tune.
+    trim_level: float = 0.0236  # rad
+    #: Ours: a filter of 30 s, and a rate that closes the loop in about 2 min,
+    #: four times the filter, so each move settles before the next.
+    trim_filter: float = 30.0  # s
+    trim_rate: float = 3.5  # m/s per rad
+    trim_reach: float = 30.0  # m, the reported band's width
+
+
+@struct.dataclass
+class WakeSurfHoldState(FormationHoldState):
+    """The hold's memory, how far outboard it has moved its station, its
+    filtered aileron and its age in steps."""
+
+    moved: float = 0.0
+    trim: float = 0.0
+    age: float = 0.0
+
+
+def wake_surf_hold_step(params, state, obs, xp=jnp):
+    """The formation hold about a station moved to its roll trim's level. It
+    engages where it is, as an ingress already made would leave it, and waits
+    two filter times before it moves the station."""
+    p = params
+    side = xp.sign(obs[_SLOT_RIGHT])
+    here = xp.clip(side * obs[_E_RIGHT], -p.trim_reach, p.trim_reach)
+    moved = xp.where(state.age > 0.5, state.moved, here)
+    trim = state.trim + p.dt / p.trim_filter * (obs[_AILERON] - state.trim)
+    filled = state.age * p.dt >= 2.0 * p.trim_filter
+    rate = xp.where(filled, p.trim_rate * (xp.abs(trim) - p.trim_level), 0.0)
+    moved = xp.clip(moved + p.dt * rate, -p.trim_reach, p.trim_reach)
+    action, new = patrol_hold_step(p, state, obs - side * moved * _E_RIGHT_AXIS, xp)
+    return action, new.replace(moved=moved, trim=trim, age=state.age + 1.0)
+
+
 #: The wake-surfing follower's hold: the formation hold's guidance cascade
 #: over the A320's own autopilot as the 3D tasks fly it, their cruise
 #: schedule, speed floor and one TECS tune (height on pitch, speed on thrust).
 #: Its spacing loop is slow, 100 s against TECS's 5 s, with no integral: the
 #: wake changes slowly along the track, so the trials let the distance wander
 #: +-250 ft and left the throttle alone a minute at a time [patrol/REALITY.md,
-#: N1 IV]. Set once from that, not searched. Until 2026-11-23 a TECS retuned
-#: on the 3D distance to the station swung 62 m RMS in height and met no upwash.
-WAKE_SURF_HOLD = HOLD.replace(
+#: N1 IV]. Set once from that, not searched.
+_WAKE_SURF_CASCADE = HOLD.replace(
     law=0.0,
     k_bank_comp=0.15,  # the A320's (plane3d.experts)
     cruise_cas=290.0 * 1852.0 / 3600.0,
@@ -448,11 +472,18 @@ WAKE_SURF_HOLD = HOLD.replace(
     k_x=0.01,  # 1/s
     k_xi=0.0,
 )
+WAKE_SURF_HOLD = WakeSurfHoldParams(
+    **{
+        field.name: getattr(_WAKE_SURF_CASCADE, field.name)
+        for field in dataclasses.fields(_WAKE_SURF_CASCADE)
+    }
+)
 
 
 def make_wake_surf_pid_controller() -> Controller:
-    """``wake_surf``'s expert: the formation hold on the A320, at its station."""
-    return Controller(WAKE_SURF_HOLD, FormationHoldState(), patrol_hold_step)
+    """``wake_surf``'s expert: the formation hold on the A320, on the station
+    its roll trim finds."""
+    return Controller(WAKE_SURF_HOLD, WakeSurfHoldState(), wake_surf_hold_step)
 
 
 def make_patrol_pid_controller() -> Controller:

@@ -1,11 +1,8 @@
 # Unstable CSTR
 
-!!! note "Extra task"
-    Unstable CSTR is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: measures state knowledge, not control (2026-11-15, owner's decision): J2 passed, but on 4 of its 5 scenarios the true-state oracle tracks exactly (cost 2e-12 to 2e-10, every solve converged), so its room of about 180 is the value of a perfect state reading; only grade_change tests control (pc_gym/unstable_cstr/PHYSICS.md, Status).
-
 <p align="center"><img src="../../videos/unstable_cstr/pid_output.gif" width="480px"/></p>
 
-Hold the temperature of an LDPE autoclave at its setpoint with the initiator feed, at an operating point that is unstable without control. The policy reads the temperature, its own initiator feed and the setpoint. Conversion and the initiator in the reactor are hidden. Each step is charged the squared temperature error, counted in units of 1 K. A reactor that reaches 573 K trips, which is charged as a restart; a reactor that cools down pays only the tracking cost.
+Hold the temperature of an LDPE autoclave at its setpoint with the initiator feed, at an operating point that is unstable without control. The policy reads the temperature, its own initiator feed and the setpoint. Conversion and the initiator in the reactor are hidden. Each second the zone is more than 1 K from its setpoint is charged that second's design production, 0.959 kg of polymer, whether the polymer is made off grade or, the reactor gone cold, not made at all. A reactor that reaches 573 K trips, which is charged a day of design production, the restart's 82.9 t.
 
 ```python
 import target_gym as tg
@@ -19,8 +16,8 @@ env, params = tg.make("unstable_cstr")
 | Observation space | `Box((3,))` |
 | Tracked variable(s) | T (K) |
 | Episode length | 1800 steps of 1 s (30 min) |
-| Cite as | `unstable_cstr-v7` |
-| Status | Extra, never scored |
+| Cite as | `unstable_cstr-v8` |
+| Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/unstable_cstr/PHYSICS.md) |
 
 ## Action space
@@ -50,7 +47,7 @@ Every environment in this suite scores on one contract. The reward is
 minus the sum of non-negative costs: a tracking cost where the task
 holds a target, a running cost for what the plant consumes or fails to
 deliver, and a failure cost for trips out of the operating envelope.
-This task's terms are `tracking`, `failure`, reported
+This task's terms are `off_grade`, `failure`, reported
 each step in `info["reward_terms"]`.
 The reward is never positive, and its scale differs
 by orders of magnitude between plants. Some plants are
@@ -70,7 +67,27 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Baselines
 
-Not measured. A PID and an MPC ship and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
+The expert is the reference ladder's `feedforward` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
+
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `957fe39322` (unstable_cstr-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+
+| Baseline | J (kg of polymer a step (1 s) a step) | Saving | Interval | `normal` | `feed_temperature` | `initiator_efficiency` | `throughput_step` | `grade_change` | Trips |
+|---|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 77.28 | -998187.0 % | [-1438322.2 %, -561725.0 %] | n.m. | -769116.2 % | -29549.0 % | -38774.5 % | -116682.9 % | 28 |
+| Expert (the frozen reference) | 0.007741 | +0.0 % | [+0.0 %, +0.0 %] | n.m. | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 0.001322 | +83.0 % | [+76.6 %, +89.1 %] | n.m. | +82.1 % | +84.6 % | +80.9 % | +92.3 % | 0 |
+| PPO, 30 runs | 2.075 | -26700.2 % | [-47454.5 %, -12267.9 %] | n.m. | -3029.0 % | -1831.9 % | -2409.3 % | -366130.2 % | 30 |
+| SAC, 30 runs | 2.562 | -33000.0 % | [-59330.4 %, -12750.1 %] | n.m. | -2943.1 % | -1779.9 % | -2351.2 % | -539695.8 % | 58 |
+
+PPO trained 30 runs of 204,800 steps in 128.4 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 21785.2 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The room, the best line's saving over the expert, is +83.0 % [+76.6 %, +89.1 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/unstable_cstr.md) also gives the prices and what the task does not model.
 
 ## Arguments
 
@@ -113,13 +130,11 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `efficiency_drop` | 0 | - |
 | `feed_flow_step` | 0 | - |
 | `event_hold` | 1e+09 | s |
-| `reward_version` | 3 | - |
+| `reward_version` | 4 | - |
+| `T_band` | 1 | K |
 | `e_floor` | 1 | K |
-| `e_tol` | 0 | K |
-| `tracking_exponent` | 2 | - |
-| `failure_cost` | 96800 | reward |
-| `restart_steps` | 7200 | steps |
-| `rho_floor_tracking` | 0 | reward |
+| `failure_cost` | 0.958974 | kg |
+| `restart_steps` | 86400 | steps |
 | `rho_floor` | 0 | reward |
 | `precision_floor` | 1 | K |
 

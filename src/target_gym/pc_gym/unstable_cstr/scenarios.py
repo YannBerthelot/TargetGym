@@ -7,14 +7,13 @@ are ours, inside the family range its PHYSICS.md states. Sources are this
 folder's ``REALITY.md``.
 """
 
-#: The stream's numbers (docs/proposals/long-strata.md, draft 4, S1), from REALITY.md
-#: (Amendment 3, "Stream numbers, second search", 2026-11-11). A normal day lasts a
-#: day: a large process plant meets an abnormal situation almost daily [ST1]. The
-#: rest is ours, set once without tuning and open for the owner: an upset regime
-#: lasts a shift, 8 h (shifts run 8 to 12 h [ST2, ST3]), and brings one event per
-#: visit on average. A throughput step holds for a shift, a warm feed until its
-#: cooler recovers (2 h), an initiator's lost efficiency until its batch is
-#: changed (a day).
+#: The stream's mean dwells (docs/proposals/long-strata.md, S1; REALITY.md "Stream
+#: numbers"). A normal day lasts a day: a large process plant meets an abnormal
+#: situation almost daily [ST1]. The rest is ours, set once without tuning: an
+#: upset regime lasts a shift, 8 h (shifts run 8 to 12 h [ST2, ST3]), and brings
+#: one event per visit on average. A throughput step holds for a shift, a warm feed
+#: until its cooler recovers (2 h), an initiator's lost efficiency until its batch
+#: is changed (a day).
 _DAY_H, _SHIFT_H = 24.0, 8.0
 #: A stream starts no event of its own window: only the stream starts events.
 _NO_WINDOW_EVENT = {"event_window": (1.0e9, 1.0e9)}

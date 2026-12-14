@@ -1,0 +1,93 @@
+{
+ "commit": "04ffc2bbfcd1c3eeb83ea393bede7d677f39bf6e",
+ "lines": {
+  "mpc": {
+   "J": 3.408574585090505,
+   "J_reference": 3.0652441242269433,
+   "beats_reference": false,
+   "commit": "04ffc2bbfcd1c3eeb83ea393bede7d677f39bf6e",
+   "episodes": {
+    "hosts": {
+     "flanders (Intel(R) Xeon(R) Gold 6134 CPU @ 3.20GHz)": 12
+    },
+    "one_host": true
+   },
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "saving": -0.11200754228675014,
+   "saving_ci": [
+    -0.1530178832748592,
+    -0.05937288853129696
+   ],
+   "scenarios": [
+    {
+     "J_policy": 1.1167913671874945,
+     "J_reference": 0.7775907696930259,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.436219938192395,
+     "scenario": "normal",
+     "weight": 0.7855
+    },
+    {
+     "J_policy": 11.501962763269743,
+     "J_reference": 11.168558136125405,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.02985207428575043,
+     "scenario": "slow_approach",
+     "weight": 0.1645
+    },
+    {
+     "J_policy": 12.785241832137109,
+     "J_reference": 12.34437522480885,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.035713966831001365,
+     "scenario": "fast_approach",
+     "weight": 0.05
+    }
+   ],
+   "scoring_seconds": 15.1,
+   "seeds": [
+    200,
+    201,
+    202,
+    203
+   ],
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.12.16"
+   },
+   "ties": 0.21450000000000002,
+   "worst": "normal"
+  }
+ },
+ "parts": {
+  "plant": "245b88d68b068113",
+  "reference": "9857033c1783873b",
+  "scoring": "2e7c00c275011202"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "compressor_surge-v5",
+ "task": "compressor_surge",
+ "weights": {
+  "fast_approach": 0.05,
+  "normal": 0.7855,
+  "slow_approach": 0.1645
+ }
+}

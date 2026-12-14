@@ -57,6 +57,10 @@ class CementKilnFuzzyParams:
     # The setpoint is bounded so the supervisor cannot drive the kiln to a
     # temperature that would form rings or let it go cold.
     sp_trim_max: float = 120.0
+    #: How far under the day's free-lime limit (observation index 7) the
+    #: supervisor holds free lime, a fraction: placed by the owner's zone rule
+    #: (``scripts/cement_kiln_margin.py``, v1, 2026-12-05).
+    lime_margin: float = 0.0
     trend_steps: int = struct.field(pytree_node=False, default=10)
 
 
@@ -84,10 +88,10 @@ def cement_kiln_fuzzy_step(params, state, obs, xp=jnp):
     holds it, kiln speed follows feed.
 
     obs: [lime_pct, T_bz, T_exhaust, T_back_end, feed, fuel_pct, speed_pct,
-          target_lime_pct]
+          lime_limit_pct]; the setpoint is the limit less ``lime_margin``.
     """
     p = params
-    lime_err = (obs[..., 0] - obs[..., 7]) / 100.0
+    lime_err = (obs[..., 0] - obs[..., 7]) / 100.0 + p.lime_margin
     T_bz, feed, speed = obs[..., 1], obs[..., 4], obs[..., 6]
 
     # Speed trend over the last five minutes (no trend on the first reading).
@@ -148,6 +152,7 @@ def make_cement_kiln_pid_controller() -> Controller:
         Kp_inner=float(_p.get("Kp_inner", 0.025)),
         Ki_inner=float(_p.get("Ki_inner", 5.0e-6)),
         T_bz_base=float(_p.get("T_bz_base", 1765.0)),
+        lime_margin=float(_p.get("lime_margin", 0.0)),
         fuel_min=pr.fuel_min,
         fuel_max=pr.fuel_max,
         fuel_nominal=pr.fuel_nominal,

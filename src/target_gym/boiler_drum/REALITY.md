@@ -2,7 +2,7 @@
 
 This record describes real drum boilers (utility and industrial) and how their
 drum level is read, moved and protected. It comes only from outside sources,
-listed at the end as [S1] to [S19] (no S18). Every source was fetched twice unless
+listed at the end as [S1] to [S32] (no S18). Every source was fetched twice unless
 marked otherwise. Numbers read off a figure are labelled "read from Fig. N".
 
 ## 1. What operators and the controller read
@@ -107,7 +107,7 @@ marked otherwise. Numbers read off a figure are labelled "read from Fig. N".
 - **UK shell boilers** [S8]: first low alarm shuts the burner but lets it
   re-fire when level recovers; second low alarm ("lockout") needs a manual
   reset. High level actions depend "on the individual plant requirements".
-- **High-high value and delays, added 2026-11-08 by the fix session.** Hub
+- **High-high value and delays.** Hub
   Power Station's FSSS logic lists "Drum Level HH (+254 mm) (5 seconds)" and
   "Drum Level LL (-254 mm) (5 seconds)" as master fuel trip inputs [S20,
   slides 9, 11, 12]. A BHEL 500 MW boiler trips on "Drum level very low for
@@ -173,36 +173,25 @@ marked otherwise. Numbers read off a figure are labelled "read from Fig. N".
   exceed 1 percent per minute" [S17, Table 1 and p. 13]. S17 covers coal units
   in general, not only drum boilers. Industrial steam flow ramps "up to 20-25%
   per minute" [S15].
-- **Start-up times** (S17 Table 1, p. 47, read 2026-11-08 by the fix session):
+- **Start-up times** (S17 Table 1, p. 47):
   hard coal, most commonly used, hot start 2.5 to 3 h, cold 5 to 10 h; state
   of the art hot 80 min to 2.5 h. Minimum load 25 to 40 %.
 - **Pump restart.** Feedwater pumps "may take more than 30 seconds to start,
   come up to speed and pressure" [S11].
-- **The standby pump's start, searched again on 2026-11-23.** [S11]'s passage
-  in full, read again from the patent's own pages: "The designed Normal Water
-  Level (NWL) for a boiler is intended to maintain a minimum water inventory
-  in the steam drum to allow a feedwater pump trip event, and subsequent
-  recovery, without a low-level trip event. Feedwater pumps in power plants
-  are large machines and may take more than 30 seconds to start, come up to
-  speed and pressure, and start delivering feedwater to the steam drum in the
-  boiler. If a running feedwater pump trips, the water inventory in the drum
-  is used to support continued operation of the boiler until the redundant
-  feedwater pump is able to supply the feedwater demand." The normal level
-  "is typically designated as high as possible (in the steam drum) to give
-  the required water inventory for the system to ride through a feedwater
-  pump trip". So the drum is sized for the standby's start: the delay is not
-  a number free of the drum. One figure for the pump itself, from a boiling
-  water reactor's motor-driven backup feedwater pump on a limited supply: "it
-  takes typically about 10 seconds for the backup feedwater pump and the
-  electric motor driving it to reach a minimum rotation speed from a halt
-  condition, and takes about 15 seconds to reach a rated rotation speed", and
-  "it takes a long time to reach a rated flow rate", so that "it is possible
-  that a water level of the reactor continues falling and the nuclear reactor
-  scrams" [S32, read twice: a search result's text and the patent's pages by
-  OCR]. A measured start time on a fossil or combined cycle unit, and an upper
-  end for the delay: not found (searched: runback test reports, operating
-  procedures, feed pump protection lists, POWER's article on automating HRSG
-  feedwater pumps, which gives no time, a plant operators' forum thread on a
+- **The standby pump's start.** In [S11], read from the patent's own pages,
+  the normal water level is set to "allow a feedwater pump trip event, and
+  subsequent recovery, without a low-level trip event": the drum's inventory
+  carries the boiler until the redundant pump, which may take "more than 30
+  seconds", supplies the demand. The normal level "is typically designated as
+  high as possible" to ride through a pump trip. So the drum is sized for the
+  standby's start: the delay is not a number free of the drum. One figure for
+  the pump itself, a boiling water reactor's motor-driven backup feedwater
+  pump: about 10 s to a minimum speed from rest and about 15 s to rated speed,
+  with rated flow later still [S32, read twice: a search result's text and the
+  patent's pages by OCR]. A measured start time on a fossil or combined cycle
+  unit, and an upper end for the delay: not found (searched: runback test
+  reports, operating procedures, feed pump protection lists, POWER's article
+  on automating HRSG feedwater pumps, a plant operators' forum thread on a
   feed pump runback, drum sizing notes, and seven patents' full text).
 - **Shrink versus swell.** The level drop on a load decrease "is typically much
   smaller" and "of shorter duration" than swell [S14]. Saturated water volume
@@ -225,21 +214,20 @@ marked otherwise. Numbers read off a figure are labelled "read from Fig. N".
   inventory [S11]. All boiler feed pumps off is a boiler trip; if the level
   falls out of sight on feedwater failure, the operator trips fuel at once
   [S9].
-- **Who holds pressure in a runback (added 2026-11-23 by the task review,
-  read twice).** "If you are in coordinated mode, the boiler should go to
+- **Who holds pressure in a runback (read twice).** "If you are in coordinated mode, the boiler should go to
   manual control and turbine-following mode for the steam turbine" [S10,
   "Runbacks and Rundowns"]. Of the 95 MW unit's ID fan runback: "notice how
   the turbine pushes the throttle pressure back to the setpoint", and "Drum
   level also dropped slightly before it recovered" [S10, Fig. 5 text]. The
   article gives no pressure figure in psi for these tests.
-- **How common drum level trips are (added 2026-11-23, read twice).** "Drum
+- **How common drum level trips are (read twice).** "Drum
   level trips are the most common cause of trips and disruptions in a power
   station, especially from the Heat Recovery Steam Generator/Balance of
   (power) Plant (HRSG/BOP) area" [S12, Background]. A patent's statement, with
   no count. A count per unit-year, or a share of forced outages: not found
   (searched NERC GADS cause codes, EPRI, Combined Cycle Journal).
-- **What a boiler's controls hold besides level and pressure (added
-  2026-11-23, read twice by OCR of the scan).** [S3]'s model "predicts process
+- **What a boiler's controls hold besides level and pressure (read twice, by
+  OCR of the scan).** [S3]'s model "predicts process
   response in terms of measurable outputs (drum pressure, drum water level,
   and excess oxygen in flue gas) to the major controllable inputs (air/fuel
   flow rates, feedwater flow rate)". The mixture of fuel and air "must meet
@@ -253,7 +241,7 @@ marked otherwise. Numbers read off a figure are labelled "read from Fig. N".
   the operation of the system" [S3, pp. 60 and 62]. [S3]'s oxygen equation is
   a first-order lag on the oxygen left by complete combustion, from the air
   and fuel flows, with its coefficients in Table I.
-- **What excess air costs (added 2026-11-23, read in two copies).** "Inadequate
+- **What excess air costs (read in two copies).** "Inadequate
   excess air results in unburned combustibles (fuel, soot, smoke, and carbon
   monoxide) while too much results in heat lost due to the increased flue gas
   flow". For natural gas, combustion efficiency at 2.0, 3.0, 5.0, 7.0 and
@@ -263,7 +251,7 @@ marked otherwise. Numbers read off a figure are labelled "read from Fig. N".
   well-designed natural gas-fired systems, an excess air level of 10% is
   attainable", and "boiler efficiency can be increased by 1% for each 15%
   reduction in excess air or 40°F reduction in stack gas temperature" [S25].
-- **The oxygen loop's numbers (added 2026-11-23; read twice unless said).**
+- **The oxygen loop's numbers (read twice unless said).**
   Oxygen follows the air and fuel flows through a first-order lag, "TAIR =
   6.492 s", and [S3]'s unit runs at 2.5 % oxygen [S3, pp. 61 and 63]. In the
   control contest built on [S3]'s model the air flow alone has a rate limit,
@@ -308,13 +296,13 @@ automatics cannot cope [S4, p. 1; S10; S12].
 
 ## How often each window occurs
 
-Added 2026-11-08 for the frequency-weighted headline. No source in this record
-gives how often a unit runs back or trips a feed pump, or how its hours split
-between full and part load; [S3] has setpoints "change several times during
-every 24 h", and [S10] calls runback tests necessary after any change to the
-gas pass, fans or mills. The weights are therefore ours (PHYSICS.md).
+No source in this record gives how a unit's hours split between full and part
+load. [S3] has setpoints "change several times during every 24 h", and [S10]
+calls runback tests necessary after any change to the gas pass, fans or mills.
+The upsets' rates are below [ST1, ST2]; the other weights are ours
+(PHYSICS.md).
 
-### Stream numbers, second search (2026-11-11)
+### Stream numbers
 
 Every figure below was read once and confirmed on a second fetch; the
 Spurlock rows were read a third time.
@@ -328,7 +316,7 @@ Spurlock rows were read a third time.
   pump lube oil leak) and 67.05 h (feed pump motor tripped on bearing
   temperature) [ST1]. Median 2.775 h, range 0.35 to 67 h. The stream's
   runback and feed pump trip regimes last, and hold the unit back for,
-  2.775 h on average (was 1 h, ours). Three damper faults (ID fan control
+  2.775 h on average. Three damper faults (ID fan control
   damper, FD fan inlet damper; 10 to 45 MW for 7.8 to 53 h) are left out:
   they trim the load, they do not run the unit back. On units 2 to 4 the
   derates left 37 to 56 % of capacity (the log's Cap over Red plus Cap).
@@ -340,8 +328,8 @@ Spurlock rows were read a third time.
   all of them trips), with pump outages of "about 3 days" on average
   [ST2, sec. 3.6], the repair time while a spare pump runs. Family range:
   0.5 ID fan runbacks and 0.75 to 1.25 feed pump trips a unit-year. The
-  weights are kept: they move the scored headline, so the owner decides. The
-  stream delivers one upset a visit of these regimes (PHYSICS.md, the stream).
+  weights take 0.5 and 1 a unit-year (owner, 2026-11-11), and the stream
+  delivers one upset a visit of these regimes (PHYSICS.md, the stream).
 - **Load changes a day.** Not found as a count. [S24] calls a load follow
   significant above 15 to 20 % of capacity and gives typical sizes of 30 to
   35 %, but no number a year. Searched: [S24], WECC and Intertek's 2020
@@ -445,14 +433,14 @@ Sources for this section:
   1; Fig. S3). https://www.agora-energiewende.org/fileadmin/Projekte/2017/Flexibility_in_thermal_plants/115_flexibility-report-WEB.pdf
 - [S20] "FSSS logic presentation", Hub Power Station (CFB boiler), SlideShare.
   https://www.slideshare.net/MuhammadAsif771197/fssslogic-presentation-modifiedv11pptx
-  (fetched once, 2026-11-08).
+  (fetched once).
 - [S21] US 4433646 A, "Boiler water trip system", Babcock and Wilcox Co., 1984.
-  https://patents.google.com/patent/US4433646A/en (fetched once, 2026-11-08).
+  https://patents.google.com/patent/US4433646A/en (fetched once).
 - [S22] Elexon, "Elexon insights: system prices 2018": "in 59% of Settlement
   Periods the System Price was between £30/MWh and £60/MWh"; average System
   Price £41.39/MWh when long, £78.84/MWh when short.
   https://www.elexon.co.uk/bsc/data/system-prices-analysis-report/elexon-insights-system-prices-2018/
-  (fetched once, 2026-11-08).
+  (fetched once).
 - [S22b] Swansea University paper (cronfa 68151, 2024), citing Elexon: average
   annual imbalance price £44.61/MWh in 2017 to 2020 and £156.20/MWh in 2021 to
   2022. https://cronfa.swan.ac.uk/Record/cronfa68151 (read from a search
@@ -460,28 +448,28 @@ Sources for this section:
 - [S23] FOSSEE, Engineering Thermodynamics, chapter 12 (vapour power cycles),
   examples 12.4 to 12.6: ideal-cycle steam rates of 2.18, 3.85 and 4.51 kg/kWh.
   https://tbc-python.fossee.in/convert-notebook/Engineering_Thermodynamics/ch12.ipynb
-  (fetched once, 2026-11-08). Textbook cycles, not plant data.
+  (fetched once). Textbook cycles, not plant data.
 - [S24] N. Kumar, P. Besuner, S. Lefton, D. Agan, D. Hilleman (Intertek
   APTECH), "Power Plant Cycling Costs", NREL/SR-5500-55433, April 2012, Table
   1-1 (pp. 12 to 13) and p. 11: lower-bound C&M cost per significant load
   follow (more than 15 to 20 % of capacity), median $1.92/MW for gas-fired
   steam units and $3.34/MW for small subcritical coal (2011 $); faster-ramp
   multipliers preliminary (footnote 5).
-  https://docs.nlr.gov/docs/fy12osti/55433.pdf (fetched once, 2026-11-09).
-  Read again on 2026-11-23 from the OSTI copy,
+  https://docs.nlr.gov/docs/fy12osti/55433.pdf (fetched once). Read again
+  from the OSTI copy,
   https://www.osti.gov/servlets/purl/1046269: the load follow medians match.
   The same table's hot start row, C&M cost per MW of capacity, median with the
   25th to 75th centile: small subcritical coal $94 (79 to 131), large
   subcritical coal $59 (39 to 68), gas-fired steam $36 (25 to 42).
 - [S25] US Department of Energy, "Improve Your Boiler's Combustion
-  Efficiency", Steam Tip Sheet #4. Two copies read on 2026-11-23:
+  Efficiency", Steam Tip Sheet #4. Two copies read:
   https://docs.nlr.gov/docs/fy02osti/31496.pdf (2002) and
   https://www.energy.gov/sites/prod/files/2014/05/f16/steam4_boiler_efficiency.pdf
   (2012); the table and both sentences match.
 - [S26] F. Morilla (UNED), "Benchmark 2009-10", Grupo Temático de Ingeniería
   de Control de CEA: the boiler control contest on [S3]'s model.
   https://www.dia.uned.es/~fmorilla/benchmark09_10/BenchmarkIC2009_10.pdf
-  (read once, 2026-11-23).
+  (read once).
 - [S27] Yokogawa, "Model ZR22G, ZR402G, and ZR202G Direct In Situ Zirconia
   Oxygen Analyzers", General Specifications GS 11M12A01-01E.
   https://yokogawa.com/pdf/provide/E/GW/GS/0000004611/0/GS11M12A01-01E.pdf

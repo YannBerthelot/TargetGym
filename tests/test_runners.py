@@ -274,6 +274,19 @@ def test_the_shipped_oracle_reads_the_state_and_the_expert_does_not():
     assert not isinstance(R.baseline_policy(spec, "pid", params), tg.FullState)
 
 
+def test_the_recorders_mpc_reads_the_state_and_keeps_its_planner():
+    """``mpc_policy``, what scripts/record_baselines.py rolls out, is an MPC on
+    the true state, so it says so, and it still exposes its planner for the
+    solver report the recorder reads afterwards."""
+    import target_gym as tg
+
+    spec, params = _short()
+    policy = R.mpc_policy(spec, spec.make_env(), params)
+    assert isinstance(policy, tg.FullState)
+    assert callable(policy.controller.solver_report)
+    assert R.one_episode(spec, params, policy)["read_state"] is True
+
+
 def test_an_episode_record_says_whether_its_policy_read_the_state():
     import target_gym as tg
     from target_gym import eval as E

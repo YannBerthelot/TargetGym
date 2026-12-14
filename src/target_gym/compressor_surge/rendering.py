@@ -90,13 +90,26 @@ def _draw_map(ax, state, params, opening, control_line):
     u, v = _to_axes(phi[keep], psi[keep])
     ax.plot(u, v, color=rk.CYAN, lw=2.0, zorder=3)
 
-    # Surge line at the peak (the trip) and the controller's control line.
+    # The map's surge line at its peak and the controller's control line, and
+    # the machine's own surge line, off the map by the hidden ``line_shift``.
     phi_surge = 2.0 * params.W
     u_s, _ = _to_axes(phi_surge, _PSI_LO)
     ax.plot([u_s, u_s], [_Y0, _Y1], color=rk.RED, lw=1.4, zorder=2)
     rk.label(
         ax, float(u_s) - 0.01, _Y1 + 0.03, "SURGE", color=rk.RED, size=7, ha="right"
     )
+    shift = float(state.line_shift)
+    if shift:
+        u_t, _ = _to_axes(phi_surge * (1.0 + shift), _PSI_LO)
+        ax.plot([u_t, u_t], [_Y0, _Y1], color=rk.RED, lw=1.0, ls=":", zorder=2)
+        rk.label(
+            ax,
+            float(u_t) - 0.01,
+            _Y0 + 0.04,
+            "machine ●",
+            color=rk.PURPLE,
+            ha="right" if shift < 0 else "left",
+        )
     u_c, _ = _to_axes(phi_surge * (1.0 + control_line), _PSI_LO)
     ax.plot([u_c, u_c], [_Y0, _Y1], color=rk.AMBER, lw=1.0, ls="--", zorder=2)
     rk.label(
@@ -216,7 +229,8 @@ def render_compressor_surge(state, params, step, history):
             rk.GREEN,
             bipolar=True,
             neg_color=rk.RED,
-            target_frac=control_line / _MARGIN_HI,
+            # A bipolar bar's markers read 0..1 across the whole bar.
+            target_frac=0.5 * (1.0 + control_line / _MARGIN_HI),
         ),
         rk.Gauge(
             "DEMAND DEV",

@@ -36,6 +36,9 @@ class PlaneTECSParams:
     alpha_max: float = 0.19
     dt: float = 1.0
     tecs: TECSParams = AIRLINER
+    #: AIM's level-off (``level_off``), on the clearance task only: a level
+    #: change's last 1,000 ft. A tracked profile (plane_sine) is no clearance.
+    level_off: bool = struct.field(pytree_node=False, default=False)
 
 
 @struct.dataclass
@@ -45,13 +48,38 @@ class PlaneTECSState:
     tecs: TECSState = struct.field(default_factory=TECSState)
 
 
+#: ATC's level-off [AIM 4-4-10]: "attempt to climb/descend at a rate of between
+#: 500 and 1,500 fpm for the last 1,000 feet". The recipe flies the middle of
+#: that range, 1,000 fpm, as TECS_CLMB_MAX and TECS_SINK_MAX inside the last
+#: 1,000 ft (owner, 2026-12-06: plane_energy's expert levels off as AIM asks).
+LEVEL_OFF_HEIGHT = 1000.0 * 0.3048
+LEVEL_OFF_RATE = 1000.0 * 0.3048 / 60.0
+
+
+def level_off(tecs: TECSParams, z, level, xp=jnp) -> TECSParams:
+    """``tecs`` with its climb and sink limits at ``LEVEL_OFF_RATE`` while the
+    aircraft at ``z`` is within ``LEVEL_OFF_HEIGHT`` of its cleared ``level``."""
+    near = xp.abs(level - z) < LEVEL_OFF_HEIGHT
+    return tecs.replace(
+        climb_max=xp.where(
+            near, xp.minimum(tecs.climb_max, LEVEL_OFF_RATE), tecs.climb_max
+        ),
+        sink_max=xp.where(
+            near, xp.minimum(tecs.sink_max, LEVEL_OFF_RATE), tecs.sink_max
+        ),
+    )
+
+
 def plane_tecs_step(params, state, obs, xp=jnp):
     """One step of the expert: ``([throttle, pitch demand], new_state)``."""
     z, z_dot, gamma = obs[..., 1], obs[..., 2], obs[..., 5]
     # TECS holds airspeed, from air data [TECS], not ground speed.
     v = obs[..., 10]
+    tecs_params = (
+        level_off(params.tecs, z, obs[..., 6], xp) if params.level_off else params.tecs
+    )
     power, pitch, tecs = tecs_step(
-        params.tecs, state.tecs, z, z_dot, v, obs[..., 6], obs[..., 9], 0.0, xp
+        tecs_params, state.tecs, z, z_dot, v, obs[..., 6], obs[..., 9], 0.0, xp
     )
     theta_cmd = xp.clip(pitch, gamma - params.alpha_max, gamma + params.alpha_max)
     action = xp.stack([power, theta_cmd / PITCH_DEMAND_MAX], axis=-1)
@@ -61,3 +89,10 @@ def plane_tecs_step(params, state, obs, xp=jnp):
 def make_plane_pid_controller() -> _pid_mod.Controller:
     """The 2D aircraft's expert, TECS, as a ``Controller``."""
     return _pid_mod.Controller(PlaneTECSParams(), PlaneTECSState(), plane_tecs_step)
+
+
+def make_plane_energy_pid_controller() -> _pid_mod.Controller:
+    """plane_energy's expert: TECS with AIM's level-off on each clearance."""
+    return _pid_mod.Controller(
+        PlaneTECSParams(level_off=True), PlaneTECSState(), plane_tecs_step
+    )

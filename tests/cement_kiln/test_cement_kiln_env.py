@@ -440,3 +440,27 @@ def test_reset_starts_lined_out(params):
         assert 0.005 < float(discharge_lime(state)) < 0.021
         assert params.target_lime_range[0] <= float(state.target_lime)
         assert float(state.target_lime) <= params.target_lime_range[1]
+
+
+# ---------------------------------------------------------------------------
+# 5. Doing nothing (v1 item 4's ``nothing`` line, ``record_v1.Hold``)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("fuel, rpm", [(None, None), (1.5, 3.0)])
+def test_the_held_action_keeps_the_fuel_and_speed_where_they_are(params, fuel, rpm):
+    """``initial_action(state)`` is the raw action that holds the coal feed and
+    the kiln speed where ``state`` has them: at the reset (1.78 kg/s, 3.0 rpm)
+    and anywhere else in the range."""
+    env = CementKiln()
+    key = jax.random.PRNGKey(3)
+    _, state = env.reset_env(key, params)
+    if fuel is not None:
+        state = state.replace(fuel=jnp.asarray(fuel), rpm=jnp.asarray(rpm))
+    want = (float(state.fuel), float(state.rpm))
+    _, after, _, _, _ = env.step_env(
+        key, state, env.initial_action(state, params), params
+    )
+    # float32: a raw action in [-1, 1] mapped back onto 1.2 to 2.4 kg/s
+    assert float(after.fuel) == pytest.approx(want[0], rel=1e-6)
+    assert float(after.rpm) == pytest.approx(want[1], rel=1e-6)

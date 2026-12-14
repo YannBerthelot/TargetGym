@@ -1,6 +1,6 @@
 """The zero-shot transfer track: a policy designed on the simulator, scored on
-a split's hidden plants with certified values (docs/proposals/
-sim-to-real-0.8.0.md, section 2). Not hashed into any fingerprint."""
+a split's hidden plants with certified values. Not hashed into any
+fingerprint."""
 
 from __future__ import annotations
 

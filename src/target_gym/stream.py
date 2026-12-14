@@ -1,4 +1,4 @@
-"""The stream: a task run as a continuing plant (docs/proposals/long-strata.md, Part A).
+"""The stream: a task run as a continuing plant (docs/proposals/long-strata.md).
 
 A task's ``step_env`` is a window's step; ``StreamEnv`` runs it with no window. It
 never signals ``terminated`` (a trip restarts the plant inside the task), and signals
@@ -9,17 +9,17 @@ Between those, the world keeps time on its own:
 - each scenario's events start at its rate, through the task's ``start_event`` hook;
 - every draw of the world, the task's own step keys included, comes from the stream's
   seed and the step, so the policy and the learner's key never move it (common
-  random numbers, S2);
+  random numbers);
 - the observation is the task's own: no clock and no scenario label.
 
-A scoring run (R2) pins one scenario, burns in for a hidden ``B`` drawn in
+A scoring run pins one scenario, burns in for a hidden ``B`` drawn in
 ``[b_min, 2 b_min)`` with the scenario's events at their rate, then places exactly
 ``count`` events at distinct uniform steps of the scored part ``S``. Its rate is the
 scenario's ``pinned_events_per_h`` where it has one, else ``events_per_h``: a pinned
 run is one long visit, and where draws are absorbed it needs its own rate to see the
 stream's events per scenario hour. ``max_events`` must hold the ceiling of the
-expected count; a scoring run given fewer slots refuses to start. ``info["scored"]``
-marks the scored steps.
+expected count; a scoring run given fewer slots refuses to start.
+``info["scored"]`` marks the scored steps.
 
 Draws and keys::
 
@@ -70,7 +70,7 @@ def _event_rate(scenario, pinned: bool) -> float:
 def make_stream(name: str, **kwargs) -> "StreamEnv":
     """Registry task ``name`` as a stream over its scenario suite, at its scored
     params. A task opts in with ``STREAM_READY = True`` on its env, once its events
-    end, its cycles wrap and its rates are set (long-strata draft 4, S1)."""
+    end, its cycles wrap and its rates are set."""
     from target_gym import scenarios
     from target_gym.registry import REGISTRY
 

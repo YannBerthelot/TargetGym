@@ -1,8 +1,7 @@
 """Documented deviations, one module a task: subclasses of the task's
 environment that add physics its design model leaves out (its ``PHYSICS.md``
-lists them), each with a magnitude whose zero is the design model bit for bit
-(``docs/proposals/sim-to-real-0.8.0.md``, section 3). They live outside the
-task packages, so no fingerprint hashes them."""
+lists them), each with a magnitude whose zero is the design model bit for bit. They live outside the task packages, so no fingerprint hashes
+them."""
 
 import dataclasses
 

@@ -275,6 +275,7 @@ def render_wind_turbine(state, params, step, history):
             rk.ORANGE,
             bipolar=True,
             neg_color=rk.ORANGE,
+            hidden=True,  # the controller reads the nacelle's acceleration only
         ),
         rk.Gauge(
             "ROTOR",
