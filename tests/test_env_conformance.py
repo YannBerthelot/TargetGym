@@ -611,6 +611,17 @@ def test_step_env_is_jittable(spec):
     assert float(reward_j) == pytest.approx(float(reward_e), rel=1e-4, abs=1e-4)
 
 
+#: The reward's vmap-against-single gap, where a task's cost amplifies float32
+#: rounding past the default 1e-4 (owner, 2026-12-14): plane3d_circle's path cost
+#: (d / e_floor_path)^2 reads d = |x - c| - R, a cancellation at R 8 to 12 km,
+#: where float32's step in |x - c| is 2^-10 m. The two programs' states agree to
+#: that step; two steps' disagreement at d up to e_floor_path, 3 m, move the cost
+#: by at most 2 * 3 * (2 * 2^-10) / 3^2 = 1.3e-3 (seed 1: one step at d = 1.547 m,
+#: 3.4e-4). Per step, so no episode length enters: each step recomputes it from
+#: the state.
+REWARD_VMAP_ATOL = {"plane3d_circle": 1.3e-3}
+
+
 def test_env_is_vmappable_over_seeds(spec):
     """Batched rollout is the point of a JAX env: reset+step must vmap."""
     env, params = spec.make_env(), spec.make_test_params()
@@ -643,7 +654,8 @@ def test_env_is_vmappable_over_seeds(spec):
         np.testing.assert_allclose(
             obs2[i], obs_i, atol=1e-4 + 1e-6 * scale, err_msg=f"seed row {i}"
         )
-        assert float(rewards[i]) == pytest.approx(float(reward_i), rel=1e-4, abs=1e-4)
+        atol = REWARD_VMAP_ATOL.get(spec.name, 1e-4)
+        assert float(rewards[i]) == pytest.approx(float(reward_i), rel=1e-4, abs=atol)
         assert bool(terminated[i]) == bool(terminated_i)
 
 
