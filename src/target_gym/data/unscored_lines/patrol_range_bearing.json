@@ -57,7 +57,7 @@
   208,
   209
  ],
- "stamp": "patrol_range_bearing-v6",
+ "stamp": "patrol_range_bearing-v7",
  "task": "patrol_range_bearing",
  "weights": {
   "normal": 1.0

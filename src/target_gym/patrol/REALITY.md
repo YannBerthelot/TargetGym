@@ -19,7 +19,7 @@ its page, except where its source is marked "read once".
 | Named property | An economic trade next to a limit, around a hidden variable. The saving grows toward the vortex core, where the trim disturbance steepens, the ride degrades and a wake crossing ends the run. The wake's position is predicted, never measured |
 | Structure | The lead's wingtip vortex pair, drifting with the wind and sinking behind it; the trail aircraft's wingtip in its upwash |
 
-| Signature entry | Family | Task (`wake_surf-v3`) |
+| Signature entry | Family | Task (`wake_surf-v4`) |
 |---|---|---|
 | Delay: time in trail, the wake's age at the trail aircraft | 5 to 15 s, 0.5 to 2 nm nose to tail [N3 I]; just under 6 s at 4,000 ft [N1]; 3 km or 1.2 to 1.5 nm behind for the A350 pair [A1, A2, A3] | 12 to 16 s (2.8 to 3.7 km at M 0.78) |
 | Distance in trail, in spans | about 50, "the larger end of the presumed usable range" [N1]; about 20 at 4,000 ft for a large freighter [W1] | 78 to 103 |

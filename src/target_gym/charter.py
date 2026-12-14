@@ -52,12 +52,11 @@ TRIPS_PER = 30
 #: J2's hash seeds are drawn at or above this, apart from the ladder's 100-109 and
 #: the scoring seeds.
 J2_SEED_FLOOR = 1000
-#: J4's scoring seeds, the same in every scenario, set at the tag, read once by the
-#: one final scoring run (owner, 2026-11-27, "Fixed seeds, run-level bootstrap": no
-#: stop rule adds seeds after a look).
+#: J4's scoring seeds, the same in every scenario, read once by the one final
+#: scoring run: no stop rule adds seeds after a look.
 ANCHOR_SEEDS = tuple(range(200, 210))
 #: The validation block, the same in every scenario: checkpoints and
-#: hyperparameters are chosen here, never on the scoring seeds (the review's M6).
+#: hyperparameters are chosen here, never on the scoring seeds.
 VALIDATION_SEEDS = tuple(range(300, 350))
 #: Each scored task's noise floor, one file per task (``noise_floor``).
 NOISE = DATA / "noise_floor"
@@ -66,9 +65,11 @@ DEFAULT_TIE = 1e-3
 #: Rows that are test fixtures, not tasks.
 FIXTURES = ("first_order",)
 #: Tasks whose reference is the shipped expert (reference_ladder ``--expert``).
-EXPERT_REFERENCE = ("reactor",)
-#: Tasks whose oracle may not be run, with the reason J3 prints. pH's oracle was
-#: rebuilt for the job score on the shared solver (#199), so it is measured.
+#: plane3d_racetrack's is its L1 guidance over TECS at green dot, tuned by
+#: ArduPilot's guide (docs/proposals/v1-plane3d-racetrack.md, item 3); plane's
+#: is its shipped TECS expert (owner, 2026-12-07, relayed).
+EXPERT_REFERENCE = ("reactor", "overhead_crane", "plane3d_racetrack", "plane")
+#: Tasks whose oracle may not be run, with the reason J3 prints.
 MPC_NOT_MEASURED: dict[str, str] = {
     "distillation": (
         "the oracle is being rebuilt in its own PR (owner, 2026-11-13); its "
@@ -78,23 +79,9 @@ MPC_NOT_MEASURED: dict[str, str] = {
 #: Keys of a data file that only describe its run.
 _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 
-#: The flagship (charter Words and J5): the scored suite, the owner's choice of
-#: 2026-11-24. This is the one place its membership is written. The results,
-#: the headline, the radar and the records held current all follow it, and a
-#: task outside it ships registered, not scored. A task joins by the bar the
-#: owner set the same day: a review score of 8 or more, a room whose interval
-#: is above 1 from a converged ceiling, J2 and the sweep (B7) passed, and its
-#: plant, reference and tests merged. cstr left it for 0.8.0 (owner, picker
-#: 2026-11-27, "Registered, not scored") and rejoined it once its observation-only
-#: MPC showed room under the v1 task protocol (owner, picker 2026-11-28, "Score it
-#: again"; docs/proposals/v1-cstr.md). compressor_surge and ph_neutralization,
-#: parked since 2026-11-28, left it when the v1 records replaced the charter's
-#: (owner, picker 2026-11-29, "v1 records replace them"). wind_turbine joined
-#: under the v1 task protocol as 0.8.0's fifth task, on its prices' picks (owner,
-#: picker 2026-11-30, "Wind, on its session's picks"; docs/proposals/v1-wind-turbine.md).
-#: distillation joined once its observation-only MPC beat the frozen cascade
-#: with an interval above zero on PR 228's score (owner, picker 2026-11-29;
-#: +6.6 % on 2026-11-30).
+#: The flagship (charter Words and J5): the scored suite. This is the one place
+#: its membership is written; the results, the headline, the radar and the records
+#: held current all follow it, and a task outside it ships registered, not scored.
 #:
 #: A task joins with the owner's pick by appending its name here, on a line of
 #: its own, and one entry in each place that reads the set: the same name in
@@ -104,7 +91,8 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: it as a ladder task; if it joins ``EXPERT_REFERENCE``, its name in the
 #: expected lists of the two tests that hard-code the tasks the recorder can
 #: run, ``tests/test_charter.py``'s
-#: ``test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_reactor`` and
+#: ``test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_the_expert_references``
+#: and
 #: ``test_charter_tasks_leave_out_extra_tasks``; what its ceiling reads in
 #: ``CEILING_READS``, with a few of its words in
 #: ``tests/test_ceiling_foresight.py``'s ``NAMED``; its observation ranges in
@@ -129,18 +117,16 @@ FLAGSHIP = (
     "cstr",
     "wind_turbine",
     "distillation",
+    "glass_furnace",
+    "overhead_crane",
+    "plane3d_racetrack",
+    "plane",
 )
 
-#: What each scored task's ceiling reads that its policy does not observe (owner,
-#: picker 2026-11-25, "Report foresight, name it plainly"): the ceiling stays the
-#: room's top, and its page says so in these words. Each list is taken from the
-#: ceiling's code: ``pc_gym.foresight`` plans on the seed's own keys from the
-#: true state, so it knows every draw ahead; hvac's ``ceiling_data`` reads the
-#: weather's path off the episode's keys; the reactor's ceiling
-#: (``scripts/reactor_ipopt.py``, ``reactor.oracle`` with a seed) starts from the
-#: simulated state and reads the load's wobble the key draws. What is hidden is
-#: the env's state and draws against its observation table. Kept here, outside
-#: every fingerprint, so a wording change stales no record.
+#: What each scored task's ceiling reads that its policy does not observe: the
+#: ceiling stays the room's top, and its page says so in these words. What is
+#: hidden is the env's state and draws against its observation table. Kept here,
+#: outside every fingerprint, so a wording change stales no record.
 CEILING_READS = {
     # reactor/env.py: Xe_hat, I_hat and their tilts in the state, boron in the
     # core (obs 7 is the boronmeter, 20 min late), load_wobble keyed on demand_key.
@@ -161,9 +147,7 @@ CEILING_READS = {
         "the richer feed or the cooling water's failure)",
     ),
     # wind_turbine/oracle.py ``ceiling_data``: the wind and the rating after every
-    # step, read off a run on the episode's keys; the state's mean wind,
-    # turbulence and the rotor filter's lags; the gust's and the curtailment's
-    # draws. The policy reads the anemometer and the rating now.
+    # step, and the state's mean wind, turbulence and rotor-filter lags.
     "wind_turbine": (
         "the wind the rotor will see, step by step, from the episode's draws",
         "when the gust comes and how strong it is",
@@ -178,6 +162,35 @@ CEILING_READS = {
         "the feed's composition",
         "when the feed's rate and composition steps come, and their sizes",
     ),
+    # glass_furnace/oracle.py with a seed: the true state and the episode's keys, so
+    # every walk innovation ahead and both events drawn at reset. The policy reads
+    # four couples and the cold end's fining and defects, the pull now and 8 h
+    # ahead, the cullet and the batch line (env_jax.OBS_NAMES).
+    "glass_furnace": (
+        "the glass's temperature and fining through the tank",
+        "the gas's heating value, the blanket's thickness and the sulfate, now and "
+        "ahead",
+        "when the gas swing comes and which way",
+        "when the pull changes, past its 8 h notice",
+    ),
+    # overhead_crane/env.py: the drive's acceleration a and the swing's rate
+    # omega are states the observation leaves out (it reads the trolley's
+    # position and speed, the rope and the camera's angle); the move is drawn at
+    # the reset and its target observed, so nothing ahead is drawn.
+    "overhead_crane": (
+        "the swing's rate, where the policy reads only the camera's angle",
+        "the drive's acceleration",
+    ),
+    # plane3d/oracle_hold.py: the set-point MPC plans on the plant's physics at
+    # the scenario's params, its turbulence zeroed, from the estimator's belief;
+    # the steady wind along x is a param, which the policy reads only through
+    # its ground speed against its airspeed and heading.
+    "plane3d_racetrack": ("the steady wind aloft its scenario sets",),
+    # oracles/aircraft_setpoint.py: the set-point MPC plans on the plant's own
+    # step at the scenario's params, its turbulence zeroed and no wave foretold,
+    # from the estimator's belief; the mass is a param (initial_mass, which
+    # heavy_high and light_low set), and the observation carries no mass.
+    "plane": ("the aircraft's mass, which its scenario sets",),
 }
 
 SCORED, UNDER_REVIEW, EXTRA, FIXTURE = "scored", "under review", "extra", "fixture"
@@ -201,9 +214,8 @@ def status(name: str) -> str:
 def charter_recorded() -> tuple[str, ...]:
     """The scored tasks whose records are the charter's and are held current:
     those not yet frozen. A frozen task is checked against its v1 record
-    (``v1.record``), and its charter rows, baseline rows and protocol row are
-    kept but not held current (owner, picker 2026-11-29, "v1 records replace
-    them")."""
+    (``v1.record``); its charter, baseline and protocol rows are kept but not
+    held current."""
     from target_gym import v1
 
     frozen = v1.frozen()
@@ -212,9 +224,8 @@ def charter_recorded() -> tuple[str, ...]:
 
 def charter_tasks(rows_dir: pathlib.Path = ROWS_DIR) -> list[str]:
     """The candidates the recorder can run: every task with a ladder row, less
-    the fixtures and the Extra tasks, plus the expert-reference tasks. Only
-    the flagship's records are held current (owner's decisions, 2026-11-15
-    for Extra and 2026-11-24 for every task outside the flagship)."""
+    the fixtures and the Extra tasks, plus the expert-reference tasks. Only the
+    flagship's records are held current."""
     from target_gym.registry import REGISTRY
 
     if not rows_dir.is_dir():
@@ -264,9 +275,9 @@ def j2_seeds(commit: str, weights: dict) -> dict:
     return out
 
 
-#: The shared gate rules (owner, 2026-11-27, "Shared rules, then ship"). Nulls: a
-#: null that beats the reference by under ``NULL_MARGIN`` of the reference's cost is
-#: "not held", reported, not a failure; a win of ``NULL_MARGIN`` or more fails.
+#: The shared gate rules. Nulls: a null that beats the reference by under
+#: ``NULL_MARGIN`` of the reference's cost is "not held", reported, not a failure; a
+#: win of ``NULL_MARGIN`` or more fails.
 NULL_MARGIN = 0.01
 #: Ceiling: converged when the kept plans had no capped or failed solve, the two
 #: best foresight starts' J agree within ``CEILING_AGREE`` of the kept J, and, where
@@ -511,10 +522,9 @@ def ceiling_line(stored: dict, weights: dict, agreement: bool = True):
     """A ``data/oracle_ceilings`` file as a J3 line, or ``NOT_MEASURED`` where it
     holds no per-seed costs. Converged: every seed's solver status 0 or 2 with no
     cap or fall-back (foresight), or every seed converged (shooting), and, with
-    ``agreement``, the file's stop rule recorded as converged (the shared rule,
-    2026-11-27: not recorded is not measured, so not converged). A file that
-    records ``per_seed_converged`` carries it on each scenario, which
-    ``best_known`` reads for an MPC line."""
+    ``agreement``, the file's stop rule recorded as converged (not recorded is not
+    measured, so not converged). A file that records ``per_seed_converged`` carries
+    it on each scenario, which ``best_known`` reads for an MPC line."""
     scenarios, converged = {}, []
     for s, v in stored.get("scenarios", {}).items():
         costs = v.get("ceiling_costs", v.get("ceiling_per_seed"))
@@ -746,7 +756,7 @@ def current(task: str) -> dict:
     )
     j2 = _digest(ref, nulls, sweep, J2_TOTAL, J2_PER_SCENARIO, TRIPS_PER)
     fps = {"reference": ref, "nulls": nulls, "mpc": mpc, "ceiling": ceiling}
-    # the anchor's line records the actuators' travel and reversals (review M8)
+    # the anchor's line records the actuators' travel and reversals
     fps |= {"j2": j2, "anchor": _digest(ref, ANCHOR_SEEDS, "travel")}
     out = {
         "version": {"env": f"{task}-v{spec.version}", "stamp": stamp},
@@ -781,7 +791,7 @@ def stale_report(tasks=None) -> dict:
 
 
 def noise_floor(task: str, root: pathlib.Path = NOISE):
-    """``task``'s noise floor (the outside review's H3, owner 2026-11-27), or
+    """``task``'s noise floor, or
     ``NOT_MEASURED``: one controller run through two code paths on the scoring seeds
     of every scenario (``scripts/record_charter.py --noise-floor``). ``per_scenario``
     holds each seed's relative gap ``|x / b - 1|`` and ``floor`` the largest; the

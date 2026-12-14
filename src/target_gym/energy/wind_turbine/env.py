@@ -140,12 +140,8 @@ class WindTurbineParams(EnvParams):
     turbulence_lambda1: float = 42.0
     #: Kaimal longitudinal length scale over Lambda1 [S19].
     kaimal_factor: float = 8.1
-    #: The mean wind's correlation time in a stream, s: its score is an
-    #: Ornstein-Uhlenbeck process of this time, and the mean wind its quantile
-    #: on ``v_mean_range``, uniform in the long run as a window draws it
-    #: (``mean_wind``). At a switch the range's ends move to the new regime's
-    #: over the same time, a first-order lag, so the mean wind does not jump
-    #: (owner, 2026-11-11). 0, as a window has it: the mean wind holds its draw.
+    #: The mean wind's correlation time in a stream, s (``mean_wind``; owner,
+    #: 2026-11-11). 0, as a window has it: the mean wind holds its draw.
     v_mean_tau: float = 0.0
     #: Reference wind of the class, m/s (ours: class I, 50 m/s [S13]); only
     #: the gust's 1.35 (Ve1 - V) branch reads it, which never binds here.
@@ -200,8 +196,7 @@ class WindTurbineParams(EnvParams):
     max_steps_in_episode: int = 2400
 
     # ---- Score (rule 15), in dollars: lost production, tower and pitch wear ----
-    # Every price sourced but the callout (owner, 2026-11-29, "Published load,
-    # source all"; 2026-11-30, the brackets' picks).
+    # Every price is sourced except the callout (owner, 2026-11-29 and 2026-11-30).
     reward_version: int = 4
     #: Value of lost production, $/MWh: NREL's land-based LCOE for 2022 [S27
     #: slide 62], the review the costs below come from. Bracketed by wind's 2023
@@ -223,11 +218,9 @@ class WindTurbineParams(EnvParams):
     fatigue_exponent: float = 4.0
     #: The design rates, (MN m)^m of rainflow damage and deg per step: 20 years
     #: at these use the tower and the pitch system up exactly. The tower's is a
-    #: published 20-year load: a DEL of 86 MN m over 2e6 cycles at slope 4, the
-    #: NREL 5 MW under ROSCO's feedback, class 1A, the fourth-power mean over
-    #: the 12 to 24 m/s bins at neutral stability [S25 Fig. 13]. The pitch's is
-    #: the top of ROSCO's accumulated travel there, 0.41 to 0.77 deg/s [S25
-    #: Figs. 13 and 14, read off the figures]; no design travel is published.
+    #: DEL of 86 MN m over 2e6 cycles at slope 4 [S25 Fig. 13], the pitch's the
+    #: top of ROSCO's accumulated travel, 0.41 to 0.77 deg/s [S25 Figs. 13 and
+    #: 14] (PHYSICS.md sec. 3).
     tower_damage_design: float = 2.0e6 * 86.0**4 / LIFE_STEPS
     pitch_travel_design: float = 0.19
     #: A trip's restart: an overspeed trip needs a manual reset [S21]; 2 h,
@@ -238,9 +231,8 @@ class WindTurbineParams(EnvParams):
     #: accepted unsourced).
     reset_callout: float = RESET_CALLOUT
     #: Per step of a restart, $: rated production lost at ``energy_price``,
-    #: plus the callout spread over the restart. Derived from the same numbers
-    #: as those fields, so the scored prices agree; a caller who changes one of
-    #: them changes this too.
+    #: plus the callout spread over the restart. Derived from the same constants
+    #: as those fields: a caller who changes one of them must change this too.
     failure_cost: float = (
         5.0 * 0.25 / 3600.0 * ENERGY_PRICE + RESET_CALLOUT / RESTART_STEPS
     )
@@ -417,8 +409,8 @@ def tower_damping(params: WindTurbineParams):
 
 
 def _table(table, tip_speed_ratio, pitch_deg):
-    """Bilinear between the table's nodes, held at its edges (beyond 30 deg
-    and outside 2 to 14.5 in tip speed ratio, PHYSICS.md, Deviations)."""
+    """Bilinear between the table's nodes, held at its edges (90 deg, and 2 and
+    14.5 in tip speed ratio; PHYSICS.md D3)."""
     lam, beta = jnp.broadcast_arrays(tip_speed_ratio, pitch_deg)
     return map_coordinates(
         jnp.asarray(table, lam.dtype),
@@ -737,10 +729,8 @@ def compute_velocity(
 
 def rotor_acceleration(state: "WindTurbineState", params: WindTurbineParams):
     """d omega / dt at ``state``, rad/s^2, in the free wind the rotor last saw:
-    the tower top held still. A turbine's controllers act on a speed with the
-    structure's motion filtered out of it [S1 Sec. 7.1; S2 Sect. 2.1]; read
-    through the tower top's velocity, the supervisor closed a loop through the
-    tower and rang it at its first mode (2026-12-04)."""
+    the tower top held still, as a turbine's controllers filter the structure's
+    motion out of the speed [S1 Sec. 7.1; S2 Sect. 2.1] (PHYSICS.md D13)."""
     position = jnp.stack(
         [
             state.omega,
@@ -842,23 +832,11 @@ def supervisor_level(state: "WindTurbineState", params: WindTurbineParams):
     """The overspeed supervisor's level s in [0, 1] at ``state``: how far the
     next step's commands are taken toward its protection (``compute_next_state``).
     s = sigmoid(h / eps), eps ``supervisor_width`` times rated speed, 0 with the
-    supervisor off. h is the larger, smoothly, of two run-ons past the
-    supervisor's speed, each of which misses a case the other holds (2026-12-02):
-
-    - ``supervisor_margin``: speed and acceleration, braked no faster than S1's
-      sensitivity at fine pitch allows. It holds a gust that rises while the
-      pitch turns (the extreme operating gust after its dip), but at a tip-speed
-      ratio near 4, in strong wind at fine pitch, turning toward feather first
-      raises Cp, and a rotor slowed by feathering and then sent to fine pitch at
-      20 to 25 m/s ran on to 1.21 to 1.37 times rated on it alone.
-    - ``run_on``: the rotor's own torque balance under the feather, which reads
-      that rise of Cp, in a wind rising as fast as the design gust can. Held
-      where it was, a rotor slowed and pitched fine as the extreme gust began to
-      rise ran on to 1.21 to 1.30 times rated (21 m/s, the gust's rise 9 m/s in
-      2.5 s).
-
-    On speed alone, a controller driving the pitch to fine at 25 m/s reaches
-    1.29 times rated with the supervisor at 1.10."""
+    supervisor off. h is the smooth maximum of two run-ons past the supervisor's
+    speed, each of which misses a case the other holds (PHYSICS.md D13):
+    ``supervisor_margin``, on speed and acceleration, and ``run_on``, the
+    rotor's own torque balance under the feather in a wind rising as fast as the
+    design gust can."""
     p = params
     width = p.supervisor_width * omega_rated(p)
     bound = supervisor_margin(state.omega, rotor_acceleration(state, p), p)

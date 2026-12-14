@@ -26,12 +26,17 @@ TASKS = (
     "cstr",
     "distillation",
     "hvac",
+    "plane3d_circle",
+    "plane3d_figure8",
+    "plane3d_heading",
+    "plane3d_racetrack",
     "reactor",
     "wind_turbine",
     "wake_surf",
     "patrol",
     "patrol_range_bearing",
 )
+TASKS += ("glass_furnace", "overhead_crane")
 
 
 def _fields(params):

@@ -119,13 +119,11 @@ class ReactorParams(EnvParams):
 
     # Thermal feedback coefficients (1/K). Both negative (stabilising).
     alpha_fuel: float = -3.0e-5  # Doppler (prompt, on fuel temperature)
-    # The moderator coefficient at the start of the cycle, where the core sits
-    # (1690 ppm): near zero there, ours, PHYSICS.md section 1 (physics review,
-    # finding 2, 2026-11-10).
+    # The moderator coefficient at the start of the cycle (1690 ppm), near zero
+    # there: ours, PHYSICS.md section 1.
     alpha_coolant: float = -12.0e-5  # on Tavg
     # The part-power axial shift's lumped coefficient (moderator and Doppler
-    # redistribution), kept at its value before the MTC moved so Krsko's +5 % delta
-    # I at half power holds: ours.
+    # redistribution), ours: set so Krsko's +5 % delta I at half power holds.
     alpha_tilt: float = -30.0e-5
     # Zero feedback at full power on program.
     T_fuel_ref: float = 1051.4  # K
@@ -154,7 +152,7 @@ class ReactorParams(EnvParams):
     #: (OAPS section 2.1) are set by the plant's piping and the flow its operator
     #: runs, so the delay is the family member's, the same every day; the family
     #: sweep draws it per member (ours.json). The shipped member sits in the middle
-    #: (owner, 2026-11-25; until then it was drawn at every reset).
+    #: (owner, 2026-11-25).
     boron_delay: int = 20
 
     # ---- The core's point in its fuel cycle (owner, 2026-11-15) ----
@@ -181,14 +179,12 @@ class ReactorParams(EnvParams):
     #: scale: 5 % of rated load a minute, the EUR's fastest return (REALITY.md
     #: section 6). It does not unload below ``restart_load``.
     turbine_rate: float = 0.05 / 60.0  # 1/s
-    #: The turbine takes no more load than its valves pass wide open: 105 % of its
-    #: rated flow at its rated steam (Wolf Creek's valves-wide-open heat balance),
-    #: and in proportion to the steam's pressure over the square root of its
-    #: temperature off it (Stodola's cone law, a condensing turbine). The steam is
-    #: saturated at the steam generator's temperature, ``ln p = a - steam_slope /
-    #: T`` through the steam table's 5.503 MPa at 270 C and 8.588 MPa at 300 C
-    #: (REALITY.md section 3; the fit is ours). Rated steam is the full-load
-    #: program's.
+    #: The turbine takes no more load than its valves pass wide open: 105 % of
+    #: rated flow at the full-load program's steam (Wolf Creek's heat balance),
+    #: scaled by pressure over the square root of temperature (Stodola's cone
+    #: law). Saturated steam, ``ln p = a - steam_slope / T`` through the steam
+    #: table's 5.503 MPa at 270 C and 8.588 MPa at 300 C (REALITY.md section 3;
+    #: the fit is ours).
     valve_margin: float = 1.05
     steam_slope: float = 4618.5  # K
     #: The turbine's loading stops while Tavg is this far or further under its
@@ -197,15 +193,12 @@ class ReactorParams(EnvParams):
     #: dilution follows (Vogtle UFSAR 7.7.1.4.3 and 7.7.2.4). It stops the loading
     #: only. 10 F, from a training card, not a plant document (REALITY.md section 4).
     loading_stop: float = 10.0 / 1.8  # K
-    #: The steam generators' safety valves hold the steam at the saturation
-    #: temperature of the lowest one's set pressure: 1176 psig, 8.21 MPa, 570.0 K
-    #: on the steam curve above. They are the heat sink when the reactor makes more
-    #: heat than the turbine takes, so they bound how hot the primary can sit at
-    #: part load (NUREG-1431 Bases B 3.7.1; the set pressure is two plants', from
-    #: search summaries, REALITY.md section 4). They open in proportion to the
-    #: pressure over it and pass the full-power steam ``relief_accumulation`` over
-    #: it (3 %, the code's accumulation for steam safety valves, from the
-    #: reviewer's memory, not opened).
+    #: The steam generators' safety valves hold the steam at the lowest one's set
+    #: pressure, 1176 psig (8.21 MPa, 570.0 K on the steam curve), so they bound
+    #: how hot the primary can sit at part load (NUREG-1431 Bases B 3.7.1; the set
+    #: pressure from search summaries, REALITY.md section 4). They pass the
+    #: full-power steam ``relief_accumulation`` over it: 3 %, the code's
+    #: accumulation, from the reviewer's memory, not opened.
     relief_temperature: float = 570.0  # K
     relief_accumulation: float = 0.03
 
@@ -214,8 +207,8 @@ class ReactorParams(EnvParams):
     # The coupling between the halves, set by the first axial harmonic's eigenvalue
     # separation: 283 pcm for Ringhals-4 in Pedersen et al.'s homogeneous model
     # (Progress in Nuclear Energy 202, table 3), so D = 283e-5 x nu Sigma_f x H^2 /
-    # (3 pi^2), derived. The thesis's own 0.405 cm is a thermal-group figure that
-    # couples them 12 times too weakly, 23 pcm (docs/proposals/reactor-coupling.md).
+    # (3 pi^2). The thesis's 0.405 cm is a thermal-group figure that couples them
+    # 12 times too weakly (docs/proposals/reactor-coupling.md).
     D_diffusion: float = 283e-5 * _NU_SIGMA_F * 365.8**2 / (3.0 * math.pi**2)  # cm
     alpha_power: float = 3.64e-16  # cm2 s, prompt power feedback
     Sigma_f: float = _SIGMA_F  # 1/cm
@@ -248,18 +241,17 @@ class ReactorParams(EnvParams):
     rho_Xe_full: float = 0.025  # = 2500 pcm
 
     # ---- Termination / safety bounds ----
-    n_min: float = 0.01  # near-shutdown — SCRAM
+    n_min: float = 0.01  # near shutdown: a scram
     precision_floor: float = 0.05  # K, the RTD reading's resolution
     n_max: float = 1.09  # the high-flux trip, 109 % of rated
     T_fuel_max: float = 1473.0  # K, well below UO2 melting (~3120 K)
     T_fuel_min: float = 500.0
     # K, ours: below saturation at the nominal 2250 psia, 618.0 K (IAPWS-IF97).
     T_coolant_max: float = 610.0
-    # The minimum temperature for criticality, 541 F at Salem. It is a limit with
-    # a time to act, not a trip: restore it or go to hot standby. No EDF figure is
-    # public, so the Westinghouse-family value is kept (the EDF units are of that
-    # family), and so is Salem's 15 min, both ours and unconfirmed: the NRC copies
-    # could not be opened (docs/proposals/reactor-plant-check.md, item 2).
+    # The minimum temperature for criticality, 541 F at Salem: a limit with a time
+    # to act, not a trip. No EDF figure is public, so the Westinghouse family's
+    # value and Salem's 15 min are used, both unconfirmed
+    # (docs/proposals/reactor-plant-check.md, item 2).
     T_avg_min: float = 556.0  # K
     floor_allowed: float = 900.0  # s below T_avg_min before hot standby, a trip
 
@@ -302,12 +294,11 @@ class ReactorParams(EnvParams):
     #: Days of burnup not yet diluted at reset: ours, the operator dilutes at least
     #: once a day. The day starts lined out that much below its Tavg program.
     carried_days_range: Tuple[float, float] = (0.0, 1.0)
-    #: Yesterday's axial iodine and xenon tilts (physics review, finding 3;
-    #: PHYSICS.md section 4): on a share of days equal to load following's,
-    #: yesterday was a load-follow day and one ``(I_tilt, Xe_tilt)`` pair is
-    #: drawn from the reference's ends of those days (scripts/reactor_tilt_table.py,
-    #: training seeds); otherwise yesterday was baseload, which ends with no tilt
-    #: to speak of (under 3.1e-4).
+    #: Yesterday's axial iodine and xenon tilts (PHYSICS.md section 4): on
+    #: load following's share of days one ``(I_tilt, Xe_tilt)`` pair is drawn from
+    #: the reference's ends of those days (scripts/reactor_tilt_table.py); otherwise
+    #: yesterday was baseload, which ends with tilts under 3.1e-4, and they start
+    #: at 0.
     initial_tilts: Tuple[Tuple[float, float], ...] = (
         (-0.010964, -0.004986), (-0.007372, -0.003397),  # edf_daily
         (-0.009495, -0.006722), (-0.003252, -0.001931),  # edf_short_hold
@@ -319,28 +310,25 @@ class ReactorParams(EnvParams):
 
     # ---- Time discretization ----
     # One control step applies the action for Reactor.control_period physics
-    # sub-steps (a class-level constant on the Env, not a param, so JIT treats it
-    # as static): 6 of 5 s, so 30 s. At 60 s the rod program's slowest speed
-    # overshoots its dead band and the rods limit-cycle. Each sub-step takes 4
-    # inner solves: past about 1.25 s a solve misses the prompt jump, and at 2.5 s
-    # inserting rods raises power. ``max_steps_in_episode``
-    # counts *environment* steps, as on every other plant; ``state.time`` advances
-    # by 1 per ``step_env`` call, and the physics clock lives in
-    # ``state.physics_time`` (sub-steps since reset).
+    # sub-steps (a class constant, so JIT treats it as static): 6 of 5 s, so 30 s.
+    # At 60 s the rod program's slowest speed overshoots its dead band and the
+    # rods limit-cycle. Each sub-step takes 4 inner solves: past about 1.25 s a
+    # solve misses the prompt jump, and at 2.5 s inserting rods raises power.
+    # ``max_steps_in_episode`` and ``state.time`` count environment steps;
+    # ``state.physics_time`` counts sub-steps.
     delta_t: float = 5.0
     max_steps_in_episode: int = 2880  # env steps of 30 s: a day
 
     # ---- Reward (docs/reward-shaping.md; version 2), in dollars per 30 s step ----
-    # Tracking: Tavg against its program, and delta I outside its band. Off program, steam conditions cost
-    # output: ``imbalance_multiple`` is spot x 0.23 %/K, the Carnot slope at 547 K
-    # steam and 305 K condenser, so $80/MWh on 0.23 % of 1 GWe per K is $184/h per
-    # K, linear (p = 1): $1.533 per K over a 30 s step. It was 1.25 x spot, an
-    # imbalance price of ours; at spot it is priced as every other lost output is
-    # (owner, 2026-11-28; PJM's real-time prices ran 1.01 to 1.06 of its day-ahead
-    # in 2022). Rod wear: the steps the rods actually moved at ``rod_step_price``,
-    # $0 in the task: no published price for a rod step was found (owner,
-    # 2026-11-28), and the card reports their travel. A trip is charged the restart
-    # time at twice the dearest surviving step.
+    # Tracking: Tavg against its program, and delta I outside its band. Off
+    # program, steam conditions cost output: ``imbalance_multiple`` is spot x
+    # 0.23 %/K, the Carnot slope at 547 K steam and 305 K condenser, so $80/MWh on
+    # 0.23 % of 1 GWe per K is $184/h per K, linear (p = 1): $1.533 per K over a
+    # 30 s step. Spot prices it as every other lost output (owner, 2026-11-28;
+    # PJM's real-time prices ran 1.01 to 1.06 of its day-ahead in 2022). Rod wear:
+    # the steps the rods moved at ``rod_step_price``, $0 since no published price
+    # was found; the card reports their travel. A trip is charged its dead time,
+    # ``restart_steps`` or ``standby_steps``, at ``failure_cost`` a step.
     reward_version: int = 2
     e_floor: float = 0.05  # K, the RTD reading's resolution
     # The black rods' dead band: EDF's rods move only past 1.6 C off program (IAEA
@@ -384,28 +372,23 @@ class ReactorParams(EnvParams):
     ao_limit_high: float = 0.11
     ao_limit_low: float = 0.31
     ao_limit_allowed: float = 1800.0  # s
-    # The rod insertion limit, the family's shape: a straight line in power, 22 %
-    # of the stroke in at full power to 78 % at half (KAIST's lead). The rods are the
-    # lead bank, so STS LCO 3.1.6 Condition B applies (NUREG-1431 Rev. 5.0,
-    # ML21259A155, pages 3.1.6-1 and 3.1.6-2): 2 h to restore (``ril_restore``),
-    # then Condition D, MODE 2 with keff < 1.0 within 6 h: the turbine unloads along
-    # a straight line to no load, and the plant goes to hot standby at
-    # ``ril_allowed`` (owner, 2026-11-25; hot standby at 2 h until then).
+    # The rod insertion limit: a straight line in power, 22 % of the stroke in at
+    # full power to 78 % at half (KAIST's lead). For the lead bank STS LCO 3.1.6
+    # gives 2 h to restore (Condition B), then MODE 2 with keff < 1.0 within 6 h
+    # (Condition D; NUREG-1431 Rev. 5.0, ML21259A155): the turbine unloads along a
+    # straight line to no load, then hot standby at ``ril_allowed`` (owner,
+    # 2026-11-25).
     ril_full: float = 0.22
     ril_half: float = 0.78
     ril_restore: float = 7200.0  # s, Condition B
     ril_allowed: float = 7200.0 + 6.0 * 3600.0  # s, Condition D's end
-    # Tavg's upper limit, the DNB parameter of STS LCO 3.4.1 (NUREG-1431 Rev. 5.0):
-    # at or below the COLR's value, restored within 2 h (Condition A), else MODE 2
-    # within 6 h (Condition B), and a parameter restored before then ends the
-    # required action (LCO 3.0.2). The plant flies Condition B: past ``dnb_restore``
-    # its turbine unloads along a straight line to MODE 2's ``mode_2_load`` (Table
-    # 1.1-1: at most 5 % of rated power) at ``dnb_allowed``, where it goes to hot
-    # standby (owner, 2026-11-25, from the document, ML21259A155, page 3.4.1-1; it
-    # went to hot standby at 2 h until then).
-    # Braidwood's COLR: nominal Tavg at rated power 588.0 F, limit 593.1 F, so 5.1 F
-    # above the full-power program at every power (from a search summary; nrc.gov
-    # blocks automated reads). The only plant found with both numbers.
+    # Tavg's upper limit, the DNB parameter of STS LCO 3.4.1 (NUREG-1431 Rev. 5.0,
+    # ML21259A155, page 3.4.1-1): 2 h to restore (Condition A), else MODE 2 within
+    # 6 h (Condition B); restoring it before then ends the action (LCO 3.0.2). Past
+    # ``dnb_restore`` the turbine unloads along a straight line to MODE 2's
+    # ``mode_2_load`` (Table 1.1-1) at ``dnb_allowed``, then hot standby (owner,
+    # 2026-11-25). The margin is Braidwood's COLR, 588.0 F nominal against a
+    # 593.1 F limit (a search summary), the only plant found with both numbers.
     dnb_margin: float = 5.1 / 1.8  # K above the full-power program
     dnb_restore: float = 7200.0  # s, Condition A
     dnb_allowed: float = 7200.0 + 6.0 * 3600.0  # s, Condition B's end
@@ -419,24 +402,19 @@ class ReactorParams(EnvParams):
     # A trip is lost production: 1 GWe at spot ($80/MWh, inside the family's $80 to
     # $100) over the restart, $666.67 per 30 s step down.
     failure_cost: float = 1000.0 * 80.0 * 30.0 / 3600.0
-    #: The trip's lump prices only the dead time before the restart (long-strata R8;
-    #: owner, 2026-11-12): the turbine's reload after it is played out and charged
-    #: as lost output by ``compute_reward_terms``. A scram's dead time, 48 h: ours,
-    #: inside APR1400's 22 to 70 h from the scram to the rods' withdrawal for the
-    #: restart (KNS 20A-065).
+    #: A scram's dead time, 48 h: ours, inside APR1400's 22 to 70 h from the scram
+    #: to the rods' withdrawal (KNS 20A-065). The trip's lump prices only this dead
+    #: time; the reload after it is charged as lost output (owner, 2026-11-12).
     restart_steps: int = 5760
     #: Hot standby after a timed limit's overrun: 6 h, Doel-3's time down before its
-    #: return (INIS 1ypr9-dk595). It was 15 h, Doel-3's 6 h down and its 18 h
-    #: reduced, until the reload was played out.
+    #: return (INIS 1ypr9-dk595).
     standby_steps: int = 720
-    #: After a trip's restart the turbine reloads (re-record pass, step 2; owner,
-    #: 2026-11-12): it takes at most ``pickup``, which starts at ``restart_load`` and
-    #: rises at ``reload_fast_rate`` below ``reload_knee`` and ``reload_rate`` above,
-    #: until it meets the plan. Doel-3 held its return at 15 % after a 6 h scram
-    #: (INIS 1ypr9-dk595). KEPCO NF's fuel conditioning guideline ramps at 3 %/h
-    #: above 50 % of rated power and finds the rate below it does not matter to the
-    #: fuel (KNS 15A-200, 5 to 50 %/h tested); below it, Exelon's practice of about
-    #: 15 %/h (REALITY.md [ST3]). From 15 % that is 19 h, Doel-3's 18 h.
+    #: After a trip's restart the turbine reloads (owner, 2026-11-12): ``pickup``
+    #: starts at ``restart_load`` and rises at ``reload_fast_rate`` below
+    #: ``reload_knee`` and ``reload_rate`` above until it meets the plan. Doel-3
+    #: held its return at 15 % after a 6 h scram (INIS 1ypr9-dk595); KEPCO NF's
+    #: conditioning guideline ramps at 3 %/h above 50 % (KNS 15A-200); below it,
+    #: Exelon's practice of about 15 %/h (REALITY.md [ST3]).
     restart_load: float = 0.15
     reload_knee: float = 0.5
     reload_fast_rate: float = 0.15 / 3600.0  # 1/s
@@ -689,8 +667,8 @@ def roll_offset_clock(state, params: "ReactorParams", sub_steps: int):
     """The offset's clock as a rolling 24 h count. At the start of each control
     hour the hour just done is filed, and the hour filed 24 h ago leaves
     ``ao_outside``, so time outside the band a day ago stops counting. Within a
-    window's first day nothing leaves, so a window counts exactly as before.
-    ``sub_steps`` physics sub-steps make a control step."""
+    window's first day nothing leaves. ``sub_steps`` physics sub-steps make a
+    control step."""
     per_hour = jnp.maximum(
         jnp.round(3600.0 / (params.delta_t * sub_steps)), 1.0
     ).astype(jnp.int32)
@@ -1040,8 +1018,8 @@ def _fast_block_trbdf2(n, C, rho, params: ReactorParams, h):
     """One TR-BDF2 step of the linear neutron-precursor block over ``h``.
 
     The point-kinetics matrix ``A`` (``d[n,C]/dt = A @ [n,C]``) is an
-    *arrowhead* matrix, so both implicit stages — each a solve of
-    ``(I - tau*A) x = b`` — are done in O(n) by ``_arrowhead_solve`` rather
+    *arrowhead* matrix, so both implicit stages, each a solve of
+    ``(I - tau*A) x = b``, are done in O(n) by ``_arrowhead_solve`` rather
     than a 7x7 factorisation. Returns ``(n_new, C_new, n_gamma)``; the
     TR-stage neutron density ``n_gamma`` is handed to the slow block.
     """
@@ -1328,12 +1306,10 @@ def compute_next_state(
     )
 
 
-# Deliberately not jitted. It was decorated with
-# ``@partial(jax.jit, static_argnames=["params"])``, which keys the compilation
-# cache on the params object: a fresh ``Params(...)`` -- what every sweep, tuner
-# and MPC builds -- was a cache miss and a full recompile, measured at ~1600x the
-# cost of a cached call. Callers that want it fused already jit ``step_env``,
-# which traces this inline.
+# Deliberately not jitted: a jit with static ``params`` keys its cache on the
+# params object, so every fresh ``Params(...)`` (each sweep, tuner and MPC builds
+# them) recompiles. Callers that want it fused jit ``step_env``, which traces this
+# inline.
 def get_obs(state: ReactorState, params: ReactorParams):
     """
     Partially observable: the agent sees only measurable quantities.
@@ -1342,13 +1318,14 @@ def get_obs(state: ReactorState, params: ReactorParams):
     to_up, xenon's power, ramp rate, minimum load, cycle point, plan's load,
     penalty time]``, the rod position in [-1, 1] with +1 fully out, as the demand
     is. ``to_down`` and ``to_up`` are the hours until the planned ramps start, 0
-    once they have and 24 at most (``DISPATCH_AHEAD``), and the day's ramp rate (% of rated load a minute) and minimum
-    load are its program's: the dispatch an operator gets in advance (OAPS,
-    section 1), so boron can lead its delay. The cycle point is the fraction of the
-    cycle the core has burnt, which the operator's curve book is indexed by; the
-    plan's load is the dispatch's now, which the turbine's load (``load``) may sit
-    under; the penalty time is the offset's, in hours over the last 24 h, as the
-    process computer keeps it (NUREG-1431, B 3.2.3A).
+    once they have and 24 at most (``DISPATCH_AHEAD``), and the day's ramp rate
+    (% of rated load a minute) and minimum load are its program's: the dispatch an
+    operator gets in advance (OAPS, section 1), so boron can lead its delay. The
+    cycle point is the fraction of the cycle the core has burnt, which the
+    operator's curve book is indexed by; the plan's load is the dispatch's now,
+    which the turbine's load (``load``) may sit under; the penalty time is the
+    offset's, in hours over the last 24 h, as the process computer keeps it
+    (NUREG-1431, B 3.2.3A).
 
     Hidden: C_i, T_fuel, T_sg, iodine, xenon, and the boron on its way.
     """
@@ -1377,8 +1354,8 @@ def get_obs(state: ReactorState, params: ReactorParams):
 
 
 #: How far ahead the dispatch reads its ramps, s: a day, as day-ahead dispatch
-#: plans them (owner, 2026-11-29, "Cap at 24 h in the plant"). A ramp further off
-#: reads this far; the baseload day's, 1e6 s off, read 278 h before.
+#: plans them (owner, 2026-11-29). A ramp further off, such as the baseload day's
+#: at 1e6 s, reads this far.
 DISPATCH_AHEAD = 24.0 * 3600.0
 
 
@@ -1388,9 +1365,9 @@ def _hours_ahead(at, now):
 
 
 def timed_out(state: ReactorState, params: ReactorParams):
-    """A timed limit overrun: Tavg under its floor or above its DNB limit, or the rods
-    past their insertion limit, for longer than allowed. The plant goes to hot standby, not a scram.
-    """
+    """A timed limit overrun: Tavg under its floor or above its DNB limit, or the
+    rods past their insertion limit, for longer than allowed. The plant goes to
+    hot standby, not a scram."""
     return (
         (state.below_floor >= params.floor_allowed)
         | (state.ril_outside >= params.ril_allowed)
@@ -1431,8 +1408,7 @@ def compute_reward_terms(
     per_K_s = (
         p.imbalance_multiple * p.spot_price_per_MWh * p.P_electric_GW * 1000.0 / 3600.0
     )  # $ per second per K off program
-    # Tavg past its dead band on either side of its program: the band both cited
-    # procedures keep (physics review, finding 1, 2026-11-10), priced as the cold
+    # Tavg past its dead band on either side of its program, priced as the cold
     # side's lost output.
     error = state.T_ref - 0.5 * (state.T_coolant + state.T_cold)
     tracking = (
@@ -1445,11 +1421,10 @@ def compute_reward_terms(
     per_GW_s = p.P_electric_GW * 1000.0 * p.derate_price_per_MWh / 3600.0
     derated = xp.maximum(state.n - required_power(state, p, xp), 0.0)
     tracking = tracking + per_GW_s * derated * p.delta_t
-    # The plan the turbine does not take is lost output, priced as the derate's and
-    # the trip's are, whether the operator holds the turbine back or it reloads
-    # after a restart. The trip's lump prices only the dead time before the restart
-    # (long-strata R8), so the reload the dynamics play out is paid here, once. 0
-    # while the turbine is on its plan.
+    # The plan the turbine does not take is lost output, priced as the derate's,
+    # whether the operator holds the turbine back or it reloads after a restart.
+    # The trip's lump prices only the dead time before the restart, so the reload
+    # is paid here, once. 0 while the turbine is on its plan.
     plan = planned_load(plan_seconds(state.physics_time, state, p), state, xp)
     short = xp.maximum(plan - state.pickup, 0.0)
     tracking = tracking + per_GW_s * short * p.delta_t
@@ -1510,20 +1485,12 @@ def compute_reward_v1(state: ReactorState, params: ReactorParams, xp=jnp):
 
     Tracking is log-scaled (``utils.log_scaled_reward``): every halving of the
     error is worth the same increment, from the plant's operating envelope down
-    to ``precision_floor``, the finest error an ex-core detector can resolve.
-
-    This replaced a Gaussian on a 3 % flux band, which was effectively zero --
-    no gradient at all -- beyond about 10% error, and which stopped
-    discriminating just where a good controller operates. See
-    docs/reward-shaping.md.
+    to ``precision_floor``, the finest error an ex-core detector can resolve
+    (docs/reward-shaping.md).
 
     ``step_env`` applies ``control_period`` physics sub-steps per environment
-    step and returns their **mean**, so one env step is on the same numeric
-    scale as a step of any other environment. It used to sum them, which put
-    this plant's per-step reward near 4.7 where everything else caps around 1.0
-    and made returns misleading the moment they were read across environments.
-
-    * Rod cost : small penalty for holding rods far from neutral.
+    step and returns their mean, so one env step is on the same numeric scale as
+    a step of any other environment.
     """
     error = xp.abs(state.target_n - state.n)
     tracking = log_scaled_reward(
@@ -1531,14 +1498,9 @@ def compute_reward_v1(state: ReactorState, params: ReactorParams, xp=jnp):
     )
 
     # Charged for asking the rods to move faster than they can, not for where
-    # they are. The previous form was ``|rho_ext| / rho_scale``, which penalises
-    # holding the rods where the physics requires them: a reactor at 60% power
-    # *must* sit with rods inserted, and paying for that is paying for doing the
-    # job. This is the wind turbine's pitch-activity form -- command minus
-    # achieved, divided by the actuator's range -- and it is large exactly when
-    # the demand is running ahead of the rate limit. It rewards staying inside
-    # the achievable envelope, which given asymmetric rod speeds (insertion
-    # fast, withdrawal slow) is a real thing to have to plan around.
+    # they are: a reactor at 60 % power must sit with rods in. Command minus
+    # achieved over the actuator's range, the wind turbine's pitch-activity form,
+    # is large exactly when the demand runs ahead of the rate limit.
     rho_scale = xp.maximum(xp.abs(params.rho_ext_min), xp.abs(params.rho_ext_max))
     rod_penalty = (
         params.rod_motion_weight * xp.abs(state.rho_ext_cmd - state.rho_ext) / rho_scale

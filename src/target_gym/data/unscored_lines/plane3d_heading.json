@@ -1,0 +1,115 @@
+{
+ "commit": "f96c0bb513603eb6fbda2f5d521a460f37000dc5",
+ "lines": {
+  "mpc": {
+   "J": 1.0189384166475388,
+   "J_reference": 1.0189897943721196,
+   "beats_reference": false,
+   "commit": "f96c0bb513603eb6fbda2f5d521a460f37000dc5",
+   "episodes": {
+    "hosts": {
+     "scool-bob (AMD EPYC 9454 48-Core Processor)": 20
+    },
+    "one_host": true
+   },
+   "probability_of_improvement": 0.14529568612513094,
+   "read_state": false,
+   "saving": 5.042025431878372e-05,
+   "saving_ci": [
+    -0.003288802430495119,
+    0.0033696478422576837
+   ],
+   "scenarios": [
+    {
+     "J_policy": 1.0178915365537007,
+     "J_reference": 1.017707524995009,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.0001808098635143196,
+     "scenario": "normal",
+     "weight": 0.48566803161603656
+    },
+    {
+     "J_policy": 1.0197266523540018,
+     "J_reference": 1.018794595946868,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.0009148619465020325,
+     "scenario": "calm",
+     "weight": 0.41900771355109034
+    },
+    {
+     "J_policy": 1.019293727502227,
+     "J_reference": 1.0165218353768188,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.002726839728317776,
+     "scenario": "worst_zone",
+     "weight": 0.047614512903532996
+    },
+    {
+     "J_policy": 1.8426415617018939,
+     "J_reference": 9.095628239909807,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.7974145915928326,
+     "scenario": "severe_zone",
+     "weight": 9.522902580706599e-05
+    },
+    {
+     "J_policy": 1.020677402243018,
+     "J_reference": 1.0201013702650865,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.0005646811137818286,
+     "scenario": "long_zone",
+     "weight": 0.047614512903532996
+    }
+   ],
+   "scoring_seconds": 24.2,
+   "seeds": [
+    200,
+    201,
+    202,
+    203
+   ],
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.45233787258356345,
+   "worst": "worst_zone"
+  }
+ },
+ "parts": {
+  "plant": "66c62ca9fe18cc82",
+  "reference": "096143ea14b17863",
+  "scoring": "a8f6e41972ab4594"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "plane3d_heading-v10",
+ "task": "plane3d_heading",
+ "weights": {
+  "calm": 0.41900771355109034,
+  "long_zone": 0.047614512903532996,
+  "normal": 0.48566803161603656,
+  "severe_zone": 9.522902580706599e-05,
+  "worst_zone": 0.047614512903532996
+ }
+}

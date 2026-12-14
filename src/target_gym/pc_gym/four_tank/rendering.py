@@ -86,7 +86,7 @@ def _draw_tanks(ax, state, params):
         (0.93, "PUMP 2", v2, params.gamma2, rx + tw / 2, ux + tw / 2, rk.AMBER),
     ):
         rk.disc(ax, px, 0.42, 0.035, ec=col)
-        rk.label(ax, px, 0.42, f"{v * 100:.0f}", color=col, size=6.5, zorder=7)
+        rk.label(ax, px, 0.42, f"{v * 100:.0f}%", color=col, size=6.5, zorder=7)
         rk.label(ax, px, 0.365, name, color=rk.DIM, size=6.5)
         lw_own = 0.8 + 3.0 * v * g
         lw_diag = 0.8 + 3.0 * v * (1 - g)

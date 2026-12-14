@@ -73,7 +73,9 @@ def test_at_the_episodes_end_nothing_is_left():
 
 
 @pytest.mark.medium
-@pytest.mark.parametrize("task", ["cstr", "hvac"])  # hvac: a warm-up and a store
+# hvac: a warm-up and a store; distillation: held analysers; wind_turbine: its
+# auto is seed_set, so value_at is checked against the default MC (the docs).
+@pytest.mark.parametrize("task", ["cstr", "hvac", "distillation", "wind_turbine"])
 def test_over_reset_states_it_averages_to_the_value(task):
     env, params, ref = _design(task, "normal")
     keys = jax.random.split(jax.random.PRNGKey(3), 64)

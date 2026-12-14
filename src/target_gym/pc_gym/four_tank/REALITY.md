@@ -7,39 +7,39 @@ This record was written without reading the task's code or docs.
 
 ## Sources
 
-Each source was fetched twice: once to draft, once to check. Figures were
+Each source was fetched twice, once to draft and once to check. Figures were
 read as page images.
 
 - [S1] K.H. Johansson, J.L.R. Nunes, "A multivariable laboratory process with
   an adjustable zero", Proc. American Control Conference, Philadelphia, 1998,
   pp. 2045-2049. https://people.kth.se/~kallej/papers/quadtank_acc98.pdf
-  Read: tables on p. 2046 and 2047, Figures 2 to 6. Checked twice.
+  Read: tables on p. 2046 and 2047, Figures 2 to 6.
 - [S2] K.H. Johansson, "Relay feedback and multivariable control", PhD thesis
   TFRT-1048, Lund Institute of Technology, 1997. Paper 4 is the long form of
   [S1]. https://lup.lub.lu.se/search/files/4558587/8840256.pdf
   Read: Paper 4 text, Tables 4.1 and 4.2 (thesis p. 122 to 124), Figure 11
-  (p. 134). Checked twice.
+  (p. 134).
 - [S3] K.H. Johansson, A. Horch, O. Wijk, A. Hansson, "Teaching multivariable
   control using the quadruple-tank process", IEEE CDC, Phoenix, 1999.
   https://people.kth.se/~kallej/papers/quadtank_cdc99.pdf
-  Read: Figures 3 and 4 (p. 5). Checked twice.
+  Read: Figures 3 and 4 (p. 5).
 - [S4] A. Hansson, O. Markusson, M. Akerblad, revised by J. Wijk, "Laboratory
   experiment: the four-tank process", KTH course EL2745 lab manual, v.2014.
   https://www.kth.se/social/upload/532f2cf5f276541ce4968f4a/laboratory.pdf
-  Read: pp. 4 to 17, including the interface Figure 2 (p. 15). Checked twice.
+  Read: pp. 4 to 17, including the interface Figure 2 (p. 15).
 - [S5] E.P. Gatzke, E.S. Meadows, C. Wang, F.J. Doyle III, "Model based
   control of a four-tank system", Computers and Chemical Engineering 24
   (2000) 1503-1509. Author copy:
   https://cse.sc.edu/~gatzke/publications/00pse3.pdf
   Read: Table 3 (p. 2), Figure 2 (p. 3), Figure 4 (p. 4), Figures 5 and 6
-  (p. 5). Checked twice.
+  (p. 5).
 - [S6] T. Roinila, M. Vilkko, A. Jaatinen, "Corrected mathematical model of
   quadruple tank process", IFAC World Congress, Seoul, 2008.
   https://skoge.folk.ntnu.no/prost/proceedings/ifac2008/data/papers/2172.pdf
-  Read: abstract and introduction (p. 11678). Checked twice.
+  Read: abstract and introduction (p. 11678).
 - [S7] L. Pedroso, P. Batista, quadruple-tank setup repository README (parts
   list of a copied rig, 2021).
-  https://github.com/decenter2021/quadruple-tank-setup Checked twice.
+  https://github.com/decenter2021/quadruple-tank-setup
 
 ## The plant
 
@@ -66,9 +66,9 @@ the Lund rig: not found.
   card in the KTH four-tank setup [S4, p. 12].
 - Sensor type on the Lund and KTH rigs: not found. A 2021 low-cost copy uses
   a "Continuous Fluid Level Sensor PN-12110215TC-12" per tank, VMA421 water
-  pumps and an Arduino Nano [S7, parts list]. The KTH manual warns of "offset jumps" in the
-  level signals and says the scale and screen values differ because the
-  sensors are not calibrated exactly [S4, footnotes 3 and 4, p. 6].
+  pumps and an Arduino Nano [S7, parts list]. The KTH manual warns of "offset
+  jumps" in the level signals and says the scale and screen values differ
+  because the sensors are not calibrated exactly [S4, footnotes 3 and 4, p. 6].
 - Sensor delay or time constant: not found.
 - Delaware copy: levels in cm and pump inputs in %, on an ABB-Bailey
   Freelance DCS with an operator screen [S5, p. 2 and Figure 6, p. 5].

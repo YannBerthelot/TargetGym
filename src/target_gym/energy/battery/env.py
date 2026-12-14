@@ -526,8 +526,8 @@ def get_obs(state: BatteryState, params: BatteryParams):
 
     The three baselines are the ones past gate closure; the four prices are
     the day-ahead prices of this period and the next three, known ahead
-    (rule 16). The true state of
-    charge, the estimate's error and the signal's internals are hidden.
+    (rule 16). The true state of charge, the estimate's error and the signal's
+    internals are hidden.
     """
     p = params
     k = period_of(state.time, p)

@@ -8,6 +8,10 @@ up is not part of what an environment is.
 ``target_gym.make_expert(name)``, used as ``expert.reset()`` and
 ``expert.step(memory, obs)``, and ``make_mpc`` in favour of
 ``target_gym.make_oracle(name)``.
+
+The same holds for drawing: ``render`` falls back to the task package's
+``rendering`` module, which the fingerprint skips, for an environment that
+defines no ``render`` of its own.
 """
 
 import warnings
@@ -64,3 +68,19 @@ class RegistryExperts:
         if params is None:
             params = self.default_params
         return spec.make_mpc(self, params, **kwargs)
+
+    def render(self, screen, state, params, frames, clock):
+        """The task package's ``rendering._render``, for an environment that
+        defines no ``render`` of its own. Drawing is not part of what an
+        environment is either, so a task may keep it out of its hashed modules
+        entirely; the provenance fingerprint skips ``rendering*`` files."""
+        import importlib
+
+        env_module = next(
+            c.__module__
+            for c in type(self).__mro__
+            if c.__module__.endswith(".env_jax")
+        )
+        package = env_module.rsplit(".", 1)[0]
+        hook = importlib.import_module(f"{package}.rendering")._render
+        return hook(type(self), screen, state, params, frames, clock)

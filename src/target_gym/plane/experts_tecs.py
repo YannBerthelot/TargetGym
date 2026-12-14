@@ -7,9 +7,8 @@ potential and kinetic energy, instead of one loop per quantity fighting over
 both. Written after ArduPilot's ``AP_TECS``, with its parameter names, as one
 pure step over whichever array module is passed (NumPy on the host, jnp
 under jit), so the 2D and 3D aircraft share it. :func:`tecs_step`, the
-experts', flies 4.0.9's throttle loop and master's pitch loop (2026-11-12,
-plane/PHYSICS.md); :func:`tecs_step_409`, the 4.0.9 port whole, stays for the
-patrol family's scripted lead, which is part of its plant.
+experts', flies 4.0.9's throttle loop and master's pitch loop
+(plane/PHYSICS.md); :func:`tecs_step_409` is the 4.0.9 port whole.
 
 The aircraft's own numbers, as ArduPilot's tuning guide has a pilot measure
 them in flight: ``climb_max``, the climb full throttle sustains at cruise
@@ -66,9 +65,9 @@ class TECSState:
 def tecs_step_409(p, state, h, h_dot, v, h_dem, v_dem, phi, xp):
     """One step of the ArduPlane 4.0.9 port: ``(throttle, pitch, new state)``.
 
-    The experts flew it until 2026-11-12. It stays only for the patrol
-    family's scripted lead, which is part of the plant (``patrol.env``,
-    ``LEAD_AUTOPILOT``): a change of the experts' TECS must not move it.
+    It serves only the patrol family's scripted lead, which is part of the
+    plant (``patrol.env``, ``LEAD_AUTOPILOT``): a change of the experts' TECS
+    must not move it.
     With ``spd_weight`` 0 its potential-energy weight is 2, which doubles the
     height loop's gain; see :func:`tecs_step`.
     """
@@ -168,14 +167,13 @@ def tecs_step(p, state, h, h_dot, v, h_dem, v_dem, phi, xp):
     drag the throttle pays for ahead of the error it would cause.
 
     The throttle loop is the 4.0.9 port's (:func:`tecs_step_409`). The pitch
-    loop is ArduPilot master's ``AP_TECS::_update_pitch`` (owner's decision
-    of 2026-11-12, plane/PHYSICS.md), whose three changes from 4.0.9 the
-    long streams needed:
+    loop is ArduPilot master's ``AP_TECS::_update_pitch`` (owner, 2026-11-12;
+    plane/PHYSICS.md), whose three changes from 4.0.9 the long streams need:
 
     - neither energy weight goes above 1, "to prevent instability" [SRC
-      master]: 4.0.9's weight of 2 at TECS_SPDWEIGHT 0 doubled the height
+      master]: 4.0.9's weight of 2 at TECS_SPDWEIGHT 0 doubles the height
       loop's gain, and against the autopilot's +-0.2 g band an upset of 20 to
-      50 m fell into a lasting cycle;
+      50 m falls into a lasting cycle;
     - the energy-balance rate a height error asks for, ``SEB_error /
       TIME_CONST`` plus the demand's own rate, is clipped to TECS_CLMB_MAX and
       TECS_SINK_MAX;
@@ -291,7 +289,7 @@ AIRLINER = TECSParams(
     thr_max=1.0,
     pitch_trim=0.0,
     # AP_TECS's default and the tuning guide's starting point, inside its
-    # documented 3 to 10 s [P409, TECS]. 2.0 sat outside it (BEHAVIOUR_TESTS C1).
+    # documented 3 to 10 s [P409, TECS].
     time_const=5.0,
     ptch_damp=1.0,
     integ_gain=0.1,
