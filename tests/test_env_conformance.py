@@ -1003,7 +1003,9 @@ def test_no_new_write_only_state_fields():
 # hvac's oracle prices the lost work P(edge) - P(edge -+ d) by the performance
 # curve's Taylor terms at each edge, and the curve's constant cancels in that
 # difference. The planner's-rows tests in tests/hvac/test_hvac_observing_mpc.py
-# check the terms against the whole curve, constant included.
+# check the terms against the whole curve, constant included. glass_furnace's
+# particle filter carries its PRNG key, not env state, which the weighted mean
+# and the shown draw (with a key of its own) do not need (owner, 2026-12-14).
 KNOWN_DISCARDED_UNPACKS = {
     ("hvac/oracle.py", "c1, c2, c3, _ = PERFORMANCE_CURVE"),
     ("plane/dynamics.py", "_, z, theta = positions"),
@@ -1014,6 +1016,7 @@ KNOWN_DISCARDED_UNPACKS = {
     ("energy/wind_turbine/oracle.py", "_, v_mean, v_turb, now, gust_t0, _ = task"),
     ("compressor_surge/oracle.py", "_, demand, clock, drift, ramp, shift = task"),
     ("reactor/env.py", "T_f, T_h, T_c, _, _, Xe = slow"),
+    ("glass_furnace/oracle.py", "states, logw, _ = carry"),
 }
 
 
