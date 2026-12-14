@@ -33,8 +33,11 @@ batch, on as many machines as there is room. Copy each machine's
 ``.v1_episodes/`` into the checkout that records, then ``--lines mpc
 --assemble`` records the line from them alone (``Saved``): it refuses an
 episode missing or saved twice and a result of other parts or code, and the
-line lists the hosts, since results are bit-identical only on one CPU. A plain
-run saves and reads nothing. It is stamped with the task's parts
+line lists the hosts, since results are bit-identical only on one CPU.
+``--batch B`` with ``--episodes`` steps up to B episodes of a scenario at once,
+their solves batched (``target_gym.lockstep``), and saves them the same way,
+each naming its batch size, which the assembled line lists with the host. A
+plain run saves and reads nothing. It is stamped with the task's parts
 (``target_gym.v1.manifest``); a record of other parts is started afresh. At the
 end it says what keeps the task from freezing (``target_gym.v1.ready``) and
 writes the task's card (``scripts/generate_cards.py``). Run it on bob or
@@ -126,18 +129,18 @@ class Hold:
         return self.held
 
 
-def nothing(task: str):
+def nothing(task: str, scenarios=None):
     env = registry.get(task).make_env()
     return {
         s: FullState(Hold(env, scenario_params(task, s)))
-        for s in v1.scenario_names(task)
+        for s in scenarios or v1.scenario_names(task)
     }
 
 
-def mpc(task: str):
-    """The task's observation-only MPC, one per scenario's configuration, with
-    the planner's params beside it, so the oracle module imports no expert code
-    for them."""
+def mpc(task: str, scenarios=None):
+    """The task's observation-only MPC, one per scenario's configuration (of
+    ``scenarios``, every one by default), with the planner's params beside it,
+    so the oracle module imports no expert code for them."""
     from target_gym.experts.mpc import plan_params
 
     spec = registry.get(task)
@@ -150,7 +153,7 @@ def mpc(task: str):
             f"observation_only_mpc(env, params, plan) to {module}.oracle"
         )
     env, out = spec.make_env(), {}
-    for s in v1.scenario_names(task):
+    for s in scenarios or v1.scenario_names(task):
         params = scenario_params(task, s)
         out[s] = build(env, params, plan_params(spec, params))
     return out
@@ -196,8 +199,8 @@ class Saving:
     code, the commit, the host, and the episode as ``scorecard.host_episode``
     gives it, its cost at ``["episode"]["cost"]``. It reads none back."""
 
-    def __init__(self, task: str, line: str, root=EPISODES):
-        self.task, self.line = task, line
+    def __init__(self, task: str, line: str, root=EPISODES, batch=None):
+        self.task, self.line, self.batch = task, line, batch
         self.folder = pathlib.Path(root) / task / line
         self.stamp, self.host = _stamp(task, line), host()
 
@@ -214,6 +217,7 @@ class Saving:
             **self.stamp,
             "commit": _git("rev-parse", "HEAD") or None,
             "host": self.host,
+            **({} if self.batch is None else {"batch": self.batch}),
             "episode": episode,
         }
         name = f"{scenario}_{int(seed)}_{self.host['name']}.json"
@@ -250,6 +254,8 @@ class Saved:
         if result is None:
             raise ValueError(f"{scenario}:{seed} is missing from the saved episodes")
         name = f"{result['host']['name']} ({result['host']['cpu']})"
+        if "batch" in result:  # matches a serial result to the solver's tolerance
+            name += f", batch {result['batch']}"
         self.hosts[name] = self.hosts.get(name, 0) + 1
         return result["episode"]
 
@@ -260,14 +266,17 @@ class Saved:
 HOST_LINES = {"nothing": nothing, "mpc": mpc}
 
 
-def run_episodes(task: str, line: str, jobs, root=EPISODES) -> Saving:
+def run_episodes(task: str, line: str, jobs, root=EPISODES, batch=1) -> Saving:
     """Run the episodes ``jobs``, ``(scenario, seed)`` pairs, of host ``line`` of
     ``task``, each through the path ``tg.score`` takes
-    (``scorecard._scenario_run``), and save each (``Saving``)."""
+    (``scorecard._scenario_run``), and save each (``Saving``). ``batch`` above 1
+    runs up to that many seeds of a scenario at once (``run_batched``)."""
     if line not in HOST_LINES:
         raise ValueError(f"{line} is not run on the host: {sorted(HOST_LINES)} are")
     if task in scoring_runs.PROTOCOLS:
         raise ValueError(f"{task} is scored on runs: its episodes are not saved apart")
+    if batch > 1:
+        return run_batched(task, line, jobs, root, batch)
     saving, spec = Saving(task, line, root), registry.get(task)
     policies = HOST_LINES[line](task)
     for scenario, seed in jobs:
@@ -277,6 +286,32 @@ def run_episodes(task: str, line: str, jobs, root=EPISODES) -> Saving:
             task, spec, scenario, params, form, policy, [int(seed)], False, saving
         )
         print(f"{line} {scenario}:{seed}: cost {out['costs'][0]:.6g}", flush=True)
+    return saving
+
+
+def run_batched(task: str, line: str, jobs, root, batch: int) -> Saving:
+    """``run_episodes`` with ``batch`` seeds of a scenario stepped at once, each
+    on its own policy, their solves batched (``lockstep.Batch``), each episode
+    through ``scorecard.host_episode`` as ``_scenario_run`` runs a host policy.
+    One batch of policies serves a scenario's seeds, ``batch`` at a time."""
+    from target_gym import lockstep
+
+    saving, spec = Saving(task, line, root, batch), registry.get(task)
+    seeds: dict = {}
+    for scenario, seed in jobs:
+        seeds.setdefault(scenario, []).append(int(seed))
+    for scenario, own in seeds.items():
+        lanes = min(batch, len(own))
+        build = HOST_LINES[line]
+        group = lockstep.Batch(
+            [build(task, [scenario])[scenario] for _ in range(lanes)]
+        )
+        params = scenario_params(task, scenario)
+        for k in range(0, len(own), lanes):
+            chunk = own[k : k + lanes]
+            for seed, kept in zip(chunk, group.episodes(spec, params, chunk)):
+                saving.put(scenario, seed, kept)
+                print(f"{line} {scenario}:{seed}: cost {kept['cost']:.6g}", flush=True)
     return saving
 
 
@@ -397,6 +432,14 @@ def main(argv=None) -> int:
         "--lines names, save them in .v1_episodes/ and write no record",
     )
     parser.add_argument(
+        "--batch",
+        type=int,
+        default=1,
+        help="with --episodes: step up to this many seeds of a scenario at once, "
+        "their solves batched (target_gym.lockstep); 1, the default, runs them "
+        "one at a time",
+    )
+    parser.add_argument(
         "--assemble",
         action="store_true",
         help="record the host lines --lines names from .v1_episodes/ alone",
@@ -406,6 +449,8 @@ def main(argv=None) -> int:
     unknown = sorted(set(lines) - set(v1.LINES))
     if unknown:
         parser.error(f"no such lines {unknown}; the lines are {list(v1.LINES)}")
+    if args.batch != 1 and not args.episodes:
+        parser.error("--batch runs the episodes --episodes names: give them")
     if args.episodes:
         if len(lines) != 1 or lines[0] not in HOST_LINES:
             parser.error(
@@ -415,7 +460,7 @@ def main(argv=None) -> int:
             (s, int(seed))
             for s, seed in (j.split(":") for j in args.episodes.split(","))
         ]
-        run_episodes(args.task, lines[0], jobs)
+        run_episodes(args.task, lines[0], jobs, batch=args.batch)
         return 0
     if args.assemble and not set(lines) <= set(HOST_LINES):
         parser.error(f"--assemble records host lines only: {'|'.join(HOST_LINES)}")
