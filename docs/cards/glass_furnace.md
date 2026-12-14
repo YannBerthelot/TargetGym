@@ -1,6 +1,6 @@
 # Glass Furnace: the task card
 
-A v1 candidate, not frozen yet; its development stamp is glass_furnace-v7.
+Frozen as `TargetGym/glass_furnace-v1` on 2026-12-14 at commit `a0e8d81e87` (glass_furnace-v7).
 
 ## The job
 
@@ -61,3 +61,12 @@ The rest stay unsourced (owner, picker 2026-12-07: lost glass at 600 EUR/t, the 
 - The batch and the cullet as decisions, the air preheat and the stack, the level loop, the tweel and the waist coolers (PHYSICS.md, cold review 9 and 10).
 - A charge at the window's end. The furnace runs on past the cut, and no reading tells a policy where the cut is; the MPC charges its plans a 24 h tail past it (oracle.TAIL_HOURS).
 - The firing reversal: the design model averages it (PHYSICS.md, cold review 9). The hidden plants' crown couple reads its swing, 15 K either way at level 3 after a crown that cycled through 25 to 30 C (Balandis and Nizeviciene 2011, not named as the reversal); the triangle's shape and phase are ours (owner, 2026-12-07).
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/glass_furnace-v1")
+```
