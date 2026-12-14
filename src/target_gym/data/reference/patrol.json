@@ -1,16 +1,16 @@
 {
- "commit": "41fe1d6a95d8152af6176f74370098cd38e4eb7f",
+ "commit": "161ce642bfc22728815601203e3302ae1a7d0bd4",
  "dirty": false,
  "env": "patrol-v7",
- "expert": "60fe0700924eb871",
- "fingerprint": "db90b7f94e392139",
+ "expert": "32bd2e3177961191",
+ "fingerprint": "9e2656b402a31e0a",
  "format": 1,
- "generated": "2026-12-08T13:02:34+00:00",
+ "generated": "2026-12-14T15:49:17+00:00",
  "kind": "expert",
  "params": {
   "sensor_noise_scale": 1.0
  },
  "rung": "expert",
- "stamp": "adc6e3e7375b5fe3",
+ "stamp": "89055d4d6b2a9ed6",
  "task": "patrol"
 }
