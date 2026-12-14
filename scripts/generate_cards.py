@@ -127,8 +127,11 @@ def _baselines(task: str, rec: dict | None, unit: str, names: list) -> list[str]
             f"{task}: the record holds no saving for {said}: record it again (--again)"
         )
     heads = "".join(f" `{s}` |" for s in names)
+    seeds = rec.get("seeds")
+    where = f", {seeds[0]} to {seeds[-1]} of each scenario," if seeds else ""
     out = [
-        f"Recorded on the scoring seeds at commit `{(rec.get('commit') or '?')[:10]}` "
+        f"Recorded on the scoring seeds{where} "
+        f"at commit `{(rec.get('commit') or '?')[:10]}` "
         f"({rec['stamp']}). The interval is 95 %, over seeds, and over runs too for "
         "the learned agents. A scenario's column is the line's saving on that "
         "scenario alone."

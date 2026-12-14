@@ -420,7 +420,23 @@ def _layout(
         # floor under the bottom layer.
         touch=jnp.asarray(2.0 / wc[None, :] + (np.arange(g.n_depth) == g.n_depth - 1)[:, None] / dz[:, None]),
         past_ports=jnp.asarray((np.arange(len(dx)) >= nm).astype(float)),
+        electrode=jnp.asarray(_electrode_share(g, dz, dx, wc, nm)),
     )  # fmt: skip
+
+
+#: The ports whose melt the boost electrodes heat (0-based bays: ports 2 to 4), ours.
+ELECTRODE_BAYS = (1, 2, 3)
+
+
+def _electrode_share(g, dz, dx, wc, nm):
+    """Each cell's share of the boost's heat, (layers, columns): the bottom half of the
+    melt under ``ELECTRODE_BAYS``, by volume (ours: bottom electrodes)."""
+    z = np.cumsum(dz) - 0.5 * dz
+    bay = np.full(len(dx), -1)
+    bay[:nm] = np.repeat(np.arange(g.n_bays), g.cols_per_bay)
+    mask = (z[:, None] > 0.5 * np.sum(dz)) & np.isin(bay, ELECTRODE_BAYS)[None, :]
+    volume = dz[:, None] * (dx * wc)[None, :] * mask
+    return volume / volume.sum()
 
 
 @struct.dataclass
@@ -488,6 +504,11 @@ class PhysicalParams:
     # spot's port, W2000b's 13 m, then falling linearly; the last port's 0.4 is the
     # least taper of 1.0, 0.8, 0.6, 0.4, 0.2 that puts the crown's peak in that bay.
     port_shares: tuple = (1.0, 1.0, 1.0, 1.0, 0.7, 0.4)
+    # Electric boost's share of its power that reaches the glass: suppliers expect 80 to
+    # 90 %, one measured system ran 63 to 69 % (Barroso, FEUP thesis, read once);
+    # the suppliers' middle. Its electrodes heat the bottom half of the melt under ports
+    # 2 to 4 (ours: the electrode zone, ``ELECTRODE_BAYS``).
+    boost_efficiency: float = 0.85
     max_steps_in_episode: int = 5040  # seven days
 
 
@@ -531,9 +552,29 @@ def initial_fields(g, p):
     )  # fmt: skip
 
 
+#: Regenerator efficiency against the flame reversal time on a 380 t/d side-port
+#: furnace's model (Hamzeh and Sadrameli, Iran. J. Chem. Chem. Eng. 23 (2004), Fig. 11),
+#: read off the figure at its ticks, minutes and %. Efficiency and preheat fall as the
+#: reversal lengthens, since the checkers cool further each half cycle.
+REVERSAL_MIN = (10.0, 12.0, 16.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0, 44.0)
+REVERSAL_EFFICIENCY = (76.0, 75.9, 75.7, 75.45, 75.15, 74.8, 74.4, 73.9, 73.4, 72.9)
+#: The reversal the node effectiveness ``eps_regen_node`` belongs to: 25 min, s.
+DESIGN_REVERSAL = 1500.0
+
+
+def regenerator_effectiveness(p):
+    """A checker node's effectiveness at the reversal ``p.reversal_period``: the plant's
+    ``eps_regen_node`` at 25 minutes, scaled by the source's efficiency at the period
+    over its efficiency at 25 minutes (``REVERSAL_EFFICIENCY``). The reversal is fixed
+    (owner, 2026-12-08), so the task runs at the plant's own."""
+    table = jnp.asarray(REVERSAL_EFFICIENCY)
+    at = lambda s: jnp.interp(s / 60.0, jnp.asarray(REVERSAL_MIN), table)  # noqa: E731
+    return p.eps_regen_node * at(p.reversal_period) / at(DESIGN_REVERSAL)
+
+
 def _stack(nodes, T_in, m_air, m_gas, is_air, p):
     """A checker stack, as ``_regenerator_flows``, written out: (Q, air out, flue out)."""
-    e = p.eps_regen_node
+    e = regenerator_effectiveness(p)
     T_e, T_a = T_in, jnp.asarray(p.T_ambient, nodes.dtype)
     Qe, Qa = [], []
     for i in range(N_REGEN_NODES):
@@ -575,9 +616,21 @@ def fining_after(X, T, dt, p):
     return 1.0 - (1.0 - X) * jnp.exp(-dt * fining_done(T, p) / p.fining_time)
 
 
-def _gas_balance(s, E_load, T_load, fuel_heat, m_gas, H_air, a, g, p):
+def port_shares(p, tilt=0.0):
+    """Each port's share of the firing: ``p.port_shares`` tilted along a ramp from +1 at
+    the charging end to -1 at the last port, ``tilt`` its slope (positive fires the
+    charging end harder), normalised so the fuel's heat is unchanged."""
+    base = jnp.asarray(p.port_shares)
+    if isinstance(tilt, (int, float)) and tilt == 0.0:  # a literal 0 adds no ops
+        return base / jnp.sum(base)
+    ramp = jnp.linspace(1.0, -1.0, base.shape[0])
+    shares = base * (1.0 + tilt * ramp)
+    return shares / jnp.sum(shares)
+
+
+def _gas_balance(s, E_load, T_load, fuel_heat, m_gas, H_air, a, g, p, tilt=0.0):
     """Each bay's gas, algebraically: firing in, flue out, radiation, convection."""
-    share = jnp.asarray(p.port_shares) / jnp.sum(jnp.asarray(p.port_shares))
+    share = port_shares(p, tilt)
     E = jnp.concatenate([SIGMA * s.T_roof[0] ** 4, E_load])
     drive = a.Ugs @ E
     mc = share * m_gas * p.c_p_gas
@@ -636,11 +689,15 @@ def _refiner_loss(T, p):
     return p.U_refiner * (R - Ta)
 
 
-def plant_step(s, fuel, charge, cullet, thickness, cooling, g, p, lhv=0.0):
+def plant_step(
+    s, fuel, charge, cullet, thickness, cooling, g, p, lhv=0.0, boost=0.0, tilt=0.0
+):
     """One step of the physics: ``(fields, books)``. ``fuel`` kg/s on the valve, of which
     the reversal's mean is fired; ``charge`` kg/s, ``cullet`` and ``thickness`` as the
     charger lays them; ``cooling`` W taken from the refiner's glass; ``lhv`` the gas's
-    heating value off its nominal, as a fraction."""
+    heating value off its nominal, as a fraction; ``boost`` W of electricity into the
+    electrodes, ``boost_efficiency`` of it into the glass; ``tilt`` the firing's tilt
+    along the ports (``port_shares``)."""
     a = layout(g)
     dt = p.delta_t
     Ta = p.T_ambient + KELVIN_OFFSET
@@ -660,7 +717,7 @@ def plant_step(s, fuel, charge, cullet, thickness, cooling, g, p, lhv=0.0):
     emit = f * SIGMA * p.T_melt_K**4 + (1.0 - f) * SIGMA * s.T_top**4
     T_load = jax.ops.segment_sum(weights * surf, bay, g.n_bays)
     E_load = jax.ops.segment_sum(weights * emit, bay, g.n_bays)
-    T_g, E = _gas_balance(s, E_load, T_load, fuel_heat, m_gas, H_air, a, g, p)
+    T_g, E = _gas_balance(s, E_load, T_load, fuel_heat, m_gas, H_air, a, g, p, tilt)
     H = a.Hs @ E + a.Hg @ (SIGMA * T_g**4)
     H_crown, H_load = H[: g.n_bays], H[g.n_bays :]
 
@@ -723,6 +780,9 @@ def plant_step(s, fuel, charge, cullet, thickness, cooling, g, p, lhv=0.0):
     R = (carry[:, :-1] - carry[:, 1:] + along[:, 1:] - along[:, :-1]) / plan
     R = R - 2.0 * p.U_side / a.wc * (T - Ta) / rc * dz_
     R = R.at[-1].add(-p.U_bottom * (T[-1] - Ta) / rc)
+    joule = p.boost_efficiency * boost  # W into the glass, by cell share
+    if not (isinstance(boost, (int, float)) and boost == 0.0):  # a literal 0: no ops
+        R = R + joule * a.electrode / (rc * (a.dx * a.wc))
 
     # Cooling air blows across the working end only (a float patent: no burners in the
     # neck, the working end blows air across the glass), evenly over its surface.
@@ -814,7 +874,7 @@ def plant_step(s, fuel, charge, cullet, thickness, cooling, g, p, lhv=0.0):
 
     w_area = plan
     books = dict(
-        **{"in": fuel_heat + rc * jnp.sum(W[0] * w_area) * p.T_melt_K},
+        **{"in": fuel_heat + joule + rc * jnp.sum(W[0] * w_area) * p.T_melt_K},
         out=m_gas * p.c_p_gas * (T_stack - p.T_ambient)
         + 2.0 * jnp.sum(loss_r)
         + jnp.sum(a.A_crown * back_U * (Trn[-1] - Ta))
@@ -830,6 +890,54 @@ def plant_step(s, fuel, charge, cullet, thickness, cooling, g, p, lhv=0.0):
         from_gas=fuel_heat + H_air - m_gas * p.c_p_gas * (T_flue - p.T_ambient),
     )  # fmt: skip
     return new, books
+
+
+#: The along-tank Courant number a step may reach: ``carried``'s flux limiter is
+#: total-variation-diminishing up to 1 (Sweby). A step whose current passes it is split
+#: into equal pieces (``guarded_step``). Issue 310: a valve held full open on seed 209
+#: ran the surface current from 27 to 85 m/h, past 1 from step 2054, and the plant to
+#: NaN at step 2153.
+COURANT_LIMIT = 1.0
+#: The most pieces a step is split into: half a cell a piece up to a current eight
+#: times the limit's.
+MAX_PIECES = 16
+
+
+def courant(u, dt, g):
+    """The largest along-tank Courant number of the current ``u`` (layers, interior
+    faces) over a step ``dt``: how many upwind cells it carries glass, as ``carried``
+    reads it."""
+    a = layout(g)
+    return jnp.max(jnp.abs(u) * dt / jnp.where(u > 0, a.dx[:-1], a.dx[1:]))
+
+
+def pieces(c):
+    """The equal pieces a step of Courant number ``c`` is split into: one under the
+    limit, else about half a cell a piece, at most ``MAX_PIECES``."""
+    split = jnp.clip(jnp.ceil(2.0 * c), 2.0, MAX_PIECES)
+    return jnp.where(c > COURANT_LIMIT, split, 1.0).astype(jnp.int32)
+
+
+def guarded_step(
+    s, fuel, charge, cullet, thickness, cooling, g, p, lhv=0.0, boost=0.0, tilt=0.0
+):
+    """``plant_step``'s fields, the step split into equal ``pieces`` with the inputs held
+    when its current passes ``COURANT_LIMIT``; under it, the plain step."""
+    levers = dict(boost=boost, tilt=tilt)
+    new, books = plant_step(
+        s, fuel, charge, cullet, thickness, cooling, g, p, lhv, **levers
+    )
+    n = pieces(courant(books["u"], p.delta_t, g))
+    split = n > 1
+    short = p.replace(delta_t=p.delta_t / n)
+
+    def piece(_, x):
+        return plant_step(
+            x, fuel, charge, cullet, thickness, cooling, g, short, lhv, **levers
+        )[0]
+
+    pieced = jax.lax.fori_loop(0, jnp.where(split, n, 0), piece, s)
+    return jax.tree.map(lambda a, b: jnp.where(split, a, b), pieced, new)
 
 
 def stored_energy(s, g, p):

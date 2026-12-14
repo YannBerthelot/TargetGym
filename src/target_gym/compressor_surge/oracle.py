@@ -76,7 +76,7 @@ from target_gym.reward import trip_cost
 #: (tests/oracles/test_process_oracles.py).
 CONTROL_MARGIN = 0.10
 
-#: The zone hinge's softplus width, Pa (ours, the owner's pick of 2026-11-11):
+#: The zone hinge's softplus width, Pa (ours; owner, 2026-11-11):
 #: a tenth of a kPa against the 1.2 kPa band, so the plan charges about 1e-4
 #: of a zone step at the setpoint, where the env charges nothing; at 1 kPa it
 #: charged half a step there and pulled the header onto the setpoint.
@@ -91,7 +91,7 @@ def commands(p, u):
 
 def reach(p, x, u, steps):
     """T1r, rows >= 0: each command within the travel its actuator covers
-    over ``steps`` held steps from where it stands (env.py:511, :514)."""
+    over ``steps`` held steps from where it stands (``env.compute_next_state``)."""
     N_cmd, x_cmd = commands(p, u)
     hold = steps * p.delta_t
     dN, dx = N_cmd - x[3], x_cmd - x[4]
@@ -232,8 +232,8 @@ CEILING_TERMS = ("energy",)
 
 #: The rows of ``ceiling_margins``, in order.
 CEILING_ROWS = ("zone_low", "zone_high", "surge", "drive_reach", "valve_reach")
-#: The rows the stop rule holds on every seed's kept plan (owner, picker
-#: 2026-11-25): the zone and the machine's line. The reach rows are a solver
+#: The rows the stop rule holds on every seed's kept plan (owner, 2026-11-25):
+#: the zone and the machine's line. The reach rows are a solver
 #: aid (a command past the reach has no gradient), not a limit of the plant.
 CEILING_HELD_ROWS = ("zone_low", "zone_high", "surge")
 #: The ceiling's margins' units: 0.1 kPa of header pressure, 0.01 of Phi, and
@@ -282,7 +282,7 @@ def ceiling_margins(state, p):
     )
 
 
-#: The ceiling's starts (owner, picker 2026-11-24, ruling A): the reference's
+#: The ceiling's starts (owner, 2026-11-24): the reference's
 #: moves and the hold of its first move, each solved once. The ceiling is
 #: converged when the two agree and sit near ``balance_floor``
 #: (``pc_gym.foresight.ceiling_converged``).

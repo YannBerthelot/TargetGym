@@ -33,6 +33,7 @@ TASKS = (
     "reactor",
     "wind_turbine",
 )
+TASKS += ("glass_furnace", "overhead_crane")
 
 
 def _fields(params):

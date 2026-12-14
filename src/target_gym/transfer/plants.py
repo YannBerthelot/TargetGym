@@ -52,9 +52,9 @@ from target_gym.transfer.perturbations import (
 
 #: The dev split's seed: public, so anyone can develop on dev plants.
 DEV_SEED = 20261202
-#: The test split's seed, drawn from the OS random source on the owner's
-#: choice (2026-12-02) and fixed for 0.8.0. It is public like everything here:
-#: develop on ``dev`` plants, report on ``test`` plants.
+#: The test split's seed, drawn from the OS random source and fixed. It is
+#: public like everything here: develop on ``dev`` plants, report on ``test``
+#: plants.
 TEST_SEED: int | None = 1485577074
 #: Plants a split holds at each level.
 N_PLANTS = 8

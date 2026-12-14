@@ -1,7 +1,7 @@
 # 3D circle
 
 !!! note "Extra task"
-    3D circle is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: no airliner duty and solved (2026-11-24, owner's decision, aircraft five-task review): no source makes a constant-radius orbit a transport duty, 87 % of the reference's cost is its wings-level start, and after it the reference holds 0.8 m of height and 0.6 m of path (plane3d/PHYSICS.md, Status).
+    3D circle is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: no airliner duty, and already solved: no source makes a constant-radius orbit a transport duty, 87 % of the reference's cost is its wings-level start, and after it the reference holds 0.8 m of height and 0.6 m of path (plane3d/PHYSICS.md, Status).
 
 <p align="center"><img src="../../videos/plane3d_circle/pid_output.gif" width="480px"/></p>
 

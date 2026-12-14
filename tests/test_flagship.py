@@ -67,6 +67,8 @@ ORDER = (
     "cstr",
     "wind_turbine",
     "distillation",
+    "glass_furnace",
+    "overhead_crane",
     "plane3d_racetrack",
 )
 SCORED = set(ORDER)
@@ -109,9 +111,10 @@ def test_a_scored_task_is_registered_and_neither_extra_nor_a_fixture():
         ("reactor", "scored"),
         ("ph_neutralization", "under review"),
         ("compressor_surge", "under review"),
-        # The owner, 2026-11-24: glass_furnace joins when its four pieces are
-        # done, cement_kiln ships as it is, not scored.
-        ("glass_furnace", "under review"),
+        # The owner, 2026-11-24: cement_kiln ships as it is, not scored.
+        # glass_furnace joined under the v1 task protocol once its room cleared
+        # zero (owner, picker 2026-12-06).
+        ("glass_furnace", "scored"),
         ("cement_kiln", "under review"),
         ("plane", "under review"),
         ("four_tank", "extra"),
@@ -191,11 +194,29 @@ def test_a_page_outside_the_suite_prints_no_recorded_number(name):
     assert "\n## Reference and ceiling\n" not in text
 
 
+#: A v1 record's lines, as its card and its page name them.
+V1_LINES = [
+    "Doing nothing (actuators held)",
+    "Expert (the frozen reference)",
+    "MPC on the observation",
+    "PPO, 30 runs",
+    "SAC, 30 runs",
+]
+
+
 @pytest.mark.parametrize("name", sorted(SCORED))
-def test_a_scored_page_shows_the_four_charter_lines(name):
+def test_a_scored_page_shows_its_recorded_lines(name):
     """Charter J3: the best null policy, the reference, the MPC and the
-    ceiling, each with its cost or "not measured"."""
-    section = _page(name).split("\n## Reference and ceiling\n")[1].split("\n## ")[0]
+    ceiling, each with its cost or "not measured". A task frozen as v1 shows
+    its v1 record's five lines instead, in its Baselines, with a link to its
+    card (owner, 2026-12-09)."""
+    text = _page(name)
+    if "\n## Reference and ceiling\n" not in text:
+        section = text.split("\n## Baselines\n")[1].split("\n## ")[0]
+        assert [row["Baseline"] for row in _table(section)] == V1_LINES
+        assert f"(../cards/{name}.md)" in section
+        return
+    section = text.split("\n## Reference and ceiling\n")[1].split("\n## ")[0]
     lines = re.findall(r"^\| (\w[\w ]*?) \|", section, re.MULTILINE)
     assert lines[1:] == ["Best null policy", "Reference", "MPC", "Ceiling"]
 
@@ -446,19 +467,12 @@ def test_the_capability_radar_is_out_of_the_built_docs(results):
 
 # --- the records ------------------------------------------------------------
 
+#: The charter-era record checks retired with the v1 records (owner,
+#: 2026-12-09); a frozen task has its v1 record checked (test_v1_freeze.py).
 RECORD_FILES = (
-    "tests/test_charter_records.py",
     "tests/experts/test_mpc_baselines.py",
     "tests/test_reward_contract.py",
 )
-#: The checks every scored task not frozen as v1 has a case in: its charter
-#: record is present, current and measured, and its protocol row describes this
-#: tree. A frozen task has its v1 record checked instead (test_v1_freeze.py).
-HELD_CURRENT = {
-    "test_each_charter_task_has_a_current_valid_record",
-    "test_a_scored_task_has_its_lines_measured_and_is_accepted",
-    "test_recorded_protocol_row_still_describes_this_tree",
-}
 #: A baseline row compares the PID with the MPC, so it exists only where both
 #: ship. A scored task may ship no MPC in this release (owner, 2026-11-24).
 WITH_MPC = {name for name in HELD if registry.get(name).has_mpc}
@@ -491,10 +505,6 @@ def test_the_records_job_covers_the_scored_tasks_and_only_them():
     assert out.returncode in (0, 5), out.stdout[-2000:] + out.stderr[-2000:]
     for test, tasks in cases.items():
         assert tasks <= SCORED, test
-    for test in HELD_CURRENT:
-        assert cases.get(test, set()) == HELD, test
-    baseline = cases.get("test_recorded_baseline_still_describes_this_tree", set())
-    assert baseline == WITH_MPC
 
 
 def test_the_stale_list_names_held_scored_tasks_only(capsys):

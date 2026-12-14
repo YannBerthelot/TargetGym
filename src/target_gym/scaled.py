@@ -1,5 +1,5 @@
 """An optional wrapper that scales a task's observations and rewards for
-training, the score untouched (owner, picker 2026-11-25).
+training, the score untouched.
 
 Observations come in the plant's own units (kelvin, kilopascals, percent), and
 rewards in its own money or product, orders of magnitude apart between tasks.
@@ -47,11 +47,10 @@ SCALES = {
         high=(348.15, 348.15, 100.0, 100.0, 348.15),
         reward=1.0,
     ),
-    # Header and target on the pressure transmitter's 0 to 50 kPa span
-    # (reward-shaping.md); flows up to 20 kg/s, above the 18.70 kg/s the
-    # machine delivers at 105 % (PHYSICS.md); speed and its setpoint in
-    # percent, N_min 70 to N_max 105; valve 0 to 100 %; surges 0 to the trip's
-    # count of 3. Reward: a step outside the header zone, zone_price 1000 kJ/s
+    # Header and target on the pressure transmitter's 0 to 50 kPa span; flows
+    # up to 20 kg/s, above the 18.70 kg/s the machine delivers at 105 %; speed
+    # and its setpoint in percent, N_min 70 to N_max 105; valve 0 to 100 %;
+    # surges 0 to the trip's count of 3. Reward: a step outside the header zone, zone_price 1000 kJ/s
     # over delta_t 0.1 s.
     "compressor_surge": Scale(
         low=(0.0, 0.0, 0.0, 70.0, 70.0, 0.0, 0.0, 0.0),
@@ -87,9 +86,8 @@ SCALES = {
     # loads, the power history, the burnt fraction and the plan 0 to 1; delta I within
     # the lower acceptable-operation limit, ao_limit_low 0.31, either side;
     # boron 0 to 2000 ppm, above boron_ref's 1690 at the cycle's start; hours
-    # 0 to 24; the ramp rate 0 to 5 % a minute, the EUR load-follow rate
-    # (REALITY.md section 6). Reward: the rated 1 GW for one 30 s step at the
-    # spot price, $80/MWh, as the trip's failure_cost.
+    # 0 to 24; the ramp rate 0 to 5 % a minute. Reward: the rated 1 GW for one
+    # 30 s step at the spot price, $80/MWh, as the trip's failure_cost.
     "reactor": Scale(
         low=(0.0, 556.0, -1.0, 0.0, 556.0, 556.0, -0.31, 0.0)
         + (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
@@ -99,7 +97,7 @@ SCALES = {
     ),
     # Rotor speed 0 to the overspeed trip, 1.2 x 12.1 rpm; pitch pitch_min 0 to
     # pitch_max 90 deg; torque 0 to 100 % of torque_max; power and the rating 0
-    # to 5.5 MW, the 5 MW rating and S1's 10 % torque margin (Table 7-2); the
+    # to 5.5 MW, the 5 MW rating and S1's 10 % torque margin; the
     # fore-aft acceleration within 2 m/s^2 either side, the tower's first mode
     # at 0.324 Hz, (2 pi f)^2 = 4.1 s^-2, on a 0.5 m swing; the anemometer 0 to
     # v_ref 50 m/s; the overspeed supervisor's level 0 to 1, a sigmoid. Reward:
@@ -119,6 +117,34 @@ SCALES = {
         low=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 341.9, 0.8),
         high=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 355.4, 1.2),
         reward=3.206,
+    ),
+    # Temperatures in K: the crown couple over its limits, 1400 to 1620 C
+    # (crown_high); the floor couples over the glass's working range, the canal's
+    # 1100 C to the top of the fining band, 1500 C [S31]; the canal its 1100 C
+    # target 100 K either side (ours). The fining share, its pass mark and the
+    # refiner's cooling as shares, 0 to 1; the valve's range, fuel_min 0.25 to
+    # fuel_max 0.75 kg/s; the pull and the pull planned 15 % either side of the
+    # design 5.79 kg/s (the scenarios' 10 % change and the 2 % wander); the cullet
+    # ratio 0 to 1; the batch line over the melter's 21.5 m; defects per plate
+    # from ten of their reading's 0.005 scatters under 0, -0.05, to 1, where 63 %
+    # of the plates are rejected. Reward: a lost step, the step's whole pull,
+    # 5.79 kg/s for 120 s, at the lost glass price, 600 EUR/t.
+    "glass_furnace": Scale(
+        low=(1673.15, 1373.15, 1373.15, 1273.15, 0.0, 0.0, 0.0)
+        + (0.25, 4.92, 4.92, 0.0, 0.0, -0.05),
+        high=(1893.15, 1773.15, 1773.15, 1473.15, 1.0, 1.0, 1.0)
+        + (0.75, 6.66, 6.66, 1.0, 21.5, 1.0),
+        reward=416.88,
+    ),
+    # The trolley on its 0 to 16 m rail, as the target; its speed within the
+    # drive's 0.75 m/s; the rope 3 to 10 m (the lengths S08 tested); the rope's
+    # angle to the trip, a 0.5 m swing on the 3 m rope, asin(0.5 / 3) = 0.1674
+    # rad. Reward: one 50 ms step of crane time at $68,080 over 2 080 h,
+    # $4.5459e-4.
+    "overhead_crane": Scale(
+        low=(0.0, -0.75, 3.0, -0.1674, 0.0),
+        high=(16.0, 0.75, 10.0, 0.1674, 16.0),
+        reward=4.5459e-4,
     ),
     # The hold's 25 channels (get_obs_racetrack). Ground velocity within 250
     # m/s either way: the 265 kt cap's true airspeed at FL260, about 202 m/s,
