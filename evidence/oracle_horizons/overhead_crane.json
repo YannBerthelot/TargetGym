@@ -1,0 +1,29 @@
+{
+ "task": "overhead_crane",
+ "protocol": "docs/proposals/oracle-horizon-protocol.md, Amendment 6 (H26), the owner's, 2026-12-08",
+ "status": "physics horizon: no recipe ran",
+ "why_not_the_recipe": "the dominant mode is the load's swing, damped at 0.01: a step in the trolley's speed leaves it oscillating about zero, with no steady gain for a first order or an integrating fit, and the trolley's integrating fit would set P from the drive's lag alone (an estimate near 4.4 s, not run), shorter than the longest swing",
+ "constants": {
+  "g": 9.81,
+  "rope_m": [
+   3.0,
+   10.0
+  ],
+  "damping_ratio": 0.01,
+  "v_max_m_s": 0.75,
+  "ramp_m_s2": 0.63,
+  "delta_t_s": 0.05,
+  "episode_s": 60.0,
+  "source": "src/target_gym/overhead_crane/PHYSICS.md, section 2"
+ },
+ "derivation": [
+  "shortest swing period: 2 pi sqrt(3.0 / 9.81) = 3.475 s, at the 3 m rope",
+  "longest swing period: 2 pi sqrt(10.0 / 9.81) = 6.344 s, at the 10 m rope",
+  "T_c: 0.2 s, 4 steps of 0.05 s, 17.4 samples in the shortest swing; omega_0 T_c = sqrt(9.81 / 3.0) x 0.2 = 0.36 (ours, the build spec's figure)",
+  "the drive's stop from top speed: 0.75 m/s at 0.63 m/s^2 = 1.190 s",
+  "P: 1.190 + 6.344 = 7.534 s, rounded up to the whole second, 8 s: 40 samples of T_c, covering the longest swing",
+  "the episode is 60 s, 300 samples of T_c, so P stays inside it (H12)"
+ ],
+ "T_c_steps": 4,
+ "P": 40
+}

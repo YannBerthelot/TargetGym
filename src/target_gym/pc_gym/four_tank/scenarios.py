@@ -2,13 +2,13 @@
 scored it (one scenario, weight 1).
 
 It is declared only to give the stream its numbers (docs/proposals/long-strata.md,
-draft 4, S1). A window runs a schedule of three setpoint moves, an extra outlet and
-a cup, all ours in size and timing (PHYSICS.md, section 2); a continuing plant
-starts none of it and draws the same events at the window's own density instead:
-five in its 3300 s, about 5.45 an hour, in its mix (``event_shares``), each
-setpoint move held 1000 s, the window's spacing between moves, before it returns.
-No source gives how often the rig is upset, so these numbers are ours, set once
-without tuning and open for the owner.
+S1). A window runs a schedule of three setpoint moves, an extra outlet and a cup,
+all ours in size and timing (PHYSICS.md, section 2); a continuing plant starts
+none of it and draws the same events at the window's own density instead: five in
+its 3300 s, about 5.45 an hour, in its mix (``event_shares``), each setpoint move
+held 1000 s, the window's spacing between moves, before it returns. No source
+gives how often the rig is upset, so these numbers are ours, set once without
+tuning.
 """
 
 _WINDOW_S = 3300.0

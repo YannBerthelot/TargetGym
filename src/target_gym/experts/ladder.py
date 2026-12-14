@@ -1,9 +1,9 @@
 """The reference controllers' one law, and how a rung is chosen.
 
-docs/proposals/task-charter.md, rule 3: a fixed ladder of PI by SIMC with
-``tc = theta``, then steady-state feedforward from the plant's balances, then cascade
-on an available measurement, then static decoupler or override. Rungs differ only in
-what they hand :func:`ladder_controller`, so a task's rung is data, not code.
+A fixed ladder of PI by SIMC with ``tc = theta``, then steady-state feedforward
+from the plant's balances, then cascade on an available measurement, then static
+decoupler or override. Rungs differ only in what they hand
+:func:`ladder_controller`, so a task's rung is data, not code.
 ``scripts/reference_ladder.py`` runs the bump tests and builds the rungs.
 """
 
@@ -24,22 +24,19 @@ __all__ += ["ladder_controller", "most_sensitive", "pi_gains"]
 __all__ += ["K_BACKOFF", "cv_sigma", "null_verdict", "zone_setpoint"]
 __all__ += ["ZONE_GRID_STEPS", "first_without_exit", "leaves_only_unheld", "zone_grid"]
 
-#: Charter Amendment 3, rule 22: on a zone the reference sits this many standard
-#: deviations inside the cheap edge, the usual two-sigma give-away, fixed before any
-#: room is seen.
+#: On a zone the reference sits this many standard deviations inside the cheap
+#: edge, the usual two-sigma give-away.
 K_BACKOFF = 2.0
 
-#: Charter J1 (owner, 2026-11-23), for a zone whose exit the score prices as a
-#: violation: the candidate setpoints are the cheap edge and this many equal steps to
-#: the centre. Ten, a tenth of the half-width each: set from the zone alone, before
-#: any room is seen, and no finer, since ten seeds cannot tell closer neighbours
-#: apart.
+#: For a zone whose exit the score prices as a violation: the candidate setpoints
+#: are the cheap edge and this many equal steps to the centre, a tenth of the
+#: half-width each. No finer, since ten seeds cannot tell closer neighbours apart.
 ZONE_GRID_STEPS = 10
 
 
 def null_verdict(reference, nulls: dict) -> dict:
-    """Charter J2 on paired per-seed costs: each null's ``wins``, the seeds it costs
-    strictly less on, and ``fails``, true when any null wins more than half."""
+    """On paired per-seed costs: each null's ``wins``, the seeds it costs strictly
+    less on, and ``fails``, true when any null wins more than half."""
     ref = np.asarray(reference, float)
     wins = {k: int(np.sum(np.asarray(v, float) < ref)) for k, v in nulls.items()}
     return {
@@ -92,17 +89,16 @@ def zone_grid(low: float, high: float, cheap, steps: int = ZONE_GRID_STEPS) -> t
 
 
 def first_without_exit(grid, exits_at: Callable) -> tuple:
-    """Charter J1 on a zone priced as a violation: the first setpoint of ``grid``,
+    """On a zone priced as a violation: the first setpoint of ``grid``,
     which runs from the cheap edge, at which the reference leaves the zone on none of
     its seeds, as ``best_rung`` keeps a rung that trips none. ``exits_at(setpoint)``
     gives the seeds that leave there, as sortable ids (a seed, or a scenario and a
     seed); candidates past the kept one are not run.
 
-    Seeds that can be held decide (owner, 2026-11-23): a seed that leaves from every
-    candidate does not constrain the placement. The reference pays for its exits
-    there, and it is returned as unheld for the record to state. Knowing that takes
-    the whole grid, so the grid is run to its end whenever no candidate holds every
-    seed.
+    Seeds that can be held decide: a seed that leaves from every candidate does
+    not constrain the placement. The reference pays for its exits there, and it is
+    returned as unheld. Knowing that takes the whole grid, so the grid is run to
+    its end whenever no candidate holds every seed.
 
     Returns ``(setpoint, scan, unheld)``: ``scan`` the seeds leaving at each
     candidate run, ``unheld`` those no candidate holds. Two cases keep the last
@@ -149,8 +145,8 @@ def decoupler(G, pairs) -> np.ndarray:
 def most_sensitive(designs: list) -> dict:
     """Of one loop's designs at several operating points, the one asking the smallest
     controller gain ``Kc``: where the plant is most sensitive, so the loop is stable
-    at every point. With equal lags it is the point of largest plant gain, as C5 keeps
-    the highest gain across seeds. A tie keeps the earlier point."""
+    at every point. With equal lags it is the point of largest plant gain. A tie
+    keeps the earlier point."""
     return min(designs, key=lambda d: abs(d["Kc"]))
 
 
@@ -158,8 +154,8 @@ def best_rung(results: dict, holds: dict | None = None):
     """The rung of lowest median cost that tripped no seed, None if all tripped.
     ``results`` runs up the ladder, so a tie goes to the simpler rung.
 
-    ``holds`` (charter J1 on zones priced as a violation, each rung placed on its
-    own) says which rungs leave their zones on none of the seeds they can hold
+    ``holds`` (for zones priced as a violation, each rung placed on its own)
+    says which rungs leave their zones on none of the seeds they can hold
     (:func:`leaves_only_unheld`); a rung it marks false is not a reference and is
     passed over. A rung it does not name has no such zone."""
     best, cost = None, np.inf
@@ -211,8 +207,8 @@ class Override:
 @dataclass(frozen=True)
 class ValvePosition:
     """Hold a loop's valve at ``setpoint`` by another MV, ``mv``, which no loop
-    drives: Shinskey's valve position control, as Reyes-Lua, Zotica and Skogestad
-    lay it out (IFAC ADCHEM 2018, section 2.3). ``read(obs, xp)`` is the watched
+    drives: Shinskey's valve position control (Reyes-Lua, Zotica and Skogestad,
+    IFAC ADCHEM 2018, section 2.3). ``read(obs, xp)`` is the watched
     valve's position, in the units of ``setpoint``. A PI moves ``mv`` from where the
     reset left it (the start hold's value, else the bias's), never past ``top``, the
     throughput asked for, and its integral holds while that limits it. ``kc`` has
@@ -300,8 +296,7 @@ def ladder_controller(
         asked = base + xp.asarray(rung.mix) @ xp.stack(out)
         u = [v for v in xp.clip(asked, -1.0, 1.0)]
         # Valve position loops set their MVs first, so that an override on the same
-        # MV selects against what the loop asks (Shinskey's high-temperature
-        # override on the feed [S13, p. 436]).
+        # MV selects against what the loop asks.
         vp_i, vp_b, vp_wanted = [], [], []
         for n, v in enumerate(rung.valve_positions):
             took = start(obs, xp)[v.mv] if start is not None else u[v.mv]

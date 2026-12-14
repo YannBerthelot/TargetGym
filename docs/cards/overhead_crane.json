@@ -1,0 +1,52 @@
+{
+ "job": "A bridge-crane operator, or the crane's anti-sway automation, moves a load across the bay to its set-down spot and holds it there steady, its swing within 4 cm, so the slinger can land it (Sorensen et al., IFAC 2005 and 2008).",
+ "decision": "Every 50 ms the agent sets the trolley drive's speed reference, within the drive's 0.75 m/s and its 0.63 m/s^2 ramp. It reads the trolley's position from the laser, the drive's speed, the rope's length, the rope's angle from the sway camera and the set-down spot; never the swing's rate or the drive's acceleration.",
+ "unit": "USD",
+ "prices": [
+  {
+   "field": "crane_hour",
+   "trades": "an hour of the crane and its operator, paid every step the load is not landed, against the swing a faster move leaves",
+   "unit": "USD/h",
+   "source": "BLS Occupational Outlook Handbook, crane and tower operators: median pay $68,080 a year in May 2025, over 2 080 hours"
+  },
+  {
+   "field": "band",
+   "trades": "how close the load's whole swing must sit to the spot to count as landed: a tighter band costs more time",
+   "unit": "m",
+   "source": "Sorensen, Singhose and Dickerson, IFAC 2005: remote positioning at Hanford needed better than 4 cm"
+  },
+  {
+   "field": "speed_band",
+   "trades": "the trolley's speed under which a load in the band counts as landed, so passing over the spot is not a landing",
+   "unit": "m/s",
+   "source": null
+  },
+  {
+   "field": "trip_distance",
+   "trades": "the hook's swing from the trolley that trips the move, against a faster move",
+   "unit": "m",
+   "source": null
+  },
+  {
+   "field": "failure_cost",
+   "trades": "a tripped step, one step of crane time",
+   "unit": "USD",
+   "source": "BLS, as crane_hour, over a 50 ms step"
+  },
+  {
+   "field": "restart_steps",
+   "trades": "how long a trip's recovery lasts: the window plus 5 min",
+   "unit": "steps",
+   "source": null
+  }
+ ],
+ "not_modelled": [
+  "The bay's other costs: the slinger waiting and the production the crane serves. Crane time is priced at the operator alone, a lower bound.",
+  "The drive's energy: a few kilojoules a move at the US industrial average of 9.14 cents/kWh (EIA Electric Power Monthly, Table 5.3, January to September 2026), under 0.1 % of the time cost.",
+  "A price on the drive's wear and reversals. Moves are free.",
+  "The payload hanging on its rigging below the hook, a double pendulum (US 8,235,229 B2): the hidden-plant catalogue carries it as a test-only deviation.",
+  "Hoisting and rope stretch: the rope is fixed during travel, and no scenario hoists. The bridge's own travel and the trolley's skew are left out too."
+ ],
+ "unsourced_accepted": "owner, 2026-12-08, 'Accept all, noted': the 50 ms decision; the landed rule, the swing's envelope inside the 4 cm band with the trolley under 2 cm/s; the 0.5 m trip and the 5 min recovery; the off-centre pick's 0.05 to 0.2 m swing and its 0.1 weight; the rail, the start point and the scenarios' moves and ropes; the camera's angle noise and latency, the drive's speed noise and the hoist encoder's step; the expert's 90 % speed margin, its position gain and its 0.25 swing damping ratio; and the drive's figures, which come from S08's 30-ton crane, larger than the 250 to 5,000 kg Konecranes C-series class the spec named",
+ "mpc": "The MPC plans every step on the true model on the shared solver, from the shared estimator's belief built on the laser, the drive's speed and the camera; the landed indicator, which has no gradient, is planned through a surrogate (the trolley's distance, the swing's squared amplitude and the trolley's speed past part of their bands) that the scoring replay leaves out."
+}

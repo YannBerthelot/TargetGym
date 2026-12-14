@@ -1,7 +1,7 @@
 # Altitude - sinusoid
 
 !!! note "Under review"
-    Altitude - sinusoid is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
+    Altitude - sinusoid is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
 
 <p align="center"><img src="../../videos/plane_sine/pid_output.gif" width="480px"/></p>
 
@@ -19,7 +19,7 @@ env, params = tg.make("plane_sine")
 | Observation space | `Box((12,))` |
 | Tracked variable(s) | altitude (m) |
 | Episode length | 480 steps of 1 s (8 min) |
-| Cite as | `plane_sine-v6` |
+| Cite as | `plane_sine-v7` |
 | Status | Under review, not scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 

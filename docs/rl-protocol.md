@@ -159,6 +159,7 @@ scenario (`scripts/record_charter.py --tasks <task> --noise-floor`, stored in
 | hvac | 1.1e-6 | 6e-8 |
 | cstr | 2.0e-3 | 3e-8 |
 | wind_turbine | 3.2e-5 | 2e-5 |
+| overhead_crane | 0 | 0 |
 | compressor_surge | 0.19 | 0.02 |
 | ph_neutralization | 2.2e-7 | 4e-8 |
 | plane | 2.9e-2 | 2e-6 |
@@ -275,6 +276,9 @@ A driver takes `T` from this table and computes `gamma` from it:
 | cstr | 15 s | not measured | none | open | open |
 | wind_turbine | 0.25 s | not measured | none | open | open |
 | distillation | 60 s | not measured | none | open | open |
+| glass_furnace | 120 s | not measured | 240 | open | open |
+| overhead_crane | 0.05 s | not measured | none | open | open |
+| plane3d_racetrack | 1 s | not measured | none | open | open |
 | plane | 1 s | not measured | none | open | open |
 
 The two tasks that left the scored suite on 2026-11-29 had their rows measured
@@ -295,9 +299,17 @@ joined the scored suite on 2026-11-30, and `scripts/slow_modes.py` has not been
 run on it. distillation's was run on 2026-12-01, on distillation-v9 with the same
 flags, and gives no `T`: over three windows its pairs never reconverge in state
 (every stage's composition and holdup, the reflux and the boilup). Its
-observation announces nothing ahead. plane joined after the 0.8.0 tag, and
-`scripts/slow_modes.py` has not been run on it. Its observation announces
-nothing ahead.
+observation announces nothing ahead. glass_furnace joined the scored suite on
+2026-12-07 and `scripts/slow_modes.py` has not been run on it; its pull planned
+reading announces a pull change 8 h, 240 steps, ahead, so its `T` is at least
+that.
+overhead_crane's slow mode is not measured either: `scripts/slow_modes.py`
+has not been run on it.
+plane3d_racetrack joined after the 0.8.0 tag, and `scripts/slow_modes.py` has
+not been run on it. Its observation announces nothing ahead beyond the
+pattern's geometry at the nearest point.
+plane joined after the 0.8.0 tag, and `scripts/slow_modes.py` has not been run
+on it. Its observation announces nothing ahead.
 
 `t_s` here was measured on 2026-11-27, on the plants of `int/amendment3` at
 `dceb2537`, with `scripts/slow_modes.py --bias --offset 0.05 --pre 0.2`; a task

@@ -1,7 +1,7 @@
 # Formation
 
 !!! note "Extra task"
-    Formation is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: one policy flies three aircraft (2026-11-24, owner's decision, aircraft five-task review): several agents, outside the charter's one plant, one agent (formation/PHYSICS.md, Status).
+    Formation is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: one policy flies three aircraft: several agents, where the scored suite holds one plant and one agent (formation/PHYSICS.md, Status).
 
 <p align="center"><img src="../../videos/formation/pid_output.gif" width="480px"/></p>
 
@@ -19,7 +19,7 @@ env, params = tg.make("formation")
 | Observation space | `Box((74,))` |
 | Tracked variable(s) | lead altitude (m), wingman 0 slot error (m), wingman 1 slot error (m) |
 | Episode length | 200 steps of 1 s (3.33 min) |
-| Cite as | `formation-v5` |
+| Cite as | `formation-v6` |
 | Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/formation/PHYSICS.md) |
 
@@ -75,7 +75,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Episode end
 
-**Termination.** None by default. Leaving the operating envelope trips the plant: the step that leaves it is charged the trip cost and sets `info["tripped"]` and `info["trip_cost"]`, and the plant restarts as `reset_env` would while the episode clock keeps running. Episodic use is optional: with `continuing = False` the plant is lost and `terminated` is raised on that step instead. The formation trips when any aircraft leaves the 3D tasks' envelope (altitude, bank, load factor, EAS, Mach), any two aircraft come within ``min_separation`` (40 m), or any wingman is ``max_slot_error`` (1500 m) from its slot. The whole formation restarts. See [Reward shaping](../reward-shaping.md#failure).
+**Termination.** None by default. Leaving the operating envelope trips the plant: the step that leaves it is charged the trip cost and sets `info["tripped"]` and `info["trip_cost"]`, and the plant restarts as `reset_env` would while the episode clock keeps running. Episodic use is optional: with `continuing = False` the plant is lost and `terminated` is raised on that step instead. The formation trips when any aircraft leaves the 3D tasks' envelope (altitude, bank, load factor, EAS, Mach), any two aircraft come within ``min_separation`` (17 m), or any wingman is ``max_slot_error`` (1500 m) from its slot. The whole formation restarts. See [Reward shaping](../reward-shaping.md#failure).
 
 **Truncation.** After 200 steps.
 
@@ -109,6 +109,8 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `C_z0` | 0.9 | - |
 | `initial_fuel_quantity` | 3000 | kg |
 | `specific_fuel_consumption` | 0.0229433 | kg/(kN.s) |
+| `fuel_static` | 0 | kg/(N.s) |
+| `fuel_speed_slope` | 0 | kg/(N.m) |
 | `power_response_rate` | 0.905981 | 1/s |
 | `idle_power` | 0.05 | - |
 | `stick_response_rate` | 16.6667 | 1/s |
@@ -205,7 +207,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `hold_design_bank` | 0.436332 | rad |
 | `cost_index` | 30 | kg/min |
 | `economy_weight` | 0 | - |
-| `economy_scale` | 1.242 | kg/s |
+| `economy_scale` | 1.231 | kg/s |
 | `heading_clearance_period` | 0 | s |
 | `protected_bank` | 1.16937 | rad |
 | `holding_split_altitude` | 4267.2 | m |

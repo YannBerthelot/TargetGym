@@ -1,7 +1,7 @@
 # Wake surfing - A320 in trail
 
 !!! note "Under review"
-    Wake surfing - A320 in trail is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
+    Wake surfing - A320 in trail is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
 
 <p align="center"><img src="../../videos/wake_surf/pid_output.gif" width="480px"/></p>
 
@@ -19,7 +19,7 @@ env, params = tg.make("wake_surf")
 | Observation space | `Box((26,))` |
 | Tracked variable(s) | distance across the wake (m) |
 | Episode length | 1800 steps of 1 s (30 min) |
-| Cite as | `wake_surf-v3` |
+| Cite as | `wake_surf-v4` |
 | Status | Under review, not scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/patrol/PHYSICS.md) |
 
@@ -82,7 +82,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 Not measured. A PID ships and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
 
-No MPC ships yet: the patrol's twin-autopilot oracle plans the slot, not the station's economy, and the shared solver is not wired to this task (owner, 2026-11-10).
+No MPC ships yet: the patrol's twin-autopilot oracle plans the slot, not the station's economy, and the shared solver is not wired to this task.
 
 ## Arguments
 
@@ -100,7 +100,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `actuator_lag` | 0 | delta_t units |
 | `gravity` | 9.81 | m/s^2 |
 | `initial_mass` | 73500 | kg |
-| `thrust_output_at_sea_level` | 240000 | N |
+| `thrust_output_at_sea_level` | 197840 | N |
 | `air_density_at_sea_level` | 1.225 | kg/m^3 |
 | `frontal_surface` | 12.6 | m^2 |
 | `wings_surface` | 122.6 | m^2 |
@@ -108,6 +108,8 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `C_z0` | 0.9 | - |
 | `initial_fuel_quantity` | 19088 | kg |
 | `specific_fuel_consumption` | 0.0175 | kg/(kN.s) |
+| `fuel_static` | 1.04e-05 | kg/(N.s) |
+| `fuel_speed_slope` | 3.38e-08 | kg/(N.m) |
 | `power_response_rate` | 0.588235 | 1/s |
 | `idle_power` | 0.05 | - |
 | `stick_response_rate` | 16.6667 | 1/s |
@@ -204,7 +206,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `hold_design_bank` | 0.436332 | rad |
 | `cost_index` | 30 | kg/min |
 | `economy_weight` | 1 | - |
-| `economy_scale` | 1.242 | kg/s |
+| `economy_scale` | 1.231 | kg/s |
 | `heading_clearance_period` | 0 | s |
 | `protected_bank` | 0.523599 | rad |
 | `holding_split_altitude` | 4267.2 | m |

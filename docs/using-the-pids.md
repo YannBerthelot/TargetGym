@@ -20,7 +20,7 @@ spec = REGISTRY["cstr"]
 print(spec.has_pid, spec.baselines_note or "no caveat")
 ```
 
-All 25 environments ship one (`spec.has_pid` is true everywhere). Where a
+All 26 environments ship one (`spec.has_pid` is true everywhere). Where a
 baseline comes with a caveat, `spec.baselines_note` states it. The gains were
 tuned by `scripts/tune_pid.py` and live in
 `src/target_gym/data/pid_gains.json`; you do not need to read that file to use
@@ -153,7 +153,7 @@ With the expert itself in the slot, the ratio comes out at 1. The score is 0,
 or `nan` where no tracked error is left to score, and a task charged in
 production or money, as cstr is, has no tracked error at all, so only the ratio
 compares. On a scored task (`tg.FLAGSHIP`, cstr and plane among them)
-`score_policy` gives the charter's comparison instead, as `tg.score` does: the
+`score_policy` gives `tg.score`'s comparison instead: the
 saving over the reference, with its interval, one row per scenario.
 
 ## Using it in learning

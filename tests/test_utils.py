@@ -94,6 +94,7 @@ def dummy_action():
     return _action
 
 
+@pytest.mark.medium  # moviepy runs ffmpeg to write the file
 def test_save_video_creates_file(env, dummy_action):
     with tempfile.TemporaryDirectory() as tmpdir:
         video_path = save_video(
@@ -161,3 +162,28 @@ def test_ou_decay_stays_positive_at_a_long_step():
     from target_gym.utils import ou_decay
 
     assert float(ou_decay(2.0, 2.0)) == pytest.approx(0.0183156, rel=1e-5)
+
+
+# Contract (save_video's docstring): ``params`` are the environment parameters
+# the episode runs on, so the episode starts from the reset those params give.
+# A scenario's clip must not start from the default reset.
+def test_save_video_starts_the_episode_from_the_reset_of_its_params(tmp_path):
+    from target_gym import FirstOrderSystem
+
+    env = FirstOrderSystem()
+    # A degenerate initial range pins the reset: x0 = 2.0, which the default
+    # range (-0.5, 0.5) can never give.
+    params = env.default_params.replace(initial_x_range=(2.0, 2.0))
+    seen = []
+
+    class FirstStateSeen(Exception):
+        pass
+
+    def policy(obs, state):
+        seen.append(float(state.x))
+        raise FirstStateSeen
+
+    with pytest.raises(FirstStateSeen):
+        save_video(env, policy, folder=str(tmp_path), params=params, seed=0)
+
+    assert seen == [2.0]

@@ -239,9 +239,6 @@ All were fetched twice and the cited phrases found both times, except where mark
   (abstract only, simulation). https://strathprints.strath.ac.uk/48223/ (not re-confirmed: one fetch).
 - [S15] French ARIA database, incident 50913, wind turbine collapse, Bouin (Vendee).
   https://www.aria.developpement-durable.gouv.fr/fiche_detaillee/50913_en/?lang=en
-
-### Added by the fix session (fetched once, 2026-11-08)
-
 - [S16] Georg, Mueller, Schulte, Wind turbine model and observer in Takagi-Sugeno model structure,
   The Science of Making Torque from Wind 2012 (preprint arXiv:1401.8199). https://arxiv.org/pdf/1401.8199
   Sect. 2.1.1: the tower-top fore-aft motion as a spring-mass-damper, effective mass "mT = mRotor +
@@ -264,26 +261,23 @@ All were fetched twice and the cited phrases found both times, except where mark
   5 MW's IEC turbulence class: not found in S1.
 - S5 re-read for the damping loop: a PT3-D-notch transfer function (Eqs. 6 and 7) whose gain KC and
   notch time constant were "adjusted manually in the GUI" per operating point; no values printed.
-
-### Added for Amendment 3 (fetched once, 2026-11-08)
-
 - [S20] IRENA, Renewable Energy Technologies: Cost Analysis Series, Wind Power, June 2012.
   https://www.irena.org/-/media/Files/IRENA/Agency/Publication/2012/RE_Technologies_Cost_Analysis-WIND_POWER.pdf
   Table 1: new onshore installed cost 1,300 to 2,200 USD/kW (2010) and LCOE 0.06 to 0.14 USD/kWh
   across China/India, Europe and North America. Table 4.1: wind turbine 65 to 84 % of onshore
   capital cost. The component guide (REpower MM92, 100 m tower): tower 26.3 %, rotor blades
-  22.2 %, pitch system 2.66 % of the turbine's cost. LCOE note: "a 20 year lifetime". A
-  search snippet gave NREL's reference land-based LCOE as 39 to 42 $/MWh (2022 to 2023); nrel.gov
-  did not resolve, so it was not read.
+  22.2 %, pitch system 2.66 % of the turbine's cost. LCOE note: "a 20 year lifetime".
+  Fetched once.
 - [S21] AOC 15/50 user manual, p. 78. https://www.manualsdir.com/manuals/39101/aoc-15.html?page=78
   "Rotor over-speed faults and parking brake undercurrent faults require to be reset
   manually"; other faults reset automatically. A small turbine's manual: the family's rule that
   an overspeed trip waits for a person, not its downtime. Downtime after a manual reset: not
-  found. A safety-chain patent (US9945358) allows the reset from a control centre.
+  found. A safety-chain patent (US9945358) allows the reset from a control centre. Fetched
+  once.
 - [S22] OpenFAST documentation, AeroDyn theory, dynamic BEM (DBEMT), Oye's model:
   tau1 = 1.1 / (1 - 1.3 min(a, 0.5)) R / U0, tau2 = (0.39 - 0.26 (r/R)^2) tau1.
   https://openfast.readthedocs.io/en/main/source/user/aerodyn/theory.html (fetched
-  once, 2026-11-08). Buhl's correction above Ct 0.96 is AeroDyn's standard high-thrust
+  once). Buhl's correction above Ct 0.96 is AeroDyn's standard high-thrust
   form (not re-read here).
 - [S23] J. Alves Ribeiro, F. Pimenta, B. Alves Ribeiro, S. M. O. Tavares, F. Ahmed,
   "FLOAT: Fatigue-Aware Design Optimization of Floating Offshore Wind Turbine Towers",
@@ -291,13 +285,10 @@ All were fetched twice and the cited phrases found both times, except where mark
   the DNV-RP-C203 standard", detail category 80 of EN 1993-1-9, "two linear regimes
   with slopes of 3 and 5, transitioning at 10^7 cycles"; sec. 3.7.1: "m is set by
   default to 4, the average slope of the two S-N curve regimes".
-  https://arxiv.org/html/2601.01657v1 (fetched twice, 2026-11-09).
+  https://arxiv.org/html/2601.01657v1 (fetched twice).
 - [S18 family] ROSCO's Cp tables at the same commit for the IEA 15 MW, BAR 10 and NREL 2.8 MW
   rotors: peak Cp 0.470 at a tip speed ratio of 8.5, 0.454 at 10.0 and 0.477 at 8.2; every
   table, the NREL 5 MW's included, stops at 30 deg of pitch.
-
-### Added by the task review (2026-11-23)
-
 - [S24] T. Petru, "Modeling of Wind Turbines for Power System Studies", licentiate
   thesis, Chalmers University of Technology, Technical Report 391L, 2001.
   https://webfiles.portal.chalmers.se/et/Lic/PetruTomasLic.pdf Eq. (5.7), p. 40: the
@@ -312,7 +303,11 @@ All were fetched twice and the cited phrases found both times, except where mark
   1A, 12 seeds of 30 min, read off the figures): rotor speed standard deviation about
   0.2 to 0.45 rpm at 14 to 24 m/s (1.7 to 3.7 % of rated); tower-base fore-aft
   damage-equivalent load about 70 to 125 MN m over 12 to 24 m/s (Woehler exponent 4,
-  2e6 cycles, 20 years). Text fetched twice.
+  2e6 cycles, 20 years). Fig. 13 (Mann turbulence, neutral stability) gives the DEL at
+  71 to 101 MN m over the 12 to 24 m/s bins; their fourth-power mean is about 86 MN m, on
+  the task's own basis (rainflow, 2e6 cycles, 20 years, slope 4). Figs. 13 and 14 give
+  ROSCO's pitch activity as 0.41 to 0.77 deg/s, read as accumulated travel: 0.10 to 0.19
+  deg a 0.25 s step. No published design travel was found. Text fetched twice.
 - [S26] J. Jonkman, "Dynamics Modeling and Loads Analysis of an Offshore Floating Wind
   Turbine", NREL/TP-500-41958, 2007. https://docs.nlr.gov/docs/fy08osti/41958.pdf Fig.
   6-1 (p. 104), land-based NREL 5 MW, baseline controller, DLC 1.1, turbulence category
@@ -320,30 +315,21 @@ All were fetched twice and the cited phrases found both times, except where mark
   to 14.0 rpm at 14 to 24 m/s (+7 to +16 % of rated 12.1 rpm); tower-base fore-aft
   moment mean about 30 to 50 MN m above rated, per-run range about 0 to 85 MN m.
   Fetched once.
-
-### Added for the v1 prices (fetched twice, 2026-11-29)
-
-- [S25] again, for the design load: Fig. 13 (Mann turbulence, neutral stability)
-  gives the tower-base fore-aft DEL at 71 to 101 MN m over the 12 to 24 m/s bins;
-  their fourth-power mean is about 86 MN m, on the task's own basis (rainflow, 2e6
-  cycles, 20 years, slope 4). Figs. 13 and 14 give ROSCO's pitch activity as 0.41
-  to 0.77 deg/s, read as accumulated travel: 0.10 to 0.19 deg a 0.25 s step. No
-  published design travel was found.
 - [S27] NREL, Cost of Wind Energy Review: 2022 Edition, NREL/TP-5000-88335. Slide
   60, the land-based reference project in 2022 dollars: capital cost 1,750 $/kW, of
   which the turbine 969, its tower 245 and its pitch system 12 $/kW. Slide 62: LCOE
   39 $/MWh. The 2024 Edition gives 1,968 $/kW and 42 $/MWh; LBNL's Land-Based Wind
   Market Report 2024 gives wind's 2023 market value as 13 to 60 $/MWh across regions
-  (p. 6) and an LCOE of 49 (p. 5).
+  (p. 6) and an LCOE of 49 (p. 5). Fetched twice.
 - [S28] V. Hines, A. Ogilvie, C. Bond, Continuous Reliability Enhancement for Wind
   (CREW) Database: Wind Plant Reliability Benchmark, Sandia, SAND2013-7288, 2013.
   Table 1: a fleet's mean downtime per event, 1.3 h (2013) and 2.5 h (2011). Nothing
-  specific to an overspeed trip was found.
+  specific to an overspeed trip was found. Fetched twice.
 - [S29] Heier, Grid Integration of Wind Energy Conversion Systems, sect. 5.6.2.3, as quoted in
   US 8,882,460 B2 (Nordex), paragraph [0007], and its German original EP 2330296 A2: if the
   speed exceeds the highest permissible operating speed, "for instance 10% above the nominal
   value", a fault shut-down is triggered, before the protection system acts. Secondary: Heier
-  was not read directly; both patent versions say it. Context, read 2026-12-02: ROSCO's
+  was not read directly; both patent versions say it. Context: ROSCO's
   shutdown on generator speed sits at 1.2 times rated (rosco/toolbox/utilities.py,
   SD_MaxGenSpd, off in the NREL 5 MW example), and the Basic DTU Wind Energy controller
   raises its pitch gains as k = 1 + ((W - W_ref) / (W_ref (r - 1)))^2 above the reference,
@@ -352,12 +338,11 @@ All were fetched twice and the cited phrases found both times, except where mark
 
 ## How often each window occurs
 
-Added 2026-11-08 for the frequency-weighted headline. The extreme operating
-gust is a one-year event [S13]. No source in this record gives the hours a
-year near rated, near cut-out, at a class A site or under curtailment; the
-weights are ours (PHYSICS.md).
+The extreme operating gust is a one-year event [S13]. No source in this record
+gives the hours a year near rated, near cut-out, at a class A site or under
+curtailment, so the weights are ours (PHYSICS.md).
 
-### Stream numbers, second search (2026-11-11)
+### Stream numbers
 
 Every figure below was read once and confirmed on a second fetch.
 
@@ -393,8 +378,7 @@ Sources for this section:
 
 - [ST1] Bird, Cochran, Wang, "Wind and Solar Energy Curtailment: Experience
   and Practices in the United States", NREL/TP-6A20-60983, 2014, Table 3
-  (p. 10) and Table 7. https://docs.nlr.gov/docs/fy14osti/60983.pdf (was
-  www.nrel.gov/docs/fy14osti/60983.pdf)
+  (p. 10) and Table 7. https://docs.nlr.gov/docs/fy14osti/60983.pdf
 - [ST2] Macdonald, Hawker, Bell, "Analysis of Wide-Area Availability of Wind
   Generators During Storm Events", PMAPS 2014.
   https://strathprints.strath.ac.uk/48153/4/Macdonald_etal_PMAPS2014_availability_of_wind_generators_during_storm.pdf

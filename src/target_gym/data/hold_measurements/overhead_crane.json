@@ -1,0 +1,82 @@
+{
+  "burn_in": 240,
+  "cpu": "AMD EPYC 9454 48-Core Processor",
+  "generated": "2026-12-08T13:09:02+00:00",
+  "mpc": {
+    "anticipation": 0,
+    "anticipation_share": 0.0,
+    "c_hold": null,
+    "cycles_per_episode": 1,
+    "e_hold": [
+      0.084697425365448
+    ],
+    "e_hold_first_half": [
+      0.16618254780769348
+    ],
+    "e_hold_min": [
+      0.05935550108551979
+    ],
+    "e_hold_per_seed": [
+      [
+        0.10409903526306152
+      ],
+      [
+        0.05935550108551979
+      ],
+      [
+        0.09063772857189178
+      ]
+    ],
+    "e_hold_rms": [
+      0.3243328928947449
+    ],
+    "e_hold_second_half": [
+      0.0032122929114848375
+    ],
+    "hold_steps_scored": 2880,
+    "seconds": 187.0,
+    "settle": 346.0,
+    "trips": 0
+  },
+  "pid": {
+    "anticipation": 0,
+    "anticipation_share": 0.0,
+    "c_hold": null,
+    "cycles_per_episode": 1,
+    "e_hold": [
+      0.13245640695095062
+    ],
+    "e_hold_first_half": [
+      0.2608681619167328
+    ],
+    "e_hold_min": [
+      0.08975010365247726
+    ],
+    "e_hold_per_seed": [
+      [
+        0.20100244879722595
+      ],
+      [
+        0.10661664605140686
+      ],
+      [
+        0.08975010365247726
+      ]
+    ],
+    "e_hold_rms": [
+      0.48330751061439514
+    ],
+    "e_hold_second_half": [
+      0.004044659435749054
+    ],
+    "hold_steps_scored": 2880,
+    "seconds": 4.5,
+    "settle": 335.0,
+    "trips": 0
+  },
+  "seeds": 3,
+  "step_seconds": 0.05,
+  "steps": 1200,
+  "tau_cost_source": "swing decay 1/(zeta w_n) at zeta 0.25, 10 m rope, 4.0 s",
+  "tau_cost_steps": 80
+}

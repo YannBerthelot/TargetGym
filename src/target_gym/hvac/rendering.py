@@ -195,7 +195,7 @@ def _draw_zone(ax, state, params):
         ax,
         wx + ww - 0.10,
         wy + wh - 0.145,
-        "OCCUPIED" if occupied else "SETBACK",
+        "OCCUPIED" if occupied else "UNOCCUPIED",
         color=occ_c,
         size=6.5,
     )
@@ -269,8 +269,8 @@ def render_hvac(state, params, step, history):
             f"{T_air:.2f} C",
             f(T_air),
             rk.CYAN,
-            limit_frac=f(p.band_high),
-            target_frac=f(p.band_low),
+            target_frac=f(0.5 * (p.band_low + p.band_high)),
+            band=(f(p.band_low), f(p.band_high)),
         ),
         rk.Gauge("T CORE", f"{float(state.T_core):.2f} C", f(state.T_core), rk.RED),
         rk.Gauge(
@@ -279,6 +279,7 @@ def render_hvac(state, params, step, history):
             f(state.T_floor),
             rk.ORANGE,
             limit_frac=f(p.floor_surface_max),
+            hidden=True,
         ),
         rk.Gauge(
             "T MASS",
@@ -331,7 +332,7 @@ def render_hvac(state, params, step, history):
         strips=[strip],
         status=status,
         status_text=status_text,
-        subtitle="supply water set a day ahead  ·  comfort band all hours",
+        subtitle="supply water set a day ahead  ·  one comfort band, priced while occupied",
     )
     return rk.finish(fig), history
 

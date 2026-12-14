@@ -1,0 +1,57 @@
+{
+ "job": "A crew holds an A320 over a fix while ATC sequences the arrivals, burning as little fuel as the hold allows: at the assigned level within 100 ft, on the published pattern within 0.75 NM and 10 deg of its track, never above the maximum holding airspeed. The time is ATC's, so the job is fuel a second.",
+ "decision": "Every second the agent sets the thrust lever, a pitch demand and a bank demand, flown by the autopilot's protected inner loops. It reads the flight through its instruments (GNSS position, air data, attitudes, the engine), the pattern and the assigned speed; never the gust, the turbulence zone, the inner loop's integrals or the fuel on board.",
+ "unit": "kg of fuel a second",
+ "prices": [
+  {
+   "field": "fuel_static",
+   "trades": "the fuel a newton-second of thrust burns, times sqrt(T/T0), plus fuel_speed_slope times the true airspeed: the A320's fuel law. Over the true airspeed it prices a joule of flight energy, at which the energy (speed and height) the window ends with against what it began with is charged or credited once, so slowing down is not free fuel (owner, 2026-12-05)",
+   "unit": "kg/(N s)",
+   "source": "Mattingly's law in Roux and Scholz's SI form (Hammami 2021, HAW Hamburg, eq. 2.1 and 2.2)"
+  },
+  {
+   "field": "fuel_speed_slope",
+   "trades": "the fuel law's rise with true airspeed, in the same energy price",
+   "unit": "kg/(N m)",
+   "source": "Mattingly's law in Roux and Scholz's SI form (Hammami 2021, HAW Hamburg, eq. 2.1 and 2.2)"
+  },
+  {
+   "field": "e_floor_altitude",
+   "trades": "a level more than 100 ft off the assigned one, the holding tolerance, against the fuel a climb or descent trades: (excess / 100 ft)^2 kg a second. The band's width is cited [ACS IR.III.B.S4]; its price per width is ours. Height is charged at the energy price besides, so leaving the band buys no fuel.",
+   "unit": "m, the band's width; 1 kg/s per width squared",
+   "source": null
+  },
+  {
+   "field": "e_floor_path",
+   "trades": "the pattern flown more than 0.75 NM wide, three quarters of the terminal CDI's 1 NM [ACS, AIM], against the bank a wider turn saves: (excess / 0.75 NM)^2 kg a second, ours. A squared charge starts flat at the band's edge, so a policy sits past it only where widening still pays: 6 to 13 m, if widening saves the 1 to 2 % of the fuel a kilometre that turns 300 m wider showed (plane3d/PHYSICS.md).",
+   "unit": "m, the band's width; 1 kg/s per width squared",
+   "source": null
+  },
+  {
+   "field": "e_floor_heading",
+   "trades": "a track more than 10 deg off the pattern's [ACS IR.III.B.S4]: (excess / 10 deg)^2 kg a second, ours.",
+   "unit": "rad, the band's width; 1 kg/s per width squared",
+   "source": null
+  },
+  {
+   "field": "speed_band",
+   "trades": "speed over the maximum holding airspeed, 230 KIAS to 14 000 ft and 265 above [AIM 5-3-8, IFH ch. 10]: (excess / 10 kt)^2 kg a second, the width AIM 4-4-12's tolerance, the price ours. Under it nothing: the sources give no minimum, and the room lies under the assigned speed.",
+   "unit": "m/s, the width; 1 kg/s per width squared",
+   "source": null
+  },
+  {
+   "field": "restart_steps",
+   "trades": "the ground, the one trip, at 1 h of flight priced at failure_cost a step: provisional, never reached from the holds' FL100 to FL260",
+   "unit": "1 s steps",
+   "source": null
+  }
+ ],
+ "not_modelled": [
+  "The minimum speed. The plant does not hold VLS, 1.23 to 1.28 times the 1 g stall, 192 to 202 kt at 73.5 t [Airbus Safety First 24]; the MPC line stays over 201.5 kt by its bounds and flew about 208 kt.",
+  "The turns a crew flies. A crew turns at the AIM's 25 deg or standard rate on the published pattern; the score lets a policy fly the turns up to the 0.75 NM band wide at less bank, which is where part of the room lies (about 22 deg at the 95th percentile against the expert's 30).",
+  "The aircraft's mass in a window: 73.5 t in every scenario; green dot moves with the mass only in a stream. Entries and exits: every window starts established on the inbound leg.",
+  "Little room on the low holds: their reference already flies 225 kt, 5 kt under the 230 kt cap, so the MPC saves 0.5 to 0.8 % there."
+ ],
+ "unsourced_accepted": "owner, 2026-12-06: accepted, noted: the band and cap prices are ours; on the hidden plants, the airspeed drift (1 kt in 20 min) and the pitch demand's dead band (1 %) have no source, and the static-port delay (2 s) and the attitude bias (0.05 deg) are weakly sourced; owner, 2026-12-08: the static-port delay accepted again, noted as weak, at 0 to 2 s, after a search found no airliner figure (the certified one would sit in ARINC 706, SAE AS8002 or MIL-P-26292, all paywalled)",
+ "mpc": "The MPC plans two set points of the expert's own loops, the speed it holds (up to 30 kt under the assigned one) and how far outside the pattern it flies (up to 1 200 m, on concentric turns), on the closed loop from the shared estimator's belief, re-planning every 16 s over 96 s. So its saving is a lower bound on what control of the thrust, pitch and bank demands could reach (owner, 2026-12-05)."
+}

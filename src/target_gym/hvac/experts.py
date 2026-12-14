@@ -1,8 +1,7 @@
 """The expert (the PID slot) for the HVAC task: a heating curve.
 
-The oracle (the MPC slot) is in ``oracle.py``, so that the expert and
-the oracle each have a fingerprint of their own
-(``provenance.expert_fingerprint``, ``provenance.oracle_fingerprint``).
+The oracle (the MPC slot) is in ``oracle.py``, so each has a fingerprint of
+its own (``provenance.expert_fingerprint``, ``provenance.oracle_fingerprint``).
 
 The curve is how slab buildings are run (REALITY.md sec. 2): supply water
 temperature from the outdoor temperature's 24 h mean [9, 13], a straight line

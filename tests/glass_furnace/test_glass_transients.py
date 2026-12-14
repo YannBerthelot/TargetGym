@@ -215,7 +215,7 @@ def test_the_cold_end_counts_the_defects_a_transit_later():
     plant = state.plant.replace(defects=jnp.broadcast_to(along, state.plant.T.shape))
     state = state.replace(plant=plant)
     q = E.OBS_NAMES.index("defects per plate read at the cold end")
-    assert q == len(E.OBS_NAMES) - 1
+    assert q == 12  # after it, the boost and the silo (owner, 2026-12-08)
     late = next(r for r in ENV.readings if r.channel == q)
     d = int(round(late.dead_time / p.delta_t))
     assert d == int(round(0.3 * 3600.0 / p.delta_t))  # the fining reading's transit

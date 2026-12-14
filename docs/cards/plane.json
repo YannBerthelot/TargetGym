@@ -1,7 +1,7 @@
 {
   "job": "An airline's autopilot holds an A320 in cruise: at the level ATC assigned, within RVSM's 65 ft, and at the assigned speed, within AIM's 10 kt, through turbulence and mountain waves, for the least fuel and time by the airline's cost index.",
   "decision": "Every second the agent sets the thrust lever and a pitch demand, flown by the autopilot's protected inner loop. It reads the flight through its air data and inertial instruments (height, vertical speed, true airspeed, pitch, flight-path angle, load factor), the engine and the stick, and the assigned level and speed; never the aircraft's mass, the gust, the turbulence zone or a mountain wave's draft.",
-  "history": "plane-v7 shipped in no release. It changed in place on 2026-12-06: the A320-233 plant and fuel law of PRs 239 and 251, the end energy charged both ways (owner, 2026-12-06, protocol item 1), and the actuators starting at trim. The last two moved no step, reward or observation of the design model.",
+  "history": "0.8.0 shipped plane-v7 before these changes, so they are plane-v8. It changed on 2026-12-06: the A320-233 plant and fuel law of PRs 239 and 251, the end energy charged both ways (owner, 2026-12-06, protocol item 1), and the actuators starting at trim. The last two moved no step, reward or observation of the design model.",
   "unit": "seconds of the reference cruise's fuel and time",
   "prices": [
     {

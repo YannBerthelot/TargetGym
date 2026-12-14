@@ -35,7 +35,7 @@ from target_gym.video import SavesVideo
 
 #: Salt for the machine's draw at the reset, apart from the schedule's.
 MACHINE = 0x4D414348
-#: The tenths ``machine_stratum`` picks from (ruling F, 2026-11-24).
+#: The tenths ``machine_stratum`` picks from (owner, 2026-11-24).
 MACHINE_STRATA = 10
 
 
@@ -46,7 +46,8 @@ class CompressorSurge(
 ):
     """Compressor feeding a header; three counted surges trip it.
 
-    Action (2,): [speed command, recycle command], raw in [-1, 1] -> [N_min, N_max] of rated and [0, 1] opening.
+    Action (2,): [speed command, recycle command], raw in [-1, 1] ->
+    [N_min, N_max] of rated and [0, 1] opening.
     """
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
@@ -118,9 +119,7 @@ class CompressorSurge(
         action: jnp.ndarray,
         params: CompressorSurgeParams = None,
     ):
-        """
-        Performs step transitions using JAX, returns observation, new state, reward, done, info
-        """
+        """One step: observation, new state, reward, done, info."""
         if params is None:
             params = self.default_params
 
@@ -131,12 +130,11 @@ class CompressorSurge(
         )
 
         # A trip is part of the kernel: the step is charged the trip cost and
-        # the plant restarts at once from a fresh draw (new schedule, new
-        # deviation, block clock 0) on the same window clock, or is lost (``terminated``) with
-        # ``params.continuing = False`` (``base.finish_step``).
-        # Scored on the proposal, against the live setpoint of the advanced
-        # clock: the step that enters a block is scored against its level,
-        # which the returned observation also shows.
+        # the plant restarts at once (``restart_plant``), or is lost
+        # (``terminated``) with ``params.continuing = False``
+        # (``base.finish_step``). Scored on the proposal, against the live
+        # setpoint of the advanced clock: the step that enters a block is
+        # scored against its level, which the returned observation also shows.
         new_state, reward, terminated, info = finish_step(
             self, key, state, proposal, params
         )
@@ -159,9 +157,7 @@ class CompressorSurge(
     def get_obs(
         self, state: CompressorSurgeState, params: CompressorSurgeParams = None
     ):
-        """
-        Observation vector
-        """
+        """Observation vector (``env.get_obs``)."""
         if params is None:
             params = (
                 self.default_params
@@ -197,8 +193,8 @@ class CompressorSurge(
         )
         opening = demand_opening(demand_levels, 0.0, demand_dev, params)
         # The machine, on a key of its own so that the schedule's and the
-        # deviation's draws keep their values.
-        # A stratum puts the same draw inside its tenth of the range.
+        # deviation's draws keep their values. A stratum puts the same draw
+        # inside its tenth of the range.
         draw = jax.random.uniform(
             jax.random.fold_in(key, MACHINE), minval=-1.0, maxval=1.0
         )
@@ -302,8 +298,6 @@ class CompressorSurge(
         frames,
         clock,
     ):
-        """
-        JAX-compatible rendering wrapper
-        """
+        """JAX-compatible rendering wrapper."""
         frames, screen, clock = self.render_car(screen, state, params, frames, clock)
         return frames, screen, clock

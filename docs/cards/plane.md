@@ -1,8 +1,8 @@
 # Altitude hold: the task card
 
-Frozen as `TargetGym/plane-v1` on 2026-12-07 at commit `27da32d371` (plane-v7).
+Frozen as `TargetGym/plane-v1` on 2026-12-07 at commit `27da32d371` (plane-v8).
 
-plane-v7 shipped in no release. It changed in place on 2026-12-06: the A320-233 plant and fuel law of PRs 239 and 251, the end energy charged both ways (owner, 2026-12-06, protocol item 1), and the actuators starting at trim. The last two moved no step, reward or observation of the design model.
+0.8.0 shipped plane-v7 before these changes, so they are plane-v8. It changed on 2026-12-06: the A320-233 plant and fuel law of PRs 239 and 251, the end energy charged both ways (owner, 2026-12-06, protocol item 1), and the actuators starting at trim. The last two moved no step, reward or observation of the design model.
 
 ## The job
 
@@ -30,7 +30,7 @@ The cost is in seconds of the reference cruise's fuel and time, averaged over ea
 
 The expert is the task's shipped controller, frozen as its reference.
 
-Recorded on the scoring seeds at commit `3c44c0e2be` (plane-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `3c44c0e2be` (plane-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
 
 | Baseline | J (seconds of the reference cruise's fuel and time a step) | Saving | Interval | `normal` | `calm` | `heavy_high` | `light_low` | `worst_zone` | `long_zone` | `wave_downdraft` | `wave_headwind_loss` | `severe_zone` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|

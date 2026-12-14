@@ -18,6 +18,10 @@ section, on C3 to C7 of docs/proposals/expert-protocols-process.md:
   one update old, so a loop's delay is D + h / 2 at least, 1.5 cycles for a
   chromatograph, and a move cannot show for that long.
 - C5: the median fit, unless the spread exceeds what the measured noise explains.
+  The spread and the highest gain are taken over the fits that read a gain: one
+  whose 3 sigma interval holds zero (H16, on the fit) reads none, as a zero
+  response, or a ramp a first-order model can only follow with a lag far past the
+  window, where only k / tau shows (issue: glass_furnace's gas-rich crown tests).
 
 Synthetic responses are written here in closed form, and plants are real
 environments, never the module.
@@ -281,6 +285,48 @@ def test_a_spread_past_what_noise_explains_takes_the_highest_gain():
 def test_gains_inside_their_own_noise_take_the_median():
     chosen, _, explained = pick_fit(_fits([0.1] * 9 + [5.0], half=1.0))
     assert chosen["k"] == 0.1 and explained == math.inf
+
+
+def _unread():
+    # A zero response, and two ramps followed by a lag far past the window: each
+    # gain's 3 sigma holds zero.
+    zero = {"model": "fopdt", "k": 0.0, "tau": 120.0, "theta": 0.0, "k_3sigma": 0.0}
+    ramps = [
+        {"model": "fopdt", "k": k, "tau": 1e9, "theta": 1.0, "k_3sigma": 10.0 * k}
+        for k in (1e6, 3e6)
+    ]
+    return [zero, *ramps]
+
+
+def test_fits_that_read_no_gain_leave_the_spread_to_the_others():
+    # Read gains 1.0 (six) and 1.3: a spread of 1.3 under 1.5 keeps the median,
+    # which the unread fits leave at 1.0, tau 10, theta 1.
+    chosen, spread, _ = pick_fit(_fits([1.0] * 6 + [1.3]) + _unread())
+    assert spread == pytest.approx(1.3)
+    assert (chosen["k"], chosen["tau"], chosen["theta"]) == (1.0, 10.0, 1.0)
+
+
+def test_the_highest_gain_is_one_a_test_read():
+    # Read gains 1.0 (six) and 2.0: a spread of 2 takes the highest read gain, 2.0
+    # with its own tau of 20, never a ramp's 3e6.
+    chosen, spread, _ = pick_fit(_fits([1.0] * 6 + [2.0]) + _unread())
+    assert spread == 2.0 and (chosen["k"], chosen["tau"]) == (2.0, 20.0)
+
+
+def test_a_ramp_fitted_first_order_reads_no_gain():
+    # A ramp from 8 h on in a 16.4 h window of 120 s steps, under 0.45 K of noise:
+    # a first-order model follows it with tau far past the window, and only
+    # k / tau is read, so the gain's 3 sigma holds zero (H16).
+    dt, n, theta = 120.0, 492, 28680.0
+    t = dt * np.arange(1, n + 1)
+    noise = 0.45 * np.random.default_rng(0).standard_normal(n)
+    ramp = 10.0 * np.maximum(t - theta, 0.0) / (t[-1] - theta) + noise
+    f = fit("fopdt", dt, ramp, np.ones((n, 1)), theta)
+    assert abs(f["k"]) <= f["k_3sigma"]
+    # The same window on a first-order response of a 5.6 h lag reads its gain.
+    step = fopdt(t, 10.0, 20000.0, 960.0) + noise
+    g = fit("fopdt", dt, step, np.ones((n, 1)), 960.0)
+    assert abs(g["k"]) > g["k_3sigma"]
 
 
 # --- C7 and N5 to N7 --------------------------------------------------------

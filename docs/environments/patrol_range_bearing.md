@@ -1,7 +1,7 @@
 # Patrol - wingman, range and bearing
 
 !!! note "Extra task"
-    Patrol - wingman, range and bearing is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: solved with patrol (2026-11-24, owner's decision, aircraft five-task review): patrol's job seen through a range and bearing, a third of whose cost is one unsourced azimuth figure (patrol/PHYSICS.md, Status).
+    Patrol - wingman, range and bearing is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: solved with patrol: it is patrol's job seen through a range and bearing, and a third of its cost comes from one unsourced azimuth figure (patrol/PHYSICS.md, Status).
 
 <p align="center"><img src="../../videos/patrol_range_bearing/pid_output.gif" width="480px"/></p>
 
@@ -19,7 +19,7 @@ env, params = tg.make("patrol_range_bearing")
 | Observation space | `Box((21,))` |
 | Tracked variable(s) | measured range (m) |
 | Episode length | 200 steps of 1 s (3.33 min) |
-| Cite as | `patrol_range_bearing-v6` |
+| Cite as | `patrol_range_bearing-v7` |
 | Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/patrol/PHYSICS.md) |
 
@@ -81,7 +81,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 Not measured. A PID and an MPC ship and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
 
-The PID is a lead-state estimator feeding the same formation hold the full-observation variant uses. Range with azimuth and elevation is a complete relative-position measurement, so the only unobservable quantity is the lead's heading, which the slot needs because it is expressed in the lead's frame; the estimator takes the lead's velocity as the filtered rate of its position, with the follower's own motion added back, and its heading from that track less the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true state, so it is a full-state bound, not a range-and-bearing controller. On a task defined by what the observation withholds, its score measures information and control together: what the hidden lead state is worth plus what a policy leaves on the table. It never reads the observation, so its per-step costs equal patrol's seed for seed.
+The PID is a lead-state estimator feeding the formation hold patrol uses. Range, azimuth and elevation fix the relative position, so only the lead's heading is hidden, and the slot needs it because the slot is set in the lead's frame; the estimator takes the lead's velocity from its filtered position track, with the follower's own motion added back, and its heading from that track less the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true state, so it is a full-state bound, not a range-and-bearing controller, and its costs equal patrol's seed for seed.
 
 ## Arguments
 
@@ -107,6 +107,8 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `C_z0` | 0.9 | - |
 | `initial_fuel_quantity` | 3000 | kg |
 | `specific_fuel_consumption` | 0.0229433 | kg/(kN.s) |
+| `fuel_static` | 0 | kg/(N.s) |
+| `fuel_speed_slope` | 0 | kg/(N.m) |
 | `power_response_rate` | 0.905981 | 1/s |
 | `idle_power` | 0.05 | - |
 | `stick_response_rate` | 16.6667 | 1/s |
@@ -203,7 +205,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `hold_design_bank` | 0.436332 | rad |
 | `cost_index` | 30 | kg/min |
 | `economy_weight` | 0 | - |
-| `economy_scale` | 1.242 | kg/s |
+| `economy_scale` | 1.231 | kg/s |
 | `heading_clearance_period` | 0 | s |
 | `protected_bank` | 1.16937 | rad |
 | `holding_split_altitude` | 4267.2 | m |

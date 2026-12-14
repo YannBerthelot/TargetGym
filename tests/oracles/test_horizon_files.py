@@ -21,9 +21,12 @@ from target_gym import records
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SUMMARIES = sorted((records.DATA / "oracle_horizons").glob("*.json"))
 HORIZON = ("T_c_steps", "N", "M", "P", "T_c_set_by", "P_set_by")
+#: H26 (owner's amendment, 2026-12-08): a physics horizon, outside the recipe.
+DERIVED = [p for p in SUMMARIES if "horizon_derived" in json.loads(p.read_text())]
+RECIPE = [p for p in SUMMARIES if p not in DERIVED]
 
 
-@pytest.mark.parametrize("path", SUMMARIES, ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", RECIPE, ids=lambda p: p.stem)
 def test_a_summary_is_compact_and_its_evidence_is_outside_the_package(path):
     row = json.loads(path.read_text())
     assert path.stat().st_size < 1024
@@ -37,6 +40,23 @@ def test_a_summary_is_compact_and_its_evidence_is_outside_the_package(path):
     evidence = ROOT / row["evidence"]
     assert evidence.is_file() and records.DATA.parent not in evidence.parents
     assert "pairs" in json.loads(evidence.read_text())
+
+
+@pytest.mark.parametrize("path", DERIVED, ids=lambda p: p.stem)
+def test_a_physics_horizon_names_its_derivation_and_its_evidence(path):
+    """H26: a task whose dominant mode is outside the recipe's classes ships a
+    physics-derived horizon. Its summary is non-compliant, carries T_c and P with
+    what set each, the derivation and the class per CV, and none of the recipe's
+    N, M or label counts; the evidence outside the package holds the reasoning."""
+    row = json.loads(path.read_text())
+    assert path.stat().st_size < 1024
+    assert row["compliant"] is False and "horizon_kept_from" not in row
+    assert {"protocol", "classes", "horizon_derived"} <= set(row)
+    assert {"T_c_steps", "P", "T_c_set_by", "P_set_by"} <= set(row)
+    assert not {"N", "M", "counts"} & set(row)
+    evidence = ROOT / row["evidence"]
+    assert evidence.is_file() and records.DATA.parent not in evidence.parents
+    assert json.loads(evidence.read_text())["derivation"]
 
 
 @pytest.mark.parametrize("task", ["plane_energy", "plane_sine"])
