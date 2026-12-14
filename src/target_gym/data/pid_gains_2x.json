@@ -189,8 +189,8 @@
     "tuning_rule": "docs/proposals/expert-protocols-process.md, section 9: SIMC (Skogestad and Grimholt 2012) on single-run bump tests, seeds 100-109"
   },
   "compressor_surge": {
-    "kp_speed": 0.08825,
-    "ki_speed": 0.034835,
+    "kp_speed": 0.048244,
+    "ki_speed": 0.014473,
     "kp_surge": 0.393949,
     "ki_surge": 1.275165,
     "Tf_surge": 0.030894,
@@ -201,13 +201,13 @@
     "rate_lead": 0.230894,
     "model": {
       "speed": {
-        "k": 1711434.220651,
-        "tau1": 95654.522307,
-        "theta": 0.05,
+        "k": 58.554303,
+        "tau1": 2.354056,
+        "theta": 0.25,
         "band": 0.633337,
         "step": 0.381972,
         "bands": 6.180081,
-        "spread": 39944.886287,
+        "spread": 1.509088,
         "tests": 4.0,
         "tau_c": 0.583333
       },
@@ -224,7 +224,7 @@
       },
       "rga": -1.8624004353966956,
       "schedule": {
-        "least margin": 0.0672919750213623,
+        "least margin": 0.06673693656921387,
         "trips": 0
       }
     },
