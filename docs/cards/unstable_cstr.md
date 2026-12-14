@@ -1,6 +1,6 @@
 # Unstable CSTR: the task card
 
-Frozen as `TargetGym/unstable_cstr-v1` on 2026-12-07 at commit `15f2d62441` (unstable_cstr-v7).
+Frozen as `TargetGym/unstable_cstr-v1` on 2026-12-07 at commit `15f2d62441` (unstable_cstr-v8).
 
 ## The job
 
@@ -24,7 +24,7 @@ The cost is in kg of polymer a step (1 s), averaged over each whole episode. The
 
 The expert is the reference ladder's `feedforward` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
 
-Recorded on the scoring seeds at commit `957fe39322` (unstable_cstr-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `957fe39322` (unstable_cstr-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
 
 | Baseline | J (kg of polymer a step (1 s) a step) | Saving | Interval | `normal` | `feed_temperature` | `initiator_efficiency` | `throughput_step` | `grade_change` | Trips |
 |---|---|---|---|---|---|---|---|---|---|

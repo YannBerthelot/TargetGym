@@ -16,7 +16,7 @@ env, params = tg.make("unstable_cstr")
 | Observation space | `Box((3,))` |
 | Tracked variable(s) | T (K) |
 | Episode length | 1800 steps of 1 s (30 min) |
-| Cite as | `unstable_cstr-v7` |
+| Cite as | `unstable_cstr-v8` |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/unstable_cstr/PHYSICS.md) |
 
@@ -65,24 +65,29 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 1800 steps.
 
-## Reference and ceiling
-
-What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
-
-| Line | What it is | Cost per step | Trips |
-|---|---|---|---|
-| Best null policy | the cheapest of the simple policies | not current | |
-| Reference | the controller to beat | not current | |
-| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
-| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
-
-Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
-
-The ceiling reads what the policy does not observe: the initiator and the ethylene in the reactor; the zone's temperature now, where the policy reads a thermocouple that lags and scatters; the feed's temperature and flow and the initiator's efficiency; when the scenario's event comes (the grade change, the warmer feed, the weaker initiator or the larger throughput) and its size. Part of the room may be out of reach of a policy that reads only the observations.
-
 ## Baselines
 
-The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
+The expert is the reference ladder's `feedforward` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
+
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `957fe39322` (unstable_cstr-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+
+| Baseline | J (kg of polymer a step (1 s) a step) | Saving | Interval | `normal` | `feed_temperature` | `initiator_efficiency` | `throughput_step` | `grade_change` | Trips |
+|---|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 77.28 | -998187.0 % | [-1438322.2 %, -561725.0 %] | n.m. | -769116.2 % | -29549.0 % | -38774.5 % | -116682.9 % | 28 |
+| Expert (the frozen reference) | 0.007741 | +0.0 % | [+0.0 %, +0.0 %] | n.m. | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 0.001322 | +83.0 % | [+76.6 %, +89.1 %] | n.m. | +82.1 % | +84.6 % | +80.9 % | +92.3 % | 0 |
+| PPO, 30 runs | 2.075 | -26700.2 % | [-47454.5 %, -12267.9 %] | n.m. | -3029.0 % | -1831.9 % | -2409.3 % | -366130.2 % | 30 |
+| SAC, 30 runs | 2.562 | -33000.0 % | [-59330.4 %, -12750.1 %] | n.m. | -2943.1 % | -1779.9 % | -2351.2 % | -539695.8 % | 58 |
+
+PPO trained 30 runs of 204,800 steps in 128.4 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 21785.2 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The room, the best line's saving over the expert, is +83.0 % [+76.6 %, +89.1 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/unstable_cstr.md) also gives the prices and what the task does not model.
 
 ## Arguments
 

@@ -1,0 +1,294 @@
+{
+ "commit": "87a43a0295b389288c2c872fa4be0ad671e282db",
+ "lines": {
+  "expert": {
+   "J": 16.09328441998054,
+   "J_reference": 16.09328441998054,
+   "beats_reference": false,
+   "commit": "87a43a0295b389288c2c872fa4be0ad671e282db",
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "saving": 0.0,
+   "saving_ci": [
+    0.0,
+    0.0
+   ],
+   "scenarios": [
+    {
+     "J_policy": 16.09328441998054,
+     "J_reference": 16.09328441998054,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "normal",
+     "weight": 1.0
+    }
+   ],
+   "scoring_seconds": 8.0,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 1.0,
+   "worst": "normal"
+  },
+  "mpc": {
+   "J": 14.120697724408117,
+   "J_reference": 16.09328441998054,
+   "beats_reference": true,
+   "commit": "87a43a0295b389288c2c872fa4be0ad671e282db",
+   "episodes": {
+    "hosts": {
+     "scool-bob (AMD EPYC 9454 48-Core Processor)": 10
+    },
+    "one_host": true
+   },
+   "probability_of_improvement": 1.0,
+   "read_state": false,
+   "saving": 0.12257203962190388,
+   "saving_ci": [
+    0.06217045253528919,
+    0.17546371851526965
+   ],
+   "scenarios": [
+    {
+     "J_policy": 14.120697724408117,
+     "J_reference": 16.09328441998054,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.12257203962190388,
+     "scenario": "normal",
+     "weight": 1.0
+    }
+   ],
+   "scoring_seconds": 4.9,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "worst": "normal"
+  },
+  "nothing": {
+   "J": 47.39196049986215,
+   "J_reference": 16.09328441998054,
+   "beats_reference": false,
+   "commit": "87a43a0295b389288c2c872fa4be0ad671e282db",
+   "probability_of_improvement": 0.0,
+   "read_state": true,
+   "saving": -1.9448283683486562,
+   "saving_ci": [
+    -2.480927011729238,
+    -1.4017024654482082
+   ],
+   "scenarios": [
+    {
+     "J_policy": 47.39196049986215,
+     "J_reference": 16.09328441998054,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -1.9448283683486562,
+     "scenario": "normal",
+     "weight": 1.0
+    }
+   ],
+   "scoring_seconds": 8.1,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "worst": "normal"
+  },
+  "ppo": {
+   "J": 14.474506878770631,
+   "J_reference": 16.09328441998054,
+   "beats_reference": true,
+   "commit": "87a43a0295b389288c2c872fa4be0ad671e282db",
+   "probability_of_improvement": 0.9233333333333333,
+   "read_state": false,
+   "run_savings": [
+    0.1057167091819019,
+    0.11066597022961044,
+    0.02490331332066531,
+    0.0984695060947075,
+    0.126849941137975,
+    0.1087231722155555,
+    0.10500273059393406,
+    0.12530732299806158,
+    0.0960919069384274,
+    0.07013585345113738,
+    0.09159730194316107,
+    0.08942360866056576,
+    0.0984391190664089,
+    0.11917910139326093,
+    0.10260969495078243,
+    0.09238553689181828,
+    0.11426560634711058,
+    0.10308203786644221,
+    0.10421993648304329,
+    0.09022630959473055,
+    0.09848409191651541,
+    0.09694622499114702,
+    0.10717035157124333,
+    0.09964670715575419,
+    0.11815916453645992,
+    0.11691445596535077,
+    0.11047860317532987,
+    0.10153023157526309,
+    0.09230394037638046,
+    0.09868591378901959
+   ],
+   "saving": 0.10058714548039205,
+   "saving_ci": [
+    0.04771500012401421,
+    0.15991294597833924
+   ],
+   "scenarios": [
+    {
+     "J_policy": 14.474506878770631,
+     "J_reference": 16.09328441998054,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.10058714548039205,
+     "scenario": "normal",
+     "weight": 1.0
+    }
+   ],
+   "scoring_seconds": 129.6,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "training": {
+    "algorithm": "PPO",
+    "library": "ajax",
+    "machine": {
+     "backend": "cpu",
+     "cores": 192,
+     "cpu": "x86_64",
+     "jax": "0.11.2"
+    },
+    "runs": 30,
+    "settings": {
+     "batch_size": 256,
+     "n_envs": 16,
+     "n_epochs": 4,
+     "n_steps": 64,
+     "normalize_observations": true,
+     "normalize_rewards": true
+    },
+    "steps": 204800,
+    "training_seconds": 146.9,
+    "version": "0.5.0"
+   },
+   "worst": "normal"
+  },
+  "sac": {
+   "J": 155.53069658583607,
+   "J_reference": 16.09328441998054,
+   "beats_reference": false,
+   "commit": "87a43a0295b389288c2c872fa4be0ad671e282db",
+   "probability_of_improvement": 0.32666666666666666,
+   "read_state": false,
+   "run_savings": [
+    -3.701243551249153,
+    -0.182076514438007,
+    -17.21111594472459,
+    -3.6742705139620755,
+    0.06478543578527873,
+    -58.44259054425973,
+    -38.251814403479536,
+    0.06345042217874597,
+    -3.687144218598376,
+    0.06645275217293467,
+    0.10274669144354587,
+    0.012809211066916903,
+    -3.6690383147707317,
+    0.09092953495647704,
+    -2.1796537441178176,
+    0.07618245192496931,
+    -0.8433247391855798,
+    -24.85888190799557,
+    0.02081689882045845,
+    -3.659484570681969,
+    -17.18267651834423,
+    -9.336037295423267,
+    0.10786252613389369,
+    0.06919538608440867,
+    -3.6705412368935058,
+    -61.7192075862152,
+    -3.682237829520953,
+    0.07411315401139462,
+    -1.0535788270926063,
+    -3.6741121403346337
+   ],
+   "saving": -8.664322864556949,
+   "saving_ci": [
+    -15.679995226417082,
+    -3.2431800975549683
+   ],
+   "scenarios": [
+    {
+     "J_policy": 155.53069658583607,
+     "J_reference": 16.09328441998054,
+     "policy_trips": 59,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -8.664322864556949,
+     "scenario": "normal",
+     "weight": 1.0
+    }
+   ],
+   "scoring_seconds": 144.1,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "training": {
+    "algorithm": "SAC",
+    "library": "ajax",
+    "machine": {
+     "backend": "cpu",
+     "cores": 192,
+     "cpu": "x86_64",
+     "jax": "0.11.2"
+    },
+    "runs": 30,
+    "settings": {},
+    "steps": 204800,
+    "training_seconds": 24547.9,
+    "version": "0.5.0"
+   },
+   "worst": "normal"
+  }
+ },
+ "parts": {
+  "plant": "29226e0ea2a7a828",
+  "reference": "2143723d6b612f99",
+  "scoring": "d083bc7e8bb17bba"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "cement_kiln-v6",
+ "task": "cement_kiln",
+ "weights": {
+  "normal": 1.0
+ }
+}

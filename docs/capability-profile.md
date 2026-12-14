@@ -93,19 +93,20 @@ Each tag comes from the task's PHYSICS.md (line numbers in brackets).
 | `four_tank` | none | Extra since 2026-11-08: a lab rig with no industrial job, so it is in no aggregate (an Extra task carries no tag, owner's decision of 2026-11-24). Its reason is in `pc_gym/four_tank/PHYSICS.md`, Status. |
 | `distillation` | coupling, delay and slow | Ill-conditioned, relative gain about 52 (4, 58); dominant time constant about 194 min (123). |
 | `boiler_drum` | none | Extra since 2026-11-24 (owner's decision): solved as scored, its reference costs nothing on normal days, so it is in no aggregate. Its reason is in `boiler_drum/PHYSICS.md`, Status. |
-| `cement_kiln` | delay and slow, partial observability, nonlinearity | The suite's transport-delay problem (26); the axial profile is hidden (144); free lime is steeply temperature-sensitive. |
-| `glass_furnace` | delay and slow, partial observability | A pure transport delay on fuel (153) and glass time constants of about 30 h; melt and regenerators are hidden (23 to 28). |
+| `overhead_crane` | partial observability, economic | The swing's rate and the drive's acceleration are hidden behind the camera's noisy angle (Task); the crane's time priced in dollars (Score). |
+| `cement_kiln` | delay and slow, partial observability, nonlinearity, economic | The suite's transport-delay problem (26); the axial profile is hidden (144); free lime is steeply temperature-sensitive; coal and its CO2 priced against off-spec clinker in euros. |
+| `glass_furnace` | delay and slow, partial observability | Quality is read only at the cold end, about 18 minutes after the glass leaves, and the melt answers a valve move over about two days (91, 92); gas quality, the batch blanket and the sulfate are hidden (92, 284 to 285). |
 | `hvac` | delay and slow, economic, partial observability | A heavyweight building with hours of memory; comfort and gas priced in euros (216, 217); surface temperature and weather hidden (119). |
 | `reactor` | delay and slow, partial observability, economic, moving target | Xenon is a multi-hour memory; most of the state is hidden (148); priced at the spot price (217); follows a drifting demand. |
 | `compressor_surge` | safety, nonlinearity, disturbance | Trips below the surge line (9); the Moore-Greitzer cubic characteristic; the consumers' demand ramps. |
 | `wind_turbine` | disturbance, economic, safety | The rotor-effective wind is hidden in turbulence (87); an imbalance price (198); trips on over- and under-speed (107). |
 | `battery` | none | Extra since 2026-11-15 (owner's decision): it failed acceptance (J2), so it is in no aggregate. Its reason is in `energy/battery/PHYSICS.md`, Status. |
-| `plane` | disturbance | The gusts are hidden, which is the point (180). |
+| `plane` | economic, disturbance | What the cruise costs is its fuel and time by the cost index (666); the gusts are hidden, which is the point (180), in a turbulence zone, severe turbulence or a mountain wave (Amendment 5). |
 | `plane_energy` | moving target, coupling | A ladder of altitudes with airspeed scored too, which removes the spare degree of freedom (193, 194). |
 | `plane_sine` | moving target | A sinusoid, as a frequency probe (193). |
 | `plane3d_heading` | coupling | Banking costs lift: altitude and heading share the controls. |
 | `plane3d_circle` | none | Extra since 2026-11-24 (owner's decision): no airliner duty, and solved after its wings-level start, so it is in no aggregate. Its reason is in `plane3d/PHYSICS.md`, Status. |
-| `plane3d_racetrack` | moving target | A path. |
+| `plane3d_racetrack` | moving target, economic, disturbance | A pattern of legs and turns (167); what the hold costs is the fuel it burns (171); steady winds of 30 to 67 kt and a turbulence zone (578 to 584). |
 | `plane3d_figure8` | none | Extra since 2026-11-24 (owner's decision): no airliner duty and no sourced manoeuvre, and solved after its wings-level start, so it is in no aggregate. Its reason is in `plane3d/PHYSICS.md`, Status. |
 | `patrol` | none | Extra since 2026-11-24 (owner's decision): solved, its reference already holds the source's 10 ft after the start, so it is in no aggregate. Its reason is in `patrol/PHYSICS.md`, Status. |
 | `patrol_range_bearing` | none | Extra since 2026-11-24 (owner's decision), with `patrol`: its job seen through a sensor a third of whose cost has no source, so it is in no aggregate. Its reason is in `patrol/PHYSICS.md`, Status. |

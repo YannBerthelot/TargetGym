@@ -84,6 +84,8 @@ def _scoring_text(scoring: dict, unit: str) -> str:
     elif ev["scored_steps"] is not None:
         start = ev["unscored_steps"]
         span = f"steps {start} to {start + ev['scored_steps']} of each episode"
+    elif ev.get("unscored_steps"):
+        span = f"each episode after its first {ev['unscored_steps']} steps"
     else:
         span = "each whole episode"
     # A run's protocol charges its end; an evaluation, its window's edges.
@@ -127,8 +129,11 @@ def _baselines(task: str, rec: dict | None, unit: str, names: list) -> list[str]
             f"{task}: the record holds no saving for {said}: record it again (--again)"
         )
     heads = "".join(f" `{s}` |" for s in names)
+    seeds = rec.get("seeds")
+    where = f", {seeds[0]} to {seeds[-1]} of each scenario," if seeds else ""
     out = [
-        f"Recorded on the scoring seeds at commit `{(rec.get('commit') or '?')[:10]}` "
+        f"Recorded on the scoring seeds{where} "
+        f"at commit `{(rec.get('commit') or '?')[:10]}` "
         f"({rec['stamp']}). The interval is 95 %, over seeds, and over runs too for "
         "the learned agents. A scenario's column is the line's saving on that "
         "scenario alone."
@@ -157,10 +162,16 @@ def _baselines(task: str, rec: dict | None, unit: str, names: list) -> list[str]
     trained = [rec["lines"][x]["training"] for x in ("ppo", "sac") if x in rec["lines"]]
     for run in trained:
         machine = run["machine"]
+        on = f"{machine['cores']} cores"
+        if machine.get("allotted"):
+            on = (
+                f"{machine['allotted']} CPUs allotted by labd, "
+                f"of the {machine['cores']} it could run on"
+            )
         out.append("")
         out.append(
             f"{run['algorithm']} trained {run['runs']} runs of {run['steps']:,} steps "
-            f"in {run['training_seconds']:g} s on {machine['cores']} cores "
+            f"in {run['training_seconds']:g} s on {on} "
             f"({machine['backend']}, JAX {machine['jax']}, {run['library']} "
             f"{run['version']})."
         )

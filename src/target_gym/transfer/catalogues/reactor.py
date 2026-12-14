@@ -6,11 +6,9 @@ builds over a cycle, not a day); the rods and the turbine's rate (stepped and
 computed commands, no valve); ``restart_steps`` and ``floor_allowed`` (a
 trip's price and a technical specification's time, which the score fixes);
 the flux difference's calibration bias (SR 3.3.1.3 lets the excore AFD run up
-to 3 % off the incore between calibrations, but the frozen score charges the
-band and its penalty clock on the true flux difference, where a real unit
-charges them on the indicated reading, and observation 15 reads the true
-state: a 2.8 % bias took the reference from 2.84 to 156 a step on edf_daily;
-dropped for 0.8.0 by the owner, both questions go to the first v2 batch).
+to 3 % off the incore between calibrations, but the score charges the band and
+its penalty clock on the true flux difference, where a real unit charges them
+on the indicated reading, and observation 15 reads the true state).
 ``boron_delay`` is an int the core writes as a float: the reset casts it to
 int32, its only reader.
 """

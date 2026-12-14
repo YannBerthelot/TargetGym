@@ -1,0 +1,165 @@
+"""The patrol tasks' observation-only MPC, the line scripts/record_v1.py records
+("finished", the owner, 2026-12-08).
+
+Contract (record_v1.py, ``mpc``; estimation.ObservationOnly's host form):
+- ``observation_only_mpc(env, params, plan)`` in ``target_gym/observing/<task>.py``
+  gives a host policy: ``policy.reset()`` at an episode's start, then
+  ``action = policy(obs)``, reading the observation only. Its actions lie in the
+  action box.
+- It plans on a belief rebuilt from each observation: the lead is placed where
+  the observation puts it (patrol: the relative position in the lead's frame;
+  patrol_range_bearing: range, azimuth and elevation, and the broadcast
+  velocity), so with the noise off the belief's lead is the plant's, relative
+  to the follower.
+- Over the expert's law it flies an episode's first half minute without a trip.
+- patrol_range_bearing: the lead's ADS-B fix lands on a 5.1 m grid, so the
+  belief weighs it against the broadcast velocity by their documented spreads.
+- patrol_range_bearing: past the join-up it keeps station within NASA AFF's
+  limit, 10 ft one sigma (patrol/PHYSICS.md).
+"""
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+import target_gym as tg
+from target_gym import scorecard
+from target_gym.api import FullState
+from target_gym.experts.mpc import plan_params
+from target_gym.patrol.env import slot_error
+from target_gym.registry import get
+
+TASKS = ("patrol", "patrol_range_bearing")
+
+
+def _policy(name, params):
+    import importlib
+
+    build = importlib.import_module(f"target_gym.observing.{name}")
+    env = tg.make(name)[0]
+    return env, build.observation_only_mpc(env, params, plan_params(get(name), params))
+
+
+@pytest.mark.medium
+@pytest.mark.parametrize("name", TASKS)
+def test_the_belief_places_the_lead_where_the_observation_does(name):
+    _, params = tg.make(name)
+    quiet = params.replace(sensor_noise_scale=0.0)
+    env, policy = _policy(name, quiet)
+    obs, state = env.reset_env(jax.random.PRNGKey(3), quiet)
+    policy.reset()
+    action = np.asarray(policy(obs))
+    assert action.shape == (3,) and np.all(np.abs(action) <= 1.0)
+    b = policy.belief
+    rel_belief = np.array(
+        [b.lead.x - b.follower.x, b.lead.y - b.follower.y, b.lead.z - b.follower.z]
+    )
+    rel_plant = np.array(
+        [
+            state.lead.x - state.follower.x,
+            state.lead.y - state.follower.y,
+            state.lead.z - state.follower.z,
+        ]
+    )
+    np.testing.assert_allclose(rel_belief, rel_plant, atol=0.05)
+    np.testing.assert_allclose(
+        [float(b.lead.x_dot), float(b.lead.y_dot)],
+        [float(state.lead.x_dot), float(state.lead.y_dot)],
+        atol=0.05,
+    )
+
+
+@pytest.mark.medium
+@pytest.mark.parametrize("name", TASKS)
+def test_it_flies_the_first_half_minute_without_a_trip(name):
+    env, params = tg.make(name)
+    env, policy = _policy(name, params)
+    obs, state = env.reset_env(jax.random.PRNGKey(201), params)
+    policy.reset()
+    step = jax.jit(env.step_env)
+    for t in range(30):
+        action = jnp.asarray(policy(obs))
+        assert np.all(np.abs(np.asarray(action)) <= 1.0)
+        obs, state, _, _, info = step(jax.random.PRNGKey(t), state, action, params)
+        assert not bool(info["tripped"]), f"tripped at step {t}"
+
+
+def _relative(s):
+    """The lead's place from the follower, east and north (m)."""
+    return np.array([s.lead.x - s.follower.x, s.lead.y - s.follower.y], float)
+
+
+def _relative_fix(obs):
+    """The lead's place from the follower as one observation gives it: range,
+    azimuth and elevation in the follower's frame (get_obs_range_bearing)."""
+    rng, az, el, psi = (float(obs[i]) for i in (10, 11, 12, 9))
+    fwd, right = (
+        np.array([np.cos(psi), np.sin(psi)]),
+        np.array([np.sin(psi), -np.cos(psi)]),
+    )
+    return rng * np.cos(el) * (np.cos(az) * fwd + np.sin(az) * right)
+
+
+@pytest.mark.medium
+def test_the_belief_weighs_the_leads_adsb_fix_against_its_broadcast_velocity():
+    """ADS-B places the lead on a 5.1 m grid (patrol/PHYSICS.md, readings): with
+    the scatter of both fixes, one relative fix is off by 1.52 m RMS an axis
+    (sqrt(5.1**2 / 12 + 2 * 0.27**2)). The broadcast velocity, to 1 kt, and the
+    follower's own carry the lead a second ahead to 0.16 m RMS
+    (sqrt(0.514**2 / 12 + 0.064**2 / 12 + 2 * 0.03**2)). A belief that weighs the
+    two by those spreads (a steady-state Kalman filter on a random walk) is off
+    by 0.47 m, 0.31 of the raw fix. Asserted: at most half of it, which leaves
+    room for the model's own one-step error."""
+    name = "patrol_range_bearing"
+    env, params = tg.make(name)
+    env, policy = _policy(name, params)
+    obs, state = env.reset_env(jax.random.PRNGKey(201), params)
+    policy.reset()
+    step = jax.jit(env.step_env)
+    raw, kept = [], []
+    for t in range(40):
+        action = jnp.asarray(policy(obs))
+        if t >= 10:  # past the first fix, which the belief takes whole
+            truth = _relative(state)
+            raw.append(_relative_fix(obs) - truth)
+            kept.append(_relative(policy.belief) - truth)
+        obs, state, _, _, _ = step(jax.random.PRNGKey(t), state, action, params)
+    rms = lambda e: float(np.sqrt(np.mean(np.square(e))))  # noqa: E731
+    assert rms(kept) <= 0.5 * rms(raw), (rms(kept), rms(raw))
+
+
+class _Watch:
+    """A host policy reading the state beside its observation: it keeps the slot
+    error at each step from ``start`` and acts as ``policy`` does."""
+
+    def __init__(self, policy, start):
+        self.policy, self.start, self.errors, self.t = policy, start, [], 0
+
+    def reset(self):
+        self.policy.reset()
+        self.errors, self.t = [], 0
+
+    def __call__(self, obs, state):
+        if self.t >= self.start:
+            self.errors.append(float(slot_error(state)))
+        self.t += 1
+        return self.policy(obs)
+
+
+@pytest.mark.medium
+def test_it_keeps_station_within_the_aff_limit_after_the_join_up():
+    """NASA AFF's station-keeping limit is 10 ft one sigma, 3.05 m (patrol/
+    PHYSICS.md, Amendment 4), and the docs set an episode's first 30 s aside as
+    the join-up from a spawn off the slot. Planned on its belief from ADS-B In
+    alone, the MPC holds its slot within that limit over the next 70 s: RMS slot
+    error <= 3.05 m, on the scored scenario's seed 201 as its line is recorded
+    (``scorecard.host_episode``), the episode where a belief carrying the lead's
+    unobserved state lost the slot (2026-12-09)."""
+    name = "patrol_range_bearing"
+    params = tg.make_reference(name).params("normal").replace(max_steps_in_episode=100)
+    env, policy = _policy(name, params)
+    watch = _Watch(policy, start=30)
+    scorecard.host_episode(get(name), params, FullState(watch), 201)
+    rms = float(np.sqrt(np.mean(np.square(watch.errors))))
+    assert len(watch.errors) >= 60 and rms <= 10 * 0.3048, (rms, max(watch.errors))

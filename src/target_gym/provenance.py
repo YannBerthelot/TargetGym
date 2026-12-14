@@ -1,17 +1,12 @@
 """Fingerprints that say whether a recorded measurement still describes the code.
 
-Measuring how well the shipped controllers actually *control* costs about forty
-minutes of CPU, because a single aircraft MPC step optimises a 90-step rollout
-fifty times over. Paying that on every merge is wasteful: the answer only moves
-when the physics, the controllers or their gains move, and most merges touch
-none of the three.
-
-So the measurement is recorded to ``src/target_gym/data/baseline_returns/`` by
-``scripts/record_baselines.py`` and CI compares the recorded numbers instead of
-reproducing them. That trade is only safe if a stale record cannot pass
-silently, which is what this module is for: each record carries a fingerprint of
-everything that determines it, and the test refuses to read a record whose
-fingerprint no longer matches the tree.
+Measuring the shipped controllers costs about forty minutes of CPU, and the
+answer only moves when the physics, the controllers or their gains move. So the
+measurement is recorded by ``scripts/record_baselines.py`` and CI compares the
+recorded numbers instead of reproducing them. That is only safe if a stale
+record cannot pass silently: each record carries a fingerprint of everything
+that determines it, and the test refuses a record whose fingerprint no longer
+matches the tree.
 
 A record has two parts, the expert's rows (``pid_returns``, ``pid``) and the
 oracle's (``mpc_returns``, ``mpc``, ``target_gym.records.PARTS``), and each
@@ -21,19 +16,15 @@ and rebuilding an oracle only oracle rows.
 
 Why the fingerprint is taken over *source* rather than over behaviour
 --------------------------------------------------------------------
-The obvious alternative -- roll the plant forward a few steps and hash the
-trajectory -- is more direct, and it does not survive the matrix. Those numbers
-are float32 results of ``exp``, ``sin`` and ``tanh``, whose last bits are not
-guaranteed identical between macOS arm64 (where a maintainer regenerates) and
-Linux x86 (where CI checks), nor across libm versions. A fingerprint that
-disagrees with itself across platforms would fail every CI run and teach people
-to regenerate on red rather than on change, which is worse than no check.
+Hashing a short trajectory instead does not survive the platform matrix: the
+numbers are float32 results of ``exp``, ``sin`` and ``tanh``, whose last bits
+differ between macOS arm64 (where a maintainer regenerates) and Linux x86
+(where CI checks). A fingerprint that disagrees with itself across platforms
+would teach people to regenerate on red, which is worse than no check.
 
-Hashing the source has the opposite failure mode, and it is the safe one: it can
-report staleness that is not real (a rename invalidates a record the behaviour
-would have kept), never freshness that is not real. The cost of a false stale is
-one regeneration command; the cost of a false fresh is CI certifying a claim
-about code that no longer exists.
+Hashing the source fails the safe way: it can report staleness that is not
+real (a rename), never freshness that is not real. A false stale costs one
+regeneration command; a false fresh has CI certify code that no longer exists.
 
 Comments and docstrings are stripped before hashing, because this repository
 edits prose constantly and none of it changes a number.
@@ -51,7 +42,7 @@ _ROOT = pathlib.Path(__file__).resolve().parent
 # Inside the package, not beside it, so they resolve from a source checkout and
 # from an installed wheel alike.
 GAINS_PATH = _ROOT / "data" / "pid_gains.json"
-#: The noise levels with gains of their own (expert-protocols-noise.md).
+#: The noise levels with gains of their own.
 #: ``GAINS_PATH`` is level 1, the shipped gains; each other level has a file.
 GAIN_LEVELS = (0.5, 1.0, 2.0)
 SHIPPED_LEVEL = 1.0
@@ -68,6 +59,12 @@ _SOLVER_SOURCES = tuple(sorted((_ROOT / "oracles").glob("*.py")))
 #: The state estimator an observation-only MPC plans from, which a task's
 #: oracle module may import: in every oracle part, on the shared solver or not.
 _ESTIMATOR_SOURCES = (_ROOT / "estimation.py",)
+#: Where a task's observation-only MPC is built when its package's oracle
+#: module builds none: ``observing/<task>.py``. Every module in a task's package
+#: is hashed (``_env_sources``), into the plant stamp unless its name gives it
+#: to a controller part, so a builder there would move a stamp; this folder is
+#: in no part. The MPC line's own stamp covers it (``mpc_line_fingerprint``).
+OBSERVING = _ROOT / "observing"
 #: The keys of a gains entry that describe it, which a level need not repeat.
 _NOT_GAINS = frozenset({"note", "tuning_rule"})
 #: The keys of a data file that only describe the run that wrote it.
@@ -76,18 +73,17 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: The two parts of a record, each with a fingerprint of its own.
 PARTS = ("expert", "oracle")
 
-# Shared *physics*: what a learned policy's score depends on, which is a
-# narrower set. A learned policy never runs a PID or an MPC, so re-tuning a
-# controller must not invalidate a training run that cost GPU-hours -- but a
-# change to the integrator, or to the reward helper every environment scores
-# through, absolutely must.
+# Shared *physics*: what a learned policy's score depends on, a narrower set.
+# A learned policy never runs a PID or an MPC, so re-tuning a controller must
+# not invalidate a training run, but a change to the integrator or to the
+# reward helper every environment scores through must.
 _PHYSICS_SOURCES = (
     _ROOT / "utils.py",
     _ROOT / "integration.py",
     _ROOT / "reward.py",
     _ROOT / "base.py",
-    # Read by no plant yet: listed now so that the plants moving to it later
-    # change their own stamps only, not every task's a second time.
+    # Read by no plant yet: listed so that plants moving to it later change
+    # their own stamps only.
     _ROOT / "tables.py",
 )
 
@@ -109,11 +105,10 @@ def _is_doc_constant(node: ast.AST) -> bool:
 def _stable_ast_digest(source: str) -> str:
     """Hash a module's structure, ignoring comments, docstrings and formatting.
 
-    ``ast.dump`` is not used: its output gained fields between Python versions
-    (``type_params`` in 3.12, for one), so the same file would fingerprint
-    differently across the CI matrix. This walks the tree and emits only node
-    type names and the handful of value-bearing fields, which have been stable
-    across every version this package supports.
+    ``ast.dump`` is not used: its output gains fields between Python versions,
+    so the same file would fingerprint differently across the CI matrix. This
+    walks the tree and emits only node type names and the few value-bearing
+    fields, which are stable across every supported version.
     """
     tree = ast.parse(source)
     out: list[str] = []
@@ -199,11 +194,8 @@ def _env_sources(spec, controllers: bool = True) -> list[pathlib.Path]:
                 f"{spec.name}: declared fingerprint source {rel!r} does not exist"
             )
         paths.append(path)
-    # Any rendering module, not just the one named exactly "rendering.py".
-    # Drawing code cannot change a return, so hashing it only produces false
-    # stales; the 2D aircraft's second renderer, rendering_console.py, was
-    # being hashed purely because the filter matched on an exact filename
-    # rather than on the role.
+    # Any rendering module: drawing code cannot change a return, so hashing it
+    # only produces false stales.
     return [
         p
         for p in paths
@@ -257,15 +249,10 @@ def gains_entries(spec, allgains: dict) -> dict:
     Every key that starts with the task's name (a controller may read a
     differently named key of its own, as ``plane_cascaded`` is the 2D
     aircraft's), the key named by ``spec.tuned_gains_key``, and every key the
-    spec declares in ``gains_keys``. Only the first used to be taken, so a
-    task whose controllers read another task's key had a record no retune of
-    that key could stale: the ``plane_sine`` and ``plane_energy`` PID
-    baselines read ``plane_cascaded``, which reached their fingerprints only
-    through the copies their oracle reads. A declared key that is not in the
-    file raises, as a missing ``fingerprint_sources`` file does, so a typo
-    cannot drop it silently. The prefix rule can take a key only the oracle
-    reads (``plane`` takes ``plane_cascaded``), which stales expert rows
-    needlessly, never oracle rows silently.
+    spec declares in ``gains_keys``. A declared key that is not in the file
+    raises, as a missing ``fingerprint_sources`` file does, so a typo cannot
+    drop it silently. The prefix rule can take a key only the oracle reads,
+    which stales expert rows needlessly, never oracle rows silently.
     """
     keys = {k for k in allgains if k.startswith(spec.name)}
     if spec.tuned_gains_key is not None and spec.tuned_gains_key in allgains:
@@ -287,8 +274,7 @@ def level_gains(spec, level) -> dict | None:
 
     A level with no stored gains raises, because an expert never falls back to
     another level's. Its file must name the task, and hold every entry and gain
-    the shipped expert reads: expert factories that read ``_p.get(key, default)``
-    would otherwise hide a missing gain behind their literal.
+    the shipped expert reads, so no missing gain hides behind a default.
     """
     if gains_path(level) == GAINS_PATH:
         return None
@@ -323,11 +309,9 @@ def _fingerprint(spec, part: str, sources, gains_of, extra=()) -> str:
     fixed settle.
 
     The burn-in is the capped value the protocol and the oracles use
-    (``eval.scored_burn_in``: the task's row in ``hold_measurements/``,
-    capped at half the episode), not the raw row. A change to the row or to
-    the cap that moves the scored window stales the record, and one the cap
-    absorbs does not. The rest of the hold row is a measurement taken with
-    the controllers and is left out; the settle is a per-task constant
+    (``eval.scored_burn_in``), not the raw row, so a change the cap absorbs
+    does not stale the record. The rest of the hold row is a measurement taken
+    with the controllers and is left out; the settle is a per-task constant
     (``eval.FIXED_SETTLE``).
     """
     # Imported here, as experts.mpc.protocol_burn_in does, so that importing
@@ -387,10 +371,9 @@ def oracle_fingerprint(spec) -> str:
     both parts share (``_fingerprint``).
 
     The noise fields are which parameters the planner zeroes for its own
-    model. Not a parameter *value*, yet they decide whether the MPC plans on
-    the mean disturbance or on one invented realisation of it -- worth 350.4
-    against 151.8 on the battery. A record taken under one and read under the
-    other is exactly the silent staleness this guards.
+    model. They are not a parameter *value*, yet they decide whether the MPC
+    plans on the mean disturbance or on one invented realisation of it, so a
+    record taken under one and read under the other must read as stale.
     """
     return _fingerprint(
         spec,
@@ -399,6 +382,50 @@ def oracle_fingerprint(spec) -> str:
         lambda s, allgains: _entries(s, allgains, set(s.oracle_gains_keys)),
         sorted(spec.noise_fields) + [_data_digest(rel) for rel in spec.oracle_data],
     )
+
+
+def _observing_imports(path: pathlib.Path) -> list[pathlib.Path]:
+    """``path`` and every module of ``OBSERVING`` it imports, absolutely
+    (``target_gym.observing._x``) or relatively (``from ._x import y``), and
+    those modules' own, transitively."""
+    prefix = "target_gym.observing."
+    seen: set[pathlib.Path] = set()
+    todo = [path]
+    while todo:
+        current = todo.pop()
+        if current in seen or not current.is_file():
+            continue
+        seen.add(current)
+        for node in ast.walk(ast.parse(current.read_text())):
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                base = node.module or ""
+                if node.level:  # relative: inside the observing package
+                    base = prefix + base if base else prefix.rstrip(".")
+                names = [base, *(f"{base}.{a.name}" for a in node.names)]
+            else:
+                continue
+            for name in names:
+                if name.startswith(prefix):
+                    parts = name[len(prefix) :].split(".")
+                    module = OBSERVING.joinpath(*parts)
+                    todo += [module.with_suffix(".py"), module / "__init__.py"]
+    return sorted(seen, key=str)
+
+
+def mpc_line_fingerprint(spec) -> str:
+    """What an observation-only MPC line depends on beyond the task's parts: the
+    oracle's fingerprint, and the builder's module in ``OBSERVING`` when the task
+    has one there, with every module of ``OBSERVING`` it imports."""
+    code = oracle_fingerprint(spec)
+    own = OBSERVING / f"{spec.name}.py"
+    if not own.is_file():
+        return code
+    h = hashlib.sha256(b"mpc-line-v1")
+    h.update(code.encode())
+    h.update(_digest_paths(_observing_imports(own)).encode())
+    return h.hexdigest()[:16]
 
 
 def fingerprints(spec) -> dict[str, str]:
@@ -421,11 +448,8 @@ def _values(params) -> dict:
 def environment_fingerprint(spec) -> str:
     """Everything a *learned* policy's score depends on.
 
-    Deliberately narrower than the record fingerprints: it covers the
-    environment's own modules, the shared physics, and the parameter values,
-    but not the controllers. An agent never calls a PID, so re-tuning one
-    should not invalidate a training run that cost GPU-hours; changing the
-    integrator or the reward every environment scores through should.
+    Narrower than the record fingerprints: the environment's own modules, the
+    shared physics and the parameter values, but not the controllers.
     """
     h = hashlib.sha256()
     h.update(b"env-v1")

@@ -352,26 +352,103 @@ def tune_cement_kiln() -> dict:
         "tau_c": theta,
     }
 
-    costs = {}
-    for b in (0.001, 0.002, 0.004):
-        for u in (0.25, 0.5, 1.0, 2.0):
-            costs[(b, u)] = train_cost(
-                "cement_kiln", {**out, "lime_halfwidth": b, "step": u}
-            )
-            print(
-                f"  lime half-width {100 * b:.1f} pp, step {u} K: {costs[(b, u)]:.4g}"
-            )
-    b, u = min(costs, key=costs.get)
-    out.update({"lime_halfwidth": b, "step": u, "T_bz_base": 1765.0})
-    out["tuning_rule"] = "simc_inner_grid_scaling"
-    out["note"] = (
-        "Swain and Subudhi (1996) rule base on free lime and the kiln-speed "
-        "trend, moving the burning-zone setpoint, over a fuel PI on the "
-        "burning zone (SIMC from a fuel step, tight); kiln speed follows feed. "
-        "The two scaling factors are the lowest training cost of a 3 x 4 grid "
-        "on seeds 100-109 (scripts/tune_industrial_experts.py)."
-    )
+    out.update(kiln_scaling(out))
+    out["T_bz_base"] = 1765.0
     return out
+
+
+#: The sourced ideal free-lime band, 1.0 to 1.5 % (Pretoria Portland Cement US
+#: 6,790,034; Lafarge US 5,650,005): its half is the rule base's OK half-width
+#: (owner, 2026-12-05, "half of it"; docs/proposals/v1-cement-kiln.md).
+KILN_IDEAL_BAND = (0.010, 0.015)
+#: The supervisory step test (docs/proposals/v1-cement-kiln.md): settle, then
+#: the burning-zone setpoint up 5 % of the trim's 2 x 120 K range.
+KILN_SETTLE, KILN_TEST, KILN_SP_STEP = 400, 240, 0.05 * 2 * 120.0
+
+
+def kiln_scaling_rule(k, tau, theta, dt):
+    """``(lime_halfwidth, step)`` by rule: half the ideal band, and the step that
+    makes the rule base's linear part (Jantzen 1998) the integral controller SIMC
+    gives (tau_c = theta) on a step test fitted as ``(k, tau, theta)``, ``k`` in
+    free-lime fraction per K of setpoint: the trim moves ``2 step e / halfwidth``
+    a sample, so ``step = K_I halfwidth dt / 2`` with ``K_I = |Kc| / tau_I``."""
+    halfwidth = 0.5 * (KILN_IDEAL_BAND[1] - KILN_IDEAL_BAND[0])
+    kc, ti = simc_pi(k, tau, theta, theta)
+    return halfwidth, abs(kc) / ti * halfwidth * dt / 2.0
+
+
+def kiln_step_test(seed, inner):
+    """Discharge free lime (fraction) after the setpoint step, less an unstepped
+    run on the same keys: the fuel PI closed (``inner``'s gains), the trim
+    frozen, read every step."""
+    import dataclasses
+
+    from target_gym.cement_kiln.env import discharge_lime
+    from target_gym.cement_kiln.experts import (
+        CementKilnFuzzyState,
+        cement_kiln_fuzzy_step,
+        make_cement_kiln_pid_controller,
+    )
+
+    spec = REGISTRY["cement_kiln"]
+    env = spec.make_env()
+    n = KILN_SETTLE + KILN_TEST
+    p = spec.make_test_params(sensor_noise_scale=LEVEL, max_steps_in_episode=n + 5)
+    base = make_cement_kiln_pid_controller().params
+    base = dataclasses.replace(base, step=0.0, **inner)
+    step = jax.jit(env.step_env)
+    runs = []
+    for d in (0.0, KILN_SP_STEP):
+        key = jax.random.PRNGKey(seed)
+        obs, state = env.reset_env(key, p)
+        mem = CementKilnFuzzyState(speeds=np.zeros(base.trend_steps, np.float32))
+        lime = []
+        for t in range(n):
+            sp = base.T_bz_base + (d if t >= KILN_SETTLE else 0.0)
+            prm = dataclasses.replace(base, T_bz_base=sp)
+            a, mem = cement_kiln_fuzzy_step(prm, mem, np.asarray(obs), np)
+            obs, state, _, _, info = step(
+                jax.random.fold_in(key, t), state, jnp.asarray(a), p
+            )
+            if bool(info["tripped"]):
+                raise TrippedDuringTest(f"cement_kiln: seed {seed} tripped at step {t}")
+            if t >= KILN_SETTLE:
+                lime.append(float(discharge_lime(state)))
+        runs.append(np.array(lime))
+    t = np.arange(1, KILN_TEST + 1) * float(p.delta_t)
+    return t, runs[1] - runs[0], float(p.delta_t)
+
+
+def kiln_scaling(inner) -> dict:
+    """The two scaling factors by rule (``kiln_scaling_rule``) from the step test
+    on the training seeds, the median fit, run once."""
+    gains = {k: inner[k] for k in ("Kp_inner", "Ki_inner")}
+    fits = []
+    for s in TRAIN:
+        t, dy, dt = kiln_step_test(s, gains)
+        fits.append(fit_fopdt(t, dy, KILN_SP_STEP))
+    k, tau, theta = (float(x) for x in np.median(fits, axis=0))
+    theta = theta + dt / 2
+    halfwidth, step = kiln_scaling_rule(k, tau, theta, dt)
+    print(
+        f"free lime per K of setpoint: k {k:.4g}, tau {tau:.4g} s, theta {theta:.3g} s"
+    )
+    print(f"lime_halfwidth {halfwidth:.4g}, step {step:.4g} K a sample")
+    return {
+        "lime_halfwidth": halfwidth,
+        "step": step,
+        "model_outer": {"k": k, "tau": tau, "theta": theta, "tau_c": theta},
+        "tuning_rule": "simc_inner_jantzen_outer",
+        "note": (
+            "Swain and Subudhi (1996) rule base on free lime and the kiln-speed "
+            "trend, moving the burning-zone setpoint, over a fuel PI on the "
+            "burning zone (SIMC from a fuel step, tight); kiln speed follows feed. "
+            "Scaling by rule (owner, 2026-12-05; docs/proposals/v1-cement-kiln.md): "
+            "the OK half-width is half the 1.0 to 1.5 % ideal free-lime band, and "
+            "the step makes the rule base's linear part (Jantzen 1998) SIMC's "
+            "integral controller on a 12 K setpoint step test, seeds 100-109."
+        ),
+    }
 
 
 TUNERS = {
@@ -421,8 +498,20 @@ def main() -> None:
     parser.add_argument("--level", type=float, default=LEVEL, choices=GAIN_LEVELS)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument(
+        "--kiln-scaling",
+        action="store_true",
+        help="only the kiln's two scaling factors, on the stored fuel PI",
+    )
     args = parser.parse_args()
     LEVEL = args.level
+    if args.kiln_scaling:
+        stored = dict(pid_mod.load_gains()["cement_kiln"])
+        stored.update(kiln_scaling(stored))
+        if args.write:
+            stored.pop("tuning_rule", None)
+            write("cement_kiln", {"tuning_rule": "simc_inner_jantzen_outer", **stored})
+        return
     for name in args.envs:
         if name in TUNERS and not (args.check and not args.write):
             settings = TUNERS[name]()

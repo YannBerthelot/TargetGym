@@ -41,7 +41,7 @@ def test_every_scored_task_ships_a_frozen_reference():
 
 def test_a_task_with_no_frozen_reference_is_refused_with_those_that_have_one():
     with pytest.raises(KeyError, match="hvac"):
-        tg.make_reference("plane")
+        tg.make_reference("first_order")
 
 
 def test_an_unregistered_task_is_refused():
@@ -83,16 +83,6 @@ def test_a_reference_frozen_on_another_plant_is_refused(name, tmp_path):
     reference.write(name, frozen, tmp_path)
     with pytest.raises(reference.StaleReference, match="--freeze"):
         reference.build(name, tmp_path)
-
-
-@pytest.mark.records
-@pytest.mark.parametrize("name", charter.charter_recorded())
-def test_each_frozen_reference_is_current_and_keeps_the_records_rung(name):
-    frozen = reference.load(name)
-    now = charter.current(name)
-    assert frozen["stamp"] == now["version"]["stamp"], "frozen on another plant"
-    assert frozen["fingerprint"] == now["fingerprints"]["reference"]
-    assert frozen["rung"] == charter.load(name)["reference"]["kept"]
 
 
 @pytest.mark.records

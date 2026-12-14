@@ -64,7 +64,7 @@ def test_rate_counts_every_environment_in_the_batch(monkeypatch):
     )
 
 
-def test_cli_runs(monkeypatch, capsys):
+def test_the_command_line_prints_a_row_for_the_task_it_times(monkeypatch, capsys):
     """``python -m target_gym.benchmark_speed --envs ...`` still works."""
     monkeypatch.setattr(
         "sys.argv",

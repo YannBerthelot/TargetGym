@@ -1,0 +1,75 @@
+# Cement Kiln: the task card
+
+Frozen as `TargetGym/cement_kiln-v1` on 2026-12-07 at commit `0fd650584f` (cement_kiln-v6).
+
+cement_kiln-v6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change.
+
+## The job
+
+A cement plant's kiln operator burns as little coal as the rotary kiln needs while the clinker leaving it stays under the day's free-lime limit, which the plant's lab sets between 1.0 and 2.0 % (US 6,790,034; US 5,650,005).
+
+**The decision.** Every 30 s the agent sets the burner's coal rate and the kiln speed. It reads the burning-zone and back-end pyrometers, the exhaust thermocouple, the feed weigher, the hourly free-lime assay and the day's limit; never the temperatures, the calcination or the free lime along the kiln, nor the feed's next swing.
+
+## The score
+
+The cost is in EUR, averaged over each episode after its first 120 steps, charged once for what the store lost and credited for what it gained (`stored_value`). The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
+
+| Scenario | Weight | What it is |
+|---|---|---|
+| `normal` | 1.000 | the kiln held under the day's free-lime limit as the raw meal swings |
+
+## Baselines
+
+The expert is the task's shipped controller, frozen as its reference.
+
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `87a43a0295` (cement_kiln-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+
+| Baseline | J (EUR a step) | Saving | Interval | `normal` | Trips |
+|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 47.39 | -194.5 % | [-248.1 %, -140.2 %] | -194.5 % | 0 |
+| Expert (the frozen reference) | 16.09 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | 0 |
+| MPC on the observation | 14.12 | +12.3 % | [+6.2 %, +17.5 %] | +12.3 % | 0 |
+| PPO, 30 runs | 14.47 | +10.1 % | [+4.8 %, +16.0 %] | +10.1 % | 0 |
+| SAC, 30 runs | 155.5 | -866.4 % | [-1568.0 %, -324.3 %] | -866.4 % | 59 |
+
+PPO trained 30 runs of 204,800 steps in 146.9 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 24547.9 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The room, the best line's saving over the expert, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+## Prices
+
+| Price | Value | Unit | Trades | Source |
+|---|---|---|---|---|
+| `coal_price_usd` | 113 | USD/t | a tonne of coal burned against clinker made over the free-lime limit | IEA, Coal 2025, Prices and costs: ARA CIF steam coal, USD 113/t in 2024 |
+| `coal_price_basis` | 2.51208e+10 | J/t | the heating value the coal's price is quoted at, which turns the price into EUR a joule | IEA, Coal 2025: the ARA marker's 6,000 kcal/kg (25.1208 GJ/t) |
+| `usd_per_eur` | 1.0824 | USD/EUR | the coal's price in euros | ECB reference rate, EXR.A.USD.EUR.SP00.A, 2024 average |
+| `co2_factor` | 9.46e-11 | t/J | the CO2 each joule of coal emits, charged with the coal | EU 2018/2066, Annex VI, Table 1 (IPCC 2006): other bituminous coal, 94.6 t CO2/TJ |
+| `co2_price` | 64.8 | EUR/t | a tonne of the coal's CO2 against clinker made over the limit | EEA, use of auctioning revenues indicator: the EU allowance's 2024 average |
+| `off_spec_value` | 58.8 | EUR/t | a tonne of clinker made while free lime is over the day's limit, against the coal that would have kept it under | ours, not sourced |
+| `off_spec_per_percent` | 0 | EUR/t per % | the bracket's low end, a tonne of clinker per % of free lime over the limit by the strength it loses (0 as scored) | ZKG 1/2021 (N. Mahmud, from Alsop's handbook, 2019): +1 % free lime, -2 % of 28-day strength, at the clinker's EUR 58.8/t |
+| `failure_cost` | 61.938 | EUR | a tripped kiln's step: the clinker it does not make, against the coal saved by running cold | Eurostat Comext DS-045409, extra-EU imports of CN 25231000, EUR 58.8/t in 2024, on the kiln's nominal 35.1 kg/s of clinker |
+| `restart_steps` | 2880 | steps | how long a trip's lost clinker lasts: 24 h | ours, not sourced |
+
+7 of 9 prices have a published source.
+The rest stay unsourced (owner, 2026-12-05: off-spec clinker at its whole value, frozen because the room held at both ends of the bracket, and the 24 h restart).
+
+## What it does not model
+
+- A price on actuator wear. No published rate limit or wear cost was found for the coal feeder or the kiln drive in operation (2026-12-05), so moves are free.
+- When tripping would pay. A trip never pays at the scored 24 h restart, nor at 30 h: its lump, EUR 178,000 at 24 h, is over three times the worst surviving window's cost under random and extreme actions, EUR 50,300. At a 3 h restart (EUR 22,300) it could.
+- The window's last minutes. The heat the kiln holds is charged and credited at the coal's price, but part of a cut's coal would have left with the exhaust: a fuel cut over the last 1 to 3 min keeps EUR 0.3 to 6.4 a window (under 0.07 %); longer cuts cost or trip.
+- Process CO2 from the feed's carbonate, which no move changes, and the kiln speed, which costs nothing here.
+- The hot meal enters at the design model's 800 C; sourced plants run 850 to 900 C, which the hidden-plant catalogue carries as a documented deviation.
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/cement_kiln-v1")
+```

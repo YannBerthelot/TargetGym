@@ -1,4 +1,5 @@
-"""Attempt 3's scenario suite (charter Amendment 3, rule 20), each from REALITY.md.
+"""The glass furnace's scenario suite (charter Amendment 3, rule 20), each from
+REALITY.md.
 
 A float furnace runs continuously, so an episode is a window of it: seven days of
 established operation. Inside each scenario the walks and the event's start time are
@@ -27,7 +28,7 @@ PULL_STEP = (
 )
 GAS_STEP = 0.06  # 3 MJ/m3 within a day on a Wobbe index of about 50 [S20], arithmetic
 
-#: The stream's numbers (docs/proposals/long-strata.md, draft 4, S1): how long each
+#: The stream's numbers (docs/proposals/long-strata.md, S1): how long each
 #: regime lasts (``dwell_h``), how often its event comes (``events_per_h``) and how
 #: long a change holds before it goes back (``event_hold_h``). REALITY.md section 9
 #: gives the sources and the searches; a number marked ours was set once, without
@@ -78,11 +79,11 @@ def long_visit_draws_per_h(rate, busy_h):
     return rate / (1.0 - rate * busy_h)
 
 
-#: Gas swings drawn an hour: 0.389 (10.5 a visit at 1.5 a day, each busy 14 h), where
-#: drawing at the sourced 1.5 a day delivered 0.82 a day.
+#: Gas swings drawn an hour: 0.389 (10.5 a visit at 1.5 a day, each busy 14 h).
+#: Drawing at the sourced 1.5 a day would deliver 0.82 a day.
 GAS_EVENTS_PER_H = draws_per_h(GAS_PER_H * GAS_DWELL_H, GAS_DWELL_H, GAS_BUSY_H)
-#: Pull changes drawn an hour: 0.0097 (one a visit, each busy 82 h), where drawing one
-#: a visit's mean dwell delivered 0.72 a visit.
+#: Pull changes drawn an hour: 0.0097 (one a visit, each busy 82 h). Drawing one a
+#: visit's mean dwell would deliver 0.72 a visit.
 PULL_EVENTS_PER_H = draws_per_h(1.0, PULL_DWELL_H, PULL_BUSY_H)
 #: The same, in a scoring run pinned to the regime: gas swings 0.500 an hour and pull
 #: changes 0.0116, where the stream's rates would deliver 0.96 and 0.90 of theirs.

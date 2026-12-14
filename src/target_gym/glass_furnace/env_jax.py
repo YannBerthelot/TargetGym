@@ -61,6 +61,9 @@ OBS_NAMES = (
     "cullet ratio",
     "batch line, m",
     "defects per plate read at the cold end",
+    "boost power, MW",
+    "cullet silo, t",
+    "gas heating value read, MJ/kg",
 )
 #: The settled design point: crown face 1590 C in bay 3, canal 1101 C
 #: (``scripts/glass_slow_settle.py``), its blocks at their glass's temperature and its
@@ -70,6 +73,13 @@ DESIGN_STATE = pathlib.Path(__file__).with_name("design_state.npz")
 DESIGN_STATE_SHA256 = "82416411bf5367ff9916d76a2e823eb81f302eea1407248523f00d4e4093e7a1"
 #: The fining share's reading scatter (ours), and the tolerance a controller is told.
 FINING_SCATTER = 0.005
+#: The plant's process gas chromatograph (owner, 2026-12-11; REALITY.md section 1): one
+#: result a cycle, its sample taken at the cycle's start, s. Cycles of 3 to 5 min are
+#: read (Emerson 770XA, 3 min; ABB NGC8206, about 5 min): two control steps here. Its
+#: scatter, MJ/kg: the ABB's repeatability over its temperature range, 0.025 % of the
+#: value, at the fuel's 50 MJ/kg.
+GAS_CYCLE = 240.0
+GAS_SCATTER = 0.0125
 
 
 @functools.lru_cache(maxsize=1)
@@ -101,7 +111,10 @@ class GlassFurnaceParams(EnvParams):
     # Ours, inside that band.
     fining_pass: float = 0.5
     e_floor: float = FINING_SCATTER  # the tolerance on the fining share (benchmark)
-    crown_high: float = 1893.15  # K, 1620 C: silica degrades above, SEFPRO
+    # K, 1630 C: silica's theoretical limit, visible degradation from 1620 C (SEFPRO).
+    # The override protects it; the crown's wear is priced by its cycling (owner,
+    # 2026-12-08), so the limit no longer shapes normal running.
+    crown_high: float = 1903.15
     fuel_min: float = 0.25  # kg/s, the valve's range
     fuel_max: float = 0.75
     # The crown override: PI on the hottest face held under the limit by a margin (ours),
@@ -135,6 +148,40 @@ class GlassFurnaceParams(EnvParams):
     #: over its own ramp. Only a stream sets it (``physical_scenarios``); in a
     #: window the event holds to the end.
     event_hold_h: float = 1.0e9
+    # The levers the owner added on 2026-12-08 (docs/proposals/glass-furnace-levers.md).
+    # Electricity for the boost, EUR/MWh: Eurostat, EU non-household, H2 2025, the gas
+    # price's own release and band (read in its coverage).
+    electricity_price: float = 183.7
+    # CO2 at the ETS's 2025 average, EUR/t (ESMA, carbon markets report 2026), on the
+    # gas at 56.1 t per TJ (IPCC 2006 default for natural gas), t per MWh.
+    co2_price: float = 74.0
+    gas_co2: float = 0.20196
+    # Boost power, W: a tenth of the design firing (owner, 2026-12-08: unsourced,
+    # accepted), inside the 25 % container furnaces boost (Barroso). Off at design: a
+    # MWh into the glass costs 216 EUR by boost against about 134 by gas.
+    boost_max: float = 2.4e6
+    # The firing's tilt along the ports (``physical.port_shares``), ours; its design
+    # value is the normal day's steady optimum (``scripts/glass_slow_settle.py tilt``).
+    tilt_max: float = 0.3
+    tilt: float = 0.0
+    # The cullet share charged, ours, around the design 0.25 (``cullet``).
+    cullet_min: float = 0.10
+    cullet_max: float = 0.45
+    # The silo, kg: it starts a day of the design supply (ours), fills at the supply
+    # (``cullet`` of the pull charged, with the cullet walk) and empties at the draw.
+    silo_start: float = 125064.0
+    # Gas saved per unit of cullet share, as a share of the gas: 2.5 % per 10 points
+    # (AGC [S22]; Deloitte for Glass for Europe, 2016). It prices cullet drawn beyond
+    # the supply (``cullet_worth``).
+    cullet_saving: float = 0.25
+    # The crown's wear: one campaign, 35 MEUR over 18 years (a float rebuild, 2008
+    # [S37]), times the square of its day deviation over ``crown_sd_ref``, the
+    # deviation of a 27.5 K peak-to-peak sine, where one crown's corrosion doubled
+    # [TR5]. The square is ours (owner, 2026-12-08: unsourced, accepted).
+    crown_campaign_cost: float = 35.0e6
+    crown_campaign_years: float = 18.0
+    crown_sd_ref: float = 9.722718241315029
+    crown_day_h: float = 24.0
     reward_version: int = 2
     # No trip: the crown is protected and the canal and fining are zones, priced.
     failure_cost: float = 0.0
@@ -167,6 +214,20 @@ PARAM_UNITS = {
     "gas_swing": "-",
     "gas_swing_h": "h",
     "event_hold_h": "h",
+    "electricity_price": "EUR/MWh",
+    "co2_price": "EUR/t",
+    "gas_co2": "t/MWh",
+    "boost_max": "W",
+    "tilt_max": "-",
+    "tilt": "-",
+    "cullet_min": "-",
+    "cullet_max": "-",
+    "silo_start": "kg",
+    "cullet_saving": "-",
+    "crown_campaign_cost": "EUR",
+    "crown_campaign_years": "years",
+    "crown_sd_ref": "K",
+    "crown_day_h": "h",
     "reward_version": "-",
     "failure_cost": "reward",
     "restart_steps": "steps",
@@ -184,7 +245,23 @@ class GlassFurnaceState(EnvState):
     pull: jax.Array  # kg/s charged, last step: measured
     cullet: jax.Array  # cullet ratio charged, last step: measured
     events: jax.Array  # h: when the pull change and the gas swing start
-    actuator_held: jax.Array = actuator_field(1)
+    actuator_held: jax.Array = actuator_field(4)
+    #: The levers of 2026-12-08, as the last step applied them: the boost (W), the
+    #: tilt, the silo (kg), what it supplied and gave (kg/s), and the hottest face's
+    #: day moments (``crown_moments``).
+    boost: jax.Array = struct.field(default_factory=lambda: jnp.zeros(()), kw_only=True)
+    tilt: jax.Array = struct.field(default_factory=lambda: jnp.zeros(()), kw_only=True)
+    silo: jax.Array = struct.field(default_factory=lambda: jnp.zeros(()), kw_only=True)
+    supplied: jax.Array = struct.field(
+        default_factory=lambda: jnp.zeros(()), kw_only=True
+    )
+    drawn: jax.Array = struct.field(default_factory=lambda: jnp.zeros(()), kw_only=True)
+    crown_mean: jax.Array = struct.field(
+        default_factory=lambda: jnp.zeros(()), kw_only=True
+    )
+    crown_var: jax.Array = struct.field(
+        default_factory=lambda: jnp.zeros(()), kw_only=True
+    )
     #: When each goes back (h), and its size as it started (``event_sizes``): an
     #: event carries its own size, so it runs to its return whatever the params do
     #: meanwhile (docs/proposals/long-strata.md, S1). Never, in a window.
@@ -226,10 +303,69 @@ def to_fuel(action, params):
     return params.fuel_min + 0.5 * (jnp.clip(action, -1.0, 1.0) + 1.0) * span
 
 
-def to_action(fuel, params):
-    """The raw action that asks ``fuel`` kg/s, shape (1,)."""
-    span = params.fuel_max - params.fuel_min
-    return jnp.reshape(2.0 * (fuel - params.fuel_min) / span - 1.0, (1,))
+def _span(raw, lo, hi):
+    return lo + 0.5 * (jnp.clip(raw, -1.0, 1.0) + 1.0) * (hi - lo)
+
+
+def _raw(value, lo, hi):
+    return 2.0 * (value - lo) / (hi - lo) - 1.0
+
+
+def to_boost(action, params):
+    """W of boost for a raw action in [-1, 1]."""
+    return _span(action, 0.0, params.boost_max)
+
+
+def to_tilt(action, params):
+    """The firing's tilt for a raw action in [-1, 1]."""
+    return _span(action, -params.tilt_max, params.tilt_max)
+
+
+def to_cullet(action, params):
+    """The cullet share asked for a raw action in [-1, 1]."""
+    return _span(action, params.cullet_min, params.cullet_max)
+
+
+def to_action(fuel, params, boost=0.0, tilt=None, cullet=None):
+    """The raw action, shape (4,), that asks ``fuel`` kg/s, ``boost`` W, ``tilt`` and
+    the cullet share ``cullet``: by default the boost off and the tilt and cullet at
+    their design values."""
+    tilt = params.tilt if tilt is None else tilt
+    cullet = params.cullet if cullet is None else cullet
+    p = params
+    return jnp.stack([
+        jnp.reshape(_raw(fuel, p.fuel_min, p.fuel_max), ()),
+        jnp.reshape(_raw(boost, 0.0, p.boost_max), ()),
+        jnp.reshape(_raw(tilt, -p.tilt_max, p.tilt_max), ()),
+        jnp.reshape(_raw(cullet, p.cullet_min, p.cullet_max), ()),
+    ]).astype(jnp.float32)  # fmt: skip
+
+
+def crown_moments(mean, var, hot, params):
+    """The hottest face's day mean and variance after one more step at ``hot``, K and
+    K^2: exponential moments over ``crown_day_h``."""
+    a = params.delta_t / (3600.0 * params.crown_day_h)
+    d = hot - mean
+    return mean + a * d, (1.0 - a) * (var + a * d * d)
+
+
+def crown_price(params):
+    """EUR a step for one campaign of wear: its cost over its years."""
+    hours = params.crown_campaign_years * 365.25 * 24.0
+    return params.crown_campaign_cost / hours * params.delta_t / 3600.0
+
+
+def cullet_worth(params):
+    """EUR a kg of cullet drawn beyond the supply: the gas it would save later, at the
+    design point's gas per kg of glass (its fired valve over the pull), ``cullet_saving``
+    of it, at the gas price and its CO2."""
+    fuel0 = design_state()[0] * P.mean_firing(params.plant)
+    mwh_per_kg = fuel0 * params.plant.LHV / params.pull / 3.6e9
+    return (
+        params.cullet_saving
+        * mwh_per_kg
+        * (params.gas_price + params.co2_price * params.gas_co2)
+    )
 
 
 def _ramp(hours, start, length):
@@ -297,6 +433,20 @@ def costs(fuel, canal, fining, pull, params, defects=0.0):
     )
 
 
+def operating(state, fired, params):
+    """EUR of the step's running beyond the gas bill (owner, 2026-12-08): the gas's CO2,
+    the boost's electricity, the cullet drawn beyond the supply (credited under it) at
+    ``cullet_worth``, and the crown's wear by its day variance."""
+    p, dt = params, params.delta_t
+    gas_mwh = fired * dt * p.plant.LHV / 3.6e9
+    return (
+        gas_mwh * p.co2_price * p.gas_co2
+        + state.boost * dt / 3.6e9 * p.electricity_price
+        + (state.drawn - state.supplied) * dt * cullet_worth(p)
+        + crown_price(p) * state.crown_var / p.crown_sd_ref**2
+    )
+
+
 def compute_reward_terms(state, params, tripped=None, xp=jnp):
     """The reward's additive cost terms in EUR per step (``target_gym.reward``)."""
     read = P.sensors(state.plant, params.grid, params.plant)
@@ -305,6 +455,7 @@ def compute_reward_terms(state, params, tripped=None, xp=jnp):
     terms = costs(
         fired, read["canal"], read["fining"], state.pull, params, read["defects"]
     )
+    terms["running"] = terms["running"] + operating(state, fired, params)
     tripped = False if tripped is None else tripped
     return R.with_trip(terms, tripped, R.trip_cost(params), xp)
 
@@ -334,8 +485,11 @@ class GlassFurnace(
 ):
     """A regenerative float glass furnace, its melt in two dimensions.
 
-    Observation (13,): OBS_NAMES.
-    Action (1,): fuel valve, raw in [-1, 1] -> [fuel_min, fuel_max] kg/s.
+    Observation (16,): OBS_NAMES.
+    Action (4,): [fuel valve, boost, port tilt, cullet share] each in [-1, 1]: the fuel
+    valve (``fuel_min`` to ``fuel_max`` kg/s), the boost (0 to ``boost_max`` W), the
+    firing's tilt along the ports (``-tilt_max`` to ``tilt_max``) and the cullet share
+    asked (``cullet_min`` to ``cullet_max``).
     """
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
@@ -348,6 +502,7 @@ class GlassFurnace(
         "event_until",
         "event_size",
         "event_t0",
+        "silo",
     )
     #: Runs as a continuing plant (``target_gym.stream``): its pull changes and gas
     #: swings start through ``start_event``, carry their size and go back, and
@@ -364,7 +519,10 @@ class GlassFurnace(
     # late (ours, family range 14 to 20 min: a 50 m bath and a 100 m lehr at 7.5 to
     # 10.4 m/min), its noise ours; the batch line every 30 min (Klemiato 2021); the
     # defects per plate from the same scanners, as late, at the fining reading's
-    # scatter for want of their own (ours).
+    # scatter for want of their own (ours); the gas's heating value from the plant's
+    # chromatograph, a result each ``GAS_CYCLE`` reporting the sample taken at the
+    # cycle's start, so one cycle old (the sample line's own delay, given by no source,
+    # taken as none: ours).
     readings: tuple = (
         ChannelReading(channel=0, sigma=0.36),
         ChannelReading(channel=1, sigma=0.36),
@@ -373,13 +531,21 @@ class GlassFurnace(
         ChannelReading(channel=4, sigma=FINING_SCATTER, dead_time=1080.0),
         ChannelReading(channel=11, sigma=0.0, interval=1800.0, sampled=True),
         ChannelReading(channel=12, sigma=FINING_SCATTER, dead_time=1080.0),
+        ChannelReading(
+            channel=15,
+            sigma=GAS_SCATTER,
+            interval=GAS_CYCLE,
+            dead_time=GAS_CYCLE,
+            sampled=True,
+        ),
     )
 
     render_furnace = classmethod(_render)
 
     def __init__(self, integration_method: str = "euler_1"):
         # The plant steps its own explicit scheme at a step its advection's Courant
-        # number allows (``physical.plant_step``); no other family is offered.
+        # number allows, split into pieces when the current passes it
+        # (``physical.guarded_step``); no other family is offered.
         if integration_method != "euler_1":
             raise ValueError(
                 f"glass_furnace steps euler_1 only, not {integration_method}"
@@ -405,22 +571,38 @@ class GlassFurnace(
         params: GlassFurnaceParams = None,
     ):
         p = self.default_params if params is None else params
-        action, state = actuate(self, state, jnp.reshape(action, (1,)), p)
+        action, state = actuate(self, state, jnp.reshape(action, (4,)), p)
         hot = P.sensors(state.plant, p.grid, p.plant)["hot"]
         fuel, limit = override(to_fuel(action[0], p), hot, state.limit, p)
+        boost, tilt = to_boost(action[1], p), to_tilt(action[2], p)
         # Drawn from the key and the step, so a caller passing one key every step still
         # meets a fresh innovation (test_env_conformance).
         walk = walk_step(state.walk, jax.random.fold_in(key, state.time), p)
         _, pull, cullet, thick, sulfate = (walk[i] for i in range(len(WALKS)))
         time = state.time + 1
         charge = planned_pull(event_hours(time, state, p), state, p) * (1.0 + pull)
+        # The silo, held by supply: it fills at the design share of the pull charged,
+        # with the cullet walk, and gives what is asked, never below empty.
+        supplied = jnp.maximum(p.cullet + cullet, 0.0) * charge
+        drawn = jnp.minimum(
+            to_cullet(action[3], p) * charge, supplied + state.silo / p.delta_t
+        )
+        silo = jnp.maximum(state.silo + (supplied - drawn) * p.delta_t, 0.0)
+        share = drawn / charge
         plant_p = p.plant.replace(
             delta_t=p.delta_t, sulfate_batch=p.sulfate * (1.0 + sulfate)
         )
-        plant, _ = P.plant_step(
-            state.plant, fuel, charge, p.cullet + cullet, p.thickness * (1.0 + thick),
+        plant = P.guarded_step(
+            state.plant, fuel, charge, share, p.thickness * (1.0 + thick),
             state.cooling, p.grid, plant_p, lhv=gas_factor(walk, time, state, p),
+            boost=boost, tilt=tilt,
         )  # fmt: skip
+        crown_mean, crown_var = crown_moments(
+            state.crown_mean,
+            state.crown_var,
+            P.sensors(plant, p.grid, plant_p)["hot"],
+            p,
+        )
         # The refiner's own loop: PI on the canal, clamped to what the coolers can take.
         e = (
             P.sensors(plant, p.grid, plant_p)["canal"]
@@ -435,7 +617,9 @@ class GlassFurnace(
         cooling = jnp.clip(p.cooling_gain * e + integral, 0.0, p.cooling_max)
         new = state.replace(
             time=time, plant=plant, walk=walk, cooling=cooling, integral=integral,
-            fuel=fuel, limit=limit, pull=charge, cullet=p.cullet + cullet,
+            fuel=fuel, limit=limit, pull=charge, cullet=share, boost=boost, tilt=tilt,
+            silo=silo, supplied=supplied, drawn=drawn, crown_mean=crown_mean,
+            crown_var=crown_var,
         )  # fmt: skip
         new, reward, terminated, info = finish_step(self, key, state, new, p)
         return self.get_obs(new, p), new, reward, terminated, info
@@ -459,6 +643,9 @@ class GlassFurnace(
             state.cullet,
             batch_line(state.plant, p),
             read["defects"],
+            state.boost / 1.0e6,
+            state.silo / 1000.0,
+            p.plant.LHV / 1.0e6 * (1.0 + gas_factor(state.walk, state.time, state, p)),
         )
         return jnp.stack([jnp.asarray(v, jnp.float32) for v in values])
 
@@ -490,14 +677,20 @@ class GlassFurnace(
             fuel=jnp.asarray(fuel, jnp.float32),
             limit=jnp.asarray(fuel, jnp.float32),
             pull=jnp.zeros(()),
-            cullet=p.cullet + walk[WALKS.index("cullet")],
+            cullet=jnp.asarray(p.cullet, jnp.float32),
             events=events,
             event_until=events + p.event_hold_h,
             event_size=event_sizes(p),
             event_t0=jnp.zeros((), jnp.int32),
         )
         charged = planned_pull(0.0, state, p) * (1.0 + walk[WALKS.index("pull")])
-        state = state.replace(pull=charged)
+        supply = jnp.maximum(p.cullet + walk[WALKS.index("cullet")], 0.0) * charged
+        hot = P.sensors(state.plant, p.grid, p.plant)["hot"]
+        state = state.replace(
+            pull=charged, boost=jnp.zeros(()), tilt=jnp.asarray(p.tilt, jnp.float32),
+            silo=jnp.asarray(p.silo_start, jnp.float32), supplied=supply,
+            drawn=p.cullet * charged, crown_mean=hot, crown_var=jnp.zeros(()),
+        )  # fmt: skip
         return self.get_obs(state, params), state
 
     def start_event(
@@ -532,12 +725,13 @@ class GlassFurnace(
         )
 
     def initial_action(self, state: GlassFurnaceState, params: GlassFurnaceParams):
-        """The raw action that keeps the design valve."""
+        """The raw action that keeps the design valve, the boost off and the tilt and
+        cullet share at design."""
         return to_action(state.fuel, params)
 
     def action_space(self, params: GlassFurnaceParams | None = None) -> spaces.Box:
         return spaces.Box(
-            low=jnp.array([-1.0]), high=jnp.array([1.0]), shape=(1,), dtype=jnp.float32
+            low=-jnp.ones(4), high=jnp.ones(4), shape=(4,), dtype=jnp.float32
         )
 
     def observation_space(self, params: GlassFurnaceParams) -> spaces.Box:

@@ -1,12 +1,11 @@
-"""The first-order lag's scenario suite: its one window, as the benchmark has
-always scored it (one scenario, weight 1).
+"""The first-order lag's scenario suite: one window (weight 1).
 
-It is declared only to give the stream its numbers (docs/proposals/long-strata.md,
-draft 4, S1). A window starts off target and draws the target once; a continuing
-plant starts on its target (``start_on_target``) and changes the target as events,
+It is declared to give the stream its numbers (docs/proposals/long-strata.md,
+S1). A window starts off target and draws the target once. A continuing plant
+starts on its target (``start_on_target``) and changes the target as events,
 one per 7.5 s window on average (480 an hour), each a fresh draw over
-``target_x_range``. This abstract plant has no plant hours or record, so the rate
-is ours, set once without tuning and open for the owner.
+``target_x_range``. This abstract plant has no plant hours or record, so the
+rate is ours, set once without tuning.
 """
 
 _WINDOW_S = 7.5

@@ -345,6 +345,7 @@
     "note": "NREL 5 MW baseline (Jonkman et al. 2009, ch. 7): pitch PI on the filtered generator speed, Kp and Ki by pole placement (wn 0.6, zeta 0.7) on the best-fit dP/dtheta along the region-3 curve, read from the Cp and Ct tables with the wake frozen as the plant's inflow lag holds it, with his schedule read at the last pitch command and held on that curve (scripts/wind_turbine_gains.py). Generator speed in rad/s to pitch in rad."
   },
   "cement_kiln": {
+    "tuning_rule": "simc_inner_jantzen_outer",
     "Kp_inner": 0.04060008779803512,
     "Ki_inner": 4.986839922659246e-05,
     "model_inner": {
@@ -353,11 +354,17 @@
       "theta": 101.7680746417087,
       "tau_c": 101.7680746417087
     },
-    "lime_halfwidth": 0.004,
-    "step": 0.1,
+    "lime_halfwidth": 0.0024999999999999996,
+    "step": 0.39818141425418296,
     "T_bz_base": 1765.0,
-    "tuning_rule": "simc_inner_grid_scaling",
-    "note": "Swain and Subudhi (1996) rule base on free lime and the kiln-speed trend, moving the burning-zone setpoint, over a fuel PI on the burning zone (SIMC from a fuel step, tight); kiln speed follows feed. The two scaling factors are the lowest training cost of a 3 x 4 grid and its extension on seeds 100-109 (scripts/tune_industrial_experts.py)."
+    "note": "Swain and Subudhi (1996) rule base on free lime and the kiln-speed trend, moving the burning-zone setpoint, over a fuel PI on the burning zone (SIMC from a fuel step, tight); kiln speed follows feed. Scaling by rule (owner, 2026-12-05; docs/proposals/v1-cement-kiln.md): the OK half-width is half the 1.0 to 1.5 % ideal free-lime band, and the step makes the rule base's linear part (Jantzen 1998) SIMC's integral controller on a 12 K setpoint step test, seeds 100-109.",
+    "lime_margin": 0.005,
+    "model_outer": {
+      "k": -0.0003041484036100517,
+      "tau": 102.69509529008684,
+      "theta": 154.8227388523597,
+      "tau_c": 154.8227388523597
+    }
   },
   "boiler_drum": {
     "tuning_rule": "docs/proposals/expert-protocols-process.md, section 10: single-run bump tests, seeds 100-109",

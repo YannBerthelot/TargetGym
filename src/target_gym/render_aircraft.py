@@ -31,6 +31,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from target_gym import render_kit as rk
 from target_gym.plane3d import hornet
 from target_gym.render_kit import format_clock, render_extra
 
@@ -137,6 +138,14 @@ SCENE_LINE = (96, 118, 142)
 
 MONO = "menlo,dejavusansmono,couriernew,monospace"
 
+#: The smallest text a frame carries, px: ``render_kit.MIN_TEXT``'s 8.5 pt at
+#: the plants' 100 dpi.
+MIN_FONT_PX = 12
+
+#: The international foot and knot.
+FT_PER_M = 1.0 / 0.3048
+KT_PER_MS = 3600.0 / 1852.0
+
 
 #: How fast the graticule scrolls relative to the ground, for parallax.
 GRATICULE_PARALLAX = 0.35
@@ -174,7 +183,7 @@ def gauge_stack(surf, panel_w, panel_h, rows, height=None):
     surf.blit(panel, (0, top))
     pygame.draw.line(surf, FRAME, (0, top), (panel_w, top), 1)
 
-    font_l = pygame.font.SysFont(MONO, 11)
+    font_l = pygame.font.SysFont(MONO, MIN_FONT_PX)
     font_v = pygame.font.SysFont(MONO, 12)
     pad, lab_w, val_w = 14, 92, 104
     bar_x = pad + lab_w
@@ -222,6 +231,21 @@ def header(surf, panel_w, step, status=None, clock=None):
         x = panel_w - 14 - lab.get_width()
         pygame.draw.circle(surf, color, (x - 12, 16), 4)
         surf.blit(lab, (x, 10))
+
+
+def cost_row(rewards, params):
+    """The gauge row for the last step's cost, read as ``render_kit.cost_gauge``
+    reads it: against the task's per-step trip cost, or the dearest step so far."""
+    if not len(rewards):
+        return ("STEP COST", "--", 0.0, TARGET, None)
+    g = rk.cost_gauge(list(rewards), params)
+    return ("STEP COST", g.value, g.frac, TARGET, None)
+
+
+def env_reward(env_cls, state, params) -> float:
+    """``state``'s reward as the environment computes it. The render hooks are
+    bound to the environment's class, and no ``compute_reward`` reads ``self``."""
+    return float(env_cls.compute_reward(env_cls, state, params))
 
 
 # ── Aircraft models ───────────────────────────────────────────────────────
@@ -898,7 +922,7 @@ def draw_scale_bar(surf, scale, panel_w, panel_h):
     bar_px = int(bar_px)
     font = pygame.font.SysFont(MONO, 13)
     label = font.render(f"{km} km", True, SCENE_INK)
-    note = pygame.font.SysFont(MONO, 11).render(
+    note = pygame.font.SysFont(MONO, MIN_FONT_PX).render(
         "aircraft not to scale", True, SCENE_DIM
     )
 
@@ -922,14 +946,25 @@ def draw_scale_bar(surf, scale, panel_w, panel_h):
 _GROUND_CLEARANCE = 0.35
 
 
-def side_scene(panel_w, panel_h, state, params, positions_history_xz):
+def side_scene(
+    panel_w,
+    panel_h,
+    state,
+    params,
+    positions_history_xz,
+    *,
+    airspeed,
+    rewards=(),
+    airspeed_target=None,
+):
     """Side elevation (x-z), centred on the aircraft, with an adaptive scale.
 
     Every aircraft environment draws its altitude through this one function:
     the 3D tasks as their left panel, the 2D tasks as theirs. It needs
     ``x``, ``z``, ``theta``, ``target_altitude``, ``power`` and ``time`` on the
     state, and reads ``phi``, ``psi`` and the velocity components if they are
-    there.
+    there. ``airspeed`` and ``airspeed_target`` (m/s) are the environment's
+    own, against the wind; ``rewards`` its rewards so far, for the step cost.
     """
     surf = pygame.Surface((panel_w, panel_h))
     surf.fill(SKY)
@@ -1002,7 +1037,7 @@ def side_scene(panel_w, panel_h, state, params, positions_history_xz):
     surf.blit(grat, (0, 0))
 
     # ── Altitude scale (right edge) ──
-    font_tick = pygame.font.SysFont(MONO, 11)
+    font_tick = pygame.font.SysFont(MONO, MIN_FONT_PX)
     tick_interval = pick_tick_interval(z_span)
     # Visible altitude range
     alt_top = cur_z + (scene_h / 2) / scale
@@ -1032,7 +1067,7 @@ def side_scene(panel_w, panel_h, state, params, positions_history_xz):
             # Light horizontal grid line
             pygame.draw.line(tick_overlay, grid_color, (0, ty), (tick_x, ty), 1)
             # Label (in feet)
-            alt_ft = int(alt_val * 3.281)
+            alt_ft = int(alt_val * FT_PER_M)
             label = font_tick.render(f"{alt_ft:,} ft", True, label_color)
             tick_overlay.blit(label, (tick_x + 8, ty - label.get_height() // 2))
         alt_val += tick_interval
@@ -1068,7 +1103,7 @@ def side_scene(panel_w, panel_h, state, params, positions_history_xz):
         )
         font_sm = pygame.font.SysFont(MONO, 14)
         txt_tgt = font_sm.render(
-            f"Target: {int(tgt_alt * 3.281):,} ft",
+            f"Target: {int(tgt_alt * FT_PER_M):,} ft",
             True,
             TARGET,
         )
@@ -1095,21 +1130,8 @@ def side_scene(panel_w, panel_h, state, params, positions_history_xz):
     # aerobatic one.
     time_elapsed = format_clock(float(state.time) * float(params.delta_t))
     max_alt_diff = params.max_alt - params.min_alt
-    done_alt = (state.z <= params.min_alt) or (state.z >= params.max_alt)
-    if done_alt:
-        reward = -1.0 * params.max_steps_in_episode
-    else:
-        reward = (
-            (max_alt_diff - abs(state.target_altitude - state.z)) / max_alt_diff
-        ) ** 2
-
-    # True airspeed over whichever velocity components the state carries: the
-    # 3D aircraft has all three, the 2D one has x and z.
-    speed = float(
-        np.sqrt(
-            sum(float(getattr(state, f, 0.0)) ** 2 for f in ("x_dot", "y_dot", "z_dot"))
-        )
-    )
+    speed = float(airspeed)
+    speed_mark = None if airspeed_target is None else float(airspeed_target) / 300.0
     alt_frac = (float(state.z) - params.min_alt) / max(max_alt_diff, 1.0)
     tgt_frac = (float(state.target_altitude) - params.min_alt) / max(max_alt_diff, 1.0)
     pitch_deg = float(np.rad2deg(state.theta))
@@ -1120,17 +1142,17 @@ def side_scene(panel_w, panel_h, state, params, positions_history_xz):
         [
             (
                 "ALTITUDE",
-                f"{int(float(state.z) * 3.281):,} ft",
+                f"{int(float(state.z) * FT_PER_M):,} ft",
                 alt_frac,
                 ACCENT,
                 tgt_frac,
             ),
             (
                 "AIRSPEED",
-                f"{speed * 1.944:.0f} kt",
+                f"{speed * KT_PER_MS:.0f} kt",
                 speed / 300.0,
                 BLUE,
-                None,
+                speed_mark,
             ),
             (
                 "PITCH",
@@ -1141,7 +1163,7 @@ def side_scene(panel_w, panel_h, state, params, positions_history_xz):
                 0.5,
             ),
             ("POWER", f"{state.power * 100:.0f} %", float(state.power), GOOD, None),
-            ("REWARD", f"{reward:.2f}", float(reward), TARGET, None),
+            cost_row(rewards, params),
         ],
     )
 
@@ -1159,7 +1181,7 @@ def side_scene(panel_w, panel_h, state, params, positions_history_xz):
     return surf
 
 
-def trace_scene(panel_w, panel_h, state, params, history, *, reward=0.0):
+def trace_scene(panel_w, panel_h, state, params, history):
     """Altitude against its command over the whole episode.
 
     The 2D tasks' counterpart to the 3D tasks' map panel. There is no lateral
@@ -1167,7 +1189,8 @@ def trace_scene(panel_w, panel_h, state, params, history, *, reward=0.0):
     ramp, chase a sinusoid -- only shows over the episode, which the elevation
     beside it cannot say because it is centred on the aircraft.
 
-    ``history`` holds the ``altitude`` and ``target`` series in metres.
+    ``history`` holds the ``altitude`` and ``target`` series in metres and the
+    environment's ``reward`` per step.
     """
     surf = pygame.Surface((panel_w, panel_h))
     surf.fill(SKY)
@@ -1196,7 +1219,7 @@ def trace_scene(panel_w, panel_h, state, params, history, *, reward=0.0):
         )
 
     # Altitude ruler down the right, matching the elevation panel's.
-    font_tick = pygame.font.SysFont(MONO, 11)
+    font_tick = pygame.font.SysFont(MONO, MIN_FONT_PX)
     interval = pick_tick_interval(span)
     tick_x = panel_w - pad_r
     v = max(int(lo / interval) * interval, 0.0)
@@ -1208,7 +1231,7 @@ def trace_scene(panel_w, panel_h, state, params, history, *, reward=0.0):
             pygame.draw.line(
                 overlay, (*SCENE_DIM, 190), (tick_x, ty), (tick_x + 6, ty), 1
             )
-            lab = font_tick.render(f"{int(v * 3.281):,} ft", True, (*SCENE_DIM, 220))
+            lab = font_tick.render(f"{int(v * FT_PER_M):,} ft", True, (*SCENE_DIM, 220))
             overlay.blit(lab, (tick_x + 8, ty - lab.get_height() // 2))
         v += interval
     pygame.draw.line(overlay, (*SCENE_DIM, 190), (tick_x, top), (tick_x, bot), 1)
@@ -1226,7 +1249,7 @@ def trace_scene(panel_w, panel_h, state, params, history, *, reward=0.0):
         pygame.draw.circle(surf, ACCENT, to_xy(n - 1, alt[n - 1]), 4)
 
     # Axis furniture, above the gauge stack rather than under it.
-    font_sm = pygame.font.SysFont(MONO, 11)
+    font_sm = pygame.font.SysFont(MONO, MIN_FONT_PX)
     axis_y = bot - 13
     surf.blit(font_sm.render("0", True, SCENE_DIM), (pad_l, axis_y))
     lab = font_sm.render(f"{steps} steps", True, SCENE_DIM)
@@ -1239,7 +1262,10 @@ def trace_scene(panel_w, panel_h, state, params, history, *, reward=0.0):
     err = abs(float(state.target_altitude) - float(state.z))
     fuel = float(getattr(state, "fuel", 0.0))
     fuel0 = float(getattr(params, "initial_fuel", 0.0)) or max(fuel, 1.0)
-    cum = float(sum(history.get("reward", ())))
+    costs = [-float(r) for r in history.get("reward", ())]
+    total = sum(costs)
+    # The band the reward charges past (``e_tol``), or 500 ft where it has none.
+    tol = float(getattr(params, "e_tol", 0.0)) or 500.0 / FT_PER_M
     gauge_stack(
         surf,
         panel_w,
@@ -1247,13 +1273,20 @@ def trace_scene(panel_w, panel_h, state, params, history, *, reward=0.0):
         [
             (
                 "ALT ERROR",
-                f"{err * 3.281:,.0f} ft",
+                f"{err * FT_PER_M:,.0f} ft",
                 min(1.0, err / max(params.max_alt - params.min_alt, 1.0) * 8.0),
-                ALERT if err * 3.281 > 500 else GOOD,
+                ALERT if err > tol else GOOD,
                 None,
             ),
             ("FUEL", f"{fuel:,.0f} kg", min(1.0, fuel / fuel0), BLUE, None),
-            ("RETURN", f"{cum:,.0f}", min(1.0, cum / max(steps, 1)), TARGET, None),
+            (
+                "COST SO FAR",
+                f"{total:,.4g}",
+                # The mean step's cost against the dearest step so far.
+                total / len(costs) / max(costs) if costs and max(costs) > 0 else 0.0,
+                TARGET,
+                None,
+            ),
         ],
     )
     return surf

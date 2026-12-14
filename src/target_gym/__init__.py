@@ -30,6 +30,8 @@ from target_gym.formation.marl import FormationMARL
 from target_gym.glass_furnace.env_jax import GlassFurnace, GlassFurnaceParams
 from target_gym.hvac.env import HVACParams
 from target_gym.hvac.env_jax import BuildingHVAC
+from target_gym.overhead_crane.env import CraneParams
+from target_gym.overhead_crane.env_jax import OverheadCrane
 from target_gym.patrol.env import PatrolParams, WakeSurfParams
 from target_gym.patrol.env_jax import PlanePatrol, PlanePatrolRangeBearing, WakeSurf
 from target_gym.pc_gym.cstr.env_jax import CSTR, CSTRParams
@@ -64,9 +66,7 @@ except _PackageNotFoundError:
     __version__ = "0.0.0"  # fallback for dev environments
 
 # Friendly aliases. The class's own ``__name__`` is exported too, because
-# ``type(env).__name__`` is the first thing anyone reads off an object and it
-# has to be importable -- this package's own README got that wrong, reaching for
-# ``Airplane2D`` because that is what the object calls itself.
+# ``type(env).__name__`` has to be importable.
 Plane = Airplane2D
 Plane3D = Plane3DHeading
 
@@ -159,6 +159,9 @@ __all__ = (
     # Cement kiln
     "CementKiln",
     "CementKilnParams",
+    # Overhead crane
+    "OverheadCrane",
+    "CraneParams",
     # Compressor surge
     "CompressorSurge",
     "CompressorSurgeParams",

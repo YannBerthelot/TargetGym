@@ -57,7 +57,16 @@ DRAWS_INSIDE_A_STEP = {
     "between float32 and float64; its dynamics are plane3d_circle's, which is checked",
 }
 #: Fails the precision contract today: a finding, strict so that a fix shows.
-ROUNDS_IN_FLOAT32: dict[str, str] = {}
+ROUNDS_IN_FLOAT32: dict[str, str] = {
+    # Listed by the owner (2026-12-08, "Fix with expm1, else xfail"): with the four
+    # levers, 1.3e-3 apart at the all-zero raw action over 3000 steps. The boost at
+    # 1.2 MW holds the crown at its override's limit, where the two precisions cut
+    # the fuel apart (7.8e-4 of the cost, on the gas bill alone); the rest is the
+    # reboil's rejected plates (0.15 % of them). The rejected share already uses
+    # expm1, and expm1 on the block's rise and the fining step did not narrow it.
+    "glass_furnace": "1.3e-3 apart at the all-zero action: the crown rides its "
+    "override's limit, and the reboil's plates part by 0.15 %",
+}
 #: Takes one integration setting only, with the reason.
 ONE_STEP_ONLY = {
     "glass_furnace": "its own stepping takes euler_1 only (glass_furnace/env_jax.py)",

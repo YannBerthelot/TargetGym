@@ -110,13 +110,10 @@ def test_a_gymnasium_stream_refuses_a_render_mode_it_cannot_serve():
         tg.make_gymnasium(NAME, stream=True, render_mode="rgb_array")
 
 
-def test_a_task_not_wired_for_the_stream_is_refused_by_name():
-    unwired = [
-        n
-        for n, s in REGISTRY.items()
-        if not getattr(s.make_env(), "STREAM_READY", False)
-    ]
-    if not unwired:
-        pytest.skip("every registered task is wired for the stream")
-    with pytest.raises(ValueError, match=unwired[0]):
-        tg.make_stream(unwired[0])
+def test_a_task_not_wired_for_the_stream_is_refused_by_name(monkeypatch):
+    """A task opts in with ``STREAM_READY = True`` on its env; one that has not
+    is refused with a ``ValueError`` naming it. Every registered task is wired,
+    so the fixture task stands in with its flag taken away."""
+    monkeypatch.setattr(type(REGISTRY[NAME].make_env()), "STREAM_READY", False)
+    with pytest.raises(ValueError, match=NAME):
+        tg.make_stream(NAME)
