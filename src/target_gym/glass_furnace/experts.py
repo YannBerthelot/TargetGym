@@ -53,7 +53,6 @@ def make_glass_furnace_pid_controller():
     """The scored PI as a pure :class:`~target_gym.experts.pid.Controller`;
     ``.host()`` is what ``make_pid()`` returns."""
     from target_gym.experts.pid import Controller, gain
-
     from target_gym.glass_furnace.env_jax import GlassFurnaceParams, to_action
 
     design = GlassFurnaceParams()
