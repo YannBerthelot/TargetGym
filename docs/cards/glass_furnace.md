@@ -24,19 +24,19 @@ The cost is in EUR, averaged over each whole episode. The score is the saving ov
 
 The expert is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
 
-Recorded on the scoring seeds at commit `6ff26e42e9` (glass_furnace-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+Recorded on the scoring seeds at commit `d36855b3ea` (glass_furnace-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | `gas_rich` | `gas_lean` | `pull_up` | `pull_down` | Trips |
 |---|---|---|---|---|---|---|---|---|---|
-| Doing nothing (actuators held) | 77.64 | -57.2 % | [-69.8 %, -44.7 %] | -6.8 % | -19.3 % | -331.9 % | -287.1 % | -41.5 % | 0 |
-| Expert (the frozen reference) | 49.38 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 49.19 | +0.4 % | [-1.7 %, +2.4 %] | +1.3 % | +0.5 % | +0.5 % | -13.7 % | +2.0 % | 0 |
-| PPO, 30 runs | 227.1 | -359.8 % | [-468.1 %, -257.4 %] | -362.3 % | -349.4 % | -368.8 % | -406.5 % | -275.0 % | 0 |
-| SAC, 30 runs | 138 | -179.5 % | [-290.9 %, -84.8 %] | -178.8 % | -181.0 % | -176.4 % | -169.1 % | -203.0 % | 0 |
+| Doing nothing (actuators held) | 99.61 | -58.7 % | [-68.1 %, -49.3 %] | -12.5 % | -39.2 % | -298.2 % | -250.2 % | -56.4 % | 0 |
+| Expert (the frozen reference) | 62.78 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 61.29 | +2.4 % | [+1.2 %, +3.5 %] | +2.4 % | +1.7 % | +1.2 % | +3.9 % | +3.6 % | 0 |
+| PPO, 30 runs | 447.3 | -612.5 % | [-794.0 %, -442.7 %] | -616.9 % | -572.1 % | -696.3 % | -545.0 % | -531.8 % | 0 |
+| SAC, 30 runs | 174.5 | -178.0 % | [-261.9 %, -114.6 %] | -178.2 % | -174.3 % | -180.6 % | -169.2 % | -186.1 % | 0 |
 
-PPO trained 30 runs of 204,800 steps in 241.4 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+PPO trained 30 runs of 204,800 steps in 82.6 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
-SAC trained 30 runs of 204,800 steps in 15758.5 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+SAC trained 30 runs of 204,800 steps in 13467.7 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
