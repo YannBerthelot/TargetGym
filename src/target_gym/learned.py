@@ -211,9 +211,20 @@ def _trained(agent, task, algorithm, runs, steps, checkpoint):
             seed=seeds, n_timesteps=chunk, initial_state=state, total_timesteps=steps
         )
         jax.block_until_ready(jax.tree.leaves(state))
-        done, seconds = done + chunk, seconds + time.perf_counter() - start
+        done, seconds = (
+            _trained_steps(state, done + chunk),
+            seconds + (time.perf_counter() - start),
+        )
         checkpoint.save(state, done, seconds)
     return state, seconds, resumed_from
+
+
+def _trained_steps(state, asked: int) -> int:
+    """The steps the run has trained, by its own collector's counter: an
+    on-policy agent trains whole rollouts, so a chunk shorter than one runs a
+    whole one, and Ajax resumes from that counter, not from ``asked``."""
+    counter = getattr(getattr(state, "collector_state", None), "timestep", None)
+    return asked if counter is None else int(jnp.max(counter))
 
 
 def train(
