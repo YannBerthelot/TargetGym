@@ -1,31 +1,31 @@
 {
- "commit": null,
+ "commit": "8fbbaada28be543da8faf382f2807e6a534ef0d3",
  "lines": {
   "mpc": {
-   "J": 2.913296234496811,
-   "J_reference": 1.690954201775603,
+   "J": 2.9281602143275087,
+   "J_reference": 1.8344901483226568,
    "beats_reference": false,
-   "commit": null,
+   "commit": "8fbbaada28be543da8faf382f2807e6a534ef0d3",
    "probability_of_improvement": 0.5,
    "read_state": false,
-   "saving": -0.7228711643625096,
+   "saving": -0.5961711307116233,
    "saving_ci": [
-    -1.748945086782368,
-    1.5736481947801888
+    -1.6059452048241658,
+    1.5180668732420197
    ],
    "scenarios": [
     {
-     "J_policy": 2.913296234496811,
-     "J_reference": 1.690954201775603,
+     "J_policy": 2.9281602143275087,
+     "J_reference": 1.8344901483226568,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": -0.7228711643625096,
+     "saving": -0.5961711307116233,
      "scenario": "normal",
      "weight": 1.0
     }
    ],
-   "scoring_seconds": 1338.9,
+   "scoring_seconds": 2003.6,
    "seeds": [
     200,
     201,
@@ -34,16 +34,16 @@
    ],
    "stack": {
     "jax": "0.11.2",
-    "python": "3.14.10"
+    "python": "3.12.16"
    },
    "ties": 0.0,
    "worst": "normal"
   }
  },
  "parts": {
-  "plant": "adc6e3e7375b5fe3",
-  "reference": "69c3553c5c4a3288",
-  "scoring": "1c47f08cac3643b9"
+  "plant": "89055d4d6b2a9ed6",
+  "reference": "cd7ad5522626fa68",
+  "scoring": "de375f28a5b95aac"
  },
  "seeds": [
   200,

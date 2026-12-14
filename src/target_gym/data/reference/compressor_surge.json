@@ -52,13 +52,13 @@
   ],
   "trips": 0
  },
- "commit": "8e0cc2078e2702c21c56e3eb6e74169f1addb962",
+ "commit": "56e2a8214ae98554f5340e7c38e8c1aff5c50049",
  "dirty": false,
  "env": "compressor_surge-v5",
  "exits": null,
- "fingerprint": "fcfef242987481cc",
+ "fingerprint": "080b66deba1c6c66",
  "format": 1,
- "generated": "2026-11-28T00:13:50+00:00",
+ "generated": "2026-12-14T17:59:26+00:00",
  "kind": "ladder",
  "law": {
   "bias": "balance",
