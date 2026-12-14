@@ -65,6 +65,27 @@ kept no checkpoint.
   delay on every split and the payload's rigging, a double pendulum, on the
   test split only. See its [card](docs/cards/overhead_crane.md).
 
+### `plane3d_racetrack` joins the scored suite, and the aircraft versions move up one
+
+- `plane3d_racetrack` is scored and frozen as `TargetGym/plane3d_racetrack-v1`:
+  an A320 holding over a fix on the least fuel a second, at its level within
+  100 ft, on the pattern and under the maximum holding airspeed. Its reference
+  is its shipped L1 guidance over TECS at green dot. The MPC on the observation
+  saves 3.0 % [+2.7, +3.2] of the expert's fuel; PPO and SAC lose to it. See its
+  [card](docs/cards/plane3d_racetrack.md).
+- The 2D airliner flies Airbus's A320-233 envelope chart, with two
+  mountain-wave scenarios on `plane` (PR 239), and the 3D A320 takes its fuel
+  law while the Hornet keeps its figure (PR 251).
+- **Breaking.** 0.8.0 shipped the aircraft family's plants before these
+  changes, so their versions move up one: `plane-v8`, `plane_energy-v11`,
+  `plane_sine-v7`, `plane3d_heading-v10`, `plane3d_circle-v7`,
+  `plane3d_racetrack-v11`, `plane3d_figure8-v8`, `patrol-v7`,
+  `patrol_range_bearing-v7`, `formation-v6` and `wake_surf-v4`. Each stamp's
+  note in `data/env_versions/` says what moved.
+
+Upgrade notes: a number quoted on one of the 0.8.0 aircraft versions does not
+carry over to its new version; run it again there.
+
 ## [0.8.0] - 2026-12-10 (beta)
 
 0.8.0 is a beta, and the first release with a scored suite. A scored task is
