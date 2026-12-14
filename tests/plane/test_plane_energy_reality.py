@@ -55,9 +55,10 @@ def _targets(params, steps):
     obs, state = env.reset_env(KEY, params)
     step = jax.jit(env.step_env)
     action = env.trim_action(state, params)
-    levels, speeds = [float(state.target_altitude)], [
-        float(env.assigned_cas(state, params))
-    ]
+    levels, speeds = (
+        [float(state.target_altitude)],
+        [float(env.assigned_cas(state, params))],
+    )
     for k in jax.random.split(KEY, steps):
         obs, state, *_ = step(k, state, action, params)
         levels.append(float(state.target_altitude))

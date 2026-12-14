@@ -748,6 +748,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("racetrack_suite", module="target_gym.plane3d.scenarios"),
+        evaluation=_racetrack_evaluation,
         version=11,
     ),
     EnvSpec(

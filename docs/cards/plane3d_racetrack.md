@@ -10,7 +10,7 @@ A crew holds an A320 over a fix while ATC sequences the arrivals, burning as lit
 
 ## The score
 
-The cost is in kg of fuel a second, averaged over each whole episode. The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
+The cost is in kg of fuel a second, averaged over each whole episode, charged once for what the store lost and credited for what it gained (`stored_value`). The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
 
 | Scenario | Weight | What it is |
 |---|---|---|
