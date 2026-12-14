@@ -96,10 +96,15 @@ class CementKilnParams(EnvParams):
     tracking_exponent: float = 2.0
     c_hold: float = 1.824  # kg/s fuel while holding (PID)
     running_weight: float = 1.0
-    failure_cost: float = (
-        2.0 * ((0.05 - 0.008) / 5e-4) ** 2
-    )  # ``lime_max``, a cold kiln's 5 % free lime, against the lowest target
-    #: Restart time priced into a trip (``reward.trip_cost``; 24 h at 30 s steps: cool-down, inspection and re-heat, provisional).
+    #: A tripped kiln's cost per step: the clinker it does not make, the nominal
+    #: raw meal less its carbonate's CO2 (``clinker_rate``) at ``clinker_value``,
+    #: 35.1 kg/s x 30 s x EUR 58.8/t (v1 money score, owner 2026-12-05).
+    failure_cost: float = 61.938
+    #: Restart time priced into a trip (``reward.trip_cost``; 24 h at 30 s steps).
+    #: Unsourced, kept by the owner on 2026-12-05 ("Keep 24 h, noted unsourced"):
+    #: FLSmidth's start-up patent brackets a restart's heat from a 3 h stop to the
+    #: 30 h preheat after re-bricking (US 4,910,684). Tripping never pays at 24 h
+    #: or 30 h; at the 3 h end it could (PHYSICS.md, Score).
     restart_steps: int = 2880
     #: Tracking cost per step at the floor, in the reward's units.
     #: The oracle's best hold: the lowest per-seed hold cost the shipped MPC
@@ -173,7 +178,11 @@ class CementKilnParams(EnvParams):
     feed_noise_std: float = 2.0  # kg/s stationary std of the feed swing
 
     # -- task -----------------------------------------------------------------
-    target_lime_range: Tuple[float, float] = (0.008, 0.018)
+    #: The day's free-lime limit (state ``target_lime``), drawn per window: the
+    #: sourced span is 0.6 to 2.0 % (Lafarge US 5,650,005; Pretoria Portland
+    #: Cement US 6,790,034 rejects clinker above about 2 %), drawn in 1.0 to
+    #: 2.0 % (owner, 2026-12-05, "Drawn limit, agent's own margin").
+    target_lime_range: Tuple[float, float] = (0.010, 0.020)
     # Error scale for the MPC's tracking term, not read by ``compute_reward``.
     # See "Why the MPC does not minimise the reward" in docs/baselines.md.
     lime_band: float = 0.006  # fractional free lime
@@ -206,6 +215,23 @@ class CementKilnParams(EnvParams):
     # was given. The field and the term stay, so a weight can be restored
     # once there is a defensible way to set it. See docs/roadmap.md.
     fuel_weight: float = 0.0  # was 0.05
+    # -- money (v1 item 2; docs/proposals/v1-cement-kiln.md, P1 to P5) --------
+    #: Coal delivered to a European port, ARA CIF 2024 (IEA, Coal 2025, Prices
+    #: and costs), USD per t at 6,000 kcal/kg NAR, 25.1208 GJ/t.
+    coal_price_usd: float = 113.0
+    coal_price_basis: float = 25.1208e9  # J/t
+    usd_per_eur: float = 1.0824  # ECB reference rate, 2024 average
+    #: Other bituminous coal, 94.6 t CO2/TJ (EU 2018/2066 Annex VI, IPCC 2006).
+    co2_factor: float = 94.6e-12  # t CO2 per J
+    co2_price: float = 64.8  # EUR/t, EU allowance, 2024 average (EEA)
+    #: Clinker, extra-EU import value 2024 (Eurostat DS-045409, CN 25231000).
+    clinker_value: float = 58.8  # EUR/t
+    #: Off-spec clinker, whole value over the limit (owner, 2026-12-05,
+    #: "Whole value if room holds both ends"), unsourced; and the bracket's low
+    #: end, EUR per t per percent of free lime over the limit (-2 % strength
+    #: per +1 % free lime, Alsop via ZKG 1/2021), 0 as scored.
+    off_spec_value: float = 58.8  # EUR/t
+    off_spec_per_percent: float = 0.0  # EUR/t per % free lime over the limit
 
 
 #: Units of the CementKilnParams fields, for the generated environment pages.
@@ -216,7 +242,7 @@ PARAM_UNITS = {
     "tracking_exponent": "-",
     "c_hold": "kg/s",
     "running_weight": "-",
-    "failure_cost": "reward",
+    "failure_cost": "EUR",
     "restart_steps": "steps",
     "rho_floor_tracking": "reward",
     "rho_floor": "reward",
@@ -267,6 +293,14 @@ PARAM_UNITS = {
     "T_bz_min": "K",
     "lime_max": "-",
     "fuel_weight": "-",
+    "coal_price_usd": "USD/t",
+    "coal_price_basis": "J/t",
+    "usd_per_eur": "USD/EUR",
+    "co2_factor": "t/J",
+    "co2_price": "EUR/t",
+    "clinker_value": "EUR/t",
+    "off_spec_value": "EUR/t",
+    "off_spec_per_percent": "EUR/t per %",
 }
 
 
@@ -641,27 +675,68 @@ def check_is_terminal(state: CementKilnState, params: CementKilnParams, xp=jnp):
     return terminated, truncated
 
 
+def clinker_rate(raw_meal, params: CementKilnParams):
+    """The clinker the kiln makes, kg/s: the raw meal less its carbonate's CO2,
+    as ``specific_heat_consumption`` reads it."""
+    return raw_meal * (1.0 - params.caco3_fraction * 0.44)
+
+
+def coal_cost_per_joule(params: CementKilnParams):
+    """``(fuel, carbon)``: EUR per joule of the kiln burner's coal, its price on
+    its heating-value basis and its CO2 at the allowance price."""
+    fuel = params.coal_price_usd / params.usd_per_eur / params.coal_price_basis
+    return fuel, params.co2_factor * params.co2_price
+
+
 def compute_reward_terms(
     state: CementKilnState, params: CementKilnParams, xp=jnp, tripped=None
 ):
-    """The reward's additive cost terms, each >= 0 (``target_gym.reward``).
+    """The score's terms in EUR for the step, each >= 0 (v1 item 2,
+    docs/proposals/v1-cement-kiln.md): the kiln burner's coal, the coal's CO2,
+    and the clinker made while discharge free lime is over the day's limit
+    (``target_lime``), at ``off_spec_value`` a tonne, plus
+    ``off_spec_per_percent`` a tonne for each percent over (0 as scored, the
+    bracket's low end otherwise). Process CO2 and kiln speed are not charged.
 
     ``tripped`` overrides the trip check on ``state``, for a measured copy,
     whose noise must not fire or hide a trip (``base.measured_reward``).
     """
     if tripped is None:
         tripped, _ = check_is_terminal(state, params, xp)
+    p = params
+    coal_j = state.fuel * p.delta_t * p.fuel_lhv
+    fuel_eur, carbon_eur = coal_cost_per_joule(p)
+    clinker_t = clinker_rate(state.raw_meal, p) * p.delta_t / 1000.0
+    over = discharge_lime(state) - state.target_lime
+    per_t = xp.where(over > 0.0, p.off_spec_value, 0.0) + (
+        p.off_spec_per_percent * 100.0 * xp.maximum(over, 0.0)
+    )
     terms = {
-        "tracking": R.tracking_cost(
-            discharge_lime(state) - state.target_lime,
-            params.e_floor,
-            params.e_tol,
-            params.tracking_exponent,
-            xp,
-        ),
-        "running": R.running_cost(state.fuel, params.c_hold, params.running_weight, xp),
+        "fuel": coal_j * fuel_eur,
+        "carbon": coal_j * carbon_eur,
+        "off_spec": clinker_t * per_t,
     }
     return R.with_trip(terms, tripped, R.trip_cost(params), xp)
+
+
+def stored_heat(state: CementKilnState, params: CementKilnParams):
+    """The heat the solids and the lining hold above ambient, J: each zone's
+    holdup (``solid_flow``) and lining (``compute_velocity``'s ``C_wall``)."""
+    p = params
+    m_zone, _ = solid_flow(state.rpm, state.raw_meal, p)
+    dz = zone_length(p)
+    c_wall = jnp.pi * p.diameter * dz * p.refractory_thickness * p.rho_refractory
+    c_wall = c_wall * p.cp_refractory
+    solids = jnp.sum(m_zone * p.cp_solid * (state.T_solid - p.T_ambient))
+    return solids + jnp.sum(c_wall * (state.T_wall - p.T_ambient))
+
+
+def stored_value(state: CementKilnState, params: CementKilnParams):
+    """``stored_heat`` in EUR at the coal's fuel and carbon cost per joule, the
+    edge charge's price: a lower bound on what reheating costs, since the burner
+    puts less than all of its coal's heat into the kiln."""
+    fuel_eur, carbon_eur = coal_cost_per_joule(params)
+    return stored_heat(state, params) * (fuel_eur + carbon_eur)
 
 
 def compute_reward_v1(state: CementKilnState, params: CementKilnParams, xp=jnp):

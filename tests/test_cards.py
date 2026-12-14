@@ -383,3 +383,19 @@ def test_a_card_says_a_runs_end_charge(monkeypatch):
         text = cards._scoring_text(v1.manifest("reactor")["scoring"], "$")
         assert "a 7-day run of 20160 steps" in text and says in text
         assert ("credited" in text) == credit
+
+
+def test_a_card_says_which_steps_a_burn_in_leaves_unscored():
+    """An evaluation that skips its first steps and reads the rest (the kiln's
+    hour of burn-in, 120 of 700 steps) says so, and does not claim the whole
+    episode; one that skips none reads the whole episode."""
+    scoring = {
+        "evaluation": {"unscored_steps": 120, "scored_steps": None},
+        "run": None,
+        "seeds": list(range(200, 210)),
+    }
+    text = cards._scoring_text(scoring, "EUR")
+    assert "whole episode" not in text
+    assert "after its first 120 steps" in text
+    scoring["evaluation"]["unscored_steps"] = 0
+    assert "each whole episode" in cards._scoring_text(scoring, "EUR")

@@ -36,6 +36,7 @@ from target_gym.plane.dynamics import (
     airspeed_scaler,
     compute_air_density_from_altitude,
     compute_thrust_output,
+    fuel_flow,
     pitch_inertia,
     scheduled_airspeed,
     total_wind_2d,
@@ -103,11 +104,12 @@ def plane_step(p, x, u, t, gust, method, widths, deltas=om.NO_DELTA):
             p.surface_rate_limit, w.surface_rate, deltas.surface_rate,
         )  # fmt: skip
         power = om.engine(lever, power, dt, p, height)
+        sound = om.sound_speed(height, w, deltas)
         thrust = compute_thrust_output(
             power=power,
             thrust_output_at_sea_level=p.thrust_output_at_sea_level,
             rho=rho,
-            M=air_speed / om.sound_speed(height, w, deltas),
+            M=air_speed / sound,
         )
         velocities, positions, metrics = integrate_dynamics(
             velocities=velocities,
@@ -125,7 +127,7 @@ def plane_step(p, x, u, t, gust, method, widths, deltas=om.NO_DELTA):
             ),
             method=method,
         )
-        burned = burned + p.specific_fuel_consumption * 1e-3 * thrust * dt
+        burned = burned + fuel_flow(thrust, air_speed, height, p, sound=sound) * dt
         lift, mach, peak, pitch_accel, alpha = jax.tree_util.tree_map(
             lambda m: m[-1], metrics
         )
@@ -221,3 +223,15 @@ def plane_model(env, p) -> TaskModel:
 def make_plane_mpc(env, params) -> Oracle:
     """Registry factory: the shared solver's oracle on ``plane_model``."""
     return Oracle(env, params, env.registry_name, plane_model)
+
+
+def observation_only_mpc(env, params, plan):
+    """The 2D aircraft's observation-only MPC for ``record_v1`` (v1 item 5):
+    the expert's set points planned over its closed loop within half the bands
+    (``oracles.aircraft_setpoint``), fed the shared estimator's belief.
+    ``plan`` is ``plan_params``'s; the builder takes the same with no restart.
+    A host policy: ``policy.reset()``, then ``policy(obs)``."""
+    from target_gym.oracles import aircraft_setpoint
+
+    del plan  # aircraft_setpoint.plan_for builds the same from params
+    return aircraft_setpoint.observation_only_mpc(env.registry_name, env, params)

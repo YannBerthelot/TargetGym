@@ -47,16 +47,13 @@ from target_gym.benchmark import (
 #: rho's stages, on the task's price.
 RHO = (1.0, 100.0, 1e4)
 
-#: The stop rule (owner, picker 2026-11-24, ruling A), fixed before any result:
-#: the starts' J agree within ``AGREE`` and the kept plan's J lies within
-#: ``NEAR`` above the task's balance floor. Amended 2026-11-25 (picker): and
-#: every seed's kept plan holds the task's held margin rows to ``-HELD``, in the
-#: rows' own units; a row there is priced, not tripped, so the cost cannot show
-#: a plan that leaves it. Amended 2026-11-27 (owner, picker): ``AGREE`` is taken
-#: between the two best starts, so a start lost in a bad basin (the hold on a
-#: seed that surges) cannot block a ceiling the others agree on.
-#: The agreement and floor tests are the shared rule's (``charter.stop_rule``,
-#: 2026-11-27); the held margin stays the compressor's own.
+#: The stop rule, fixed before any result (owner, 2026-11-24 to 2026-11-27): the
+#: two best starts' J agree within ``AGREE``, so a start lost in a bad basin
+#: cannot block a ceiling the others agree on; the kept plan's J lies within
+#: ``NEAR`` above the task's balance floor (both ``charter.stop_rule``); and every
+#: seed's kept plan holds the task's held margin rows to ``-HELD``, in the rows'
+#: own units. A held row is priced, not tripped, so the cost cannot show a plan
+#: that leaves it. ``HELD`` is the compressor's own.
 AGREE, NEAR, HELD = charter.CEILING_AGREE, charter.CEILING_NEAR, 0.1
 
 
@@ -66,8 +63,8 @@ def ceiling_converged(
     """Whether a ceiling counts as converged: ``starts`` maps each start to the
     J its plan reaches (the suite's weighted cost), ``floor`` is the J no plan
     can beat by more than the plenum's storage. The kept plan is the cheapest;
-    the spread is taken between it and the next best start (2026-11-27). A
-    plan under the floor is near it.
+    the spread is taken between it and the next best start. A plan under the
+    floor is near it.
     ``worst_margin`` is the smallest held margin over every seed's kept plan
     (``plan_margins``), unchecked where None."""
     holds = worst_margin is None or float(worst_margin) >= -held

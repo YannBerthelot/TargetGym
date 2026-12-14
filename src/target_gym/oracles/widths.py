@@ -1,10 +1,8 @@
-"""The smoothing width of a kink site, by rule K5, and a limit's back-off,
-its two terms by rule K11.
+"""The smoothing width of a kink site, and a limit's back-off in two terms.
 
-docs/proposals/oracle-smoothing-protocol.md, K5 (accepted as S1): the
-softplus width whose worst one-step effect on every tracked output stays
-under half that output's resolution. Each task's sites, scales and probe
-states come with its planner model (PRs C and D); this is the generic rule.
+The width is the softplus width whose worst one-step effect on every tracked
+output stays under half that output's resolution. Each task's sites, scales and
+probe states come with its planner model; this is the generic rule.
 """
 
 from __future__ import annotations
@@ -42,9 +40,9 @@ def kink_width(site, scale: float, probes, resolutions, evaluations: int = 1):
 
 
 def limit_backoff(site, widths, probes, evaluations: int = 1):
-    """K11: for each limited quantity q, the largest over the probes of
-    sum_k w_k log 2 sum_i |dq / d delta_ki|, the gap bound K5 puts on a
-    tracked output, here on q.
+    """For each limited quantity q, the largest over the probes of
+    sum_k w_k log 2 sum_i |dq / d delta_ki|, the gap bound the width rule puts
+    on a tracked output, here on q.
 
     ``site(probe, deltas) -> q`` steps the planner's model once from
     ``probe`` with ``deltas[k, i]`` added to site k's output at its ``i``-th
@@ -61,11 +59,11 @@ def limit_backoff(site, widths, probes, evaluations: int = 1):
 
 
 def noise_backoff(site, innovation_std: float, probes, risk: float, steps: int):
-    """K11's noise term: for each limited quantity q, z s max |dq / d d| over
-    the probes, s the standard deviation of one innovation of the plant's
-    noise-driven deviation, which the noise-free plan cannot foresee, and z
-    the normal quantile of ``risk`` over ``steps`` steps, split evenly
-    (Boole's inequality).
+    """The noise term of the back-off: for each limited quantity q,
+    z s max |dq / d d| over the probes, s the standard deviation of one
+    innovation of the plant's noise-driven deviation, which the noise-free plan
+    cannot foresee, and z the normal quantile of ``risk`` over ``steps`` steps,
+    split evenly (Boole's inequality).
 
     ``site(probe, d) -> q`` steps the planner's model once from ``probe``
     with its deviation ``d``, the probe's own deviation added by the caller.

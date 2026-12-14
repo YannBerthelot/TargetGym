@@ -32,6 +32,35 @@ it out. The review measured (seeds 100 to 109) that a third of the reference's
 cost is its lead's start out of trim and a third the route asking for more
 than the parade limits allow (30 deg of bank, 10 deg/s of roll).
 
+## Lens park, reason (b), 2026-12-08
+
+The owner parked `formation` on the lens program (2026-12-08): rare collisions
+carry its value, and no change within the task removed them.
+
+- **Census** (shipped expert, plain MC on the certified evaluator's seeds, 4 x 1 024,
+  flanders): 29 collisions in 4 096 episodes (0.71 %). They carry 99.99995 % of the
+  value; from 4 096 episodes its relative error is 18.5 %, and 1 % needs about 1.4
+  million episodes. RQMC gains 3.7x over MC on them, far short.
+- **Where:** every collision is between the two wingmen, 28 of 29 at the route's leg
+  changes (steps 69 to 72, 129 to 132, 189 to 192) and one in the first turn (step 9),
+  each in a steady 30 deg turn.
+  The inside wingman slides toward the lead's track, the outside one swings wide and
+  cuts back in, and they meet behind the lead.
+- **Tried, and why it was dropped:**
+  - A separation supervisor (our trigger: 5 s lookahead, 34 m, 30 deg away). On
+    the 29 colliding episodes it cut the collisions from 28 to 8, and raised the
+    trip-free cost from 36 to 1 923 a step. Not committed.
+  - TW-4's parade turns for the wingmen ("Turns Into Wing": the inside wingman
+    rolls about the lead's longitudinal axis and steps down). 36 collisions in
+    4 096 (0.88 %), trip-free cost 34.4 a step against 20.7: the inside wingman
+    steps down 6 to 12 m but slides across the lead's track into the outside one.
+    Reverted.
+- **What would un-park it:** the lead's lever. VT-6: "Lead should allow wing time
+  to stabilize in position before reversing turns" [VT-6], with no number. A
+  sourced pause between reversals, or a route without back-to-back reversals,
+  would change the task's route, not the wingmen. Alternatively, a certified
+  method that resolves collisions at a rate near 0.7 %.
+
 ## 1. Model and provenance
 
 **The flight physics is not this module's.** Every aircraft is advanced by

@@ -125,9 +125,7 @@ class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRP
         if params is None:
             params = (
                 self.default_params
-            )  # NOTE: gymnax's get_obs takes no params; this environment's
-            # observation needs them, so the signature accepts them and falls
-            # back to the defaults when a caller follows the gymnax shape.
+            )  # gymnax's get_obs takes no params: fall back to the defaults.
         return get_obs(state, params=params)
 
     def is_terminated(self, state: CSTRState, params: CSTRParams) -> jnp.ndarray:
@@ -211,7 +209,7 @@ class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRP
         return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
 
     def state_space(self, params: CSTRParams) -> spaces.Box:
-        """Observation space of the environment."""
+        """State space of the environment."""
         inf = jnp.finfo(jnp.float32).max
         return spaces.Box(
             -inf, inf, len(CSTRState.__dataclass_fields__), dtype=jnp.float32

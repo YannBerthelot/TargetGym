@@ -96,7 +96,15 @@ def test_it_estimates_what_value_estimates(method):
 
 
 @pytest.mark.medium
-def test_a_plant_equal_to_the_design_has_no_gap():
+def test_a_plant_equal_to_the_design_has_no_gap_beyond_float32_rounding():
+    # The design and the plants run as two compiled programs (the plants with a
+    # batch axis more), so XLA may round them differently: bit for bit on the
+    # locked stack (py3.11), up to 16 ulps of an episode's cost on JAX 0.11.2
+    # (bob, 2026-12-08). An episode's cost is a float32 sum over the window's
+    # N steps of non-negative costs, over N; evaluated in another order, it
+    # moves by at most about N * 2**-24 of itself. So the gap's mean and se
+    # stay within N * 2**-24 of the design's value. A plant that differs at
+    # all (its first error at level 1) moves it by orders of magnitude more.
     ref = tg.make_reference("cstr")
     same = certified.Plant(REGISTRY["cstr"].make_env(), lambda p: p)
     ev = certified.Evaluator(
@@ -104,8 +112,10 @@ def test_a_plant_equal_to_the_design_has_no_gap():
         method="rqmc",
     )  # fmt: skip
     out = ev(None, seed=0)
+    n = int(ref.params("normal").max_steps_in_episode)  # cstr scores every step
+    bound = n * 2.0**-24 * out["design"].mean
     for plant in out["plants"]:
-        assert plant["gap"].mean == 0.0 and plant["gap"].se == 0.0
+        assert abs(plant["gap"].mean) <= bound and plant["gap"].se <= bound
 
 
 @pytest.mark.medium

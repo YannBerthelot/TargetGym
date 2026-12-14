@@ -1,4 +1,4 @@
-"""The four catalogues as the transfer core reads them.
+"""The catalogues as the transfer core reads them.
 
 Contract (``transfer.plants``, ``transfer.perturbations.Entry``): a catalogue
 loads with unique names and a class only ``test`` carries; a sensor entry
@@ -26,10 +26,23 @@ TASKS = (
     "cstr",
     "distillation",
     "hvac",
+    "plane3d_circle",
+    "plane3d_figure8",
+    "plane3d_heading",
+    "plane3d_racetrack",
     "reactor",
     "wind_turbine",
-    "compressor_surge",
-    "ph_neutralization",
+    "wake_surf",
+    "patrol",
+    "patrol_range_bearing",
+)
+TASKS += ("glass_furnace", "overhead_crane", "cement_kiln", "unstable_cstr")
+TASKS += ("compressor_surge", "ph_neutralization")
+#: The kiln's reset marches its lined-out profile 4,000 steps, which a run with
+#: jit off (``certified.reset_draws``) or many resets takes minutes over.
+RESET_HEAVY = tuple(
+    pytest.param(t, marks=pytest.mark.medium) if t == "cement_kiln" else t
+    for t in TASKS
 )
 
 
@@ -87,7 +100,7 @@ def _reset_draws(env, params, key, monkeypatch):
     return calls
 
 
-@pytest.mark.parametrize("task", TASKS)
+@pytest.mark.parametrize("task", RESET_HEAVY)
 def test_a_reset_makes_the_design_models_draws(task, monkeypatch):
     # The evaluator replaces the reset's draws (RQMC) and pairs plant and
     # design episodes on them, so a plant's reset draws exactly the design's,
@@ -138,7 +151,7 @@ def test_the_docs_page_lists_exactly_the_catalogue(task):
     assert rows == [e.name for e in catalogue(task)]
 
 
-@pytest.mark.parametrize("task", TASKS)
+@pytest.mark.parametrize("task", RESET_HEAVY)
 def test_every_plant_starts_from_a_finite_state(task):
     # A design model's reset solves for its operating point in closed form,
     # inside the design's range: a cstr cooled 16 % harder than designed has no

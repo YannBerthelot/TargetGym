@@ -1,0 +1,69 @@
+# Unstable CSTR: the task card
+
+Frozen as `TargetGym/unstable_cstr-v1` on 2026-12-07 at commit `15f2d62441` (unstable_cstr-v8).
+
+## The job
+
+An LDPE operator holds an adiabatic high-pressure autoclave at its open-loop unstable operating point by the initiator fed into it, so the zone stays within 1 K of its grade's setpoint and the polymer it makes is on grade.
+
+**The decision.** Every second the agent sets the initiator's concentration in the feed, 0 to 1e-3 kmol/m3. It reads the zone's temperature through its thermocouple (0.5 K scatter, a 2 s lag), the initiator pump's rate and the setpoint; never the initiator or the ethylene in the reactor, the feed's temperature or flow, or the initiator's efficiency.
+
+## The score
+
+The cost is in kg of polymer a step (1 s), averaged over each whole episode. The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
+
+| Scenario | Weight | What it is |
+|---|---|---|
+| `normal` | 0.795 | the zone held at its grade's setpoint, 513 K in a window |
+| `feed_temperature` | 0.100 | the cold feed, the reactor's only cooling, warms 5 K (size ours) |
+| `initiator_efficiency` | 0.050 | the initiator yields 20 % fewer radicals (size ours) |
+| `throughput_step` | 0.050 | the ethylene feed rises 10 % (size ours) |
+| `grade_change` | 0.005 | a grade change moves the zone's setpoint up 24 K; in a stream, to the other grade, held until the next change |
+
+## Baselines
+
+The expert is the reference ladder's `feedforward` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
+
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `957fe39322` (unstable_cstr-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+
+| Baseline | J (kg of polymer a step (1 s) a step) | Saving | Interval | `normal` | `feed_temperature` | `initiator_efficiency` | `throughput_step` | `grade_change` | Trips |
+|---|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 77.28 | -998187.0 % | [-1438322.2 %, -561725.0 %] | n.m. | -769116.2 % | -29549.0 % | -38774.5 % | -116682.9 % | 28 |
+| Expert (the frozen reference) | 0.007741 | +0.0 % | [+0.0 %, +0.0 %] | n.m. | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 0.001322 | +83.0 % | [+76.6 %, +89.1 %] | n.m. | +82.1 % | +84.6 % | +80.9 % | +92.3 % | 0 |
+| PPO, 30 runs | 2.075 | -26700.2 % | [-47454.5 %, -12267.9 %] | n.m. | -3029.0 % | -1831.9 % | -2409.3 % | -366130.2 % | 30 |
+| SAC, 30 runs | 2.562 | -33000.0 % | [-59330.4 %, -12750.1 %] | n.m. | -2943.1 % | -1779.9 % | -2351.2 % | -539695.8 % | 58 |
+
+PPO trained 30 runs of 204,800 steps in 128.4 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 21785.2 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The room, the best line's saving over the expert, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+## Prices
+
+| Price | Value | Unit | Trades | Source |
+|---|---|---|---|---|
+| `T_band` | 1 | K | a second with the zone more than this far from its setpoint, which loses the second's design production (0.959 kg, the feed times the adiabatic conversion at 513 K), made off grade or not made: on-grade polymer against the initiator's effort to hold it | ours, not sourced |
+| `restart_steps` | 86400 | 1 s steps | a high-temperature trip, which vents the reactor: a day of design production lost, each 1 s step at a step of design production (failure_cost) | a day: "it takes one day to change the mixer" after a decomposition on a 205 t/d autoclave LDPE line (Hydrocarbon Engineering, 6 Sep 2021) |
+
+1 of 2 prices have a published source.
+A task waits until every one does (items 2 and 3, the owner's reading of 2026-11-28).
+
+## What it does not model
+
+- The polymer's value. No open price for off-grade LDPE against prime was found (ICIS, Argus and Platts are paywalled), so the score counts kilograms, not money (owner, 2026-12-06). A grade-change study's own model prices put off-grade 29 to 40 % below prime (Larsson, Akesson and Andersson, IEEE CDC-ECC 2011, Tables II and III), for a gas-phase reactor and with no source given.
+- A published on-grade tolerance on the zone's temperature. The 1 K band is the project's own. A patent brackets it: a zone held to +-0.75 to 1 C kept the melt index to +-0.1 g/10 min, and +-2.5 to 3 C let it move +-0.3 (US 5,965,674, Table 1, Example 3).
+- Credit for conversion inside the band. Production rises 0.6 % a kelvin, which the grade, not the score, bounds: inside the band nothing is charged or credited.
+- The initiator's cost, the ethylene vented on a trip, and the reactor's other zones: one perfectly mixed zone stands for the autoclave.
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/unstable_cstr-v1")
+```

@@ -168,6 +168,19 @@ def test_a_tasks_own_line_size_overrides_the_default(monkeypatch):
     assert record_v1.line_seeds("hvac", "mpc", 10) == 4
 
 
+def test_glass_furnaces_mpc_line_runs_the_owners_ten_seeds():
+    """The owner's pick of 2026-12-06, "Run seeds 204 to 209": glass_furnace's room
+    is read on seeds 200 to 209 of every scenario, so its MPC line keeps all ten."""
+    assert record_v1.line_seeds("glass_furnace", "mpc", 10) == 10
+    assert record_v1.line_seeds("glass_furnace", "expert", 10) == 10
+
+
+def test_the_kilns_mpc_line_runs_every_seed_by_the_owners_pick():
+    """The owner's pick for cement_kiln (2026-12-06, "10 seeds, every step"):
+    its MPC line runs all ten scoring seeds, not the default four."""
+    assert record_v1.line_seeds("cement_kiln", "mpc", 10) == 10
+
+
 @pytest.mark.medium
 def test_a_line_sized_to_fewer_seeds_runs_the_first_and_says_so(
     stand_in_reference, tmp_path, monkeypatch
@@ -320,6 +333,97 @@ def test_a_saved_episode_carries_its_cost_by_term(saved_once):
         assert sum(episode["terms"].values()) == pytest.approx(
             episode["cost"], rel=1e-9, abs=1e-12
         )
+
+
+# A job killed and run again (owner, 2026-12-09: "Can we make it default to have
+# checkpoints to prevent data loss on long runs?"). Contract, from the pilot's
+# brief: run again, the same ``--episodes`` command keeps each episode this host
+# already saved on the tree's parts and code and runs it no more; an episode saved
+# on other parts is run again. Given a checkpoint folder, an episode in flight
+# resumes from its last save (``target_gym.checkpoint``), as the episode never
+# interrupted, and leaves no checkpoint once it is saved.
+
+
+class Killed(Exception):
+    """The job killed at a policy call."""
+
+
+CALLS: list[int] = []  # the policy calls of the latest run, outside its memory
+KILL_AT: list[int] = []  # the call the job is killed at, if any, outside it too
+
+
+class KilledAt:
+    """``policy``, killed at call ``KILL_AT`` of a run."""
+
+    def __init__(self, policy):
+        self.policy = policy
+
+    def reset(self):
+        self.policy.reset()
+
+    def __call__(self, obs):
+        CALLS.append(1)
+        if KILL_AT and len(CALLS) == KILL_AT[0]:
+            raise Killed
+        return self.policy(obs)
+
+
+def _host_expert(task):
+    """cstr's expert run on the host as its ``mpc`` line."""
+    from target_gym.api import as_policy
+
+    return {
+        s: KilledAt(as_policy(tg.make_expert(task))) for s in tg.list_scenarios(task)
+    }
+
+
+@pytest.mark.medium
+def test_a_killed_episodes_job_run_again_resumes_its_episode_in_flight(
+    stand_in_reference, tmp_path, monkeypatch
+):
+    from target_gym import checkpoint
+
+    job = [("normal", 200)]
+    monkeypatch.setitem(record_v1.HOST_LINES, "mpc", _host_expert)
+    KILL_AT.clear()
+    CALLS.clear()
+    record_v1.run_episodes("cstr", "mpc", job, root=tmp_path / "whole")
+    steps = len(CALLS)
+
+    ckpts = tmp_path / "checkpoints"
+    monkeypatch.setattr(checkpoint, "EVERY_S", 0.0)  # a save after every step
+    KILL_AT.append(5)
+    CALLS.clear()
+    with pytest.raises(Killed):
+        record_v1.run_episodes("cstr", "mpc", job, tmp_path / "eps", ckpts)
+    monkeypatch.setattr(checkpoint, "EVERY_S", float("inf"))
+    KILL_AT.clear()
+    CALLS.clear()
+    record_v1.run_episodes("cstr", "mpc", job, tmp_path / "eps", ckpts)
+
+    assert len(CALLS) == steps - 4  # four steps were saved before the kill
+    (whole,) = (tmp_path / "whole" / "cstr" / "mpc").glob("*.json")
+    (resumed,) = (tmp_path / "eps" / "cstr" / "mpc").glob("*.json")
+    episode = json.loads(resumed.read_text())["episode"]
+    assert episode == json.loads(whole.read_text())["episode"]
+    assert not [p for p in ckpts.rglob("*") if p.is_file()]
+
+
+@pytest.mark.medium
+def test_a_rerun_keeps_the_episodes_this_host_saved(saved):
+    first = _results(saved)[0]
+    _edit(first, lambda r: r["episode"].update(cost=r["episode"]["cost"] + 1.0))
+    kept = first.read_text()
+    record_v1.run_episodes("cstr", "nothing", JOBS, root=saved)
+    assert first.read_text() == kept
+
+
+@pytest.mark.medium
+def test_an_episode_saved_on_other_parts_is_run_again(saved):
+    first = _results(saved)[0]
+    _edit(first, lambda r: r["parts"].update(plant="another plant"))
+    record_v1.run_episodes("cstr", "nothing", JOBS, root=saved)
+    assert json.loads(first.read_text())["parts"] == v1.manifest("cstr")["parts"]
 
 
 # An unscored task's lines (the pilot, 2026-12-08: a finished task has an

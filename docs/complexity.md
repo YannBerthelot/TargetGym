@@ -41,17 +41,17 @@ are the observation and action lengths, and the episode is the scored one.
 
 | Task | Name | Status | What it asks | Obs | Act | Episode |
 |---|---|---|---|---|---|---|
-| [Altitude hold](environments/plane.md) | `plane` | Under review, not scored | Cruise an A320-class airliner at its assigned level and speed for 30 min, through one zone of light turbulence, with throttle and a pitch demand. | 12 | 2 | 1800 steps, 30 min |
+| [Altitude hold](environments/plane.md) | `plane` | Scored | Cruise an A320-class airliner at its assigned level and speed for 30 min, through one zone of light turbulence, with throttle and a pitch demand. | 12 | 2 | 1800 steps, 30 min |
 | [Altitude and airspeed](environments/plane_energy.md) | `plane_energy` | Under review, not scored | Fly ATC's level and speed clearances with the same airliner as `plane`: TECS's job, altitude changes with the speed held and speed changes at a constant level [TECS]. | 12 | 2 | 1800 steps, 30 min |
 | [Altitude - sinusoid](environments/plane_sine.md) | `plane_sine` | Under review, not scored | Track an altitude that moves as a sinusoid, with the same airliner, throttle and pitch demand as `plane`. | 12 | 2 | 480 steps, 8 min |
 | [3D heading](environments/plane3d_heading.md) | `plane3d_heading` | Under review, not scored | Hold a target altitude and turn onto and hold a target heading with the 3D airliner, using throttle, elevator and aileron. | 19 | 3 | 600 steps, 10 min |
 | [3D circle](environments/plane3d_circle.md) | `plane3d_circle` | Extra, never scored | Hold altitude while orbiting a fixed circle kilometres across with the 3D airliner. | 17 | 3 | 600 steps, 10 min |
-| [3D holding pattern](environments/plane3d_racetrack.md) | `plane3d_racetrack` | Under review, not scored | Fly a holding pattern, two straight legs joined by half circles, at a target altitude with the 3D airliner. | 25 | 3 | 1200 steps, 20 min |
+| [3D holding pattern](environments/plane3d_racetrack.md) | `plane3d_racetrack` | Scored | Fly a holding pattern, two straight legs joined by half circles, at a target altitude with the 3D airliner. | 25 | 3 | 1200 steps, 20 min |
 | [3D figure-8](environments/plane3d_figure8.md) | `plane3d_figure8` | Extra, never scored | Follow a twisted figure-8 that climbs and descends, with the 3D airliner. | 21 | 3 | 1000 steps, 16.7 min |
 | [Patrol - wingman](environments/patrol.md) | `patrol` | Extra, never scored | Fly as a wingman: reach and hold a slot fixed in the lead aircraft's frame, behind, beside and above or below it, while the lead flies a patrol route that turns onto a new rate every minute. | 26 | 3 | 200 steps, 3.33 min |
-| [Patrol - wingman, range and bearing](environments/patrol_range_bearing.md) | `patrol_range_bearing` | Extra, never scored | The `patrol` task flown by sight and a TCAS-style sensor: the wingman sees range, azimuth and elevation to the lead instead of the lead's relative state. | 21 | 3 | 200 steps, 3.33 min |
+| [Patrol - wingman, range and bearing](environments/patrol_range_bearing.md) | `patrol_range_bearing` | Extra, never scored | The `patrol` task flown on ADS-B In alone: the wingman reads range, azimuth and elevation to the lead, worked out from the lead's position reports, instead of the lead's relative state. | 24 | 3 | 200 steps, 3.33 min |
 | [Formation](environments/formation.md) | `formation` | Extra, never scored | Fly a lead and two wingmen in a V, every aircraft controlled by the policy. | 74 | 9 | 200 steps, 3.33 min |
-| [Wake surfing - A320 in trail](environments/wake_surf.md) | `wake_surf` | Under review, not scored | Surf a lead airliner's wake: hold an A320 at a station 3 km behind another, where the lead's upwash lifts it, and pay for fuel and time as an operator does. | 26 | 3 | 1800 steps, 30 min |
+| [Wake surfing - A320 in trail](environments/wake_surf.md) | `wake_surf` | Under review, not scored | Surf a lead airliner's wake: hold an A320 at a station 1.2 to 1.8 km behind another, where the lead's upwash lifts it, and pay for fuel and time as an operator does. | 26 | 3 | 1800 steps, 30 min |
 
 ### Process Control
 
@@ -62,18 +62,19 @@ are the observation and action lengths, and the episode is the scored one.
 | [Four-tank](environments/four_tank.md) | `four_tank` | Extra, never scored | Hold the levels of the two lower tanks of a four-tank rig at their setpoints with two pump voltages. | 6 | 2 | 3300 steps, 55 min |
 | [pH neutralisation](environments/ph_neutralization.md) | `ph_neutralization` | Under review, not scored | Keep the discharge of a two-stage acid neutralisation inside its permit, pH 6 to 9, with a reagent valve on stage 1 and a trim valve on stage 2, without overdosing. | 8 | 2 | 1440 steps, 2 h |
 | [Distillation](environments/distillation.md) | `distillation` | Scored | Keep both products of a 40-tray binary column on spec with the reflux and the boilup, using as little boilup as possible. | 8 | 2 | 400 steps, 6.67 h |
-| [Unstable CSTR](environments/unstable_cstr.md) | `unstable_cstr` | Extra, never scored | Hold the temperature of an LDPE autoclave at its setpoint with the initiator feed, at an operating point that is unstable without control. | 3 | 1 | 1800 steps, 30 min |
+| [Unstable CSTR](environments/unstable_cstr.md) | `unstable_cstr` | Scored | Hold the temperature of an LDPE autoclave at its setpoint with the initiator feed, at an operating point that is unstable without control. | 3 | 1 | 1800 steps, 30 min |
 
 ### Industrial / Energy
 
 | Task | Name | Status | What it asks | Obs | Act | Episode |
 |---|---|---|---|---|---|---|
-| [Glass Furnace](environments/glass_furnace.md) | `glass_furnace` | Under review, not scored | Keep a float furnace's glass fined and at forming temperature where it leaves for the bath, at the least fuel, by setting the fuel valve. | 13 | 1 | 5040 steps, 7 days |
+| [Glass Furnace](environments/glass_furnace.md) | `glass_furnace` | Scored | Keep a float furnace's glass fined and at forming temperature where it leaves for the bath, at the least cost, by setting the fuel valve, the electric boost, the firing's tilt along the ports and the cullet share drawn from the silo. | 16 | 4 | 5040 steps, 7 days |
 | [Reactor](environments/reactor.md) | `reactor` | Scored | Run a day of a pressurized water reactor somewhere in the first 90 % of its fuel cycle, with control rods, soluble boron and the turbine's loading rate, knowing the day's load plan: take as much of the plan as the core can carry, hold the average coolant temperature within 1.6 K of its program on either side and the flux difference within 5 % of its target, keep the rods above their insertion limit, and dilute for the fuel's burnup, at the least cost in lost output and effluent. | 16 | 3 | 2880 steps, 24 h |
 | [Building HVAC](environments/hvac.md) | `hvac` | Scored | Heat an office through a concrete slab by choosing the supply water temperature, so the room stays in its 21 to 26 C comfort band during occupied hours at the least electricity cost. | 12 | 1 | 1152 steps, 12 days |
-| [Cement Kiln](environments/cement_kiln.md) | `cement_kiln` | Under review, not scored | Hold the free lime in the clinker leaving a 3000 t/day rotary kiln with fuel and kiln speed. | 8 | 2 | 700 steps, 5.83 h |
+| [Cement Kiln](environments/cement_kiln.md) | `cement_kiln` | Scored | Hold the free lime in the clinker leaving a 3000 t/day rotary kiln under the day's limit with the least coal, using fuel and kiln speed. | 8 | 2 | 700 steps, 5.83 h |
 | [Boiler Drum](environments/boiler_drum.md) | `boiler_drum` | Extra, never scored | Keep a boiler's drum water level between its low and high trip levels while the load moves, using the feedwater and the firing, and deliver the steam the load plan asks for. | 12 | 2 | 1800 steps, 60 min |
 | [Compressor Surge](environments/compressor_surge.md) | `compressor_surge` | Under review, not scored | Hold the header pressure of a variable-speed compressor inside its zone about a constant setpoint while the consumers' demand ramps between levels, with the drive speed and an anti-surge recycle valve, at the least recycle energy. | 8 | 2 | 1200 steps, 2 min |
+| [Overhead crane](environments/overhead_crane.md) | `overhead_crane` | Scored | Move the load across the bay to its set-down spot and hold it there steady, so the slinger can land it: every 50 ms the agent sets the trolley drive's speed reference. | 5 | 1 | 1200 steps, 60 s |
 
 ### Renewable Energy
 

@@ -60,8 +60,10 @@ def _setpoint_move(lime, trend):
 
 
 def _lime(level):
-    """Free lime in pp at ``level`` half-widths from the 1.2 pp target."""
-    return 1.2 + 100.0 * level * tg.make_expert("cement_kiln").params.lime_halfwidth
+    """Free lime in pp at ``level`` half-widths from the setpoint: the 1.2 pp
+    limit the observation reads, less the expert's margin (v1, 2026-12-05)."""
+    p = tg.make_expert("cement_kiln").params
+    return 1.2 - 100.0 * p.lime_margin + 100.0 * level * p.lime_halfwidth
 
 
 @pytest.mark.parametrize(
@@ -145,3 +147,56 @@ def test_free_lime_holds_on_held_out_seeds():
                 o = np.asarray(obs)
                 errors.append(abs(o[0] - o[7]))
         assert np.mean(errors) < 0.25, f"seed {seed}: {np.mean(errors):.3f} pp"
+
+
+def test_the_expert_holds_its_margin_under_the_days_limit():
+    """v1 (owner, 2026-12-05): the observation's index 7 is the day's free-lime
+    limit, and the expert's setpoint is the limit less its margin, placed by the
+    zone rule. So an expert with margin m on limit L acts, step by step, as one
+    with no margin on limit L - m."""
+    import dataclasses
+
+    from target_gym.cement_kiln.experts import make_cement_kiln_pid_controller
+
+    ctrl = make_cement_kiln_pid_controller()
+    margined = dataclasses.replace(ctrl.params, lime_margin=0.004)
+    plain = dataclasses.replace(ctrl.params, lime_margin=0.0)
+
+    def obs(lime, limit):  # float64, so the limits differ by the margin exactly
+        feed = float(P.raw_meal_nominal)
+        return np.array([lime, 1765.0, 600.0, 900.0, feed, 50.0, 40.0, limit])
+
+    m1 = m2 = ctrl.init_state
+    for lime in (1.9, 1.5, 1.4, 1.7):
+        a1, m1 = ctrl.step(margined, m1, obs(lime, 1.8), np)
+        a2, m2 = ctrl.step(plain, m2, obs(lime, 1.4), np)
+        np.testing.assert_allclose(np.asarray(a1), np.asarray(a2), rtol=1e-12)
+
+
+def _tuner():
+    import importlib.util
+    import pathlib
+
+    path = (
+        pathlib.Path(__file__).resolve().parents[2]
+        / "scripts"
+        / "tune_industrial_experts.py"
+    )
+    spec = importlib.util.spec_from_file_location("tune_industrial_experts", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_scaling_rule_is_half_the_ideal_band_and_jantzens_integrator():
+    """docs/proposals/v1-cement-kiln.md, the expert's two scaling factors:
+    half-width = half of the 1.0 to 1.5 % ideal band; from a step test fitted
+    as k = -0.002 per K (free-lime fraction), tau = 1200 s, theta = 600 s, SIMC
+    tight (tau_c = theta) gives Kc = 1200 / (0.002 x 1200) = 500 K per unit and
+    tau_I = min(1200, 4 x 1200) = 1200 s, so K_I = 500 / 1200 K/s per unit, and
+    step = K_I x 0.0025 x 30 / 2 = 0.015625 K a sample."""
+    halfwidth, step = _tuner().kiln_scaling_rule(
+        k=-0.002, tau=1200.0, theta=600.0, dt=30.0
+    )
+    assert halfwidth == pytest.approx(0.0025, rel=1e-12)
+    assert step == pytest.approx(0.015625, rel=1e-9)

@@ -1,28 +1,22 @@
 """Composite environment clips into mosaics, one per registry group.
 
-A row of separate GIFs looks ragged for two reasons that no amount of HTML
-fixes: their aspect ratios run from 3.0:1 to 1.87:1, so nothing lines up, and
-their frame counts differ (30 to 450), so they drift out of phase and the grid
-shimmers. One pre-rendered mosaic solves both -- uniform tiles, a single loop,
-and one request instead of twelve.
+Separate GIFs differ in aspect ratio (3.0:1 to 1.87:1) and frame count (30 to
+450), so a grid of them neither lines up nor loops in phase. One pre-rendered
+mosaic gives uniform tiles, a single loop and one request instead of twelve.
 
     uv run python scripts/make_gallery_mosaic.py --set flagship
     uv run python scripts/make_gallery_mosaic.py --set all
 
 ``flagship`` is the curated four the homepage carries, one per registry group,
-laid out two across so each tile renders at roughly twice the width the old
-four-column grid gave it. The group sets are the full gallery, and they are
-built *from the registry* rather than from a hand-written list, so an
-environment cannot be added without appearing in its group's mosaic.
+laid out two across. The group sets are the full gallery, built from the
+registry, so an environment cannot be added without appearing in its group's
+mosaic.
 
-Writes ``videos/mosaic_<set>.webp``, which is what the README and the
-documentation embed, plus a palette-quantised ``.gif`` beside it.
-
-Note that the ``.gif`` is a local convenience only: ``.gitignore`` excludes
-``videos/**/*.gif`` apart from ``*_short.gif``, so it is never committed and
-therefore never served. It cannot act as a fallback for a reader whose browser
-lacks animated WebP -- if that fallback is ever wanted, the ignore rule has to
-change first.
+Writes ``videos/mosaic_<set>.webp``, which the README and the documentation
+embed, plus a palette-quantised ``.gif`` beside it. The ``.gif`` is a local
+convenience only: ``.gitignore`` excludes ``videos/**/*.gif`` apart from
+``*_short.gif``, so it is never committed and cannot serve as a fallback for a
+browser without animated WebP.
 """
 
 from __future__ import annotations
@@ -37,15 +31,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from target_gym.registry import GROUPS, REGISTRY, display_name  # noqa: E402
 
-# The four the homepage carries: one per registry group, so the curation says
-# something about the library's spread rather than being four clips someone
-# liked. All four share the console's 1.87:1 frame, which the 3D aircraft clips
-# (3.0:1) do not -- mixing those in letterboxes every tile down to the shortest,
-# and at two columns that waste is very visible.
-# Captions name the difficulty in plain terms. "non-minimum phase" was here and
-# told a reader nothing; the four-tank's actual problem is that the obvious
-# pairing of valves to tanks is unstable, which is both concrete and the reason
-# the shipped PID crosses its loops.
+# The four the homepage carries, one per registry group. All four share the
+# console's 1.87:1 frame: a 3D aircraft clip (3.0:1) would letterbox every tile.
+# Captions name the difficulty in plain terms.
 FLAGSHIP = (
     ("plane_energy", "Aircraft - hold altitude and airspeed at once"),
     ("four_tank", "Process - the obvious valve pairing is unstable"),
@@ -53,21 +41,17 @@ FLAGSHIP = (
     ("wind_turbine", "Energy - turbulent inflow, unmeasured"),
 )
 
-# Columns per set. Two for the flagship is the whole point of it: the tiles are
-# the same pixels as before, but at half the columns they render twice as wide.
+# Columns per set. Two for the flagship, so its tiles render wide.
 COLS = {"flagship": 2, "aircraft": 4, "process": 3, "industrial": 3, "energy": 2}
 
-# Tiles are the sources' own size. Upscaling a 646-wide console to fill a larger
-# tile only softens it; making the *grid* narrower is what makes a tile read
-# bigger on a page that renders at width:100%.
+# Tiles are the sources' own size, since upscaling only softens a clip. A
+# narrower grid is what makes a tile read bigger on a page at width:100%.
 TILE_W, TILE_H = 646, 346
 PAD = 8
 LABEL_H = 44
 
-# The console palette, not white. A white surround around a near-black console
-# frames every tile in glare and is the first thing the eye lands on; these are
-# render_kit's BG, PANEL, TEXT and FRAME, so the mosaic reads as one dark
-# instrument panel rather than twelve pictures pinned to a wall.
+# The console palette (render_kit's BG, PANEL, TEXT and FRAME), not white, so
+# the mosaic reads as one dark instrument panel without glare around each tile.
 BG = (8, 12, 20)  # render_kit.BG     #080c14
 LABEL_BG = (14, 24, 36)  # render_kit.PANEL  #0e1824
 LABEL_FG = (196, 216, 236)  # render_kit.TEXT   #c4d8ec
@@ -94,8 +78,7 @@ VIDEO_CANDIDATES = (
 def _font(size: int):
     """A real typeface at a readable size, not PIL's 11px bitmap default.
 
-    matplotlib is already a dependency and ships DejaVu Sans, so this needs no
-    new package and resolves the same way on every platform the suite runs on.
+    DejaVu Sans ships with matplotlib, already a dependency.
     """
     try:
         import matplotlib.font_manager as fm

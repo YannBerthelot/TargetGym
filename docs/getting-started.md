@@ -48,7 +48,7 @@ for _ in range(params.max_steps_in_episode):
 print(total)
 ```
 
-`step_env` reports **natural termination only** -- the plant reaching a state
+`step_env` reports **natural termination only**: the plant reaching a state
 it cannot come back from. The time limit is separate, and gymnax's six-value
 `env.step` applies it, returning `terminated` and `truncated` separately. Use
 `step_env` when you want to reason about the physics, and `step` when you want
@@ -91,7 +91,7 @@ product, orders of magnitude apart between tasks. For training, the optional
 `ScaledEnv` maps each observation's documented range to [-1, 1] and divides
 the reward by one fixed constant per task: one step of the task's main loss
 at its own price. It is a gymnax wrapper, so it jits and vmaps like the env.
-It covers the five scored tasks and the two parked ones, `compressor_surge`
+It covers the scored tasks and the two parked ones, `compressor_surge`
 and `ph_neutralization`; `scaled.SCALES` gives each range and constant, with
 its source.
 

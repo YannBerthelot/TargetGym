@@ -3,13 +3,12 @@ aircraft and a slot ring per wingman."""
 
 import jax
 
+from target_gym import render_aircraft as ra
 from target_gym.patrol.rendering import _render_scene
 
 
 def _render(cls, screen, state, params, frames, clock):
     """Adapter from :class:`FormationState` to the patrol's scene."""
-    from target_gym.formation.env import compute_reward
-
     if state is None:
         return _render_scene(cls, screen, params, frames, clock, None, [], [], 0.0)
     k = state.slot_back.shape[0]
@@ -18,7 +17,7 @@ def _render(cls, screen, state, params, frames, clock):
         (float(state.slot_back[i]), float(state.slot_right[i]), float(state.slot_up[i]))
         for i in range(k)
     ]
-    reward = float(compute_reward(state, params))
+    reward = ra.env_reward(cls, state, params)
     return _render_scene(
         cls, screen, params, frames, clock, state.lead, wingmen, slots, reward
     )

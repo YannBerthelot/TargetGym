@@ -1,7 +1,7 @@
 # Certified values
 
 `tg.score` compares your policy with the reference on ten fixed seeds per
-scenario. That is the charter's result, and it is cheap, but it is an estimate:
+scenario. That result is cheap, but it is an estimate:
 ten seeds say little about what the policy costs on average.
 `target_gym.certified` gives that average, the policy's **value**, with a
 standard error, to whatever precision you pay for. Use it to:
@@ -143,6 +143,7 @@ per batch:
 | distillation | 0.8 s |
 | reactor | 0.2 s (one run is exact) |
 | wind_turbine | 2.3 s |
+| cement_kiln | 0.2 s |
 
 ## How many episodes
 
@@ -172,15 +173,29 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 
 | Task | Method | MC rollouts per RQMC rollout | Refinement over RQMC |
 |---|---|---|---|
-| cstr | rqmc | 100 to 119 000 | pairs 0.1 to 0.4: not used |
-| reactor | rqmc | 9 to 107 (107 on baseload, 89 % of the weight) | pairs 0.2 to 0.6: not used |
-| distillation, normal days | rqmc+anti | about 1 (instrument noise) | pairs 2 000 |
-| distillation, feed steps | rqmc | 20 to 11 000 | pairs 0.3 to 1: not used |
-| hvac | rqmc+kl | 1.2 to 2.6 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
+| cstr | rqmc | 100 to 123 000 | pairs 0.1 to 0.4: not used |
+| reactor | rqmc | 9 to 108 (108 on baseload, 89 % of the weight) | pairs 0.2 to 0.6: not used |
+| distillation, normal days | rqmc+anti | about 1 (instrument noise) | pairs 280 |
+| distillation, feed steps | rqmc | 20 to 11 500 | pairs 0.3 to 1: not used |
+| hvac | rqmc+kl | 1.2 to 2.7 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
+| plane, six scenarios | rqmc+anti | 1.8 to 323 | pairs 1.9 to 384 |
+| plane: calm, severe_zone, wave_headwind_loss | rqmc | 1.7 to 600 000 | pairs 0.2 to 0.3: not used |
+| plane_energy | rqmc+anti | 0.54 | pairs 7.1 |
+| plane_sine | rqmc | 291 | pairs 0.70: not used |
+| unstable_cstr | rqmc | 1.8 to 4.5 on its events; the normal day cost 0 in 1 024 episodes (one costly episode in the 4 096 of its census, 0.01 % of the value) | pairs 0.6 to 2.5: not used |
 | ph_neutralization | rqmc+anti | 1.2 to 2.9 | pairs 7.1 on normal days, 12.3 on bad days (the probes' noise), 1.8 on buffer loss |
 | compressor_surge, normal days | rqmc+anti | 29 | pairs 4.7 |
 | compressor_surge, approaches | rqmc | 90 (slow), 9.7 (fast) | pairs 1.2 and 0.18: not used |
 | wind_turbine | seed_set | about 1: see below | |
+| glass_furnace | mc | 2.2 to 4.4: not used, a held reading (below) | pairs 1.3 to 1.6: not used |
+| overhead_crane | rqmc | 23 to 525 (525 on long moves, 115 off-centre) | pairs 0.2 to 1.2: not used |
+| plane3d_racetrack | rqmc | 2.4 to 386 (52 on normal, 386 on calm, 37 in a 30 kt wind) | pairs 0.6 to 0.7 where 79 % of the weight is, 2 to 7.6 on the other four: not used |
+| plane3d_heading | rqmc | 2.2 to 10.5 | pairs 0.5 to 0.75: not used |
+| plane3d_circle | rqmc | 22 | pairs 0.47: not used |
+| plane3d_figure8 | rqmc | 2.8 | pairs 0.81: not used |
+| patrol | rqmc | 4.0 (reference: shipped expert) | pairs 0.4: not used |
+| patrol_range_bearing | rqmc | 1.8 (reference: shipped expert) | pairs 0.4: not used |
+| cement_kiln | mc | 1.3 at most: the reset holds a quarter to a third of the variance | |
 
 **A published seed set.** `method="seed_set"` gives the value on the task's
 scoring seeds (its record's, 200 to 209 in every scenario), the number
@@ -195,15 +210,33 @@ those episodes. As an estimate of the expected value it carries its
 the expectation itself, use `method="mc"`: about 3 000 episodes for 1 % on
 that plant. Every task offers the mode; `auto` uses it on wind_turbine only, since the
 others reach under 1 % of their expectation in seconds to minutes.
+
+**cement_kiln** runs plain MC. Its reset lines the kiln out with a
+4,000-step march, which a scripted reset would unroll, and RQMC could gain
+1.3x at most: the spread between reset states, from `values_at` at 128 of
+them, is a quarter to a third of the whole. MC reaches 1 % of the value in
+about 50 episodes, a few seconds once compiled; the first compile takes about
+7 minutes on two cores.
 `value_at(..., seed_set=i)` replays exactly the rest of seed `i`'s own episode;
 it is that path's remaining cost, not an expectation, so check critics with
 the default MC instead.
 
+**A held reading.** RQMC scripts the reset's draws, its reading noise among
+them, and that breaks a reading the plant holds between samples. glass_furnace
+holds two: its batch line, sampled every 30 min, and its gas chromatograph's
+heating value, every 4 min. So its `auto` is MC until that is fixed: 8 to 15
+episodes give 1 % of a scenario's value (`glass_furnace-v7`, 4 096 episodes a
+scenario). Its RQMC and pairs figures in the table were measured on
+`glass_furnace-v6`, before the chromatograph.
+
 The figures come from `scripts/certified_compare.py` (the reference, 1 024
 episodes each way, per scenario) and `scripts/certified_anti_compare.py` (256
-episodes, pairs counted as two rollouts). As a guide, 1 024 episodes of the reactor's
+episodes, pairs counted as two rollouts), measured again on 2026-12-08 after the
+reset's fix (it observes its own state). As a guide, 1 024 episodes of the reactor's
 reference take about 3 minutes per scenario on two CPU cores, and of cstr a few
-seconds.
+seconds. The 3D aircraft's ran at 256 episodes each way: past a few hundred,
+one call stalls XLA compiling the episodes' keys. The heading, circle and
+figure-8 run on their shipped experts, frozen as their references for this.
 
 ## What it cannot tell you
 
