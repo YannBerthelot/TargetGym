@@ -162,14 +162,17 @@ def render_cstr(state, params, step, history):
     history["T_j"].append(float(state.T_j))
     history["reward"].append(float(compute_reward(state, params)))
 
+    # On spec within the band the reward reads (``off_spec``), watched beyond it.
     err = abs(float(state.T) - float(state.target_T))
-    status = rk.NOMINAL if err < 0.5 else (rk.WATCH if err < 2.0 else rk.ALARM)
+    band = params.T_band
+    status = rk.NOMINAL if err <= band else (rk.WATCH if err <= 2 * band else rk.ALARM)
     Caf, activity, cooling = _now(state, params)
     status_text = None
     if not cooling:
         status, status_text = rk.ALARM, "COOLING WATER LOST"
     span = _T_HI - _T_LO
     water = (float(state.F_w) - params.Fw_min) / (params.Fw_max - params.Fw_min)
+    feed = (float(state.q) - params.q_min) / (params.q_max - params.q_min)
     conv = rk.clamp01((Caf - float(state.C_a)) / Caf)
 
     gauges = [
@@ -196,6 +199,12 @@ def render_cstr(state, params, step, history):
         rk.Gauge(
             "WATER", f"{float(state.F_w) / 60.0:.0f} g/s", rk.clamp01(water), rk.CYAN
         ),
+        rk.Gauge(  # q is L/min, rho g/L
+            "FEED",
+            f"{float(state.q) * params.rho / 60.0:.0f} g/s",
+            rk.clamp01(feed),
+            rk.TEAL,
+        ),
         rk.Gauge("CONVERSION", f"{conv * 100:.1f} %", conv, rk.AMBER, hidden=True),
         rk.Gauge(
             "CATALYST", f"{activity * 100:.0f} %", activity, rk.PURPLE, hidden=True
@@ -209,6 +218,16 @@ def render_cstr(state, params, step, history):
             rk.Series(history["T"], "T", rk.ORANGE, fill_to=history["target"]),
             rk.Series(
                 history["target"], "setpoint", "white", ls="--", lw=1.0, alpha=0.6
+            ),
+            rk.Series(
+                [t + band for t in history["target"]],
+                f"band ±{band:g} K",
+                rk.DIM,
+                ls=":",
+                lw=1.0,
+            ),
+            rk.Series(
+                [t - band for t in history["target"]], "_", rk.DIM, ls=":", lw=1.0
             ),
         ],
         ylabel="T  [K]",
@@ -224,7 +243,7 @@ def render_cstr(state, params, step, history):
         strips=[strip],
         status=status,
         status_text=status_text,
-        subtitle="exothermic first-order reaction  ·  cooling water is the input",
+        subtitle="exothermic first-order reaction  ·  cooling water and feed are the inputs",
     )
     return rk.finish(fig), history
 

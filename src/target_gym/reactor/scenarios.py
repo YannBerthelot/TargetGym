@@ -19,7 +19,7 @@ DAY_OFF_FULL = 5.5 + 2.0 * 25.0 / 60.0
 LOAD_FOLLOW = LOAD_FOLLOW_HOURS / DAY_OFF_FULL / 365.0
 EACH_DAY = LOAD_FOLLOW / 5.0
 
-#: The stream's numbers (docs/proposals/long-strata.md, draft 4, S1). REALITY.md
+#: The stream's numbers (docs/proposals/long-strata.md, S1). REALITY.md
 #: section 8 gives the sources and the searches; a number marked ours was set once,
 #: without tuning. A load-follow scenario is a day: the dispatch plans one day's
 #: program in it on average. Baseload days have no event.
@@ -78,7 +78,7 @@ def _one_day_a_visit(row):
 
     A day drawn while one is under way, from its announcement until its return
     ramp ends, is absorbed (``env_jax.start_event``), so one draw a visit
-    delivered 0.70 to 0.85 days. A visit that starts with no day under way gets a
+    delivers 0.70 to 0.85 days. A visit that starts with no day under way gets a
     draw before it ends with chance p = lam / (lam + 1/dwell) and outlasts a day's
     program with chance q, so it delivers p / (1 - p q) days; one a visit needs
     lam = 1 / (dwell q). q multiplies the chances the visit outlasts the notice,

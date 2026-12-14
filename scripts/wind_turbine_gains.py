@@ -23,9 +23,7 @@ far slower than the 0.6 rad/s loop, so the loop meets the tables read with the
 induced velocity held where it was (``frozen_wake_power``). On ROSCO's tables
 that is within about 20 % of Jonkman's line. With ``dynamic_inflow`` off the
 plant has only its steady table, whose line runs almost through the origin
-(-0.07 MW/rad, 0.015 deg), and the recipe reads that instead: until 2026-11-23 it
-read the steady table whatever the plant did, which gave gains 2.5 times
-Jonkman's at 12 m/s. The line is fitted on the region-3 curve and says nothing
+(-0.07 MW/rad, 0.015 deg), and the recipe reads that instead. The line is fitted on the region-3 curve and says nothing
 off it, so the expert holds the schedule between the curve's first and last
 pitch (docs/proposals/expert-protocols-process.md, section 10).
 

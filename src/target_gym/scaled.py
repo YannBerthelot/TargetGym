@@ -1,5 +1,5 @@
 """An optional wrapper that scales a task's observations and rewards for
-training, the score untouched (owner, picker 2026-11-25).
+training, the score untouched.
 
 Observations come in the plant's own units (kelvin, kilopascals, percent), and
 rewards in its own money or product, orders of magnitude apart between tasks.
@@ -47,11 +47,10 @@ SCALES = {
         high=(348.15, 348.15, 100.0, 100.0, 348.15),
         reward=1.0,
     ),
-    # Header and target on the pressure transmitter's 0 to 50 kPa span
-    # (reward-shaping.md); flows up to 20 kg/s, above the 18.70 kg/s the
-    # machine delivers at 105 % (PHYSICS.md); speed and its setpoint in
-    # percent, N_min 70 to N_max 105; valve 0 to 100 %; surges 0 to the trip's
-    # count of 3. Reward: a step outside the header zone, zone_price 1000 kJ/s
+    # Header and target on the pressure transmitter's 0 to 50 kPa span; flows
+    # up to 20 kg/s, above the 18.70 kg/s the machine delivers at 105 %; speed
+    # and its setpoint in percent, N_min 70 to N_max 105; valve 0 to 100 %;
+    # surges 0 to the trip's count of 3. Reward: a step outside the header zone, zone_price 1000 kJ/s
     # over delta_t 0.1 s.
     "compressor_surge": Scale(
         low=(0.0, 0.0, 0.0, 70.0, 70.0, 0.0, 0.0, 0.0),
@@ -87,9 +86,8 @@ SCALES = {
     # loads, the power history, the burnt fraction and the plan 0 to 1; delta I within
     # the lower acceptable-operation limit, ao_limit_low 0.31, either side;
     # boron 0 to 2000 ppm, above boron_ref's 1690 at the cycle's start; hours
-    # 0 to 24; the ramp rate 0 to 5 % a minute, the EUR load-follow rate
-    # (REALITY.md section 6). Reward: the rated 1 GW for one 30 s step at the
-    # spot price, $80/MWh, as the trip's failure_cost.
+    # 0 to 24; the ramp rate 0 to 5 % a minute. Reward: the rated 1 GW for one
+    # 30 s step at the spot price, $80/MWh, as the trip's failure_cost.
     "reactor": Scale(
         low=(0.0, 556.0, -1.0, 0.0, 556.0, 556.0, -0.31, 0.0)
         + (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
@@ -99,7 +97,7 @@ SCALES = {
     ),
     # Rotor speed 0 to the overspeed trip, 1.2 x 12.1 rpm; pitch pitch_min 0 to
     # pitch_max 90 deg; torque 0 to 100 % of torque_max; power and the rating 0
-    # to 5.5 MW, the 5 MW rating and S1's 10 % torque margin (Table 7-2); the
+    # to 5.5 MW, the 5 MW rating and S1's 10 % torque margin; the
     # fore-aft acceleration within 2 m/s^2 either side, the tower's first mode
     # at 0.324 Hz, (2 pi f)^2 = 4.1 s^-2, on a 0.5 m swing; the anemometer 0 to
     # v_ref 50 m/s; the overspeed supervisor's level 0 to 1, a sigmoid. Reward:

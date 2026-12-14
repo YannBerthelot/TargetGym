@@ -20,9 +20,9 @@ back to suction. The drive follows a rate-limited speed setpoint through a
 first-order lag; the recycle valve is rate limited, faster opening than
 closing. The consumers' opening follows a hidden schedule plus an
 Ornstein-Uhlenbeck deviation. Each episode's machine has its true surge line a
-hidden fraction off the map (``line_shift``). A surge is a flow reversal; the plant trips on
-the third within ``surge_window`` (version 4). It starts, and restarts after a
-trip, in established operation (``established_point``).
+hidden fraction off the map (``line_shift``). A surge is a flow reversal; the
+plant trips on the third within ``surge_window``. It starts, and restarts after
+a trip, in established operation (``established_point``).
 
 State (three ODEs, two actuator positions, the disturbance, the trip variable
 and the schedule)
@@ -45,7 +45,7 @@ As a continuing plant the schedule renews when its six demand blocks have run
 (``renew_schedule``): five fresh blocks from the level it holds, the clock five
 blocks back. The counter's times count on ``block_clock`` and the valve's dead
 time counts substeps since each command, so no clock in the plant grows without
-bound (long-strata draft 4, S1).
+bound (docs/proposals/long-strata.md, S1).
 """
 
 from typing import Tuple
@@ -144,9 +144,8 @@ class CompressorSurgeParams(EnvParams):
     #: reads each move (``benchmark.target_changes``).
     setpoint_ramp_s: float = 10.0  # s
     #: The consumers' openings the demand blocks are drawn in: the normal day's,
-    #: the heaviest scenario (owner, 2026-11-27, the RL research review's H1;
-    #: the dropped load swings' 0.35 to 0.95 until then). The approaches move it
-    #: down (``scenarios.py``).
+    #: the heaviest scenario (owner, 2026-11-27). The approaches move it down
+    #: (``scenarios.py``).
     demand_range: Tuple[float, float] = (0.7, 0.95)  # opening
     demand_block_steps: int = 200  # 20 s
     #: Linear ramp at the start of demand blocks 2 to 6. Must be shorter than
@@ -185,12 +184,11 @@ class CompressorSurgeParams(EnvParams):
     #: inside tenth k, from -max up. The evaluation protocol sets it from the
     #: seed (``CompressorSurge.params_for_seed``), so any ten consecutive seeds
     #: hold one machine per tenth and every evaluation has machines on both
-    #: sides of the map (owner, picker 2026-11-24, ruling F).
+    #: sides of the map (owner, 2026-11-24).
     machine_stratum: int = -1
-    #: Version 2's reset point (rated speed, recycle 0.35), which the reset no
-    #: longer reads: with it a normal day's demand started the plant below its
-    #: header zone at top speed, a capture. Kept for section 2's check of the
-    #: equilibrium solver and for the numbers script.
+    #: A reset point (rated speed, recycle 0.35) the reset does not read: kept
+    #: for PHYSICS.md section 2's check of the equilibrium solver and for the
+    #: numbers script.
     N_reset: float = 1.0  # of rated
     x_reset: float = 0.35
     #: Newton iterations of the reset equilibrium. Static: it is a Python loop
@@ -505,8 +503,8 @@ def scheduled_demand(
 ):
     """The scheduled consumer opening at ``tau`` seconds from the schedule's
     start (``ramped_levels``), at the schedule's ``ramp`` (s), the params' by
-    default. Where the two agree the params' is read, so a window computes
-    exactly what it did before the schedule carried its ramp."""
+    default. Where the two agree the params' is read, so a window's arithmetic
+    does not depend on the stored ramp."""
     block_s = params.demand_block_steps * params.delta_t
     out = ramped_levels(demand_levels, tau, block_s, params.demand_ramp_s, xp)
     if ramp is None:
@@ -531,11 +529,11 @@ def schedule_ramp(state: CompressorSurgeState, params: CompressorSurgeParams):
 
 
 def renew_schedule(state: CompressorSurgeState, params, key, clock=None):
-    """The schedule renewed (long-strata draft 4, S1): from the opening and the
-    header setpoint it holds at ``clock`` (its own, by default), five fresh
-    demand blocks drawn in ``demand_range`` at ``demand_ramp_s``, the clock at
-    the start of the first of them. The counter's times move back with the
-    clock, so the dynamics see no change."""
+    """The schedule renewed (docs/proposals/long-strata.md, S1): from the opening
+    and the header setpoint it holds at ``clock`` (its own, by default), five
+    fresh demand blocks drawn in ``demand_range`` at ``demand_ramp_s``, the
+    clock at the start of the first of them. The counter's times move back with
+    the clock, so the dynamics see no change."""
     p = params
     clock = state.block_clock if clock is None else clock
     tau = clock * p.delta_t
@@ -731,8 +729,7 @@ def compute_next_state(
     cmds = jnp.concatenate([jnp.reshape(x_cmd, (1,)), state.valve_cmds[:-1]])
     # The dead time is counted in whole substeps, not read off the clock: the
     # command at queue position i was issued i steps before this one. At 0.15 s
-    # and 0.01 s substeps a comparison of times sat on float32's rounding edge,
-    # and the valve moved a substep early on four steps in five.
+    # and 0.01 s substeps a comparison of times sits on float32's rounding edge.
     age = jnp.arange(VALVE_HISTORY) * n_sub
     lag = params.valve_lag / h - 0.5
 
@@ -828,12 +825,8 @@ def compute_next_state(
     )
 
 
-# Deliberately not jitted (the shipped envs' reason). Decorated with
-# ``@partial(jax.jit, static_argnames=["params"])``, it would key the
-# compilation cache on the params object, so a fresh ``Params(...)``, which
-# every sweep, tuner and MPC builds, would be a cache miss and a full recompile,
-# measured at ~1600x the cost of a cached call. Callers that want it fused
-# already jit ``step_env``, which traces this inline.
+# Not jitted: with params static, every fresh ``Params(...)`` a sweep, tuner or
+# MPC builds would recompile. Callers jit ``step_env``, which traces this inline.
 def get_obs(state: CompressorSurgeState, params: CompressorSurgeParams):
     """``[dp (kPa), m_c (kg/s), m_d (kg/s), N (%), N_ramp (%), x (%), live
     setpoint (kPa), surge count]``.
@@ -919,11 +912,9 @@ def compute_reward_v1(
     """Version 1 (ours): log-scaled tracking, 1 at zero error and 0 at
     ``dp_error_max``, and ``-restart_steps`` on a tripped step.
 
-    With 0 on the tripped step, a policy that trips often scored above safe
-    ones (PHYSICS.md, version-1 reward). Charging the downtime at version 1's
-    best per-step score, as version 2 prices it, puts the frequent trippers
-    below every safe policy. Version 1 is therefore not bounded in [0, 1] on
-    this task.
+    The trip charges the downtime at the best per-step score, so a policy that
+    trips often scores below every safe one (PHYSICS.md, version-1 reward).
+    Version 1 is therefore not bounded in [0, 1] on this task.
     """
     terminated, _ = check_is_terminal(state, params, xp)
     tracking = log_scaled_reward(

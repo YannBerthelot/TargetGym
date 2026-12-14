@@ -10,10 +10,9 @@ expert-reference tasks), ``nulls`` (each of ``null_set`` over the ladder seeds),
 write through ``charter.write_ceiling``; a file measured on another plant reads
 "not measured"), ``j2`` (the kept reference and every null on the commit's hash
 seeds, and the family sweep, ``scripts/family_sweep.py``, on the task's
-``ours.json``) and ``anchor`` (J4: the reference on the
-scoring seeds, each seed's actuator travel and reversals beside its cost). J3's
-lines run on the ladder seeds 100 to 109, as the ceilings do. ``nulls``, ``j2`` and
-``anchor`` read the recorded reference.
+``ours.json``) and ``anchor`` (J4: the reference on the scoring seeds, each seed's
+actuator travel and reversals beside its cost). ``nulls``, ``j2`` and ``anchor``
+read the recorded reference.
 
 ``--noise-floor`` writes each task's noise floor instead (``charter.noise_floor``,
 the outside review's H3): the shipped expert through its two code paths, the host

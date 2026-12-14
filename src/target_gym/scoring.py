@@ -50,11 +50,10 @@ The task charter (J4) adds the headline that replaces these as tasks are rebuilt
 (``target_gym.scenarios``) weighted by its share of operating time, with the
 per-scenario savings and the probability of improvement beside it. One policy gets
 a t interval on its paired seeds; an agent, its training runs scored on the same
-seeds, a two-level bootstrap over runs and seeds (owner, 2026-11-27, "Fixed seeds,
-run-level bootstrap"; docs/rl-protocol.md, section 4). A seed within the task's
-noise floor is a tie (``charter.tie_tolerance``), in the win rates here too.
-``gap_closed``, the share of the reference-to-ceiling gap a policy closes, is
-reported, never the headline.
+seeds, a two-level bootstrap over runs and seeds (docs/rl-protocol.md, section 4).
+A seed within the task's noise floor is a tie (``charter.tie_tolerance``), in the
+win rates here too. ``gap_closed``, the share of the reference-to-ceiling gap a
+policy closes, is reported, never the headline.
 
 ``seed_scores`` is a different number for a different job: one score per
 training seed, on the whole episode with no burn-in, from costs measured
@@ -127,7 +126,7 @@ TRACKED_TERMS = {
     "patrol": (_SLOT, _HEADING),
     "patrol_range_bearing": (_SLOT, _HEADING),
     # The box across the wake and the along-track tolerance: one relative
-    # fix reads both, so one resolution (patrol/PHYSICS.md, wake_surf).
+    # fix reads both, so one resolution.
     "wake_surf": (_SLOT, ("slot_precision_floor", "spacing_tolerance", 1)),
     "formation": (
         _ALTITUDE,
@@ -150,18 +149,9 @@ TRACKED_TERMS = {
 }
 
 
-def _recycle_power(state, params, tripped):
-    import jax.numpy as jnp
-
-    from target_gym.compressor_surge.env import recycle_power
-
-    return recycle_power(state, params, jnp)
-
-
 #: Per environment, what its reward's ``running_cost`` charges, as ``fn(state,
 #: params, tripped)``, so ``consumption_ratio`` reads the quantity itself. The
-#: other running terms are not consumption. glass_furnace's running term is its
-#: fuel bill, so the ratio reads that term itself.
+#: other running terms are not consumption.
 CONSUMPTION = {
     "cement_kiln": lambda state, params, tripped: state.fuel,
 }
@@ -174,10 +164,8 @@ _SLOT_BAND = "AFF's 10 ft one sigma on the Hornet, NASA/TM-2002-210729"
 #: Per environment, the tolerance on each tracked output, in the observation's
 #: units, with where it comes from: a secondary source says so, and a figure no
 #: second pass could re-open is labelled ours. It is a report: it does not enter
-#: the reward. ``None`` is a task with no two-sided band to report.
-#: Any other task gets ``SPEC_RULE_FLOORS`` floors, which is ours and no plant's
-#: figure, until a sourced number replaces it
-#: (docs/proposals/industrial-fixes.md).
+#: the reward. ``None`` is a task with no two-sided band to report. Any other task
+#: gets ``SPEC_RULE_FLOORS`` floors, which are ours and no plant's figure.
 SPEC_BAND = {
     "plane": ((_RVSM,), _RVSM_BAND),
     "plane_energy": ((_RVSM,), _RVSM_BAND),
@@ -309,7 +297,7 @@ def gap_closed(policy_cost, reference_cost, ceiling_cost) -> np.ndarray:
     """Per seed, the share of the reference-to-ceiling gap the policy closes:
     ``(b - x) / (b - c)``. 0 at the reference, 1 at the ceiling, above 1 past it
     (a ceiling is a local optimum), negative above the reference. NaN where
-    ``b <= c``, with no gap to close. Charter Amendment 3, rule 21."""
+    ``b <= c``, with no gap to close."""
     x, b, c = np.broadcast_arrays(
         *(
             np.asarray(v, dtype=float)
@@ -339,7 +327,7 @@ def _costs(values) -> np.ndarray:
 
 def _strata(w, xs, bs):
     """``(weight, policy, reference)`` per stratum. Scenarios run on the same seeds
-    are one stratum, each seed's weighted cost one draw (the review's L1)."""
+    are one stratum, each seed's weighted cost one draw."""
     if len({len(b) for b in bs}) > 1:
         return list(zip(w, xs, bs))
     return [
@@ -391,8 +379,8 @@ def _two_level(strata, n_boot: int = _N_BOOT) -> tuple:
     over the runs, then over the seeds of each stratum. Every run was scored on
     the same seeds, so one draw of seed indices serves every run and the reference.
     The percentiles are expanded so that one level reproduces the t interval
-    (Hesterberg 2015, the expanded percentile), the degrees of freedom combining
-    both levels' variances by Satterthwaite."""
+    (Hesterberg 2015), the degrees of freedom combining both levels' variances by
+    Satterthwaite."""
     from scipy import stats
 
     rng = np.random.default_rng(0)
@@ -722,8 +710,8 @@ def score_policy(name: str, policy, seeds: int = 10, params=None) -> dict:
     """On a scored task (``charter.FLAGSHIP``), the charter's comparison,
     ``target_gym.score``, on the first ``seeds`` scoring seeds: the saving over
     the reference with its interval, one row per scenario and the lines. The
-    tracking score and headroom are not returned there (the outside review's
-    M1): a task charged in money has no tracking term to score.
+    tracking score and headroom are not returned there: a task charged in money has
+    no tracking term to score.
 
     Elsewhere, or with ``params``, the older protocol: ``policy`` and the expert
     on seeds ``0 .. seeds - 1`` of the test configuration, ``compare``d, with the

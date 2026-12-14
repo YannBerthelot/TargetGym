@@ -47,6 +47,12 @@ def test_every_scored_task_lists_what_its_ceiling_reads():
 
 @pytest.mark.parametrize("name", charter.FLAGSHIP)
 def test_a_scored_page_names_the_ceilings_hidden_facts(name):
+    """A page showing its v1 record shows no ceiling (a v1 record holds none),
+    so it has none to qualify (owner, 2026-12-09)."""
+    text = (ROOT / "docs" / "environments" / f"{name}.md").read_text()
+    if "\n## Reference and ceiling\n" not in text:
+        assert "| Ceiling |" not in text and "ceiling reads" not in text, name
+        return
     section = _section(name)
     for fact in charter.CEILING_READS[name]:
         assert fact in section, (name, fact)

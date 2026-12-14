@@ -40,7 +40,7 @@
     },
     "tuned_gains_key": "plane",
     "gains_keys": [],
-    "baselines_note": "No oracle ships until the 2D oracle is rebuilt for the Amendment 2 score (+-65 ft and +-10 kt bands, plane/PHYSICS.md): the shipped model plans the earlier quadratic cost, so plane's room is not measured (charter rule 9).",
+    "baselines_note": "No oracle ships: the shipped planner still plans the earlier quadratic cost, not the scored +-65 ft and +-10 kt bands (plane/PHYSICS.md), so plane's room is not measured.",
     "disturbance_fields": [
       "gust_x",
       "gust_z"
@@ -95,7 +95,7 @@
     },
     "tuned_gains_key": "plane",
     "gains_keys": [],
-    "baselines_note": "No oracle ships until the 2D oracle is rebuilt for the Amendment 2 score (clearances on the AIM and RVSM bands, plane/PHYSICS.md): the shipped model plans the earlier cost, so plane_energy's room is not measured (charter rule 9).",
+    "baselines_note": "No oracle ships: the shipped planner still plans the earlier cost, not the scored clearances on the AIM and RVSM bands (plane/PHYSICS.md), so plane_energy's room is not measured.",
     "disturbance_fields": [
       "gust_x",
       "gust_z"
@@ -210,7 +210,7 @@
     },
     "tuned_gains_key": "plane3d_heading",
     "gains_keys": [],
-    "baselines_note": "No oracle ships until the 3D oracle is rebuilt for the Amendment 2 score (heading select scored on the RVSM, AIM and ACS bands, plane3d/PHYSICS.md): the shipped model plans the earlier cost, so the room is not measured (charter rule 9).",
+    "baselines_note": "No oracle ships: the shipped planner still plans the earlier cost, not the scored heading select on the RVSM, AIM and ACS bands (plane3d/PHYSICS.md), so the room is not measured.",
     "disturbance_fields": [
       "gust_x",
       "gust_y",
@@ -341,7 +341,7 @@
     },
     "tuned_gains_key": null,
     "gains_keys": [],
-    "baselines_note": "No oracle ships until the 3D oracle is rebuilt for the Amendment 2 score (the holding pattern's bands and its fuel, plane3d/PHYSICS.md): the shipped model plans the earlier cost, so the room is not measured (charter rule 9).",
+    "baselines_note": "No oracle ships: the shipped planner still plans the earlier cost, not the holding pattern's scored bands and its fuel (plane3d/PHYSICS.md), so the room is not measured.",
     "disturbance_fields": [
       "gust_x",
       "gust_y",
@@ -493,7 +493,7 @@
     },
     "tuned_gains_key": null,
     "gains_keys": [],
-    "baselines_note": "The PID is a lead-state estimator feeding the same formation hold the full-observation variant uses. Range with azimuth and elevation is a complete relative-position measurement, so the only unobservable quantity is the lead's heading, which the slot needs because it is expressed in the lead's frame; the estimator takes the lead's velocity as the filtered rate of its position, with the follower's own motion added back, and its heading from that track less the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true state, so it is a full-state bound, not a range-and-bearing controller. On a task defined by what the observation withholds, its score measures information and control together: what the hidden lead state is worth plus what a policy leaves on the table. It never reads the observation, so its per-step costs equal patrol's seed for seed.",
+    "baselines_note": "The PID is a lead-state estimator feeding the formation hold patrol uses. Range, azimuth and elevation fix the relative position, so only the lead's heading is hidden, and the slot needs it because the slot is set in the lead's frame; the estimator takes the lead's velocity from its filtered position track, with the follower's own motion added back, and its heading from that track less the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true state, so it is a full-state bound, not a range-and-bearing controller, and its costs equal patrol's seed for seed.",
     "disturbance_fields": [
       "gust_own"
     ],
@@ -528,7 +528,7 @@
     "scored_overrides": {},
     "tuned_gains_key": "cstr",
     "gains_keys": [],
-    "baselines_note": "Version 8 (the reactor run for what it makes, owner's decision of 2026-11-24) ships no oracle: its planner model is not written for two moves and the production score, and the owner decided the same day that 0.8.0 does not need it. The ceiling is pc_gym.foresight's (cstr/oracle.py).",
+    "baselines_note": "No oracle ships: its planner model is not written for the two moves and the production score. The task's card records an MPC that reads only the observation instead.",
     "disturbance_fields": [],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
@@ -707,7 +707,7 @@
     "scored_overrides": {},
     "tuned_gains_key": "glass_furnace",
     "gains_keys": [],
-    "baselines_note": "The plant was rebuilt (attempt 3: a float melter in two dimensions, scored in money on fuel and lost glass). The PID is the reference ladder's first rung, a PI on the cold-end fining reading two sigma above its pass mark. The oracle plans the valve on the env's own step and reward, with the episode's walks foreseen when given its seed, by SLSQP, which does not converge on this plant: its plans bound the ceiling from above (glass_furnace/oracle.py).",
+    "baselines_note": "The PID is the reference ladder's first rung, a PI on the cold-end fining reading two sigma above its pass mark. The oracle plans the valve on the env's own step and reward, foreseeing the episode's walks when given its seed, by SLSQP. SLSQP does not converge on this plant, so the oracle's plans bound the best cost from above (glass_furnace/oracle.py).",
     "disturbance_fields": [
       "walk"
     ],

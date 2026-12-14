@@ -1,24 +1,15 @@
 """Record how well the shipped controllers actually control, for CI to check.
 
-Why this is a script and not a test
------------------------------------
-Measuring it costs about forty minutes of CPU, nearly all of it in four
-environments: a single 2D-aircraft MPC step optimises a 90-step rollout fifty
-times over, so one parametrisation took 836 s of a 19:47 slow job. Because
-pytest-xdist parallelises across tests and not within one, that single test set
-about 70% of the job's wall-clock floor, and on GitHub's slower four-core
-runners it approached the job's 30-minute timeout on its own.
+Measuring costs about forty minutes of CPU, nearly all of it in a few MPC
+environments, too slow for a test. The answer only changes when the physics,
+the controllers or their gains change, so it is measured here, by hand, and
+committed to ``src/target_gym/data/baseline_returns/<task>.json``. CI checks
+the contract against the recorded numbers.
 
-The answer only changes when the physics, the controllers or their gains change,
-which most merges do not touch. So the measurement is taken here, by hand, and
-committed to ``src/target_gym/data/baseline_returns/<task>.json``; CI reads the recorded numbers and
-checks the contract against them.
-
-That is only safe if a stale record cannot pass silently. Each record's two
-parts, the PID's returns and the MPC's, carry a fingerprint each, of the
-environment's modules, that part's controller code and gains, and the
-parameter values, so a record that no longer describes the tree is refused
-rather than believed. See ``target_gym.provenance``.
+Each record's two parts, the PID's returns and the MPC's, carry a fingerprint
+each, of the environment's modules, that part's controller code and gains, and
+the parameter values, so a stale record is refused rather than believed. See
+``target_gym.provenance``.
 
 Usage
 -----
@@ -66,19 +57,13 @@ from target_gym.runners.runners import (
 )
 
 # Ten seeds, because two mislead and five is a tripwire rather than a
-# measurement. During the work these baselines came from, an MPC scored 277 on
-# seed 0 and 65 on seed 1 -- an average of the two looks healthy where the
-# ten-seed truth was -61.
+# measurement: an MPC once scored 277 on seed 0 and 65 on seed 1 where the
+# ten-seed mean was -61. This file is the only place these numbers are
+# measured, and the table in docs/baselines.md is generated from it.
 #
-# Ten rather than five because this file is now the *only* place these numbers
-# are measured. docs/baselines.md used to publish a separate ten-seed table
-# alongside a five-seed contract, which is two measurements of one quantity and
-# a guarantee they eventually disagree. The published table is generated from
-# this artifact instead, so the contract and the claim cannot drift apart.
-#
-# Episodes come from each environment's scored configuration, which since the
-# episode-length audit satisfy N >= max(10 * tau_actuator, 1 * T_period) -- long
-# enough that holding the target, not reaching it, is what is being scored.
+# Episodes come from each environment's scored configuration, which satisfies
+# N >= max(10 * tau_actuator, 1 * T_period), so holding the target, not
+# reaching it, is what is scored.
 SEEDS = 10
 
 
@@ -87,9 +72,7 @@ def _running(live, key):
     """Announce this job while it runs, so the monitor can see it in flight.
 
     A pool hides the difference between queued and slow. Without this the only
-    signal a job exists is its result, which is exactly how a glass-furnace
-    seed ran for seventy minutes against a three-minute median with nothing on
-    screen to say so.
+    signal a job exists is its result.
     """
     if live is not None:
         live[key] = time.time()
@@ -115,11 +98,9 @@ def _hms(seconds: float) -> str:
 def _by_cost(names: list[str]) -> list[str]:
     """Most expensive first, from what the previous record says each one cost.
 
-    Longest-processing-time-first is the standard greedy schedule and it is
-    worth the two lines: the seeds that set the wall-clock have to start in the
-    first wave, not the last. An environment with no recorded time sorts first,
-    because an unknown cost is more likely to be a new expensive one than a new
-    cheap one, and being wrong about that costs nothing.
+    Longest-processing-time-first, so the seeds that set the wall-clock start
+    in the first wave. An environment with no recorded time sorts first,
+    because an unknown cost is more likely a new expensive one.
     """
     try:
         previous = records.load("baseline_returns")
@@ -134,17 +115,11 @@ def _by_cost(names: list[str]) -> list[str]:
 def _monitor(inflight, durations, rows, total, stop) -> None:
     """Print what is running, every ``PROGRESS_SECONDS``, until told to stop.
 
-    A pool reports results and nothing else, so between one environment
-    finishing and the next there is silence, and silence looks the same whether
-    the run is healthy or wedged. It was not a cosmetic problem: a furnace seed
-    ran seventy minutes against a three-and-a-half-minute median and the only
-    way to find out was to go looking.
-
-    So the summary line is unconditional, and any seed running past
-    ``STRAGGLER_FACTOR`` times the median already measured for its own
-    environment gets named on its own line. Its own environment, because the
-    seeds differ across the suite by four orders of magnitude and a global
-    median would flag every furnace seed and no reactor one.
+    A pool reports results and nothing else, so a healthy run and a wedged one
+    look the same between results. The summary line is unconditional, and any
+    seed running past ``STRAGGLER_FACTOR`` times the median already measured
+    for its own environment gets named on its own line. Its own environment,
+    because seed times differ across the suite by four orders of magnitude.
     """
     t0 = time.time()
     while not stop.wait(PROGRESS_SECONDS):
@@ -205,9 +180,8 @@ def _mpc_batch_one_env(args):
 
     A whole environment rather than a seed, because ``rollout_mpc_batch``
     already batches the seeds into one call. It still belongs in the pool: a
-    vmapped rollout on CPU is not multicore -- measured at 126-147% of a
-    fourteen-core machine -- so running these seven one after another in the
-    parent left twelve cores idle for forty minutes while the pool sat empty.
+    vmapped rollout on CPU uses about one and a half cores, so running these
+    one after another in the parent left the rest idle.
     """
     name, live = args
     t0 = time.time()
@@ -243,36 +217,12 @@ def _merge_reports(reports: list[dict]) -> dict:
 def _batch_seeds() -> bool:
     """Whether a gradient planner's ten seeds should be vmapped into one call.
 
-    Currently always yes, and the CPU case is the interesting one.
-
-    ``vmap`` is the more efficient of the two per unit of work -- measured on
-    patrol, 0.0043 s per iteration per seed batched against 0.0159 s serial --
-    but it is **not multicore on CPU**: measured at 126-147% of a possible
-    1400% here, because its speedup comes from SIMD and amortised dispatch
-    rather than from using more cores. That argues for one process per seed on
-    CPU, and it is what this did for a while.
-
-    It stays batched anyway, and the honest reason is that the per-seed route
-    has **never been measured to completion here**. Two attempts: one killed at
-    26 min while still on its first environment, one killed at 37 min with five
-    of patrol's ten seeds done. The "26 min" that briefly justified switching
-    was a progress line, not a result -- the run had not finished. Against that,
-    the batched route is measured: patrol in 2755 s, the whole suite in 46 min.
-
-    There is a plausible mechanism for why it struggled, which is that the
-    worker count here is set by memory rather than cores -- each planner holds
-    0.3-1.45 GB of reverse-mode rollout, so 24 GB affords five to eight workers,
-    not fourteen -- and one worker per core exhausted RAM and drove the machine
-    into swap at load 158. But that is a hypothesis about an unfinished run, not
-    a comparison, and it should not be written down as though it were one.
-
-    On a GPU batching wins outright anyway: the device needs thousands of
-    independent lanes to be busy, so one seed leaves most of it idle, while ten
-    processes would be ten contexts contending for one device.
-
-    Worth revisiting properly: run both routes to completion on the same
-    machine, same worker count, and compare finished numbers. Until someone
-    does, batching is the only option with a measurement behind it.
+    Always yes. ``vmap`` is the more efficient per unit of work (on patrol,
+    0.0043 s per iteration per seed batched against 0.0159 s serial) but is
+    not multicore on CPU: 126-147 % of a possible 1400 %. One process per seed
+    might still be faster on CPU, but that route has never been measured to
+    completion, while the batched one has (the whole suite in 46 min). On a GPU
+    batching wins outright, since one seed leaves most of the device idle.
     """
     return True
 
@@ -280,22 +230,16 @@ def _batch_seeds() -> bool:
 def _split_by_planner(names: list[str]) -> tuple[list[str], list[str]]:
     """Separate the environments that vmap from the ones that need a process each.
 
-    Two things decide this. ``GradientMPC`` is JAX throughout and its
-    ``_optimize`` is a pure function of ``(actions_init, state)``, so its ten
-    seeds *can* batch into one call; the Newton and sampling planners keep
-    host state between solves (the plan, the episode clock), so they always
-    get one process per seed, which parallelises cleanly.
+    ``GradientMPC`` is JAX throughout and its ``_optimize`` is a pure function
+    of ``(actions_init, state)``, so its ten seeds can batch into one call when
+    :func:`_batch_seeds` says so. The Newton and sampling planners keep host
+    state between solves (the plan, the episode clock), so they get one
+    process per seed.
 
-    Whether the ones that can batch actually do is a property of the machine,
-    not of the environment -- see :func:`_batch_seeds`. On a GPU they batch; on
-    CPU they get a process each, because a vmapped rollout there uses about one
-    and a half cores no matter how many are free.
-
-    The two routes agree to about 0.2% rather than exactly: vmapped and scalar
-    XLA kernels reduce in different orders and a closed loop amplifies that
-    over hundreds of steps. Both are valid rollouts of the same controller, so
-    a record taken on a GPU and one taken on CPU differ at that level, well
-    inside the contract's tolerance.
+    The two routes agree to about 0.2 % rather than exactly: vmapped and
+    scalar XLA kernels reduce in different orders and a closed loop amplifies
+    that over hundreds of steps. Both are valid rollouts of the same
+    controller, well inside the contract's tolerance.
     """
     from target_gym.experts.mpc import GradientMPC
 
@@ -314,10 +258,7 @@ def _split_by_planner(names: list[str]) -> tuple[list[str], list[str]]:
         probe = spec.make_mpc(spec.make_env(), spec.make_test_params())
         # The batched path vmaps the planner's optimiser over seeds and so
         # bypasses ``GradientMPC.step``: a planner that warm-starts from or is
-        # guided by a PID rollout is only itself on the per-seed path (the 2D
-        # aircraft and patrol, and the wind turbine's planner before the oracle
-        # audit). Recording it batched measured a different controller from
-        # the one every other script runs.
+        # guided by a PID rollout is only itself on the per-seed path.
         stepwise = any(
             getattr(probe, attr, None) is not None
             for attr in ("initial_plan_fn", "guide_plan_fn")
@@ -376,9 +317,7 @@ _WORKERS = {"batch": _mpc_batch_one_env, "pid": _pid_one_seed, "mpc": _mpc_one_s
 
 #: Every child process is spawned, never forked. JAX has threads running in
 #: this process before any pool starts, and a process forked with threads
-#: running can deadlock: Linux forks by default, and on GitHub's runners every
-#: recording job hung with no seed done until its timeout. macOS spawns by
-#: default, which is why local runs never showed it.
+#: running can deadlock. Linux forks by default, macOS spawns.
 _spawn = mp.get_context("spawn")
 
 
@@ -421,16 +360,10 @@ def _run_jobs(jobs, workers, inflight, durations, pid_out, mpc_out, batch_out, e
     """Run *jobs* to completion, surviving a pool that dies under us.
 
     ``BrokenProcessPool`` is not recoverable in place: once a worker dies
-    abruptly the executor refuses further work, so a single dead child takes
-    down an hour-long run. It happened twice in one evening here, once under
-    genuine memory exhaustion at fourteen workers and once at eight with 17 GB
-    free, which means the cause is not fully understood -- all the more reason
-    not to let it be fatal.
-
-    So the outstanding work is tracked explicitly and a fresh pool is built for
-    whatever is left, with the worker count halved each time on the assumption
-    that a pool which just died was asking too much of the machine. Anything
-    already finished is kept: these results are independent per seed.
+    abruptly the executor refuses further work. So the outstanding work is
+    tracked and a fresh pool is built for whatever is left, with the worker
+    count halved each time. Anything already finished is kept: these results
+    are independent per seed.
     """
     pending = list(jobs)
     for attempt in range(MAX_POOL_RESTARTS + 1):
@@ -482,14 +415,12 @@ def _run_pids(names: list[str], write: bool) -> int:
     record their part (``--part expert``), and otherwise write nothing
     (``--pid-only``).
 
-    Minutes against the full re-record's hour or more, because nearly all of
-    that is MPC, and the MPC's part keeps its own fingerprint, so the written
-    form refreshes a row an expert change left stale. The check is the quick
-    local one for a change meant to leave the PIDs alone. Rows recorded on
-    CI's Linux runners can differ from a Mac's in the last bits, so a return
-    counts as moved beyond ``records.same``'s tolerance, and any difference at
-    all is printed: a refactor that must be bit-identical is better compared
-    against a run of its base commit on the same machine.
+    Minutes against the full re-record's hour, because nearly all of that is
+    MPC, and the MPC's part keeps its own fingerprint. Rows recorded on CI's
+    Linux runners can differ from a Mac's in the last bits, so a return counts
+    as moved beyond ``records.same``'s tolerance, and any difference at all is
+    printed. A refactor that must be bit-identical is better compared against
+    a run of its base commit on the same machine.
     """
     rows = records.load("baseline_returns")
     # The recorder keeps no baseline row for a plant without an MPC.
@@ -546,14 +477,9 @@ def main(argv: list[str] | None = None) -> int:
     batched, per_seed = _split_by_planner(names)
     live = batched + per_seed
 
-    # Only this run's rows are collected here; the file is re-read at write
-    # time and these are merged onto whatever it holds *then*. A run takes
-    # tens of minutes, and reading the file at startup meant a second run --
-    # a forgotten `--envs` job left going in another terminal -- would write
-    # its hour-old snapshot over every row recorded in the meantime, silently
-    # reverting them. That happened here: a stale two-environment job from an
-    # earlier session was still running, 1h49m in, and would have reverted a
-    # full twenty-environment re-record on finishing.
+    # Only this run's rows are collected here. The file is re-read at write
+    # time and these are merged onto whatever it holds *then*, so a second run
+    # going at the same time cannot revert rows recorded in the meantime.
     rows: dict[str, dict] = {}
     started = {n: time.time() for n in live}
     # Without the PIDs, nothing to wait for and their part is kept as recorded.
@@ -564,14 +490,8 @@ def main(argv: list[str] | None = None) -> int:
     def emit(name: str) -> None:
         """Write the row for *name* once every one of its seeds is in.
 
-        Checkpointing after each environment rather than at the end. A run that
-        died or was interrupted used to lose everything, because the file was
-        written once after the loop. That cost a full re-record twice: once
-        when a serial run was killed to parallelise it, and once when a single
-        pathological glass-furnace seed ran twenty times its siblings and there
-        was no way to stop waiting without discarding twelve finished
-        environments. Writing as we go makes an interrupted run resumable with
-        ``--envs`` for whatever is left.
+        Checkpointing after each environment rather than at the end makes an
+        interrupted run resumable with ``--envs`` for whatever is left.
         """
         if name in rows or any(v is None for v in pid_out[name]):
             return
@@ -591,42 +511,25 @@ def main(argv: list[str] | None = None) -> int:
         _write(rows)
         _report(name, rows[name])
 
-    # Sized by memory, not by cores.
-    #
-    # Each worker holds a reverse-mode rollout and measures 300 MB to 1.45 GB
-    # resident, averaging about 700 MB. One per core put fourteen of them on
-    # this machine, which is ~10 GB, exhausted RAM and sent it swapping: pages
-    # free fell to 4874, the compressor held 3.4 M pages, and the load average
-    # reached 158 on fourteen cores while every worker sat at a well-behaved
-    # 95% CPU. Nothing finished in ten minutes. The load was threads blocked on
-    # memory, not contention for cores, which is why capping threads earlier
-    # changed nothing.
-    #
-    # So budget a worker against available RAM and stay under the core count:
-    # 2 GB a worker by default, more for the tasks in ``WORKER_GB``, which run
-    # first in pools of their own (:func:`_pools`).
+    # Sized by memory, not by cores. Each worker holds a reverse-mode rollout
+    # of 300 MB to 1.45 GB resident, and one per core exhausted RAM and sent
+    # the machine swapping. So budget a worker against available RAM and stay
+    # under the core count: 2 GB a worker by default, more for the tasks in
+    # ``WORKER_GB``, which run first in pools of their own (:func:`_pools`).
     import psutil  # noqa: PLC0415  -- optional, fall back if absent
 
     try:
-        # *Available*, not total. This machine has 24 GB, so budgeting against
-        # the total allowed sixteen workers -- more than its fourteen cores,
-        # i.e. no cap at all -- while the run that thrashed used only ~10 GB.
-        # The difference is everything already resident: the compressor alone
-        # held 3.4 M pages before the run started.
+        # *Available*, not total: what is already resident is not ours.
         available = psutil.virtual_memory().available
     except Exception:
         available = 12 * 1024**3
     cores = os.cpu_count() or 2
 
-    # Reap our own pool if we are killed.
-    #
-    # ProcessPoolExecutor cleans up when the ``with`` block exits normally, and
-    # not at all when the parent is signalled: the workers are orphaned and
-    # keep running. Killing two interrupted runs left fifty of them alive for
-    # two and a half hours, one holding 48 minutes of CPU, and they are
-    # invisible to ``pkill -f record_baselines`` because a spawned child's
-    # command line says ``spawn_main``. The next run then looked wedged for six
-    # minutes with nothing in flight, because its workers could not get a core.
+    # Reap our own pool if we are killed. ProcessPoolExecutor cleans up when
+    # the ``with`` block exits normally, and not at all when the parent is
+    # signalled: the workers are orphaned and keep running, invisible to
+    # ``pkill -f record_baselines`` because their command line says
+    # ``spawn_main``.
     def _reap(signum, _frame):
         for child in mp.active_children():
             child.terminate()
@@ -642,23 +545,11 @@ def main(argv: list[str] | None = None) -> int:
 
     # Every job, as (kind, name, seed), in the order they should start.
     jobs: list[tuple[str, str, int]] = []
-    # Expensive environments first, and each one's MPC and PID submitted
-    # together.
-    #
-    # Together, because an environment is only checkpointed once both are
-    # in. Queueing every MPC ahead of every PID put the long pole first but
-    # meant nothing could be written until the *last* MPC seed finished,
-    # which is the reporting blackout this whole run is meant to end.
-    #
-    # Expensive first, ordered by what the previous record says each one
-    # cost, so the seeds that set the wall-clock start in the first wave
-    # instead of the last. Self-tuning: the file it reads is the one this
-    # script writes.
-    # Batched environments first: they are the longest single jobs in the
-    # suite and each occupies one worker for its whole duration, so they
-    # have to start in the first wave or they set the wall-clock alone.
-    # Their PID seeds follow immediately, so those environments can be
-    # checkpointed as soon as the batch lands.
+    # Expensive environments first (:func:`_by_cost`), and each one's MPC and
+    # PID submitted together, because an environment is only checkpointed
+    # once both are in. Batched environments start first of all: each is one
+    # long job that holds a worker for its whole duration. Their PID seeds
+    # follow, so they can be checkpointed as soon as the batch lands.
     for name in _by_cost(batched):
         jobs.append(("batch", name, -1))
     for name in batched:
@@ -700,9 +591,7 @@ def _write(rows: dict[str, dict]) -> None:
         records.write("baseline_returns", name, row)
 
     # Drop rows for environments the registry no longer has, or a removed
-    # environment leaves a fossil for ever. ``plane_steps`` sat in the
-    # records after being absorbed into ``plane_energy``, describing a task
-    # that cannot be constructed.
+    # environment leaves a row describing a task that cannot be constructed.
     for name in records.load("baseline_returns"):
         if name not in REGISTRY:
             records.path("baseline_returns", name).unlink()

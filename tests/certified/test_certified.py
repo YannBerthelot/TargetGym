@@ -202,8 +202,13 @@ def test_runs_on_different_seeds_are_not_paired():
 
 @pytest.mark.medium
 @pytest.mark.parametrize("method", ["mc", "rqmc"])
-def test_a_plant_equal_to_the_design_has_no_gap(method):
+def test_a_plant_equal_to_the_design_has_no_gap_beyond_float32_rounding(method):
+    # Bit for bit on the locked stack; on JAX 0.11 the plant's program rounds
+    # apart from the design's by at most about N * 2**-24 of an episode's cost,
+    # N the window's steps (the reasoning is in test_evaluator.py's twin).
     same = certified.Plant(REGISTRY["cstr"].make_env(), lambda params: params)
     ref = tg.make_reference("cstr")
     g = certified.gap("cstr", ref, same, "normal", method=method, episodes=64)
-    assert g.mean == 0.0 and g.se == 0.0
+    v = certified.value("cstr", ref, "normal", method=method, episodes=64)
+    bound = int(ref.params("normal").max_steps_in_episode) * 2.0**-24 * v.mean
+    assert abs(g.mean) <= bound and g.se <= bound

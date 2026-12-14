@@ -4,20 +4,18 @@ An expert is tuned on the readings it will have, so its tests are single runs
 (docs/proposals/expert-protocols-noise.md, N1 to N8): ``Plant.bump`` holds,
 records a baseline and steps, and ``single_run`` reads the noise band, sizes the
 step and holds the delay it reads in the fit. ``noise_tune`` then sizes the
-filter and the gain on C6 and C7 of docs/proposals/expert-protocols-process.md.
+filter and the gain (docs/proposals/expert-protocols-process.md, C6 and C7).
 
-The oracle horizon protocol (docs/proposals/oracle-horizon-protocol.md, H7 to
-H9 and, from Amendment 1, H14 to H19) measures a simulator instead, and keeps
-its twin run:
+The oracle horizon protocol (docs/proposals/oracle-horizon-protocol.md)
+measures a simulator instead, and keeps its twin run:
 
 - ``Plant``: the shipped expert runs one episode from each training seed's
-  reset, then the moves are held at the mean of its last commands (amended
-  H8); one MV is stepped and every CV read against an unstepped run on the
-  same noise, up to the first trip of either run (H9);
+  reset, then the moves are held at the mean of its last commands; one MV is
+  stepped and every CV read against an unstepped run on the same noise, up to
+  the first trip of either run (H9);
 - both structures, FOPDT and integrating with lag, are fitted to every
   response by output-error least squares on the recorded input (H11), and
-  judged by V1 to V4 (H14), with the noise and the fit measure of
-  Amendment 2 (N1, N2);
+  judged by V1 to V4 (H14);
 - ``identify``: failed tests are retested at most twice (H15, H18); each
   pair-seed ends valid, insignificant (H16) or invalid, under the class its CV
   takes by majority (H17, H19).
@@ -47,15 +45,13 @@ __all__ += ["noise_tune", "pick_fit", "rga", "simc", "single_run", "sized_step"]
 TRAIN_SEEDS = tuple(range(100, 110))
 MODELS = ("fopdt", "integrating_lag")
 SNR_MIN, FIT_MIN = 10.0, 80.0  # V1 in noise bands (D8), V4 in percent (D10)
-#: What a fit failing V1 alone needs to count toward P (Amendment 4), on V4's
-#: measure, ``nrmse_fit`` (N2).
+#: What a fit failing V1 alone needs to count toward P, on ``nrmse_fit``.
 FIT_QUIET = 95.0
 RETESTS, GROWTH = 2, 4  # D11: two retests, step and window up to 4 times
 _LAG = {"fopdt": "tau", "integrating_lag": "tau2"}
 # N1 to N7: 5 bands, a filter under 10 % of Ti, a spread of 1.5 (C5) and a dead
-# band of 1 % of span are read. Ours, fixed before any run: 60 samples of
-# baseline, the window the noise was first measured on, and at least 8 updates
-# for a line through held values; 3 updates of persistence; 3 passes.
+# band of 1 % of span. 60 baseline samples, at least 8 updates for a line
+# through held values, 3 updates of persistence, 3 passes.
 BASELINE, MIN_UPDATES, PERSIST, PASSES = 60, 8, 3, 3
 BANDS, FILTER_CAP, SPREAD, DEAD_BAND = 5.0, 0.1, 1.5, 0.01
 
@@ -88,8 +84,7 @@ def _simulate(model, Q, dt, U, first=None):
 
 def nrmse_fit(y, yhat) -> float:
     """The fit in percent, 100 (1 - |y - yhat| / |y - y_pre|), with y_pre = 0
-    the response's pre-step value (N2, ours: MWC's mean makes a pure gain
-    0 / 0)."""
+    the response's pre-step value (N2)."""
     spread = np.linalg.norm(y)
     return float(100 * (1 - np.linalg.norm(y - yhat) / spread)) if spread else -math.inf
 
@@ -255,8 +250,7 @@ class Instrument:
 
     @property
     def half_sample(self) -> float:
-        """C4's h/2. A sampled reading's cycle replaces the step, which with a
-        dead time of one cycle makes the 1.5 cycles of analyser practice."""
+        """C4's h/2. A sampled reading's cycle replaces the step."""
         return (self.h if self.sampled else self.dt) / 2
 
     @property
@@ -267,8 +261,8 @@ class Instrument:
     def delay(self, exit_index) -> float:
         """N4's delay from the first update outside the band, which brackets it
         within one update: the middle of what the grid can tell, and never
-        under the dead time the datasheet gives. No exit reads as that dead
-        time. On a fast reading this is the steps before the reading moved."""
+        under the datasheet's dead time, which is the answer when there is no
+        exit."""
         if exit_index is None:
             return self.dead_time
         return max(exit_index * self.h - (self.h - self.dt) / 2, self.dead_time)
@@ -385,9 +379,9 @@ def single_run(run, du, room, instrument, model="fopdt", delay=None) -> Read:
 
 def pick_fit(fits):
     """C5 as decided for noise: ``(fit, spread, explained)``. The median model,
-    unless the spread passes the 1.5 that costs little by more than the
-    measured noise stretches any spread (ours), the ratio of the median gain
-    plus and minus its 3 sigma. Then the highest gain, with its own model."""
+    unless the spread passes the 1.5 by more than the measured noise stretches
+    any spread (the ratio of the median gain plus and minus its 3 sigma). Then
+    the highest gain, with its own model."""
     gains = np.abs([f["k"] for f in fits])
     spread = float(gains.max() / gains.min()) if gains.min() else math.inf
     mid, half = np.median(gains), np.median([f["k_3sigma"] for f in fits])
@@ -510,7 +504,7 @@ def _trial(plant, s, j, step, window, loops):
 
 def _closer(a):
     """A failing pair's failed checks: those of its closer structure (fewer
-    failures, then the lower squared error). Ours."""
+    failures, then the lower squared error)."""
     if not a["fits"]:
         return _fails(a, MODELS[0])
     return min((_fails(a, m) for m in MODELS), key=len)
@@ -709,8 +703,7 @@ class Plant:
         env = spec.make_env()
         self.n_ep = int(params.max_steps_in_episode)
         self.dt = getattr(env, "control_period", 1) * float(params.delta_t)
-        # Long enough for any retest; continuing off, so a trip leaves the
-        # out-of-limit state to read which CV tripped.
+        # Continuing off, so a trip leaves the out-of-limit state to read.
         params = params.replace(max_steps_in_episode=1000 * self.n_ep)
         params = (
             params.replace(continuing=False)
@@ -758,8 +751,7 @@ class Plant:
             return state, read(obs, state), info["tripped"]
 
         (obs, state, _), (acts, mems, trips) = jax.jit(jax.vmap(expert))(self._keys)
-        # The tests start from this hold: one that tripped holds no operating
-        # point, and its average reads the excursion as one.
+        # One that tripped holds no operating point, so it is left out.
         tripped = np.flatnonzero(np.asarray(trips).any(axis=1))
         if tripped.size:
             raise TrippedDuringTest(
@@ -846,9 +838,7 @@ class Plant:
         return float(np.min(np.maximum(hi - self.u0[:, j], self.u0[:, j] - lo)))
 
     def bump(self, s, j, cv, size, window, instrument, loops=(), at=None) -> Bump:
-        """N1 on seed index ``s``: one run holds for an episode, as long as the
-        expert had to settle, since a stale reading can leave it cycling (ours).
-        It then records ``instrument``'s baseline, steps MV ``j`` by ``size``
+        """N1 on seed index ``s``: one run holds for an episode. It then records ``instrument``'s baseline, steps MV ``j`` by ``size``
         away from its nearer limit, and reads CV ``cv`` for ``window`` steps,
         once per update. With ``loops`` the test is closed: they hold from the
         start, and a step on a loop's own MV moves its setpoint (N1's loop
@@ -856,11 +846,10 @@ class Plant:
 
         The step lands one step before an update, so the first reading after
         it is the first that can show it. ``fit`` takes ``first=instrument.dt``
-        on this grid, which a fast reading does not need. ``at=(period, phase)``
-        is for a plant with a cycle of its own: the hold runs on until its clock
-        reads ``phase`` modulo ``period``, and the response is read against the
-        same phase of the cycle before, as an engineer lays one trace on another,
-        so the cycle's own swing stays out of it. ``window`` must fit in a cycle."""
+        on this grid. ``at=(period, phase)`` is for a plant with a cycle of its
+        own: the hold runs on until its clock reads ``phase`` modulo ``period``,
+        and the response is read against the same phase of the cycle before, so
+        the cycle's own swing stays out of it. ``window`` must fit in a cycle."""
         every, now = instrument.every, int(self._states[s].time)
         hold = self.n_ep + (-(now + self.n_ep + 1) % every)
         base_steps = math.ceil(instrument.baseline / every) * every

@@ -6,9 +6,9 @@ It runs docs/proposals/oracle-horizon-protocol.md, with Amendments 1 and 2, on t
 ``src/target_gym/data/oracle_horizons/<task>.json``, a compact summary that
 ships in the wheel, and ``evidence/oracle_horizons/<task>.json`` at the
 repository root, every test, retest and fit, in git but not in the wheel
-(H13, H19). The 10
-aircraft tasks' tests fly through ArduPlane 4.0.9's default loops (decision D6),
-and tasks sharing a plant run its test once (Amendment 5, H24).
+(H13, H19). The 10 aircraft tasks' tests fly through ArduPlane 4.0.9's default
+loops (decision D6), and tasks sharing a plant run its test once (Amendment 5,
+H24).
 
 Per training seed 100-109 (``target_gym.identification``):
 
@@ -25,9 +25,9 @@ Per training seed 100-109 (``target_gym.identification``):
 Only valid fits enter T_c. P also reads a fit that failed V1 alone at a fit of
 at least 95 % (``target_gym.oracles.horizon``, Amendment 4). A task with no
 valid fit is non-compliant: no protocol horizon is written, and it keeps its
-current oracle (Amendment 2, N3). unstable_cstr is measured
-on its stabilised plant (section 4.4): the cascade's outer loop in manual,
-the inner PD closed, its setpoint stepped 0.5 K down as in the expert test.
+current oracle (Amendment 2, N3). unstable_cstr is measured on its stabilised
+plant (section 4.4): the cascade's outer loop in manual, the inner PD closed,
+its setpoint stepped 0.5 K down as in the expert test.
 """
 
 from __future__ import annotations
@@ -85,7 +85,7 @@ RATE_LIMITS = {
         lambda p: p.target_T_crown_range[1] - p.target_T_crown_range[0],
         lambda p: {"fuel": 2 * p.actuator_rate},
     ),
-    # boiler_drum v5 holds pressure at one setpoint, no target range: no H21 row.
+    # boiler_drum holds pressure at one setpoint, no target range: no H21 row.
     "reactor": (
         "T_avg",
         lambda p: _tref_span(p),
@@ -265,15 +265,15 @@ TASKS = {
     "first_order": ({"u": 0.1}, {"x": _s("x", "x_min", "x_max")}, {}),
     "cstr": ({"water": 0.1}, {"T": _s("T", None, "T_trip")}, {}),
     "four_tank": ({"pump1": 0.1, "pump2": 0.1}, _H, {"h1": "pump1", "h2": "pump2"}),
-    # The base valve's step kept (raw 1/60, 0.18 mL/s on its 0 to 22 mL/s since
-    # v5); the stage-2 trim valve (v5) is new, at 0.1. The expert holds the
-    # discharge pH with the trim, stage 1 on its own probe.
+    # The base valve's step is raw 1/60 (0.18 mL/s on its 0 to 22 mL/s), the
+    # stage-2 trim valve's 0.1. The expert holds the discharge pH with the
+    # trim, stage 1 on its own probe.
     "ph_neutralization": (
         {"base": 2 * 0.1 / 12.0, "trim": 0.1},
         {"pH": _s("pH")},
         {"pH": "trim"},
     ),
-    # No trip limits since Amendment 2: the specs are zones, not trips.
+    # No trip limits (Amendment 2): the specs are zones, not trips.
     "distillation": (
         {"L": 0.1, "V": 0.1},
         {
@@ -315,7 +315,7 @@ TASKS = {
         {"fuel": 0.02, "feedwater": 2 * 2.0 / 200.0},
         {
             "level": _s("level", "level_trip_low", "level_trip_high"),
-            "pressure": _s("pressure"),  # v5 trips on the level alone
+            "pressure": _s("pressure"),  # the plant trips on the level alone
         },
         {"level": "feedwater", "pressure": "fuel"},
     ),
