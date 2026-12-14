@@ -214,10 +214,8 @@ the quality system, permit or grid code; a price from a tariff; a wear weight
 from a maintenance model) that ships here as a documented stand-in. Each
 `PHYSICS.md` says where a plant engineer would get the real one.
 
-Under this reward the shipped MPC is the ceiling on every plant: its gain is
-below the PID's everywhere ([Baseline results](baseline-results.md)).
 [How the baselines work](baselines.md#why-the-mpc-does-not-minimise-the-reward)
-says how the planners treat it.
+says how the shipped planners treat this reward.
 
 ## Version 1
 

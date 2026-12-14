@@ -119,9 +119,7 @@ class BuildingHVAC(
             key,
             integration_method=self.integration_method,
         )
-        # A trip is part of the kernel: the step is charged the trip cost and
-        # the plant restarts at once, or is lost (``terminated``) with
-        # ``params.continuing = False`` (``base.finish_step``).
+        # ``base.finish_step`` charges and restarts a trip; this plant has none.
         new_state, reward, terminated, info = finish_step(
             self, key, state, new_state, params
         )

@@ -1,7 +1,6 @@
 """Hidden-plant catalogues, one module a task (``transfer.plants``).
 
-Every magnitude was set from its source before any controller ran on it
-(charter D1). A source that grades an error (an accuracy class, a fouling
+Every magnitude is set from its source. A source that grades an error (an accuracy class, a fouling
 range) gives the three levels; a source that gives one figure sets level 3,
 with levels 1 and 2 at one and two thirds of it (``thirds``); a sourced range
 is reached at level 3 (``RANGE``). A plant draws a value up to the level's

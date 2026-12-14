@@ -3,9 +3,9 @@ the guard its factory applies. The reference NMPC is in ``oracle.py``.
 
 See ``PHYSICS.md`` in this directory, section 7. Everything here is outside
 the version stamp and inside the expert fingerprint: the env never imports
-this module at load time, so editing a controller never moves
-``compressor_surge-v2``. The oracle reads the pair (its cold guess and its
-fallback), so this module is in the oracle fingerprint too.
+this module at load time, so editing a controller never moves the env's
+version. The oracle reads the pair (its cold guess and its fallback), so this
+module is in the oracle fingerprint too.
 
 The pair is the arrangement industrial anti-surge systems use. A pressure PI
 on the drive's speed command tracks the header setpoint. An anti-surge PI on
@@ -415,11 +415,9 @@ GUARD_MIN_DECAY = 0.2
 #: Smallest margin over the surge line the stress battery may reach (derived:
 #: the battery minimum of ``DEFAULT_GAINS``, 0.1133, less 0.015 (ours) and
 #: rounded down to 0.001, never below the override line 0.075;
-#: scripts/compressor_surge_numbers.py --section guard). Moving the start
-#: pressures by 1e-7 to 1e-5 relative leaves that minimum at 0.1133
-#: (measured, --section guard). The 0.015 leaves the tuner room to trade
-#: margin for tracking. Frozen with the physics: moving it re-opens the
-#: tuning.
+#: scripts/compressor_surge_numbers.py --section guard). The 0.015 leaves the
+#: tuner room to trade margin for tracking. Frozen with the physics: moving it
+#: re-opens the tuning.
 GUARD_MIN_MARGIN = 0.098
 #: Largest valve-command travel, in openings, a battery run may show over its
 #: last ``GUARD_TRAVEL_STEPS`` steps, 30 to 40 s after the move (ours: the
@@ -609,9 +607,9 @@ def closed_loop_decay(
     J is the Jacobian of one closed-loop step (``pair_step``, then the env's
     own ``compute_next_state`` with the deviation off) in
     ``(m_c, dp, N, N_ramp, x, I_N, I_x)`` and the valve's commands in flight
-    behind its dead time (``valve_cmds``; owner, 2026-11-25: without them this
-    step's command never reached the valve and the anti-surge integrator read
-    as open), at ``settled_point``, where the rate limits, the override and
+    behind its dead time (``valve_cmds``, without which this step's command
+    never reaches the valve; owner, 2026-11-25), at ``settled_point``, where
+    the rate limits, the override and
     the reset band are inactive. Computed in float64, so the verdict does not
     depend on the caller's precision. ``slowest_decay`` is the same rate for
     any step function.

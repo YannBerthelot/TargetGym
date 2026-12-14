@@ -54,8 +54,6 @@ def render_topdown_scene(
     # No terrain banding. It was a green hatch left from when this panel drew
     # grass, and against the console palette it read as interference rather
     # than ground. The scale bar carries the distance information instead.
-    font_sm = pygame.font.SysFont(ra.MONO, 10)
-
     # Compute scale from trail history
     scale = 0.5  # default
     cur_x, cur_y = float(state.x), float(state.y)
@@ -415,6 +413,7 @@ def _render(cls, screen, state, params, frames, clock):
         pygame.font.init()
         screen = pygame.display.set_mode((total_w, panel_h))
         cls.positions_history_xz = []
+        cls.rewards = []
         cls.positions_history_xy = []
 
         rng = np.random.default_rng(42)
@@ -442,6 +441,7 @@ def _render(cls, screen, state, params, frames, clock):
     # though frames are sampled.
     cls.positions_history_xz.append((float(state.x), float(state.z)))
     cls.positions_history_xy.append((float(state.x), float(state.y)))
+    cls.rewards.append(ra.env_reward(cls, state, params))
 
     # Sample frames instead of emitting one per step. This renderer appended
     # every single step, so a 900-step hold produced 450 frames and a 7 MB gif
@@ -452,7 +452,17 @@ def _render(cls, screen, state, params, frames, clock):
         return frames, screen, clock
 
     # Left panel: side view
-    side_surf = ra.side_scene(panel_w, panel_h, state, params, cls.positions_history_xz)
+    from target_gym.plane3d.env import airspeed_3d
+
+    side_surf = ra.side_scene(
+        panel_w,
+        panel_h,
+        state,
+        params,
+        cls.positions_history_xz,
+        rewards=cls.rewards,
+        airspeed=airspeed_3d(state, params),
+    )
 
     # Right panel: top-down view
     top_surf = render_topdown_scene(

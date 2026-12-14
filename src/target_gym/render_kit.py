@@ -542,9 +542,12 @@ class Gauge:
 
     ``frac`` is 0..1, or -1..1 when ``bipolar`` (zero at the bar centre, which
     is how a signed quantity like rod reactivity or battery power should read).
-    ``limit_frac`` draws a red trip line; ``target_frac`` a white setpoint
-    marker. ``band`` is a ``(lo, hi)`` pair in the same units as ``frac``,
-    drawn as two green ticks: an allowed zone such as a dead band.
+    ``band`` is a ``(lo, hi)`` pair in the same units as ``frac``, drawn as two
+    green ticks: an allowed zone such as a dead band.
+
+    ``limit_frac`` (a red trip line) and ``target_frac`` (a white setpoint
+    marker) always read 0..1 across the whole bar, even when ``bipolar``: on a
+    bipolar bar a signed value ``v`` in -1..1 sits at ``0.5 * (1 + v)``.
     """
 
     label: str

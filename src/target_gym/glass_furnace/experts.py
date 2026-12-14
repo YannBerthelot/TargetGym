@@ -23,6 +23,9 @@ class FiningPIParams:
     backoff: float
     Kd: float = 0.0  # kept for the store's record: the recipe gives none
     dt: float = 120.0
+    #: The other levers' raw actions, held at design: the boost off, the tilt and the
+    #: cullet share at their design values (env_jax.to_action).
+    hold: tuple = (-1.0, 0.0, -0.1428571428571429)
 
 
 @struct.dataclass
@@ -32,13 +35,16 @@ class FiningPIState:
 
 def fining_pi_step(params, state, obs, xp=jnp):
     """A PI on the cold-end fining reading (obs 4) against its pass mark (obs 5) plus the
-    back-off, the integral stopped at the valve's limits."""
+    back-off, the integral stopped at the valve's limits; the other levers held at
+    design."""
     p = params
     e = obs[..., 5] + p.backoff - obs[..., 4]
     integral = state.integral + e * p.dt
     u = p.u0 + p.Kp * e + p.Ki * integral
     u_clipped = xp.clip(u, -1.0, 1.0)
-    return xp.stack([u_clipped], axis=-1), FiningPIState(
+    held = xp.broadcast_to(xp.asarray(p.hold, u_clipped.dtype), u_clipped.shape + (3,))
+    action = xp.concatenate([xp.stack([u_clipped], axis=-1), held], axis=-1)
+    return action, FiningPIState(
         integral=xp.where(u == u_clipped, integral, state.integral)
     )
 
@@ -47,8 +53,12 @@ def make_glass_furnace_pid_controller():
     """The scored PI as a pure :class:`~target_gym.experts.pid.Controller`;
     ``.host()`` is what ``make_pid()`` returns."""
     from target_gym.experts.pid import Controller, gain
+    from target_gym.glass_furnace.env_jax import GlassFurnaceParams, to_action
 
+    design = GlassFurnaceParams()
+    hold = tuple(float(v) for v in to_action(design.fuel_min, design)[1:])
     params = FiningPIParams(
+        hold=hold,
         Kp=gain("glass_furnace", "Kp"),
         Ki=gain("glass_furnace", "Ki"),
         u0=gain("glass_furnace", "u0"),

@@ -1,7 +1,6 @@
 """Scenario suites: the operating windows a task is evaluated on.
 
-docs/proposals/task-charter.md, Amendment 3, rule 20. The plants run continuously, so
-an episode is a window of operation. Each task has a suite of scenarios drawn from its
+The plants run continuously, so an episode is a window of operation. Each task has a suite of scenarios drawn from its
 family's sources: a normal day, each documented upset, load or grade changes, known
 schedules. A scenario is a set of parameter overrides on the scored configuration;
 inside it, timing and sizes are still drawn from the family's ranges by the seed.
@@ -35,19 +34,19 @@ class Scenario:
     """One operating window: ``overrides`` on the scored configuration, the
     ``source`` (a ``REALITY.md`` reference) that shows this event happening, and its
     ``weight``, its share of real operating time (any positive scale; ``weights``
-    turns them into shares). The headline weighs scenarios by it (charter J4).
+    turns them into shares). The headline weighs scenarios by it.
 
     In a stream (``target_gym.stream``) a scenario lasts a memoryless time of mean
     ``dwell_h`` hours, and its events start at ``events_per_h`` per hour, both from
-    the plant record (long-strata draft 4, S1). ``stream_overrides`` are parameters
+    the plant record. ``stream_overrides`` are parameters
     only a continuing plant reads, applied after ``overrides``: how long an event
     holds before it returns, or turning off the window's own event.
 
     ``pinned_events_per_h``, where set, is the rate a scoring run pinned to the
-    scenario (R2) draws at instead. A pinned run is one endless visit, and where a
+    scenario draws at instead. A pinned run is one endless visit, and where a
     draw is absorbed while an event of its kind is under way, a visit's start
     delivers more than its long run: the pinned rate delivers per scored hour what
-    the stream delivers per hour in the scenario (owner, 2026-11-12)."""
+    the stream delivers per hour in the scenario."""
 
     name: str
     overrides: Mapping[str, Any] = dataclasses.field(default_factory=dict)

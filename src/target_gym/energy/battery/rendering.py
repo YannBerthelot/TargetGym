@@ -247,8 +247,7 @@ def render_battery(state, params, step, history):
             f"{rep * 100:.1f} %",
             rep,
             rk.CYAN,
-            limit_frac=hi,
-            target_frac=0.5 * (lo + hi),
+            band=(lo, hi),  # the period's requirement window
         ),
         rk.Gauge(
             "TRUE SoC",

@@ -1,7 +1,7 @@
 # Patrol - wingman, range and bearing
 
 !!! note "Extra task"
-    Patrol - wingman, range and bearing is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: solved with patrol (2026-11-24, owner's decision, aircraft five-task review): patrol's job seen through a range and bearing, a third of whose cost is one unsourced azimuth figure (patrol/PHYSICS.md, Status).
+    Patrol - wingman, range and bearing is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: solved with patrol: it is patrol's job seen through a range and bearing, and a third of its cost comes from one unsourced azimuth figure (patrol/PHYSICS.md, Status).
 
 <p align="center"><img src="../../videos/patrol_range_bearing/pid_output.gif" width="480px"/></p>
 
@@ -81,7 +81,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 Not measured. A PID and an MPC ship and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
 
-The PID is a lead-state estimator feeding the same formation hold the full-observation variant uses. Range with azimuth and elevation is a complete relative-position measurement, so the only unobservable quantity is the lead's heading, which the slot needs because it is expressed in the lead's frame; the estimator takes the lead's velocity as the filtered rate of its position, with the follower's own motion added back, and its heading from that track less the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true state, so it is a full-state bound, not a range-and-bearing controller. On a task defined by what the observation withholds, its score measures information and control together: what the hidden lead state is worth plus what a policy leaves on the table. It never reads the observation, so its per-step costs equal patrol's seed for seed.
+The PID is a lead-state estimator feeding the formation hold patrol uses. Range, azimuth and elevation fix the relative position, so only the lead's heading is hidden, and the slot needs it because the slot is set in the lead's frame; the estimator takes the lead's velocity from its filtered position track, with the follower's own motion added back, and its heading from that track less the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true state, so it is a full-state bound, not a range-and-bearing controller, and its costs equal patrol's seed for seed.
 
 ## Arguments
 

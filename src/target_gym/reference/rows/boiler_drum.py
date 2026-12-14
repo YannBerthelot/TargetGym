@@ -1,7 +1,8 @@
 """The reference ladder's row for ``boiler_drum`` (docs/proposals/task-charter.md, J1).
 
-What the plant's datasheet and balances say, and nothing read from a score. The
-plant is version 5 (boiler_drum/PHYSICS.md): observation ``[level, pressure,
+What the plant's datasheet and balances say, and nothing read from a score.
+The plant is described in boiler_drum/PHYSICS.md;
+observation ``[level, pressure,
 q_steam, fuel_pct, feed_pct, target_level, target_pressure, load_now,
 load_planned, s_to_ramp, fuel_cap_pct, feed_cap_pct]``, action ``[fuel, feed]``
 raw over ``[0, Q_max]`` and ``[0, q_feed_max]``.

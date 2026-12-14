@@ -67,31 +67,29 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 1200 steps.
 
-## Reference and ceiling
-
-What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
-
-| Line | What it is | Cost per step | Trips |
-|---|---|---|---|
-| Best null policy | the cheapest of the simple policies | not current | |
-| Reference | the controller to beat | not current | |
-| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
-| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
-
-Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
-
-The ceiling reads what the policy does not observe: the swing's rate, where the policy reads only the camera's angle; the drive's acceleration. Part of the room may be out of reach of a policy that reads only the observations.
-
 ## Baselines
 
-Recorded over 10 seeds of the 1200-step episode (see [Baseline results](../baseline-results.md)). The reward is a cost, so a return closer to zero is better.
+The expert is the task's shipped controller, frozen as its reference.
 
-| controller | mean return | cost per step |
-|---|---|---|
-| PID | -0.1783 | 0.0001486 |
-| MPC | -0.1471 | 0.0001226 |
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `715d531997` (overhead_crane-v2). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
 
-The MPC beats the PID on 10 of 10 seeds and does not trip the plant on any of them.
+| Baseline | J (USD a step) | Saving | Interval | `long_move` | `short_move` | `off_centre` | Trips |
+|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 0.0004546 | -220.9 % | [-253.0 %, -194.2 %] | -173.9 % | -298.5 % | -190.6 % | 0 |
+| Expert (the frozen reference) | 0.0001417 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 0.0001184 | +17.3 % | [+13.5 %, +23.4 %] | +22.1 % | +11.3 % | +14.0 % | 0 |
+| PPO, 30 runs | 0.02505 | -17582.3 % | [-22467.4 %, -12644.2 %] | -3318.0 % | -38242.1 % | -17893.2 % | 780 |
+| SAC, 30 runs | 0.003867 | -2629.7 % | [-3339.6 %, -1995.9 %] | -2315.6 % | -3183.6 % | -2311.9 % | 426 |
+
+PPO trained 30 runs of 204,800 steps in 95.1 s on 16 CPUs allotted by labd, of the 192 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 18210.8 s on 16 CPUs allotted by labd, of the 192 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The room, the best line's saving over the expert, is +17.3 % [+13.5 %, +23.4 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/overhead_crane.md) also gives the prices and what the task does not model.
 
 ## Arguments
 
