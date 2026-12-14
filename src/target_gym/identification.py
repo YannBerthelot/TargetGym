@@ -130,7 +130,13 @@ def fit(model: str, dt: float, dy, U, theta=None, first=None) -> dict:
         best = r if best is None or r.cost < best.cost else best
     Q, sse = best.x.reshape(n, 3), 2 * best.cost
     jac = best.jac if theta is None else np.delete(best.jac, 2, axis=1)
-    cov = np.linalg.pinv(jac.T @ jac) * sse / max(len(dy) - jac.shape[1], 1)
+    # The covariance from the Jacobian's own pseudo-inverse: forming J'J squares
+    # its condition number, and where a first-order model follows a ramp with tau
+    # far past the window (H16) the k-tau ridge's eigenvalue then sat at pinv's
+    # cutoff, kept on one stack and dropped on another, so k's 3 sigma read 486
+    # or 3e7 for the same fit. (J+)(J+)' is (J'J)+ with the condition unsquared.
+    jinv = np.linalg.pinv(jac)
+    cov = jinv @ jinv.T * sse / max(len(dy) - jac.shape[1], 1)
     lag = _LAG[model]
     out = {"model": model, "k": Q[0, 0], lag: Q[0, 1], "theta": Q[0, 2]}
     if n > 1:
