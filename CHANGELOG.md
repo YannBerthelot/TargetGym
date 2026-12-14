@@ -225,6 +225,18 @@ and its reference, records and card are new. unstable_cstr-v7 is re-stamped in
 place, since no release shipped it. Its charter-era records are
 superseded by the v1 record.
 
+### compressor_surge's expert re-tuned (2026-12-14)
+
+- **Breaking (recorded results).** The speed loop's recipe no longer takes its
+  gain from a runaway fit, so `compressor_surge`'s expert has new speed gains:
+  `kp_speed` 0.094284 to 0.051091 and `ki_speed` 0.037217 to 0.016306 at level
+  1, with the 0.5x and 2x files re-run the same way. The surge loop's gains and
+  the plant do not move, so the task keeps its version.
+- The frozen reference was frozen again with the same law, and the transfer
+  record was run again with AUTO. The reference's design cost reads
+  3.116 ± 0.0018 a step (was 3.111 ± 0.0065), its gaps move by 0.06 points at
+  most, and both gates pass. The expert's design cost moves from 3.855 to 3.821.
+
 ### Hidden plants and certified values for compressor_surge and ph_neutralization (2026-12-08)
 
 The lens program (owner, 2026-12-07): every task gets a hidden plant and a

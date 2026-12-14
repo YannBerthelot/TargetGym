@@ -22,20 +22,22 @@ The design model takes the plenum's speed of sound at suction temperature (compr
 
 ## The reference on these plants
 
-The record (`data/transfer/compressor_surge.json`, rqmc, 256 episodes in 8 replicates a scenario; AUTO's rqmc+anti on normal days, which `scripts/record_transfer.py --method auto` now runs, came after this record was measured) runs the reference on the design model, where it costs 3.111 ± 0.0065 a step, and on every plant. The gap is the plant's cost less the design's on the same random numbers, as a share of the design's; the worst is the worst decile of the eight plants. On the level 1 dev plants the reference trips on 0.00% of episodes on its worst plant (the gate allows 1 in 30), and no null policy beats it at the median.
+The record (`data/transfer/compressor_surge.json`, AUTO: rqmc+anti on normal days and rqmc on the approaches, 256 episodes in 8 replicates a scenario) runs the reference on the design model, where it costs 3.116 ± 0.0018 a step, and on every plant. The gap is the plant's cost less the design's on the same random numbers, as a share of the design's; the worst is the worst decile of the eight plants. On the level 1 dev plants the reference trips on 0.00% of episodes on its worst plant (the gate allows 1 in 30), and no null policy beats it at the median.
 
 | Split | Level | Median gap | Worst gap | Trips |
 |---|---|---|---|---|
 | dev | 1 | +0.24 % | +0.89 % | 0.00% |
 | dev | 2 | +0.70 % | +1.06 % | 0.00% |
-| dev | 3 | +0.92 % | +1.55 % | 0.00% |
-| test | 1 | +0.72 % | +1.11 % | 0.00% |
-| test | 2 | +3.08 % | +5.11 % | 0.00% |
-| test | 3 | +12.06 % | +15.10 % | 0.00% |
+| dev | 3 | +0.92 % | +1.54 % | 0.00% |
+| test | 1 | +0.71 % | +1.11 % | 0.00% |
+| test | 2 | +3.08 % | +5.17 % | 0.00% |
+| test | 3 | +12.09 % | +15.14 % | 0.00% |
 
 No plant trips. On the dev plants, which carry the instruments, the valve's dead time, the surge line's spread and the plenum's heating, the gap stays within +1.6 %. The test plants add the recycle valve's dead band, and at level 3 their gap follows it: +4.1 % at a 1.1 % dead band, +7 to +9 % at about 3 %, and +12 to +15 % at 6 to 9 %, where McMillan's on-off valves posing as throttling valves sit. The reference's anti-surge loop holds its margin through a sticking valve only by recycling more.
 
-The record was re-run on the fixed evaluator (2026-12-08), whose scripted reset now gives a policy its true first reading. Only the shipped expert's line moved, since its first move reads that reading: its largest move is 2.12 standard errors, on dev plant 3 at level 3. The reference's line and the nulls are unchanged, so the figures above and the gates stand.
+The record was re-run on the fixed evaluator (2026-12-08), whose scripted reset now gives a policy its true first reading. Only the shipped expert's line moved, since its first move reads that reading: its largest move is 2.12 standard errors, on dev plant 3 at level 3. The reference's line and the nulls are unchanged, so the figures above and the gates stood.
+
+The record was run again on 2026-12-14, after the expert's speed loop was re-tuned on the recorded stack and the reference re-frozen with the same law. It runs AUTO, so normal days now take antithetic pairs, and the reference's design cost moved from 3.111 ± 0.0065 to 3.116 ± 0.0018, within one standard error of the old record. Its gaps move by 0.06 points at most, and both gates still pass. The expert's line moved with its gains, for example from 3.855 to 3.821 a step on the design model.
 
 ## Left out, and why
 
