@@ -1,6 +1,6 @@
 # 3D holding pattern: the task card
 
-A v1 candidate, not frozen yet; its development stamp is plane3d_racetrack-v11.
+Frozen as `TargetGym/plane3d_racetrack-v1` on 2026-12-15 at commit `86421769e7` (plane3d_racetrack-v11).
 
 ## The job
 
@@ -26,19 +26,19 @@ The cost is in kg of fuel a second, averaged over each whole episode, charged on
 
 The expert is the task's shipped controller, frozen as its reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `cbd762885d` (plane3d_racetrack-v11). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane3d_racetrack-v11). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
 
 | Baseline | J (kg of fuel a second a step) | Saving | Interval | `normal` | `calm` | `moderate_wind` | `high_hold_wind` | `low_hold_wind` | `worst_zone` | `design_wind_low` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Doing nothing (actuators held) | 4673 | -719159.1 % | [-774079.2 %, -663764.0 %] | -731636.3 % | -732573.9 % | -707932.9 % | -744887.5 % | -616686.5 % | -730291.4 % | -619635.3 % | 0 |
+| Doing nothing (actuators held) | 4673 | -719158.5 % | [-774084.0 %, -663758.6 %] | -731633.5 % | -732566.5 % | -707942.2 % | -744892.6 % | -616681.3 % | -730306.7 % | -619626.0 % | 0 |
 | Expert (the frozen reference) | 0.6497 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 0.6267 | +3.0 % | [+2.7 %, +3.2 %] | +3.4 % | +3.3 % | +2.7 % | +2.3 % | +0.8 % | +3.6 % | +0.5 % | 0 |
-| PPO, 30 runs | 2.033e+05 | -31289351.3 % | [-54391779.3 %, -13908117.1 %] | -30753972.7 % | -30794764.7 % | -22921175.3 % | -14575691.6 % | -70720550.1 % | -30203557.5 % | -68647090.7 % | 573 |
-| SAC, 30 runs | 2.169e+04 | -3339042.6 % | [-8692792.4 %, -903816.9 %] | -3246652.9 % | -3257718.9 % | -3305468.4 % | -2796234.4 % | -4572799.7 % | -3232185.2 % | -4849952.8 % | 65 |
+| MPC on the observation | 0.6267 | +3.0 % | [+2.7 %, +3.2 %] | +3.4 % | +3.4 % | +2.6 % | +2.3 % | +0.8 % | +3.5 % | +0.5 % | 0 |
+| PPO, 30 runs | 1.968e+05 | -30287588.6 % | [-47104719.2 %, -17073188.8 %] | -27498879.6 % | -27773365.1 % | -24982967.5 % | -10875526.4 % | -83162805.0 % | -26718029.3 % | -79563123.3 % | 746 |
+| SAC, 30 runs | 1.011e+04 | -1555347.1 % | [-3003177.9 %, -914934.6 %] | -1562637.9 % | -1570109.3 % | -1584349.8 % | -825942.0 % | -2064431.7 % | -1553178.0 % | -2121674.7 % | 8 |
 
-PPO trained 30 runs of 204,800 steps in 509.7 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+PPO trained 30 runs of 204,800 steps in 435.7 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
-SAC trained 30 runs of 204,800 steps in 25538.6 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+SAC trained 30 runs of 204,800 steps in 14615.5 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
@@ -67,3 +67,12 @@ The rest stay unsourced (owner, 2026-12-06: accepted, noted: the band and cap pr
 - The turns a crew flies. A crew turns at the AIM's 25 deg or standard rate on the published pattern; the score lets a policy fly the turns up to the 0.75 NM band wide at less bank, which is where part of the room lies (about 22 deg at the 95th percentile against the expert's 30).
 - The aircraft's mass in a window: 73.5 t in every scenario; green dot moves with the mass only in a stream. Entries and exits: every window starts established on the inbound leg.
 - Little room on the low holds: their reference already flies 225 kt, 5 kt under the 230 kt cap, so the MPC saves 0.5 to 0.8 % there.
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/plane3d_racetrack-v1")
+```
