@@ -119,10 +119,10 @@ The airliner's v1 build under the task protocol, on the owner's picks of
   headline interval.
 - Its v1 record holds five lines on seeds 200 to 209, all on Python 3.14.10 and
   JAX 0.11.2. The observation-only MPC, which moves the expert's level and
-  speed set points within half their bands, saves 0.32 % [0.26 %, 0.39 %] over
+  speed set points within half their bands, saves 0.32 % [0.26 %, 0.38 %] over
   the reference on seeds 200 to 203 of each scenario. Doing nothing costs
-  336 % more. PPO and SAC lose by orders of magnitude, PPO with 501 trips over
-  its 30 runs.
+  337 % more. PPO and SAC lose by orders of magnitude, PPO with 415 trips over
+  its 30 runs. These are the record on the re-tuned attitude loop (2026-12-15).
 - `plane`'s window ends with its flight energy charged or credited at the
   fuel it is worth (`stored_value`, both ways), and its actuators start at
   trim. Neither moves a step, reward or observation of the design model.
