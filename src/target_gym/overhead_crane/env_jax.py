@@ -53,12 +53,14 @@ class OverheadCrane(RegistryExperts, environment.Environment[CraneState, CranePa
         FieldReading("theta", sigma=0.001),
     )
 
-    def __init__(self, integration_method: str = "rk4_5"):
-        # RK4 at five 10 ms substeps (PHYSICS.md, Model) is the plant; the
-        # other families are refused here, at construction.
-        if integration_method != f"rk4_{SUBSTEPS}":
+    def __init__(self, integration_method: str = f"rk4_{SUBSTEPS}"):
+        # RK4 at five 10 ms substeps (PHYSICS.md, Model) is the plant. Another
+        # substep count or integrator (env.integrate) checks its numerics.
+        family, _, count = integration_method.rpartition("_")
+        if not family or not count.isdigit() or int(count) < 1:
             raise ValueError(
-                f"overhead_crane integrates rk4_{SUBSTEPS} only, got {integration_method!r}"
+                f"overhead_crane: an integration setting is <method>_<N>, "
+                f"got {integration_method!r}"
             )
         self.obs_shape = (5,)
         self.integration_method = integration_method
@@ -82,7 +84,9 @@ class OverheadCrane(RegistryExperts, environment.Environment[CraneState, CranePa
         if params is None:
             params = self.default_params
         applied, state = actuate(self, state, jnp.reshape(action, (1,)), params)
-        new_state = compute_next_state(applied[0], state, params)
+        new_state = compute_next_state(
+            applied[0], state, params, self.integration_method
+        )
         new_state, reward, terminated, info = finish_step(
             self, key, state, new_state, params
         )
