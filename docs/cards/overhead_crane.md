@@ -1,6 +1,6 @@
 # Overhead crane: the task card
 
-Frozen as `TargetGym/overhead_crane-v1` on 2026-12-08 at commit `bf59d4f56f` (overhead_crane-v2).
+A v1 candidate, not frozen yet; its development stamp is overhead_crane-v2.
 
 ## The job
 
@@ -22,19 +22,19 @@ The cost is in USD, averaged over each whole episode. The score is the saving ov
 
 The expert is the task's shipped controller, frozen as its reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `715d531997` (overhead_crane-v2). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `de2e1172b2` (overhead_crane-v2). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
 
 | Baseline | J (USD a step) | Saving | Interval | `long_move` | `short_move` | `off_centre` | Trips |
 |---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 0.0004546 | -220.9 % | [-253.0 %, -194.2 %] | -173.9 % | -298.5 % | -190.6 % | 0 |
 | Expert (the frozen reference) | 0.0001417 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 0.0001184 | +17.3 % | [+13.5 %, +23.4 %] | +22.1 % | +11.3 % | +14.0 % | 0 |
-| PPO, 30 runs | 0.02505 | -17582.3 % | [-22467.4 %, -12644.2 %] | -3318.0 % | -38242.1 % | -17893.2 % | 780 |
-| SAC, 30 runs | 0.003867 | -2629.7 % | [-3339.6 %, -1995.9 %] | -2315.6 % | -3183.6 % | -2311.9 % | 426 |
+| PPO, 30 runs | 0.02848 | -20001.7 % | [-25240.3 %, -14625.2 %] | -3882.1 % | -44546.1 % | -16422.8 % | 701 |
+| SAC, 30 runs | 0.002992 | -2011.9 % | [-2633.2 %, -1517.4 %] | -1756.9 % | -2362.4 % | -2079.4 % | 384 |
 
-PPO trained 30 runs of 204,800 steps in 95.1 s on 16 CPUs allotted by labd, of the 192 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+PPO trained 30 runs of 204,800 steps in 101 s on 16 CPUs allotted by labd, of the 16 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
-SAC trained 30 runs of 204,800 steps in 18210.8 s on 16 CPUs allotted by labd, of the 192 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+SAC trained 30 runs of 204,800 steps in 9668.6 s on 16 CPUs allotted by labd, of the 16 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
@@ -63,12 +63,3 @@ The rest stay unsourced (owner, 2026-12-08, 'Accept all, noted': the 50 ms decis
 - A price on the drive's wear and reversals. Moves are free.
 - The payload hanging on its rigging below the hook, a double pendulum (US 8,235,229 B2): the hidden-plant catalogue carries it as a test-only deviation.
 - Hoisting and rope stretch: the rope is fixed during travel, and no scenario hoists. The bridge's own travel and the trolley's skew are left out too.
-
-## Use it
-
-```python
-import gymnasium
-import target_gym
-
-env = gymnasium.make("TargetGym/overhead_crane-v1")
-```
