@@ -74,7 +74,10 @@ kept no checkpoint.
   in checkpointed eighths this time, where the first record trained them in one
   call, and their lines moved with that: PPO from -17,582 % to -20,002 %, SAC
   from -2,630 % to -2,012 %. PPO trained again in one call on the new plant
-  gives the first record's J, 0.0250479, exactly.
+  gives the first record's J, 0.0250479, exactly. A learned line reproduces bit
+  for bit only on its own training path, in one call or in the same chunks; the
+  records since 2026-12-09 stand as trained (owner, 2026-12-15, "Accept the
+  rounding").
 
 ## [0.8.0] - 2026-12-10 (beta)
 
