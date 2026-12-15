@@ -93,6 +93,13 @@ kept no checkpoint.
   `plane3d_racetrack-v11`, `plane3d_figure8-v8`, `patrol-v7`,
   `patrol_range_bearing-v7`, `formation-v6` and `wake_surf-v4`. Each stamp's
   note in `data/env_versions/` says what moved.
+- The attitude loop's pitch integral gain is re-tuned on the A320-233 airframe
+  with its fuel law, by the inner loop's own recipe: `InnerLoop.Ki_theta` moves
+  from 0.0637 to 0.0318 (owner, 2026-12-15, "Ship 0.0318 now"). The versions
+  above carry it, re-stamped in place since none was released, and every
+  aircraft reference is re-frozen with the same law. `plane-v1` and
+  `plane3d_racetrack-v1` are recorded and frozen again on it, and the
+  aircraft's unscored lines and transfer records are run again.
 
 Upgrade notes: a number quoted on one of the 0.8.0 aircraft versions does not
 carry over to its new version; run it again there.
