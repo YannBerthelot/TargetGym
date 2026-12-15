@@ -1,6 +1,6 @@
 # Overhead crane: the task card
 
-A v1 candidate, not frozen yet; its development stamp is overhead_crane-v2.
+Frozen as `TargetGym/overhead_crane-v1` on 2026-12-15 at commit `1054859beb` (overhead_crane-v2).
 
 ## The job
 
@@ -63,3 +63,12 @@ The rest stay unsourced (owner, 2026-12-08, 'Accept all, noted': the 50 ms decis
 - A price on the drive's wear and reversals. Moves are free.
 - The payload hanging on its rigging below the hook, a double pendulum (US 8,235,229 B2): the hidden-plant catalogue carries it as a test-only deviation.
 - Hoisting and rope stretch: the rope is fixed during travel, and no scenario hoists. The bridge's own travel and the trolley's skew are left out too.
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/overhead_crane-v1")
+```
