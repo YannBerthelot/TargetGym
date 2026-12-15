@@ -1,6 +1,6 @@
 # Altitude hold: the task card
 
-Frozen as `TargetGym/plane-v1` on 2026-12-07 at commit `27da32d371` (plane-v8).
+A v1 candidate, not frozen yet; its development stamp is plane-v8.
 
 0.8.0 shipped plane-v7 before these changes, so they are plane-v8. It changed on 2026-12-06: the A320-233 plant and fuel law of PRs 239 and 251, the end energy charged both ways (owner, 2026-12-06, protocol item 1), and the actuators starting at trim. The last two moved no step, reward or observation of the design model.
 
@@ -71,12 +71,3 @@ The rest stay unsourced (owner, 2026-12-07: accepted, noted: the cost index (30 
 - The minimum speed. The plant does not hold VLS, 1.23 to 1.28 times the 1 g stall (Airbus Safety First #24); the speed band keeps every line far above it.
 - The arrival time. A window prices time by the cost index alone; ATC's sequencing and the flight's schedule are outside it.
 - The centre of gravity and the fuel's place. A window flies its scenario's mass, which the burn lightens; the centre of gravity stays at 29 % MAC.
-
-## Use it
-
-```python
-import gymnasium
-import target_gym
-
-env = gymnasium.make("TargetGym/plane-v1")
-```
