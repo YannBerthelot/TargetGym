@@ -30,7 +30,7 @@ A slower engine (the design engine already takes the certification's 5 s from fl
 
 ## The record
 
-`data/transfer/plane.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 256 episodes each. It is on `rqmc`: the evaluator's pick for plane is `rqmc+anti` on six of its scenarios, but `certified.sample`, which pairs plant and design episodes, does not run the "+" methods yet.
+`data/transfer/plane.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 256 episodes each. It is on AUTO, the evaluator's pick for plane: `rqmc+anti` on six of its scenarios and `rqmc` on the other three (`certified.AUTO`).
 
 Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: doing nothing costs 4.7 times as much, and every constant demand thousands of times as much. No episode trips at levels 2 and 3 either, on either split.
 
@@ -42,6 +42,8 @@ The gap to the design model, as a share of the reference's design value (1.0032)
 | 2 | +0.19 % | +0.66 % | +0.19 % | +0.90 % |
 | 3 | +0.34 % | +1.02 % | +0.30 % | +1.44 % |
 
-Each gap is measured to within 6e-6. At level 3 the median gap is about the room an MPC finds on the design model (0.32 %, plane's v1 record), so a policy that wins that room on the design model can lose it to the instruments. The gap follows the airspeed indicator's bias: on the level 3 plants, the three that read more than 5.8 m/s high cost +1.0 to +1.4 %, and the four that read more than 4.5 m/s low cost less than the design model (-0.03 to -0.57 %). The test plants' worst decile is test plant 1, whose indicator reads 6.8 m/s high, not their dead band: test plant 4 has the largest dead band (0.9 % of span) and a gap of +1.08 %, near dev plant 3's +1.02 % with a similar bias and no dead band.
+Each gap is measured to within 5e-6. At level 3 the median gap is about the room an MPC finds on the design model (0.32 %, plane's v1 record), so a policy that wins that room on the design model can lose it to the instruments. The gap follows the airspeed indicator's bias: on the level 3 plants, the three that read more than 5.8 m/s high cost +1.0 to +1.4 %, and the four that read more than 4.5 m/s low cost less than the design model (-0.03 to -0.57 %). The test plants' worst decile is test plant 1, whose indicator reads 6.8 m/s high, not their dead band: test plant 4 has the largest dead band (0.9 % of span) and a gap of +1.08 %, near dev plant 3's +1.02 % with a similar bias and no dead band.
 
 The record was run again on 2026-12-08, after the fix that lets the scripted reset read its plant's state. Over its 176 plant values and gaps, the largest move was 2.5 standard errors (the reference's gap on test plant 6 at level 1, 2e-6 of the design value), as chance gives over that many, and no gate or figure on this page changed.
+
+The record was run again on 2026-12-15, after the attitude loop's pitch integral gain was re-tuned to 0.0318, the reference re-frozen with the same law and `plane-v1` frozen again (plane-v8 re-stamped in place). It now runs AUTO, whose antithetic pairs cut the design value's standard error from 3.7e-5 to 1.2e-5. The design value moves from 1.00323 to 1.00322 a step, every gap by 0.02 point at most, and both gates still pass, so the figures above stand.
