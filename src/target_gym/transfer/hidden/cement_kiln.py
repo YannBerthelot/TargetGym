@@ -85,13 +85,17 @@ class HotMealKiln(CementKiln):
         fed = _fed(params)
         # Decided now where params are known. The march runs as one compiled
         # executable, which runs at once even inside a trace: evaluated op by op,
-        # JAX 0.6.2 has no eager rule for a primitive inside its scan.
+        # JAX 0.6.2 has no eager rule for a primitive inside its scan. It is
+        # lowered with jit on even where the caller turned it off
+        # (certified.reset_draws): with jit off a scan runs as a Python loop, so
+        # the lowering unrolled the 4,000-step march and its compile took 127 GB.
         leaves = jax.tree_util.tree_leaves(fed)
         if any(isinstance(x, jax.core.Tracer) for x in leaves):
             past = None  # traced params: line_out_coal decides in the program
         else:
-            march = jax.jit(steady_profile).lower(fed).compile()
-            T_solid, _, _, lime = march(fed)
+            with jax.disable_jit(False):
+                march = jax.jit(steady_profile).lower(fed).compile()
+                T_solid, _, _, lime = march(fed)
             with jax.ensure_compile_time_eval():
                 past = _past_trip(T_solid, lime, fed)
         if (
