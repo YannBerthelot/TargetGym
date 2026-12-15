@@ -79,10 +79,9 @@ HELD_BY_ITS_EXPERT = {
     "wake_surf": "as patrol, in 27 steps",
 }
 #: Fails the step contract today: a finding, strict so that a fix shows.
-STEP_TOO_COARSE = {
-    "unstable_cstr": "at rk4_4 under its expert the cost moves 0.13 % when the step is "
-    "halved (2.8704 against 2.8667 over 1000 steps, 2026-11-23)",
-}
+#: unstable_cstr's entry left on 2026-12-15: unstable_cstr-v8 passes (XPASS on
+#: JAX 0.6.2 and 0.11.2; owner, "Remove the entry").
+STEP_TOO_COARSE: dict[str, str] = {}
 
 
 def _cases(skipped, failing):
