@@ -32,20 +32,22 @@ As on plane: a slower engine (the design engine already takes the certification'
 
 ## The record
 
-`data/transfer/plane_sine.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 256 episodes each, on `rqmc` (as plane's: `certified.sample`, which pairs plant and design episodes, does not run the "+" methods yet). plane_sine has no v1 record, so the record has no separate expert line: its reference is the shipped expert.
+`data/transfer/plane_sine.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 256 episodes each, on AUTO, which takes `rqmc` for plane_sine (`certified.AUTO`). plane_sine has no v1 record, so the record has no separate expert line: its reference is the shipped expert.
 
-Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: doing nothing costs 454 times as much, and every constant demand at least 5 000 times as much. No episode trips at levels 2 and 3 either, on either split.
+Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: doing nothing costs 436 times as much, and every constant demand at least 4 000 times as much. No episode trips at levels 2 and 3 either, on either split.
 
-The gap to the design model, as a share of the reference's design value (56.86), at the median plant and over the worst decile:
+The gap to the design model, as a share of the reference's design value (58.61), at the median plant and over the worst decile:
 
 | Level | dev median | dev worst | test median | test worst |
 | --- | --- | --- | --- | --- |
-| 1 | +11.1 % | +26.9 % | +7.4 % | +28.9 % |
-| 2 | +27.4 % | +55.2 % | +37.8 % | +68.1 % |
-| 3 | +67.1 % | +184.8 % | +94.7 % | +153.9 % |
+| 1 | +12.3 % | +28.8 % | +8.2 % | +30.6 % |
+| 2 | +30.6 % | +59.0 % | +41.2 % | +71.1 % |
+| 3 | +71.9 % | +189.1 % | +99.0 % | +158.2 % |
 
-Each gap is measured to within 0.08 % of the design value, and to within 0.16 % on one level 1 dev plant and 0.3 % on one level 3 test plant.
+Each gap is measured to within 0.11 % of the design value, and to within 0.16 % on one level 1 dev plant and 0.4 % on one level 3 test plant.
 
 The record was run again on 2026-12-08, after the fix that lets the scripted reset read its plant's state. Over its 176 plant values and gaps, the largest move was 2.1 standard errors (the reference's gap on test plant 4 at level 1), as chance gives over that many, and no gate changed.
 
-The gaps are far larger than plane's (+0.3 % at level 3), and the altimeter's static-port delay sets them. It is drawn up to 2 s and rounded to whole steps, so each plant's altimeter is 0, 1 or 2 steps late. Over all 48 plants, the median gap is -2.1 % with no delay, +29 % with 1 s and +123 % with 2 s. plane's cruise holds one altitude, where a late altimeter costs little; plane_sine's reference follows a sinusoid in altitude, so it tracks the target late by the lag. These gaps are upper estimates: the lag's only figure is a lag can's, and a modern airliner's air data modules sit beside their probes on short lines, so its lag is likely shorter (owner, 2026-12-08). They are the shipped expert's response to that error, not a hidden-env defect: no plant starts past a trip, and none trips.
+The record was run again on 2026-12-15, after the attitude loop's pitch integral gain was re-tuned to 0.0318 on the A320-233 airframe with its fuel law (plane_sine-v7 re-stamped in place), on AUTO, which keeps `rqmc` here. The design value moves from 56.86 to 58.61 (+3.1 %), every gap widens by 0.8 to 4.8 points, and both gates still pass.
+
+The gaps are far larger than plane's (+0.3 % at level 3), and the altimeter's static-port delay sets them. It is drawn up to 2 s and rounded to whole steps, so each plant's altimeter is 0, 1 or 2 steps late. Over all 48 plants, the median gap is -1.1 % with no delay, +31 % with 1 s and +144 % with 2 s. plane's cruise holds one altitude, where a late altimeter costs little; plane_sine's reference follows a sinusoid in altitude, so it tracks the target late by the lag. These gaps are upper estimates: the lag's only figure is a lag can's, and a modern airliner's air data modules sit beside their probes on short lines, so its lag is likely shorter (owner, 2026-12-08). They are the shipped expert's response to that error, not a hidden-env defect: no plant starts past a trip, and none trips.
