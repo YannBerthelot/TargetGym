@@ -71,19 +71,19 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The expert is the task's shipped controller, frozen as its reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `715d531997` (overhead_crane-v2). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `de2e1172b2` (overhead_crane-v2). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
 
 | Baseline | J (USD a step) | Saving | Interval | `long_move` | `short_move` | `off_centre` | Trips |
 |---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 0.0004546 | -220.9 % | [-253.0 %, -194.2 %] | -173.9 % | -298.5 % | -190.6 % | 0 |
 | Expert (the frozen reference) | 0.0001417 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 0.0001184 | +17.3 % | [+13.5 %, +23.4 %] | +22.1 % | +11.3 % | +14.0 % | 0 |
-| PPO, 30 runs | 0.02505 | -17582.3 % | [-22467.4 %, -12644.2 %] | -3318.0 % | -38242.1 % | -17893.2 % | 780 |
-| SAC, 30 runs | 0.003867 | -2629.7 % | [-3339.6 %, -1995.9 %] | -2315.6 % | -3183.6 % | -2311.9 % | 426 |
+| PPO, 30 runs | 0.02848 | -20001.7 % | [-25240.3 %, -14625.2 %] | -3882.1 % | -44546.1 % | -16422.8 % | 701 |
+| SAC, 30 runs | 0.002992 | -2011.9 % | [-2633.2 %, -1517.4 %] | -1756.9 % | -2362.4 % | -2079.4 % | 384 |
 
-PPO trained 30 runs of 204,800 steps in 95.1 s on 16 CPUs allotted by labd, of the 192 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+PPO trained 30 runs of 204,800 steps in 101 s on 16 CPUs allotted by labd, of the 16 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
-SAC trained 30 runs of 204,800 steps in 18210.8 s on 16 CPUs allotted by labd, of the 192 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+SAC trained 30 runs of 204,800 steps in 9668.6 s on 16 CPUs allotted by labd, of the 16 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 

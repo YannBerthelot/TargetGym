@@ -1,10 +1,10 @@
 {
-  "commit": "bf59d4f56ff5c0e44851be0092987eee8ef56cde",
-  "frozen": "2026-12-08",
+  "commit": "1054859beb2949d34bae276684ea0900c78a54c6",
+  "frozen": "2026-12-15",
   "id": "TargetGym/overhead_crane-v1",
   "parts": {
-    "plant": "43b807967608cea3",
-    "reference": "fb51a9ee3ebb32a5",
+    "plant": "43a554834eb11fd0",
+    "reference": "0fc5b73087c148d3",
     "scoring": "77df9b679e6c550c"
   },
   "scoring": {
