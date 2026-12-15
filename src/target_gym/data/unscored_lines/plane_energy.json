@@ -1,11 +1,11 @@
 {
- "commit": "8b420e0fd19960283198d592974f762cd231e30d",
+ "commit": "4e0e76ca5f54b74787d019a0a9e26f555b8d1980",
  "lines": {
   "expert": {
-   "J": 0.0026505839489094317,
-   "J_reference": 0.0026505839489094317,
+   "J": 0.0029190281340780583,
+   "J_reference": 0.0029190281340780583,
    "beats_reference": false,
-   "commit": "8b420e0fd19960283198d592974f762cd231e30d",
+   "commit": "4e0e76ca5f54b74787d019a0a9e26f555b8d1980",
    "probability_of_improvement": 0.0,
    "read_state": false,
    "saving": 0.0,
@@ -15,8 +15,8 @@
    ],
    "scenarios": [
     {
-     "J_policy": 0.0026505839489094317,
-     "J_reference": 0.0026505839489094317,
+     "J_policy": 0.0029190281340780583,
+     "J_reference": 0.0029190281340780583,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
@@ -25,7 +25,7 @@
      "weight": 1.0
     }
    ],
-   "scoring_seconds": 11.7,
+   "scoring_seconds": 17.9,
    "stack": {
     "jax": "0.11.2",
     "python": "3.14.10"
@@ -34,30 +34,30 @@
    "worst": "normal"
   },
   "mpc": {
-   "J": 0.001569367551685264,
-   "J_reference": 0.0029227353427185992,
+   "J": 0.0024764285345792005,
+   "J_reference": 0.002944896283240921,
    "beats_reference": false,
-   "commit": "8b420e0fd19960283198d592974f762cd231e30d",
-   "probability_of_improvement": 1.0,
+   "commit": "4e0e76ca5f54b74787d019a0a9e26f555b8d1980",
+   "probability_of_improvement": 0.75,
    "read_state": false,
-   "saving": 0.4630483544823776,
+   "saving": 0.15907784302208494,
    "saving_ci": [
-    -0.023921928364263767,
-    0.7003803411360467
+    -0.1753800249895141,
+    0.45870975850068474
    ],
    "scenarios": [
     {
-     "J_policy": 0.001569367551685264,
-     "J_reference": 0.0029227353427185992,
+     "J_policy": 0.0024764285345792005,
+     "J_reference": 0.002944896283240921,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": 0.4630483544823776,
+     "saving": 0.15907784302208494,
      "scenario": "normal",
      "weight": 1.0
     }
    ],
-   "scoring_seconds": 454.7,
+   "scoring_seconds": 205.5,
    "seeds": [
     200,
     201,
@@ -73,8 +73,8 @@
   }
  },
  "parts": {
-  "plant": "052c245ca99960eb",
-  "reference": "99a2faaa4f493e58",
+  "plant": "91195493a6c74503",
+  "reference": "cae2d71890eb7df4",
   "scoring": "8c29d95923a937a1"
  },
  "seeds": [

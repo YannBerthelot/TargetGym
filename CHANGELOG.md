@@ -64,6 +64,20 @@ kept no checkpoint.
   no trip; PPO and SAC lose to it. Its hidden plants carry the sway camera's
   delay on every split and the payload's rigging, a double pendulum, on the
   test split only. See its [card](docs/cards/overhead_crane.md).
+- `overhead_crane` takes any integration setting (owner, 2026-12-14, "Open the
+  crane to rk4_N"): `rk4_N` runs its own ramped RK4 with N substeps, and any
+  other setting goes through `integrate_dynamics`. The default stays `rk4_5`,
+  bit for bit the plant it was, so `overhead_crane-v2` is re-stamped in place
+  (unreleased) and the reference re-frozen with the same law. The v1 record was
+  run again on the re-stamped plant and the task frozen again: the expert, the
+  MPC and doing nothing reproduce their lines bit for bit. PPO and SAC trained
+  in checkpointed eighths this time, where the first record trained them in one
+  call, and their lines moved with that: PPO from -17,582 % to -20,002 %, SAC
+  from -2,630 % to -2,012 %. PPO trained again in one call on the new plant
+  gives the first record's J, 0.0250479, exactly. A learned line reproduces bit
+  for bit only on its own training path, in one call or in the same chunks; the
+  records since 2026-12-09 stand as trained (owner, 2026-12-15, "Accept the
+  rounding").
 
 ### `plane3d_racetrack` joins the scored suite, and the aircraft versions move up one
 
@@ -82,6 +96,13 @@ kept no checkpoint.
   `plane3d_racetrack-v11`, `plane3d_figure8-v8`, `patrol-v7`,
   `patrol_range_bearing-v7`, `formation-v6` and `wake_surf-v4`. Each stamp's
   note in `data/env_versions/` says what moved.
+- The attitude loop's pitch integral gain is re-tuned on the A320-233 airframe
+  with its fuel law, by the inner loop's own recipe: `InnerLoop.Ki_theta` moves
+  from 0.0637 to 0.0318 (owner, 2026-12-15, "Ship 0.0318 now"). The versions
+  above carry it, re-stamped in place since none was released, and every
+  aircraft reference is re-frozen with the same law. `plane-v1` and
+  `plane3d_racetrack-v1` are recorded and frozen again on it, and the
+  aircraft's unscored lines and transfer records are run again.
 
 Upgrade notes: a number quoted on one of the 0.8.0 aircraft versions does not
 carry over to its new version; run it again there.
@@ -98,10 +119,10 @@ The airliner's v1 build under the task protocol, on the owner's picks of
   headline interval.
 - Its v1 record holds five lines on seeds 200 to 209, all on Python 3.14.10 and
   JAX 0.11.2. The observation-only MPC, which moves the expert's level and
-  speed set points within half their bands, saves 0.32 % [0.26 %, 0.39 %] over
+  speed set points within half their bands, saves 0.32 % [0.26 %, 0.38 %] over
   the reference on seeds 200 to 203 of each scenario. Doing nothing costs
-  336 % more. PPO and SAC lose by orders of magnitude, PPO with 501 trips over
-  its 30 runs.
+  337 % more. PPO and SAC lose by orders of magnitude, PPO with 415 trips over
+  its 30 runs. These are the record on the re-tuned attitude loop (2026-12-15).
 - `plane`'s window ends with its flight energy charged or credited at the
   fuel it is worth (`stored_value`, both ways), and its actuators start at
   trim. Neither moves a step, reward or observation of the design model.

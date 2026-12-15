@@ -1,8 +1,8 @@
 # Altitude hold: the task card
 
-A v1 candidate, not frozen yet; its development stamp is plane-v8.
+Frozen as `TargetGym/plane-v1` on 2026-12-15 at commit `86421769e7` (plane-v8).
 
-0.8.0 shipped plane-v7 before these changes, so they are plane-v8. It changed on 2026-12-06: the A320-233 plant and fuel law of PRs 239 and 251, the end energy charged both ways (owner, 2026-12-06, protocol item 1), and the actuators starting at trim. The last two moved no step, reward or observation of the design model.
+0.8.0 shipped plane-v7 before these changes, so they are plane-v8. It changed on 2026-12-06: the A320-233 plant and fuel law of PRs 239 and 251, the end energy charged both ways (owner, 2026-12-06, protocol item 1), and the actuators starting at trim. The last two moved no step, reward or observation of the design model. On 2026-12-15 its attitude loop's pitch integral gain was re-tuned to 0.0318 by the inner loop's recipe on that airframe (owner, 'Ship 0.0318 now'), and the task was recorded and frozen again on it.
 
 ## The job
 
@@ -30,19 +30,19 @@ The cost is in seconds of the reference cruise's fuel and time, averaged over ea
 
 The expert is the task's shipped controller, frozen as its reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `3c44c0e2be` (plane-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
 
 | Baseline | J (seconds of the reference cruise's fuel and time a step) | Saving | Interval | `normal` | `calm` | `heavy_high` | `light_low` | `worst_zone` | `long_zone` | `wave_downdraft` | `wave_headwind_loss` | `severe_zone` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Doing nothing (actuators held) | 4.391 | -336.3 % | [-441.4 %, -231.4 %] | -310.4 % | -288.6 % | -299.2 % | -365.5 % | -624.2 % | -339.8 % | -1056.6 % | -817.5 % | -4937.1 % | 0 |
+| Doing nothing (actuators held) | 4.401 | -337.3 % | [-442.5 %, -232.3 %] | -311.4 % | -289.7 % | -299.9 % | -368.2 % | -624.0 % | -340.9 % | -1046.1 % | -821.8 % | -4802.6 % | 0 |
 | Expert (the frozen reference) | 1.006 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 1.008 | +0.3 % | [+0.3 %, +0.4 %] | +0.3 % | +0.3 % | +0.5 % | +0.1 % | +0.3 % | +0.3 % | +0.3 % | +0.2 % | +8.6 % | 0 |
-| PPO, 30 runs | 6.575e+05 | -65337196.8 % | [-113334985.5 %, -26130360.7 %] | -59193717.6 % | -61485933.5 % | -23075057.2 % | -174925833.1 % | -57365451.9 % | -58671726.5 % | -59064245.7 % | -57825580.0 % | -37906668.3 % | 501 |
-| SAC, 30 runs | 4475 | -444600.3 % | [-1005221.8 %, -117940.8 %] | -430492.9 % | -431331.7 % | -420211.5 % | -641631.8 % | -424106.6 % | -429066.4 % | -435077.6 % | -420391.9 % | -497057.0 % | 1 |
+| MPC on the observation | 1.008 | +0.3 % | [+0.3 %, +0.4 %] | +0.3 % | +0.3 % | +0.5 % | +0.1 % | +0.3 % | +0.3 % | +0.3 % | +0.2 % | +9.9 % | 0 |
+| PPO, 30 runs | 3.937e+05 | -39125195.3 % | [-73646186.9 %, -11910474.6 %] | -36588827.0 % | -36601520.3 % | -30610320.6 % | -78938624.9 % | -35548834.8 % | -37353370.0 % | -36360488.9 % | -35720084.2 % | -24654716.2 % | 415 |
+| SAC, 30 runs | 5351 | -531644.2 % | [-1285638.1 %, -157513.7 %] | -428331.0 % | -432312.2 % | -1341775.5 % | -774500.1 % | -424476.3 % | -426602.7 % | -922063.6 % | -671536.0 % | -1024846.0 % | 11 |
 
-PPO trained 30 runs of 204,800 steps in 413 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+PPO trained 30 runs of 204,800 steps in 374.8 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
-SAC trained 30 runs of 204,800 steps in 23657.9 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+SAC trained 30 runs of 204,800 steps in 13206 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
@@ -71,3 +71,12 @@ The rest stay unsourced (owner, 2026-12-07: accepted, noted: the cost index (30 
 - The minimum speed. The plant does not hold VLS, 1.23 to 1.28 times the 1 g stall (Airbus Safety First #24); the speed band keeps every line far above it.
 - The arrival time. A window prices time by the cost index alone; ATC's sequencing and the flight's schedule are outside it.
 - The centre of gravity and the fuel's place. A window flies its scenario's mass, which the burn lightens; the centre of gravity stays at 29 % MAC.
+
+## Use it
+
+```python
+import gymnasium
+import target_gym
+
+env = gymnasium.make("TargetGym/plane-v1")
+```
