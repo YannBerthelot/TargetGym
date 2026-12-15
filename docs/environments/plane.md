@@ -95,7 +95,7 @@ SAC trained 30 runs of 204,800 steps in 13206 s on 8 CPUs allotted by labd, of t
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
-The room, the best line's saving over the expert, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+The room, the best line's saving over the expert, is +0.3 % [+0.3 %, +0.4 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
 The [task card](../cards/plane.md) also gives the prices and what the task does not model.
 
