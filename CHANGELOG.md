@@ -64,6 +64,17 @@ kept no checkpoint.
   no trip; PPO and SAC lose to it. Its hidden plants carry the sway camera's
   delay on every split and the payload's rigging, a double pendulum, on the
   test split only. See its [card](docs/cards/overhead_crane.md).
+- `overhead_crane` takes any integration setting (owner, 2026-12-14, "Open the
+  crane to rk4_N"): `rk4_N` runs its own ramped RK4 with N substeps, and any
+  other setting goes through `integrate_dynamics`. The default stays `rk4_5`,
+  bit for bit the plant it was, so `overhead_crane-v2` is re-stamped in place
+  (unreleased) and the reference re-frozen with the same law. The v1 record was
+  run again on the re-stamped plant and the task frozen again: the expert, the
+  MPC and doing nothing reproduce their lines bit for bit. PPO and SAC trained
+  in checkpointed eighths this time, where the first record trained them in one
+  call, and their lines moved with that: PPO from -17,582 % to -20,002 %, SAC
+  from -2,630 % to -2,012 %. PPO trained again in one call on the new plant
+  gives the first record's J, 0.0250479, exactly.
 
 ### `plane3d_racetrack` joins the scored suite, and the aircraft versions move up one
 
