@@ -36,6 +36,14 @@ from target_gym.plane3d.env import compute_reward_terms_heading, wrap_angle
 from target_gym.reward import trip_cost
 
 KEY = jax.random.PRNGKey(0)
+#: How far a wingman's state may part from patrol's follower's, batched or not.
+#: The lead's wake reads the follower's height above a vortex as a difference of
+#: float32 altitudes near 9,170 m, where one step is 2^-10 m (0.98 mm); a few
+#: metres from a vortex leg that moves the induced gust by about 2e-4 of itself.
+#: JAX 0.11's step batched over the wingmen rounds it apart from patrol's single
+#: one by up to 1.9e-4 (the wake's gust, two wingmen, 2026-12-15; owner, "rtol
+#: 5e-4, reasoned").
+WAKE_RTOL = 5e-4
 #: Two ULPs at 1: a small angle summed from terms near 1 rounds to this, not to a
 #: fraction of itself.
 FLOAT32_ULP = 2.4e-7
@@ -215,7 +223,7 @@ def test_with_the_autopilot_in_the_lead_seat_each_wingman_flies_a_patrol(k, sigm
                 jax.tree.leaves((_wingman(new, i), new.lead)),
             ):
                 np.testing.assert_allclose(
-                    np.asarray(a), np.asarray(b), rtol=1e-5, atol=FLOAT32_ULP
+                    np.asarray(a), np.asarray(b), rtol=WAKE_RTOL, atol=FLOAT32_ULP
                 )
         obs, state, memory = obs2, new, new_memory
 

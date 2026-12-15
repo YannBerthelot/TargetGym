@@ -1,16 +1,16 @@
 {
- "commit": "f2ffdf65bc31f70524d463af6b0e1c4da1d1abe4",
+ "commit": "a4fb92b48a9b0911085868552ae6feb92ef8747a",
  "dirty": false,
  "env": "patrol_range_bearing-v7",
- "expert": "32bd2e3177961191",
- "fingerprint": "9e2656b402a31e0a",
+ "expert": "7f9202eb0447f239",
+ "fingerprint": "d0cf639921e5e0d1",
  "format": 1,
- "generated": "2026-12-14T15:49:31+00:00",
+ "generated": "2026-12-15T10:21:28+00:00",
  "kind": "expert",
  "params": {
   "sensor_noise_scale": 1.0
  },
  "rung": "expert",
- "stamp": "89055d4d6b2a9ed6",
+ "stamp": "3c72a5273ef50cb8",
  "task": "patrol_range_bearing"
 }
