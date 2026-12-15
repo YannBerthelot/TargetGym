@@ -1,5 +1,5 @@
 {
-  "fingerprint": "43b807967608cea3",
-  "note": "overhead_crane-v2, re-stamped in place (2026-12-08): a trip's restart now makes the same move again on the same rope (OUTSIDE_WORLD, restart_plant); the env class names its integrator. v2 was never released, so it keeps its number",
-  "stamped": "2026-12-08T15:08:33+00:00"
+  "fingerprint": "43a554834eb11fd0",
+  "note": "overhead_crane-v2, re-stamped in place (2026-12-15): the env takes any integration setting for the numerical checks (rk4_N by its own ramped RK4, others through integrate_dynamics with the ramp as a state; owner, 2026-12-14, \"Open the crane to rk4_N\"). Its default rk4_5 runs bit for bit as before (300 ramped steps compare equal on JAX 0.6.2 and 0.11.2), so behaviour is unchanged. v2 was never released, so it keeps its number. Earlier: a trip's restart makes the same move again on the same rope (OUTSIDE_WORLD, restart_plant); the env class names its integrator (2026-12-08).",
+  "stamped": "2026-12-15T09:47:02+00:00"
 }

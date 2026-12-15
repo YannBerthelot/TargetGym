@@ -43,10 +43,12 @@ The gap to the design model, as a share of the reference's design value (0.6506)
 
 | Level | dev median | dev worst | test median | test worst |
 | --- | --- | --- | --- | --- |
-| 1 | -0.05 % | +0.35 % | -0.15 % | +0.30 % |
-| 2 | -0.09 % | +0.73 % | -0.29 % | +0.67 % |
-| 3 | -0.09 % | +1.61 % | -0.41 % | +1.04 % |
+| 1 | -0.05 % | +0.35 % | -0.15 % | +0.31 % |
+| 2 | -0.09 % | +0.73 % | -0.29 % | +0.65 % |
+| 3 | -0.10 % | +1.31 % | -0.41 % | +1.01 % |
 
-Each gap is measured to within 0.13 % of the design value. The gap follows the airspeed system's error. A plant whose indicator reads low flies faster than it shows and burns more: at level 3, dev plant 4, reading 2.5 % low, costs +1.61 %, and test plant 2, reading 2.3 % low, +1.04 %. A plant whose indicator reads high flies slower and burns less than the design model, down to -0.83 % (test plant 6, reading 2.6 % high). The static port's delay costs nothing here: dev plants 3 and 6, delayed two steps, cost -0.65 % and -0.58 %. Neither does the altimetry error, since the aircraft starts on the level its altimeter shows. Starting on the true level instead, as the first record of 2026-12-08 did, the worst dev plant cost +60.6 %.
+Each gap is measured to within 0.05 % of the design value. The gap follows the airspeed system's error. A plant whose indicator reads low flies faster than it shows and burns more: at level 3, dev plant 4, reading 2.5 % low, costs +1.31 %, and test plant 2, reading 2.3 % low, +1.01 %. A plant whose indicator reads high flies slower and burns less than the design model, down to -0.83 % (test plant 6, reading 2.6 % high). The static port's delay costs nothing here: dev plants 3 and 6, delayed two steps, cost -0.71 % each. Neither does the altimetry error, since the aircraft starts on the level its altimeter shows. Starting on the true level instead, as the first record of 2026-12-08 did, the worst dev plant cost +60.6 %.
 
 Re-run on the fixed evaluator (2026-12-08), where under `rqmc` the scripted reset's first reading matches the state it scripts: the dev level 3 worst decile moved from +1.57 % to +1.61 %, every other figure by 0.01 point or less, and no gate moved.
+
+The record was run again on 2026-12-15, after the attitude loop's pitch integral gain was re-tuned to 0.0318, the reference re-frozen with the same law and `plane3d_racetrack-v1` frozen again (plane3d_racetrack-v11 re-stamped in place). The design value moves from 0.65063 to 0.65060 a step, within its standard error. The dev level 3 worst decile falls from +1.61 % to +1.31 %, every other figure moves by 0.03 point at most, and both gates still pass.

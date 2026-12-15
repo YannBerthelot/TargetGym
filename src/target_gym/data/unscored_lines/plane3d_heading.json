@@ -1,77 +1,77 @@
 {
- "commit": "f96c0bb513603eb6fbda2f5d521a460f37000dc5",
+ "commit": "4e0e76ca5f54b74787d019a0a9e26f555b8d1980",
  "lines": {
   "mpc": {
-   "J": 1.0189384166475388,
-   "J_reference": 1.0189897943721196,
+   "J": 8.128043228990865,
+   "J_reference": 1.0190833347305346,
    "beats_reference": false,
-   "commit": "f96c0bb513603eb6fbda2f5d521a460f37000dc5",
+   "commit": "4e0e76ca5f54b74787d019a0a9e26f555b8d1980",
    "episodes": {
     "hosts": {
      "scool-bob (AMD EPYC 9454 48-Core Processor)": 20
     },
     "one_host": true
    },
-   "probability_of_improvement": 0.14529568612513094,
+   "probability_of_improvement": 0.12865441386534615,
    "read_state": false,
-   "saving": 5.042025431878372e-05,
+   "saving": -6.975837649371509,
    "saving_ci": [
-    -0.003288802430495119,
-    0.0033696478422576837
+    -29.24442867176366,
+    15.192667566152913
    ],
    "scenarios": [
     {
-     "J_policy": 1.0178915365537007,
-     "J_reference": 1.017707524995009,
+     "J_policy": 1.0191371924926838,
+     "J_reference": 1.0177065758655468,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": -0.0001808098635143196,
+     "saving": -0.001405726032496446,
      "scenario": "normal",
      "weight": 0.48566803161603656
     },
     {
-     "J_policy": 1.0197266523540018,
-     "J_reference": 1.018794595946868,
+     "J_policy": 1.0177019614726306,
+     "J_reference": 1.0187891328334808,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": -0.0009148619465020325,
+     "saving": 0.0010671210811078469,
      "scenario": "calm",
      "weight": 0.41900771355109034
     },
     {
-     "J_policy": 1.019293727502227,
-     "J_reference": 1.0165218353768188,
+     "J_policy": 1.0220786446829637,
+     "J_reference": 1.0165292364607255,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": -0.002726839728317776,
+     "saving": -0.005459172272860302,
      "scenario": "worst_zone",
      "weight": 0.047614512903532996
     },
     {
-     "J_policy": 1.8426415617018939,
-     "J_reference": 9.095628239909807,
+     "J_policy": 2.2942767699062827,
+     "J_reference": 10.104620957523585,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": 0.7974145915928326,
+     "saving": 0.7729477652303192,
      "scenario": "severe_zone",
      "weight": 9.522902580706599e-05
     },
     {
-     "J_policy": 1.020677402243018,
-     "J_reference": 1.0201013702650865,
+     "J_policy": 150.32752007265884,
+     "J_reference": 1.0200982748717071,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": -0.0005646811137818286,
+     "saving": -146.36572325991318,
      "scenario": "long_zone",
      "weight": 0.047614512903532996
     }
    ],
-   "scoring_seconds": 24.2,
+   "scoring_seconds": 67.4,
    "seeds": [
     200,
     201,
@@ -82,13 +82,13 @@
     "jax": "0.11.2",
     "python": "3.14.10"
    },
-   "ties": 0.45233787258356345,
-   "worst": "worst_zone"
+   "ties": 0.4594800495190934,
+   "worst": "long_zone"
   }
  },
  "parts": {
-  "plant": "66c62ca9fe18cc82",
-  "reference": "096143ea14b17863",
+  "plant": "c49825371d670440",
+  "reference": "820a83b798c369e8",
   "scoring": "a8f6e41972ab4594"
  },
  "seeds": [

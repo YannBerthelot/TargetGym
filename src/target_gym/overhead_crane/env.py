@@ -33,6 +33,7 @@ from flax import struct
 
 from target_gym import reward as R
 from target_gym.base import EnvParams, EnvState, actuator_field
+from target_gym.integration import integrate_dynamics
 from target_gym.utils import log_scaled_reward
 
 #: RK4 substeps per 50 ms decision: 10 ms, a 350th of the shortest swing period.
@@ -122,12 +123,12 @@ def rhs(y, r, L, p):
     return jnp.stack([v, a, jerk, om, alpha])
 
 
-def advance(y, r0, r1, L, p):
-    """One decision of RK4 substeps, the reference ramping from ``r0`` to
-    ``r1`` across it as the drive's ramp generator moves it."""
-    h = p.delta_t / SUBSTEPS
-    for k in range(SUBSTEPS):
-        ra, rm, rb = (r0 + (r1 - r0) * (k + f) / SUBSTEPS for f in (0.0, 0.5, 1.0))
+def advance(y, r0, r1, L, p, substeps=SUBSTEPS):
+    """One decision of ``substeps`` RK4 substeps, the reference ramping from
+    ``r0`` to ``r1`` across it as the drive's ramp generator moves it."""
+    h = p.delta_t / substeps
+    for k in range(substeps):
+        ra, rm, rb = (r0 + (r1 - r0) * (k + f) / substeps for f in (0.0, 0.5, 1.0))
         k1 = rhs(y, ra, L, p)
         k2 = rhs(y + 0.5 * h * k1, rm, L, p)
         k3 = rhs(y + 0.5 * h * k2, rm, L, p)
@@ -136,15 +137,41 @@ def advance(y, r0, r1, L, p):
     return y
 
 
+def _ramped(L, slope, p, z):
+    """d/dt of (x, v, a, theta, omega, r): the plant, its reference ``r``
+    ramping at ``slope``."""
+    return jnp.concatenate([rhs(z[:5], z[5], L, p), jnp.reshape(slope, (1,))]), None
+
+
+def integrate(y, r0, r1, L, p, method=f"rk4_{SUBSTEPS}"):
+    """One decision under the integration setting ``method``. ``rk4_N`` is
+    :func:`advance` at N substeps, ``rk4_5`` the plant (PHYSICS.md, Model).
+    Any other setting runs through ``integrate_dynamics`` with the ramp carried
+    as a state at its slope, the same ODE: the numerical checks' way in."""
+    family, _, count = method.rpartition("_")
+    if family == "rk4":
+        return advance(y, r0, r1, L, p, int(count))
+    z, _ = integrate_dynamics(
+        positions=jnp.concatenate([y, jnp.reshape(r0, (1,))]),
+        delta_t=p.delta_t,
+        compute_velocity=jax.tree_util.Partial(_ramped, L, (r1 - r0) / p.delta_t, p),
+        method=method,
+    )
+    return z[:5]
+
+
 def plant(s):
     return jnp.stack([s.x, s.v, s.a, s.theta, s.omega])
 
 
-def compute_next_state(applied, state: CraneState, p: CraneParams) -> CraneState:
-    """The plant after one decision, ``applied`` the raw speed reference the
-    actuator (base.actuate: the drive's ramp) sends."""
+def compute_next_state(
+    applied, state: CraneState, p: CraneParams, method=f"rk4_{SUBSTEPS}"
+) -> CraneState:
+    """The plant after one decision under ``method`` (:func:`integrate`),
+    ``applied`` the raw speed reference the actuator (base.actuate: the drive's
+    ramp) sends."""
     r1 = p.v_max * applied
-    y = advance(plant(state), state.ref, r1, state.L, p)
+    y = integrate(plant(state), state.ref, r1, state.L, p, method)
     return state.replace(
         x=y[0], v=y[1], a=y[2], theta=y[3], omega=y[4], ref=r1, time=state.time + 1
     )
