@@ -101,11 +101,12 @@ FLIPS = {("cstr", "nothing")}
 #: the only feedback on the rotor; that loop carries float rounding far, and the
 #: line's cost moved by 0.3 % to 17 % from Python 3.14 and JAX 0.11.2 to 3.13
 #: and 0.6.2 while the expert's moved by 5e-5 at most.
-#: plane's severe zone (weight 0.0001) carries the stacks' rounding into a
-#: different band excursion: the reference's cost moved by 8.1 % on one seed and
-#: 1.0 % on the scenario's mean from 3.14 and 0.11.2 to 3.13 and 0.6.2, and every
-#: line's reference column with it (owner, 2026-12-07, "Strict on its own stack").
-OWN_STACK = {("wind_turbine", "nothing"), ("plane", "nothing"), ("plane", "expert")}
+#: plane is held to its trips and scenarios on every stack: its severe zone
+#: (weight 0.0001) carries rounding into a different band excursion, and not only
+#: the stack's. On Python 3.14.10 and JAX 0.11.2 its expert there cost 1.3587 as
+#: recorded, 1.3422 on flanders and 1.3817 on GitHub's runner (2026-12-15; owner,
+#: "Drop pairs, then merge"; on 2026-12-07 it was strict on its own stack).
+OWN_STACK = {("wind_turbine", "nothing")}
 
 
 def _own_stack(line: dict) -> bool:

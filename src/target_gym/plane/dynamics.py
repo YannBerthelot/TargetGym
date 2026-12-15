@@ -275,10 +275,13 @@ class InnerLoop:
     """The attitude loop's gains, per radian of error and rad/s of rate, one
     tune for every task (``scripts/tune_inner_loop.py``, by the manual procedure
     of ``docs/proposals/expert-protocols-aircraft.md``), and ArduPilot's airspeed
-    scaler about the tuning test's EAS, 230 m/s at 5500 m."""
+    scaler about the tuning test's EAS, 230 m/s at 5500 m. Re-tuned on
+    2026-12-15 on the A320-233 airframe with its fuel law (PRs 239 and 251): the
+    pitch test overshoots at the integral's first step, so the recipe halves it,
+    and Ki_theta goes from 0.0637 to 0.0318 (owner, 2026-12-14, "Ship 0.0318")."""
 
     Kp_theta: float = 1.5279
-    Ki_theta: float = 0.0637
+    Ki_theta: float = 0.0318
     Kd_theta: float = 0.1273
     Kp_roll: float = 1.2732
     Ki_roll: float = 0.0318
