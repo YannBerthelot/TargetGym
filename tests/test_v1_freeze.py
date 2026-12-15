@@ -101,12 +101,15 @@ FLIPS = {("cstr", "nothing")}
 #: the only feedback on the rotor; that loop carries float rounding far, and the
 #: line's cost moved by 0.3 % to 17 % from Python 3.14 and JAX 0.11.2 to 3.13
 #: and 0.6.2 while the expert's moved by 5e-5 at most.
+OWN_STACK = {("wind_turbine", "nothing")}
 #: plane is held to its trips and scenarios on every stack: its severe zone
 #: (weight 0.0001) carries rounding into a different band excursion, and not only
-#: the stack's. On Python 3.14.10 and JAX 0.11.2 its expert there cost 1.3587 as
-#: recorded, 1.3422 on flanders and 1.3817 on GitHub's runner (2026-12-15; owner,
-#: "Drop pairs, then merge"; on 2026-12-07 it was strict on its own stack).
-OWN_STACK = {("wind_turbine", "nothing")}
+#: the stack's. On Python 3.14.10 and JAX 0.11.2 its expert there costs 1.3792
+#: as recorded on bob and 1.3637 on GitHub's runner (Ki_theta 0.0318); on the
+#: earlier gain 1.3587 as recorded, 1.3422 on flanders and 1.3817 on GitHub
+#: (2026-12-15; owner, "Drop pairs, then merge"; on 2026-12-07 it was strict on
+#: its own stack).
+TRIPS_ONLY = {("plane", "nothing"), ("plane", "expert")}
 
 
 def _own_stack(line: dict) -> bool:
@@ -167,9 +170,13 @@ def test_a_frozen_tasks_lines_score_as_its_v1_record_says(task, line):
     shows here. A change inside the MPC alone does not (owner, picker 2026-11-29,
     "Re-aim it at v1 tasks"). A line in ``OWN_STACK`` is held here to its trips
     and scenarios unless this is the stack that recorded it; its costs are held
-    on that stack (``test_a_frozen_line_scores_as_recorded_on_its_own_stack``)."""
+    on that stack (``test_a_frozen_line_scores_as_recorded_on_its_own_stack``).
+    A line in ``TRIPS_ONLY`` is held to its trips and scenarios on every stack."""
     own = _own_stack(v1.record(task)["lines"][line])
-    _rescore(task, line, costs=(task, line) not in OWN_STACK or own)
+    pair = (task, line)
+    _rescore(
+        task, line, costs=pair not in TRIPS_ONLY and (pair not in OWN_STACK or own)
+    )
 
 
 #: Doing nothing on wind_turbine took about 4 min on one bob core.
