@@ -25,8 +25,9 @@
 > reversal of the bank demand. On `patrol_range_bearing` the wingman sees the lead
 > and knows its range from vision (the owner, 2026-11-10), in place of TCAS's 15 m,
 > which was set for an A320 slot 150 to 300 m out and left that follower 130 m off;
-> its estimator takes the lead's velocity as the raw difference (`t_rate` 0) and
-> filters the turn rate (`k_omega` 0.3), since its lead heading is an estimate.
+> its estimator took the lead's velocity as the raw difference of its position (no
+> rate filter) and filters the turn rate (`k_omega` 0.3), since its lead heading
+> is an estimate.
 > Since 2026-12-08 that wingman reads the lead as ADS-B In does (the owner,
 > "Design on ADS-B too"), not by camera or TCAS: range and bearing are worked out
 > from the lead's reports, its fix in 5.1 m steps and its altitude in 25 ft steps
@@ -724,7 +725,7 @@ the vertical speed figure is a placeholder.
 
 The expert reads these values, and so does every tuner. Until 2026-12-08 the
 range-and-bearing expert took the lead's velocity as the filtered rate of its
-position (`t_rate`, 20 s on TCAS's 15 m, then 0, the raw difference, on the
+position (a 20 s filter on TCAS's 15 m, then none, the raw difference, on the
 seen range); it now reads the broadcast velocity. The oracle plans and acts on the true state, so it stays
 a full-state bound. `reward`, trips and the score read the true state.
 `info["measured_reward"]` is the same cost on the field readings, with any trip
