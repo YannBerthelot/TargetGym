@@ -2,7 +2,8 @@
 
 Contract (docs/proposals/v1-cement-kiln.md):
 - the planner charges a step what the score charges a step that stays under
-  the day's limit: the coal and its CO2, in EUR;
+  the day's limit: the coal and its CO2, in EUR; a step that ends over it also
+  pays the clinker made, at the off-spec value a tonne (EUR 58.8);
 - the day's free-lime limit is a limit of the plan (off-spec clinker), read
   from the state the plan starts from, not a fixed number;
 - the observation-only MPC (``oracle.observation_only_mpc``) is a host policy:
@@ -25,7 +26,9 @@ from target_gym.oracles.controller import enable_x64, float64
 def setup():
     env, p = CementKiln(), CementKilnParams()
     _, state = env.reset_env(jax.random.PRNGKey(5), p)
-    return env, p, state
+    # The day's limit at the top of its range (0.020): the reset's step stays
+    # under it, as the coal-and-CO2 contract needs.
+    return env, p, state.replace(target_lime=jnp.asarray(0.020))
 
 
 def _planned(env, p, state, u):
@@ -45,6 +48,26 @@ def test_the_plan_charges_a_step_its_coal_and_the_coals_co2(setup):
     coal_kg = fuel * 30.0
     eur_per_kg = 113.0 / 25.1208 / 1.0824 * 0.026 + 0.026 * 94.6 * 64.8 / 1000.0
     assert cost == pytest.approx(coal_kg * eur_per_kg, rel=1e-6)
+
+
+def test_a_step_over_the_days_limit_also_pays_its_off_spec_clinker(setup):
+    env, p, state = setup
+    # The limit at the bottom of its range, under the reset's free lime, and
+    # the raw meal at its nominal rate, so the step's clinker is the nominal's.
+    over = state.replace(
+        target_lime=jnp.asarray(0.010), raw_meal=jnp.asarray(p.raw_meal_nominal)
+    )
+    u = np.array([0.2, 0.0])
+    _, cost, y = _planned(env, p, over, u)
+    assert y[-1] > 0.0  # free lime less the day's limit: over it
+    fuel = float(p.fuel_min) + 0.6 * (float(p.fuel_max) - float(p.fuel_min))
+    eur_per_kg = 113.0 / 25.1208 / 1.0824 * 0.026 + 0.026 * 94.6 * 64.8 / 1000.0
+    # Clinker: the raw meal less its carbonate's CO2 (44 % of CaCO3's mass),
+    # over the 30 s step, in tonnes.
+    clinker_t = float(p.raw_meal_nominal) * (1.0 - 0.44 * float(p.caco3_fraction))
+    clinker_t = clinker_t * 30.0 / 1000.0
+    expected = fuel * 30.0 * eur_per_kg + clinker_t * 58.8
+    assert cost == pytest.approx(expected, rel=1e-6)
 
 
 def test_the_days_limit_bounds_the_plans_free_lime(setup):

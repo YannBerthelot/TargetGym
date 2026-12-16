@@ -57,7 +57,10 @@ def kiln_model(env, p) -> TaskModel:
     ``target_lime``, read from the solve's start) as a limit elastic at the
     off-spec clinker's value per assay resolution, so a plan that crosses it by
     one resolution pays what the score charges; the burning zone's two trips at
-    the trip's cost per kelvin. The free-lime limit takes the place of the 5 %
+    the trip's cost per kelvin. The off-spec clinker itself, which the score
+    charges on each step over the limit, is in each step's cost as the score
+    has it: the limit guides the plan under it, and a window that starts over
+    it pays what the score charges until it is under. The free-lime limit takes the place of the 5 %
     trip, far above any limit a window draws, and keeps its back-off (K11): both
     bound the same discharge free lime."""
     n = int(p.n_zones)
@@ -75,7 +78,17 @@ def kiln_model(env, p) -> TaskModel:
         meal = p.raw_meal_nominal + deviation * decay ** (t + 1)
         x1 = advance(x, (fuel, rpm), meal, p, env.integration_method)
         lime, T_solid = x1[-1], x1[:n]
-        cost = fuel * p.delta_t * eur_per_kg
+        # The score's off-spec clinker (``compute_reward_terms``): the clinker
+        # made on a step that ends over the day's limit, at off_spec_value a
+        # tonne, and off_spec_per_percent for each percent over. Charged as the
+        # env charges it, so a plan from a window that starts over the limit
+        # replays (K8). It has no gradient: the limit below steers the plan.
+        over = lime - limit
+        clinker = clinker_rate(meal, p) * p.delta_t / 1000.0
+        per_t = jnp.where(over > 0.0, p.off_spec_value, 0.0) + (
+            p.off_spec_per_percent * 100.0 * jnp.maximum(over, 0.0)
+        )
+        cost = fuel * p.delta_t * eur_per_kg + clinker * per_t
         y = jnp.concatenate([
             T_solid, jnp.stack([soft_max(T_solid, d["widths"][0]), lime - limit]),
         ])  # fmt: skip

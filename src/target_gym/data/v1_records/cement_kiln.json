@@ -1,5 +1,5 @@
 {
- "commit": "87a43a0295b389288c2c872fa4be0ad671e282db",
+ "commit": "a820e21be976e6032f4945e64943e1b441e541cb",
  "lines": {
   "expert": {
    "J": 16.09328441998054,
@@ -34,10 +34,10 @@
    "worst": "normal"
   },
   "mpc": {
-   "J": 14.120697724408117,
+   "J": 14.110048610424176,
    "J_reference": 16.09328441998054,
    "beats_reference": true,
-   "commit": "87a43a0295b389288c2c872fa4be0ad671e282db",
+   "commit": "a820e21be976e6032f4945e64943e1b441e541cb",
    "episodes": {
     "hosts": {
      "scool-bob (AMD EPYC 9454 48-Core Processor)": 10
@@ -46,24 +46,24 @@
    },
    "probability_of_improvement": 1.0,
    "read_state": false,
-   "saving": 0.12257203962190388,
+   "saving": 0.12323375128411251,
    "saving_ci": [
-    0.06217045253528919,
-    0.17546371851526965
+    0.06307203574638454,
+    0.17591127046920196
    ],
    "scenarios": [
     {
-     "J_policy": 14.120697724408117,
+     "J_policy": 14.110048610424176,
      "J_reference": 16.09328441998054,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": "not measured",
-     "saving": 0.12257203962190388,
+     "room": 0.12257203962190388,
+     "saving": 0.12323375128411251,
      "scenario": "normal",
      "weight": 1.0
     }
    ],
-   "scoring_seconds": 4.9,
+   "scoring_seconds": 3.8,
    "stack": {
     "jax": "0.11.2",
     "python": "3.14.10"
