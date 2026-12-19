@@ -22,13 +22,13 @@ The cost is in EUR, averaged over each episode after its first 120 steps, charge
 
 The expert is the task's shipped controller, frozen as its reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `87a43a0295` (cement_kiln-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a820e21be9` (cement_kiln-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | Trips |
 |---|---|---|---|---|---|
 | Doing nothing (actuators held) | 47.39 | -194.5 % | [-248.1 %, -140.2 %] | -194.5 % | 0 |
 | Expert (the frozen reference) | 16.09 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | 0 |
-| MPC on the observation | 14.12 | +12.3 % | [+6.2 %, +17.5 %] | +12.3 % | 0 |
+| MPC on the observation | 14.11 | +12.3 % | [+6.3 %, +17.6 %] | +12.3 % | 0 |
 | PPO, 30 runs | 14.47 | +10.1 % | [+4.8 %, +16.0 %] | +10.1 % | 0 |
 | SAC, 30 runs | 155.5 | -866.4 % | [-1568.0 %, -324.3 %] | -866.4 % | 59 |
 
