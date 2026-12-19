@@ -37,6 +37,7 @@ NAMED = {
     "plane3d_racetrack": ("steady wind",),
     "plane": ("mass",),
     "cement_kiln": ("every zone", "free lime"),
+    "unstable_cstr": ("initiator", "ethylene"),
 }
 
 

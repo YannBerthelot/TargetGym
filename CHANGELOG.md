@@ -199,6 +199,53 @@ The owner un-paused the kiln for v1 (2026-12-05). Breaking for `cement_kiln`:
 - The kiln is job-scored (`scoring.JOB_SCORED`); it leaves `TRACKED_TERMS` and
   `CONSUMPTION`.
 
+### Hidden plants and a certified value for unstable_cstr (2026-12-08)
+
+The lens program (owner, 2026-12-07): every task gets a hidden plant and a
+cheap certified value, or is parked.
+
+- `transfer.catalogue` covers `unstable_cstr`, with a page in
+  `docs/transfer/` and a transfer record in `data/transfer/`. Every magnitude
+  is sourced: the zone thermocouple's tolerance classes, a high-pressure
+  probe's time constant (test only), the initiator pump's accuracy, the
+  operating pressures of an autoclave line, and Caliani et al.'s mixing fit.
+- Its documented deviation is a hidden environment, bit-identical to the
+  design model at its defaults: Chan et al.'s mixed zone with a plug-flow tail
+  and a recycle (D1), lined out at its own steady state at each reset.
+- The reference passes the record's gates and no plant trips, but the median
+  plant is off grade 7.1 % of the time at level 1 on dev against 0.8 % on the
+  design, and over 90 % at level 3. A thermocouple bias past the 1 K band, and
+  a tail of about 0.2 or more that the reference's frozen initiator bias
+  quenches, set the gap.
+- `certified.AUTO` measures `unstable_cstr` at `rqmc`.
+
+### unstable_cstr joins the scored suite in kg of polymer, frozen as `TargetGym/unstable_cstr-v1` (2026-12-07)
+
+The owner's picks of 2026-12-06 ("One more search, else kg"; item 5, "No
+amendment, report the gap"). The task was Extra from 2026-11-15, since its room
+was the value of a perfect state reading. On the operator's job, polymer on
+grade, the observation-only MPC finds room that the observations reach.
+
+- `unstable_cstr` is the sixth scored task (`tg.FLAGSHIP`), frozen as
+  `TargetGym/unstable_cstr-v1`. Its reference is the reference ladder's
+  `feedforward` rung, frozen in the package.
+- Its score is in kg of polymer a step. Each second with the zone more than
+  1 K from its setpoint loses the second's design production, 0.959 kg. A trip
+  vents the reactor and loses a day of it, 82.9 t. No open price for off-grade
+  LDPE was found, so the score counts kilograms, not money. The 1 K band is the
+  project's own, bracketed by a patent (its `PHYSICS.md`, section 6).
+- Every line was recorded on Python 3.14.10 and JAX 0.11.2. The
+  observation-only MPC saves 83.0 % [76.6 %, 89.1 %] over the reference on seeds
+  200 to 203 of each scenario, with no trip. Doing nothing, PPO and SAC cost far
+  more than the reference and trip.
+- Its noise floor is 0: the host `pid` slot and the jitted expert cost the same
+  on every scoring seed.
+
+Upgrade notes: `unstable_cstr`'s reward is now the kg of polymer lost a step,
+and its reference, records and card are new. unstable_cstr-v7 is re-stamped in
+place, since no release shipped it. Its charter-era records are
+superseded by the v1 record.
+
 ## [0.8.0] - 2026-12-10 (beta)
 
 0.8.0 is a beta, and the first release with a scored suite. A scored task is

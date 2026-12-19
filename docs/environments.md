@@ -4,7 +4,7 @@ Twenty-six environments, every one a *target MDP*: the objective is
 to reach and hold a subset of the state space against disturbances, not to reach
 a goal and stop.
 
-Ten of them are scored: `reactor`, `hvac`, `cstr`, `wind_turbine`, `distillation`, `glass_furnace`, `overhead_crane`, `plane3d_racetrack`, `plane` and `cement_kiln`. A scored task is frozen with its reference controller,
+Eleven of them are scored: `reactor`, `hvac`, `cstr`, `wind_turbine`, `distillation`, `glass_furnace`, `overhead_crane`, `plane3d_racetrack`, `plane`, `cement_kiln` and `unstable_cstr`. A scored task is frozen with its reference controller,
 and its card gives every baseline's result. The others run
 the same way but have no published result: the **Status** column says whether
 a task is under review, Extra (kept with its reason, never scored) or a test
@@ -82,7 +82,7 @@ To pick one by what you want to test, see
 | `four_tank` | `four_tank-v7` | Extra, never scored | (6,) | (2,) | h1 (m), h2 (m) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/four_tank/PHYSICS.md) |
 | `ph_neutralization` | `ph_neutralization-v6` | Under review, not scored | (8,) | (2,) | pH | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/ph_neutralization/PHYSICS.md) |
 | `distillation` | `distillation-v9` | Scored | (8,) | (2,) | yD (mole fraction), xB (mole fraction) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/distillation/PHYSICS.md) |
-| `unstable_cstr` | `unstable_cstr-v7` | Extra, never scored | (3,) | (1,) | T (K) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/unstable_cstr/PHYSICS.md) |
+| `unstable_cstr` | `unstable_cstr-v8` | Scored | (3,) | (1,) | T (K) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/unstable_cstr/PHYSICS.md) |
 
 > `cstr` -- No oracle ships: its planner model is not written for the two moves and the production score. The task's card records an MPC that reads only the observation instead.
 

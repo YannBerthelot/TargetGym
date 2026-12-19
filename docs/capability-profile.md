@@ -88,7 +88,7 @@ Each tag comes from the task's PHYSICS.md (line numbers in brackets).
 |---|---|---|
 | `first_order` | none | A sanity fixture with no disturbance, nothing hidden and nothing stochastic (73, 90), so it is in no aggregate. |
 | `cstr` | basic, nonlinearity | Arrhenius gain (68); nothing hidden (119). |
-| `unstable_cstr` | none | Extra since 2026-11-15 (owner's decision): its oracle tracks exactly on 4 of 5 scenarios, so its room measures a perfect state reading, not control, and it is in no aggregate. Its reason is in `pc_gym/unstable_cstr/PHYSICS.md`, Status. |
+| `unstable_cstr` | nonlinearity, partial observability, disturbance | An operating point that is open-loop unstable (52); the initiator and the ethylene in the reactor are hidden (122); the cold feed wanders every day and three upsets move the plant (86, 100). |
 | `ph_neutralization` | nonlinearity, disturbance | The gain varies 45 times across the range (94); the buffer flow is unmeasured (97). |
 | `four_tank` | none | Extra since 2026-11-08: a lab rig with no industrial job, so it is in no aggregate (an Extra task carries no tag, owner's decision of 2026-11-24). Its reason is in `pc_gym/four_tank/PHYSICS.md`, Status. |
 | `distillation` | coupling, delay and slow | Ill-conditioned, relative gain about 52 (4, 58); dominant time constant about 194 min (123). |

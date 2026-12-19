@@ -218,6 +218,16 @@ SCALES = {
         high=(5.0, 1900.0, 1900.0, 1900.0, 80.73, 100.0, 100.0, 5.0),
         reward=14.281,
     ),
+    # The zone and its setpoint on one scale, from the cold feed's T_feed 353 K,
+    # where a reactor gone cold settles, to the trip's T_trip 573 K; the
+    # initiator pump in percent of its range. Reward: a second off the grade's
+    # band, the design production 0.958974 kg (unstable_cstr/env.py
+    # ``design_production``), the score's unit.
+    "unstable_cstr": Scale(
+        low=(353.0, 0.0, 353.0),
+        high=(573.0, 100.0, 573.0),
+        reward=0.958974,
+    ),
 }
 
 

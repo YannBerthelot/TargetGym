@@ -18,12 +18,13 @@ hide:
 **26 environments**: 11 aircraft, 6 process control, 7 industrial / energy, 2 renewable energy. Every one of them is in the
 [gallery](environments.md) with its own page and clip.
 
-**Ten of them are scored:** `reactor`, `hvac`, `cstr`, `wind_turbine`,
+**Eleven of them are scored:** `reactor`, `hvac`, `cstr`, `wind_turbine`,
 `distillation`, `glass_furnace`, `overhead_crane`, `plane3d_racetrack`,
-`plane` and `cement_kiln`. Each ships a frozen reference controller to beat,
+`plane`, `cement_kiln` and `unstable_cstr`. Each ships a frozen reference
+controller to beat,
 the room an MPC reading only the observation found over it,
 [certified values](certified-evaluation.md) with their standard error and a
-[transfer record](transfer-track.md) on hidden plants. The other sixteen run
+[transfer record](transfer-track.md) on hidden plants. The other fifteen run
 the same way and are not scored yet: each one's page says where it stands.
 
 Each scored task is frozen as `TargetGym/<task>-v1`, which `gymnasium.make`

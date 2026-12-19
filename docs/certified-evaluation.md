@@ -182,6 +182,7 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | plane: calm, severe_zone, wave_headwind_loss | rqmc | 1.7 to 600 000 | pairs 0.2 to 0.3: not used |
 | plane_energy | rqmc+anti | 0.54 | pairs 7.1 |
 | plane_sine | rqmc | 291 | pairs 0.70: not used |
+| unstable_cstr | rqmc | 1.8 to 4.5 on its events; the normal day cost 0 in 1 024 episodes (one costly episode in the 4 096 of its census, 0.01 % of the value) | pairs 0.6 to 2.5: not used |
 | wind_turbine | seed_set | about 1: see below | |
 | glass_furnace | mc | 2.2 to 4.4: not used, a held reading (below) | pairs 1.3 to 1.6: not used |
 | overhead_crane | rqmc | 23 to 525 (525 on long moves, 115 off-centre) | pairs 0.2 to 1.2: not used |

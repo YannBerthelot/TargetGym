@@ -70,6 +70,10 @@ AUTO = {
     # The reset holds a third of the variance at most (values_at on 128 reset
     # states, 2026-12-07), so RQMC gains 1.3x at best; MC reaches 1 % in 50.
     "cement_kiln": "mc",
+    # unstable_cstr (bob, 2026-12-07): RQMC is worth 1.8 to 4.5 MC rollouts on
+    # its events; its normal day cost nothing in 1 024 episodes either way.
+    # Antithetic pairs 0.6 to 2.5x, inside 8 replicates' noise: not used.
+    "unstable_cstr": "rqmc",
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.

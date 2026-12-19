@@ -1177,14 +1177,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         make_mpc=_mpc(
             "make_unstable_cstr_mpc", module="target_gym.pc_gym.unstable_cstr.oracle"
         ),
-        version=7,
-        extra=(
-            "measures state knowledge, not control: on 4 of its 5 scenarios "
-            "the true-state oracle tracks exactly (cost 2e-12 to 2e-10, every"
-            " solve converged), so its room of about 180 is the value of a "
-            "perfect state reading; only grade_change tests control "
-            "(pc_gym/unstable_cstr/PHYSICS.md, Status)"
-        ),
+        version=8,
         tuned_gains_key="unstable_cstr",
         oracle_data=_shared_oracle("unstable_cstr"),
         scenarios=_scenarios(

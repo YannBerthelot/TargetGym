@@ -130,6 +130,7 @@ FLAGSHIP = (
     "plane3d_racetrack",
     "plane",
     "cement_kiln",
+    "unstable_cstr",
 )
 
 #: What each scored task's ceiling reads that its policy does not observe: the
@@ -209,6 +210,18 @@ CEILING_READS = {
     "cement_kiln": (
         "the solid's and the wall's temperature in every zone of the kiln",
         "the calcined fraction and the free lime in every zone",
+    ),
+    # pc_gym/unstable_cstr/env.py: I and M in the state (the policy reads the
+    # zone's thermocouple, the initiator pump and the setpoint), the feed's
+    # temperature on its drawn wander phase, and the scenario's event_at and
+    # event_size drawn on the seed's keys.
+    "unstable_cstr": (
+        "the initiator and the ethylene in the reactor",
+        "the zone's temperature now, where the policy reads a thermocouple that "
+        "lags and scatters",
+        "the feed's temperature and flow and the initiator's efficiency",
+        "when the scenario's event comes (the grade change, the warmer feed, the "
+        "weaker initiator or the larger throughput) and its size",
     ),
 }
 

@@ -161,6 +161,7 @@ scenario (`scripts/record_charter.py --tasks <task> --noise-floor`, stored in
 | wind_turbine | 3.2e-5 | 2e-5 |
 | overhead_crane | 0 | 0 |
 | cement_kiln | 1.4e-5 | 4e-6 |
+| unstable_cstr | 0 | 0 |
 | compressor_surge | 0.19 | 0.02 |
 | ph_neutralization | 2.2e-7 | 4e-8 |
 | plane | 2.9e-2 | 2e-6 |
@@ -282,6 +283,7 @@ A driver takes `T` from this table and computes `gamma` from it:
 | plane3d_racetrack | 1 s | not measured | none | open | open |
 | plane | 1 s | not measured | none | open | open |
 | cement_kiln | 30 s | not measured | none | open | open |
+| unstable_cstr | 1 s | not measured | none | open | open |
 
 The two tasks that left the scored suite on 2026-11-29 had their rows measured
 the same way: on `compressor_surge` (0.1 s steps) `T` is its slow mode of 1599

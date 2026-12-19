@@ -36,7 +36,7 @@ TASKS = (
     "patrol",
     "patrol_range_bearing",
 )
-TASKS += ("glass_furnace", "overhead_crane", "cement_kiln")
+TASKS += ("glass_furnace", "overhead_crane", "cement_kiln", "unstable_cstr")
 #: The kiln's reset marches its lined-out profile 4,000 steps, which a run with
 #: jit off (``certified.reset_draws``) or many resets takes minutes over.
 RESET_HEAVY = tuple(
