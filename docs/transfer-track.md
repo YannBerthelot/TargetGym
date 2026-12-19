@@ -9,8 +9,11 @@ on **hidden plants** that differ from it the way real plants of the family
 differ from their models.
 
 It runs on the scored tasks: `hvac`, `cstr`, `reactor`, `wind_turbine`,
-`distillation` and `overhead_crane`. Each value on it is a [certified value](certified-evaluation.md),
-with its standard error.
+`distillation`, `glass_furnace`, `overhead_crane`, `plane3d_racetrack` and
+`plane`. Each value on it is a [certified value](certified-evaluation.md), with
+its standard error. Some tasks not scored get hidden plants too, so a policy can
+be checked on them before they are scored: `plane_energy`, `plane_sine`,
+`plane3d_heading`, `plane3d_circle` and `plane3d_figure8`.
 
 ## Scoring a policy on hidden plants
 
@@ -72,6 +75,9 @@ summed values with its interval. Use `dev` plants to develop, and report
     a published range;
   - one or two documented deviations: physics the design model leaves out on
     purpose (its `PHYSICS.md` says which), present in the hidden plant.
+    plane's, the drag rise high in the envelope, is named on its card and
+    left out of its plants (owner, 2026-12-07); its plants read the bands on
+    the instruments instead.
 
   The tables are on each task's page: [hvac](transfer/hvac.md),
   [cstr](transfer/cstr.md), [reactor](transfer/reactor.md),
@@ -81,8 +87,9 @@ summed values with its interval. Use `dev` plants to develop, and report
   [overhead_crane](transfer/overhead_crane.md),
   [plane3d_racetrack](transfer/plane3d_racetrack.md),
   [plane3d_heading](transfer/plane3d_heading.md),
-  [plane3d_circle](transfer/plane3d_circle.md) and
-  [plane3d_figure8](transfer/plane3d_figure8.md).
+  [plane3d_circle](transfer/plane3d_circle.md),
+  [plane3d_figure8](transfer/plane3d_figure8.md), [plane](transfer/plane.md),
+  [plane_energy](transfer/plane_energy.md) and [plane_sine](transfer/plane_sine.md).
 - **Same job.** A hidden plant keeps the task's observation and action spaces,
   its scenarios and its score. Only the plant changes.
 - **wind_turbine's record is on its seed set.** Its design and plant values
@@ -90,6 +97,9 @@ summed values with its interval. Use `dev` plants to develop, and report
   episodes, so `se` is 0 and the record keeps each value's `sample_se`. Each
   gap is paired with the design on the same seeds, which is why a gap's
   `sample_se` is about 0.3 to 1 % of the design value while a value's is 6 %.
+- **plane's record is on `rqmc`.** The evaluator picks `rqmc+anti` for most
+  of plane's scenarios, but plant and design episodes are paired through
+  `certified.sample`, which does not run the "+" methods yet.
 
 ## What it cannot tell you
 

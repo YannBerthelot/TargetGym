@@ -33,17 +33,19 @@ An altimeter drift (the flight levels are flown on the standard setting, so no Q
 
 `data/transfer/plane3d_figure8.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 128 episodes each, on `rqmc`, the evaluator's pick for this task. Its null policies are the constant demands and the table; doing nothing is not among them, since `record_v1`'s hold needs an `initial_action` that only the racetrack's environment defines.
 
-Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: each costs at least 8.7 million times as much. No episode trips at levels 2 and 3 either, on either split.
+Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: each costs at least 9.1 million times as much. No episode trips at levels 2 and 3 either, on either split.
 
-The gap to the design model, as a share of the reference's design value (0.5989), at the median plant and over the worst decile:
+The gap to the design model, as a share of the reference's design value (0.6098), at the median plant and over the worst decile:
 
 | Level | dev median | dev worst | test median | test worst |
 | --- | --- | --- | --- | --- |
-| 1 | +0.75 % | +5 629 % | +1.70 % | +2.42 % |
-| 2 | +5 632 % | +5 635 % | +5 634 % | +5 640 % |
-| 3 | +5 637 % | +22 589 % | +5 641 % | +5 651 % |
+| 1 | +0.90 % | +5 529 % | +1.71 % | +2.23 % |
+| 2 | +5 532 % | +5 534 % | +5 534 % | +5 538 % |
+| 3 | +5 538 % | +22 189 % | +5 540 % | +5 552 % |
 
-Each gap over 50 % is measured to within 0.3 % of itself, the others to within 0.4 % of the design value. The shipped expert's height loop is not robust to altimeter lag, and that is the finding of this record (pilot, 2026-12-08: the reference is not retuned). Every plant whose static port delay rounds to a whole step, 0.5 s or more, costs about 57 times the design value with one step (+5 628 to +5 651 %) and 227 times with two (dev plant 3 at level 3, 1.84 s: +22 589 %), without tripping. That is dev plant 3 at level 1 and every plant at levels 2 and 3 but test plants 2, 4 and 6. At level 3 those three, with delays of 0.09 to 0.40 s, cost +3.1 % and +3.5 %, and +13.6 % where the pitch demand's dead band, the class dev lacks, reaches 0.54 % of span. Lagging the height alone, as the first record of 2026-12-08 did, cost about +27 000 %; with no lag at all the same plants cost -4.6 % and +10 %. The delay is an upper estimate (Entries), so these gaps are too.
+Each gap over 50 % is measured to within 0.3 % of itself, the others to within 0.4 % of the design value. The shipped expert's height loop is not robust to altimeter lag, and that is the finding of this record (pilot, 2026-12-08: the reference is not retuned). Every plant whose static port delay rounds to a whole step, 0.5 s or more, costs about 56 times the design value with one step (+5 529 to +5 552 %) and 223 times with two (dev plant 3 at level 3, 1.84 s: +22 189 %), without tripping. That is dev plant 3 at level 1 and every plant at levels 2 and 3 but test plants 2, 4 and 6. At level 3 those three, with delays of 0.09 to 0.40 s, cost +3.0 % and +3.6 %, and +13.4 % where the pitch demand's dead band, the class dev lacks, reaches 0.54 % of span. Lagging the height alone, as the first record of 2026-12-08 did, cost about +27 000 %; with no lag at all the same plants cost -4.6 % and +10 %. The delay is an upper estimate (Entries), so these gaps are too.
 
 Re-run on the fixed evaluator (2026-12-08), where under `rqmc` the scripted reset's first reading matches the state it scripts: the expert reads that reading first, and the level 1 gaps fell systematically, on all eight test plants, the dev median from +0.95 % to +0.75 % and the test median from +1.79 % to +1.70 %. The earlier runs' standard errors there were up to 3.8 times as large. No gate moved.
+
+The record was run again on 2026-12-15, after the attitude loop's pitch integral gain was re-tuned to 0.0318 and the reference re-frozen with the same law (plane3d_figure8-v8 re-stamped in place). The design value moves from 0.5989 to 0.6098 a step (+1.8 %), the lagged plants' gaps fall by about a hundred points of their 5 500 (400 for the two-step plant), the others move by 0.2 point at most, and both gates still pass.
 

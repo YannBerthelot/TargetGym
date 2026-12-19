@@ -284,6 +284,7 @@ def test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_the_expert_referen
     assert charter.charter_tasks(tmp_path) == [
         "cstr",
         "overhead_crane",
+        "plane",
         "plane3d_racetrack",
         "reactor",
     ]
@@ -299,6 +300,7 @@ def test_charter_tasks_leave_out_extra_tasks(tmp_path):
     assert charter.charter_tasks(tmp_path) == [
         "cstr",
         "overhead_crane",
+        "plane",
         "plane3d_racetrack",
         "reactor",
     ]

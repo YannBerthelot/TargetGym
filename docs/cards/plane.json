@@ -1,0 +1,53 @@
+{
+  "job": "An airline's autopilot holds an A320 in cruise: at the level ATC assigned, within RVSM's 65 ft, and at the assigned speed, within AIM's 10 kt, through turbulence and mountain waves, for the least fuel and time by the airline's cost index.",
+  "decision": "Every second the agent sets the thrust lever and a pitch demand, flown by the autopilot's protected inner loop. It reads the flight through its air data and inertial instruments (height, vertical speed, true airspeed, pitch, flight-path angle, load factor), the engine and the stick, and the assigned level and speed; never the aircraft's mass, the gust, the turbulence zone or a mountain wave's draft.",
+  "history": "0.8.0 shipped plane-v7 before these changes, so they are plane-v8. It changed on 2026-12-06: the A320-233 plant and fuel law of PRs 239 and 251, the end energy charged both ways (owner, 2026-12-06, protocol item 1), and the actuators starting at trim. The last two moved no step, reward or observation of the design model. On 2026-12-15 its attitude loop's pitch integral gain was re-tuned to 0.0318 by the inner loop's recipe on that airframe (owner, 'Ship 0.0318 now'), and the task was recorded and frozen again on it.",
+  "unit": "seconds of the reference cruise's fuel and time",
+  "prices": [
+    {
+      "field": "cost_index",
+      "trades": "a minute of flight time against its weight in fuel, the airline's own ratio of time-related costs to fuel (the economy term, in seconds of the reference cruise)",
+      "unit": "kg/min",
+      "source": null
+    },
+    {
+      "field": "fuel_static",
+      "trades": "the flight energy the window ends with against what it began with (speed and height), charged or credited once at the fuel the engines burn for a joule of thrust work, so an end that sheds energy is not free fuel (owner, 2026-12-06)",
+      "unit": "kg/(N s)",
+      "source": "the A320's fuel per newton-second, 3.38e-8 V + 1.04e-5 sqrt(T/T0) kg/(N s): Mattingly's law in Roux and Scholz's SI form (Hammami 2021, HAW Hamburg, eq. 2.1 and 2.2), over the true airspeed"
+    },
+    {
+      "field": "e_floor",
+      "trades": "a level more than 65 ft off the assigned one, each second's squared excess in band widths against a second of the reference cruise; the width is RVSM's altitude keeping (A.4.1.4), the price the project's own",
+      "unit": "m",
+      "source": null
+    },
+    {
+      "field": "speed_band",
+      "trades": "a speed more than 10 kt off the assigned one, each second's squared excess in band widths against a second of the reference cruise; the width is AIM 4-4-12's, the price the project's own",
+      "unit": "m/s",
+      "source": null
+    },
+    {
+      "field": "failure_cost",
+      "trades": "a crash, the ground being the one trip, charged as 40 000 ft off the level for each of the restart's steps; never paid by any line (no trip in 36 864 census episodes of the expert)",
+      "unit": "squared band widths",
+      "source": null
+    },
+    {
+      "field": "restart_steps",
+      "trades": "the hour a crash costs before the next sortie flies",
+      "unit": "1 s steps",
+      "source": null
+    }
+  ],
+  "not_modelled": [
+    "A source for the cost index. Airbus's 'Getting to Grips with the Cost Index' (Issue II, 1998) has an A320 table, reachable only as unofficial copies; operators fly CI 6 to 40 kg/min (one flies 6 or 12, and one forum user puts the A320 QRH's long-range-cruise CI at 40). The project's 30 sits inside that range, and the room rests on it: it is fuel against time. The owner froze the task with it unsourced (2026-12-07).",
+    "The drag rise high in the envelope, plane's documented deviation: the plant's polar has no lift-dependent drag rise, so above 33 000 ft it meets neither Airbus's ECON curve nor its zero-climb curve (Safety First #21, p. 6), and its drag and thrust margin there differ from the A320-233's (plane/PHYSICS.md, D5; owner, 2026-12-07).",
+    "The minimum speed. The plant does not hold VLS, 1.23 to 1.28 times the 1 g stall (Airbus Safety First #24); the speed band keeps every line far above it.",
+    "The arrival time. A window prices time by the cost index alone; ATC's sequencing and the flight's schedule are outside it.",
+    "The centre of gravity and the fuel's place. A window flies its scenario's mass, which the burn lightens; the centre of gravity stays at 29 % MAC."
+  ],
+  "mpc": "The MPC plans two set points of the expert's own loops, the level and the speed it holds, each within half its band (32.5 ft and 5 kt either side; owner, 2026-12-06), on the closed loop from the shared estimator's belief, re-planning every 16 s over 96 s and pricing the energy a plan ends with at the score's store. So its saving is a lower bound on what control of the thrust lever and the pitch demand could reach. Its noise floor, 2.9 %, comes from the severe zone alone (weight 0.0001; every other scenario stays under 2.5e-5), so the probability of improvement counts the MPC's per-seed gains as ties: read the room from the headline's interval (owner, 2026-12-07).",
+  "unsourced_accepted": "owner, 2026-12-07: accepted, noted: the cost index (30 kg/min), the two band prices, the crash cost and its restart time; on the hidden plants, the airspeed drift and the pitch demand's dead band; owner, 2026-12-08: accepted, noted as weak: the static port's lag on the hidden plants, 0 to 2 s from a lag can, since no airliner figure is public"
+}

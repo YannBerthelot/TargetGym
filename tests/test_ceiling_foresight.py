@@ -35,6 +35,7 @@ NAMED = {
     "glass_furnace": ("gas swing", "through the tank"),
     "overhead_crane": ("swing's rate",),
     "plane3d_racetrack": ("steady wind",),
+    "plane": ("mass",),
 }
 
 

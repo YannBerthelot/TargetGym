@@ -185,6 +185,25 @@ SCALES = {
         + (2.5,),
         reward=0.65,
     ),
+    # plane's 12 channels (Airplane2D.obs_index). Levels FL290 to FL350, 8 839 to
+    # 10 668 m (the scored window's target_altitude_range), so the height 500 m
+    # either side, 8 300 to 11 200 m, and the assigned level 8 800 to 10 700 m.
+    # The cruise's true airspeed at 290 kt and M 0.78 is 225 to 240 m/s there,
+    # the speed bands +-10 kt, a wave's tailwind up to 20 m/s on the ground
+    # speed: ground, assigned and flown speeds 180 to 280 m/s. Climb within
+    # 20 m/s (about 4 000 ft/min); pitch from the A320's -15 to +30 deg
+    # protection; pitch rate within 0.1 rad/s; the flight-path angle within 0.2
+    # rad. Throttle 0 to 1; the stick's 15 deg of travel (STICK_TRAVEL). The
+    # load factor on load_factor_min to load_factor_max, -1 to 2.5 g. Reward:
+    # one second of the reference cruise's fuel and time (the economy term's
+    # unit, economy_scale), the score's unit.
+    "plane": Scale(
+        low=(180.0, 8300.0, -20.0, -0.2618, -0.1, -0.2, 8800.0, 0.0)
+        + (-0.2618, 180.0, 180.0, -1.0),
+        high=(280.0, 11200.0, 20.0, 0.5236, 0.1, 0.2, 10700.0, 1.0)
+        + (0.2618, 280.0, 280.0, 2.5),
+        reward=1.0,
+    ),
 }
 
 

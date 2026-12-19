@@ -76,7 +76,7 @@
     "make_pid": [
       "_pid.<locals>.make",
       "target_gym.plane.experts",
-      "make_plane_pid_controller"
+      "make_plane_energy_pid_controller"
     ],
     "make_mpc": null,
     "scored_overrides": {

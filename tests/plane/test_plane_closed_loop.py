@@ -70,11 +70,8 @@ def test_pid_stays_below_stall(seed):
 
 
 def test_airframe_can_reach_the_hardest_target_open_loop():
-    """Seed 0's target is reachable on thrust alone.
-
-    Proves the seed-0 xfail above is a controller limitation, not an
-    aerodynamic one -- the distinction that determines where the fix belongs.
-    """
+    """Seed 0's target is reachable on thrust alone, so a controller that
+    misses it is limited by its law, not by the airframe's performance."""
     env = Airplane2D()
     params = PlaneParams(max_steps_in_episode=STEPS)
     key = jax.random.PRNGKey(0)

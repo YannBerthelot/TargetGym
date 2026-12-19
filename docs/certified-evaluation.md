@@ -177,6 +177,10 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | distillation, normal days | rqmc+anti | about 1 (instrument noise) | pairs 280 |
 | distillation, feed steps | rqmc | 20 to 11 500 | pairs 0.3 to 1: not used |
 | hvac | rqmc+kl | 1.2 to 2.7 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
+| plane, six scenarios | rqmc+anti | 1.8 to 323 | pairs 1.9 to 384 |
+| plane: calm, severe_zone, wave_headwind_loss | rqmc | 1.7 to 600 000 | pairs 0.2 to 0.3: not used |
+| plane_energy | rqmc+anti | 0.54 | pairs 7.1 |
+| plane_sine | rqmc | 291 | pairs 0.70: not used |
 | wind_turbine | seed_set | about 1: see below | |
 | glass_furnace | mc | 2.2 to 4.4: not used, a held reading (below) | pairs 1.3 to 1.6: not used |
 | overhead_crane | rqmc | 23 to 525 (525 on long moves, 115 off-centre) | pairs 0.2 to 1.2: not used |

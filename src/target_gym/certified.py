@@ -57,6 +57,14 @@ AUTO = {
     "plane3d_heading": "rqmc",
     "plane3d_circle": "rqmc",
     "plane3d_figure8": "rqmc",
+    "plane": {
+        "calm": "rqmc",
+        "severe_zone": "rqmc",
+        "wave_headwind_loss": "rqmc",
+        "*": "rqmc+anti",
+    },
+    "plane_energy": "rqmc+anti",
+    "plane_sine": "rqmc",
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.

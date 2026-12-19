@@ -33,14 +33,14 @@ reference controller frozen in the package. To compare an agent with it, start
 with [Comparing an agent with the reference](docs/comparing.md), and read
 [Known limits](docs/known-limits.md) before quoting a number.
 
-- **Eight scored tasks.** `reactor`, `hvac`, `cstr`, `wind_turbine`,
-  `distillation`, `glass_furnace`, `overhead_crane` and `plane3d_racetrack` are
-  scored. Each ships a frozen reference controller to beat, the room an MPC
-  reading only the observation found over it, a
+- **Nine scored tasks.** `reactor`, `hvac`, `cstr`, `wind_turbine`,
+  `distillation`, `glass_furnace`, `overhead_crane`, `plane3d_racetrack` and
+  `plane` are scored. Each ships a frozen reference controller to beat, the
+  room an MPC reading only the observation found over it, a
   [certified evaluator](docs/certified-evaluation.md) that gives a policy's
   expected cost with its standard error, and a
   [transfer record](docs/transfer-track.md) of the reference on hidden plants.
-  The other eighteen run the same way and are not scored yet, so no result is
+  The other seventeen run the same way and are not scored yet, so no result is
   published for them. See [Environments](#environments).
 - **Baselines included.** Every environment ships a tuned PID, and all but six
   an MPC with full state access, a line for context rather than a bound. Each
@@ -208,6 +208,7 @@ only.
 | [`glass_furnace`](docs/environments/glass_furnace.md) | A 500 t/day float furnace keeping its glass fined on the least gas | `TargetGym/glass_furnace-v1` | [card](docs/cards/glass_furnace.md) | +2.4 % |
 | [`overhead_crane`](docs/environments/overhead_crane.md) | A 30-ton bridge crane landing its load steady on the spot | `TargetGym/overhead_crane-v1` | [card](docs/cards/overhead_crane.md) | +17.3 % |
 | [`plane3d_racetrack`](docs/environments/plane3d_racetrack.md) | An A320 holding over a fix on the least fuel | `TargetGym/plane3d_racetrack-v1` | [card](docs/cards/plane3d_racetrack.md) | +3.0 % |
+| [`plane`](docs/environments/plane.md) | An A320 holding its cruise level and speed for the least fuel and time | `TargetGym/plane-v1` | [card](docs/cards/plane.md) | +0.3 % |
 
 The room is how much an MPC that reads only the observation saves over the
 reference, on the scoring seeds (on wind_turbine, seeds 200 to 203 of each
@@ -234,7 +235,7 @@ page, and `first_order` is a test fixture.
 
 | Family | Tasks |
 |---|---|
-| **Aircraft** | `plane`, `plane_energy`, `plane_sine`, `plane3d_heading`, `plane3d_circle`, `plane3d_figure8`, `patrol`, `patrol_range_bearing`, `wake_surf`, `formation` |
+| **Aircraft** | `plane_energy`, `plane_sine`, `plane3d_heading`, `plane3d_circle`, `plane3d_figure8`, `patrol`, `patrol_range_bearing`, `wake_surf`, `formation` |
 | **Process Control** | `first_order`, `four_tank`, `unstable_cstr`, `ph_neutralization` |
 | **Industrial / Energy** | `cement_kiln`, `boiler_drum`, `compressor_surge` |
 | **Renewable Energy** | `battery` |

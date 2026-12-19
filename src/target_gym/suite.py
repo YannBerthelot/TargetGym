@@ -88,7 +88,8 @@ CAPABILITIES = {
     "wind_turbine": ("disturbance", "economic", "safety"),
     # Extra: out of the capability claims, so it moves no spoke.
     "battery": (),
-    "plane": ("disturbance",),
+    # Scored (owner, 2026-12-07): the cruise costs its fuel and time.
+    "plane": ("economic", "disturbance"),
     "plane_energy": ("moving_target", "coupling"),
     "plane_sine": ("moving_target",),
     "plane3d_heading": ("coupling",),

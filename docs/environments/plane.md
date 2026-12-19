@@ -1,8 +1,5 @@
 # Altitude hold
 
-!!! note "Under review"
-    Altitude hold is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
-
 <p align="center"><img src="../../videos/plane/pid_output.gif" width="480px"/></p>
 
 Cruise an A320-class airliner at its assigned level and speed for 30 min, through one zone of light turbulence, with throttle and a pitch demand. Redesigned on 2026-11-08 under charter Amendment 2 from REALITY.md and COLD_REVIEW.md; the section *Amendment 2: `plane`* below gives every change and the status of every number it brought in.
@@ -20,7 +17,7 @@ env, params = tg.make("plane")
 | Tracked variable(s) | altitude (m) |
 | Episode length | 1800 steps of 1 s (30 min) |
 | Cite as | `plane-v8` |
-| Status | Under review, not scored |
+| Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 
 ## Action space
@@ -80,9 +77,27 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Baselines
 
-Not measured. A PID ships and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
+The expert is the task's shipped controller, frozen as its reference.
 
-No oracle ships: the shipped planner still plans the earlier quadratic cost, not the scored +-65 ft and +-10 kt bands (plane/PHYSICS.md), so plane's room is not measured.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+
+| Baseline | J (seconds of the reference cruise's fuel and time a step) | Saving | Interval | `normal` | `calm` | `heavy_high` | `light_low` | `worst_zone` | `long_zone` | `wave_downdraft` | `wave_headwind_loss` | `severe_zone` | Trips |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 4.401 | -337.3 % | [-442.5 %, -232.3 %] | -311.4 % | -289.7 % | -299.9 % | -368.2 % | -624.0 % | -340.9 % | -1046.1 % | -821.8 % | -4802.6 % | 0 |
+| Expert (the frozen reference) | 1.006 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 1.008 | +0.3 % | [+0.3 %, +0.4 %] | +0.3 % | +0.3 % | +0.5 % | +0.1 % | +0.3 % | +0.3 % | +0.3 % | +0.2 % | +9.9 % | 0 |
+| PPO, 30 runs | 3.937e+05 | -39125195.3 % | [-73646186.9 %, -11910474.6 %] | -36588827.0 % | -36601520.3 % | -30610320.6 % | -78938624.9 % | -35548834.8 % | -37353370.0 % | -36360488.9 % | -35720084.2 % | -24654716.2 % | 415 |
+| SAC, 30 runs | 5351 | -531644.2 % | [-1285638.1 %, -157513.7 %] | -428331.0 % | -432312.2 % | -1341775.5 % | -774500.1 % | -424476.3 % | -426602.7 % | -922063.6 % | -671536.0 % | -1024846.0 % | 11 |
+
+PPO trained 30 runs of 204,800 steps in 374.8 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 13206 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The room, the best line's saving over the expert, is +0.3 % [+0.3 %, +0.4 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/plane.md) also gives the prices and what the task does not model.
 
 ## Arguments
 

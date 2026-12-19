@@ -113,6 +113,9 @@ nav:
           - transfer/plane3d_heading.md
           - transfer/plane3d_circle.md
           - transfer/plane3d_figure8.md
+          - transfer/plane.md
+          - transfer/plane_energy.md
+          - transfer/plane_sine.md
       - Known limits: known-limits.md
       - Continuing tasks: continuing-tasks.md
       - Using the PIDs: using-the-pids.md

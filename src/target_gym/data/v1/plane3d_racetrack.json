@@ -1,10 +1,10 @@
 {
-  "commit": "39bdd1574c930dbbf9130595e994363d4b5329ca",
-  "frozen": "2026-12-07",
+  "commit": "86421769e72c2aa499392b0f4961bd3d8bd96349",
+  "frozen": "2026-12-15",
   "id": "TargetGym/plane3d_racetrack-v1",
   "parts": {
-    "plant": "6329362e1aa9a1fa",
-    "reference": "108055ac8753d9bf",
+    "plant": "c22fdb13874beee7",
+    "reference": "30cb1f1d59b8cfaf",
     "scoring": "65398b8a55d4d0f7"
   },
   "scoring": {

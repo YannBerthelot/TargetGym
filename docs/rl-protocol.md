@@ -162,6 +162,7 @@ scenario (`scripts/record_charter.py --tasks <task> --noise-floor`, stored in
 | overhead_crane | 0 | 0 |
 | compressor_surge | 0.19 | 0.02 |
 | ph_neutralization | 2.2e-7 | 4e-8 |
+| plane | 2.9e-2 | 2e-6 |
 
 compressor_surge amplifies rounding: one controller through its two code paths
 ends up 0.7 to 8 % apart per seed (the median in each scenario), 19 % at most,
@@ -169,6 +170,12 @@ and after a small excursion its state never reconverges with an undisturbed run
 (section 6). A per-seed win on it means little below that, so read its
 probability of improvement with care; its saving, a mean over every seed, is
 not biased by it.
+
+plane's floor is its severe zone's alone (weight 0.0001): severe turbulence carries
+the two paths' rounding into a different band excursion, 2.9 % on one seed and
+7e-4 in the median there, while every other scenario stays under 2.5e-5. Its
+probability of improvement counts its MPC's per-seed gains of 0.1 to 0.45 % as
+ties; read its saving and its interval instead.
 
 **Recording a result.** `rl_results.record_result(..., costs=..., seeds=...)`
 keeps each run's cost on each scoring seed of each scenario, stamped with the
@@ -272,6 +279,7 @@ A driver takes `T` from this table and computes `gamma` from it:
 | glass_furnace | 120 s | not measured | 240 | open | open |
 | overhead_crane | 0.05 s | not measured | none | open | open |
 | plane3d_racetrack | 1 s | not measured | none | open | open |
+| plane | 1 s | not measured | none | open | open |
 
 The two tasks that left the scored suite on 2026-11-29 had their rows measured
 the same way: on `compressor_surge` (0.1 s steps) `T` is its slow mode of 1599
@@ -300,6 +308,8 @@ has not been run on it.
 plane3d_racetrack joined after the 0.8.0 tag, and `scripts/slow_modes.py` has
 not been run on it. Its observation announces nothing ahead beyond the
 pattern's geometry at the nearest point.
+plane joined after the 0.8.0 tag, and `scripts/slow_modes.py` has not been run
+on it. Its observation announces nothing ahead.
 
 `t_s` here was measured on 2026-11-27, on the plants of `int/amendment3` at
 `dceb2537`, with `scripts/slow_modes.py --bias --offset 0.05 --pre 0.2`; a task

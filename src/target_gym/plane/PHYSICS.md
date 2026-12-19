@@ -10,6 +10,21 @@ cannot silently drift from the code.
 
 Status legend: ✅ validated · ⚠️ defensible but approximate · ❌ known deviation
 
+## Status: scored, in seconds of the reference cruise (2026-12-07)
+
+The owner picked plane to build for v1 on 2026-12-06 and, on its room, to join
+the scored suite (`charter.FLAGSHIP`) on 2026-12-07. Its job is the cruise:
+hold the assigned level inside RVSM's +-65 ft and the assigned speed inside
+AIM's +-10 kt through turbulence and mountain waves, for the least fuel and
+time by the cost index (the economy term, in seconds of the reference cruise).
+The end of the window's flight energy is charged both ways at the fuel it
+costs (`env.stored_value`, the evaluation's edge charge), so no end is
+gameable. The observation-only MPC, which reads only what a policy reads and
+moves the expert's set points within half the bands, beats the frozen TECS
+expert with an interval above zero, with no trip: +0.32 % [+0.26, +0.39] on
+seeds 200 to 203 of all nine scenarios (2026-12-06). The cost index, 30
+kg/min, is ours and unsourced: the room rests on it.
+
 ---
 
 ## 1. Model scope
@@ -878,6 +893,24 @@ and needs no stall, load-factor or attitude bound: the aerodynamics decline the
 manoeuvre, and flying into the ground is the physical failure. Before the blend
 a departed wing produced no force at all, fell at 300 m/s and tumbled without
 damping, and nothing stopped a planner exploring there.
+
+**❌ D5 — no drag rise above FL330 (plane's documented deviation, owner 2026-12-07).**
+The polar is parabolic, `cd0 + k CL^2`, with no lift-dependent drag rise. Read
+against Airbus's chart for the A320-233 at 70 t [SF21 p. 6], the plant lands the
+300 ft/min ceiling, green dot and ECON at cost index 0 low in the envelope, but
+above 33 000 ft it meets neither the ECON curve nor the zero-climb curve: its
+residual climb at maximum climb thrust is 97 to 142 ft/min where the chart's is 0
+from 39 000 ft down, so its drag and thrust margin there differ from the
+A320-233's. The card names it as plane's deviation from the family; the hidden
+plants do not carry it (`transfer.catalogues.plane`).
+
+**Hidden plants (lens program, 2026-12-07).** plane, plane_energy and plane_sine
+share one catalogue of the airframe's instrument and actuator errors
+(`transfer.catalogues.plane`, with the airspeed bias on each task's own
+airspeed), and one hidden env, `transfer.hidden.plane`: the altitude and speed
+bands read on what the instruments show, the fuel on the true state (owner,
+2026-12-06). It holds no physics the design model leaves out; D5 stays off the
+plants. At its defaults it is the design model, its reward to 2 float32 steps.
 
 ## 6. Validation method
 
