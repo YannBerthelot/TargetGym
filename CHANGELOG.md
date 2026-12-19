@@ -246,6 +246,43 @@ and its reference, records and card are new. unstable_cstr-v7 is re-stamped in
 place, since no release shipped it. Its charter-era records are
 superseded by the v1 record.
 
+### compressor_surge's expert re-tuned (2026-12-14)
+
+- **Breaking (recorded results).** The speed loop's recipe no longer takes its
+  gain from a runaway fit, so `compressor_surge`'s expert has new speed gains:
+  `kp_speed` 0.094284 to 0.051091 and `ki_speed` 0.037217 to 0.016306 at level
+  1, with the 0.5x and 2x files re-run the same way. The surge loop's gains and
+  the plant do not move, so the task keeps its version.
+- The frozen reference was frozen again with the same law, and the transfer
+  record was run again with AUTO. The reference's design cost reads
+  3.116 ± 0.0018 a step (was 3.111 ± 0.0065), its gaps move by 0.06 points at
+  most, and both gates pass. The expert's design cost moves from 3.855 to 3.821.
+
+### Hidden plants and certified values for compressor_surge and ph_neutralization (2026-12-08)
+
+The lens program (owner, 2026-12-07): every task gets a hidden plant and a
+cheap certified value, or is parked.
+
+- `transfer.catalogue` covers `compressor_surge` and `ph_neutralization`, each
+  with a page in `docs/transfer/` and a transfer record in
+  `data/transfer/`. Every magnitude is sourced: transmitter, flow-meter and
+  electrode accuracies from vendor sheets and McMillan, valve dead bands, the
+  compressor's cited valve dead time and surge-line ranges.
+- Each has a documented deviation as a hidden environment, bit-identical to the
+  design model at its defaults: the compressor's plenum at a share of its
+  isentropic discharge temperature (D3), and pH's electrodes coated to a slower
+  lag (D1).
+- The reference passes the record's gates on both. Its median gap at level 3
+  on the test plants is +12 % on the compressor and +2.9 % on pH, set by the
+  test plants' valve dead bands. No plant trips.
+- `certified.AUTO` measures `compressor_surge` at `rqmc+anti` on normal days
+  and `rqmc` on the approaches, and `ph_neutralization` at `rqmc+anti`.
+- `first_order` is parked from the transfer track under reason (a), with its
+  measurement in its `PHYSICS.md`: no sourced error belongs to it as a plant.
+
+Upgrade notes: none. No task's plant, score or reference changes, and no
+fingerprint moves.
+
 ## [0.8.0] - 2026-12-10 (beta)
 
 0.8.0 is a beta, and the first release with a scored suite. A scored task is

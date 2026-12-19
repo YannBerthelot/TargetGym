@@ -94,8 +94,10 @@ summed values with its interval. Use `dev` plants to develop, and report
   [plane_energy](transfer/plane_energy.md), [plane_sine](transfer/plane_sine.md),
   [patrol](transfer/patrol.md),
   [patrol_range_bearing](transfer/patrol_range_bearing.md),
-  [cement_kiln](transfer/cement_kiln.md) and
-  [unstable_cstr](transfer/unstable_cstr.md).
+  [cement_kiln](transfer/cement_kiln.md),
+  [unstable_cstr](transfer/unstable_cstr.md),
+  [compressor_surge](transfer/compressor_surge.md) and
+  [ph_neutralization](transfer/ph_neutralization.md).
 - **Same job.** A hidden plant keeps the task's observation and action spaces,
   its scenarios and its score. Only the plant changes.
 - **wind_turbine's record is on its seed set.** Its design and plant values

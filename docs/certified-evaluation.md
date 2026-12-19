@@ -183,6 +183,9 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | plane_energy | rqmc+anti | 0.54 | pairs 7.1 |
 | plane_sine | rqmc | 291 | pairs 0.70: not used |
 | unstable_cstr | rqmc | 1.8 to 4.5 on its events; the normal day cost 0 in 1 024 episodes (one costly episode in the 4 096 of its census, 0.01 % of the value) | pairs 0.6 to 2.5: not used |
+| ph_neutralization | rqmc+anti | 1.2 to 2.9 | pairs 7.1 on normal days, 12.3 on bad days (the probes' noise), 1.8 on buffer loss |
+| compressor_surge, normal days | rqmc+anti | 29 | pairs 4.7 |
+| compressor_surge, approaches | rqmc | 90 (slow), 9.7 (fast) | pairs 1.2 and 0.18: not used |
 | wind_turbine | seed_set | about 1: see below | |
 | glass_furnace | mc | 2.2 to 4.4: not used, a held reading (below) | pairs 1.3 to 1.6: not used |
 | overhead_crane | rqmc | 23 to 525 (525 on long moves, 115 off-centre) | pairs 0.2 to 1.2: not used |

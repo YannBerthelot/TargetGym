@@ -1105,7 +1105,9 @@ compressed to about 1.32 times suction pressure, at least 23.7 K warmer
 (isentropic, derived), which raises its speed of sound and the Helmholtz
 frequency by about 4 %. The env's pair on the peak has modulus 13.8923 rad/s
 against the suction value 13.8924; `test_helmholtz_frequency_sees_the_discharge_temperature`
-asks for at least 3 % more.
+asks for at least 3 % more. The transfer track's hidden plants carry it, the
+plenum at a share of its isentropic discharge temperature
+(`transfer/hidden/compressor_surge.py`, `plenum_heating`).
 
 **✅ D4 (fixed). The trip was instantaneous.** Surge takes time to develop, and
 a machine carried across its line for less than a Helmholtz period recovers.

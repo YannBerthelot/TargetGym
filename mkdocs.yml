@@ -121,6 +121,8 @@ nav:
           - transfer/patrol_range_bearing.md
           - transfer/cement_kiln.md
           - transfer/unstable_cstr.md
+          - transfer/compressor_surge.md
+          - transfer/ph_neutralization.md
       - Known limits: known-limits.md
       - Continuing tasks: continuing-tasks.md
       - Using the PIDs: using-the-pids.md
