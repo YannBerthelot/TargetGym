@@ -367,7 +367,9 @@ jobs:
     # tests its change selects; on the push after the merge instead.
     if: ${{ !cancelled() && github.base_ref != 'feat/sensor-noise' && github.base_ref != 'int/amendment3' && (needs.records.result == 'success' || github.head_ref == 'feat/sensor-noise' || github.ref == 'refs/heads/int/amendment3') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The twelve tests that run alone since 2026-12-19 bring a shard to about an
+    # hour, where it stopped at 60 minutes.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
