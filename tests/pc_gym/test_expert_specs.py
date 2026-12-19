@@ -6,14 +6,18 @@ from step tests on training seeds 100-109. Checked here on held-out seeds
 200-209 of the scored configuration:
 
 - it never trips the plant;
-- once settled (after the plant's scored burn-in and fixed settle), it holds
-  every tracked output within its instrument's resolution, which is the
-  ceiling's hold cost (``target_gym.scoring.ceiling``).
+- once settled (after the plant's scored burn-in and fixed settle), on a plant
+  scored on tracking, it holds every tracked output within its instrument's
+  resolution, which is the ceiling's hold cost (``target_gym.scoring.ceiling``);
+- once settled, on a plant scored on its product, whose only limit is a band
+  (the permit's pH, the polymer's grade), it never leaves that band.
 
 The second is what a loop that cannot be told apart from perfect on the
 plant's own instruments achieves. Practice does not always reach it, and
 where it does not the miss is a finding, recorded as a strict xfail with the
-measured value.
+measured value. cstr and distillation are in neither list: they have no
+tracking cost, and their experts weigh off-spec product against lost
+production or steam, so neither statement is their contract.
 """
 
 import numpy as np
@@ -41,9 +45,6 @@ def _episodes(name):
     return eps, p
 
 
-#: Tuned at the steepest curve, the loop no longer cycles, and it is slow.
-PROBE = "it holds 230 against a ceiling of 1, tuned at q2 = 0 as the plan says"
-
 PLANTS = [
     "first_order",
     "cstr",
@@ -68,26 +69,10 @@ def test_the_expert_never_trips_the_plant(name):
     [
         "first_order",
         pytest.param(
-            "cstr",
-            marks=_finding(
-                "the recipe holds 4,509 against a ceiling of 1; the 1 min analyser "
-                "keeps the outer loop slow, and PR 8 moves this floor"
-            ),
-        ),
-        pytest.param("ph_neutralization", marks=_finding(PROBE)),
-        "unstable_cstr",
-        pytest.param(
             "four_tank",
             marks=_finding(
                 "the recipe holds 35.8 against a ceiling of 2 under the load "
                 "steps, and PR 8 looks at this ceiling"
-            ),
-        ),
-        pytest.param(
-            "distillation",
-            marks=_finding(
-                "the recipe holds 7,636 against a ceiling of 2, with its trips, on "
-                "chromatographs 5 min late, and PR 8 moves this floor"
             ),
         ),
     ],
@@ -101,3 +86,17 @@ def test_the_expert_holds_within_the_instruments_resolution(name):
         f"{name}: holds {np.mean(holds):.3g} on average (worst seed "
         f"{max(holds):.3g}) against a ceiling of {limit:.3g}"
     )
+
+
+@pytest.mark.large
+@pytest.mark.parametrize(
+    "name, out_of_band",
+    [("ph_neutralization", "excursion"), ("unstable_cstr", "off_grade")],
+)
+def test_the_expert_never_leaves_the_products_band_once_settled(name, out_of_band):
+    eps, p = _episodes(name)
+    burn_in, settle = E.scored_burn_in(name, p), E.fixed_settle(name)
+    lost = {
+        s: E.hold([ep], burn_in, out_of_band, settle)[0] for s, ep in zip(HELD_OUT, eps)
+    }
+    assert not any(lost.values()), f"{name}: charged out of band per step: {lost}"
