@@ -311,6 +311,30 @@ def test_sharded_coverage_is_combined_and_gated_once():
     assert "coverage combine" in runs and "coverage report" in runs
 
 
+def test_the_coverage_floor_counts_the_medium_tests_too():
+    """The planners, the observers and the checkpoint code are tested in the
+    medium tier, so the floor is over both tiers: the 3.13 medium shards, the
+    run-alone tests included, keep their coverage under names of their own,
+    and 'tests pass' waits for them and picks them up."""
+    jobs = _workflow_jobs()
+    steps = jobs["medium"]["steps"]
+    runs = [
+        line
+        for s in steps
+        for line in s.get("run", "").splitlines()
+        if "uv run pytest" in line
+    ]
+    kept = [s for s in steps if "upload-artifact" in s.get("uses", "")]
+    small = [s for s in jobs["test"]["steps"] if "upload-artifact" in s.get("uses", "")]
+
+    assert len(runs) == 2 and all("$COVERAGE_ARGS" in line for line in runs)
+    assert "--cov-append" in runs[1]  # the run-alone step adds to the first
+    assert len(kept) == 1 and "3.13" in kept[0]["if"]
+    assert kept[0]["with"]["name"].startswith("coverage-")
+    assert kept[0]["with"]["name"] != small[0]["with"]["name"]
+    assert "medium" in jobs["tests-pass"]["needs"]
+
+
 def _evaluate(text, github, condition=False):
     """A workflow value with its ``${{ }}`` expressions evaluated as GitHub
     does, for the operators this workflow uses: ``&&`` and ``||`` return an

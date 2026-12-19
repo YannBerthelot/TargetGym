@@ -140,9 +140,8 @@ still seeds from the previous cache instead of starting empty.
 
 ## Conventions
 
-- Coverage is gated at 89% over the small tier alone, so moving a test to
-  `medium` or `large` removes it from the gate. Check the number before doing
-  it.
+- Coverage is gated at 94% over the small and medium tiers together, so moving a
+  test to `large` removes it from the gate. Check the number before doing it.
 - `strict=True` on every xfail. A known defect that gets fixed must fail the
   suite until its annotation is updated, so the record cannot quietly rot. The
   one exception is a result that sits on its threshold and passes or fails by

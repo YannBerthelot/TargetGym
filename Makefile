@@ -106,9 +106,10 @@ mypy-all:  ## Type-check everything -- exploratory, currently reports ~324
 
 # pytest-cov supplies the xdist plumbing coverage.py lacks on its own, so this
 # runs in parallel and still reports exactly the same total as a serial run --
-# 86s rather than 278s, measured. Threshold and omissions are in pyproject.toml.
-coverage:  ## Small tests with coverage, enforcing the threshold, as CI does
-	$(CPU_ENV) uv run pytest -q --cov=target_gym -n $(WORKERS)
+# 86s rather than 278s, measured. The threshold in pyproject.toml is over the
+# small and medium tiers together, which CI enforces.
+coverage:  ## Coverage of the small tests alone; CI adds the medium tier and enforces the threshold
+	$(CPU_ENV) uv run pytest -q --cov=target_gym --cov-fail-under=0 -n $(WORKERS)
 
 missing-annotations:
 	uv run mypy --disallow-untyped-calls --disallow-untyped-defs --ignore-missing-imports src
