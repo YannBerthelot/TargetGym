@@ -1,0 +1,115 @@
+{
+ "commit": "5fd6aef3dc357821b48382bdc16f26666751092b",
+ "lines": {
+  "mpc": {
+   "J": 0.005154570726064621,
+   "J_reference": 8.197066052498416e-06,
+   "beats_reference": false,
+   "commit": "5fd6aef3dc357821b48382bdc16f26666751092b",
+   "episodes": {
+    "hosts": {
+     "flanders (Intel(R) Xeon(R) Gold 6134 CPU @ 3.20GHz)": 20
+    },
+    "one_host": true
+   },
+   "probability_of_improvement": 0.05045476125034357,
+   "read_state": false,
+   "saving": -627.8311809435207,
+   "saving_ci": [
+    -5138.190833873588,
+    1045.661508980961
+   ],
+   "scenarios": [
+    {
+     "J_policy": 4.22350530293948e-06,
+     "J_reference": 0.0,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "unbounded",
+     "saving": NaN,
+     "scenario": "normal",
+     "weight": 0.699632692836261
+    },
+    {
+     "J_policy": 8.13750624028368e-06,
+     "J_reference": 1.1289846212447528e-05,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "unbounded",
+     "saving": 0.2792190356577453,
+     "scenario": "industrial_swing",
+     "weight": 0.09994752754803728
+    },
+    {
+     "J_policy": 8.627600934513818e-07,
+     "J_reference": 0.0,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "unbounded",
+     "saving": NaN,
+     "scenario": "low_load",
+     "weight": 0.19989505509607455
+    },
+    {
+     "J_policy": 29.44760118804076,
+     "J_reference": 0.03958302708370136,
+     "policy_trips": 1,
+     "reference_trips": 0,
+     "room": 4.952896910495795,
+     "saving": -742.9451542139902,
+     "scenario": "id_fan_runback",
+     "weight": 0.00017490817320906524
+    },
+    {
+     "J_policy": 1.1175525416749426e-05,
+     "J_reference": 0.00041530043223853377,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "unbounded",
+     "saving": 0.9730905037673291,
+     "scenario": "feed_pump_trip",
+     "weight": 0.0003498163464181305
+    }
+   ],
+   "scoring_seconds": 18.6,
+   "seeds": [
+    200,
+    201,
+    202,
+    203
+   ],
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "worst": "id_fan_runback"
+  }
+ },
+ "parts": {
+  "plant": "5e3d78d73175343f",
+  "reference": "090f520ad116417d",
+  "scoring": "1e7648b93f3aee8c"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "boiler_drum-v6",
+ "task": "boiler_drum",
+ "weights": {
+  "feed_pump_trip": 0.0003498163464181305,
+  "id_fan_runback": 0.00017490817320906524,
+  "industrial_swing": 0.09994752754803728,
+  "low_load": 0.19989505509607455,
+  "normal": 0.699632692836261
+ }
+}

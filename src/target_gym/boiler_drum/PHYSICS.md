@@ -492,6 +492,10 @@ low trip than [S14] reports.
   of the hot start, a median $36 per MW of capacity for gas-fired steam units
   and $94 for small subcritical coal (2011 $), which the lump leaves out.
 - Pressure is held at one setpoint; sliding pressure [S2] is not modelled.
+- The feedwater enters at a fixed 240 C (`h_feedwater`), where [S1] reads its
+  temperature as an input. A unit with its HP heaters isolated runs about
+  26 K colder (Labbe, POWER, 2013). The hidden plants hold that deviation
+  (`transfer.hidden.boiler_drum`, docs/transfer/boiler_drum.md).
 - A restart is instant at a new load; a real one runs through single-element
   start-up with the level lowered for swell [S5, S19].
 

@@ -16,6 +16,8 @@ with its standard error. Some tasks not scored get hidden plants too, so a polic
 can be checked on them before they are scored: `plane_energy`, `plane_sine`,
 `plane3d_heading`, `plane3d_circle` and `plane3d_figure8`; `patrol` and
 `patrol_range_bearing`, on their shipped experts frozen as their references.
+Three Extra tasks have hidden plants too, on references frozen from their
+charter's kept rung: `boiler_drum`, `four_tank` and `battery`.
 
 ## Scoring a policy on hidden plants
 
@@ -97,7 +99,9 @@ summed values with its interval. Use `dev` plants to develop, and report
   [cement_kiln](transfer/cement_kiln.md),
   [unstable_cstr](transfer/unstable_cstr.md),
   [compressor_surge](transfer/compressor_surge.md) and
-  [ph_neutralization](transfer/ph_neutralization.md).
+  [ph_neutralization](transfer/ph_neutralization.md), and of the Extra tasks
+  [boiler_drum](transfer/boiler_drum.md), [four_tank](transfer/four_tank.md)
+  and [battery](transfer/battery.md).
 - **Same job.** A hidden plant keeps the task's observation and action spaces,
   its scenarios and its score. Only the plant changes.
 - **wind_turbine's record is on its seed set.** Its design and plant values

@@ -82,6 +82,15 @@ AUTO = {
     # antithetic pairs over it 4.7x on normal days, 1.2x on slow approaches
     # and 0.18x on fast ones.
     "compressor_surge": {"normal": "rqmc+anti", "*": "rqmc"},
+    # An episode is fixed by its reset (the readings' noise is keyed there), and
+    # RQMC beats MC 1.7x; mirrored pairs lose (0.7x) (2026-12-07).
+    "four_tank": "rqmc",
+    # No step noise: an episode is fixed by its reset. RQMC beats MC 12 to 210x
+    # on the costed scenarios; normal and low-load days cost exactly 0.
+    "boiler_drum": "rqmc",
+    # RQMC beats MC 2.7 to 38x; mirrored pairs gain 4.8 and 21x more on the
+    # price days and lose on the others (2026-12-07).
+    "battery": {"price spike": "rqmc+anti", "negative price": "rqmc+anti", "*": "rqmc"},
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.

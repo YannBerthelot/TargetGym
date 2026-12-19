@@ -144,6 +144,9 @@ per batch:
 | reactor | 0.2 s (one run is exact) |
 | wind_turbine | 2.3 s |
 | cement_kiln | 0.2 s |
+| boiler_drum | 0.06 s |
+| four_tank | 0.05 s |
+| battery | 0.5 s |
 
 ## How many episodes
 
@@ -196,6 +199,10 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | patrol | rqmc | 4.0 (reference: shipped expert) | pairs 0.4: not used |
 | patrol_range_bearing | rqmc | 1.8 (reference: shipped expert) | pairs 0.4: not used |
 | cement_kiln | mc | 1.3 at most: the reset holds a quarter to a third of the variance | |
+| boiler_drum | rqmc | 12 to 210; its normal and low-load days cost exactly 0 | pairs 0.2 to 0.5: not used |
+| four_tank | rqmc | 1.7 | pairs 0.7: not used |
+| battery, price spike and negative price | rqmc+anti | 6 to 38 | pairs 4.8 and 21 |
+| battery, other days | rqmc | 2.7 to 9 | pairs 0.2 to 1.2: not used |
 
 **A published seed set.** `method="seed_set"` gives the value on the task's
 scoring seeds (its record's, 200 to 209 in every scenario), the number
@@ -217,6 +224,12 @@ others reach under 1 % of their expectation in seconds to minutes.
 them, is a quarter to a third of the whole. MC reaches 1 % of the value in
 about 50 episodes, a few seconds once compiled; the first compile takes about
 7 minutes on two cores.
+
+**The Extra tasks** boiler_drum, four_tank and battery are not scored, but
+their values are certified the same way, on references frozen from their
+charter's kept rung (the boiler's cascade, a PI on the other two). On the
+boiler and on four_tank an episode is fixed by its reset, so RQMC does the
+work; the boiler's first compile takes about 12 minutes on two cores.
 `value_at(..., seed_set=i)` replays exactly the rest of seed `i`'s own episode;
 it is that path's remaining cost, not an expectation, so check critics with
 the default MC instead.
