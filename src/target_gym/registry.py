@@ -450,6 +450,13 @@ def _racetrack_evaluation():
     return Evaluation(**racetrack_evaluation())
 
 
+def _cement_kiln_evaluation():
+    from target_gym.cement_kiln.scenarios import cement_kiln_evaluation
+    from target_gym.evaluation import Evaluation
+
+    return Evaluation(**cement_kiln_evaluation())
+
+
 def _hvac_evaluation():
     from target_gym.evaluation import Evaluation
     from target_gym.hvac.scenarios import hvac_evaluation
@@ -1063,7 +1070,7 @@ _SPECS: tuple[EnvSpec, ...] = (
     EnvSpec(
         name="cement_kiln",
         group="industrial",
-        version=5,
+        version=6,
         env_factory=_cement_kiln,
         params_cls=_LazyParams("target_gym.cement_kiln.env", "CementKilnParams"),
         make_pid=_pid(
@@ -1082,6 +1089,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_scenarios(
             "cement_kiln_scenarios", module="target_gym.cement_kiln.scenarios"
         ),
+        evaluation=_cement_kiln_evaluation,
     ),
     EnvSpec(
         name="boiler_drum",

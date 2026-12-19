@@ -4,7 +4,7 @@ Twenty-six environments, every one a *target MDP*: the objective is
 to reach and hold a subset of the state space against disturbances, not to reach
 a goal and stop.
 
-Nine of them are scored: `reactor`, `hvac`, `cstr`, `wind_turbine`, `distillation`, `glass_furnace`, `overhead_crane`, `plane3d_racetrack` and `plane`. A scored task is frozen with its reference controller,
+Ten of them are scored: `reactor`, `hvac`, `cstr`, `wind_turbine`, `distillation`, `glass_furnace`, `overhead_crane`, `plane3d_racetrack`, `plane` and `cement_kiln`. A scored task is frozen with its reference controller,
 and its card gives every baseline's result. The others run
 the same way but have no published result: the **Status** column says whether
 a task is under review, Extra (kept with its reason, never scored) or a test
@@ -95,7 +95,7 @@ To pick one by what you want to test, see
 | `glass_furnace` | `glass_furnace-v7` | Scored | (16,) | (4,) | fining share read at the cold end | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/glass_furnace/PHYSICS.md) |
 | `reactor` | `reactor-v10` | Scored | (16,) | (3,) | Tavg (K) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/reactor/PHYSICS.md) |
 | `hvac` | `hvac-v6` | Scored | (12,) | (1,) | zone air temperature (deg C) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/hvac/PHYSICS.md) |
-| `cement_kiln` | `cement_kiln-v5` | Under review, not scored | (8,) | (2,) | discharge free lime (%) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/cement_kiln/PHYSICS.md) |
+| `cement_kiln` | `cement_kiln-v6` | Scored | (8,) | (2,) | discharge free lime (%) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/cement_kiln/PHYSICS.md) |
 | `boiler_drum` | `boiler_drum-v6` | Extra, never scored | (12,) | (2,) | drum level (m), drum pressure (bar) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/boiler_drum/PHYSICS.md) |
 | `compressor_surge` | `compressor_surge-v5` | Under review, not scored | (8,) | (2,) | header pressure (kPa) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/compressor_surge/PHYSICS.md) |
 | `overhead_crane` | `overhead_crane-v2` | Scored | (5,) | (1,) | trolley x (m) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/overhead_crane/PHYSICS.md) |

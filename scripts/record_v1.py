@@ -111,6 +111,8 @@ TASK_LINE_SEEDS: dict[str, dict[str, int]] = {
     # glass_furnace's room is read on all ten (owner, picker 2026-12-06, "Run seeds
     # 204 to 209"): on 200 to 203 alone its interval touched zero.
     "glass_furnace": {"mpc": 10},
+    # owner, 2026-12-06, "10 seeds, every step" (docs/proposals/v1-cement-kiln.md)
+    "cement_kiln": {"mpc": 10},
 }
 
 

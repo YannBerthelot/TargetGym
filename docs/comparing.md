@@ -1,7 +1,7 @@
 # Comparing an agent with the reference
 
-Five tasks are scored, `tg.FLAGSHIP`: `reactor`, `hvac`, `cstr`, `wind_turbine`
-and `distillation`. On each, a
+Six tasks are scored, `tg.FLAGSHIP`: `reactor`, `hvac`, `cstr`, `wind_turbine`,
+`distillation` and `cement_kiln`. On each, a
 result is a saving over the task's **reference**,
 `1 - J_agent / J_reference`, where `J` is the cost per step over every scenario of
 the task, each weighted by its share of operating time. `tg.score` computes it the
@@ -9,7 +9,8 @@ same way for everyone, so two results from one release compare.
 
 Each frozen task's card gives every baseline's saving with its interval:
 [reactor](cards/reactor.md), [hvac](cards/hvac.md), [cstr](cards/cstr.md),
-[wind_turbine](cards/wind_turbine.md) and [distillation](cards/distillation.md).
+[wind_turbine](cards/wind_turbine.md), [distillation](cards/distillation.md) and
+[cement_kiln](cards/cement_kiln.md).
 [Known limits](known-limits.md) says what such a number can and cannot tell
 you.
 

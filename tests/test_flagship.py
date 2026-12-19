@@ -71,6 +71,7 @@ ORDER = (
     "overhead_crane",
     "plane3d_racetrack",
     "plane",  # owner, 2026-12-07: its room cleared zero at half the bands
+    "cement_kiln",
 )
 SCORED = set(ORDER)
 OTHERS = set(registry.REGISTRY) - SCORED
@@ -112,11 +113,10 @@ def test_a_scored_task_is_registered_and_neither_extra_nor_a_fixture():
         ("reactor", "scored"),
         ("ph_neutralization", "under review"),
         ("compressor_surge", "under review"),
-        # The owner, 2026-11-24: cement_kiln ships as it is, not scored.
-        # glass_furnace joined under the v1 task protocol once its room cleared
-        # zero (owner, picker 2026-12-06).
+        # glass_furnace and cement_kiln joined under the v1 task protocol (owner,
+        # pickers 2026-12-05 and 2026-12-06).
         ("glass_furnace", "scored"),
-        ("cement_kiln", "under review"),
+        ("cement_kiln", "scored"),
         ("plane_energy", "under review"),
         ("four_tank", "extra"),
         ("battery", "extra"),

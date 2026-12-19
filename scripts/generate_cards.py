@@ -84,6 +84,8 @@ def _scoring_text(scoring: dict, unit: str) -> str:
     elif ev["scored_steps"] is not None:
         start = ev["unscored_steps"]
         span = f"steps {start} to {start + ev['scored_steps']} of each episode"
+    elif ev.get("unscored_steps"):
+        span = f"each episode after its first {ev['unscored_steps']} steps"
     else:
         span = "each whole episode"
     # A run's protocol charges its end; an evaluation, its window's edges.

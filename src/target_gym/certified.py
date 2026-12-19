@@ -67,6 +67,9 @@ AUTO = {
     "plane_sine": "rqmc",
     "patrol": "rqmc",
     "patrol_range_bearing": "rqmc",
+    # The reset holds a third of the variance at most (values_at on 128 reset
+    # states, 2026-12-07), so RQMC gains 1.3x at best; MC reaches 1 % in 50.
+    "cement_kiln": "mc",
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.

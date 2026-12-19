@@ -36,6 +36,7 @@ NAMED = {
     "overhead_crane": ("swing's rate",),
     "plane3d_racetrack": ("steady wind",),
     "plane": ("mass",),
+    "cement_kiln": ("every zone", "free lime"),
 }
 
 

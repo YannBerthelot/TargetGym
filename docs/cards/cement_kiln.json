@@ -1,0 +1,70 @@
+{
+ "job": "A cement plant's kiln operator burns as little coal as the rotary kiln needs while the clinker leaving it stays under the day's free-lime limit, which the plant's lab sets between 1.0 and 2.0 % (US 6,790,034; US 5,650,005).",
+ "decision": "Every 30 s the agent sets the burner's coal rate and the kiln speed. It reads the burning-zone and back-end pyrometers, the exhaust thermocouple, the feed weigher, the hourly free-lime assay and the day's limit; never the temperatures, the calcination or the free lime along the kiln, nor the feed's next swing.",
+ "unit": "EUR",
+ "prices": [
+  {
+   "field": "coal_price_usd",
+   "trades": "a tonne of coal burned against clinker made over the free-lime limit",
+   "unit": "USD/t",
+   "source": "IEA, Coal 2025, Prices and costs: ARA CIF steam coal, USD 113/t in 2024"
+  },
+  {
+   "field": "coal_price_basis",
+   "trades": "the heating value the coal's price is quoted at, which turns the price into EUR a joule",
+   "unit": "J/t",
+   "source": "IEA, Coal 2025: the ARA marker's 6,000 kcal/kg (25.1208 GJ/t)"
+  },
+  {
+   "field": "usd_per_eur",
+   "trades": "the coal's price in euros",
+   "unit": "USD/EUR",
+   "source": "ECB reference rate, EXR.A.USD.EUR.SP00.A, 2024 average"
+  },
+  {
+   "field": "co2_factor",
+   "trades": "the CO2 each joule of coal emits, charged with the coal",
+   "unit": "t/J",
+   "source": "EU 2018/2066, Annex VI, Table 1 (IPCC 2006): other bituminous coal, 94.6 t CO2/TJ"
+  },
+  {
+   "field": "co2_price",
+   "trades": "a tonne of the coal's CO2 against clinker made over the limit",
+   "unit": "EUR/t",
+   "source": "EEA, use of auctioning revenues indicator: the EU allowance's 2024 average"
+  },
+  {
+   "field": "off_spec_value",
+   "trades": "a tonne of clinker made while free lime is over the day's limit, against the coal that would have kept it under",
+   "unit": "EUR/t",
+   "source": null
+  },
+  {
+   "field": "off_spec_per_percent",
+   "trades": "the bracket's low end, a tonne of clinker per % of free lime over the limit by the strength it loses (0 as scored)",
+   "unit": "EUR/t per %",
+   "source": "ZKG 1/2021 (N. Mahmud, from Alsop's handbook, 2019): +1 % free lime, -2 % of 28-day strength, at the clinker's EUR 58.8/t"
+  },
+  {
+   "field": "failure_cost",
+   "trades": "a tripped kiln's step: the clinker it does not make, against the coal saved by running cold",
+   "unit": "EUR",
+   "source": "Eurostat Comext DS-045409, extra-EU imports of CN 25231000, EUR 58.8/t in 2024, on the kiln's nominal 35.1 kg/s of clinker"
+  },
+  {
+   "field": "restart_steps",
+   "trades": "how long a trip's lost clinker lasts: 24 h",
+   "unit": "steps",
+   "source": null
+  }
+ ],
+ "not_modelled": [
+  "A price on actuator wear. No published rate limit or wear cost was found for the coal feeder or the kiln drive in operation (2026-12-05), so moves are free.",
+  "When tripping would pay. A trip never pays at the scored 24 h restart, nor at 30 h: its lump, EUR 178,000 at 24 h, is over three times the worst surviving window's cost under random and extreme actions, EUR 50,300. At a 3 h restart (EUR 22,300) it could.",
+  "The window's last minutes. The heat the kiln holds is charged and credited at the coal's price, but part of a cut's coal would have left with the exhaust: a fuel cut over the last 1 to 3 min keeps EUR 0.3 to 6.4 a window (under 0.07 %); longer cuts cost or trip.",
+  "Process CO2 from the feed's carbonate, which no move changes, and the kiln speed, which costs nothing here.",
+  "The hot meal enters at the design model's 800 C; sourced plants run 850 to 900 C, which the hidden-plant catalogue carries as a documented deviation."
+ ],
+ "unsourced_accepted": "owner, 2026-12-05: off-spec clinker at its whole value, frozen because the room held at both ends of the bracket, and the 24 h restart",
+ "history": "cement_kiln-v6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change."
+}

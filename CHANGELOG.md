@@ -142,6 +142,63 @@ score runs. A change to the task now becomes `plane-v2` beside it. Code that
 loops over `tg.FLAGSHIP` now gets `plane` too. `score_policy`'s worked example
 moved to `plane_energy`.
 
+### cement_kiln on hidden plants, with a certified value (2026-12-07)
+
+- `transfer.catalogue("cement_kiln")` lists eleven errors, each sourced or
+  marked as ours: five readings' biases, the lab's free-lime delay, the coal
+  feed's lag and, on test plants only, its dead band; the secondary air's and
+  the hot meal's sourced spreads; and the hot meal 50 to 100 K hotter than the
+  design's 800 C, held by `transfer.hidden.cement_kiln`.
+- A hidden kiln is lined out where it can run: where its nominal coal would
+  leave it past a trip (a cooler drawn near 800 C leaves over 5 % free lime),
+  its reset lines it out at the coal that gives the design reset's free lime.
+  Elsewhere its reset is the design's own.
+- Its transfer record (`data/transfer/cement_kiln.json`) gives the
+  reference's gap at the median plant: +25 % on dev and +33 % on test at level
+  1, with no trip, and +59 % and +155 % at level 3, where the reference trips
+  in 1 to 40 % of the episodes on 10 of the 16 plants (the task page says
+  where).
+- `certified.value` runs it on plain MC (`AUTO`): 1 % of the value in about
+  50 episodes, with no trip in a census of 4,096.
+
+### cement_kiln joins the scored suite, frozen as `TargetGym/cement_kiln-v1` (2026-12-07)
+
+The kiln's v1 build under the task protocol, on the owner's picks of 2026-12-05
+to 2026-12-07.
+
+- `cement_kiln` is a scored task (`tg.FLAGSHIP`). Its reference is its shipped
+  expert, frozen in the package. Its tie is its measured noise floor, a
+  relative gap of 1.4e-5 (`data/charter/noise_floor/cement_kiln.json`).
+- Its v1 record holds five lines on seeds 200 to 209, all on Python 3.14.10 and
+  JAX 0.11.2. The observation-only MPC, run on every seed and every step
+  (owner, 2026-12-06), saves 12.3 % [6.2 %, 17.5 %] over the reference. PPO
+  saves 10.1 % [4.8 %, 16.0 %] with no trip. Doing nothing costs 194 % more,
+  and SAC 866 % more, with 59 trips in its 300 episodes.
+- The room held at both ends of the off-spec bracket: 12.3 % at the clinker's
+  whole value, and 3.4 % [2.8 %, 3.9 %] at the strength-loss low end.
+
+Upgrade notes: `gymnasium.make("TargetGym/cement_kiln-v1")` gives the episode
+its score runs. A change to the task now becomes `cement_kiln-v2` beside it.
+Code that loops over `tg.FLAGSHIP` now gets the kiln too.
+
+### cement_kiln-v6: a score in euros on the day's free-lime limit (2026-12-05, unreleased)
+
+The owner un-paused the kiln for v1 (2026-12-05). Breaking for `cement_kiln`:
+
+- **The score is money.** A step costs the kiln burner's coal and its CO2 at
+  2024 prices, and the clinker made while discharge free lime is over the day's
+  limit at its whole value; a trip costs 24 h of clinker. Read over every step
+  after an hour's burn-in, with the kiln's heat as the window's edge charge,
+  both ways: the heat it ends without is charged and a fuller kiln credited
+  (owner, 2026-12-07). Upgrade: the reward terms are now `fuel`, `carbon`, `off_spec` and `failure`,
+  in EUR; `tracking` and `running` are gone.
+- **The observation's index 7 is the day's limit,** drawn in 1.0 to 2.0 % a
+  window (was a target in 0.8 to 1.8 %).
+- **The expert** holds a margin of 0.5 % under the limit (the zone rule), and
+  its two scaling factors come from written rules, not a grid.
+- The kiln is job-scored (`scoring.JOB_SCORED`); it leaves `TRACKED_TERMS` and
+  `CONSUMPTION`.
+
 ## [0.8.0] - 2026-12-10 (beta)
 
 0.8.0 is a beta, and the first release with a scored suite. A scored task is

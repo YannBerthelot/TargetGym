@@ -277,11 +277,12 @@ def test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_the_expert_referen
     tmp_path,
 ):
     """The expert-reference tasks have no ladder row (``charter.EXPERT_REFERENCE``):
-    the reactor, the racetrack since the owner's pick of 2026-12-05, and
-    overhead_crane."""
+    the reactor, the racetrack since the owner's pick of 2026-12-05, overhead_crane,
+    plane and cement_kiln."""
     for stem in ("cstr", "first_order", "_shared"):
         (tmp_path / f"{stem}.py").write_text("")
     assert charter.charter_tasks(tmp_path) == [
+        "cement_kiln",
         "cstr",
         "overhead_crane",
         "plane",
@@ -298,6 +299,7 @@ def test_charter_tasks_leave_out_extra_tasks(tmp_path):
     for stem in ("cstr", "four_tank", "battery", "unstable_cstr", "boiler_drum"):
         (tmp_path / f"{stem}.py").write_text("")
     assert charter.charter_tasks(tmp_path) == [
+        "cement_kiln",
         "cstr",
         "overhead_crane",
         "plane",

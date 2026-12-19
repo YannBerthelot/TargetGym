@@ -175,6 +175,12 @@ def test_glass_furnaces_mpc_line_runs_the_owners_ten_seeds():
     assert record_v1.line_seeds("glass_furnace", "expert", 10) == 10
 
 
+def test_the_kilns_mpc_line_runs_every_seed_by_the_owners_pick():
+    """The owner's pick for cement_kiln (2026-12-06, "10 seeds, every step"):
+    its MPC line runs all ten scoring seeds, not the default four."""
+    assert record_v1.line_seeds("cement_kiln", "mpc", 10) == 10
+
+
 @pytest.mark.medium
 def test_a_line_sized_to_fewer_seeds_runs_the_first_and_says_so(
     stand_in_reference, tmp_path, monkeypatch

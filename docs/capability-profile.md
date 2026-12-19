@@ -94,7 +94,7 @@ Each tag comes from the task's PHYSICS.md (line numbers in brackets).
 | `distillation` | coupling, delay and slow | Ill-conditioned, relative gain about 52 (4, 58); dominant time constant about 194 min (123). |
 | `boiler_drum` | none | Extra since 2026-11-24 (owner's decision): solved as scored, its reference costs nothing on normal days, so it is in no aggregate. Its reason is in `boiler_drum/PHYSICS.md`, Status. |
 | `overhead_crane` | partial observability, economic | The swing's rate and the drive's acceleration are hidden behind the camera's noisy angle (Task); the crane's time priced in dollars (Score). |
-| `cement_kiln` | delay and slow, partial observability, nonlinearity | The suite's transport-delay problem (26); the axial profile is hidden (144); free lime is steeply temperature-sensitive. |
+| `cement_kiln` | delay and slow, partial observability, nonlinearity, economic | The suite's transport-delay problem (26); the axial profile is hidden (144); free lime is steeply temperature-sensitive; coal and its CO2 priced against off-spec clinker in euros. |
 | `glass_furnace` | delay and slow, partial observability | Quality is read only at the cold end, about 18 minutes after the glass leaves, and the melt answers a valve move over about two days (91, 92); gas quality, the batch blanket and the sulfate are hidden (92, 284 to 285). |
 | `hvac` | delay and slow, economic, partial observability | A heavyweight building with hours of memory; comfort and gas priced in euros (216, 217); surface temperature and weather hidden (119). |
 | `reactor` | delay and slow, partial observability, economic, moving target | Xenon is a multi-hour memory; most of the state is hidden (148); priced at the spot price (217); follows a drifting demand. |

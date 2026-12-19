@@ -12,7 +12,7 @@ An airline's autopilot holds an A320 in cruise: at the level ATC assigned, withi
 
 ## The score
 
-The cost is in seconds of the reference cruise's fuel and time, averaged over each whole episode, charged once for what the store lost and credited for what it gained (`stored_value`). The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
+The cost is in seconds of the reference cruise's fuel and time, averaged over each episode after its first 1 steps, charged once for what the store lost and credited for what it gained (`stored_value`). The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
 
 | Scenario | Weight | What it is |
 |---|---|---|

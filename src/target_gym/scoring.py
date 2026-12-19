@@ -102,6 +102,7 @@ JOB_SCORED = frozenset(
     {
         "battery",
         "boiler_drum",
+        "cement_kiln",
         "compressor_surge",
         "cstr",
         "distillation",
@@ -139,7 +140,6 @@ TRACKED_TERMS = {
     "first_order": _ONE,
     "unstable_cstr": _ONE,
     "four_tank": (("precision_floor", "e_floor", 2),),
-    "cement_kiln": _ONE,
     "boiler_drum": (
         ("level_precision_floor", "e_floor_level", 1),
         ("pressure_precision_floor", "e_floor_pressure", 1),
@@ -154,9 +154,7 @@ TRACKED_TERMS = {
 #: Per environment, what its reward's ``running_cost`` charges, as ``fn(state,
 #: params, tripped)``, so ``consumption_ratio`` reads the quantity itself. The
 #: other running terms are not consumption.
-CONSUMPTION = {
-    "cement_kiln": lambda state, params, tripped: state.fuel,
-}
+CONSUMPTION: dict = {}
 
 _RVSM = 65.0 * 0.3048  # m
 _RVSM_BAND = "+-65 ft about an acquired altitude, 14 CFR 91 App. G, 2(c)(2)(i)"

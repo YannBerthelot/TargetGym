@@ -22,6 +22,7 @@ from target_gym.cement_kiln.env import (
     gas_sweep,
     get_obs,
     steady_profile,
+    stored_value,
 )
 from target_gym.cement_kiln.rendering import _render
 from target_gym.expert_access import RegistryExperts
@@ -85,6 +86,11 @@ class CementKiln(
 
     def reward_terms(self, state, params, tripped=None):
         return compute_reward_terms(state, params, tripped=tripped)
+
+    def stored_value(self, state, params):
+        """The heat the kiln holds, in EUR (``env.stored_value``): the edge
+        charge's store (``scenarios.cement_kiln_evaluation``)."""
+        return stored_value(state, params)
 
     def step_env(
         self,
@@ -160,6 +166,20 @@ class CementKiln(
             target_lime=target_lime,
         )
         return self.get_obs(state), state
+
+    def initial_action(self, state: CementKilnState, params: CementKilnParams):
+        """The raw action that holds the coal feed and the kiln speed where they
+        are."""
+        return jnp.stack(
+            [
+                2.0
+                * (state.fuel - params.fuel_min)
+                / (params.fuel_max - params.fuel_min)
+                - 1.0,
+                2.0 * (state.rpm - params.rpm_min) / (params.rpm_max - params.rpm_min)
+                - 1.0,
+            ]
+        )
 
     def start_event(
         self, state: CementKilnState, key, params: CementKilnParams

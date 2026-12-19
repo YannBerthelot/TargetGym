@@ -67,8 +67,16 @@ FIXTURES = ("first_order",)
 #: Tasks whose reference is the shipped expert (reference_ladder ``--expert``).
 #: plane3d_racetrack's is its L1 guidance over TECS at green dot, tuned by
 #: ArduPilot's guide (docs/proposals/v1-plane3d-racetrack.md, item 3); plane's
-#: is its shipped TECS expert (owner, 2026-12-07, relayed).
-EXPERT_REFERENCE = ("reactor", "overhead_crane", "plane3d_racetrack", "plane")
+#: is its shipped TECS expert (owner, 2026-12-07, relayed). cement_kiln has no
+#: ladder row: its frozen reference is its rule-scaled expert (owner,
+#: 2026-12-05; docs/proposals/v1-cement-kiln.md).
+EXPERT_REFERENCE = (
+    "reactor",
+    "overhead_crane",
+    "plane3d_racetrack",
+    "plane",
+    "cement_kiln",
+)
 #: Tasks whose oracle may not be run, with the reason J3 prints.
 MPC_NOT_MEASURED: dict[str, str] = {
     "distillation": (
@@ -121,6 +129,7 @@ FLAGSHIP = (
     "overhead_crane",
     "plane3d_racetrack",
     "plane",
+    "cement_kiln",
 )
 
 #: What each scored task's ceiling reads that its policy does not observe: the
@@ -191,6 +200,16 @@ CEILING_READS = {
     # from the estimator's belief; the mass is a param (initial_mass, which
     # heavy_high and light_low set), and the observation carries no mass.
     "plane": ("the aircraft's mass, which its scenario sets",),
+    # cement_kiln/oracle.py ``kiln_model``: state_x is the solid's and the wall's
+    # temperature, the calcined fraction and the free lime in every zone (the
+    # policy reads the burning zone's hottest charge, the gas at the inlet, the
+    # back-end material and the discharge free lime). The planner reads the
+    # raw-meal feed's deviation now and carries it on its mean path, and the
+    # day's free-lime limit as observed, so it reads no future draws.
+    "cement_kiln": (
+        "the solid's and the wall's temperature in every zone of the kiln",
+        "the calcined fraction and the free lime in every zone",
+    ),
 }
 
 SCORED, UNDER_REVIEW, EXTRA, FIXTURE = "scored", "under review", "extra", "fixture"

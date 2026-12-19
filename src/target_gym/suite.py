@@ -80,7 +80,7 @@ CAPABILITIES = {
     "distillation": ("coupling", "delay"),
     "boiler_drum": (),  # Extra, as solved (boiler_drum/PHYSICS.md, Status)
     "overhead_crane": ("partial_observability", "economic"),
-    "cement_kiln": ("delay", "partial_observability", "nonlinearity"),
+    "cement_kiln": ("delay", "partial_observability", "nonlinearity", "economic"),
     "glass_furnace": ("delay", "partial_observability"),
     "hvac": ("delay", "economic", "partial_observability"),
     "reactor": ("delay", "partial_observability", "economic", "moving_target"),

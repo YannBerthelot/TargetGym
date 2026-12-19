@@ -9,10 +9,10 @@ on **hidden plants** that differ from it the way real plants of the family
 differ from their models.
 
 It runs on the scored tasks: `hvac`, `cstr`, `reactor`, `wind_turbine`,
-`distillation`, `glass_furnace`, `overhead_crane`, `plane3d_racetrack` and
-`plane`. Each value on it is a [certified value](certified-evaluation.md), with
-its standard error. Some tasks not scored get hidden plants too, so a policy can
-be checked on them before they are scored: `plane_energy`, `plane_sine`,
+`distillation`, `glass_furnace`, `overhead_crane`, `plane3d_racetrack`, `plane`
+and `cement_kiln`. Each value on it is a [certified value](certified-evaluation.md),
+with its standard error. Some tasks not scored get hidden plants too, so a policy
+can be checked on them before they are scored: `plane_energy`, `plane_sine`,
 `plane3d_heading`, `plane3d_circle` and `plane3d_figure8`; `patrol` and
 `patrol_range_bearing`, on their shipped experts frozen as their references.
 
@@ -91,8 +91,9 @@ summed values with its interval. Use `dev` plants to develop, and report
   [plane3d_circle](transfer/plane3d_circle.md),
   [plane3d_figure8](transfer/plane3d_figure8.md), [plane](transfer/plane.md),
   [plane_energy](transfer/plane_energy.md), [plane_sine](transfer/plane_sine.md),
-  [patrol](transfer/patrol.md) and
-  [patrol_range_bearing](transfer/patrol_range_bearing.md).
+  [patrol](transfer/patrol.md),
+  [patrol_range_bearing](transfer/patrol_range_bearing.md) and
+  [cement_kiln](transfer/cement_kiln.md).
 - **Same job.** A hidden plant keeps the task's observation and action spaces,
   its scenarios and its score. Only the plant changes.
 - **wind_turbine's record is on its seed set.** Its design and plant values
