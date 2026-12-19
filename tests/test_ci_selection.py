@@ -469,6 +469,32 @@ _MEASURED_OVER_6_GB = [
     "test_swell_grows_toward_low_load",  # 6.4 GB
     "tests/experts/test_mpc_baselines.py::"
     "test_registered_mpc_builds_and_controls[plane3d_figure8]",  # 6.1 GB
+    # The landing train's, measured on flanders on 2026-12-19 after medium 1/3 on
+    # Python 3.13 lost its runner on two push runs in a row.
+    "tests/oracles/test_thermal_energy_oracles.py::"
+    "test_wind_plan_keeps_the_supervisor_under_the_level_its_model_assumes",  # 11.9 GB
+    "tests/oracles/test_aircraft_setpoint.py::"
+    "test_the_filter_starts_at_the_readings_and_the_mpc_flies[plane3d_heading]",  # 7.5 GB
+    "tests/patrol/test_observation_mpc.py::"
+    "test_it_keeps_station_within_the_aff_limit_after_the_join_up",  # 7.5 GB
+    "tests/patrol/test_observation_mpc.py::"
+    "test_it_flies_the_first_half_minute_without_a_trip[patrol]",  # 7.3 GB
+    "tests/patrol/test_observation_mpc.py::"
+    "test_it_flies_the_first_half_minute_without_a_trip[patrol_range_bearing]",  # 7.3 GB
+    "tests/patrol/test_observation_mpc.py::"
+    "test_the_belief_places_the_lead_where_the_observation_does[patrol]",  # 7.3 GB
+    "tests/patrol/test_observation_mpc.py::"
+    "test_the_belief_places_the_lead_where_the_observation_does[patrol_range_bearing]",  # 7.3 GB
+    "tests/patrol/test_observation_mpc.py::"
+    "test_the_belief_weighs_the_leads_adsb_fix_against_its_broadcast_velocity",  # 7.3 GB
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[patrol]",  # 6.5 GB
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[patrol_range_bearing]",  # 6.5 GB
+    "tests/test_observing_process_energy.py::"
+    "test_the_boilers_feed_cap_lifts_once_the_standby_pump_shows",  # 6.4 GB
+    "tests/test_observing_process_energy.py::"
+    "test_the_boilers_runback_runs_on_from_the_load_it_reads",  # 6.4 GB
 ]
 
 
