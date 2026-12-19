@@ -174,29 +174,59 @@ def test_a_shift_that_failed_does_not_set_the_next_shift():
     it takes to come down. From 0.2 the gradient z^3 - z is negative, so the
     solve descends to z = 1."""
     with enable_x64():
-
-        def f(z):
-            return jnp.sum((z**2 - 1.0) ** 2) / 4.0
-
-        def derivs(z, lam):
-            H = jnp.diag(3.0 * z**2 - 1.0)
-            poison = jnp.where(z[0] > 2.0, jnp.nan, 1.0)
-            return (
-                jax.grad(f)(z), poison * H, jnp.array([[1.0, -1.0]]),
-                jnp.atleast_1d(z[0] - z[1]),
-            )  # fmt: skip
-
-        nlp = NLP(
-            f=f, c=lambda z: jnp.atleast_1d(z[0] - z[1]), derivs=derivs,
-            G=jnp.eye(2), g0=10.0 * jnp.ones(2), kkt=_dense_kkt,
-            restore=lambda z: 0.2 * jnp.ones(2),
-        )  # fmt: skip
-        z0 = 3.0 * jnp.ones(2)
-        r = interior_point(
-            nlp, z0, z0 + 10.0, jnp.zeros(1), 0.01 / (z0 + 10.0), mu0=0.01, max_iter=60
-        )
+        r = _solve_double_well(3.0, lambda z: 0.2 * jnp.ones(2))
         assert 0.0 <= float(r.error) <= 1e-8
         np.testing.assert_allclose(r.z, [1.0, 1.0], atol=1e-6)
+
+
+def _solve_double_well(start, restore):
+    """f = sum (z^2 - 1)^2 / 4 on z1 = z2 with z >= -10, its Hessian NaN where
+    z1 > 2, solved from z = ``start`` with each w at its centre for mu 0.01."""
+
+    def f(z):
+        return jnp.sum((z**2 - 1.0) ** 2) / 4.0
+
+    def derivs(z, lam):
+        H = jnp.diag(3.0 * z**2 - 1.0)
+        poison = jnp.where(z[0] > 2.0, jnp.nan, 1.0)
+        return (
+            jax.grad(f)(z), poison * H, jnp.array([[1.0, -1.0]]),
+            jnp.atleast_1d(z[0] - z[1]),
+        )  # fmt: skip
+
+    nlp = NLP(
+        f=f, c=lambda z: jnp.atleast_1d(z[0] - z[1]), derivs=derivs,
+        G=jnp.eye(2), g0=10.0 * jnp.ones(2), kkt=_dense_kkt, restore=restore,
+    )  # fmt: skip
+    z0 = start * jnp.ones(2)
+    return interior_point(
+        nlp, z0, z0 + 10.0, jnp.zeros(1), 0.01 / (z0 + 10.0), mu0=0.01, max_iter=60
+    )
+
+
+@pytest.mark.parametrize("start, runs", [(0.2, 0), (3.0, 1)])
+def test_the_restoration_runs_only_on_an_iteration_that_restores(start, runs):
+    """The caller's ``restore`` can be costly (``shooting``'s re-simulates
+    every stage), so the solve runs it only on an iteration that restores
+    (the module's docstring: a restoration is taken after a failed line
+    search). On the problem above, from z = 0.2 the solve needs no
+    restoration: it converges with none
+    (``test_every_direction_comes_from_the_accepted_shift``), so ``restore``
+    never runs. From z = 3 no step can be taken where the Hessian is NaN,
+    the solve fails without a restoration, and it restores once, to z = 0.2,
+    from where it needs none."""
+    calls = []
+
+    def restore(z):
+        jax.debug.callback(lambda: calls.append(1))
+        return 0.2 * jnp.ones(2)
+
+    with enable_x64():
+        r = _solve_double_well(start, restore)
+        jax.effects_barrier()
+    assert 0.0 <= float(r.error) <= 1e-8
+    np.testing.assert_allclose(r.z, [1.0, 1.0], atol=1e-6)
+    assert len(calls) == runs
 
 
 @pytest.mark.parametrize("adaptive", [False, True])

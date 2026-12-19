@@ -406,7 +406,9 @@ def interior_point(
         at_acc = ~accepted & ~fallback & (err <= acceptable_tol)
         resto = ~accepted & ~fallback & ~at_acc
         if restore is not None:
-            z_r = restore(z)
+            # Only an iteration that restores computes the point: for a
+            # shooting NLP it is a rollout over every stage.
+            z_r = jax.lax.cond(resto, restore, lambda q: q, z)
             s_r = jnp.maximum(G @ z_r + g0, mu)
         else:
             z_r, s_r = z, s
