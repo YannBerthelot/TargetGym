@@ -856,14 +856,12 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         oracle_reads=("experts/pid.py",),
         baselines_note=(
-            "The PID is a lead-state estimator feeding the formation hold "
-            "patrol uses. Range, azimuth and elevation fix the relative "
-            "position, so only the lead's heading is hidden, and the slot "
-            "needs it because the slot is set in the lead's frame; the "
-            "estimator takes the lead's velocity from its filtered position "
-            "track, with the follower's own motion added back, and its "
-            "heading from that track less the crab the follower flies in the "
-            "same air. The MPC slot holds patrol's oracle reading the true "
+            "The PID is the formation hold the full-observation variant uses, "
+            "on what ADS-B In gives: range with azimuth and elevation is a "
+            "complete relative-position measurement, the lead's broadcast "
+            "velocity is its velocity, and its heading, which the slot needs "
+            "because it is expressed in the lead's frame, is that track less "
+            "the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true "
             "state, so it is a full-state bound, not a range-and-bearing "
             "controller, and its costs equal patrol's seed for seed."
         ),
@@ -1286,6 +1284,8 @@ _SPECS: tuple[EnvSpec, ...] = (
         fingerprint_sources=(
             "plane3d/hornet.py",
             "patrol/env.py",
+            # ``initial_action`` reads the patrol's ``trim_action``.
+            "patrol/env_jax.py",
             "patrol/experts.py",
             "patrol/oracle.py",
             "plane3d/env.py",
@@ -1318,7 +1318,9 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         # The follower's own gust; the lead's sits in ``gust_history``.
         disturbance_fields=("gust_own",),
-        noise_fields=("turbulence_sigma",),
+        # The air's turbulence, and the wind estimate's error that puts the
+        # station given off the true one.
+        noise_fields=("turbulence_sigma", "wind_estimate_sigma"),
         fingerprint_sources=(
             "plane/dynamics.py",
             "plane3d/dynamics.py",

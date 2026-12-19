@@ -1,0 +1,16 @@
+{
+ "commit": "a4fb92b48a9b0911085868552ae6feb92ef8747a",
+ "dirty": false,
+ "env": "patrol_range_bearing-v7",
+ "expert": "7f9202eb0447f239",
+ "fingerprint": "d0cf639921e5e0d1",
+ "format": 1,
+ "generated": "2026-12-15T10:21:28+00:00",
+ "kind": "expert",
+ "params": {
+  "sensor_noise_scale": 1.0
+ },
+ "rung": "expert",
+ "stamp": "3c72a5273ef50cb8",
+ "task": "patrol_range_bearing"
+}

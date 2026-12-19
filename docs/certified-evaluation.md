@@ -188,6 +188,8 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | plane3d_heading | rqmc | 2.2 to 10.5 | pairs 0.5 to 0.75: not used |
 | plane3d_circle | rqmc | 22 | pairs 0.47: not used |
 | plane3d_figure8 | rqmc | 2.8 | pairs 0.81: not used |
+| patrol | rqmc | 4.0 (reference: shipped expert) | pairs 0.4: not used |
+| patrol_range_bearing | rqmc | 1.8 (reference: shipped expert) | pairs 0.4: not used |
 
 **A published seed set.** `method="seed_set"` gives the value on the task's
 scoring seeds (its record's, 200 to 209 in every scenario), the number

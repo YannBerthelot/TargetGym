@@ -1,0 +1,65 @@
+{
+ "commit": "c497ea4c8ae3d7191c328da433e67157146bf89d",
+ "lines": {
+  "mpc": {
+   "J": 2.9305964241269975,
+   "J_reference": 1.8271011762227864,
+   "beats_reference": false,
+   "commit": "c497ea4c8ae3d7191c328da433e67157146bf89d",
+   "probability_of_improvement": 0.5,
+   "read_state": false,
+   "saving": -0.6039595739221708,
+   "saving_ci": [
+    -1.6170439379574293,
+    1.5176764035210917
+   ],
+   "scenarios": [
+    {
+     "J_policy": 2.9305964241269975,
+     "J_reference": 1.8271011762227864,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.6039595739221708,
+     "scenario": "normal",
+     "weight": 1.0
+    }
+   ],
+   "scoring_seconds": 806.3,
+   "seeds": [
+    200,
+    201,
+    202,
+    203
+   ],
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "worst": "normal"
+  }
+ },
+ "parts": {
+  "plant": "3c72a5273ef50cb8",
+  "reference": "8851b32d091c320f",
+  "scoring": "de375f28a5b95aac"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "patrol-v7",
+ "task": "patrol",
+ "weights": {
+  "normal": 1.0
+ }
+}

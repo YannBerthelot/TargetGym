@@ -65,6 +65,8 @@ AUTO = {
     },
     "plane_energy": "rqmc+anti",
     "plane_sine": "rqmc",
+    "patrol": "rqmc",
+    "patrol_range_bearing": "rqmc",
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.

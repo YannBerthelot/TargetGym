@@ -9,6 +9,7 @@ from target_gym import PlanePatrol
 from target_gym.patrol.env import (
     PatrolParams,
     check_is_terminal_patrol,
+    clear_spawn,
     compute_reward_patrol,
     desired_slot_position,
     separation,
@@ -40,6 +41,74 @@ class TestReset:
         _, s1 = env.reset(jax.random.PRNGKey(0))
         _, s2 = env.reset(jax.random.PRNGKey(123))
         assert float(s1.slot_back) != pytest.approx(float(s2.slot_back), abs=1e-3)
+
+
+# ─── The spawn starts clear of the separation ───────────
+#
+# Contract (owner, 2026-12-05, "Fix now, test first"): no follower starts inside
+# the separation, whatever the draw. A spawn is the slot plus the drawn offset,
+# unless that would put it nearer the lead than the separation plus one spawn
+# sigma; then the offset is shortened along its own direction to that distance.
+# Before, 2 resets in 4,096 started inside 56 ft and tripped at step 0
+# (v1 probe, seeds 10000160 and 10000471).
+
+
+def _clearance(params):
+    return params.min_separation + params.follower_spawn_noise
+
+
+def _nearest_slot(params):
+    """The scored slot nearest the lead: its shortest back and side, level."""
+    return params.replace(
+        slot_back_range=(params.slot_back_range[0],) * 2,
+        slot_right_range=(params.slot_right_range[0],) * 2,
+        slot_up_range=(0.0, 0.0),
+    )
+
+
+class TestSpawnClearance:
+    def test_no_reset_starts_inside_the_separation(self):
+        env = PlanePatrol()
+        params = env.default_params
+        keys = jax.random.split(jax.random.PRNGKey(20261205), 4096)
+        states = jax.vmap(lambda k: env.reset_env(k, params)[1])(keys)
+        assert float(jax.vmap(separation)(states).min()) >= _clearance(params) - 1e-3
+
+    def test_no_reset_starts_inside_the_separation_at_the_nearest_slot(self):
+        env = PlanePatrol()
+        params = _nearest_slot(env.default_params)
+        keys = jax.random.split(jax.random.PRNGKey(7), 1024)
+        states = jax.vmap(lambda k: env.reset_env(k, params)[1])(keys)
+        assert float(jax.vmap(separation)(states).min()) >= _clearance(params) - 1e-3
+
+    def test_a_follower_re_forming_after_a_trip_starts_clear(self):
+        env = PlanePatrol()
+        # A follower flown into the lead trips; the step returns the restart.
+        params = _nearest_slot(env.default_params)
+        _, state = env.reset_env(jax.random.PRNGKey(3), params)
+        state = state.replace(follower=state.lead.replace(x=state.lead.x - 5.0))
+        keys = jax.random.split(jax.random.PRNGKey(11), 1024)
+        step = jax.vmap(lambda k: env.step_env(k, state, jnp.zeros(3), params))
+        _, restarted, _, _, info = step(keys)
+        assert bool(np.all(np.asarray(info["tripped"])))
+        assert float(jax.vmap(separation)(restarted).min()) >= _clearance(params) - 1e-3
+
+    def test_a_spawn_already_clear_is_the_drawn_one(self):
+        slot, lead = jnp.array([-40.0, 20.0, 0.0]), jnp.zeros(3)
+        noise = jnp.array([-3.0, 4.0, 1.0])  # away from the lead
+        np.testing.assert_array_equal(
+            np.asarray(clear_spawn(slot, lead, noise, 27.0)), np.asarray(slot + noise)
+        )
+
+    def test_a_spawn_too_near_is_moved_back_along_its_offset_to_the_clearance(self):
+        slot, lead = jnp.array([-34.0, 17.0, 0.0]), jnp.zeros(3)
+        noise = jnp.array([20.0, -9.0, 2.0])  # most of the way to the lead
+        p = np.asarray(clear_spawn(slot, lead, noise, 27.0))
+        assert np.linalg.norm(p) == pytest.approx(27.0, abs=1e-3)
+        moved = p - np.asarray(slot)
+        k = moved @ np.asarray(noise) / (np.asarray(noise) @ np.asarray(noise))
+        assert 0.0 < k < 1.0
+        np.testing.assert_allclose(moved, k * np.asarray(noise), atol=1e-4)
 
 
 # ─── Slot geometry ──────────────────────────────────────

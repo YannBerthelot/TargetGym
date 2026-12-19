@@ -116,6 +116,9 @@ nav:
           - transfer/plane.md
           - transfer/plane_energy.md
           - transfer/plane_sine.md
+          - transfer/wake_surf.md
+          - transfer/patrol.md
+          - transfer/patrol_range_bearing.md
       - Known limits: known-limits.md
       - Continuing tasks: continuing-tasks.md
       - Using the PIDs: using-the-pids.md

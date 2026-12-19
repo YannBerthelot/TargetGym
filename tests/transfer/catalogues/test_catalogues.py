@@ -32,6 +32,9 @@ TASKS = (
     "plane3d_racetrack",
     "reactor",
     "wind_turbine",
+    "wake_surf",
+    "patrol",
+    "patrol_range_bearing",
 )
 TASKS += ("glass_furnace", "overhead_crane")
 

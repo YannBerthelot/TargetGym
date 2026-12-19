@@ -93,26 +93,33 @@ def test_a_training_run_killed_after_a_save_resumes_as_the_run_never_interrupted
 ):
     pytest.importorskip("ajax")
 
+    saved = []
+
     class KilledAfterSave(learned.TrainingCheckpoint):
         def save(self, state, steps, seconds):
             super().save(state, steps, seconds)
+            saved.append(steps)
             raise Killed
 
+    # Ajax 0.5.0's PPO trains one rollout (16 x 64 steps) more than a call asks
+    # for, so a chunk of 1,024 steps trains 2,048 and the run needs 4,096 for its
+    # first save to fall inside it (owner, 2026-12-19).
+
     whole, _ = learned.train(
-        "cstr", "PPO", runs=2, steps=2048,
+        "cstr", "PPO", runs=2, steps=4096,
         checkpoint=learned.TrainingCheckpoint(tmp_path / "whole", every_steps=1024),
     )  # fmt: skip
     with pytest.raises(Killed):
         learned.train(
-            "cstr", "PPO", runs=2, steps=2048,
+            "cstr", "PPO", runs=2, steps=4096,
             checkpoint=KilledAfterSave(tmp_path / "run", every_steps=1024),
         )  # fmt: skip
     resumed, run = learned.train(
-        "cstr", "PPO", runs=2, steps=2048,
+        "cstr", "PPO", runs=2, steps=4096,
         checkpoint=learned.TrainingCheckpoint(tmp_path / "run", every_steps=1024),
     )  # fmt: skip
 
-    assert run["resumed_from"] == 1024
+    assert [run["resumed_from"]] == saved and 0 < saved[0] < 4096
     env, params = tg.make("cstr")
     obs = [env.reset_env(jax.random.PRNGKey(s), params)[0] for s in (200, 201, 202)]
     for a, b in zip(whole, resumed, strict=True):

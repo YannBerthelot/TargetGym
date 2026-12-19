@@ -227,6 +227,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `wake_strength` | 1 | - |
 | `wake_core_ratio` | 0.0582 | - |
 | `wake_decay_rate` | 0.2 | - |
+| `wake_drift` | 0 | - |
 | `follower_spawn_noise` | 5 | m |
 | `upset_bank` | 0 | rad |
 | `w_track` | 0.6 | - |

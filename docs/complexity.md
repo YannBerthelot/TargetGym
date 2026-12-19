@@ -49,9 +49,9 @@ are the observation and action lengths, and the episode is the scored one.
 | [3D holding pattern](environments/plane3d_racetrack.md) | `plane3d_racetrack` | Scored | Fly a holding pattern, two straight legs joined by half circles, at a target altitude with the 3D airliner. | 25 | 3 | 1200 steps, 20 min |
 | [3D figure-8](environments/plane3d_figure8.md) | `plane3d_figure8` | Extra, never scored | Follow a twisted figure-8 that climbs and descends, with the 3D airliner. | 21 | 3 | 1000 steps, 16.7 min |
 | [Patrol - wingman](environments/patrol.md) | `patrol` | Extra, never scored | Fly as a wingman: reach and hold a slot fixed in the lead aircraft's frame, behind, beside and above or below it, while the lead flies a patrol route that turns onto a new rate every minute. | 26 | 3 | 200 steps, 3.33 min |
-| [Patrol - wingman, range and bearing](environments/patrol_range_bearing.md) | `patrol_range_bearing` | Extra, never scored | The `patrol` task flown by sight and a TCAS-style sensor: the wingman sees range, azimuth and elevation to the lead instead of the lead's relative state. | 21 | 3 | 200 steps, 3.33 min |
+| [Patrol - wingman, range and bearing](environments/patrol_range_bearing.md) | `patrol_range_bearing` | Extra, never scored | The `patrol` task flown on ADS-B In alone: the wingman reads range, azimuth and elevation to the lead, worked out from the lead's position reports, instead of the lead's relative state. | 24 | 3 | 200 steps, 3.33 min |
 | [Formation](environments/formation.md) | `formation` | Extra, never scored | Fly a lead and two wingmen in a V, every aircraft controlled by the policy. | 74 | 9 | 200 steps, 3.33 min |
-| [Wake surfing - A320 in trail](environments/wake_surf.md) | `wake_surf` | Under review, not scored | Surf a lead airliner's wake: hold an A320 at a station 3 km behind another, where the lead's upwash lifts it, and pay for fuel and time as an operator does. | 26 | 3 | 1800 steps, 30 min |
+| [Wake surfing - A320 in trail](environments/wake_surf.md) | `wake_surf` | Under review, not scored | Surf a lead airliner's wake: hold an A320 at a station 1.2 to 1.8 km behind another, where the lead's upwash lifts it, and pay for fuel and time as an operator does. | 26 | 3 | 1800 steps, 30 min |
 
 ### Process Control
 
