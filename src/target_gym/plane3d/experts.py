@@ -399,10 +399,11 @@ _PATH = Plane3DGuidanceParams(max_bank_rad=float(np.deg2rad(30.0)), v_min_eas=96
 _AMENDED = Plane3DGuidanceParams(max_bank_rad=float(np.deg2rad(30.0)), v_min_eas=96.0)
 # The hold's reference rests on a priced limit where green dot is at or over
 # the maximum holding airspeed (73 t and above on a low hold). By the rule for
-# that case (owner, 2026-11-23, "lowest with no exit"): on a 1 kt grid, the
-# smallest margin at which it passes the limit on none of the nominal seeds
-# 100 to 109 in the normal day, 5 kt (``scripts/plane3d_review.py backoff``:
-# at 4 kt one seed passes by 0.06 kt).
+# that case (owner, 2026-11-23, "lowest with no exit", with a clearance since
+# 2026-12-19): on a 1 kt grid, the smallest margin that keeps it at least
+# 0.05 kt under the limit on every nominal seed, 100 to 109, in the normal day,
+# 5 kt. At 4 kt the closest seed comes within 0.001 to 0.030 kt, by the machine
+# alone (plane3d/PHYSICS.md; ``scripts/plane3d_review.py backoff``).
 _HOLD = _AMENDED.replace(cap_margin=5.0 * 1852.0 / 3600.0)
 # The figure-8 flies the shared TECS tune (owner, 2026-11-12, as the aircraft
 # spec's section 3 has it): its own faster, better damped TECS (time constant

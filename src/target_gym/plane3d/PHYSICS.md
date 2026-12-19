@@ -1137,14 +1137,23 @@ under its green dot, at 78 t 8.5 kt. Above 14 000 ft the 265 KIAS is never reach
 
 **The reference holds 5 kt under a maximum it rests on** (`cap_margin`,
 `plane3d/experts.py`). A reference resting on a priced limit follows the owner's
-rule of 2026-11-23, "lowest with no exit": on a 1 kt grid, the smallest margin at
-which it passes the limit on none of the nominal seeds, 100 to 109, in the normal
-day (`scripts/plane3d_review.py backoff`):
+rule of 2026-11-23, "lowest with no exit", here with a clearance: on a 1 kt grid, the
+smallest margin that keeps it at least 0.05 kt under the limit on every nominal seed,
+100 to 109, in the normal day (`scripts/plane3d_review.py backoff`):
 
 | Margin, kt | 0 | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|
-| seeds passing 230 KIAS, of 10 | 10 | 9 | 8 | 5 | 1 | 0 |
-| furthest past it, kt | +4.03 | +3.09 | +2.05 | +1.09 | +0.06 | -0.15 |
+| seeds passing 230 KIAS, of 10 | 10 | 9 | 8 | 5 | 0 | 0 |
+| furthest past it, kt | +3.96 | +2.98 | +1.99 | +1.00 | -0.02 | -0.15 |
+
+The table is on the attitude loop's re-tuned gain (`Ki_theta` 0.0318), on bob. Why
+0.05 kt (owner, 2026-12-19, "Keep 5 kt"): at 4 kt the closest seed comes within 0.001
+to 0.030 kt of the limit depending on the machine alone, over two GitHub runners, bob,
+flanders' two stacks and an Apple silicon Mac, so there "no exit" is the processor's
+rounding. At 5 kt it stays 0.15 kt under. The smaller margin would not save fuel
+either: recorded at 4 kt, the reference burns 0.14 % more on the two low holds in wind
+and the same elsewhere, and the MPC's saving over it stays at 3.0 %. On the earlier
+gain one seed passed by 0.06 kt at 4 kt, so the plain rule gave 5 kt as well.
 
 On its assigned speed alone it paid 2.6 to 3.9 a window on the low wind holds. The
 task's assigned speed is unchanged by this: it is the reference's own set point.

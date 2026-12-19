@@ -25,9 +25,9 @@ Contract, from src/target_gym/plane3d/REALITY.md:
   greatest ground speed [AIM538; plane3d/PHYSICS.md, Amendment 4].
 - Reference. Where green dot is at or over the maximum holding airspeed the
   reference rests on a priced limit, and holds under it by the rule for that
-  case (owner, 2026-11-23, "lowest with no exit"): on a 1 kt grid, the
-  smallest margin at which it passes the limit on none of the nominal seeds,
-  100 to 109, in the normal day.
+  case (owner, 2026-11-23, "lowest with no exit", with a clearance since
+  2026-12-19): on a 1 kt grid, the smallest margin that keeps it at least
+  0.05 kt under the limit on every nominal seed, 100 to 109, in the normal day.
 
 On the A320-233 plant of 2026-11-23 (plane/PHYSICS.md) green dot is near
 231 kt at 73.5 t, so the 230 KIAS limit binds on a low hold from about 73 t.
@@ -244,12 +244,20 @@ def test_the_holds_cost_is_the_fuel_it_burns():
 # -- The reference at the limit ----------------------------------------------------
 
 
+#: How far under the limit, kt, a margin must keep every seed. At 4 kt the closest
+#: seed comes within 0.001 to 0.030 kt of it, by the machine alone (two GitHub
+#: runners, bob, flanders' two stacks, an Apple silicon Mac; 2026-12-19), so a
+#: clearance thinner than that spread is not one. At 5 kt it stays 0.15 kt under
+#: (owner, 2026-12-19, "Keep 5 kt").
+CLEARANCE = 0.05
+
+
 @pytest.mark.medium
 def test_the_reference_holds_under_the_limit_by_the_no_exit_rule():
     """73.5 t on low holds, the normal day, the nominal seeds 100 to 109: the
-    reference never passes 230 KIAS, and with its margin one knot of the grid
-    smaller it does on at least one seed. That is the rule: the smallest margin
-    with no exit."""
+    reference stays at least ``CLEARANCE`` under 230 KIAS, and with its margin
+    one knot of the grid smaller it comes closer on at least one seed. That is
+    the rule: the smallest margin with no exit, whatever the machine."""
     from target_gym import scenarios
     from target_gym.plane3d import env as E
     from target_gym.registry import REGISTRY
@@ -280,5 +288,5 @@ def test_the_reference_holds_under_the_limit_by_the_no_exit_rule():
     run = jax.jit(jax.vmap(furthest_past_the_limit, in_axes=(0, None)))
     seeds = jnp.arange(100, 110)
     shipped = float(ctrl.params.cap_margin)
-    assert float(run(seeds, shipped).max()) <= 0.0
-    assert float(run(seeds, shipped - 1.0 * KT).max()) > 0.0
+    assert float(run(seeds, shipped).max()) <= -CLEARANCE * KT
+    assert float(run(seeds, shipped - 1.0 * KT).max()) > -CLEARANCE * KT
