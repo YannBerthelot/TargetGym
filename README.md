@@ -28,7 +28,7 @@ disturbances, rather than to reach a goal state once. The environments model
 real plants, including an A320-like aircraft, a glass furnace, a nuclear
 reactor, a cement kiln, a grid battery and a wind turbine.
 
-**0.8.0 is a beta.** Each task of the scored suite is scored against a
+**0.9.0 is a beta.** Each task of the scored suite is scored against a
 reference controller frozen in the package. To compare an agent with it, start
 with [Comparing an agent with the reference](docs/comparing.md), and read
 [Known limits](docs/known-limits.md) before quoting a number.
@@ -177,7 +177,8 @@ The expert and the reference read `obs` only, as a plant controller does. The
 oracle (`tg.make_oracle`) reads the full state, including quantities the
 observation withholds, so it shows what a model-based controller could do
 rather than competing with a policy. Its numbers on the scored tasks were
-recorded on earlier versions of those tasks, so 0.8.0 does not show them.
+recorded on earlier versions of those tasks, so this release does not show
+them.
 
 Vectorised rollouts, the registry, the patrol interface and the wind model
 are covered in [docs/getting-started.md](docs/getting-started.md).
@@ -290,8 +291,8 @@ Ornstein-Uhlenbeck turbulence, unobservable by default.
 ## Baselines
 
 The chart below compares the shipped controllers on each scored task with its
-expert. Its rows were recorded on earlier versions of the tasks, so 0.8.0 draws
-none; they show again once re-recorded, here and in the
+expert. Its rows were recorded on earlier versions of the tasks, so this release
+draws none; they show again once re-recorded, here and in the
 [interactive version](https://yannberthelot.github.io/TargetGym/latest/baseline-results/#at-a-glance).
 Until then, each scored task's card gives every baseline's numbers.
 
@@ -376,7 +377,7 @@ method and lists what each model is validated against.
 | | |
 |---|---|
 | **[Comparing an agent with the reference](docs/comparing.md)** | `tg.score`: the saving over each scored task's reference, and how to read it |
-| **[Known limits](docs/known-limits.md)** | What a 0.8.0 number can and cannot tell you |
+| **[Known limits](docs/known-limits.md)** | What a scored number can and cannot tell you |
 | **[Getting started](docs/getting-started.md)** | Episodes, vectorised rollouts, the registry, Gymnasium |
 | **[Using the PIDs](docs/using-the-pids.md)** | Running the baseline, scoring against it, using it in training |
 | **[Environment reference](docs/environments.md)** | All 25: shapes, tracked variables, baselines, contracts |
@@ -419,7 +420,7 @@ GitHub and is rewritten for the site at build time.
 
 ## Roadmap
 
-0.8.0 scores five tasks. Later releases add tasks to the scored suite as
+0.9.0 scores eleven tasks. Later releases add tasks to the scored suite as
 they pass the same bar, and learned-policy results beyond the PPO and SAC
 lines. Known gaps are recorded rather than omitted.
 

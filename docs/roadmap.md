@@ -4,13 +4,13 @@ Moved out of the README, which is the shop window rather than the planning
 board. This is the honest state of the project: what is done, what is next, and
 what is broken and recorded rather than hidden.
 
-**Where 0.8.0 stands.** Five tasks are scored, each frozen with its reference,
-its baselines, a certified evaluator and a transfer record; the other twenty
-run the same way and are not scored yet. The board below has been kept since
-the 0.6 line, so many items record how the project got here. The
+**Where 0.9.0 stands.** Eleven tasks are scored, each frozen with its
+reference, its baselines, a certified evaluator and a transfer record; the other
+fifteen run the same way and are not scored yet. The board below has been kept
+since the 0.6 line, so many items record how the project got here. The
 [CHANGELOG](https://github.com/YannBerthelot/TargetGym/blob/main/CHANGELOG.md)
 says what each release changed, and [Known limits](known-limits.md) says what a
-0.8.0 number cannot tell you.
+0.9.0 number cannot tell you.
 
 ## Roadmap
 
@@ -26,6 +26,32 @@ says what each release changed, and [Known limits](known-limits.md) says what a
 * [ ] Add microburst / spatially-varying wind fields (position-dependent, not just altitude-linear).
 * [ ] Provide benchmark results for popular RL baselines.
 * [ ] Add random orientation variations to circle and heading tasks.
+
+### 0.9.0
+
+The [release plan](https://github.com/YannBerthelot/TargetGym/blob/main/docs/proposals/release-plan-to-1.0.md) names 0.9.0 the
+reachable-room release. What 0.9.0 ships:
+
+* [x] **Six more scored tasks:** `glass_furnace`, `overhead_crane`,
+      `plane3d_racetrack`, `plane`, `cement_kiln` and `unstable_cstr`, each
+      frozen as `TargetGym/<task>-v1` with its card. The five tasks scored in
+      0.8.0 do not change, so their numbers stand.
+* [x] **The MPC on the observation on every scored task,** the plan's causal
+      line: an estimator on the observation feeding the task's economic MPC.
+* [x] **Hidden plants with a transfer record, and a certified value,** on 23
+      of the 26 tasks. `first_order`, `formation` and `wake_surf` are parked,
+      each with its reason on its page.
+* [x] **Long recording runs resume** where they were killed.
+
+Still open from the plan's 0.9.0:
+
+* [ ] The room split into what control can win and what information is
+      worth, which needs the full-state oracle's rows recorded on the current
+      task versions.
+* [ ] The preliminary RL slice at budgets up to 1e7 steps. The cards' PPO and
+      SAC lines are about 200,000 steps each.
+* [ ] A training wrapper that handles trips, and a training recipe per task.
+* [ ] Sensitivity tables from the family sweep.
 
 ### Before 1.0
 

@@ -9,6 +9,98 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+## [0.9.0] - unreleased (beta)
+
+0.9.0 is a beta, as 0.8.0 was. The scored suite grows from five tasks to eleven:
+`glass_furnace`, `overhead_crane`, `plane3d_racetrack`, `plane`, `cement_kiln`
+and `unstable_cstr` join `hvac`, `cstr`, `reactor`, `wind_turbine` and
+`distillation`. The five tasks scored in 0.8.0 do not change: their plants,
+scores, references and records are the ones 0.8.0 shipped, so a number quoted on
+them still holds.
+
+Hidden plants with a transfer record, and a certified value, now cover 23 of the
+26 tasks, up from the five scored ones in 0.8.0. `first_order`, `formation` and
+`wake_surf` are parked from that track, each with its reason on its page. Long
+recording runs resume where they were killed.
+
+Fourteen tasks outside the 0.8.0 suite change version, and two of them change
+shape; the upgrade notes below list what breaks. What a scored
+number can and cannot tell you is on
+[Known limits](https://yannberthelot.github.io/TargetGym/latest/known-limits/).
+
+### The scored suite
+
+| Task | Gymnasium ID | Card | Room: the MPC on the observation, against the reference | In |
+|---|---|---|---|---|
+| `hvac` | `TargetGym/hvac-v1` | [hvac](https://yannberthelot.github.io/TargetGym/latest/cards/hvac/) | +20.5 % [+16.5, +24.4] | 0.8.0 |
+| `cstr` | `TargetGym/cstr-v1` | [cstr](https://yannberthelot.github.io/TargetGym/latest/cards/cstr/) | +14.1 % [+10.2, +17.7] | 0.8.0 |
+| `reactor` | `TargetGym/reactor-v1` | [reactor](https://yannberthelot.github.io/TargetGym/latest/cards/reactor/) | +68.6 % [+53.2, +71.7] | 0.8.0 |
+| `wind_turbine` | `TargetGym/wind_turbine-v1` | [wind_turbine](https://yannberthelot.github.io/TargetGym/latest/cards/wind_turbine/) | +64.9 % [+53.1, +71.4] (seeds 200 to 203) | 0.8.0 |
+| `distillation` | `TargetGym/distillation-v1` | [distillation](https://yannberthelot.github.io/TargetGym/latest/cards/distillation/) | +6.6 % [+6.6, +6.7] | 0.8.0 |
+| `glass_furnace` | `TargetGym/glass_furnace-v1` | [glass_furnace](https://yannberthelot.github.io/TargetGym/latest/cards/glass_furnace/) | +2.4 % [+1.2, +3.5] | 0.9.0 |
+| `overhead_crane` | `TargetGym/overhead_crane-v1` | [overhead_crane](https://yannberthelot.github.io/TargetGym/latest/cards/overhead_crane/) | +17.3 % [+13.5, +23.4] (seeds 200 to 203) | 0.9.0 |
+| `plane3d_racetrack` | `TargetGym/plane3d_racetrack-v1` | [plane3d_racetrack](https://yannberthelot.github.io/TargetGym/latest/cards/plane3d_racetrack/) | +3.0 % [+2.7, +3.2] (seeds 200 to 203) | 0.9.0 |
+| `plane` | `TargetGym/plane-v1` | [plane](https://yannberthelot.github.io/TargetGym/latest/cards/plane/) | +0.32 % [+0.26, +0.38] (seeds 200 to 203) | 0.9.0 |
+| `cement_kiln` | `TargetGym/cement_kiln-v1` | [cement_kiln](https://yannberthelot.github.io/TargetGym/latest/cards/cement_kiln/) | +12.3 % [+6.3, +17.6] | 0.9.0 |
+| `unstable_cstr` | `TargetGym/unstable_cstr-v1` | [unstable_cstr](https://yannberthelot.github.io/TargetGym/latest/cards/unstable_cstr/) | +83.0 % [+76.6, +89.1] (seeds 200 to 203), in kg of polymer | 0.9.0 |
+
+The room is read as in 0.8.0: the saving over the frozen reference of an MPC
+that reads only the observation, on the scoring seeds 200 to 209, or 200 to 203
+of each scenario where the row says so, with a 95 % interval. It is an upper
+bound on what a deployed controller would gain, since the MPC plans on the
+task's own model. PPO and SAC, 30 runs each of about 200,000 steps, lose to the
+reference on every frozen task but `cement_kiln`, where PPO saves 10.1 %
+[+4.8, +16.0] with no trip.
+
+### Upgrading from 0.8.0
+
+0.9.0 breaks code and results written for 0.8.0 in the ways below. None of them
+touches the five tasks scored in 0.8.0.
+
+- **`tg.FLAGSHIP` names eleven tasks, not five.** Code that loops over it now
+  runs the six new scored tasks too.
+- **Fourteen tasks change version.** A number recorded on a 0.8.0 version does
+  not describe its 0.9.0 version: run it again there. Two tasks change shape,
+  and a policy trained on either must be rebuilt and retrained.
+
+| Task | 0.8.0 | 0.9.0 | Observation | Action | Status in 0.9.0 | What changed |
+|---|---|---|---|---|---|---|
+| `glass_furnace` | v6 | v7 | (13,) to (16,) | (1,) to (4,) | scored, `TargetGym/glass_furnace-v1` | boost, port tilt and cullet share added; the gas's heating value read; CO2, electricity, cullet and crown wear priced |
+| `patrol_range_bearing` | v6 | v7 | (21,) to (24,) | (3,) | Extra | the lead read over ADS-B In; observations 21 to 23 are its broadcast ground velocity |
+| `cement_kiln` | v5 | v6 | (8,) | (2,) | scored, `TargetGym/cement_kiln-v1` | scored in euros; observation 7 is the day's free-lime limit |
+| `unstable_cstr` | v7 | v8 | (3,) | (1,) | scored, `TargetGym/unstable_cstr-v1` | scored in kg of polymer |
+| `plane` | v7 | v8 | (12,) | (2,) | scored, `TargetGym/plane-v1` | the A320-233 envelope chart, two mountain-wave scenarios, the window's end charge, the attitude loop's gain |
+| `plane3d_racetrack` | v10 | v11 | (25,) | (3,) | scored, `TargetGym/plane3d_racetrack-v1` | the aircraft family's changes |
+| `plane_energy` | v10 | v11 | (12,) | (2,) | under review | the A320-233 envelope chart, the attitude loop's gain; the expert levels off as AIM 4-4-10 asks |
+| `plane_sine` | v6 | v7 | (12,) | (2,) | under review | the A320-233 envelope chart, the attitude loop's gain |
+| `plane3d_heading` | v9 | v10 | (19,) | (3,) | under review | the aircraft family's changes |
+| `plane3d_circle` | v6 | v7 | (17,) | (3,) | Extra | the aircraft family's changes |
+| `plane3d_figure8` | v7 | v8 | (21,) | (3,) | Extra | the aircraft family's changes |
+| `patrol` | v6 | v7 | (26,) | (3,) | Extra | the aircraft family's changes |
+| `formation` | v5 | v6 | (74,) | (9,) | Extra | the aircraft family's changes |
+| `wake_surf` | v3 | v4 | (26,) | (3,) | under review | the aircraft family's changes |
+
+  The aircraft family's changes are in its section below, and each stamp's note
+  in `src/target_gym/data/env_versions/` says what moved.
+- **`compressor_surge`'s expert has new speed gains** and keeps its version
+  (`compressor_surge-v5`): a number quoted for its expert or its frozen
+  reference on 0.8.0 is out of date
+ .
+- **`overhead_crane` is new** in 0.9.0, so nothing of it breaks.
+
+### glass_furnace joins the scored suite, frozen as `TargetGym/glass_furnace-v1` (2026-12-14)
+
+- `glass_furnace` is a scored task (`tg.FLAGSHIP`), frozen on `glass_furnace-v7`.
+  Its reference is the reference ladder's `cascade` rung, frozen in the package.
+- Its v1 record holds five lines on seeds 200 to 209 of each scenario, all on
+  Python 3.14.10 and JAX 0.11.2. The observation-only MPC, a particle filter on
+  the plant under the library's planner, saves 2.4 % [+1.2, +3.5] over the
+  reference with no trip. Doing nothing costs 58.7 % more, SAC 178 % more and
+  PPO 612 % more. See its [card](docs/cards/glass_furnace.md).
+
+Upgrade notes: `gymnasium.make("TargetGym/glass_furnace-v1")` gives the episode
+its score runs. A change to the task now becomes `glass_furnace-v2` beside it.
+
 ### `glass_furnace-v7`
 
 - **Breaking.** `glass_furnace-v7` replaces the `glass_furnace-v6` that 0.8.0
@@ -85,7 +177,8 @@ kept no checkpoint.
   an A320 holding over a fix on the least fuel a second, at its level within
   100 ft, on the pattern and under the maximum holding airspeed. Its reference
   is its shipped L1 guidance over TECS at green dot. The MPC on the observation
-  saves 3.0 % [+2.7, +3.2] of the expert's fuel; PPO and SAC lose to it. See its
+  saves 3.0 % [+2.7, +3.2] of the expert's fuel on seeds 200 to 203 of each
+  scenario; PPO and SAC lose to it. See its
   [card](docs/cards/plane3d_racetrack.md).
 - The 2D airliner flies Airbus's A320-233 envelope chart, with two
   mountain-wave scenarios on `plane` (PR 239), and the 3D A320 takes its fuel
@@ -96,6 +189,11 @@ kept no checkpoint.
   `plane3d_racetrack-v11`, `plane3d_figure8-v8`, `patrol-v7`,
   `patrol_range_bearing-v7`, `formation-v6` and `wake_surf-v4`. Each stamp's
   note in `data/env_versions/` says what moved.
+- **Breaking.** `patrol_range_bearing`'s wingman reads the lead as ADS-B In
+  does (owner, 2026-12-08, "Design on ADS-B too"), where 0.8.0 had a camera's
+  range and TCAS's bearing: range, azimuth and elevation are worked out from
+  the lead's reports, and observations 21 to 23 are the lead's broadcast ground
+  velocity (x, y, up, in m/s). The observation goes from 21 to 24 entries.
 - The attitude loop's pitch integral gain is re-tuned on the A320-233 airframe
   with its fuel law, by the inner loop's own recipe: `InnerLoop.Ki_theta` moves
   from 0.0637 to 0.0318 (owner, 2026-12-15, "Ship 0.0318 now"). The versions
@@ -105,7 +203,8 @@ kept no checkpoint.
   aircraft's unscored lines and transfer records are run again.
 
 Upgrade notes: a number quoted on one of the 0.8.0 aircraft versions does not
-carry over to its new version; run it again there.
+carry over to its new version; run it again there. A policy trained on
+`patrol_range_bearing` sees three more observations: rebuild and retrain it.
 
 ### plane joins the scored suite, frozen as `TargetGym/plane-v1` (2026-12-07)
 
@@ -181,9 +280,10 @@ Upgrade notes: `gymnasium.make("TargetGym/cement_kiln-v1")` gives the episode
 its score runs. A change to the task now becomes `cement_kiln-v2` beside it.
 Code that loops over `tg.FLAGSHIP` now gets the kiln too.
 
-### cement_kiln-v6: a score in euros on the day's free-lime limit (2026-12-05, unreleased)
+### cement_kiln-v6: a score in euros on the day's free-lime limit (2026-12-05)
 
-The owner un-paused the kiln for v1 (2026-12-05). Breaking for `cement_kiln`:
+The owner un-paused the kiln for v1 (2026-12-05). 0.8.0 shipped `cement_kiln-v5`.
+Breaking for `cement_kiln`:
 
 - **The score is money.** A step costs the kiln burner's coal and its CO2 at
   2024 prices, and the clinker made while discharge free lime is over the day's
@@ -242,9 +342,9 @@ grade, the observation-only MPC finds room that the observations reach.
   on every scoring seed.
 
 Upgrade notes: `unstable_cstr`'s reward is now the kg of polymer lost a step,
-and its reference, records and card are new. unstable_cstr-v7 is re-stamped in
-place, since no release shipped it. Its charter-era records are
-superseded by the v1 record.
+and its reference, records and card are new. 0.8.0 shipped `unstable_cstr-v7`,
+so the task is `unstable_cstr-v8`. Its charter-era records are superseded by the
+v1 record.
 
 ### compressor_surge's expert re-tuned (2026-12-14)
 
@@ -257,6 +357,10 @@ superseded by the v1 record.
   record was run again with AUTO. The reference's design cost reads
   3.116 ± 0.0018 a step (was 3.111 ± 0.0065), its gaps move by 0.06 points at
   most, and both gates pass. The expert's design cost moves from 3.855 to 3.821.
+
+Upgrade notes: a number quoted for `compressor_surge`'s expert or its frozen
+reference on 0.8.0 is out of date; run it again. The task keeps its version,
+`compressor_surge-v5`, since its plant does not move.
 
 ### Hidden plants and certified values for compressor_surge and ph_neutralization (2026-12-08)
 
