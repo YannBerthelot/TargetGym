@@ -52,6 +52,24 @@ def truncate_colormap(cmap, minval=0.0, maxval=1.0, n=256):
 FIGURE_DIR = "figures"
 VIDEO_DIR = "videos"
 
+# Environments with no renderer yet, each with the sentence its page shows in
+# place of the clip. ``video`` skips these names and no others: any other
+# environment without ``save_video`` still fails, so a new environment cannot
+# lose its clip without being named here. tests/test_runners.py fails once a
+# named environment renders, so the entry goes when the renderer is wired.
+NO_CLIP_YET: dict[str, str] = {
+    # overhead_crane/rendering.py draws the crane, but OverheadCrane mixes in
+    # no SavesVideo and has no render method. Wiring them in edits env_jax.py,
+    # which environment_fingerprint hashes into overhead_crane-v1's plant part,
+    # so the crane would need a new version and a new record (0.9.0 decision,
+    # 2026-12-22).
+    "overhead_crane": (
+        "No clip yet: the crane's renderer is wired in at the task's next "
+        "version, because wiring the renderer changes the files that "
+        "fingerprint `overhead_crane-v1`."
+    ),
+}
+
 
 # Generic rollout machinery
 
@@ -534,7 +552,10 @@ def retime_gif(path: str, fps: int = GIF_FPS) -> str:
 
 
 def video(name: str, params=None, seed: int = 0) -> str | None:
-    """Render one PID episode to ``videos/<name>/pid_output.gif``."""
+    """Render one PID episode to ``videos/<name>/pid_output.gif``; ``None``
+    for an environment in :data:`NO_CLIP_YET` or with no PID."""
+    if name in NO_CLIP_YET:
+        return None
     spec = REGISTRY[name]
     policy = pid_policy(spec)
     if policy is None:

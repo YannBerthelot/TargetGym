@@ -96,7 +96,14 @@ def _video(name: str) -> str | None:
     which is exactly what CI caught: pages committed from a working tree with
     clips disagreed with pages generated in CI without them, and all twenty-one
     came back stale.
+
+    ``None`` for a task in ``runners.NO_CLIP_YET``: the deploy renders it no
+    clip, so its page says why in place of the picture.
     """
+    from target_gym.runners.runners import NO_CLIP_YET
+
+    if name in NO_CLIP_YET:
+        return None
     for candidate in (
         SPECIAL_VIDEOS.get(name),
         *(c.format(name=name) for c in VIDEO_CANDIDATES),
@@ -643,6 +650,11 @@ def page(name: str, spec, recorded: dict) -> tuple[str, str]:
             f'<p align="center"><img src="../../{video}" width="480px"/></p>',
             "",
         ]
+    else:
+        from target_gym.runners.runners import NO_CLIP_YET
+
+        if name in NO_CLIP_YET:
+            out += [NO_CLIP_YET[name], ""]
     out += [
         block["summary"],
         "",

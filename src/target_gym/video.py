@@ -151,7 +151,8 @@ def save_video(
 
 
 class SavesVideo:
-    """``env.save_video(select_action, seed)``, the same on every environment.
+    """``env.save_video(select_action, seed)``, the same on every environment
+    that renders: all but those in ``runners.NO_CLIP_YET``.
 
     Runs one episode with ``select_action`` and writes it with
     :func:`save_video`; see there for the arguments.

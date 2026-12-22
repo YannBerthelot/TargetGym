@@ -264,7 +264,9 @@ several agents), see
 
 Each environment renders a control-room dashboard: plant schematic, gauges with
 limit and setpoint markers, strip charts, and explicit marking of quantities the
-controller cannot measure. See the **[rendering guide](docs/rendering.md)**.
+controller cannot measure. The one exception for now is `overhead_crane`,
+whose clip comes with the task's next version. See the
+**[rendering guide](docs/rendering.md)**.
 
 ---
 
