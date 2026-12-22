@@ -1,0 +1,5 @@
+{
+  "fingerprint": "9158918d659d4975",
+  "note": "New version (owner's pick of 2026-12-11, 'Add a gas-quality reading'; the pilot's call to bump, since 0.8.0 shipped glass_furnace-v6 at 13 observations and one action). Against the shipped v6: the plant sub-steps past Courant 1 (2026-12-07, issue 310); the action gains the boost, the port tilt and the cullet share drawn from a silo, the bill gains CO2, electricity, the cullet credit and crown wear, and the observation the boost power and the silo (2026-12-08, docs/proposals/glass-furnace-levers.md); and observation 15 is the gas's net heating value read by the plant's process chromatograph, MJ/kg, a result every 4 min reporting the sample taken at the cycle's start, at 0.025 % (REALITY.md section 1, S49 to S51). v7 is unreleased: a later change before it ships re-stamps it in place with a note.",
+  "stamped": "2026-12-11T15:04:09+00:00"
+}

@@ -3,14 +3,16 @@ Words and J5).
 
 Contract, from the owner's decisions of 2026-11-24 and not from the code:
 
-- the scored suite is reactor, hvac, cstr, wind_turbine and distillation,
-  stated in one place (``charter.FLAGSHIP``, also ``tg.FLAGSHIP``): the first suite of
+- the scored suite is the tasks of ``ORDER`` below, stated in one place
+  (``charter.FLAGSHIP``, also ``tg.FLAGSHIP``): the first suite of
   2026-11-24 less compressor_surge and ph_neutralization, parked on 2026-11-28,
   which left it when the v1 records replaced the charter's (owner, picker
   2026-11-29, "v1 records replace them"), with wind_turbine, which joined under
   the v1 task protocol (owner, picker 2026-11-30), and with distillation, which
   joined once its observation-only MPC beat the frozen cascade with an interval
-  above zero (owner, picker 2026-11-29);
+  above zero (owner, picker 2026-11-29). A task that joins later appends its
+  name to ``ORDER`` with the owner's pick, so the list is stated here and not
+  read off the code, and a task that drops out fails the test;
 - every other task ships registered, not scored: it runs through ``tg.make``,
   its page says it is under review and its charter lines are not measured, it
   is out of the results and moves no radar spoke, and its records are not held
@@ -54,11 +56,28 @@ from target_gym import charter, registry, suite, v1
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 
-#: The owner's choice of 2026-11-24, less the two tasks parked on 2026-11-28
-#: (owner, 2026-11-29), wind_turbine, which joined under the v1 task
-#: protocol (owner, 2026-11-30), and distillation once its room cleared zero
-#: (owner, 2026-11-29).
-SCORED = {"reactor", "hvac", "cstr", "wind_turbine", "distillation"}
+#: The scored tasks, in the order the README's table gives them: the owner's
+#: choice of 2026-11-24, less the two tasks parked on 2026-11-28 (owner,
+#: 2026-11-29), wind_turbine, which joined under the v1 task protocol (owner,
+#: 2026-11-30), and distillation once its room cleared zero (owner, 2026-11-29).
+#: A task that joins appends its name on a line of its own, with its pick.
+ORDER = (
+    "reactor",
+    "hvac",
+    "cstr",
+    "wind_turbine",
+    "distillation",
+    "glass_furnace",
+    "overhead_crane",
+    "plane3d_racetrack",
+    "plane",  # owner, 2026-12-07: its room cleared zero at half the bands
+    "cement_kiln",
+    # Scored in kg of polymer once its observation-only MPC beat the frozen
+    # reference with an interval above zero (owner, 2026-12-06, "One more
+    # search, else kg"; +83.0 % [+76.6, +89.1] on 4 seeds a scenario).
+    "unstable_cstr",
+)
+SCORED = set(ORDER)
 OTHERS = set(registry.REGISTRY) - SCORED
 #: The scored tasks whose records are held current: those not frozen as v1.
 HELD = SCORED - set(v1.frozen())
@@ -82,8 +101,7 @@ def _names(text: str) -> list[str]:
 
 
 def test_the_flagship_is_the_tasks_of_the_owners_decisions():
-    assert len(charter.FLAGSHIP) == 5
-    assert set(charter.FLAGSHIP) == SCORED
+    assert charter.FLAGSHIP == ORDER
     assert tg.FLAGSHIP == charter.FLAGSHIP
 
 
@@ -99,11 +117,11 @@ def test_a_scored_task_is_registered_and_neither_extra_nor_a_fixture():
         ("reactor", "scored"),
         ("ph_neutralization", "under review"),
         ("compressor_surge", "under review"),
-        # The owner, 2026-11-24: glass_furnace joins when its four pieces are
-        # done, cement_kiln ships as it is, not scored.
-        ("glass_furnace", "under review"),
-        ("cement_kiln", "under review"),
-        ("plane", "under review"),
+        # glass_furnace and cement_kiln joined under the v1 task protocol (owner,
+        # pickers 2026-12-05 and 2026-12-06).
+        ("glass_furnace", "scored"),
+        ("cement_kiln", "scored"),
+        ("plane_energy", "under review"),
         ("four_tank", "extra"),
         ("battery", "extra"),
         ("first_order", "fixture"),
@@ -113,7 +131,7 @@ def test_a_task_has_the_status_its_place_gives_it(name, status):
     assert charter.status(name) == status
 
 
-def test_every_task_has_one_status_and_three_are_scored():
+def test_every_task_has_one_status_and_only_the_flagship_is_scored():
     statuses = {name: charter.status(name) for name in registry.REGISTRY}
     assert set(statuses.values()) <= {"scored", "under review", "extra", "fixture"}
     assert {n for n, s in statuses.items() if s == "scored"} == SCORED
@@ -411,9 +429,9 @@ def test_the_readme_chart_draws_scored_tasks_only(results, as_if_current):
 
 def test_a_task_outside_the_suite_moves_no_spoke():
     high = {"score": 0.9, "transient_ratio": 3.0, "oracle_transient_ratio": 3.0}
-    tags = suite.CAPABILITIES["plane"]
+    tags = suite.CAPABILITIES["plane_energy"]
     assert tags
-    profile = suite.profile({"plane": high})
+    profile = suite.profile({"plane_energy": high})
     for which in ("hold", "reach"):
         assert all(math.isnan(profile[which][axis]) for axis in tags)
 

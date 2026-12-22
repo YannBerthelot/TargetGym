@@ -268,7 +268,9 @@ the start's pH, the capacity moves by up to 2.5 L with the buffer flow's drift.
 
 **D1. Electrode drift and fouling.** The probes lag and report late, with
 noise, and stay that fast. Coating and junction blockage make real probes
-sluggish and drive overdosing [P5, p. 2; P6]. Effect: easier.
+sluggish and drive overdosing [P5, p. 2; P6]. Effect: easier. The transfer
+track's hidden plants carry it, a further first-order lag on both probes
+(`transfer/hidden/ph_neutralization.py`, `coating_lag`).
 
 **D2. One buffer species.** Carbonate only. Effect: a smoother curve than a
 real effluent's.

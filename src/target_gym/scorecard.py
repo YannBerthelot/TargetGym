@@ -216,22 +216,24 @@ def _form(policy, jit: bool):
     return "compiled", _Pure(policy)
 
 
-def host_episode(spec, params, policy, seed, env=None) -> dict:
+def host_episode(spec, params, policy, seed, env=None, checkpoint=None) -> dict:
     """One episode of a host ``policy`` on ``params`` and ``seed``, reset first:
     its ``cost`` as the charter reads it, its ``trip`` (1 if it tripped), its
     actuators' ``travel`` and ``reversals``, and its cost by ``terms``: each
     reward term's mean a step over the scored window, and the edge charge where
     the task has one, which add up to the cost. ``env`` runs that environment
-    instead of the task's own (a hidden plant)."""
+    instead of the task's own (a hidden plant). ``checkpoint`` keeps the run, so
+    that a killed run resumes (``benchmark.run_policy``)."""
     from target_gym import eval as E
     from target_gym.api import as_policy
 
     own = as_policy(policy)
     if callable(getattr(own, "reset", None)):
         own.reset()
-    return _episode_record(
-        spec, E.run_episode(spec, params, own, seed=int(seed), env=env)
+    episode = E.run_episode(
+        spec, params, own, seed=int(seed), env=env, checkpoint=checkpoint
     )
+    return _episode_record(spec, episode)
 
 
 def host_run(name, scenario, policy, seeds, params=None, env=None) -> dict:
@@ -311,7 +313,8 @@ def _scenario_run(
     """``{"costs", "trips", "travel", "reversals"}`` per seed of ``policy`` in one
     scenario, each cost as the charter reads it. ``episodes``, for a host policy
     or one that reads the state only at the reset, keeps them: ``get(scenario,
-    seed)``, None if not kept, and ``put``."""
+    seed)``, None if not kept, and ``put``; and, where it has one,
+    ``checkpoint(scenario, seed)`` keeps a host episode in flight."""
     from target_gym import eval as E
     from target_gym import scoring_runs
     from target_gym.api import FullState
@@ -352,7 +355,9 @@ def _scenario_run(
     for seed in seeds:
         kept = None if episodes is None else episodes.get(scenario, int(seed))
         if kept is None:
-            kept = host_episode(spec, params, policy, seed)
+            keep = getattr(episodes, "checkpoint", None)
+            ckpt = keep(scenario, int(seed)) if callable(keep) else None
+            kept = host_episode(spec, params, policy, seed, checkpoint=ckpt)
             if episodes is not None:
                 episodes.put(scenario, int(seed), kept)
         runs.append(kept)
@@ -480,7 +485,9 @@ def _by_scenario(policy, weights) -> dict[str, list]:
     return out
 
 
-def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dict:
+def score(
+    name: str, policy, seeds=None, jit: bool = True, episodes=None, unscored=False
+) -> dict:
     """The charter's comparison of ``policy`` with scored task ``name``'s
     reference (charter J4): ``scoring.headline`` over every scenario, weighted by
     its share of operating time, on the scoring seeds, each episode read over the
@@ -502,7 +509,10 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
     once for a final result; choose checkpoints and settings on
     ``charter.VALIDATION_SEEDS`` instead. ``episodes`` keeps a host policy's
     episodes apart, one by one (``scripts/record_v1.py``'s ``Episodes``), for a
-    single policy on a task not scored on runs.
+    single policy on a task not scored on runs. ``unscored`` measures a task
+    outside the scored set against its frozen reference, for its own record
+    (``scripts/record_v1.py``'s unscored mode): never a published score, so
+    ``tg.score`` refuses one.
 
     Returns the headline's keys, then ``scenarios``, one row per scenario
     (its weight, both ``J``, the saving, the trips and the room), ``lines``
@@ -517,7 +527,7 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
     from target_gym.scoring import headline
 
     spec = get(name)
-    if charter.status(name) != charter.SCORED:
+    if charter.status(name) != charter.SCORED and not unscored:
         raise ValueError(
             f"{name} is {charter.status(name)}, not scored: its charter lines are "
             f"not held current. The scored tasks: {list(charter.FLAGSHIP)}"

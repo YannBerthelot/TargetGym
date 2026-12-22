@@ -209,7 +209,7 @@ def test_a_policy_that_reads_the_reset_state_runs_compiled_as_on_the_host():
 
 def test_a_task_outside_the_scored_suite_is_refused():
     with pytest.raises(ValueError, match="not scored"):
-        tg.score("plane", lambda obs: obs[:1])
+        tg.score("plane_energy", lambda obs: obs[:1])
 
 
 # The lines tg.score reports beside a policy's saving. Contract (owner,

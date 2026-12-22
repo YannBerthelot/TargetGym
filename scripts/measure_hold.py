@@ -346,6 +346,17 @@ PLANTS = {
         None,
         100,
     ),
+    # The trolley's position against the spot (obs 0 and 4). The slowest cost
+    # the move bears is the swing's decay under the expert's damping, 1 /
+    # (zeta w_n) at zeta 0.25 on the 10 m rope: 4.0 s. One move a window, drawn
+    # at the reset, so the window keeps its length.
+    "overhead_crane": (
+        None,
+        None,
+        80,
+        "swing decay 1/(zeta w_n) at zeta 0.25, 10 m rope, 4.0 s",
+        None,
+    ),
     # The patrol's aircraft and route, so the patrol's window.
     "formation": (_formation_errors, None, 70, "phugoid ~1 min", None),
 }

@@ -9,6 +9,404 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-22 (beta)
+
+0.9.0 is a beta, as 0.8.0 was. The scored suite grows from five tasks to eleven:
+`glass_furnace`, `overhead_crane`, `plane3d_racetrack`, `plane`, `cement_kiln`
+and `unstable_cstr` join `hvac`, `cstr`, `reactor`, `wind_turbine` and
+`distillation`. The five tasks scored in 0.8.0 do not change: their plants,
+scores, references and records are the ones 0.8.0 shipped, so a number quoted on
+them still holds.
+
+Hidden plants with a transfer record, and a certified value, now cover 23 of the
+26 tasks, up from the five scored ones in 0.8.0. `first_order`, `formation` and
+`wake_surf` are parked from that track, each with its reason on its page. Long
+recording runs resume where they were killed.
+
+Fourteen tasks outside the 0.8.0 suite change version, and two of them change
+shape; the upgrade notes below list what breaks. What a scored
+number can and cannot tell you is on
+[Known limits](https://yannberthelot.github.io/TargetGym/latest/known-limits/).
+
+### The scored suite
+
+| Task | Gymnasium ID | Card | Room: the MPC on the observation, against the reference | In |
+|---|---|---|---|---|
+| `hvac` | `TargetGym/hvac-v1` | [hvac](https://yannberthelot.github.io/TargetGym/latest/cards/hvac/) | +20.5 % [+16.5, +24.4] | 0.8.0 |
+| `cstr` | `TargetGym/cstr-v1` | [cstr](https://yannberthelot.github.io/TargetGym/latest/cards/cstr/) | +14.1 % [+10.2, +17.7] | 0.8.0 |
+| `reactor` | `TargetGym/reactor-v1` | [reactor](https://yannberthelot.github.io/TargetGym/latest/cards/reactor/) | +68.6 % [+53.2, +71.7] | 0.8.0 |
+| `wind_turbine` | `TargetGym/wind_turbine-v1` | [wind_turbine](https://yannberthelot.github.io/TargetGym/latest/cards/wind_turbine/) | +64.9 % [+53.1, +71.4] (seeds 200 to 203) | 0.8.0 |
+| `distillation` | `TargetGym/distillation-v1` | [distillation](https://yannberthelot.github.io/TargetGym/latest/cards/distillation/) | +6.6 % [+6.6, +6.7] | 0.8.0 |
+| `glass_furnace` | `TargetGym/glass_furnace-v1` | [glass_furnace](https://yannberthelot.github.io/TargetGym/latest/cards/glass_furnace/) | +2.4 % [+1.2, +3.5] | 0.9.0 |
+| `overhead_crane` | `TargetGym/overhead_crane-v1` | [overhead_crane](https://yannberthelot.github.io/TargetGym/latest/cards/overhead_crane/) | +17.3 % [+13.5, +23.4] (seeds 200 to 203) | 0.9.0 |
+| `plane3d_racetrack` | `TargetGym/plane3d_racetrack-v1` | [plane3d_racetrack](https://yannberthelot.github.io/TargetGym/latest/cards/plane3d_racetrack/) | +3.0 % [+2.7, +3.2] (seeds 200 to 203) | 0.9.0 |
+| `plane` | `TargetGym/plane-v1` | [plane](https://yannberthelot.github.io/TargetGym/latest/cards/plane/) | +0.32 % [+0.26, +0.38] (seeds 200 to 203) | 0.9.0 |
+| `cement_kiln` | `TargetGym/cement_kiln-v1` | [cement_kiln](https://yannberthelot.github.io/TargetGym/latest/cards/cement_kiln/) | +12.3 % [+6.3, +17.6] | 0.9.0 |
+| `unstable_cstr` | `TargetGym/unstable_cstr-v1` | [unstable_cstr](https://yannberthelot.github.io/TargetGym/latest/cards/unstable_cstr/) | +83.0 % [+76.6, +89.1] (seeds 200 to 203), in kg of polymer | 0.9.0 |
+
+The room is read as in 0.8.0: the saving over the frozen reference of an MPC
+that reads only the observation, on the scoring seeds 200 to 209, or 200 to 203
+of each scenario where the row says so, with a 95 % interval. It is an upper
+bound on what a deployed controller would gain, since the MPC plans on the
+task's own model. PPO and SAC, 30 runs each of about 200,000 steps, lose to the
+reference on every frozen task but `cement_kiln`, where PPO saves 10.1 %
+[+4.8, +16.0] with no trip.
+
+### Upgrading from 0.8.0
+
+0.9.0 breaks code and results written for 0.8.0 in the ways below. None of them
+touches the five tasks scored in 0.8.0.
+
+- **`tg.FLAGSHIP` names eleven tasks, not five.** Code that loops over it now
+  runs the six new scored tasks too.
+- **Fourteen tasks change version.** A number recorded on a 0.8.0 version does
+  not describe its 0.9.0 version: run it again there. Two tasks change shape,
+  and a policy trained on either must be rebuilt and retrained.
+
+| Task | 0.8.0 | 0.9.0 | Observation | Action | Status in 0.9.0 | What changed |
+|---|---|---|---|---|---|---|
+| `glass_furnace` | v6 | v7 | (13,) to (16,) | (1,) to (4,) | scored, `TargetGym/glass_furnace-v1` | boost, port tilt and cullet share added; the gas's heating value read; CO2, electricity, cullet and crown wear priced |
+| `patrol_range_bearing` | v6 | v7 | (21,) to (24,) | (3,) | Extra | the lead read over ADS-B In; observations 21 to 23 are its broadcast ground velocity |
+| `cement_kiln` | v5 | v6 | (8,) | (2,) | scored, `TargetGym/cement_kiln-v1` | scored in euros; observation 7 is the day's free-lime limit |
+| `unstable_cstr` | v7 | v8 | (3,) | (1,) | scored, `TargetGym/unstable_cstr-v1` | scored in kg of polymer |
+| `plane` | v7 | v8 | (12,) | (2,) | scored, `TargetGym/plane-v1` | the A320-233 envelope chart, two mountain-wave scenarios, the window's end charge, the attitude loop's gain |
+| `plane3d_racetrack` | v10 | v11 | (25,) | (3,) | scored, `TargetGym/plane3d_racetrack-v1` | the aircraft family's changes |
+| `plane_energy` | v10 | v11 | (12,) | (2,) | under review | the A320-233 envelope chart, the attitude loop's gain; the expert levels off as AIM 4-4-10 asks |
+| `plane_sine` | v6 | v7 | (12,) | (2,) | under review | the A320-233 envelope chart, the attitude loop's gain |
+| `plane3d_heading` | v9 | v10 | (19,) | (3,) | under review | the aircraft family's changes |
+| `plane3d_circle` | v6 | v7 | (17,) | (3,) | Extra | the aircraft family's changes |
+| `plane3d_figure8` | v7 | v8 | (21,) | (3,) | Extra | the aircraft family's changes |
+| `patrol` | v6 | v7 | (26,) | (3,) | Extra | the aircraft family's changes |
+| `formation` | v5 | v6 | (74,) | (9,) | Extra | the aircraft family's changes |
+| `wake_surf` | v3 | v4 | (26,) | (3,) | under review | the aircraft family's changes |
+
+  The aircraft family's changes are in its section below, and each stamp's note
+  in `src/target_gym/data/env_versions/` says what moved.
+- **`compressor_surge`'s expert has new speed gains** and keeps its version
+  (`compressor_surge-v5`): a number quoted for its expert or its frozen
+  reference on 0.8.0 is out of date
+ .
+- **`overhead_crane` is new** in 0.9.0, so nothing of it breaks.
+
+### glass_furnace joins the scored suite, frozen as `TargetGym/glass_furnace-v1` (2026-12-14)
+
+- `glass_furnace` is a scored task (`tg.FLAGSHIP`), frozen on `glass_furnace-v7`.
+  Its reference is the reference ladder's `cascade` rung, frozen in the package.
+- Its v1 record holds five lines on seeds 200 to 209 of each scenario, all on
+  Python 3.14.10 and JAX 0.11.2. The observation-only MPC, a particle filter on
+  the plant under the library's planner, saves 2.4 % [+1.2, +3.5] over the
+  reference with no trip. Doing nothing costs 58.7 % more, SAC 178 % more and
+  PPO 612 % more. See its [card](docs/cards/glass_furnace.md).
+
+Upgrade notes: `gymnasium.make("TargetGym/glass_furnace-v1")` gives the episode
+its score runs. A change to the task now becomes `glass_furnace-v2` beside it.
+
+### `glass_furnace-v7`
+
+- **Breaking.** `glass_furnace-v7` replaces the `glass_furnace-v6` that 0.8.0
+  shipped. The action has four entries: the fuel valve, the electric boost, the port
+  tilt and the cullet share drawn from a silo. The observation has 16 channels, and
+  channels 0 to 12 keep their indices. The bill adds CO2, electricity, the cullet
+  credit and crown wear. The plant also sub-steps where its along-tank Courant
+  number passes 1.
+- **The gas's heating value is read.** Observation 15 is the net heating value from
+  the plant's process gas chromatograph, in MJ/kg. A result arrives every 4 min and
+  reports the sample taken at the start of its cycle, with a scatter of 0.025 %.
+  Sources are in `glass_furnace/REALITY.md` section 1.
+- **The reference reads it too.** Its balance holds the heat as STG's energy-based
+  control does on glass furnaces: the gas set point is the energy set point divided
+  by the measured heating value.
+- **The reference is re-frozen on v7.** The ladder keeps the cascade, and its fining
+  set point moves from 0.5645 to 0.5628. Every saving on this task is quoted against
+  this new comparator.
+
+Upgrade notes: a policy trained on v6 sees three more observations and three more
+actions. Rescale and retrain it.
+
+### Long recording runs resume where they were killed (2026-12-09)
+
+Owner, 2026-12-09: "Can we make it default to have checkpoints to prevent data
+loss on long runs?" Two reboots of bob lost about 258 job-hours of runs that
+kept no checkpoint.
+
+- `scripts/record_v1.py` resumes a killed run when the same command runs again,
+  as labd's `checkpoint = true` asks. Each host episode in flight, such as an
+  observation-only MPC window, saves itself in `.v1_checkpoints/` about every
+  20 minutes and resumes from there, bit for bit. `--episodes` keeps the
+  episodes this host already saved on the tree's parts and code, and runs them
+  no more. `--no-checkpoints` keeps nothing.
+- A PPO or SAC line trains in eighths of its budget and saves Ajax's training
+  state after each (`learned.TrainingCheckpoint`), and resumes as the same run
+  never interrupted. Trained in chunks, its weights differ from one call's at
+  float32 rounding (Ajax 0.5.0), so `--no-checkpoints` trains in one call as
+  before.
+- `benchmark.run_policy`, `runners.one_episode`, `eval.run_episode` and
+  `scorecard.host_episode` take a `checkpoint`
+  (`target_gym.checkpoint.EpisodeCheckpoint`), and `run_policy` also returns
+  the plant's last `state`. A policy's memory is saved from its own objects,
+  so no policy changes, and no stamp moves.
+
+### Added
+
+- `overhead_crane` joins the scored suite as `TargetGym/overhead_crane-v1`: a
+  30-ton bridge crane moving its load to a set-down spot and holding it within
+  4 cm, steady enough to land, scored in dollars of crane time. The MPC on the
+  observation saves 17.3 % [+13.5, +23.4] over the reference (S08's shaped move
+  with the camera's swing damping) on seeds 200 to 203 of each scenario, with
+  no trip; PPO and SAC lose to it. Its hidden plants carry the sway camera's
+  delay on every split and the payload's rigging, a double pendulum, on the
+  test split only. See its [card](docs/cards/overhead_crane.md).
+- `overhead_crane` takes any integration setting (owner, 2026-12-14, "Open the
+  crane to rk4_N"): `rk4_N` runs its own ramped RK4 with N substeps, and any
+  other setting goes through `integrate_dynamics`. The default stays `rk4_5`,
+  bit for bit the plant it was, so `overhead_crane-v2` is re-stamped in place
+  (unreleased) and the reference re-frozen with the same law. The v1 record was
+  run again on the re-stamped plant and the task frozen again: the expert, the
+  MPC and doing nothing reproduce their lines bit for bit. PPO and SAC trained
+  in checkpointed eighths this time, where the first record trained them in one
+  call, and their lines moved with that: PPO from -17,582 % to -20,002 %, SAC
+  from -2,630 % to -2,012 %. PPO trained again in one call on the new plant
+  gives the first record's J, 0.0250479, exactly. A learned line reproduces bit
+  for bit only on its own training path, in one call or in the same chunks; the
+  records since 2026-12-09 stand as trained (owner, 2026-12-15, "Accept the
+  rounding").
+
+### `plane3d_racetrack` joins the scored suite, and the aircraft versions move up one
+
+- `plane3d_racetrack` is scored and frozen as `TargetGym/plane3d_racetrack-v1`:
+  an A320 holding over a fix on the least fuel a second, at its level within
+  100 ft, on the pattern and under the maximum holding airspeed. Its reference
+  is its shipped L1 guidance over TECS at green dot. The MPC on the observation
+  saves 3.0 % [+2.7, +3.2] of the expert's fuel on seeds 200 to 203 of each
+  scenario; PPO and SAC lose to it. See its
+  [card](docs/cards/plane3d_racetrack.md).
+- The 2D airliner flies Airbus's A320-233 envelope chart, with two
+  mountain-wave scenarios on `plane` (PR 239), and the 3D A320 takes its fuel
+  law while the Hornet keeps its figure (PR 251).
+- **Breaking.** 0.8.0 shipped the aircraft family's plants before these
+  changes, so their versions move up one: `plane-v8`, `plane_energy-v11`,
+  `plane_sine-v7`, `plane3d_heading-v10`, `plane3d_circle-v7`,
+  `plane3d_racetrack-v11`, `plane3d_figure8-v8`, `patrol-v7`,
+  `patrol_range_bearing-v7`, `formation-v6` and `wake_surf-v4`. Each stamp's
+  note in `data/env_versions/` says what moved.
+- **Breaking.** `patrol_range_bearing`'s wingman reads the lead as ADS-B In
+  does (owner, 2026-12-08, "Design on ADS-B too"), where 0.8.0 had a camera's
+  range and TCAS's bearing: range, azimuth and elevation are worked out from
+  the lead's reports, and observations 21 to 23 are the lead's broadcast ground
+  velocity (x, y, up, in m/s). The observation goes from 21 to 24 entries.
+- The attitude loop's pitch integral gain is re-tuned on the A320-233 airframe
+  with its fuel law, by the inner loop's own recipe: `InnerLoop.Ki_theta` moves
+  from 0.0637 to 0.0318 (owner, 2026-12-15, "Ship 0.0318 now"). The versions
+  above carry it, re-stamped in place since none was released, and every
+  aircraft reference is re-frozen with the same law. `plane-v1` and
+  `plane3d_racetrack-v1` are recorded and frozen again on it, and the
+  aircraft's unscored lines and transfer records are run again.
+
+Upgrade notes: a number quoted on one of the 0.8.0 aircraft versions does not
+carry over to its new version; run it again there. A policy trained on
+`patrol_range_bearing` sees three more observations: rebuild and retrain it.
+
+### plane joins the scored suite, frozen as `TargetGym/plane-v1` (2026-12-07)
+
+The airliner's v1 build under the task protocol, on the owner's picks of
+2026-12-06 and 2026-12-07.
+
+- `plane` is a scored task (`tg.FLAGSHIP`). Its reference is its shipped
+  expert, frozen in the package. Its tie is its measured noise floor, a
+  relative gap of 2.9e-2, set by the severe-turbulence scenario alone
+  (`data/charter/noise_floor/plane.json`); the card reads the room from the
+  headline interval.
+- Its v1 record holds five lines on seeds 200 to 209, all on Python 3.14.10 and
+  JAX 0.11.2. The observation-only MPC, which moves the expert's level and
+  speed set points within half their bands, saves 0.32 % [0.26 %, 0.38 %] over
+  the reference on seeds 200 to 203 of each scenario. Doing nothing costs
+  337 % more. PPO and SAC lose by orders of magnitude, PPO with 415 trips over
+  its 30 runs. These are the record on the re-tuned attitude loop (2026-12-15).
+- `plane`'s window ends with its flight energy charged or credited at the
+  fuel it is worth (`stored_value`, both ways), and its actuators start at
+  trim. Neither moves a step, reward or observation of the design model.
+- `plane_energy`'s expert levels off as AIM 4-4-10 asks (at most 1,500 ft/min
+  in the last 1,000 ft). `plane_energy` stays under review.
+- `target_gym.oracles.aircraft_setpoint` is the aircraft family's
+  observation-only MPC. `plane` has a hidden-plant catalogue
+  (`transfer.catalogues.plane`), whose plants read the bands on the
+  instruments' indicated values, and `certified.AUTO` gains plane: RQMC, with
+  antithetic pairs on six of its nine scenarios.
+- The plant has no drag rise high in the envelope, the task's documented
+  deviation (plane/PHYSICS.md, D5). The cost index and four other prices are
+  unsourced, accepted by the owner and listed on the card.
+
+Upgrade notes: `gymnasium.make("TargetGym/plane-v1")` gives the episode its
+score runs. A change to the task now becomes `plane-v2` beside it. Code that
+loops over `tg.FLAGSHIP` now gets `plane` too. `score_policy`'s worked example
+moved to `plane_energy`.
+
+### cement_kiln on hidden plants, with a certified value (2026-12-07)
+
+- `transfer.catalogue("cement_kiln")` lists eleven errors, each sourced or
+  marked as ours: five readings' biases, the lab's free-lime delay, the coal
+  feed's lag and, on test plants only, its dead band; the secondary air's and
+  the hot meal's sourced spreads; and the hot meal 50 to 100 K hotter than the
+  design's 800 C, held by `transfer.hidden.cement_kiln`.
+- A hidden kiln is lined out where it can run: where its nominal coal would
+  leave it past a trip (a cooler drawn near 800 C leaves over 5 % free lime),
+  its reset lines it out at the coal that gives the design reset's free lime.
+  Elsewhere its reset is the design's own.
+- Its transfer record (`data/transfer/cement_kiln.json`) gives the
+  reference's gap at the median plant: +25 % on dev and +33 % on test at level
+  1, with no trip, and +59 % and +155 % at level 3, where the reference trips
+  in 1 to 40 % of the episodes on 10 of the 16 plants (the task page says
+  where).
+- `certified.value` runs it on plain MC (`AUTO`): 1 % of the value in about
+  50 episodes, with no trip in a census of 4,096.
+
+### cement_kiln joins the scored suite, frozen as `TargetGym/cement_kiln-v1` (2026-12-07)
+
+The kiln's v1 build under the task protocol, on the owner's picks of 2026-12-05
+to 2026-12-07.
+
+- `cement_kiln` is a scored task (`tg.FLAGSHIP`). Its reference is its shipped
+  expert, frozen in the package. Its tie is its measured noise floor, a
+  relative gap of 1.4e-5 (`data/charter/noise_floor/cement_kiln.json`).
+- Its v1 record holds five lines on seeds 200 to 209, all on Python 3.14.10 and
+  JAX 0.11.2. The observation-only MPC, run on every seed and every step
+  (owner, 2026-12-06), saves 12.3 % [6.2 %, 17.5 %] over the reference. PPO
+  saves 10.1 % [4.8 %, 16.0 %] with no trip. Doing nothing costs 194 % more,
+  and SAC 866 % more, with 59 trips in its 300 episodes.
+- The room held at both ends of the off-spec bracket: 12.3 % at the clinker's
+  whole value, and 3.4 % [2.8 %, 3.9 %] at the strength-loss low end.
+
+Upgrade notes: `gymnasium.make("TargetGym/cement_kiln-v1")` gives the episode
+its score runs. A change to the task now becomes `cement_kiln-v2` beside it.
+Code that loops over `tg.FLAGSHIP` now gets the kiln too.
+
+### cement_kiln-v6: a score in euros on the day's free-lime limit (2026-12-05)
+
+The owner un-paused the kiln for v1 (2026-12-05). 0.8.0 shipped `cement_kiln-v5`.
+Breaking for `cement_kiln`:
+
+- **The score is money.** A step costs the kiln burner's coal and its CO2 at
+  2024 prices, and the clinker made while discharge free lime is over the day's
+  limit at its whole value; a trip costs 24 h of clinker. Read over every step
+  after an hour's burn-in, with the kiln's heat as the window's edge charge,
+  both ways: the heat it ends without is charged and a fuller kiln credited
+  (owner, 2026-12-07). Upgrade: the reward terms are now `fuel`, `carbon`, `off_spec` and `failure`,
+  in EUR; `tracking` and `running` are gone.
+- **The observation's index 7 is the day's limit,** drawn in 1.0 to 2.0 % a
+  window (was a target in 0.8 to 1.8 %).
+- **The expert** holds a margin of 0.5 % under the limit (the zone rule), and
+  its two scaling factors come from written rules, not a grid.
+- The kiln is job-scored (`scoring.JOB_SCORED`); it leaves `TRACKED_TERMS` and
+  `CONSUMPTION`.
+
+### Hidden plants and a certified value for unstable_cstr (2026-12-08)
+
+The lens program (owner, 2026-12-07): every task gets a hidden plant and a
+cheap certified value, or is parked.
+
+- `transfer.catalogue` covers `unstable_cstr`, with a page in
+  `docs/transfer/` and a transfer record in `data/transfer/`. Every magnitude
+  is sourced: the zone thermocouple's tolerance classes, a high-pressure
+  probe's time constant (test only), the initiator pump's accuracy, the
+  operating pressures of an autoclave line, and Caliani et al.'s mixing fit.
+- Its documented deviation is a hidden environment, bit-identical to the
+  design model at its defaults: Chan et al.'s mixed zone with a plug-flow tail
+  and a recycle (D1), lined out at its own steady state at each reset.
+- The reference passes the record's gates and no plant trips, but the median
+  plant is off grade 7.1 % of the time at level 1 on dev against 0.8 % on the
+  design, and over 90 % at level 3. A thermocouple bias past the 1 K band, and
+  a tail of about 0.2 or more that the reference's frozen initiator bias
+  quenches, set the gap.
+- `certified.AUTO` measures `unstable_cstr` at `rqmc`.
+
+### unstable_cstr joins the scored suite in kg of polymer, frozen as `TargetGym/unstable_cstr-v1` (2026-12-07)
+
+The owner's picks of 2026-12-06 ("One more search, else kg"; item 5, "No
+amendment, report the gap"). The task was Extra from 2026-11-15, since its room
+was the value of a perfect state reading. On the operator's job, polymer on
+grade, the observation-only MPC finds room that the observations reach.
+
+- `unstable_cstr` is the sixth scored task (`tg.FLAGSHIP`), frozen as
+  `TargetGym/unstable_cstr-v1`. Its reference is the reference ladder's
+  `feedforward` rung, frozen in the package.
+- Its score is in kg of polymer a step. Each second with the zone more than
+  1 K from its setpoint loses the second's design production, 0.959 kg. A trip
+  vents the reactor and loses a day of it, 82.9 t. No open price for off-grade
+  LDPE was found, so the score counts kilograms, not money. The 1 K band is the
+  project's own, bracketed by a patent (its `PHYSICS.md`, section 6).
+- Every line was recorded on Python 3.14.10 and JAX 0.11.2. The
+  observation-only MPC saves 83.0 % [76.6 %, 89.1 %] over the reference on seeds
+  200 to 203 of each scenario, with no trip. Doing nothing, PPO and SAC cost far
+  more than the reference and trip.
+- Its noise floor is 0: the host `pid` slot and the jitted expert cost the same
+  on every scoring seed.
+
+Upgrade notes: `unstable_cstr`'s reward is now the kg of polymer lost a step,
+and its reference, records and card are new. 0.8.0 shipped `unstable_cstr-v7`,
+so the task is `unstable_cstr-v8`. Its charter-era records are superseded by the
+v1 record.
+
+### compressor_surge's expert re-tuned (2026-12-14)
+
+- **Breaking (recorded results).** The speed loop's recipe no longer takes its
+  gain from a runaway fit, so `compressor_surge`'s expert has new speed gains:
+  `kp_speed` 0.094284 to 0.051091 and `ki_speed` 0.037217 to 0.016306 at level
+  1, with the 0.5x and 2x files re-run the same way. The surge loop's gains and
+  the plant do not move, so the task keeps its version.
+- The frozen reference was frozen again with the same law, and the transfer
+  record was run again with AUTO. The reference's design cost reads
+  3.116 ± 0.0018 a step (was 3.111 ± 0.0065), its gaps move by 0.06 points at
+  most, and both gates pass. The expert's design cost moves from 3.855 to 3.821.
+
+Upgrade notes: a number quoted for `compressor_surge`'s expert or its frozen
+reference on 0.8.0 is out of date; run it again. The task keeps its version,
+`compressor_surge-v5`, since its plant does not move.
+
+### Hidden plants and certified values for compressor_surge and ph_neutralization (2026-12-08)
+
+The lens program (owner, 2026-12-07): every task gets a hidden plant and a
+cheap certified value, or is parked.
+
+- `transfer.catalogue` covers `compressor_surge` and `ph_neutralization`, each
+  with a page in `docs/transfer/` and a transfer record in
+  `data/transfer/`. Every magnitude is sourced: transmitter, flow-meter and
+  electrode accuracies from vendor sheets and McMillan, valve dead bands, the
+  compressor's cited valve dead time and surge-line ranges.
+- Each has a documented deviation as a hidden environment, bit-identical to the
+  design model at its defaults: the compressor's plenum at a share of its
+  isentropic discharge temperature (D3), and pH's electrodes coated to a slower
+  lag (D1).
+- The reference passes the record's gates on both. Its median gap at level 3
+  on the test plants is +12 % on the compressor and +2.9 % on pH, set by the
+  test plants' valve dead bands. No plant trips.
+- `certified.AUTO` measures `compressor_surge` at `rqmc+anti` on normal days
+  and `rqmc` on the approaches, and `ph_neutralization` at `rqmc+anti`.
+- `first_order` is parked from the transfer track under reason (a), with its
+  measurement in its `PHYSICS.md`: no sourced error belongs to it as a plant.
+
+Upgrade notes: none. No task's plant, score or reference changes, and no
+fingerprint moves.
+
+### boiler_drum, four_tank and battery on hidden plants, with certified values (2026-12-07)
+
+The three Extra tasks get the transfer track and the certified evaluator.
+They stay unscored.
+
+- Each has a frozen reference, its charter's kept rung (`tg.make_reference`):
+  the boiler's cascade, and a PI on four_tank and on the battery.
+- Each has a sourced catalogue (`transfer.catalogue`) with one documented
+  deviation in `transfer.hidden`. The boiler's feedwater runs up to 25.6 K
+  colder, as with its HP heaters out. The four-tank pumps' gains move toward
+  Johansson's second identification. The battery's capacity fades by up to 25
+  points, within what a unit holding its contract both ways can lose.
+- Each has a transfer record, and the gates pass on all three. The boiler's
+  reference costs GBP 112 a year on the design model and GBP 590 to 1,260 at
+  the median level-1 plant. four_tank's worst plant costs it up to 20 % more,
+  and the battery's up to 18 % more at level 3. None trips at level 1.
+- `certified.AUTO`: rqmc on the boiler and four_tank. On the battery,
+  mirrored pairs on its price days and rqmc on the others. A census of 4,096
+  episodes per scenario saw no trip.
+
 ## [0.8.0] - 2026-12-10 (beta)
 
 0.8.0 is a beta, and the first release with a scored suite. A scored task is

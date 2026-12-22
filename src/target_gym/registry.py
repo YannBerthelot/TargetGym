@@ -44,6 +44,7 @@ DISPLAY_NAMES: dict[str, str] = {
     "patrol_range_bearing": "Patrol - wingman, range and bearing",
     "wake_surf": "Wake surfing - A320 in trail",
     "unstable_cstr": "Unstable CSTR",
+    "overhead_crane": "Overhead crane",
 }
 
 
@@ -271,6 +272,13 @@ def _plane():
     return Airplane2D()
 
 
+def _plane_evaluation():
+    from target_gym.evaluation import Evaluation
+    from target_gym.plane.env import plane_evaluation
+
+    return Evaluation(**plane_evaluation())
+
+
 def _plane_energy():
     from target_gym.plane.env_jax import PlaneEnergy
 
@@ -400,6 +408,12 @@ def _cement_kiln():
     return CementKiln()
 
 
+def _overhead_crane():
+    from target_gym.overhead_crane.env_jax import OverheadCrane
+
+    return OverheadCrane()
+
+
 def _boiler_drum_scenarios():
     from target_gym.boiler_drum.scenarios import boiler_drum_scenarios
     from target_gym.scenarios import Scenario
@@ -427,6 +441,20 @@ def _ph_evaluation():
     )
 
     return Evaluation(**ph_neutralization_evaluation())
+
+
+def _racetrack_evaluation():
+    from target_gym.evaluation import Evaluation
+    from target_gym.plane3d.scenarios import racetrack_evaluation
+
+    return Evaluation(**racetrack_evaluation())
+
+
+def _cement_kiln_evaluation():
+    from target_gym.cement_kiln.scenarios import cement_kiln_evaluation
+    from target_gym.evaluation import Evaluation
+
+    return Evaluation(**cement_kiln_evaluation())
 
 
 def _hvac_evaluation():
@@ -572,6 +600,8 @@ _SPECS: tuple[EnvSpec, ...] = (
         name="plane",
         group="aircraft",
         env_factory=_plane,
+        # The end energy charged both ways (owner, 2026-12-06, relayed).
+        evaluation=_plane_evaluation,
         params_cls=_LazyParams("target_gym.plane.env", "PlaneParams"),
         make_pid=_pid("make_plane_pid_controller", module="target_gym.plane.experts"),
         make_mpc=None,
@@ -592,7 +622,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         noise_fields=("turbulence_sigma",),
         fingerprint_sources=("scenarios.py",),
         scenarios=_scenarios("suite", module="target_gym.plane.scenarios"),
-        version=7,
+        version=8,
     ),
     # The same aircraft on ATC's level and speed clearances (plane_energy, Extra
     # under rule 18: thrust never runs out, plane/EXTRA.md), and on a sinusoid
@@ -602,7 +632,10 @@ _SPECS: tuple[EnvSpec, ...] = (
         group="aircraft",
         env_factory=_plane_energy,
         params_cls=_LazyParams("target_gym.plane.env", "PlaneParams"),
-        make_pid=_pid("make_plane_pid_controller", module="target_gym.plane.experts"),
+        # TECS with AIM 4-4-10's level-off on each clearance (owner, 2026-12-06).
+        make_pid=_pid(
+            "make_plane_energy_pid_controller", module="target_gym.plane.experts"
+        ),
         make_mpc=None,
         baselines_note=(
             "No oracle ships: the shipped planner still plans the earlier "
@@ -620,7 +653,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         },
         noise_fields=("turbulence_sigma",),
         scenarios=_scenarios("energy_suite", module="target_gym.plane.scenarios"),
-        version=10,
+        version=11,
     ),
     EnvSpec(
         name="plane_sine",
@@ -638,7 +671,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         },
         noise_fields=("turbulence_sigma",),
         scenarios=_scenarios("sine_suite", module="target_gym.plane.scenarios"),
-        version=6,
+        version=7,
     ),
     EnvSpec(
         name="plane3d_heading",
@@ -672,7 +705,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("heading_suite", module="target_gym.plane3d.scenarios"),
-        version=9,
+        version=10,
     ),
     EnvSpec(
         name="plane3d_circle",
@@ -689,6 +722,9 @@ _SPECS: tuple[EnvSpec, ...] = (
             "make_plane3d_circle_pid_controller", module="target_gym.plane3d.experts"
         ),
         make_mpc=_mpc("make_plane3d_mpc", module="target_gym.plane3d.oracle"),
+        # plane3d/oracle.py's v1 builder imports the racetrack's set-point planner,
+        # which runs the expert's loops (plane3d/oracle_hold.py).
+        oracle_reads=("experts/pid.py", "plane/experts_tecs.py", "plane3d/experts.py"),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
         disturbance_overrides={
             "turbulence_sigma": 3.0,
@@ -702,7 +738,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("circle_suite", module="target_gym.plane3d.scenarios"),
-        version=6,
+        version=7,
     ),
     EnvSpec(
         name="plane3d_racetrack",
@@ -714,9 +750,11 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         make_mpc=None,
         baselines_note=(
-            "No oracle ships: the shipped planner still plans the earlier "
-            "cost, not the holding pattern's scored bands and its fuel "
-            "(plane3d/PHYSICS.md), so the room is not measured."
+            "No MPC is registered: the one the v1 record runs plans two set "
+            "points of the expert's own loops from the estimator's belief "
+            "(plane3d/oracle_hold.py, scripts/record_v1.py), and saves 2.95 % "
+            "[2.66 %, 3.24 %] of the expert's fuel; the card gives every line "
+            "(docs/cards/plane3d_racetrack.md)."
         ),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
         disturbance_overrides={
@@ -732,7 +770,8 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("racetrack_suite", module="target_gym.plane3d.scenarios"),
-        version=10,
+        evaluation=_racetrack_evaluation,
+        version=11,
     ),
     EnvSpec(
         name="plane3d_figure8",
@@ -749,6 +788,9 @@ _SPECS: tuple[EnvSpec, ...] = (
             "make_plane3d_figure8_pid_controller", module="target_gym.plane3d.experts"
         ),
         make_mpc=_mpc("make_plane3d_mpc", module="target_gym.plane3d.oracle"),
+        # plane3d/oracle.py's v1 builder imports the racetrack's set-point planner,
+        # which runs the expert's loops (plane3d/oracle_hold.py).
+        oracle_reads=("experts/pid.py", "plane/experts_tecs.py", "plane3d/experts.py"),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
         disturbance_overrides={
             "turbulence_sigma": 3.0,
@@ -762,7 +804,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("figure8_suite", module="target_gym.plane3d.scenarios"),
-        version=7,
+        version=8,
     ),
     EnvSpec(
         name="patrol",
@@ -800,7 +842,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("patrol_suite", module="target_gym.patrol.scenarios"),
-        version=6,
+        version=7,
     ),
     EnvSpec(
         name="patrol_range_bearing",
@@ -821,14 +863,12 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         oracle_reads=("experts/pid.py",),
         baselines_note=(
-            "The PID is a lead-state estimator feeding the formation hold "
-            "patrol uses. Range, azimuth and elevation fix the relative "
-            "position, so only the lead's heading is hidden, and the slot "
-            "needs it because the slot is set in the lead's frame; the "
-            "estimator takes the lead's velocity from its filtered position "
-            "track, with the follower's own motion added back, and its "
-            "heading from that track less the crab the follower flies in the "
-            "same air. The MPC slot holds patrol's oracle reading the true "
+            "The PID is the formation hold the full-observation variant uses, "
+            "on what ADS-B In gives: range with azimuth and elevation is a "
+            "complete relative-position measurement, the lead's broadcast "
+            "velocity is its velocity, and its heading, which the slot needs "
+            "because it is expressed in the lead's frame, is that track less "
+            "the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true "
             "state, so it is a full-state bound, not a range-and-bearing "
             "controller, and its costs equal patrol's seed for seed."
         ),
@@ -848,7 +888,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("patrol_suite", module="target_gym.patrol.scenarios"),
-        version=6,
+        version=7,
     ),
     # -- Process control ----------------------------------------------------
     EnvSpec(
@@ -992,7 +1032,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         tuned_gains_key="glass_furnace",
         disturbance_fields=("walk",),
         scenarios=_glass_furnace_scenarios,
-        version=6,
+        version=7,
     ),
     EnvSpec(
         name="reactor",
@@ -1030,7 +1070,7 @@ _SPECS: tuple[EnvSpec, ...] = (
     EnvSpec(
         name="cement_kiln",
         group="industrial",
-        version=5,
+        version=6,
         env_factory=_cement_kiln,
         params_cls=_LazyParams("target_gym.cement_kiln.env", "CementKilnParams"),
         make_pid=_pid(
@@ -1049,6 +1089,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_scenarios(
             "cement_kiln_scenarios", module="target_gym.cement_kiln.scenarios"
         ),
+        evaluation=_cement_kiln_evaluation,
     ),
     EnvSpec(
         name="boiler_drum",
@@ -1136,14 +1177,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         make_mpc=_mpc(
             "make_unstable_cstr_mpc", module="target_gym.pc_gym.unstable_cstr.oracle"
         ),
-        version=7,
-        extra=(
-            "measures state knowledge, not control: on 4 of its 5 scenarios "
-            "the true-state oracle tracks exactly (cost 2e-12 to 2e-10, every"
-            " solve converged), so its room of about 180 is the value of a "
-            "perfect state reading; only grade_change tests control "
-            "(pc_gym/unstable_cstr/PHYSICS.md, Status)"
-        ),
+        version=8,
         tuned_gains_key="unstable_cstr",
         oracle_data=_shared_oracle("unstable_cstr"),
         scenarios=_scenarios(
@@ -1192,6 +1226,29 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
     ),
     EnvSpec(
+        name="overhead_crane",
+        group="industrial",
+        # A new task ships as -v2 (test_registry_rules), its version-1 reward
+        # the suite's legacy log-scaled tracking.
+        version=2,
+        env_factory=_overhead_crane,
+        params_cls=_LazyParams("target_gym.overhead_crane.env", "CraneParams"),
+        # The shaped move with swing damping (Sorensen et al., IFAC 2008), its
+        # gains in its package's experts.py, so no pid_gains.json entry.
+        make_pid=_pid(
+            "make_overhead_crane_expert", module="target_gym.overhead_crane.experts"
+        ),
+        make_mpc=_mpc(
+            "make_overhead_crane_mpc", module="target_gym.overhead_crane.oracle"
+        ),
+        oracle_data=_shared_oracle("overhead_crane"),
+        # No process noise: the move is drawn at the reset, and only the
+        # readings are noisy (sensor_noise_scale).
+        scenarios=_scenarios(
+            "overhead_crane_scenarios", module="target_gym.overhead_crane.scenarios"
+        ),
+    ),
+    EnvSpec(
         name="formation",
         extra=(
             "one policy flies three aircraft: several agents, where the "
@@ -1228,6 +1285,8 @@ _SPECS: tuple[EnvSpec, ...] = (
         fingerprint_sources=(
             "plane3d/hornet.py",
             "patrol/env.py",
+            # ``initial_action`` reads the patrol's ``trim_action``.
+            "patrol/env_jax.py",
             "patrol/experts.py",
             "patrol/oracle.py",
             "plane3d/env.py",
@@ -1242,7 +1301,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_scenarios(
             "formation_suite", module="target_gym.formation.scenarios"
         ),
-        version=5,
+        version=6,
     ),
     EnvSpec(
         name="wake_surf",
@@ -1260,7 +1319,9 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         # The follower's own gust; the lead's sits in ``gust_history``.
         disturbance_fields=("gust_own",),
-        noise_fields=("turbulence_sigma",),
+        # The air's turbulence, and the wind estimate's error that puts the
+        # station given off the true one.
+        noise_fields=("turbulence_sigma", "wind_estimate_sigma"),
         fingerprint_sources=(
             "plane/dynamics.py",
             "plane3d/dynamics.py",
@@ -1271,7 +1332,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("wake_surf_suite", module="target_gym.patrol.scenarios"),
-        version=3,
+        version=4,
     ),
 )
 

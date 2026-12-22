@@ -32,6 +32,12 @@ NAMED = {
     "cstr": ("composition",),
     "wind_turbine": ("gust", "curtailment"),
     "distillation": ("every stage", "feed's composition"),
+    "glass_furnace": ("gas swing", "through the tank"),
+    "overhead_crane": ("swing's rate",),
+    "plane3d_racetrack": ("steady wind",),
+    "plane": ("mass",),
+    "cement_kiln": ("every zone", "free lime"),
+    "unstable_cstr": ("initiator", "ethylene"),
 }
 
 

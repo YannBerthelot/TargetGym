@@ -1,11 +1,8 @@
 # Glass Furnace
 
-!!! note "Under review"
-    Glass Furnace is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
-
 <p align="center"><img src="../../videos/glass_furnace/pid_output.gif" width="480px"/></p>
 
-Keep a float furnace's glass fined and at forming temperature where it leaves for the bath, at the least fuel, by setting the fuel valve. Quality is read only at the cold end, about 18 minutes after the glass leaves; the melt answers a valve move over about two days; and gas quality, the batch blanket and the sulfate walk unseen. Backing off too far from the defect limit costs fuel, too little loses glass. Every rise of the bath where it touches its hot blocks, and fining pushed past the last port, costs plates.
+Keep a float furnace's glass fined and at forming temperature where it leaves for the bath, at the least cost, by setting the fuel valve, the electric boost, the firing's tilt along the ports and the cullet share drawn from the silo. Quality is read only at the cold end, about 18 minutes after the glass leaves; the melt answers a valve move over about two days; the gas's heating value is read every 4 minutes, and the batch blanket and the sulfate walk unseen. Backing off too far from the defect limit costs fuel, too little loses glass. Every rise of the bath where it touches its hot blocks, and fining pushed past the last port, costs plates.
 
 ```python
 import target_gym as tg
@@ -15,12 +12,12 @@ env, params = tg.make("glass_furnace")
 
 | | |
 |---|---|
-| Action space | `Box((1,))`, all actions in [-1, 1] |
-| Observation space | `Box((13,))` |
+| Action space | `Box((4,))`, all actions in [-1, 1] |
+| Observation space | `Box((16,))` |
 | Tracked variable(s) | fining share read at the cold end |
 | Episode length | 5040 steps of 120 s (7 days) |
-| Cite as | `glass_furnace-v6` |
-| Status | Under review, not scored |
+| Cite as | `glass_furnace-v7` |
+| Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/glass_furnace/PHYSICS.md) |
 
 ## Action space
@@ -31,10 +28,13 @@ actuator range inside the environment.
 | # | meaning | min | max |
 |---|---|---|---|
 | 0 | fuel valve | -1 | 1 |
+| 1 | boost | -1 | 1 |
+| 2 | port tilt | -1 | 1 |
+| 3 | cullet share | -1 | 1 |
 
 ## Observation space
 
-13 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[4]` against `obs[5]`.
+16 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[4]` against `obs[5]`.
 
 | # | meaning |
 |---|---|
@@ -51,6 +51,9 @@ actuator range inside the environment.
 | 10 | cullet ratio charged |
 | 11 | batch line, m, every 30 min |
 | 12 | defects per plate read at the cold end, 0.3 h late |
+| 13 | boost power, MW |
+| 14 | cullet silo, t |
+| 15 | gas heating value read by the plant's chromatograph, MJ/kg, one 4 min cycle late |
 
 ## Rewards
 
@@ -70,7 +73,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Starting state
 
-`reset` samples the initial condition and the target; state has 16 fields.
+`reset` samples the initial condition and the target; state has 23 fields.
 
 ## Episode end
 
@@ -80,9 +83,27 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Baselines
 
-Not measured. A PID and an MPC ship and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
+The expert is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
 
-The PID is the reference ladder's first rung, a PI on the cold-end fining reading two sigma above its pass mark. The oracle plans the valve on the env's own step and reward, foreseeing the episode's walks when given its seed, by SLSQP. SLSQP does not converge on this plant, so the oracle's plans bound the best cost from above (glass_furnace/oracle.py).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d36855b3ea` (glass_furnace-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+
+| Baseline | J (EUR a step) | Saving | Interval | `normal` | `gas_rich` | `gas_lean` | `pull_up` | `pull_down` | Trips |
+|---|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 99.61 | -58.7 % | [-68.1 %, -49.3 %] | -12.5 % | -39.2 % | -298.2 % | -250.2 % | -56.4 % | 0 |
+| Expert (the frozen reference) | 62.78 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 61.29 | +2.4 % | [+1.2 %, +3.5 %] | +2.4 % | +1.7 % | +1.2 % | +3.9 % | +3.6 % | 0 |
+| PPO, 30 runs | 447.3 | -612.5 % | [-794.0 %, -442.7 %] | -616.9 % | -572.1 % | -696.3 % | -545.0 % | -531.8 % | 0 |
+| SAC, 30 runs | 174.5 | -178.0 % | [-261.9 %, -114.6 %] | -178.2 % | -174.3 % | -180.6 % | -169.2 % | -186.1 % | 0 |
+
+PPO trained 30 runs of 204,800 steps in 82.6 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 13467.7 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The room, the best line's saving over the expert, is +2.4 % [+1.2 %, +3.5 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/glass_furnace.md) also gives the prices and what the task does not model.
 
 ## Arguments
 
@@ -107,7 +128,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `canal_target` | 1373.15 | K |
 | `fining_pass` | 0.5 | - |
 | `e_floor` | 0.005 | - |
-| `crown_high` | 1893.15 | K |
+| `crown_high` | 1903.15 | K |
 | `fuel_min` | 0.25 | kg/s |
 | `fuel_max` | 0.75 | kg/s |
 | `override_margin` | 5 | K |
@@ -123,6 +144,20 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `gas_swing` | 0 | - |
 | `gas_swing_h` | 6 | h |
 | `event_hold_h` | 1e+09 | h |
+| `electricity_price` | 183.7 | EUR/MWh |
+| `co2_price` | 74 | EUR/t |
+| `gas_co2` | 0.20196 | t/MWh |
+| `boost_max` | 2.4e+06 | W |
+| `tilt_max` | 0.3 | - |
+| `tilt` | 0 | - |
+| `cullet_min` | 0.1 | - |
+| `cullet_max` | 0.45 | - |
+| `silo_start` | 125064 | kg |
+| `cullet_saving` | 0.25 | - |
+| `crown_campaign_cost` | 3.5e+07 | EUR |
+| `crown_campaign_years` | 18 | years |
+| `crown_sd_ref` | 9.72272 | K |
+| `crown_day_h` | 24 | h |
 | `reward_version` | 2 | - |
 | `failure_cost` | 0 | reward |
 | `restart_steps` | 0 | steps |

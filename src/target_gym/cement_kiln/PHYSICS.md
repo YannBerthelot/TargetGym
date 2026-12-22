@@ -7,6 +7,24 @@ Contract for `target_gym.cement_kiln`. Method: `docs/PHYSICS_METHODOLOGY.md`.
 
 Status: ✅ validated · ⚠️ defensible but approximate · ❌ known deviation
 
+## Status: scored, in euros, frozen as `TargetGym/cement_kiln-v1` (2026-12-07)
+
+The owner un-paused the kiln for v1 on 2026-12-05 and picked its score: the
+coal and its CO2 against clinker made over the day's free-lime limit, in EUR a
+step (section Score, docs/proposals/v1-cement-kiln.md). It joins the scored
+suite (`charter.FLAGSHIP`) because the observation-only MPC, which reads only
+what a policy reads, beats the frozen expert with an interval above zero at
+both ends of the off-spec price bracket, with no trip: +12.3 % [+6.2, +17.5]
+at the whole value (the v1 record) and +3.4 % [+2.8, +3.9] at the low end, on
+seeds 200 to 209, re-planning every step.
+Two prices stay unsourced by the owner's leave: off-spec clinker at its whole
+value and the 24 h restart.
+Its v1 record (docs/cards/cement_kiln.md) holds the room, PPO at +10.1 %
+[+4.8, +16.0] with no trip, and SAC far worse than the expert, with 59 trips.
+
+The earlier status, kept for the record: the kiln row was paused by the owner
+on 2026-11-06, after the exact calcination landed (#160).
+
 ---
 
 ## 1. Model
@@ -134,8 +152,8 @@ omitting the clinker-formation term entirely.
 
 ### Task: `cement_kiln`
 
-Hold the free lime in the clinker leaving a 3000 t/day rotary kiln with fuel
-and kiln speed. Free lime answers a fuel change only as material travels the
+Hold the free lime in the clinker leaving a 3000 t/day rotary kiln under the
+day's limit with the least coal, using fuel and kiln speed. Free lime answers a fuel change only as material travels the
 kiln, half of it after about one residence time; kiln speed moves that delay
 itself; and eight readings stand in for 64 dynamic states. Overheating the kiln
 or letting it go cold trips it.
@@ -149,7 +167,7 @@ or letting it go cold trips it.
 | 4 | `raw_meal` feed rate (kg/s), the disturbance |
 | 5 | fuel, percent of its range |
 | 6 | kiln speed, percent of its range |
-| 7 | target free lime (%) |
+| 7 | the day's free-lime limit (%), drawn in 1.0 to 2.0 % a window |
 
 **Why it is hard.** This is the suite's transport-delay problem.
 
@@ -180,7 +198,7 @@ or letting it go cold trips it.
 gas thermocouple, a back-end material pyrometer, a weighfeeder and the
 discharge assay report. The axial profile is hidden.
 
-**Reward** = free-lime tracking band − fuel.
+**Score** = coal + its CO2 + off-spec clinker, in EUR (section "Score").
 
 ### The stream (docs/proposals/long-strata.md, S1)
 
@@ -284,37 +302,49 @@ which is what the recorded baselines use.
 
 <!-- END GENERATED FACTS -->
 
-## Reward (version 2)
+**⚠️ Hot meal temperature (v6 note, owner 2026-12-05).** The hot meal enters at
+800 °C (`T_feed`); the lowest cyclone of a preheater runs at 850 to 900 °C, held
+to ±10 °C (Hegde, Indian Cement Review, 13 Dec 2022). The design model keeps 800
+°C; the hidden plants of the transfer track carry the sourced range
+(`transfer.hidden.cement_kiln`, `hot_meal_rise`).
 
-`compute_reward = -(tracking + running + failure)`, see docs/reward-shaping.md.
+## Score (v6, the v1 build; owner 2026-12-05)
 
-| parameter | value | source |
-| --- | --- | --- |
-| `e_floor` | 5e-4 (free-lime fraction; the MPC holds 4.89e-5) | the lowest per-seed long-run mean \|error\| the shipped MPC held under the shipped raw-meal disturbance (`scripts/measure_hold.py`, 1560 hold steps after a 180-step burn-in; seeds 4.9 / 6.5 / 8.4e-5, PID 7.0-10.1e-4; before the oracle audit it held 3.3 / 4.4 / 5.4e-4). Per-seed minimum; upper bound Below the instrument resolution the plant's own table cites, and measurement noise is not modelled, so the resolution sets the scale: a hold the instrument cannot see is not a floor. |
-| `e_tol` | 0 | **provisional.** The free-lime specification band comes from the plant's quality system. |
-| `tracking_exponent` | 2 | quadratic |
-| `c_hold` | 1.824 kg/s | fuel while holding, PID (MPC 1.790) (`scripts/measure_hold.py`) |
-| `running_weight` | 1 | sweep 0.5 / 1 / 2 |
-| `failure_cost` | 1.41e4 | twice the reachable free-lime excursion's cost, 2 x ((0.05 - 0.008) / 5e-4)^2: a cold kiln's 5 % free lime against the lowest target; the kiln trips there (`lime_max`), so no in-envelope state costs more than half of it |
-| `restart_steps` | 2880 (24 h) | restart time priced into a trip, `restart_steps x failure_cost` (cool-down, inspection and re-heat; provisional); where a plant engineer would get it: the plant's restart procedure |
+`compute_reward = -(fuel + carbon + off_spec + failure)`, in EUR a 30 s step;
+`reward_version = 2` reads these terms (`compute_reward_terms`). Prices are
+2024's, each read by one agent and re-read by a second
+(docs/proposals/v1-cement-kiln.md, P1 to P8).
 
-`rho_floor_tracking` is the oracle's best hold for tracking -- the lowest per-seed
-hold cost the reference controller demonstrated, in the reward's units, which
-is 1 per term where the floor is that hold and less where the floor is clamped
-at the instrument resolution -- and `rho_floor` the same with consumption
-charged in full; `floor_is_documented_minimum` records whether `e_floor` is a
-measured/certified floor or a resolution used as a scale, and where it is a
-resolution on a deterministic plant both references are 0, since exact hold is
-achievable there and the resolution only sets the unit;
-`failure_cost` is the per-step cost of a tripped plant, above the largest tracking
-cost the envelope can produce, and `restart_steps` the time a restart would take,
-so a trip costs `restart_steps x failure_cost` (`reward.trip_cost`). A trip never
-ends the window (`base.failure_kernel`): the step that leaves the envelope is
-charged the trip cost, with tracking and running cost zeroed, and the plant
-restarts at once as `reset_env` would, on the same clock. `terminated` stays
-false unless `continuing = False`, which ends the episode on that step instead; `info["tripped"]` marks the event for the evaluator. `reward_version = 1` reconstructs the
-capped log-scaled reward of the previous version (`precision_floor` and the
-old weights are read only by it).
+| term | charges | price | source |
+| --- | --- | --- | --- |
+| `fuel` | the kiln burner's coal | USD 113/t at 6,000 kcal/kg (25.1208 GJ/t), 1.0824 USD per EUR, on the model's 26 MJ/kg coal: about EUR 0.108/kg | IEA, Coal 2025 (ARA CIF); ECB reference rate |
+| `carbon` | the coal's CO2 | 94.6 t CO2/TJ at EUR 64.8/t: about EUR 0.159/kg of coal | EU 2018/2066 Annex VI (IPCC 2006); EEA |
+| `off_spec` | the clinker made while discharge free lime is over the day's limit (`target_lime`) | its whole value, EUR 58.8/t (`off_spec_value`); the bracket's low end, EUR 1.2/t per % over (`off_spec_per_percent`), is what the room must also hold at | Eurostat (clinker); owner's pick, unsourced cost of off-spec clinker |
+| `failure` | a trip, once | 24 h of the nominal clinker at EUR 58.8/t, EUR 178,381 (`restart_steps` x `failure_cost`) | owner's pick, 24 h unsourced |
+
+- **The limit.** Each window draws `target_lime` in 1.0 to 2.0 %: Pretoria
+  Portland Cement rejects clinker above about 2 % and calls 1.0 to 1.5 % ideal
+  (US 6,790,034); Lafarge gives 0.6 to 2.0 %, preferably 1.0 to 1.5 % (US
+  5,650,005). Free lime under the limit costs only the coal that made it, so
+  the agent picks its own margin under it.
+- **The window.** The score reads every step after an hour's burn-in (120
+  steps): the reset lines the kiln out at its nominal fuel, 1.72 % free lime,
+  whatever the day's limit. The heat the solids and the lining hold above
+  ambient (`stored_value`, at the coal's fuel and carbon cost per joule) is
+  charged once for what the window ends without against its start, and a
+  fuller kiln credited at the same value (owner, 2026-12-07, "Charge both
+  ways"). A fuel cut in the last minutes keeps only the coal whose heat the
+  kiln would not have stored: EUR 0.3 to 6.4 a window, under 0.1 %.
+- **Not charged.** Process CO2 (the feed fixes it), kiln speed, and actuator
+  wear: no published rate limit for the coal feeder or the kiln drive in
+  operation was found.
+- **Tripping never pays** at the 24 h restart, nor at 30 h (the lump, EUR
+  178,381 and 222,977, against the worst episode the kiln survives under random
+  and extreme actions, EUR 50,340). At a 3 h restart (EUR 22,298) it could.
+- `reward_version = 1` reconstructs the capped log-scaled reward of the first
+  version; the old tracking fields (`e_floor`, `e_tol`, `tracking_exponent`,
+  `c_hold`, `running_weight`, `rho_floor` and `rho_floor_tracking`) are read by
+  no score.
 
 ## Readings
 

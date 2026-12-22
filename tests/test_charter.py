@@ -273,20 +273,39 @@ def test_a_moved_fingerprint_stales_that_part_alone():
     assert charter.stale_parts(_record(), _current(mpc="new")) == ["mpc"]
 
 
-def test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_reactor(tmp_path):
+def test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_the_expert_references(
+    tmp_path,
+):
+    """The expert-reference tasks have no ladder row (``charter.EXPERT_REFERENCE``):
+    the reactor, the racetrack since the owner's pick of 2026-12-05, overhead_crane,
+    plane and cement_kiln."""
     for stem in ("cstr", "first_order", "_shared"):
         (tmp_path / f"{stem}.py").write_text("")
-    assert charter.charter_tasks(tmp_path) == ["cstr", "reactor"]
+    assert charter.charter_tasks(tmp_path) == [
+        "cement_kiln",
+        "cstr",
+        "overhead_crane",
+        "plane",
+        "plane3d_racetrack",
+        "reactor",
+    ]
 
 
 def test_charter_tasks_leave_out_extra_tasks(tmp_path):
     """Owner's decision, 2026-11-15: an Extra task (EnvSpec.extra) is never
     scored, so its record is kept but no longer held current. four_tank,
-    battery, unstable_cstr and, since 2026-11-24, boiler_drum are Extra and
-    have ladder rows."""
-    for stem in ("cstr", "four_tank", "battery", "unstable_cstr", "boiler_drum"):
+    battery and, since 2026-11-24, boiler_drum are Extra and have ladder rows
+    (unstable_cstr left Extra when it joined the scored set in kg)."""
+    for stem in ("cstr", "four_tank", "battery", "boiler_drum"):
         (tmp_path / f"{stem}.py").write_text("")
-    assert charter.charter_tasks(tmp_path) == ["cstr", "reactor"]
+    assert charter.charter_tasks(tmp_path) == [
+        "cement_kiln",
+        "cstr",
+        "overhead_crane",
+        "plane",
+        "plane3d_racetrack",
+        "reactor",
+    ]
 
 
 def test_the_log_only_grows(tmp_path):

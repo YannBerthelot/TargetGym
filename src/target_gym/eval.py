@@ -525,6 +525,10 @@ FIXED_SETTLE = {
     "formation": 45,
     # Provisional: the patrol's 84, until scripts/measure_hold.py measures it.
     "wake_surf": 84,
+    # overhead_crane joined 2026-12-08, scored in dollars, the hold read as
+    # context: measured that day (scripts/measure_hold.py, seeds 0 to 2), the
+    # expert settling in 335 steps and the oracle in 346.
+    "overhead_crane": 346,
 }
 
 
@@ -559,7 +563,14 @@ def scored_burn_in(name: str, params) -> int:
 
 
 def run_episode(
-    spec, params, policy, seed: int = 0, band=None, record=None, env=None
+    spec,
+    params,
+    policy,
+    seed: int = 0,
+    band=None,
+    record=None,
+    env=None,
+    checkpoint=None,
 ) -> Episode:
     """One episode of a registered environment as an ``Episode`` record: the
     benchmark's one-episode run on ``PRNGKey(seed)`` (``runners.one_episode``).
@@ -572,6 +583,8 @@ def run_episode(
     ``benchmark.task_info``'s ``e_floor``). ``record`` is ``run_policy``'s: named
     per-step quantities of the state, kept in the episode's ``terms``. ``env``
     runs that environment instead of the task's own (a hidden plant).
+    ``checkpoint`` keeps the run, so that a killed run resumes
+    (``benchmark.run_policy``).
     """
     import dataclasses
 
@@ -583,7 +596,16 @@ def run_episode(
     if band is not None:
         e_floor = np.broadcast_to(np.asarray(band, float), task.e_floor.shape)
         task = dataclasses.replace(task, e_floor=e_floor.copy())
-    rollout = one_episode(spec, params, policy, seed, task=task, record=record, env=env)
+    rollout = one_episode(
+        spec,
+        params,
+        policy,
+        seed,
+        task=task,
+        record=record,
+        env=env,
+        checkpoint=checkpoint,
+    )
     episode = episodes_of(rollout)[0]
     return dataclasses.replace(episode, read_state=rollout["read_state"])
 

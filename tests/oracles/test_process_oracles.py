@@ -252,6 +252,32 @@ def test_the_exact_rewrites_replay_on_the_env(name, in_force):
 
 
 @pytest.mark.medium
+def test_the_kilns_plan_charges_the_off_spec_clinker_the_env_charges():
+    """v1's score charges the clinker made on each step the discharge's free
+    lime ends over the day's limit, at ``off_spec_value`` a tonne
+    (cement_kiln/env.py, ``compute_reward_terms``), and a window can start over
+    it. So the plan's cost charges it as the env does: from seed 100's reset
+    with the limit two assay resolutions under the discharge's lime, ten stages
+    holding the actuators stay over it, and K8's replay matches the plan to
+    float64 rounding."""
+    env, params, oracle = _oracle("cement_kiln")
+    with enable_x64():
+        _, state = env.reset_env(jax.random.PRNGKey(100), params)
+        limit = state.lime[-1] - 2.0 * params.precision_floor
+        state = state.replace(target_lime=limit.astype(state.target_lime.dtype))
+        st = float64(state)
+        m = oracle.model
+        hold = jnp.where(jnp.abs(m.hold(st)) < 1.0, m.hold(st), 0.0)
+        moves = jnp.broadcast_to(hold, (oracle.P, 2))
+        d = {"task": m.data(st), "end": 10 * oracle.tc}
+        d["widths"] = jnp.zeros_like(jnp.asarray(oracle.widths))
+        cert = oracle._certify(d, st, m.state_x(st), moves, 10)
+    assert float(st.lime[-1]) > float(st.target_lime)
+    assert not bool(cert["replay_trip"])
+    assert float(cert["replay_gap"]) <= 1e-10
+
+
+@pytest.mark.medium
 @pytest.mark.parametrize("start", [283, 300, 955])
 def test_hvacs_replay_charges_what_the_evaluation_charges(start):
     """Owner, 2026-11-25 (the hvac review's P1, as amended): hvac's oracle plans
@@ -682,9 +708,15 @@ def test_the_compressors_plan_backs_its_zone_edge_off_the_band():
 
 @pytest.mark.parametrize(
     "name, budget",
-    [(name, 0.25) for name in FOUR + AIRCRAFT]
+    [(name, 0.25) for name in FOUR + AIRCRAFT if name != "unstable_cstr"]
     + [(name, 0.25) for name in ("boiler_drum", "cement_kiln")]
     + [
+        # In kg of polymer (owner, 2026-12-06): what the plan's expected off-grade
+        # step rises when the zone is half its 1 K resolution off, within its 1 K
+        # band: 0.958974359 kg (8 x 2500 x 160 x 28.05 / 93.6e6) times
+        # Phi(-0.5) + Phi(-1.5) - 2 Phi(-1) = 0.3085375387 + 0.0668072013
+        # - 0.3173105078 = 0.0580342322.
+        ("unstable_cstr", 0.958974359 * 0.0580342322),
         # In the score's dollars: half the 1.7 kW resolution for one 0.25 s
         # step at the energy price, 39 $/MWh (owner, 2026-11-30).
         ("wind_turbine", 850.0e-6 * 0.25 / 3600.0 * 39.0),

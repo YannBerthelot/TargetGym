@@ -34,6 +34,7 @@ from target_gym.patrol.env import (
     PatrolState,
     WakeSurfParams,
     check_is_terminal_patrol,
+    clear_spawn,
     compute_next_state_patrol,
     compute_reward_patrol,
     compute_reward_terms_patrol,
@@ -46,12 +47,18 @@ from target_gym.patrol.env import (
     lead_cruise_speed,
     lead_leg,
     make_cruise_state,
-    separation,
     station_distance,
     wake_sink,
 )
 from target_gym.patrol.rendering import _render
-from target_gym.plane.dynamics import LATERAL, LONGITUDINAL, POSITION, instruments
+from target_gym.plane.dynamics import (
+    BANK_DEMAND_MAX,
+    LATERAL,
+    LONGITUDINAL,
+    PITCH_DEMAND_MAX,
+    POSITION,
+    instruments,
+)
 from target_gym.plane.stream_events import (
     fuel_for,
     in_stream,
@@ -67,11 +74,24 @@ from target_gym.video import SavesVideo
 _FOLLOWER = instruments(LONGITUDINAL + LATERAL + POSITION, "follower.")
 _LEAD_VELOCITY = instruments(("x_dot", "y_dot", "z_dot"), "lead.")
 _LEAD_FIX = instruments(POSITION, "lead.")
-#: The relative altitude TCAS gets from a Mode S report: the lead's baro
-#: altitude, coded in 25 ft steps. Rounding, not white noise: it is the one
+#: The lead's baro altitude as its Mode S and ADS-B reports give it, coded in
+#: 25 ft steps [patrol/REALITY.md, N1]. Rounding, not white noise: it is the one
 #: altitude path behind ``lead.z`` and the elevation channel, whose scatter at
 #: 250 m is ``25 ft / sqrt(12) / 250 m``, 0.0088 rad, falling as 1/range.
 _LEAD_MODE_S_ALTITUDE = FieldReading("lead.z", sigma=0.2, step=25 * 0.3048)
+#: The lead's position as ADS-B In receives it: the lead's GNSS fix, as
+#: ``patrol``'s, reported in 5.1 m steps [patrol/REALITY.md, N1].
+_LEAD_ADSB_FIX = tuple(
+    FieldReading(f"lead.{f}", sigma=0.27, step=5.1) for f in ("x", "y")
+)
+#: The lead's velocity as ADS-B In receives it: its ground velocity, read as
+#: ``patrol``'s, broadcast in 1 kt a horizontal component and 64 ft/min of
+#: vertical rate [patrol/REALITY.md, D1].
+_LEAD_ADSB_VELOCITY = (
+    FieldReading("lead.x_dot", sigma=0.03, step=1852.0 / 3600.0),
+    FieldReading("lead.y_dot", sigma=0.03, step=1852.0 / 3600.0),
+    FieldReading("lead.z_dot", sigma=0.03, step=64 * 0.3048 / 60.0),
+)
 
 
 def _read_angles(state: PatrolState, params: PatrolParams) -> PatrolState:
@@ -79,6 +99,28 @@ def _read_angles(state: PatrolState, params: PatrolParams) -> PatrolState:
     return state.replace(
         follower=read_angles_3d(state.follower, params),
         lead=read_angles_3d(state.lead, params),
+    )
+
+
+def spawn_point(slot, lead, noise, params):
+    """A follower's spawn ``(x, y, z)`` near ``slot`` with the drawn offset
+    ``noise``, kept one spawn sigma outside the separation from ``lead``
+    (``clear_spawn``): before, 2 resets in 4,096 started inside it and tripped
+    at step 0 (owner, 2026-12-05, "Fix now, test first")."""
+    clearance = params.min_separation + params.follower_spawn_noise
+    return clear_spawn(slot, (lead.x, lead.y, lead.z), noise, clearance)
+
+
+def trim_action(aircraft):
+    """The action that holds ``aircraft``'s throttle, attitude and bank, in the
+    patrol's [-1, 1] units (``decode_action``)."""
+    return jnp.stack(
+        [
+            2.0 * aircraft.power - 1.0,
+            aircraft.theta / PITCH_DEMAND_MAX,
+            aircraft.phi / BANK_DEMAND_MAX,
+        ],
+        axis=-1,
     )
 
 
@@ -122,6 +164,13 @@ class _PlanePatrolBase(
         self._lead_memory = jax.tree.map(
             lambda x: jnp.asarray(x, jnp.float32), Plane3DGuidanceState()
         )
+
+    def initial_action(self, state, params):
+        """Where the reset leaves the follower's controls, which doing nothing
+        holds: its throttle at its power, its pitch demand at its attitude, its
+        bank demand at its bank (``make_cruise_state``; the spawn matches the
+        lead's velocity and heading, untrimmed)."""
+        return trim_action(state.follower)
 
     @property
     def default_params(self) -> PatrolParams:
@@ -274,12 +323,16 @@ class _PlanePatrolBase(
         slot_x, slot_y, slot_z = desired_slot_position(provisional)
 
         # Spawn the follower at the slot + isotropic noise, matching lead
-        # velocity/heading so the episode starts solvable but untrimmed.
+        # velocity/heading so the episode starts solvable but untrimmed, and
+        # never inside the separation (``spawn_point``).
         noise = params.follower_spawn_noise * jax.random.normal(noise_key, (3,))
+        spawn_x, spawn_y, spawn_z = spawn_point(
+            (slot_x, slot_y, slot_z), lead, noise, params
+        )
         follower = make_cruise_state(
-            x=slot_x + noise[0],
-            y=slot_y + noise[1],
-            z=slot_z + noise[2],
+            x=spawn_x,
+            y=spawn_y,
+            z=spawn_z,
             psi=lead_heading,
             speed=speed,
             params=params,
@@ -316,12 +369,14 @@ class _PlanePatrolBase(
         noise = params.follower_spawn_noise * jax.random.normal(
             jax.random.fold_in(key, 1), (3,)
         )
-        slot_x, slot_y, slot_z = desired_slot_position(state)
         lead = state.lead
+        spawn_x, spawn_y, spawn_z = spawn_point(
+            desired_slot_position(state), lead, noise, params
+        )
         follower = make_cruise_state(
-            x=slot_x + noise[0],
-            y=slot_y + noise[1],
-            z=slot_z + noise[2],
+            x=spawn_x,
+            y=spawn_y,
+            z=spawn_z,
             psi=lead.psi,
             speed=lead_cruise_speed(lead.target_altitude, params),
             params=params,
@@ -389,7 +444,8 @@ class PlanePatrol(_PlanePatrolBase):
 
 
 class PlanePatrolRangeBearing(_PlanePatrolBase):
-    """Close patrol with partial (range + bearing) observation (21 values).
+    """Close patrol with partial (range + bearing) observation (24 values): the
+    lead in range and bearing, and its broadcast velocity.
 
     Observation layout: see :func:`target_gym.patrol.env.get_obs_range_bearing`.
     Action (3,): [throttle, pitch demand, bank demand], each in [-1, 1].
@@ -401,37 +457,25 @@ class PlanePatrolRangeBearing(_PlanePatrolBase):
     task_type: str = "patrol"
     registry_name: str = "patrol_range_bearing"
 
-    # PHYSICS.md section on readings. Provisional, pending a real sensor.
-    # Elevation is no channel of its own: it inherits ``lead.z``. The lead's
-    # other readings reach only the measured reward. The range has no reading:
-    # the wingman sees the lead, and from vision knows how far it is (the
-    # owner, 2026-11-10), in place of TCAS's 15 m, set for slots 150 to 300 m out.
+    # PHYSICS.md section on readings. The wingman reads the lead as ADS-B In
+    # does (the owner, 2026-12-08): its position fix in 5.1 m steps, its baro
+    # altitude in 25 ft steps and its broadcast velocity in 1 kt and 64 ft/min.
+    # Range, azimuth and elevation are worked out from the fixes, so they
+    # inherit both; the tracked value is that same range, not a second
+    # instrument.
     readings: tuple = (
         *_FOLLOWER,
-        *_LEAD_FIX,
+        *_LEAD_ADSB_FIX,
         _LEAD_MODE_S_ALTITUDE,
-        *_LEAD_VELOCITY,
-        ChannelReading(11, sigma=0.026),  # azimuth, rad
+        *_LEAD_ADSB_VELOCITY,
     )
 
     def __init__(self, integration_method: str = "rk4_1"):
         super().__init__(integration_method)
-        self.obs_shape = (21,)
+        self.obs_shape = (24,)
 
     def _observe(self, state: PatrolState) -> jnp.ndarray:
         return get_obs_range_bearing(state, xp=jnp)
-
-    def get_obs(self, state: PatrolState, params: PatrolParams = None) -> jnp.ndarray:
-        # The range is seen on the true geometry: worked out from the position
-        # fixes, as the rest of the observation is, it would inherit their GNSS
-        # noise. The tracked value is that same range, not a second instrument.
-        obs = super().get_obs(state, params)
-        seen = separation(state).astype(obs.dtype)
-        return obs.at[10].set(seen).at[19].set(seen)
-
-    # ``true_obs`` reads the plant here. With no instrument in the way the two
-    # are one value already.
-    get_obs.__wrapped__ = PlanePatrol.get_obs.__wrapped__
 
 
 class WakeSurf(PlanePatrol):
@@ -440,18 +484,48 @@ class WakeSurf(PlanePatrol):
     with two A350s (patrol/REALITY.md, patrol/PHYSICS.md).
 
     The observation is the patrol's 26 values, the tracked one the distance to
-    the station across the wake. The cost is the station box across the wake,
-    the along-track tolerance and the follower's operator cost, fuel and time
-    by the cost index: inside the box, the less thrust the lead's upwash leaves
-    the follower needing, the less it pays. The upwash grows toward the vortex
-    core, 0.8 to 0.9 span inboard of the station, and a vortex that rolls the
-    follower past 60 deg is an upset, a trip.
+    the station across the wake. The station it gives is a prediction: the
+    lead's track and the follower's wind estimate times the time in trail, so
+    off across the track by that estimate's error, held over a window. The
+    wake itself drifts with the air the lead left it in. The cost is the
+    along-track tolerance and the follower's operator cost, fuel and time by
+    the cost index: the less thrust the lead's upwash leaves the follower
+    needing, the less it pays. The 30 m across the wake is a reported band.
+    The upwash grows toward the near vortex, a span inboard of the station;
+    passing through it trips the plant, as does a bank past 60 deg.
 
     Action (3,): [throttle, pitch demand, bank demand], each in [-1, 1].
     """
 
     registry_name: str = "wake_surf"
     tracked_names: tuple = ("distance across the wake (m)",)
+    #: The patrol's instruments, and the station's lateral offset as given: a
+    #: unit draw held for a 30-minute window, which ``get_obs`` scales by the
+    #: wind estimate's error and the time in trail (patrol/PHYSICS.md).
+    readings: tuple = (
+        *PlanePatrol.readings,
+        ChannelReading(17, sigma=1.0, interval=1800.0),
+    )
+
+    def get_obs(self, state: PatrolState, params: PatrolParams = None) -> jnp.ndarray:
+        params = self.default_params if params is None else params
+        obs = super().get_obs(state, params)
+        # The time in trail the pair is assigned: its distance at the lead's
+        # scheduled speed. A reading adds the episode's draw alone, so it may
+        # not follow the plant's own state (the lead's speed in its gusts).
+        scheduled = lead_cruise_speed(state.lead.target_altitude, params)
+        in_trail = state.slot_back / scheduled
+        error = (obs[17] - state.slot_right) * params.wind_estimate_sigma * in_trail
+        # The follower's place from the lead is read as it is, so its offset
+        # from a station moved by ``error`` moves the other way.
+        right = obs[11] - error
+        across = jnp.sqrt(right**2 + obs[12] ** 2 + 1e-8)
+        obs = obs.at[17].set(state.slot_right + error).at[11].set(right)
+        return obs.at[24].set(across)
+
+    # Written over the measured observation, so ``true_obs`` is told where the
+    # plant's own is: the patrol's, on this task's ``_observe``.
+    get_obs.__wrapped__ = PlanePatrol.get_obs.__wrapped__
 
     def station_height(self, drawn, lead, slot_back, params):
         """On the vortex plane: below the lead by its wake's sink."""

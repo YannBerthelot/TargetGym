@@ -311,6 +311,30 @@ def test_sharded_coverage_is_combined_and_gated_once():
     assert "coverage combine" in runs and "coverage report" in runs
 
 
+def test_the_coverage_floor_counts_the_medium_tests_too():
+    """The planners, the observers and the checkpoint code are tested in the
+    medium tier, so the floor is over both tiers: the 3.13 medium shards, the
+    run-alone tests included, keep their coverage under names of their own,
+    and 'tests pass' waits for them and picks them up."""
+    jobs = _workflow_jobs()
+    steps = jobs["medium"]["steps"]
+    runs = [
+        line
+        for s in steps
+        for line in s.get("run", "").splitlines()
+        if "uv run pytest" in line
+    ]
+    kept = [s for s in steps if "upload-artifact" in s.get("uses", "")]
+    small = [s for s in jobs["test"]["steps"] if "upload-artifact" in s.get("uses", "")]
+
+    assert len(runs) == 2 and all("$COVERAGE_ARGS" in line for line in runs)
+    assert "--cov-append" in runs[1]  # the run-alone step adds to the first
+    assert len(kept) == 1 and "3.13" in kept[0]["if"]
+    assert kept[0]["with"]["name"].startswith("coverage-")
+    assert kept[0]["with"]["name"] != small[0]["with"]["name"]
+    assert "medium" in jobs["tests-pass"]["needs"]
+
+
 def _evaluate(text, github, condition=False):
     """A workflow value with its ``${{ }}`` expressions evaluated as GitHub
     does, for the operators this workflow uses: ``&&`` and ``||`` return an
@@ -469,6 +493,32 @@ _MEASURED_OVER_6_GB = [
     "test_swell_grows_toward_low_load",  # 6.4 GB
     "tests/experts/test_mpc_baselines.py::"
     "test_registered_mpc_builds_and_controls[plane3d_figure8]",  # 6.1 GB
+    # The landing train's, measured on flanders on 2026-12-19 after medium 1/3 on
+    # Python 3.13 lost its runner on two push runs in a row.
+    "tests/oracles/test_thermal_energy_oracles.py::"
+    "test_wind_plan_keeps_the_supervisor_under_the_level_its_model_assumes",  # 11.9 GB
+    "tests/oracles/test_aircraft_setpoint.py::"
+    "test_the_filter_starts_at_the_readings_and_the_mpc_flies[plane3d_heading]",  # 7.5 GB
+    "tests/patrol/test_observation_mpc.py::"
+    "test_it_keeps_station_within_the_aff_limit_after_the_join_up",  # 7.5 GB
+    "tests/patrol/test_observation_mpc.py::"
+    "test_it_flies_the_first_half_minute_without_a_trip[patrol]",  # 7.3 GB
+    "tests/patrol/test_observation_mpc.py::"
+    "test_it_flies_the_first_half_minute_without_a_trip[patrol_range_bearing]",  # 7.3 GB
+    "tests/patrol/test_observation_mpc.py::"
+    "test_the_belief_places_the_lead_where_the_observation_does[patrol]",  # 7.3 GB
+    "tests/patrol/test_observation_mpc.py::"
+    "test_the_belief_places_the_lead_where_the_observation_does[patrol_range_bearing]",  # 7.3 GB
+    "tests/patrol/test_observation_mpc.py::"
+    "test_the_belief_weighs_the_leads_adsb_fix_against_its_broadcast_velocity",  # 7.3 GB
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[patrol]",  # 6.5 GB
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[patrol_range_bearing]",  # 6.5 GB
+    "tests/test_observing_process_energy.py::"
+    "test_the_boilers_feed_cap_lifts_once_the_standby_pump_shows",  # 6.4 GB
+    "tests/test_observing_process_energy.py::"
+    "test_the_boilers_runback_runs_on_from_the_load_it_reads",  # 6.4 GB
 ]
 
 

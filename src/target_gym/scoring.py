@@ -102,11 +102,14 @@ JOB_SCORED = frozenset(
     {
         "battery",
         "boiler_drum",
+        "cement_kiln",
         "compressor_surge",
         "cstr",
         "distillation",
         "hvac",
+        "overhead_crane",
         "ph_neutralization",
+        "unstable_cstr",
         "wind_turbine",
     }
 )
@@ -125,9 +128,10 @@ TRACKED_TERMS = {
     "plane3d_figure8": (_PATH,),
     "patrol": (_SLOT, _HEADING),
     "patrol_range_bearing": (_SLOT, _HEADING),
-    # The box across the wake and the along-track tolerance: one relative
-    # fix reads both, so one resolution.
-    "wake_surf": (_SLOT, ("slot_precision_floor", "spacing_tolerance", 1)),
+    # The along-track tolerance, read on the pair's relative fix, and the
+    # height's RVSM band, on the altimeter; the band across the wake is
+    # reported, not priced (patrol/PHYSICS.md).
+    "wake_surf": (("slot_precision_floor", "spacing_tolerance", 1), _ALTITUDE),
     "formation": (
         _ALTITUDE,
         _HEADING,
@@ -135,9 +139,7 @@ TRACKED_TERMS = {
         _HEADING[:2] + ("wingmen",),
     ),
     "first_order": _ONE,
-    "unstable_cstr": _ONE,
     "four_tank": (("precision_floor", "e_floor", 2),),
-    "cement_kiln": _ONE,
     "boiler_drum": (
         ("level_precision_floor", "e_floor_level", 1),
         ("pressure_precision_floor", "e_floor_pressure", 1),
@@ -152,9 +154,7 @@ TRACKED_TERMS = {
 #: Per environment, what its reward's ``running_cost`` charges, as ``fn(state,
 #: params, tripped)``, so ``consumption_ratio`` reads the quantity itself. The
 #: other running terms are not consumption.
-CONSUMPTION = {
-    "cement_kiln": lambda state, params, tripped: state.fuel,
-}
+CONSUMPTION: dict = {}
 
 _RVSM = 65.0 * 0.3048  # m
 _RVSM_BAND = "+-65 ft about an acquired altitude, 14 CFR 91 App. G, 2(c)(2)(i)"
@@ -175,7 +175,7 @@ SPEC_BAND = {
     "plane3d_racetrack": ((_RVSM,), _RVSM_BAND),
     "patrol": ((3.048,), _SLOT_BAND),
     "patrol_range_bearing": ((3.048,), _SLOT_BAND),
-    "wake_surf": ((30.0,), "ours: the box across the wake, a span (patrol/PHYSICS.md)"),
+    "wake_surf": ((30.0,), "ours: a span across the wake (patrol/PHYSICS.md)"),
     "formation": ((20.0, 3.048, 3.048), _ALTITUDE_BAND + "; " + _SLOT_BAND),
     # Read from the params (``spec_band``): half the permit about its centre, which
     # the observation gives as the target, so the band is the permit itself.
@@ -191,6 +191,11 @@ SPEC_BAND = {
         "NRC HRTD 8.1, which no second pass could re-open",
     ),
     "hvac": None,  # one-sided at night, and the reward prices comfort itself
+    "overhead_crane": (
+        (0.04,),
+        "remote crane positioning at Hanford needed better than 4 cm (Sorensen, "
+        "Singhose and Dickerson, IFAC 2005; overhead_crane/REALITY.md [S05])",
+    ),
 }
 SPEC_RULE_FLOORS = 10.0
 

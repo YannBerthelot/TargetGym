@@ -15,6 +15,28 @@ Status: ✅ validated · ⚠️ defensible but approximate · ❌ known deviatio
 
 ---
 
+## Status: `plane3d_racetrack` is scored, in kg of fuel, frozen as `TargetGym/plane3d_racetrack-v1` (2026-12-07)
+
+The owner picked the racetrack for the scored suite (`charter.FLAGSHIP`) under
+the v1 task protocol (picker 2026-12-05; docs/proposals/v1-plane3d-racetrack.md).
+The A320 holds at the assigned level on the published pattern, and the score is
+the fuel it burns a second (the fuel law, section "The A320's fuel law on the 3D
+aircraft"), with the bands of Amendments 2 to 4 and the maximum holding airspeed
+charged over it. The owner's answer to that section's open question: the flight
+energy the window ends with, speed and height, is charged or credited once at
+the fuel the engines burn for a joule of thrust work (`hold.stored_value`), so
+slowing down is not free fuel. The reference is the shipped expert, held at
+green dot (`charter.EXPERT_REFERENCE`).
+
+On the v1 record (`plane3d_racetrack-v11`, named v10 until the 0.8.0 tag; commit cbd76288), the MPC that reads
+only the observation saves 2.95 % [2.66 %, 3.24 %] of the expert's fuel, with no
+trip: 3.3 to 3.6 % in still air and one zone, 2.7 % in a 30 kt wind, 2.3 % on
+the high hold in 50 kt, and 0.5 to 0.8 % on the low holds, whose reference already
+flies 5 kt under the 230 kt cap. It plans two set points of the expert's own
+loops, the speed and how far outside the pattern it flies, so its saving is a
+lower bound on what control of the demands could reach. PPO and SAC lose to the
+expert on every scenario. `plane3d_heading` stays registered and unscored.
+
 ## Status: `plane3d_circle` and `plane3d_figure8` are Extra, 2026-11-24
 
 The owner's decision on the aircraft five-task review: the circle and the
@@ -620,8 +642,9 @@ episode: 30 kt 15.5, low hold 50 kt 44.6, design wind 29.7, high hold 33.4.
 `plane3d_heading` costs 0 on every scenario: no family cost was found that the
 reference pays (rule 23: fuel in a cruise hold gives about 1.02, as on `plane`),
 so it is listed as solved and stays in the core pool. The racetrack's cost is all
-wind: in still air the fixed reference is solved. Room is not measured: no oracle
-ships for either task until the 3D oracle is rebuilt for the band score.
+wind: in still air the fixed reference is solved. Room was not measured then for
+either task. The racetrack's has been measured since its fuel score (Status, at the
+top of this page); the heading task's has not.
 
 **Reference ladder row (for `scripts/reference_ladder.py`, not edited here).** Both
 tasks need a row with three loops on the 3D plant: altitude (CV `z`, MV pitch
@@ -858,6 +881,18 @@ on the true state, so it stays a full-state bound. `reward`, trips and the score
 read the true state. `info["measured_reward"]` is the same cost on the readings,
 with `psi` from the velocities read and any trip taken from the true state.
 
+**Left out on purpose: limits on indicated values.** On a real hold the level
+band and the maximum holding airspeed are flown and judged on the indicated
+height and airspeed, which carry the altimetry system's and the airspeed
+system's errors (owner, 2026-12-06). The design model has neither error, so its
+bands read the true state. Each task's hidden plant
+(`transfer.hidden.plane3d_racetrack`, `plane3d_heading`, `plane3d_circle` and
+`plane3d_figure8`; docs/transfer/) draws them and reads its limits on the
+indicated values: the level band and the speed limit, and on the figure-8 the
+path's height. It starts the aircraft established where its altimeter shows
+the level, as a crew flying the level on the altimeter is (owner, 2026-12-08);
+at no error it is this model bit for bit.
+
 ## The stream (docs/proposals/long-strata.md, S1, S1b and R8)
 
 As a continuing plant (`target_gym.stream`) the 3D tasks fly a sequence of
@@ -1009,8 +1044,8 @@ their numbers and are stamped again in place (`plane3d_racetrack-v10`,
 
 | Number | Value | Status |
 |---|---|---|
-| `GREEN_DOT_CAS` | 219.5 kt at 73.5 t, as the square root of the mass | derived: the plant's level-flight thrust is least at 218.1 to 222.2 kt between 3 000 and 8 000 m at 73.5 t, 196.8 to 199.9 at 60 t, 224.7 to 229.3 at 78 t (`scripts/plane3d_review.py polar`); cited as the holding speed [SF24] |
-| maximum holding airspeed | 230 KIAS to 14 000 ft, 265 above | cited [AIM538, IFH ch. 10]; never reached by green dot between 60 and 78 t |
+| `GREEN_DOT_CAS` | 231.5 kt at 73.5 t, as the square root of the mass (219.5 kt before the A320-233 plant) | derived: the plant's level-flight thrust is least at 229.5 to 234.0 kt between 3 000 and 8 000 m at 73.5 t, 207.1 to 210.5 at 60 t, 236.5 to 241.4 at 78 t (`scripts/plane3d_review.py polar`); cited as the holding speed [SF24] |
+| maximum holding airspeed | 230 KIAS to 14 000 ft, 265 above | cited [AIM538, IFH ch. 10]; green dot reaches the 230 from about 73 t, never the 265 |
 | price past the cap | (excess / 10 kt)^2 a second | ours, as every band's price; the width is AIM 4-4-12's |
 | `economy_scale`, `cost_index` | 1 kg/s, 0 | the unit is the kilogram; no cost of time [NATS-HOLDS: the hold's length is ATC's] |
 
@@ -1023,7 +1058,8 @@ their numbers and are stamped again in place (`plane3d_racetrack-v10`,
   `calm` in proportion (0.51 and 0.44).
 - It stays listed as solved (charter J5), outside the flagship.
 
-**What the reference does on it**, whole-window cost on seeds 0 to 4:
+**What the reference did on it before the A320-233 plant** (the next section has
+today's), whole-window cost on seeds 0 to 4:
 
 | Scenario | `plane3d_heading` (bands; `economy`) | `plane3d_racetrack` (bands; fuel, kg) |
 |---|---|---|
@@ -1063,7 +1099,7 @@ still carries the earlier holding speed (`assigned_speed_mode` 1 in
 `assigned_cas_3d`), unused by the racetrack: `env.py` is in the patrol family's
 fingerprints, so it was left for the tidy-up.
 
-**What rests on the plant's thrust margin (2026-11-23).** The 2D aircraft's review
+**What rested on the plant's thrust margin (2026-11-23, since withdrawn).** The 2D aircraft's review
 found the shared plant's thrust margin about 3.3 times Airbus's published one, with a
 scale of 0.795 on maximum thrust proposed to the owner (plane/PHYSICS.md once
 decided). Rerun with that scale (`--set thrust_output_at_sea_level=190800`), nothing
@@ -1077,3 +1113,190 @@ matters. A fix that moved the drag rise or the polar instead, to land Airbus's
 max-range Mach, would move the least-thrust speed and every fuel figure:
 `GREEN_DOT_CAS` is then derived again, and
 `test_the_assigned_speed_is_the_plants_least_fuel_speed` fails until it is.
+
+## On the A320-233 plant (2026-11-23)
+
+The shared plant was landed on Airbus's published envelope the same day
+(plane/PHYSICS.md): induced drag computed on the lift after the Mach corrections,
+no zero-lift drag of the tail's own, and the engines at their maximum continuous
+rating. What it changes here, measured on the plant as merged with that work:
+
+**The 3D aircraft takes the two shared numbers**, `thrust_output_at_sea_level`
+197 840 N and `economy_scale` 1.231 kg/s, so it stays the 2D aircraft
+(`test_the_3d_airframe_is_the_2d_one`). The patrol family and `wake_surf` inherit
+them.
+
+**Green dot is 231.5 kt at 73.5 t** (`GREEN_DOT_CAS`), from 219.5: the plant's
+least level-flight fuel flow is now 2 602 kg/h there, at L/D 17.5, and 2 124 and
+2 761 kg/h at 60 and 78 t. The square root of the mass still holds within 0.3 kt.
+
+**The maximum holding airspeed now binds.** From about 73 t green dot is at or over
+230 KIAS, so on a low hold the aircraft is assigned the maximum (the rule was
+already "green dot, or the maximum where that is less"); at 73.5 t that is 1.5 kt
+under its green dot, at 78 t 8.5 kt. Above 14 000 ft the 265 KIAS is never reached.
+
+**The reference holds 5 kt under a maximum it rests on** (`cap_margin`,
+`plane3d/experts.py`). A reference resting on a priced limit follows the owner's
+rule of 2026-11-23, "lowest with no exit", here with a clearance: on a 1 kt grid, the
+smallest margin that keeps it at least 0.05 kt under the limit on every nominal seed,
+100 to 109, in the normal day (`scripts/plane3d_review.py backoff`):
+
+| Margin, kt | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| seeds passing 230 KIAS, of 10 | 10 | 9 | 8 | 5 | 0 | 0 |
+| furthest past it, kt | +3.96 | +2.98 | +1.99 | +1.00 | -0.02 | -0.15 |
+
+The table is on the attitude loop's re-tuned gain (`Ki_theta` 0.0318), on bob. Why
+0.05 kt (owner, 2026-12-19, "Keep 5 kt"): at 4 kt the closest seed comes within 0.001
+to 0.030 kt of the limit depending on the machine alone, over two GitHub runners, bob,
+flanders' two stacks and an Apple silicon Mac, so there "no exit" is the processor's
+rounding. At 5 kt it stays 0.15 kt under. The smaller margin would not save fuel
+either: recorded at 4 kt, the reference burns 0.14 % more on the two low holds in wind
+and the same elsewhere, and the MPC's saving over it stays at 3.0 %. On the earlier
+gain one seed passed by 0.06 kt at 4 kt, so the plain rule gave 5 kt as well.
+
+On its assigned speed alone it paid 2.6 to 3.9 a window on the low wind holds. The
+task's assigned speed is unchanged by this: it is the reference's own set point.
+
+**What the reference does on it**, whole-window cost on seeds 0 to 4:
+
+| Scenario | `plane3d_heading` (bands; `economy`) | `plane3d_racetrack` (bands; fuel, kg) |
+|---|---|---|
+| normal | 0; 637 to 644 | 0; 911 to 920 |
+| calm | 0; 638 to 644 | 0; 912 to 921 |
+| worst zone | 0 to 0.40; 633 to 645 | 0; 908 to 924 |
+| zone over the window | 0; 636 to 645 | |
+| severe zone (share 1e-4) | 371 to 3 269 | |
+| 30 kt wind | | 0; 897 to 905 |
+| low hold, 50 kt | | 0; 890 to 899 |
+| low hold, 67 kt | | 0 to 0.15; 888 to 894 |
+| high hold, 50 kt | | 0; 893 to 903 |
+
+Weighted, the racetrack's reference costs 910.4 a window, 0.759 kg a second, all
+fuel, and nothing past the maximum; the heading task's 640.7. On the heading task
+8 kt fast now costs 0.44 % less and 10 kt slow 0.81 % more (8 paired seeds): still
+a small lever, less flat than it was.
+
+**A floor on the racetrack's room: superseded, and wrong as a steady figure.** The
+table below sums the whole window, so a reference told to fly slower is credited
+once with the speed it sheds in its first minutes. Over the settled second half of
+the window the same moves on this plant save -0.15 to +0.8 % (nothing), and only
+the wider turns are real, -0.2 to -0.56 %. The next section has the steady figures.
+The reference's speed moved under its assigned one (10 paired seeds, whole window):
+
+| Move | Calm | 30 kt wind | High hold, 50 kt |
+|---|---|---|---|
+| 5 kt slower | -0.49 % (se 0.08) | -0.45 % (se 0.09) | -0.55 % (se 0.02) |
+| 10 kt slower | -0.93 % (se 0.08) | -0.75 % (se 0.09) | -0.96 % (se 0.05) |
+| 10 kt slower, turns 300 m wider | -1.26 % | -0.75 % | -1.08 % |
+| 15 to 20 kt slower | -1.22 to -1.25 % (se 0.10) | | -1.20 % (se 0.09) |
+| 30 kt slower | -0.60 % | | -0.45 % |
+
+The gain is bounded: it peaks 15 to 20 kt under green dot at about 1.2 % and falls
+again, and 40 kt under the reference loses the pattern. It exists because the
+pattern is a fixed track: flown slower its turns need less bank, and the hold turns
+60 % of the time at 0.80 kg/s against 0.72 level. So the floor is now about 1.2 %,
+most of it a speed. **Open, for the owner:** whether a reference that holds at
+green dot, as the aircraft does [SF24], should keep leaving that speed to the
+agent, or the pattern should be flown at the bank its speed needs. No source read
+here says how far under green dot a clean A320 may hold.
+
+**Known deviations.** The 3D aircraft still burns at a constant specific
+consumption; the 2D one now follows a fuel law that rises with speed
+(`plane.dynamics.fuel_flow`). Taking it needs the law's two numbers in
+`PlaneParams3D`, which the Hornet inherits and has no numbers of its own for. With
+it the 2D session finds the least-fuel speed near 212.5 kt at 73.5 t, 19 kt under
+green dot, which would widen the gap above. Baselines of every aircraft task are
+out of date until the next re-record.
+
+## The A320's fuel law on the 3D aircraft (2026-11-24)
+
+The owner's two decisions on the section above: the reference stays at green dot,
+as Airbus holds, and the speed is the agent's; and the 3D A320 takes the 2D
+aircraft's fuel law, the Hornet does not. Tests:
+`tests/plane3d/test_plane3d_physics.py`, `tests/plane3d/test_plane3d_hold.py`.
+
+**The law.** Fuel per newton of thrust is `fuel_speed_slope` times the true airspeed
+plus `fuel_static` times sqrt(T / T0), 3.38e-8 kg/(N m) and 1.04e-5 kg/(N s), as the
+2D aircraft's (`plane.dynamics.fuel_flow`, plane/PHYSICS.md), and the 3D plant burns
+by that one function. An aircraft whose parameters carry the two numbers at 0 keeps
+its constant `specific_fuel_consumption`: the Hornet (`patrol`,
+`patrol_range_bearing`, `formation`) sets both to 0 and keeps 22.9 mg/(N s);
+`wake_surf`, an A320, takes the law.
+
+**Green dot is no longer the least-fuel speed.** Green dot is the best lift-to-drag
+speed [SF24], the least thrust; with a consumption that rises with speed the least
+fuel is slower. Level flight, wings level (`scripts/plane3d_review.py polar`):
+
+| Mass | Least fuel | Green dot (least thrust) | Fuel at green dot | Maximum to 14 000 ft | VLS, 1.23 to 1.28 x the 1 g stall |
+|---|---|---|---|---|---|
+| 60 t | 192.3 to 192.8 kt, 1 713 to 1 750 kg/h | 207.4 to 209.2 kt | +1.1 to +1.4 % | 230 | 174 to 182 kt |
+| 73.5 t | 212.2 to 212.6 kt, 2 162 to 2 218 kg/h | 229.9 to 232.2 kt | +1.2 to +1.6 % | 230 | 192 to 202 kt |
+| 78 t | 218.5 to 218.7 kt, 2 316 to 2 378 kg/h | 236.9 to 239.5 kt | +1.3 to +1.6 % | 230 | 198 to 208 kt |
+
+At 73.5 t the assigned speed, 231.5 kt, is 19 kt over the least-fuel speed; the
+230 KIAS maximum is 17.5 kt over it and the reference's 225 kt on a low hold 12.5 kt
+over. The assigned speed and `GREEN_DOT_CAS` do not move: the drag did not. The
+reference's margin under the maximum is still 5 kt by the no-exit rule (the same
+table, seed for seed).
+
+**The lowest speed the sources give.** "VLS is the lowest selectable speed for the
+autopilot and the autothrust. Even if the selected target speed is below VLS, the
+A/THR will maintain VLS as a minimum", and on the A320 family "VLS = k x VS1G with
+1.23 <= k <= 1.28" [SF24, fetched twice; REALITY.md]. On the plant that is 192 to
+202 kt at 73.5 t, 30 to 40 kt under green dot and 10 to 20 kt under the least-fuel
+speed. So it does not stop a hold 15 to 25 kt under green dot, and the plant does
+not model it: the low side is held by the incidence protection alone. No source
+read here forbids a clean hold under green dot.
+
+**What the reference does on it**, whole-window cost on seeds 0 to 4:
+
+| Scenario | `plane3d_heading` (bands; `economy`) | `plane3d_racetrack` (bands; fuel, kg) |
+|---|---|---|
+| normal | 0; 607 to 625 | 0; 773 to 804 |
+| calm | 0; 611 to 624 | 0; 774 to 806 |
+| worst zone | 0 to 0.39; 601 to 626 | 0; 772 to 801 |
+| zone over the window | 0; 606 to 624 | |
+| severe zone (share 1e-4) | 373 to 3 281 | |
+| 30 kt wind | | 0; 761 to 792 |
+| low hold, 50 kt | | 0; 745 to 753 |
+| low hold, 67 kt | | 0 to 0.15; 742 to 748 |
+| high hold, 50 kt | | 0; 765 to 792 |
+
+Weighted, the racetrack's reference costs 784.2 a window, 0.653 kg a second (910.4
+on the constant figure); the heading task's 616.2. On the heading task the speed is
+flat again: 8 kt fast costs 0.15 % more, 10 kt slow 0.07 % more.
+
+**A floor on the racetrack's room, settled.** The reference's speed moved under its
+assigned one, 10 paired seeds, the task's own cost over the second half of the
+window, when the speed has settled (`scripts/plane3d_review.py fuel`):
+
+| Move | Calm | 30 kt wind | High hold, 50 kt |
+|---|---|---|---|
+| 10 kt slower | -1.50 % (se 0.14) | -1.08 % (se 0.17) | -1.45 % (se 0.13) |
+| 20 kt slower | -2.39 % (se 0.21) | -1.36 % (se 0.19) | -2.34 % (se 0.20) |
+| 25 kt slower | -2.36 % (se 0.22) | -1.32 % (se 0.19) | -2.52 % (se 0.22) |
+| 30 kt slower, about VLS at 1.28 | -2.22 % (se 0.23) | -1.31 % (se 0.19) | -2.38 % (se 0.21) |
+| 35 kt slower | -1.81 % | -0.86 % | -1.86 % |
+| turns 300 m wider | -0.52 % (se 0.06) | -0.23 % (se 0.13) | -0.21 % (se 0.06) |
+| 25 kt slower, turns 300 m wider | -2.70 % (se 0.19) | -1.78 % (se 0.19) | -2.78 % (se 0.21) |
+
+So the steady floor is 1.4 to 2.8 %, every seed gaining at 20 to 25 kt under green
+dot (-0.6 to -3.7 %), and it comes from the fuel law. A VLS limit at either end of
+its range would leave it as it is.
+
+**The window also pays a one-off.** A policy that slows from its established speed
+sheds kinetic energy once: over the whole window the same moves read -4.1 to -5.1 %
+at 20 to 30 kt slower, of which about half is that speed, not a rate. Nothing in the
+score charges the state the window ends in. On the constant figure the whole of the
+1.2 % reported on 2026-11-23 was this one-off.
+
+**Open, for the owner.** Whether the one-off is to count: a tail charge on the
+energy the window ends with, or a window that starts at the speed the policy would
+hold. And whether the plant should hold VLS for the agent, as the autothrust does
+[SF24]; the family range 1.23 to 1.28 is all the source gives for the clean
+configuration.
+
+**Known deviations.** `specific_fuel_consumption` stays in `PlaneParams3D` as the
+constant figure of an aircraft without a law; on the A320 it is no longer read.
+Baselines of every aircraft task are out of date until the next re-record.

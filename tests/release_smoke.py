@@ -20,7 +20,8 @@ core
     and its reference, scored again by ``tg.score`` on its v1 record's seeds,
     costs per scenario what the record says, with the same trips: the wheel
     carries the manifests and the records, and its plants and scoring are the
-    ones frozen. ``make_gymnasium`` and ``FormationMARL`` step. ``make_oracle``
+    ones frozen. A task in ``TRIPS_ONLY`` is held to its scenarios and trips
+    alone, as tests/test_v1_freeze.py holds it. ``make_gymnasium`` and ``FormationMARL`` step. ``make_oracle``
     builds every oracle on the scored configuration, and one oracle of each
     solver type plans a finite action within the bounds on a short episode.
 
@@ -59,6 +60,14 @@ EXTRA_MODULES = ("pygame", "moviepy")
 # ten flips, and a scored window shifted by one step moves hvac's by 2e-5 to
 # 2.6e-4 and its reference's integral 1 % faster by 3.7e-4 to 3.0e-3.
 FROZEN_RTOL = 1e-3
+
+# The frozen tasks whose reference is held to its scenarios and trips only, not
+# to its costs: the reference lines (``expert``) of tests/test_v1_freeze.py's
+# TRIPS_ONLY, which a test there keeps equal to this set. plane's severe zone
+# carries float rounding into a different band excursion: on 2026-12-19 its
+# reference there cost 1.36363 on GitHub's Python 3.11 and 1.39566 on its 3.14,
+# recorded 1.37917 (owner, 2026-12-22, "Match the freeze test").
+TRIPS_ONLY = {"plane"}
 
 # The oracles that plan, one per solver type: each type's cheapest to compile
 # on a 4-core runner (bob, 2026-12-01). The gate checks what differs between
@@ -194,7 +203,7 @@ def check_frozen():
         assert {row["scenario"] for row in got["scenarios"]} == set(want), task
         for row in got["scenarios"]:
             was = want[row["scenario"]]
-            assert np.isclose(
+            assert task in TRIPS_ONLY or np.isclose(
                 row["J_reference"], was["J_reference"], rtol=FROZEN_RTOL
             ), (
                 f"{task} {row['scenario']}: the reference costs "
@@ -204,7 +213,8 @@ def check_frozen():
                 f"{task} {row['scenario']}: the reference trips "
                 f"{row['reference_trips']}, recorded {was['reference_trips']}"
             )
-        print(f"{task}: {v1.gym_id(task)} steps, and its reference costs as recorded")
+        held = "trips" if task in TRIPS_ONLY else "costs and trips"
+        print(f"{task}: {v1.gym_id(task)} steps, and its reference's {held} match")
 
 
 def check_render():

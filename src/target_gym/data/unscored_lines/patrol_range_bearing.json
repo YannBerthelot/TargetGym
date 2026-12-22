@@ -1,0 +1,65 @@
+{
+ "commit": "c497ea4c8ae3d7191c328da433e67157146bf89d",
+ "lines": {
+  "mpc": {
+   "J": 1.1548642943473533,
+   "J_reference": 3.380534260282293,
+   "beats_reference": true,
+   "commit": "c497ea4c8ae3d7191c328da433e67157146bf89d",
+   "probability_of_improvement": 1.0,
+   "read_state": false,
+   "saving": 0.6583781717831442,
+   "saving_ci": [
+    0.4710991511263327,
+    0.8132015770805143
+   ],
+   "scenarios": [
+    {
+     "J_policy": 1.1548642943473533,
+     "J_reference": 3.380534260282293,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.6583781717831442,
+     "scenario": "normal",
+     "weight": 1.0
+    }
+   ],
+   "scoring_seconds": 816.2,
+   "seeds": [
+    200,
+    201,
+    202,
+    203
+   ],
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "worst": "normal"
+  }
+ },
+ "parts": {
+  "plant": "3c72a5273ef50cb8",
+  "reference": "8851b32d091c320f",
+  "scoring": "de375f28a5b95aac"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "patrol_range_bearing-v7",
+ "task": "patrol_range_bearing",
+ "weights": {
+  "normal": 1.0
+ }
+}

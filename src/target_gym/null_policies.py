@@ -160,6 +160,20 @@ EXPERT_FIGURES = {
         "wind-power-plants-above-11-kw-rev-4_expired.pdf",
         "status": "read, primary",
     },
+    "overhead_crane": {
+        "kind": "measured",
+        "value": 1.3,
+        "unit": "cm",
+        "what": "a crane's load positioned within 1.3 cm of the commanded position "
+        "by input shaping with feedback, on the authors' test crane, not a plant; "
+        "the remote positioning it was built for, at Hanford, needed better than "
+        "4 cm, the task's band",
+        "source": "Sorensen, Singhose and Dickerson, IFAC 2005, 'A controller "
+        "enabling precise positioning and sway reduction in cranes'",
+        "url": "https://skoge.folk.ntnu.no/prost/proceedings/ifac2005/Fullpapers/"
+        "05030.pdf",
+        "status": "read, primary",
+    },
     "cement_kiln": {
         "kind": "target",
         "value": 0.3,

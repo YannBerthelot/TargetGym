@@ -6,9 +6,22 @@ its cold feed, its temperature held by the initiator fed into it, at an
 operating point that is open-loop unstable. `REALITY.md` here is the record;
 its "Amendment 3" section lists the family's sources [L1] to [L4].
 
-## Status: Extra (charter rule 5), 2026-11-15
+## Status: scored, in kg of polymer (2026-12-06)
 
-The owner's decision: the task leaves the core pool for 0.8.0. It is out of the
+The owner's decision of 2026-12-06 ("One more search, else kg"): the task is
+scored on the operator's job, polymer on grade, in kg (section 6), and joins the
+scored suite (`charter.FLAGSHIP`). The reason it was Extra does not hold on that
+score: the observation-only MPC, which reads only what a policy reads, beats the
+frozen reference by +83.0 % [+76.6, +89.1] on 4 seeds a scenario with no trip,
+so the room is within reach of the observations and is not the value of a
+perfect state reading. No open price for off-grade LDPE was found, so the score
+counts kilograms, not money; the 1 K band is the project's own, bracketed by a
+patent (section 6).
+
+The earlier statuses, kept for the record.
+
+**Extra (charter rule 5), 2026-11-15.** The owner's decision: the task leaves
+the core pool for 0.8.0. It is out of the
 headline (J4) and the capability claims; its plant, expert, oracle and tests
 stay, and its step 5 records (docs/proposals/re-record-pass.md) stand as its
 Extra record. In code it is `EnvSpec.extra` on the registry entry, so
@@ -114,10 +127,11 @@ sources.
 Hold the temperature of an LDPE autoclave at its setpoint with the initiator
 feed, at an operating point that is unstable without control. The policy reads
 the temperature, its own initiator feed and the setpoint. Conversion and the
-initiator in the reactor are hidden. Each step is charged the squared
-temperature error, counted in units of 1 K. A reactor that reaches 573 K
-trips, which is charged as a restart; a reactor that cools down pays only the
-tracking cost.
+initiator in the reactor are hidden. Each second the zone is more than 1 K
+from its setpoint is charged that second's design production, 0.959 kg of
+polymer, whether the polymer is made off grade or, the reactor gone cold, not
+made at all. A reactor that reaches 573 K trips, which is charged a day of
+design production, the restart's 82.9 t.
 
 | obs | meaning |
 |---|---|
@@ -183,15 +197,39 @@ params traced and constant).
 
 ## 6. Score (rule 15)
 
-The job [L1, p. 3]: hold each zone's temperature at its setpoint, within a
-short time, since the grade rides on it. Tracking is the job:
+The job [L1, p. 3]: make polymer on grade. The grade rides on each zone's
+temperature, so a second with the zone more than `T_band` off its setpoint
+loses that second's design production, made off grade or, the reactor gone
+cold, not made at all. A trip loses a day of it. The unit is kg of polymer
+throughout, so no price is needed: the owner's pick of 2026-12-06 ("One more
+search, else kg"), after no open off-grade discount was found.
 
 ```
-reward = -((T_sp - T) / 1 K)^2,   and 7200 x 96800 on a trip
+cost = 0.959 kg a second off the band,   and 86 400 x 0.959 kg = 82.9 t on a trip
 ```
 
 | parameter | value | source |
 | --- | --- | --- |
+| design production | 0.959 kg/s | the feed, 8 kg/s [L3], times the conversion the adiabatic energy balance allows at 513 K: c_p (T_sp - T_feed) M_w / (-dH) = 12.0 % (`design_production`) |
+| `T_band` | 1.0 K | ours, bracketed: a zone held to +-0.75 to 1 C kept the melt index to +-0.1 g/10 min, and +-2.5 to 3 C let it move +-0.3 (US 5,965,674, Table 1, Example 3); no on-grade tolerance was found |
+| `restart_steps` | 86 400 | a day: "it takes one day to change the mixer" after a decomposition on a 205 t/d autoclave line (Hydrocarbon Engineering, 6 Sep 2021) |
+| `failure_cost` | 0.959 kg | a step's design production |
+| `e_floor` | 1.0 K | ours: a zone thermocouple's useful resolution, the planner's unit |
+| `precision_floor` | 1.0 K | version 1 only |
+
+Why not off-grade polymer alone: a reactor lost to the cold feed makes almost no
+polymer, so it would make almost no off-grade polymer either, and doing nothing
+(the initiator held, the reactor falling cold) would then beat any controller.
+Charging the second's design production closes that, as cstr charges its lost
+nameplate beside its off-spec product. Inside the band nothing is charged or
+credited: production rises 0.6 % a kelvin, which the grade, not the score, bounds.
+
+Not modelled: the polymer's value (no open discount for off-grade LDPE was found;
+a grade-change study's model prices put it 29 to 40 % below prime, Larsson et
+al., IEEE CDC-ECC 2011, Tables II and III, gas-phase HDPE, no source given), the
+initiator's cost, and the vent's ethylene.
+
+--- | --- | --- |
 | `e_floor` | 1.0 K | ours: a zone thermocouple's useful resolution, the documented minimum the score resolves |
 | `e_tol` | 0 | no band found |
 | `tracking_exponent` | 2 | ours |
@@ -227,6 +265,9 @@ subject is gone (owner's approval, Amendment 3).
 **D1. One zone.** The industrial autoclave has five to eight zones with
 initiator injected into several [L1; L2] and imperfect mixing, which makes it
 more stable [L4]. One perfectly mixed zone is [L4]'s perfectly mixed member.
+The transfer track's hidden plants carry it, Chan et al.'s mixing model as
+Caliani et al. fit it [L1] (`transfer/hidden/unstable_cstr.py`, `tail_share`
+and `recycle`).
 
 **D2. No polymer quality.** Molecular weight and branching, which the grade
 specifies, are not modelled; the setpoint stands for them.

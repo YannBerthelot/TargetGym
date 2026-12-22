@@ -148,7 +148,9 @@ def pytest_configure(config):
 #: The large tier's were measured on 2026-12-10 (bob, JAX 0.6.2, cold cache, each
 #: test's own peak in its shard, the formation pair also alone with
 #: /usr/bin/time), after main's push run lost two hosted runners (owner, picker
-#: 2026-12-10, "Measure, then run solo").
+#: 2026-12-10, "Measure, then run solo"). The twelve at the end were measured on
+#: 2026-12-19 (flanders, JAX 0.6.2, cold cache, each alone in its process), after
+#: medium 1/3 on Python 3.13 lost its runner on two push runs in a row.
 FILLS_A_RUNNER = {
     "tests/formation/test_formation_experts.py::"
     "test_the_oracle_holds_the_whole_formation": 22.5,
@@ -184,6 +186,31 @@ FILLS_A_RUNNER = {
     "test_registered_mpc_builds_and_controls[plane3d_figure8]": 6.1,
     "tests/reactor/test_reactor_bumps.py::"
     "test_the_experts_bump_numbers_are_the_recipes_on_the_shipped_member": 6.1,
+    # The landing train's (flanders, 2026-12-19).
+    "tests/oracles/test_thermal_energy_oracles.py::"
+    "test_wind_plan_keeps_the_supervisor_under_the_level_its_model_assumes": 11.9,
+    "tests/oracles/test_aircraft_setpoint.py::"
+    "test_the_filter_starts_at_the_readings_and_the_mpc_flies[plane3d_heading]": 7.5,
+    "tests/patrol/test_observation_mpc.py::"
+    "test_it_keeps_station_within_the_aff_limit_after_the_join_up": 7.5,
+    "tests/patrol/test_observation_mpc.py::"
+    "test_it_flies_the_first_half_minute_without_a_trip[patrol]": 7.3,
+    "tests/patrol/test_observation_mpc.py::"
+    "test_it_flies_the_first_half_minute_without_a_trip[patrol_range_bearing]": 7.3,
+    "tests/patrol/test_observation_mpc.py::"
+    "test_the_belief_places_the_lead_where_the_observation_does[patrol]": 7.3,
+    "tests/patrol/test_observation_mpc.py::"
+    "test_the_belief_places_the_lead_where_the_observation_does[patrol_range_bearing]": 7.3,
+    "tests/patrol/test_observation_mpc.py::"
+    "test_the_belief_weighs_the_leads_adsb_fix_against_its_broadcast_velocity": 7.3,
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[patrol]": 6.5,
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[patrol_range_bearing]": 6.5,
+    "tests/test_observing_process_energy.py::"
+    "test_the_boilers_feed_cap_lifts_once_the_standby_pump_shows": 6.4,
+    "tests/test_observing_process_energy.py::"
+    "test_the_boilers_runback_runs_on_from_the_load_it_reads": 6.4,
 }
 
 

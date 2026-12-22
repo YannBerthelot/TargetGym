@@ -36,6 +36,7 @@ from target_gym.plane.dynamics import (
     airspeed_scaler,
     compute_air_density_from_altitude,
     compute_thrust_output,
+    fuel_flow,
     pitch_inertia,
     scheduled_airspeed,
     total_wind_2d,
@@ -103,11 +104,12 @@ def plane_step(p, x, u, t, gust, method, widths, deltas=om.NO_DELTA):
             p.surface_rate_limit, w.surface_rate, deltas.surface_rate,
         )  # fmt: skip
         power = om.engine(lever, power, dt, p, height)
+        sound = om.sound_speed(height, w, deltas)
         thrust = compute_thrust_output(
             power=power,
             thrust_output_at_sea_level=p.thrust_output_at_sea_level,
             rho=rho,
-            M=air_speed / om.sound_speed(height, w, deltas),
+            M=air_speed / sound,
         )
         velocities, positions, metrics = integrate_dynamics(
             velocities=velocities,
@@ -125,7 +127,7 @@ def plane_step(p, x, u, t, gust, method, widths, deltas=om.NO_DELTA):
             ),
             method=method,
         )
-        burned = burned + p.specific_fuel_consumption * 1e-3 * thrust * dt
+        burned = burned + fuel_flow(thrust, air_speed, height, p, sound=sound) * dt
         lift, mach, peak, pitch_accel, alpha = jax.tree_util.tree_map(
             lambda m: m[-1], metrics
         )
@@ -218,6 +220,15 @@ def plane_model(env, p) -> TaskModel:
     )  # fmt: skip
 
 
+#: Iterations a solve may take, over the shared solver's 150. On the attitude
+#: loop's re-tuned gain (Ki_theta 0.0318) plane_sine's cold solve from seed 100
+#: takes 245 to reach 1e-8 on JAX 0.11.2 and 218 on 0.6.2 (flanders, 2026-12-19).
+MAX_ITER = 500
+
+
 def make_plane_mpc(env, params) -> Oracle:
-    """Registry factory: the shared solver's oracle on ``plane_model``."""
-    return Oracle(env, params, env.registry_name, plane_model)
+    """Registry factory: the shared solver's oracle on ``plane_model``, with
+    room for its cold solve (``MAX_ITER``)."""
+    oracle = Oracle(env, params, env.registry_name, plane_model)
+    oracle.shooting.max_iter = MAX_ITER
+    return oracle

@@ -65,7 +65,18 @@ DEFAULT_TIE = 1e-3
 #: Rows that are test fixtures, not tasks.
 FIXTURES = ("first_order",)
 #: Tasks whose reference is the shipped expert (reference_ladder ``--expert``).
-EXPERT_REFERENCE = ("reactor",)
+#: plane3d_racetrack's is its L1 guidance over TECS at green dot, tuned by
+#: ArduPilot's guide (docs/proposals/v1-plane3d-racetrack.md, item 3); plane's
+#: is its shipped TECS expert (owner, 2026-12-07, relayed). cement_kiln has no
+#: ladder row: its frozen reference is its rule-scaled expert (owner,
+#: 2026-12-05; docs/proposals/v1-cement-kiln.md).
+EXPERT_REFERENCE = (
+    "reactor",
+    "overhead_crane",
+    "plane3d_racetrack",
+    "plane",
+    "cement_kiln",
+)
 #: Tasks whose oracle may not be run, with the reason J3 prints.
 MPC_NOT_MEASURED: dict[str, str] = {
     "distillation": (
@@ -79,7 +90,48 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: The flagship (charter Words and J5): the scored suite. This is the one place
 #: its membership is written; the results, the headline, the radar and the records
 #: held current all follow it, and a task outside it ships registered, not scored.
-FLAGSHIP = ("reactor", "hvac", "cstr", "wind_turbine", "distillation")
+#:
+#: A task joins with the owner's pick by appending its name here, on a line of
+#: its own, and one entry in each place that reads the set: the same name in
+#: ``tests/test_flagship.py``'s ``ORDER``; ``extra=None`` in the registry (and out
+#: of ``tests/test_charter.py``'s Extra list); its name in ``EXPERT_REFERENCE``
+#: if its reference is its shipped expert, or ``tests/test_reference.py`` reads
+#: it as a ladder task; if it joins ``EXPERT_REFERENCE``, its name in the
+#: expected lists of the two tests that hard-code the tasks the recorder can
+#: run, ``tests/test_charter.py``'s
+#: ``test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_the_expert_references``
+#: and
+#: ``test_charter_tasks_leave_out_extra_tasks``; what its ceiling reads in
+#: ``CEILING_READS``, with a few of its words in
+#: ``tests/test_ceiling_foresight.py``'s ``NAMED``; its observation ranges in
+#: ``scaled.SCALES``; its tags in ``suite.CAPABILITIES`` and their row in
+#: ``docs/capability-profile.md``; its row in ``docs/rl-protocol.md``'s discount
+#: table; its row in the README's scored suite (out of the table below it) and
+#: its name in ``docs/index.md``'s list; its status in its ``PHYSICS.md``; its
+#: noise floor (``scripts/record_charter.py --noise-floor``), committed before
+#: anything of its v1 record runs, since the record's scoring part holds the tie
+#: tolerance the floor sets and a line stamped without it is started afresh; a
+#: ``TASK_LINE_SEEDS`` entry in ``scripts/record_v1.py`` if the owner picked more
+#: than 4 MPC seeds; and its v1 record and card (``scripts/record_v1.py``). Then
+#: the generated pages: ``scripts/generate_env_pages.py`` and
+#: ``generate_env_reference.py`` (the results page is built with the docs).
+#: ``first_order`` never joins and never gets a frozen reference: it is a
+#: fixture (``FIXTURES``) and the example of ``tests/test_reference.py``'s
+#: ``test_a_task_with_no_frozen_reference_is_refused_with_those_that_have_one``
+#: (owner, via the pilot, 2026-12-07).
+FLAGSHIP = (
+    "reactor",
+    "hvac",
+    "cstr",
+    "wind_turbine",
+    "distillation",
+    "glass_furnace",
+    "overhead_crane",
+    "plane3d_racetrack",
+    "plane",
+    "cement_kiln",
+    "unstable_cstr",
+)
 
 #: What each scored task's ceiling reads that its policy does not observe: the
 #: ceiling stays the room's top, and its page says so in these words. What is
@@ -119,6 +171,57 @@ CEILING_READS = {
         "the composition on every stage of the column",
         "the feed's composition",
         "when the feed's rate and composition steps come, and their sizes",
+    ),
+    # glass_furnace/oracle.py with a seed: the true state and the episode's keys, so
+    # every walk innovation ahead and both events drawn at reset. The policy reads
+    # four couples and the cold end's fining and defects, the pull now and 8 h
+    # ahead, the cullet and the batch line (env_jax.OBS_NAMES).
+    "glass_furnace": (
+        "the glass's temperature and fining through the tank",
+        "the gas's heating value, the blanket's thickness and the sulfate, now and "
+        "ahead",
+        "when the gas swing comes and which way",
+        "when the pull changes, past its 8 h notice",
+    ),
+    # overhead_crane/env.py: the drive's acceleration a and the swing's rate
+    # omega are states the observation leaves out (it reads the trolley's
+    # position and speed, the rope and the camera's angle); the move is drawn at
+    # the reset and its target observed, so nothing ahead is drawn.
+    "overhead_crane": (
+        "the swing's rate, where the policy reads only the camera's angle",
+        "the drive's acceleration",
+    ),
+    # plane3d/oracle_hold.py: the set-point MPC plans on the plant's physics at
+    # the scenario's params, its turbulence zeroed, from the estimator's belief;
+    # the steady wind along x is a param, which the policy reads only through
+    # its ground speed against its airspeed and heading.
+    "plane3d_racetrack": ("the steady wind aloft its scenario sets",),
+    # oracles/aircraft_setpoint.py: the set-point MPC plans on the plant's own
+    # step at the scenario's params, its turbulence zeroed and no wave foretold,
+    # from the estimator's belief; the mass is a param (initial_mass, which
+    # heavy_high and light_low set), and the observation carries no mass.
+    "plane": ("the aircraft's mass, which its scenario sets",),
+    # cement_kiln/oracle.py ``kiln_model``: state_x is the solid's and the wall's
+    # temperature, the calcined fraction and the free lime in every zone (the
+    # policy reads the burning zone's hottest charge, the gas at the inlet, the
+    # back-end material and the discharge free lime). The planner reads the
+    # raw-meal feed's deviation now and carries it on its mean path, and the
+    # day's free-lime limit as observed, so it reads no future draws.
+    "cement_kiln": (
+        "the solid's and the wall's temperature in every zone of the kiln",
+        "the calcined fraction and the free lime in every zone",
+    ),
+    # pc_gym/unstable_cstr/env.py: I and M in the state (the policy reads the
+    # zone's thermocouple, the initiator pump and the setpoint), the feed's
+    # temperature on its drawn wander phase, and the scenario's event_at and
+    # event_size drawn on the seed's keys.
+    "unstable_cstr": (
+        "the initiator and the ethylene in the reactor",
+        "the zone's temperature now, where the policy reads a thermocouple that "
+        "lags and scatters",
+        "the feed's temperature and flow and the initiator's efficiency",
+        "when the scenario's event comes (the grade change, the warmer feed, the "
+        "weaker initiator or the larger throughput) and its size",
     ),
 }
 

@@ -72,14 +72,13 @@ LABELS = {
 CAPABILITIES = {
     "first_order": (),  # a sanity fixture: it runs, and moves no spoke
     "cstr": ("basic", "nonlinearity"),
-    # Extra: its room measures a perfect state reading, not control, so it moves
-    # no spoke (pc_gym/unstable_cstr/PHYSICS.md).
-    "unstable_cstr": (),
+    "unstable_cstr": ("nonlinearity", "partial_observability", "disturbance"),
     "ph_neutralization": ("nonlinearity", "disturbance"),
     "four_tank": (),  # Extra: a lab rig (pc_gym/four_tank/PHYSICS.md, Status)
     "distillation": ("coupling", "delay"),
     "boiler_drum": (),  # Extra, as solved (boiler_drum/PHYSICS.md, Status)
-    "cement_kiln": ("delay", "partial_observability", "nonlinearity"),
+    "overhead_crane": ("partial_observability", "economic"),
+    "cement_kiln": ("delay", "partial_observability", "nonlinearity", "economic"),
     "glass_furnace": ("delay", "partial_observability"),
     "hvac": ("delay", "economic", "partial_observability"),
     "reactor": ("delay", "partial_observability", "economic", "moving_target"),
@@ -87,14 +86,15 @@ CAPABILITIES = {
     "wind_turbine": ("disturbance", "economic", "safety"),
     # Extra: out of the capability claims, so it moves no spoke.
     "battery": (),
-    "plane": ("disturbance",),
+    # Scored (owner, 2026-12-07): the cruise costs its fuel and time.
+    "plane": ("economic", "disturbance"),
     "plane_energy": ("moving_target", "coupling"),
     "plane_sine": ("moving_target",),
     "plane3d_heading": ("coupling",),
     # Extra: circle and figure8 have no airliner duty, patrol and
     # patrol_range_bearing are solved, formation is several agents.
     "plane3d_circle": (),
-    "plane3d_racetrack": ("moving_target",),
+    "plane3d_racetrack": ("moving_target", "economic", "disturbance"),
     "plane3d_figure8": (),
     "patrol": (),
     "patrol_range_bearing": (),

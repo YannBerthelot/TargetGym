@@ -41,13 +41,56 @@ import numpy as np
 #: The estimator measured best per task and scenario on tg.score's own cost
 #: (scripts/certified_compare.py, certified_anti_compare.py). wind_turbine's
 #: expected cost is set by rare trip cascades that RQMC's few replicates can
-#: miss, so it is reported on its record's seeds.
+#: miss, so it is reported on its record's seeds. glass_furnace stays on MC:
+#: RQMC's scripted reset breaks a held reading, and glass holds its batch line
+#: between 30 min samples and its gas chromatograph's heating value between
+#: 4 min results.
 AUTO = {
     "wind_turbine": "seed_set",
     "cstr": "rqmc",
     "reactor": "rqmc",
     "hvac": "rqmc+kl",
     "distillation": {"normal": "rqmc+anti", "*": "rqmc"},
+    "glass_furnace": "mc",
+    "overhead_crane": "rqmc",
+    "plane3d_racetrack": "rqmc",
+    "plane3d_heading": "rqmc",
+    "plane3d_circle": "rqmc",
+    "plane3d_figure8": "rqmc",
+    "plane": {
+        "calm": "rqmc",
+        "severe_zone": "rqmc",
+        "wave_headwind_loss": "rqmc",
+        "*": "rqmc+anti",
+    },
+    "plane_energy": "rqmc+anti",
+    "plane_sine": "rqmc",
+    "patrol": "rqmc",
+    "patrol_range_bearing": "rqmc",
+    # The reset holds a third of the variance at most (values_at on 128 reset
+    # states, 2026-12-07), so RQMC gains 1.3x at best; MC reaches 1 % in 50.
+    "cement_kiln": "mc",
+    # unstable_cstr (bob, 2026-12-07): RQMC is worth 1.8 to 4.5 MC rollouts on
+    # its events; its normal day cost nothing in 1 024 episodes either way.
+    # Antithetic pairs 0.6 to 2.5x, inside 8 replicates' noise: not used.
+    "unstable_cstr": "rqmc",
+    # ph_neutralization (bob, 2026-12-07): RQMC is worth 1.2 to 2.9 MC rollouts;
+    # antithetic pairs over it 7.1x on normal days, 12.3x on bad days (the
+    # probes' noise cancels in a pair) and 1.8x on buffer loss.
+    "ph_neutralization": "rqmc+anti",
+    # compressor_surge (bob, 2026-12-07): RQMC is worth 9.7 to 90 MC rollouts;
+    # antithetic pairs over it 4.7x on normal days, 1.2x on slow approaches
+    # and 0.18x on fast ones.
+    "compressor_surge": {"normal": "rqmc+anti", "*": "rqmc"},
+    # An episode is fixed by its reset (the readings' noise is keyed there), and
+    # RQMC beats MC 1.7x; mirrored pairs lose (0.7x) (2026-12-07).
+    "four_tank": "rqmc",
+    # No step noise: an episode is fixed by its reset. RQMC beats MC 12 to 210x
+    # on the costed scenarios; normal and low-load days cost exactly 0.
+    "boiler_drum": "rqmc",
+    # RQMC beats MC 2.7 to 38x; mirrored pairs gain 4.8 and 21x more on the
+    # price days and lose on the others (2026-12-07).
+    "battery": {"price spike": "rqmc+anti", "negative price": "rqmc+anti", "*": "rqmc"},
 }
 #: Seeds the evaluator draws start here, clear of the scoring (200 to 209) and
 #: validation (300 to 349) seeds and of every record's.

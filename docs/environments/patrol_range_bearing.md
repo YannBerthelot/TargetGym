@@ -5,7 +5,7 @@
 
 <p align="center"><img src="../../videos/patrol_range_bearing/pid_output.gif" width="480px"/></p>
 
-The `patrol` task flown by sight and a TCAS-style sensor: the wingman sees range, azimuth and elevation to the lead instead of the lead's relative state. The lead's heading, which places the slot, is not measured and has to be inferred from how the bearing changes. The tracked value is the measured range, against the distance at which the slot sits from the lead.
+The `patrol` task flown on ADS-B In alone: the wingman reads range, azimuth and elevation to the lead, worked out from the lead's position reports, instead of the lead's relative state. The lead's heading, which places the slot, is not measured and has to be inferred from how the bearing changes. The tracked value is the measured range, against the distance at which the slot sits from the lead.
 
 ```python
 import target_gym as tg
@@ -16,10 +16,10 @@ env, params = tg.make("patrol_range_bearing")
 | | |
 |---|---|
 | Action space | `Box((3,))`, all actions in [-1, 1] |
-| Observation space | `Box((21,))` |
+| Observation space | `Box((24,))` |
 | Tracked variable(s) | measured range (m) |
 | Episode length | 200 steps of 1 s (3.33 min) |
-| Cite as | `patrol_range_bearing-v6` |
+| Cite as | `patrol_range_bearing-v7` |
 | Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/patrol/PHYSICS.md) |
 
@@ -36,7 +36,7 @@ actuator range inside the environment.
 
 ## Observation space
 
-21 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[19]` against `obs[20]`.
+24 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[19]` against `obs[20]`.
 
 | # | meaning |
 |---|---|
@@ -50,6 +50,7 @@ actuator range inside the environment.
 | 18 | aileron deflection (rad) |
 | 19 | range to the lead (m), the tracked value |
 | 20 | distance from the lead to the slot (m), its target |
+| 21-23 | the lead's broadcast ground velocity: x, y, up (m/s) |
 
 ## Rewards
 
@@ -81,7 +82,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 Not measured. A PID and an MPC ship and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
 
-The PID is a lead-state estimator feeding the formation hold patrol uses. Range, azimuth and elevation fix the relative position, so only the lead's heading is hidden, and the slot needs it because the slot is set in the lead's frame; the estimator takes the lead's velocity from its filtered position track, with the follower's own motion added back, and its heading from that track less the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true state, so it is a full-state bound, not a range-and-bearing controller, and its costs equal patrol's seed for seed.
+The PID is the formation hold the full-observation variant uses, on what ADS-B In gives: range with azimuth and elevation is a complete relative-position measurement, the lead's broadcast velocity is its velocity, and its heading, which the slot needs because it is expressed in the lead's frame, is that track less the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true state, so it is a full-state bound, not a range-and-bearing controller, and its costs equal patrol's seed for seed.
 
 ## Arguments
 
@@ -107,6 +108,8 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `C_z0` | 0.9 | - |
 | `initial_fuel_quantity` | 3000 | kg |
 | `specific_fuel_consumption` | 0.0229433 | kg/(kN.s) |
+| `fuel_static` | 0 | kg/(N.s) |
+| `fuel_speed_slope` | 0 | kg/(N.m) |
 | `power_response_rate` | 0.905981 | 1/s |
 | `idle_power` | 0.05 | - |
 | `stick_response_rate` | 16.6667 | 1/s |
@@ -203,7 +206,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `hold_design_bank` | 0.436332 | rad |
 | `cost_index` | 30 | kg/min |
 | `economy_weight` | 0 | - |
-| `economy_scale` | 1.242 | kg/s |
+| `economy_scale` | 1.231 | kg/s |
 | `heading_clearance_period` | 0 | s |
 | `protected_bank` | 1.16937 | rad |
 | `holding_split_altitude` | 4267.2 | m |
@@ -223,6 +226,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `wake_strength` | 1 | - |
 | `wake_core_ratio` | 0.0582 | - |
 | `wake_decay_rate` | 0.2 | - |
+| `wake_drift` | 0 | - |
 | `follower_spawn_noise` | 10 | m |
 | `upset_bank` | 0 | rad |
 

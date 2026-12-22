@@ -255,14 +255,18 @@ def test_the_settle_band_is_the_rewards_tracking_cost_at_the_floor(name, monkeyp
     assert tracking == pytest.approx(scoring.settle_band(name, params), rel=1e-5)
 
 
-def test_the_wake_surfers_two_tracking_terms_read_one_relative_fix():
-    """Hand-worked, independent of ``scoring``: the box across the wake (30 m)
-    and the along-track tolerance (250 ft, 76.2 m) both read the relative
-    position of the two aircraft, good to 3 m (patrol/PHYSICS.md). One
-    resolution past each: (3 / 30)^2 + (3 / 76.2)^2 = 0.01 + 0.00155. One floor
-    past each: 1 + 1."""
-    assert scoring.ceiling("wake_surf") == pytest.approx(0.01155, rel=1e-3)
+def test_the_wake_surfer_is_scored_along_the_track_and_in_height():
+    """Hand-worked, independent of ``scoring``: the score prices the along-track
+    tolerance (250 ft, 76.2 m), read on the pair's relative position, good to
+    3 m, and the height past +-65 ft (19.812 m, RVSM), read on the follower's
+    altimeter, good to 1 m (owner, 2026-11-24). One resolution past each:
+    (3 / 76.2)^2 + (1 / 19.812)^2 = 0.00155 + 0.00255 = 0.00410; one floor past
+    each, 2. The 30 m across the wake is a reported band, ours, which the
+    reward does not read (owner, 2026-11-23)."""
+    assert scoring.ceiling("wake_surf") == pytest.approx(0.00410, rel=2e-3)
     assert scoring.settle_band("wake_surf") == pytest.approx(2.0)
+    np.testing.assert_allclose(scoring.spec_band("wake_surf"), [30.0])
+    assert scoring.SPEC_BAND["wake_surf"][1].startswith("ours")
 
 
 @pytest.mark.parametrize(
@@ -823,6 +827,40 @@ def test_the_protocol_records_the_expert_on_ten_seeds_and_the_oracle_on_three(
     assert asked == {"pid": 10, "mpc": 3}
     assert written["pid_seeds"] == 10
     assert written["seeds"] == 3
+
+
+def _row_cells(table: str, name: str) -> list[str]:
+    line = next(x for x in table.splitlines() if x.startswith(f"| `{name}` |"))
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def test_the_room_map_prints_a_job_scored_row_with_no_room_or_score():
+    """A job-scored row has its reward's own terms in place of the tracking and
+    running split, and an unknown ceiling (NaN): the room map prints its gains,
+    holds, reach and failure, and no room or MPC score, which are read on
+    tracking against the ceiling. A tracking row beside it keeps both. The
+    compressor's recorded row crashed the table (2026-12-08)."""
+    script = _protocol_script()
+    job = {"gain": 78.4, "hold": 78.4, "reach_cost": 1194.0, "failure_rate": 0.0}
+    job |= {"transient_cost": 13537.0, "energy": 10.2, "zone": 68.2}
+    track = {"gain": 2.0, "hold": 2.0, "reach_cost": 5.0, "failure_rate": 0.0}
+    track |= {"hold_tracking": 2.0, "tracking": 2.0, "running": 0.0}
+    rows = {
+        "job_task": {"ceiling": float("nan"), "pid": job, "mpc": dict(job, hold=116.3)},
+        "tracking_task": {
+            "ceiling": 1.0,
+            "pid": track,
+            "mpc": dict(track, hold_tracking=1.5),
+        },
+    }
+    out = script.table(rows)
+    plant, ceiling, _, _, room, mpc_score, pid_hold, mpc_hold, *_ = _row_cells(
+        out, "job_task"
+    )
+    assert (ceiling, room, mpc_score) == ("—", "—", "—")
+    assert (pid_hold, mpc_hold) == ("78.4", "116")
+    _, _, _, _, room, mpc_score, *_ = _row_cells(out, "tracking_task")
+    assert room != "—" and mpc_score != "—"
 
 
 # --- Tasks scored on their job, zero costs and unknown ceilings ---------------

@@ -1,11 +1,8 @@
 # Cement Kiln
 
-!!! note "Under review"
-    Cement Kiln is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
-
 <p align="center"><img src="../../videos/cement_kiln/pid_output.gif" width="480px"/></p>
 
-Hold the free lime in the clinker leaving a 3000 t/day rotary kiln with fuel and kiln speed. Free lime answers a fuel change only as material travels the kiln, half of it after about one residence time; kiln speed moves that delay itself; and eight readings stand in for 64 dynamic states. Overheating the kiln or letting it go cold trips it.
+Hold the free lime in the clinker leaving a 3000 t/day rotary kiln under the day's limit with the least coal, using fuel and kiln speed. Free lime answers a fuel change only as material travels the kiln, half of it after about one residence time; kiln speed moves that delay itself; and eight readings stand in for 64 dynamic states. Overheating the kiln or letting it go cold trips it.
 
 ```python
 import target_gym as tg
@@ -19,8 +16,8 @@ env, params = tg.make("cement_kiln")
 | Observation space | `Box((8,))` |
 | Tracked variable(s) | discharge free lime (%) |
 | Episode length | 700 steps of 30 s (5.83 h) |
-| Cite as | `cement_kiln-v5` |
-| Status | Under review, not scored |
+| Cite as | `cement_kiln-v6` |
+| Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/cement_kiln/PHYSICS.md) |
 
 ## Action space
@@ -46,7 +43,7 @@ actuator range inside the environment.
 | 4 | `raw_meal` feed rate (kg/s), the disturbance |
 | 5 | fuel, percent of its range |
 | 6 | kiln speed, percent of its range |
-| 7 | target free lime (%) |
+| 7 | the day's free-lime limit (%), drawn in 1.0 to 2.0 % a window |
 
 ## Rewards
 
@@ -56,7 +53,7 @@ Every environment in this suite scores on one contract. The reward is
 minus the sum of non-negative costs: a tracking cost where the task
 holds a target, a running cost for what the plant consumes or fails to
 deliver, and a failure cost for trips out of the operating envelope.
-This task's terms are `tracking`, `running`, `failure`, reported
+This task's terms are `fuel`, `carbon`, `off_spec`, `failure`, reported
 each step in `info["reward_terms"]`.
 The reward is never positive, and its scale differs
 by orders of magnitude between plants. Some plants are
@@ -76,7 +73,27 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Baselines
 
-Not measured. A PID and an MPC ship and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
+The expert is the task's shipped controller, frozen as its reference.
+
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a820e21be9` (cement_kiln-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+
+| Baseline | J (EUR a step) | Saving | Interval | `normal` | Trips |
+|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 47.39 | -194.5 % | [-248.1 %, -140.2 %] | -194.5 % | 0 |
+| Expert (the frozen reference) | 16.09 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | 0 |
+| MPC on the observation | 14.11 | +12.3 % | [+6.3 %, +17.6 %] | +12.3 % | 0 |
+| PPO, 30 runs | 14.47 | +10.1 % | [+4.8 %, +16.0 %] | +10.1 % | 0 |
+| SAC, 30 runs | 155.5 | -866.4 % | [-1568.0 %, -324.3 %] | -866.4 % | 59 |
+
+PPO trained 30 runs of 204,800 steps in 146.9 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 24547.9 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The room, the best line's saving over the expert, is +12.3 % [+6.3 %, +17.6 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/cement_kiln.md) also gives the prices and what the task does not model.
 
 ## Arguments
 
@@ -98,7 +115,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `tracking_exponent` | 2 | - |
 | `c_hold` | 1.824 | kg/s |
 | `running_weight` | 1 | - |
-| `failure_cost` | 14112 | reward |
+| `failure_cost` | 61.938 | EUR |
 | `restart_steps` | 2880 | steps |
 | `rho_floor_tracking` | 0.00956484 | reward |
 | `rho_floor` | 0.00956484 | reward |
@@ -149,4 +166,12 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `T_bz_min` | 1620 | K |
 | `lime_max` | 0.05 | - |
 | `fuel_weight` | 0 | - |
+| `coal_price_usd` | 113 | USD/t |
+| `coal_price_basis` | 2.51208e+10 | J/t |
+| `usd_per_eur` | 1.0824 | USD/EUR |
+| `co2_factor` | 9.46e-11 | t/J |
+| `co2_price` | 64.8 | EUR/t |
+| `clinker_value` | 58.8 | EUR/t |
+| `off_spec_value` | 58.8 | EUR/t |
+| `off_spec_per_percent` | 0 | EUR/t per % |
 

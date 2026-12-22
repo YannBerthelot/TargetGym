@@ -1,0 +1,16 @@
+{
+ "commit": "e91cd343289c76d3d8317671cf0a7c155fb1b4db",
+ "dirty": false,
+ "env": "plane3d_figure8-v8",
+ "expert": "35766f449ec2b515",
+ "fingerprint": "86dd2f2199f73de0",
+ "format": 1,
+ "generated": "2026-12-15T09:56:56+00:00",
+ "kind": "expert",
+ "params": {
+  "sensor_noise_scale": 1.0
+ },
+ "rung": "expert",
+ "stamp": "c3993a9c57996e86",
+ "task": "plane3d_figure8"
+}

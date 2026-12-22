@@ -96,7 +96,6 @@ ON_TARGET = {
 #: table's 0.11 and 0.034 are (9.17 Pa / 27.5 Pa)^2 and (1.1e-3 / 6e-3)^2.
 FLOOR = {
     "first_order": (1.1e-3 / 6e-3) ** 2,
-    "unstable_cstr": (0.5 / 1.0) ** 2,
 }
 #: Independent tracked readings behind each floor: a sum of k equal chi-squared
 #: terms has standard deviation floor * sqrt(2 / k).
