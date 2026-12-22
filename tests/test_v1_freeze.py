@@ -112,6 +112,20 @@ OWN_STACK = {("wind_turbine", "nothing")}
 TRIPS_ONLY = {("plane", "nothing"), ("plane", "expert")}
 
 
+def test_the_package_gate_holds_each_reference_as_this_file_does():
+    """tests/release_smoke.py scores each frozen task's reference (the ``expert``
+    line) again on the installed wheel, on GitHub's Python 3.11 and 3.14 with the
+    newest dependencies the ranges allow. It holds a reference to its trips and
+    scenarios only where ``TRIPS_ONLY`` does, and every other one to its costs
+    (owner, 2026-12-22, "Match the freeze test"), so the two lists cannot drift
+    apart."""
+    from tests import release_smoke
+
+    assert release_smoke.TRIPS_ONLY == {
+        task for task, line in TRIPS_ONLY if line == "expert"
+    }
+
+
 def _own_stack(line: dict) -> bool:
     """Whether this process runs the Python (major and minor) and the JAX that
     recorded ``line``."""

@@ -6,7 +6,9 @@
 # The Release workflow calls this on the commit to tag, with the version, and
 # publishes the files built here: an artifact uploaded in a called workflow
 # belongs to the caller's run. Pull requests that change the packaging run it
-# too, with the development version hatch-vcs derives from git.
+# too, with the development version hatch-vcs derives from git: those into
+# main, and those into the integration branch, so a batch's package checks
+# show before its pull request to main.
 #
 # It exists because every test passing on the repository proved nothing about
 # the package: issue #104 was the docs showing an API the published package
@@ -24,7 +26,7 @@ on:
         type: string
         default: ""
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "int/amendment3" ]
     paths:
       - pyproject.toml
       - uv.lock
