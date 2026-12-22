@@ -155,7 +155,10 @@ kept no checkpoint.
   with the camera's swing damping) on seeds 200 to 203 of each scenario, with
   no trip; PPO and SAC lose to it. Its hidden plants carry the sway camera's
   delay on every split and the payload's rigging, a double pendulum, on the
-  test split only. See its [card](docs/cards/overhead_crane.md).
+  test split only. See its [card](docs/cards/overhead_crane.md). The crane
+  has no clip yet, and `env.save_video` is missing on the crane: wiring the
+  crane's renderer in changes the files that fingerprint `overhead_crane-v1`,
+  so the clip comes with the task's next version.
 - `overhead_crane` takes any integration setting (owner, 2026-12-14, "Open the
   crane to rk4_N"): `rk4_N` runs its own ramped RK4 with N substeps, and any
   other setting goes through `integrate_dynamics`. The default stays `rk4_5`,

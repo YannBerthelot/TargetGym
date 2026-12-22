@@ -295,3 +295,43 @@ def test_an_episode_record_says_whether_its_policy_read_the_state():
     plain = E.run_episode(spec, params, lambda obs: np.zeros(1))
     full = E.run_episode(spec, params, tg.FullState(lambda obs, s: np.zeros(1)))
     assert (plain.read_state, full.read_state) == (False, True)
+
+
+# ---------------------------------------------------------------------------
+# Clips
+#
+# Contract, from the docs-deploy workflow and the 0.9.0 release decision (pilot,
+# 2026-12-22): the deploy renders one clip per registered environment with
+# ``runners --only videos --env <name>``. An environment with no renderer yet is
+# named in ``runners.NO_CLIP_YET`` with the reason, and ``video`` skips those
+# names and no others; any other environment without ``save_video`` still fails.
+# ---------------------------------------------------------------------------
+
+
+def test_every_environment_renders_a_clip_unless_named_as_having_none_yet():
+    missing = [
+        name
+        for name, spec in REGISTRY.items()
+        if not hasattr(spec.make_env(), "save_video") and name not in R.NO_CLIP_YET
+    ]
+    assert not missing, f"no save_video and not in runners.NO_CLIP_YET: {missing}"
+
+
+def test_an_environment_named_as_having_no_clip_yet_really_has_none():
+    """Fails once the environment is wired to render: take it out of the set
+    then, so the deploy renders its clip and its page shows it."""
+    renders = [
+        name
+        for name in R.NO_CLIP_YET
+        if hasattr(REGISTRY[name].make_env(), "save_video")
+    ]
+    assert not renders, f"in runners.NO_CLIP_YET but renders: {renders}"
+
+
+@pytest.mark.parametrize("name", sorted(R.NO_CLIP_YET))
+def test_the_clip_step_skips_an_environment_with_no_clip_yet(
+    name, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    assert R.video(name) is None
+    assert not (tmp_path / R.VIDEO_DIR / name).exists()
