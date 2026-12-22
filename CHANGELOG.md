@@ -9,7 +9,7 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
-## [0.9.0] - unreleased (beta)
+## [0.9.0] - 2026-12-22 (beta)
 
 0.9.0 is a beta, as 0.8.0 was. The scored suite grows from five tasks to eleven:
 `glass_furnace`, `overhead_crane`, `plane3d_racetrack`, `plane`, `cement_kiln`
