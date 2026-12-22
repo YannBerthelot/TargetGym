@@ -115,7 +115,7 @@ summed values with its interval. Use `dev` plants to develop, and report
 
 ## What it cannot tell you
 
-- **Zero shot only.** 0.8.0 scores a policy as designed. Real commissioning
+- **Zero shot only.** The track scores a policy as designed. Real commissioning
   also tunes on the plant, from logged data or a few hours of tests. Those
   tracks come in a later version.
 - **These errors, not every error.** A catalogue holds the errors its sources

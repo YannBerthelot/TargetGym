@@ -4,9 +4,9 @@ Frozen as `TargetGym/glass_furnace-v1` on 2026-12-14 at commit `a0e8d81e87` (gla
 
 ## The job
 
-An operator runs a 500 t/day float furnace for what it sells: the glass fined and at forming temperature where it leaves for the tin bath, on the least gas, against unannounced swings in the gas's heating value, planned pull changes and the batch's wander.
+An operator runs a 500 t/day float furnace for what it sells: the glass fined and at forming temperature where it leaves for the tin bath, at the least cost in gas, electricity, carbon and crown wear, against unannounced swings in the gas's heating value, planned pull changes and the batch's wander.
 
-**The decision.** Every 2 minutes the agent sets the gas valve, 0.25 to 0.75 kg/s, under a protected override that holds the hottest crown face 5 K under 1620 C. It reads four couples (the crown, two on the floor, the canal), the fining share and the defects at the cold end, about 18 minutes after the glass leaves, the refiner's cooling, its own valve, the pull charged and the pull planned 8 h ahead, the cullet and the batch line; never the glass's temperature and fining through the tank, the gas's heating value, the blanket's thickness or the sulfate.
+**The decision.** Every 2 minutes the agent sets four levers: the gas valve, 0.25 to 0.75 kg/s, under a protected override that holds the hottest crown face 5 K under 1620 C; the electric boost, 0 to 2.4 MW; the firing's tilt along the ports, -0.3 to 0.3; and the share of cullet charged, 10 to 45 %, drawn from a silo. It reads four couples (the crown, two on the floor, the canal), the fining share and the defects at the cold end, about 18 minutes after the glass leaves, the refiner's cooling, its own valve, the pull charged and the pull planned 8 h ahead, the cullet and the batch line, its boost, the silo's stock and the gas's heating value from the plant's chromatograph, one 4 min cycle late; never the glass's temperature and fining through the tank, the blanket's thickness or the sulfate.
 
 ## The score
 
@@ -50,15 +50,18 @@ The room, the best line's saving over the expert, is an upper bound on what a de
 |---|---|---|---|---|
 | `gas_price` | 60.5 | EUR/MWh | the gas burnt, against glass that leaves unfined, under the canal's 1100 C or with defects | Eurostat, EU non-household gas prices, second half of 2025: 60.5 EUR/MWh (Eurostat news, 8 May 2026, https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260508-3; REALITY.md [S21]) |
 | `lost_glass_price` | 600 | EUR/t | a tonne of glass lost: the step's whole charged pull when the canal is under 1100 C or the fining share under its pass mark, and the plates the cold end rejects for their defects, against the gas that keeps it | ours, not sourced |
+| `electricity_price` | 183.7 | EUR/MWh | a MWh of electric boost, against the gas it replaces | Eurostat, EU non-household electricity prices, second half of 2025, in the gas price's release (Eurostat news, 8 May 2026; REALITY.md [S21]) |
+| `co2_price` | 74 | EUR/t | a tonne of CO2 from the gas burnt, at 0.202 t per MWh of gas (IPCC 2006's 56.1 t/TJ for natural gas), against the glass the gas keeps | the EU ETS's 2025 average, 74 EUR/t (ESMA, carbon markets report 2026; REALITY.md [N10], seen in search and not yet re-read) |
+| `crown_campaign_cost` | 3.5e+07 | EUR | the crown's wear: a campaign's cost spread over its 18 years, times the square of the crown's swing over a day against that of a 27.5 K peak-to-peak sine, against firing that moves the crown | a float furnace rebuilt for 35 MEUR in 2008, expected to last 18 years (British Glass, REALITY.md [S37]); swings of 25 to 30 K doubled one crown's corrosion (REALITY.md [TR5]); the square law is ours (owner, 2026-12-08, accepted) |
+| `cullet_saving` | 0.25 | - | cullet drawn beyond the supply, credited at the gas and CO2 it saves: 2.5 % of the gas per 10 points of cullet share | AGC, cullet and energy (REALITY.md [S22]); Deloitte for Glass for Europe, 2016 (REALITY.md [N4]) |
 
-1 of 2 prices have a published source.
+5 of 6 prices have a published source.
 The rest stay unsourced (owner, picker 2026-12-07: lost glass at 600 EUR/t, the owner's pick near a market figure. The only per-tonne quotes found are a market-research aggregator's, not re-fetched: float glass at USD 637 to 690 a tonne in Germany and France through 2025 (IMARC, imarcgroup.com/float-glass-price-trend). Any price from 300 to 700 EUR/t gives the same back-off (PHYSICS.md, cold review 4); hidden plants (owner, 2026-12-07): the fining reading's bias and the batch line's bias, accepted unsourced (docs/transfer/glass_furnace.md); and (owner, 2026-12-08) the couples' local excursions: the crown's 1.1 K, their 30 min decay and one every 2 h, the floor's 1.1 K sourced (Chmelar 2000); the levers (owner, 2026-12-08): the crown wear's square law, (s / 9.72 K)^2 of a campaign, the doubling at a 27.5 K swing sourced and the square ours; the boost's 2.4 MW, a tenth of the design firing, no float figure in MW found).
 
 ## What it does not model
 
-- A price on crown wear. The crown is a limit, not a price (owner, 2026-12-06): no source prices a kelvin of crown, and the sourced mechanism, alkali vapour, attacks a hotter silica crown less up to the brick's own limit near 1600 to 1620 C (REALITY.md, section 7). The plant's override holds the hottest face 5 K under 1620 C.
 - Published defect rates: the defects a kelvin of block rise and a share of reboil give off are ours (PHYSICS.md, cold review 15).
-- The batch and the cullet as decisions, the air preheat and the stack, the level loop, the tweel and the waist coolers (PHYSICS.md, cold review 9 and 10).
+- The batch as a decision, the air preheat and the stack, the level loop, the tweel and the waist coolers (PHYSICS.md, cold review 9 and 10).
 - A charge at the window's end. The furnace runs on past the cut, and no reading tells a policy where the cut is; the MPC charges its plans a 24 h tail past it (oracle.TAIL_HOURS).
 - The firing reversal: the design model averages it (PHYSICS.md, cold review 9). The hidden plants' crown couple reads its swing, 15 K either way at level 3 after a crown that cycled through 25 to 30 C (Balandis and Nizeviciene 2011, not named as the reversal); the triangle's shape and phase are ours (owner, 2026-12-07).
 

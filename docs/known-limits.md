@@ -1,6 +1,6 @@
 # Known limits
 
-0.8.0 is a beta. This page says what a 0.8.0 number can tell you and what it
+0.9.0 is a beta. This page says what a 0.9.0 number can tell you and what it
 cannot, so that you can quote one fairly. Each scored task's own gaps are on
 its card, under "What it does not model".
 
@@ -103,6 +103,22 @@ the test stays as a strict expected failure, so a fix shows:
 - `plane3d_heading`: on held-out seed 202 its expert misses its heading by
   0.368 rad on average, against a floor of 0.0087
   ([#372](https://github.com/YannBerthelot/TargetGym/issues/372)).
+
+Two aircraft tasks under review have an MPC line on the observation whose room
+is still an open question:
+
+- `plane3d_heading`: the MPC costs 698 % more than the reference
+  [-2,924 %, +1,519 %] on seeds 200 to 203 of each scenario, and one episode
+  sets that number. On `long_zone` seed 202 it holds the throttle at 0 and the
+  pitch at 0.53 from about step 375 of 600, and costs 598 a step against about
+  1.0 for the reference, with no trip. On the other four scenarios it is
+  within 0.6 % of the reference, or better. Why it breaks there is being
+  diagnosed, so the task's room is not measured yet.
+- `plane_energy`: the MPC saves 15.9 % [-17.5 %, +45.9 %] over the reference on
+  seeds 200 to 203, with no trip. The interval spans zero, so four seeds do not
+  yet show whether the task has room.
+
+Both lines are in `src/target_gym/data/unscored_lines/`.
 
 ## Stability
 
