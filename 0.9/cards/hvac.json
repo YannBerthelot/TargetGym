@@ -1,0 +1,38 @@
+{
+  "job": "A building energy manager sets the supply water temperature of a heat pump heating an office through a concrete slab, so the room stays in its 21 to 26 C band in occupied hours at the least electricity cost on a three-period tariff.",
+  "decision": "Every 15 min the agent sets the supply water temperature, 15 to 49 C. It reads the room, slab, water and outdoor temperatures, the outdoor's last-24 h mean and next-24 h forecast, the clock and the tariff, never the building's mass temperature.",
+  "unit": "EUR",
+  "prices": [
+    {
+      "field": "price_valle",
+      "trades": "a kWh of electricity, 00:00 to 08:00",
+      "unit": "EUR/kWh",
+      "source": "a Spanish 2.0TD offer (hvac/REALITY.md [19])"
+    },
+    {
+      "field": "price_llano",
+      "trades": "a kWh of electricity, 08:00 to 10:00, 14:00 to 18:00 and 22:00 to 24:00",
+      "unit": "EUR/kWh",
+      "source": "a Spanish 2.0TD offer (hvac/REALITY.md [19])"
+    },
+    {
+      "field": "price_punta",
+      "trades": "a kWh of electricity, 10:00 to 14:00 and 18:00 to 22:00; also, over the heat pump's lowest COP, the price of heat the building's store is short at the scored days' end",
+      "unit": "EUR/kWh",
+      "source": "a Spanish 2.0TD offer (hvac/REALITY.md [19])"
+    },
+    {
+      "field": "work_price",
+      "trades": "an occupied hour of the occupants' work, of which the room loses P(edge) - P(T) outside 21 to 26 C, P the published curve of office performance against temperature",
+      "unit": "EUR/h",
+      "source": "curve: Seppanen, Fisk and Lei 2006, LBNL-60946, p. 8, Fig. 2; occupancy 10 m2 a person: Olesen, REHVA Journal 01/2015, Table 5 (prEN 16798-1); labour cost: Eurostat 2024 release"
+    }
+  ],
+  "not_modelled": [
+    "A published price for a warm floor. The floor surface's 29 C limit (EN 1264) is a bound: each occupied kelvin-hour above it costs comfort_price, EUR 9.54, ours, set only so that crossing it never pays (owner, 2026-11-28). No controller measured on 2026-11-28 came near it: the expert's floor stayed at or below 24.2 C in occupied hours.",
+    "real weather (a public TMY) with a forecast error of its own: the observation's day-ahead forecast is the weather model's exact conditional mean",
+    "cooling",
+    "a second zone",
+    "a cross-check against BOPTEST's bestest_hydronic_heat_pump"
+  ]
+}
