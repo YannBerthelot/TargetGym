@@ -98,17 +98,19 @@ average-reward methods want it, and every window is the same length.
 The long-run cost then decomposes as
 `rho_hold + p * B + lambda * (restart_steps * failure_cost + B_restart)`,
 with `lambda` the trip rate, which the protocol reports separately. The trip is
-reported as `info["tripped"]` and the charge as `info["trip_cost"]`. Two plants
-never trip: the pH loop and the CSTR cannot reach their limits, which are
-documentation only.
+reported as `info["tripped"]` and the charge as `info["trip_cost"]`. The pH
+loop never trips: it cannot reach its limits, which are documentation only. The
+CSTR can: its interlock cuts the feed at 75 C, and on its scoring seeds the
+published PPO runs tripped it 15 times and the SAC runs 31 times (its v1
+record).
 
 **Episodic use (optional).** With `continuing = False` a trip ends the episode
 instead: `terminated` is raised on that step, and the reward and `info` are the
 same. The trip cost then also stops a discounted learner from crashing on
 purpose (a terminal state worth zero would otherwise be the cheapest state),
 as long as `restart_steps >= 1 / (2 (1 - gamma))`: 50 steps at `gamma = 0.99`,
-which every plant clears, and 500 at `gamma = 0.999`, which `first_order`,
-`cstr` and `distillation` do not.
+which every plant clears, and 500 at `gamma = 0.999`, which `first_order` and
+`distillation` do not (`cstr` restarts over 960 steps).
 
 ### Learning with trips
 

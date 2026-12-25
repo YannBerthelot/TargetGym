@@ -1,14 +1,52 @@
+"""Wrappers for training: the Gymnasium API, the measured reward, the scored
+objective as a reward, and a per-episode draw over a task's scenarios.
+
+- :class:`GymnasiumEnv`: a task behind the stateful Gymnasium API
+  (``target_gym.make_gymnasium(name)`` builds one).
+- :func:`MeasuredReward`: the reward a learner trains on,
+  ``info["measured_reward"]`` (docs/rl-protocol.md, section 2), on a gymnax
+  environment or a Gymnasium one.
+- :class:`ScoredReward`: a reward whose undiscounted return over an episode is
+  the scored objective: unscored steps give nothing, and the store's value lost
+  across the scored window is charged at its last step.
+- :func:`make_mix`: a task whose every episode draws its scenario by the
+  score's weights, as gymnax environment and parameters.
+- :class:`MultiAgentEpisodes`: the multi-agent formation's step with a
+  truncation flag and each agent's final observation.
+
+Every wrapper here keeps the true reward of the step as ``info["raw_reward"]``,
+in the task's own units, whatever their order, and ``ScaledEnv``
+(``target_gym.scaled``) does the same. Outside every fingerprint
+(``provenance``): a change here stales no record.
+"""
+
 import warnings
-from typing import Callable, Optional, Type
+from typing import Any, Callable, NamedTuple, Optional, Type
 
 import gymnasium as gym
 import jax
 import jax.numpy as jnp
 import numpy as np
-from flax import serialization
+from flax import serialization, struct
 from gymnasium import spaces
+from gymnax.environments import environment
+from gymnax.wrappers.purerl import GymnaxWrapper
 
 from target_gym.base import EnvParams
+
+__all__ = [
+    "GymnasiumEnv",
+    "MeasuredReward",
+    "MixParams",
+    "MixState",
+    "MultiAgentEpisodes",
+    "ScenarioMix",
+    "ScoredReward",
+    "ScoredState",
+    "Window",
+    "make_mix",
+    "scored_window",
+]
 
 
 class GymnasiumEnv(gym.Env):
@@ -16,6 +54,15 @@ class GymnasiumEnv(gym.Env):
 
     Build it with ``target_gym.make_gymnasium(name)``, which passes the scored
     parameters. ``env_params=None`` falls back to ``jax_env.default_params``.
+
+    Seeds: ``reset(seed=s)`` starts the episode from the key
+    ``jax.random.split(jax.random.PRNGKey(s))[1]``, and each later reset and
+    step splits a fresh key from it. An unseeded first reset draws its key from
+    Gymnasium's ``np_random``, seeded from the operating system's entropy, so
+    copies made apart (``gymnasium.vector.SyncVectorEnv`` reset with no seed)
+    start in different worlds. A Gymnasium seed does not name the episode
+    ``tg.score`` runs on that seed: the score builds its keys apart
+    (``benchmark.seed_keys``), on its own parameters, and reads its own window.
     """
 
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 60}
@@ -75,7 +122,8 @@ class GymnasiumEnv(gym.Env):
         self.frames = []
         self.screen = None
         self.clock = None
-        self.key = jax.random.PRNGKey(0)
+        # Set by the first reset: from its seed, or from ``np_random``.
+        self.key = None
 
     def reset(self, seed: Optional[int] = None, options: Optional[dict] = None):
         # Seeds Gymnasium's ``np_random``, which the API promises after a
@@ -83,6 +131,10 @@ class GymnasiumEnv(gym.Env):
         super().reset(seed=seed)
         if seed is not None:
             self.key = jax.random.PRNGKey(seed)
+        elif self.key is None:
+            # Unseeded, ``np_random`` is seeded from the system's entropy, so
+            # two copies do not replay one world.
+            self.key = jax.random.PRNGKey(int(self.np_random.integers(2**31 - 1)))
         # A fresh subkey per call, so unseeded episodes start differently.
         self.key, key = jax.random.split(self.key)
         obs, self.state = self.jax_env.reset_env(key, self.env_params)
@@ -184,3 +236,377 @@ def gym_wrapper_factory(jax_env_class: Type) -> Type[GymnasiumEnv]:
         stacklevel=2,
     )
     return _class_wrapper(jax_env_class)
+
+
+# ---------------------------------------------------------------------------
+# The measured reward
+# ---------------------------------------------------------------------------
+
+
+def _with_raw(info, reward):
+    """``info`` with the step's true reward kept as ``raw_reward``, unless a
+    wrapper further in has already kept it."""
+    return {**info, "raw_reward": info.get("raw_reward", reward)}
+
+
+def _measured(out):
+    *head, info = out
+    info = _with_raw(info, head[2])
+    head[2] = info["measured_reward"]
+    return (*head, info)
+
+
+class _ForwardingWrapper(GymnaxWrapper):
+    def __getattr__(self, name):
+        # Ajax slides its auto-reset under this layer, and copies it before
+        # ``_env`` is set; a copy asks for dunders first.
+        if name == "_env" or name.startswith("__"):
+            raise AttributeError(name)
+        return getattr(self._env, name)
+
+
+class _GymnaxMeasured(_ForwardingWrapper):
+    def step_env(self, key, state, action, params):
+        return _measured(self._env.step_env(key, state, action, params))
+
+    def step(self, key, state, action, params=None):
+        return _measured(self._env.step(key, state, action, params))
+
+
+class _GymnasiumMeasured(gym.Wrapper):
+    def step(self, action):
+        obs, reward, terminated, truncated, info = self.env.step(action)
+        info = _with_raw(info, reward)
+        return obs, float(info["measured_reward"]), terminated, truncated, info
+
+
+def MeasuredReward(env):
+    """``env`` with ``info["measured_reward"]`` as its reward: the cost a plant
+    computes from its own sensors, which a learner trains on (docs/rl-protocol.md,
+    section 2). ``tg.score`` reads the true reward, kept as
+    ``info["raw_reward"]``.
+
+    ``env`` is ``tg.make``'s gymnax environment (``reset``/``step`` with a key
+    and params, jittable) or a Gymnasium one (``tg.make_gymnasium``)::
+
+        env, params = tg.make("cstr")
+        env = MeasuredReward(env)            # gymnax: jit, vmap, scan
+        gym_env = MeasuredReward(tg.make_gymnasium("cstr"))
+    """
+    if isinstance(env, gym.Env):
+        return _GymnasiumMeasured(env)
+    return _GymnaxMeasured(env)
+
+
+# ---------------------------------------------------------------------------
+# The scored objective as a reward
+# ---------------------------------------------------------------------------
+
+
+class Window(NamedTuple):
+    """The steps a score reads of an episode, and its edge charge
+    (``evaluation.Evaluation``'s fields): the first ``unscored_steps`` are
+    not read, then ``scored_steps`` are (the rest of the episode when None).
+    ``edge_charge`` names the environment's method valuing its store, charged
+    for what it lost across the window and credited for a gain with
+    ``edge_credit``."""
+
+    unscored_steps: int = 0
+    scored_steps: Optional[int] = None
+    edge_charge: Optional[str] = None
+    edge_credit: bool = False
+
+
+def scored_window(name: str) -> Window:
+    """Task ``name``'s :class:`Window` as ``tg.score`` reads it: its declared
+    evaluation, or, for a task scored on runs (the reactor), the whole episode
+    with the run's edge charge valued from the reset."""
+    from target_gym import evaluation, registry, scoring_runs
+
+    if name in scoring_runs.PROTOCOLS:
+        p = scoring_runs.PROTOCOLS[name]
+        return Window(0, None, p.edge_charge, p.edge_credit)
+    ev = evaluation.of(registry.get(name))
+    return Window(ev.unscored_steps, ev.scored_steps, ev.edge_charge, ev.edge_credit)
+
+
+@struct.dataclass
+class ScoredState:
+    """The wrapped environment's state, the steps taken in the episode, and
+    the store's value where the scored window starts."""
+
+    env_state: Any
+    steps: jax.Array
+    start_value: jax.Array
+
+    @property
+    def time(self):
+        return self.env_state.time
+
+
+class ScoredReward(environment.Environment):
+    """``env`` with a reward whose undiscounted return over an episode is minus
+    the scored objective in total form: the scored window's length times the
+    cost ``tg.score`` reads of the episode (``evaluation.episode_cost``).
+
+    - Steps outside the scored window (a burn-in, a tail after it) give 0;
+      ``mask_unscored=False`` keeps their reward.
+    - At the window's last step, or where the episode ends inside it, the
+      store's value lost across the window is charged (and a gain credited
+      where the task credits one), read on the true state as the score reads it.
+    - A trip's charge is in the step's reward already, as in the score; a trip
+      in an unscored step is masked with it.
+
+    The window is task ``name``'s (:func:`scored_window`), or ``evaluation``
+    (an ``evaluation.Evaluation`` or a :class:`Window`). The same shaping is
+    applied to ``info["measured_reward"]``, so ``MeasuredReward`` and
+    ``ScaledEnv`` may sit on either side; the charge is divided by the reward
+    scale of a ``ScaledEnv`` inside. ``info["edge_charge"]`` is the charge, and
+    ``info["scored_step"]`` whether the step is in the window.
+
+    The window counts steps from the reset, so an episode should be the task's
+    own (``tg.make``, or :func:`make_mix`). It is a gymnax environment:
+    ``step`` auto-resets as gymnax's does.
+    """
+
+    def __init__(
+        self,
+        env,
+        name: Optional[str] = None,
+        evaluation=None,
+        mask_unscored: bool = True,
+    ):
+        if (name is None) == (evaluation is None):
+            raise ValueError("give either the task's name or an evaluation")
+        w = scored_window(name) if evaluation is None else evaluation
+        self._env = env
+        self.window = Window(
+            w.unscored_steps, w.scored_steps, w.edge_charge, w.edge_credit
+        )
+        self.mask_unscored = mask_unscored
+        self._store = None if w.edge_charge is None else getattr(env, w.edge_charge)
+        self._scale = float(getattr(env, "reward_scale", 1.0))
+
+    def __getattr__(self, name):
+        if name == "_env" or name.startswith("__"):
+            raise AttributeError(name)
+        return getattr(self._env, name)
+
+    @property
+    def default_params(self):
+        return self._env.default_params
+
+    def action_space(self, params=None):
+        return self._env.action_space(params)
+
+    def observation_space(self, params=None):
+        return self._env.observation_space(params)
+
+    def _value(self, state, params):
+        return jnp.float32(0.0) if self._store is None else self._store(state, params)
+
+    def reset_env(self, key, params):
+        obs, state = self._env.reset_env(key, params)
+        start = jnp.asarray(self._value(state, params), jnp.float32)
+        return obs, ScoredState(state, jnp.int32(0), start)
+
+    def is_truncated(self, state, params):
+        return self._env.is_truncated(state.env_state, params)
+
+    def is_terminated(self, state, params):
+        return self._env.is_terminated(state.env_state, params)
+
+    def step_env(self, key, state, action, params):
+        obs, inner, reward, terminated, info = self._env.step_env(
+            key, state.env_state, action, params
+        )
+        k, (u, n, edge, credit) = state.steps, self.window
+        in_window = k >= u if n is None else (k >= u) & (k < u + n)
+        ends = terminated | self._env.is_truncated(inner, params)
+        last = in_window & (ends if n is None else ends | (k == u + n - 1))
+        start = state.start_value
+        charge = jnp.float32(0.0)
+        if edge is not None:
+            value = jnp.asarray(self._value(inner, params), jnp.float32)
+            if u >= 1:  # valued after the step before the window
+                start = jnp.where(k == u - 1, value, start)
+            lost = start - value
+            lost = lost if credit else jnp.maximum(lost, 0.0)
+            charge = jnp.where(last, lost, 0.0) / self._scale
+
+        def shape(r):
+            kept = r if not self.mask_unscored else jnp.where(in_window, r, 0.0)
+            return kept - charge
+
+        info = _with_raw(info, reward)
+        if "measured_reward" in info:
+            info["measured_reward"] = shape(info["measured_reward"])
+        info |= {"edge_charge": charge, "scored_step": in_window}
+        state = ScoredState(inner, k + 1, start)
+        return obs, state, shape(reward), terminated, info
+
+
+# ---------------------------------------------------------------------------
+# A per-episode draw over the scenarios
+# ---------------------------------------------------------------------------
+
+
+@struct.dataclass
+class MixParams:
+    """A task's parameters, one row per scenario on a leading axis, each
+    scenario's weight, and the scenarios' names in that order."""
+
+    rows: Any
+    weights: jax.Array
+    names: tuple = struct.field(pytree_node=False)
+
+
+@struct.dataclass
+class MixState:
+    """The episode's state, its scenario's parameters and the scenario's index
+    in ``MixParams.names``."""
+
+    env_state: Any
+    params: Any
+    scenario: jax.Array
+
+    @property
+    def time(self):
+        return self.env_state.time
+
+
+class ScenarioMix(environment.Environment):
+    """``env`` whose every episode draws its scenario from ``params.weights``:
+    the reset spends the first half of its key on the draw and resets ``env``
+    on that scenario's parameters with the second. Steps run on the episode's
+    scenario, and ``info["scenario"]`` is its index. Build it with
+    :func:`make_mix`. It does not render."""
+
+    #: The environment's methods that read a state, served on the episode's.
+    _STATE_METHODS = ("stored_value", "reward_terms", "get_obs")
+
+    def __init__(self, env, params: MixParams):
+        self._env, self._params = env, params
+
+    def __getattr__(self, name):
+        if name == "_env" or name.startswith("__"):
+            raise AttributeError(name)
+        inner = getattr(self._env, name)
+        if name in self._STATE_METHODS:
+            return lambda state, params=None, **kw: inner(
+                state.env_state, state.params, **kw
+            )
+        return inner
+
+    @property
+    def default_params(self) -> MixParams:
+        return self._params
+
+    @property
+    def name(self) -> str:
+        return f"{getattr(self._env, 'name', type(self._env).__name__)}-mix"
+
+    def _first(self, params):
+        params = self._params if params is None else params
+        return jax.tree.map(lambda x: x[0], params.rows)
+
+    def action_space(self, params=None):
+        return self._env.action_space(self._first(params))
+
+    def observation_space(self, params=None):
+        return self._env.observation_space(self._first(params))
+
+    def reset_env(self, key, params):
+        draw, key = jax.random.split(key)
+        n = len(params.names)
+        i = jax.random.choice(draw, n, p=params.weights)
+        row = jax.tree.map(lambda x: x[i], params.rows)
+        obs, state = self._env.reset_env(key, row)
+        return obs, MixState(state, row, i)
+
+    def step_env(self, key, state, action, params):
+        obs, inner, reward, terminated, info = self._env.step_env(
+            key, state.env_state, action, state.params
+        )
+        info = {**info, "scenario": state.scenario}
+        return obs, state.replace(env_state=inner), reward, terminated, info
+
+    def is_truncated(self, state, params):
+        return self._env.is_truncated(state.env_state, state.params)
+
+    def is_terminated(self, state, params):
+        return self._env.is_terminated(state.env_state, state.params)
+
+
+def make_mix(name: str, **overrides):
+    """``(env, params)`` for task ``name`` with a scenario drawn at every reset,
+    by the weights ``tg.score`` gives them (``certified.weights``: on the
+    reactor, its four folded scenarios). Each scenario runs ``tg.make(name,
+    scenario=s, **overrides)``'s parameters. Every task with scenarios has
+    one, overhead_crane included, which ``tg.make_stream`` refuses::
+
+        env, params = make_mix("hvac")
+        obs, state = env.reset(key, params)          # gymnax, jittable
+        gym_env = GymnasiumEnv(*make_mix("hvac"))    # Gymnasium
+
+    A task is scored on all its scenarios at their weights, so training on
+    this mix trains on the distribution the score reads, episode by episode.
+    """
+    from target_gym import api, certified
+
+    weights = certified.weights(name)
+    rows = [api.make(name, scenario=s, **overrides)[1] for s in weights]
+    stacked = jax.tree.map(lambda *xs: jnp.stack([jnp.asarray(x) for x in xs]), *rows)
+    w = jnp.asarray(list(weights.values()), jnp.float32)
+    params = MixParams(rows=stacked, weights=w / w.sum(), names=tuple(weights))
+    return ScenarioMix(api.make(name)[0], params), params
+
+
+# ---------------------------------------------------------------------------
+# Truncation and the final observation for the multi-agent formation
+# ---------------------------------------------------------------------------
+
+
+class MultiAgentEpisodes:
+    """``FormationMARL``'s JaxMARL step with what an auto-resetting step owes a
+    learner: ``info["terminated"]`` (a trip that ends the episode, with
+    ``params.continuing = False``), ``info["truncated"]`` (the time limit, where
+    a learner bootstraps) and ``info["final_observation"]``, each agent's
+    observation before the reset. ``dones`` and everything else are
+    ``FormationMARL``'s, on the same keys.
+
+    ``env = MultiAgentEpisodes(FormationMARL())``. It lives here, not in the
+    formation's package, whose every module is hashed into its stamp."""
+
+    def __init__(self, env):
+        self._env = env
+
+    def __getattr__(self, name):
+        if name == "_env" or name.startswith("__"):
+            raise AttributeError(name)
+        return getattr(self._env, name)
+
+    def step(self, key, state, actions, params=None):
+        params = self._env.default_params if params is None else params
+        # The keys ``FormationMARL.step`` uses, so the episodes are its own.
+        key, key_reset = jax.random.split(key)
+        obs_st, state_st, rewards, dones, info = self._env.step_env(
+            key, state, actions, params
+        )
+        # ``base.failure_kernel``: a trip ends the episode only where the
+        # plant is not continuing and does not restart in place.
+        continuing = jnp.asarray(getattr(params, "continuing", False), bool)
+        in_place = jnp.asarray(getattr(params, "restart_in_place", False), bool)
+        terminated = jnp.asarray(info["tripped"], bool) & ~continuing & ~in_place
+        truncated = (state_st.time >= params.max_steps_in_episode) & ~terminated
+        done = dones["__all__"]
+        obs_re, state_re = self._env.reset(key_reset, params)
+        state = jax.tree.map(lambda re, st: jnp.where(done, re, st), state_re, state_st)
+        obs = {a: jnp.where(done, obs_re[a], obs_st[a]) for a in self._env.agents}
+        info = {
+            **info,
+            "terminated": terminated,
+            "truncated": truncated,
+            "final_observation": obs_st,
+        }
+        return obs, state, rewards, dones, info
