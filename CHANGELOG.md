@@ -20,6 +20,12 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   the retired ID ran. `v1.frozen()` lists the current version of each task, and
   `v1.superseded()` lists the retired manifests.
 
+### Fixed
+
+- `overhead_crane` renders its clip, and `env.save_video` works on it. Every
+  environment now takes `save_video` from `RegistryExperts`, which no
+  fingerprint hashes, so `overhead_crane-v1` is unchanged.
+
 ## [0.9.0] - 2026-12-22 (beta)
 
 0.9.0 is a beta, as 0.8.0 was. The scored suite grows from five tasks to eleven:

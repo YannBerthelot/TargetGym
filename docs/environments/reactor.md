@@ -82,9 +82,9 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Baselines
 
-The expert is the task's shipped controller, frozen as its reference.
+The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `c8289a8bbd` (reactor-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `c8289a8bbd` (reactor-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 40 for a line on every seed (4 scenarios of 10 seeds) and of 1200 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (USD a step) | Saving | Interval | `baseload` | `edf_daily` | `krsko_slow` | `fast_return` | Trips |
 |---|---|---|---|---|---|---|---|---|
@@ -97,6 +97,8 @@ Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `c8289a8bb
 PPO trained 30 runs of 204,800 steps in 179 s on 24 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
 SAC trained 30 runs of 204,800 steps in 16936.3 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The record does not name the Python and the JAX its lines ran on.
 
 The room, the best line's saving over the expert, is +68.6 % [+53.2 %, +71.7 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 

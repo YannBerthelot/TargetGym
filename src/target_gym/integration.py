@@ -6,7 +6,8 @@ import jax.numpy as jnp
 #: Steps taken by name, beside the fixed-step Euler and Runge-Kutta families:
 #: ``(field, y, h, drift) -> (y after h, aux)``, with ``field(y) -> (dy/dt,
 #: aux)``. ``"<name>_<N>"`` takes N of them over ``delta_t``. Open: a caller
-#: may register its own.
+#: may register its own, and a stepper registered from outside this module is
+#: in no provenance fingerprint, so a change to it stales no record.
 STEPPERS: dict = {}
 
 
@@ -81,11 +82,13 @@ def integrate_dynamics(
     drift: Optional[Callable] = None,
 ):
     """
-    General integrator for ODEs.
+    General integrator for ODEs, over ``delta_t`` in N equal substeps.
 
     Supports:
-    - Second-order dynamics (velocities + accelerations) if `velocities` and `compute_acceleration` are given.
-    - First-order dynamics (positions + velocities) if `compute_velocity` is given.
+    - First-order dynamics if `compute_velocity` is given.
+    - Second-order dynamics if `velocities` and `compute_acceleration` are given.
+      There "euler_N" is the semi-implicit (symplectic) Euler: the velocity
+      steps first, and the position steps with the new velocity.
 
     Args:
         positions: jnp.ndarray, current position/state
@@ -98,9 +101,10 @@ def integrate_dynamics(
         compute_velocity: function (p) -> velocity, required for 1st-order
 
     Returns:
-        new_velocities (or None if 1st-order),
-        new_positions,
-        metrics (from the last step)
+        First-order: ``(new_positions, metrics)``. Second-order:
+        ``(new_velocities, new_positions, metrics)``. ``metrics`` is stacked
+        over the substeps (``lax.scan``), substeps first: take ``[-1]`` for the
+        last substep's.
     """
 
     # Parse method string

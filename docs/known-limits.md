@@ -15,6 +15,11 @@ its card, under "What it does not model".
   agent. A scenario with a small share, such as hvac's cold snap, moves the
   headline little and has a wide interval of its own. A seed within the task's
   noise floor is a tie.
+- **Five rooms on four seeds.** The MPC lines of `wind_turbine`,
+  `overhead_crane`, `plane3d_racetrack`, `plane` and `unstable_cstr` ran on
+  seeds 200 to 203 of each scenario alone, against the reference on the same
+  windows, so their rooms and intervals rest on four seeds. Each card marks
+  that line's cost with its seeds and gives the reference's cost there.
 - **The room is an upper bound for a deployed controller, not a ceiling for
   the score.** Each card's room is the saving of an MPC that reads only the
   observation. It plans on the task's own model, which no plant's controller
@@ -24,8 +29,13 @@ its card, under "What it does not model".
   its source. A price or a band with no published source says so on the card.
 - **Learned policies.** The PPO and SAC lines on the cards are a small first
   slice: 30 runs each of about 200,000 steps with one set of hyperparameters.
-  They lose to the reference on every frozen task. They show the tasks can be
-  trained on, not what reinforcement learning can reach on them.
+  One beats its reference: on `cement_kiln`, PPO saves 10.1 % [4.8 %, 16.0 %]
+  with no trip. Every other learned line on the eleven scored tasks costs more
+  than the reference, often far more: on `plane`, PPO crashes in 415 of its
+  2,700 episodes, and on `unstable_cstr` 22 of PPO's 30 runs settle on one
+  policy that costs about 124 times the reference. These lines say what one
+  cheap budget reached, not what reinforcement learning can reach on the
+  tasks.
 
 ## Shared findings, fixed in the first v2 batch
 
@@ -37,7 +47,8 @@ reported here and fixed together in the first batch of `<task>-v2` versions.
   charges each trip its restart's whole downtime as a lump and restarts the
   plant on the same window clock. A policy that trips again and again is
   charged more downtime than its window holds: on the reactor, a PPO run trips
-  hundreds of times in a 7-day window. Rankings and rooms are unchanged, since
+  hundreds of times in a 7-day window (a card's Trips column counts the
+  episodes with a trip, not the trips). Rankings and rooms are unchanged, since
   such a policy loses to the reference by far either way.
 - **The shared estimator reads one step late.** The MPC on the observation
   estimates the hidden state with `target_gym.estimation`, whose update steps
@@ -67,8 +78,9 @@ reported here and fixed together in the first batch of `<task>-v2` versions.
 
 ## Reproducing a number
 
-The frozen records were run on CPU, with the Python and JAX versions each
-record names. A run on another machine, another JAX version or a GPU agrees up
+The frozen records were run on CPU. Eight of the eleven name the Python and
+JAX versions their lines ran on. The records of `hvac`, `cstr` and `reactor`
+name only the JAX each learned line trained on, and their cards say so. A run on another machine, another JAX version or a GPU agrees up
 to floating-point rounding, which can move a seed's cost slightly; in a study
 of the wind turbine's MPC, a GPU episode came within 4 % of the CPU one. One
 line moves more: the cost of doing nothing on `wind_turbine` moves by up to
@@ -108,7 +120,7 @@ Two aircraft tasks under review have an MPC line on the observation whose room
 is still an open question:
 
 - `plane3d_heading`: the MPC costs 698 % more than the reference
-  [-2,924 %, +1,519 %] on seeds 200 to 203 of each scenario, and one episode
+  [-1,519 %, +2,924 %] on seeds 200 to 203 of each scenario, and one episode
   sets that number. On `long_zone` seed 202 it holds the throttle at 0 and the
   pitch at 0.53 from about step 375 of 600, and costs 598 a step against about
   1.0 for the reference, with no trip. On the other four scenarios it is
@@ -119,14 +131,6 @@ is still an open question:
   yet show whether the task has room.
 
 Both lines are in `src/target_gym/data/unscored_lines/`.
-
-## Clips
-
-`overhead_crane` has no clip in 0.9.0, and `env.save_video` raises
-`AttributeError` on the crane. The crane's renderer is written but not wired
-into the environment, and wiring the renderer in changes the files that
-fingerprint `overhead_crane-v1`, so the clip comes with the task's next version.
-Every other environment renders.
 
 ## Stability
 

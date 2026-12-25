@@ -51,13 +51,19 @@ Given by picker on 2026-11-27:
 ## The owner's readings
 
 Given by picker on 2026-11-28, on the v1 task pages. They say how four items
-are read.
+are read. A later reading, of 2026-12-25, follows the table.
 
 | Item | Answer | Reading |
 |---|---|---|
 | 5, room | "Observation-only MPC" | The room comes from an MPC on the true model that estimates the hidden state from the observations. An MPC that reads the hidden state does not count; its numbers are context, like the ceiling. |
 | 7, speed | "Per episode in a batch" | The time is one episode's share of a vmapped batch, not one episode run alone. |
 | 2 and 3, score and expert | "Source every price first" | A task waits until every price that trades one goal against another has a published source. The unit a task is scored in is not such a price. Its expert is frozen only after that, since the cost picks the expert's rung. |
+
+Given by picker on 2026-12-25, on the docs audit's recommended answer.
+
+| Item | Answer | Reading |
+|---|---|---|
+| 2 and 3, score and expert | "Approve all" | The reading of 2026-11-28 was not applied as a gate to the frozen tasks: nine of the eleven froze with some trade-off prices unsourced. Eight of those cards note the owner's acceptance at freeze time, with who accepted the unsourced prices and when. The card of `unstable_cstr` notes no acceptance, and the unsourced band of `unstable_cstr` stands under this reading. All those unsourced prices stand. Each card lists every price with its source, or "ours, not sourced". |
 
 ## How a task becomes v1
 
