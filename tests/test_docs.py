@@ -356,3 +356,34 @@ def test_documentation_still_describes_the_code():
             text=True,
         )
         assert result.returncode == 0, script + "\n" + result.stdout + result.stderr
+
+
+DOCS_SITE = "https://yannberthelot.github.io/TargetGym/latest/"
+
+
+def test_readme_images_load_from_absolute_urls_off_the_raw_file_server():
+    """Every image the README shows loads wherever the README is read.
+
+    The README is also PyPI's project description, where a relative path such
+    as ``videos/x.webp`` resolves against pypi.org and breaks. GitHub serves a
+    relative path from raw.githubusercontent.com, which Safari can load too
+    slowly to show (iCloud Private Relay shares the per-IP rate limit). So each
+    image is an absolute https URL that is not on the raw file server. A clip
+    on the docs site names a file in ``videos/``, which the docs build
+    publishes as committed (``docs/videos`` links to it); the site's
+    ``images/`` are drawn at build time.
+    """
+    readme = (ROOT / "README.md").read_text()
+    sources = re.findall(r'<img[^>]*\ssrc="([^"]+)"', readme)
+    sources += re.findall(r"!\[[^\]]*\]\(([^)\s]+)", readme)
+    assert sources, "found no image in README.md"
+    relative = [s for s in sources if not s.startswith("https://")]
+    assert not relative, f"README images with a relative path: {relative}"
+    raw = [s for s in sources if "raw.githubusercontent.com" in s or "/raw/" in s]
+    assert not raw, f"README images on GitHub's raw file server: {raw}"
+    for src in sources:
+        if src.startswith(DOCS_SITE + "videos/"):
+            path = src[len(DOCS_SITE) :]
+            assert (ROOT / path).is_file(), (
+                f"{src} names {path}, which is not committed"
+            )
