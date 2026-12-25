@@ -14,8 +14,11 @@ fingerprint of each part its score depends on:
   shipped expert's gains and code for a task with no frozen reference.
 
 ``tests/test_v1_freeze.py`` fails when any part moves. A frozen task never
-changes: a change becomes ``<task>-v2`` beside it. The manifest records the
-development stamp (``reactor-v10``) the task froze at.
+changes: a change becomes ``<task>-v2`` beside it. A refactor that
+``scripts/prove_identity.py`` proves leaves the task's computation unchanged
+updates the parts in place instead, and lists the proof under ``restamps``
+(docs/task-protocol.md, "Re-stamping a refactor in place"). The manifest records
+the development stamp (``reactor-v10``) the task froze at.
 
 ``import target_gym`` registers every frozen task with Gymnasium, so
 ``gymnasium.make("TargetGym/<task>-v1")`` finds it, on the episode its score
