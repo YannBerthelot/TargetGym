@@ -106,3 +106,12 @@ def test_agreement_reads_z_scores_where_there_is_noise():
     assert math.isnan(a["z"][1])  # no noise on either side
     assert a["rel"][1] == pytest.approx(0.2)  # |2 - 2.5| / 2.5
     assert a["max_rel"] == pytest.approx(0.2)
+
+
+def test_an_error_at_float_rounding_counts_as_no_noise():
+    # Deterministic runs on both sides still differ by float32 rounding, and a
+    # mean of equal float32 values carries an error near 1e-15: no z-score.
+    a = bench.agreement([0.1576004], [0.0], [0.1576005], [3.5e-18])
+    assert math.isnan(a["z"][0])
+    assert a["z_sd"] is None and a["max_abs_z"] is None
+    assert a["max_rel"] == pytest.approx(1e-7 / 0.1576005, rel=1e-3)

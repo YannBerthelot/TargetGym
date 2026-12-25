@@ -114,13 +114,15 @@ def to_go(cost, t, a, b, start, end, credit):
 
 def agreement(v, se_v, g, se_g):
     """State values ``v`` against runs on ``g``: per state a z-score where
-    either side has an error (NaN where neither has), and the relative
-    difference."""
+    either side has noise left (NaN where neither has), and the relative
+    difference. An error under ``1e-6`` of the value is float rounding, not
+    noise: deterministic runs in float32 differ by about that much."""
     v, se_v, g, se_g = (np.asarray(x, float) for x in (v, se_v, g, se_g))
     se = np.hypot(se_v, se_g)
+    scale = np.maximum(np.maximum(np.abs(v), np.abs(g)), 1e-12)
     with np.errstate(divide="ignore", invalid="ignore"):
-        z = np.where(se > 0, (v - g) / se, np.nan)
-    rel = np.abs(v - g) / np.maximum(np.maximum(np.abs(v), np.abs(g)), 1e-12)
+        z = np.where(se > 1e-6 * scale, (v - g) / se, np.nan)
+    rel = np.abs(v - g) / scale
     noisy = z[~np.isnan(z)]
     return {
         "z": z.tolist(),
@@ -452,7 +454,9 @@ def part_truth(task, name):
     calls = []
     for k in range(SIZE["truth"] * SIZE["truth_n"] // n):
         with clock({}) as c:
-            v = certified.value(task, pol, s, method="mc", episodes=n, seed=TRUTH_SEED + k)
+            v = certified.value(
+                task, pol, s, method="mc", episodes=n, seed=TRUTH_SEED + k
+            )
         calls.append(c | val(v))
     return {"episodes": n, "calls": calls}
 
@@ -575,6 +579,353 @@ def run(task, out, quick, retry):
     progress(len(names), len(names))
 
 
+# --- the analysis ----------------------------------------------------------------
+
+
+def _load(out, task):
+    folder = pathlib.Path(out) / task
+    return {
+        json.loads(f.read_text())["part"]: json.loads(f.read_text())
+        for f in sorted(folder.glob("*.json"))
+    }
+
+
+def _dof(method, episodes):
+    """Degrees of freedom of one reported error: RQMC's 8 replicates, MC's
+    episodes."""
+    return episodes - 1 if method == "mc" else 7
+
+
+def _z(a, se_a, b, se_b):
+    se = math.hypot(se_a, se_b)
+    if se == 0:
+        return 0.0 if a == b else None
+    return (a - b) / se
+
+
+def _calls(rows):
+    return {
+        "means": [c["mean"] for c in rows],
+        "ses": [c["se"] for c in rows],
+        "wall": float(np.mean([c.get("wall", np.nan) for c in rows])),
+        "cpu": float(np.mean([c.get("cpu", np.nan) for c in rows])),
+    }
+
+
+def _replicates(rows, method, episodes, truth):
+    """One estimator's replicates against the truth: pooled value, honesty,
+    bias and coverage (where the truth is fine enough to judge)."""
+    c = _calls(rows)
+    mean, se = pool(c["means"], c["ses"])
+    rms = float(np.sqrt(np.mean(np.square(c["ses"]))))
+    dof = _dof(method, episodes)
+    out = c | {
+        "mean": mean,
+        "se": se,
+        "rms_se": rms,
+        "episodes": episodes,
+        "honesty": honesty(c["means"], c["ses"], dof),
+        "trip_rate": float(np.mean([r["trip_rate"] or 0.0 for r in rows])),
+    }
+    if truth is not None:
+        out["bias_z"] = _z(mean, se, truth["mean"], truth["se"])
+        out["cpu_to_1pct"] = cpu_to(c["cpu"], rms, truth["mean"])
+        if rms > 0 and truth["se"] < rms / 3:
+            out["coverage_z"] = coverage(c["means"], c["ses"], truth["mean"], 1.96)
+            out["coverage_t"] = coverage(
+                c["means"], c["ses"], truth["mean"], t_mult(dof)
+            )
+    return out
+
+
+def analyse(task, raw):
+    """The plan's statistics for one task, from its saved parts."""
+    res = {k: v["result"] for k, v in raw.items()}
+    any_part = next(iter(raw.values()))
+    out = {"scenario": any_part["scenario"], "auto": auto(task),
+           "methods": methods(task), "peak_rss_gb": max(
+               v["machine"]["peak_rss_gb"] for v in raw.values()),
+           "seconds": sum(v["seconds"] for v in raw.values()),
+           "missing": [p for p in parts(task) if p not in res]}  # fmt: skip
+    truth = {}
+    for pol in POLICIES:
+        t = res.get(f"truth:{pol}")
+        if t:
+            c = _calls(t["calls"])
+            mean, se = pool(c["means"], c["ses"])
+            truth[pol] = c | {"mean": mean, "se": se, "episodes": t["episodes"],
+                              "honesty": honesty(c["means"], c["ses"],
+                                                 t["episodes"] - 1)}  # fmt: skip
+    out["truth"] = truth
+    out["precision"] = {
+        pol: {
+            m: _replicates(r["calls"], m, r["episodes"], truth.get(pol))
+            | {"build": r["build"]}
+            for m in methods(task)
+            if (r := res.get(f"precision:{pol}:{m}"))
+        }
+        for pol in POLICIES
+    }
+    out["value"] = {}
+    for pol in POLICIES:
+        rows = (res.get(f"value:{pol}") or {}).get("calls", [])
+        for row in rows:
+            if pol in truth:
+                row["z"] = _z(row["mean"], row["se"], truth[pol]["mean"],
+                              truth[pol]["se"])  # fmt: skip
+        out["value"][pol] = rows
+    out["suite"] = res.get("suite")
+    out["evaluator"] = (res.get("evaluator") or {}).get("builds")
+    out["scaling"] = {}
+    for m in methods(task):
+        rows = (res.get(f"scaling:{m}") or {}).get("rows", [])
+        pts = [(r["episodes"], r["call"]["se"], r["call"]["cpu"]) for r in rows]
+        rep = out["precision"].get("reference", {}).get(m)
+        if rep:
+            pts.append((rep["episodes"], rep["rms_se"], rep["cpu"]))
+        pts.sort()
+        ok = [(n, e) for n, e, _ in pts if e and e > 0]
+        out["scaling"][m] = {
+            "episodes": [p[0] for p in pts], "se": [p[1] for p in pts],
+            "cpu": [p[2] for p in pts],
+            "slope": slope(*zip(*ok)) if len(ok) > 1 else None,
+        }  # fmt: skip
+    g = res.get("gap")
+    if g:
+        m, n = g["build"]["method"], g["build"]["episodes"]
+        gaps = [c["gap"] | {k: c[k] for k in ("wall", "cpu")} for c in g["calls"]]
+        unpaired = [math.hypot(c["plant"]["se"], c["design"]["se"]) for c in g["calls"]]
+        paired_se = [x["se"] for x in gaps]
+        out["gap"] = {
+            "plant": g["plant"], "method": m, "episodes": n,
+            "call": g["gap_call"], "build": g["build"],
+            "replicates": _replicates(gaps, m, n, None),
+            "pairing_gain": float(np.mean(np.square(unpaired))
+                                  / max(np.mean(np.square(paired_se)), 1e-300)),
+        }  # fmt: skip
+    out["state"] = {}
+    for pol in POLICIES:
+        s = res.get(f"state:{pol}")
+        if not s:
+            continue
+        st, mid = s["start"], s["middle"]
+        if pol in truth:
+            st["z"] = _z(st["mean"], st["se"], truth[pol]["mean"], truth[pol]["se"])
+        mid["per_state_wall"] = mid["call"]["wall"] / mid["build"]["states"]
+        mid["agreement"] = agreement(
+            mid["value"], mid["se"], mid["runs_on"], mid["runs_on_se"]
+        )
+        for k in ("value", "se", "reset_memory", "reset_memory_se", "runs_on",
+                  "runs_on_se"):  # fmt: skip
+            mid.pop(k)
+        mid["agreement"].pop("rel")
+        mid["agreement"]["z"] = [z for z in mid["agreement"]["z"] if not math.isnan(z)]
+        out["state"][pol] = {
+            k: s[k] for k in ("window", "steps", "store", "credit", "keyed")
+        } | {"start": st, "middle": mid}
+    return out
+
+
+def summary(tasks):
+    """The four claims across tasks, and pooled coverage."""
+    out_of_band, biased, covered, starts, middles = [], [], {}, [], []
+    for task, t in tasks.items():
+        for pol, ms in t["precision"].items():
+            for m, r in ms.items():
+                h = r["honesty"]
+                if h["ratio"] is not None and not h["lo"] <= h["ratio"] <= h["hi"]:
+                    out_of_band.append(f"{task} {pol} {m} {h['ratio']:.2f}")
+                if r.get("bias_z") is not None and abs(r["bias_z"]) > 3:
+                    biased.append(f"{task} {pol} {m} z={r['bias_z']:.1f}")
+                kind = "mc" if m == "mc" else "rqmc"
+                for k in ("coverage_z", "coverage_t"):
+                    if k in r:
+                        covered.setdefault(f"{kind} {k}", []).append(r[k])
+        for pol, rows in t["value"].items():
+            for r in rows:
+                if r.get("z") is not None and abs(r["z"]) > 3:
+                    biased.append(
+                        f"{task} {pol} value {r['method']} {r['episodes']} z={r['z']:.1f}"
+                    )
+        for pol, s in t["state"].items():
+            z = s["start"].get("z")
+            if z is not None and abs(z) > 3:
+                starts.append(f"{task} {pol} z={z:.1f}")
+            a = s["middle"]["agreement"]
+            sd, mx = a["z_sd"], a["max_abs_z"]
+            if (sd is not None and not 0.7 <= sd <= 1.4) or (mx or 0) > 4:
+                middles.append(f"{task} {pol} sd={sd} max={mx}")
+            elif sd is None and a["max_rel"] > 1e-4:  # past float32 rounding
+                middles.append(f"{task} {pol} rel={a['max_rel']:.2g}")
+    return {
+        "H1_out_of_band": out_of_band, "H2_biased": biased,
+        "H3_disagree": middles, "H4_start_off": starts,
+        "coverage": {k: {"mean": float(np.mean(v)), "intervals": 16 * len(v)}
+                     for k, v in covered.items()},
+    }  # fmt: skip
+
+
+def _round(x, digits=6):
+    if isinstance(x, dict):
+        return {k: _round(v, digits) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_round(v, digits) for v in x]
+    if isinstance(x, float) and x != 0 and math.isfinite(x):
+        return round(x, digits - 1 - int(math.floor(math.log10(abs(x)))))
+    return x
+
+
+def assemble(out, data):
+    folders = sorted(p.name for p in pathlib.Path(out).iterdir() if p.is_dir())
+    tasks = {t: analyse(t, raw) for t in folders if (raw := _load(out, t))}
+    first = json.loads(next(pathlib.Path(out).glob("*/*.json")).read_text())
+    m = first["machine"]
+    doc = {
+        "about": "Time and precision of target_gym.certified's value oracles "
+        "(docs/value-oracle-costs.md), from scripts/value_oracle_bench.py.",
+        "machine": {k: m[k] for k in ("cpu", "threads", "python", "jax", "host")},
+        "sizes": first["size"],
+        "summary": summary(tasks),
+        "tasks": tasks,
+    }
+    import re
+
+    text = json.dumps(clean(_round(doc)), indent=1)
+    # A list of numbers on one line.
+    flat = re.sub(r"\[\s+([-\d.eE+,\snul]+?)\s+\]", lambda m: "[" + re.sub(
+        r"\s+", " ", m.group(1)) + "]", text)  # fmt: skip
+    pathlib.Path(data).write_text(flat + "\n")
+
+
+# --- the page's tables ------------------------------------------------------------
+
+
+def _f(x, digits=2, none="n/a"):
+    """``x`` to ``digits`` significant figures, plainly."""
+    if x is None:
+        return none
+    if x == 0:
+        return "0"
+    mag = int(math.floor(math.log10(abs(x))))
+    d = max(digits - 1 - mag, 0)
+    return f"{round(x, d):,.{d}f}".replace(",", " ")
+
+
+def _table(head, rows):
+    lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    return "\n".join(lines + ["| " + " | ".join(r) + " |" for r in rows])
+
+
+def _value_row(task, t):
+    calls = t["value"].get("reference") or []
+    autos = [c for c in calls if c["asked_method"] == "auto"]
+    if not autos:
+        return None
+    first = {c["asked"]: c for c in reversed(autos[:-1])}
+    big, again = autos[-2], autos[-1]
+    return [task, big["method"], _f(first[min(first)]["wall"]),
+            _f(big["wall"]), _f(big["compile"]), _f(big["cpu"]), _f(again["wall"]),
+            str(big["episodes"])]  # fmt: skip
+
+
+def tables(data):
+    tasks = data["tasks"]
+    out = {}
+    out["value-time"] = _table(
+        ["Task", "Method", "64 episodes", "1 024 episodes", "of it compiling",
+         "CPU", "Again", "Episodes"],
+        [r for t, d in tasks.items() if (r := _value_row(t, d))],
+    )  # fmt: skip
+    rows = []
+    for task, t in tasks.items():
+        ev = {b["episodes"]: b for b in t["evaluator"] or []}
+        s = t["state"].get("reference", {}).get("middle")
+        g = t.get("gap")
+        big = ev.get(max(ev)) if ev else None
+        rows.append([
+            task, _f(big["wall"]) if big else "n/a",
+            _f(big["calls"][1]["wall"]) if big else "n/a",
+            _f(g["call"]["wall"]) if g else "n/a",
+            _f(s["build"]["wall"]) if s else "n/a",
+            _f(1000 * s["per_state_wall"]) if s else "n/a",
+        ])  # fmt: skip
+    out["evaluator-time"] = _table(
+        ["Task", "Evaluator build", "Each call", "gap", "StateEvaluator build",
+         "Per state (ms)"], rows)  # fmt: skip
+    rows = []
+    for task, t in tasks.items():
+        row = [task, t["auto"]]
+        for m in ("mc", "rqmc", "rqmc+anti", "rqmc+kl"):
+            cells = [t["precision"].get(p, {}).get(m) for p in POLICIES]
+            row.append(
+                ", ".join(_f(c["honesty"]["ratio"]) if c else "n/a" for c in cells)
+                if any(cells)
+                else ""
+            )
+        zs = [abs(r["bias_z"]) for ms in t["precision"].values() for r in ms.values()
+              if r.get("bias_z") is not None]  # fmt: skip
+        row.append(_f(max(zs)) if zs else "n/a")
+        rows.append(row)
+    out["honesty"] = _table(
+        ["Task", "auto", "mc", "rqmc", "rqmc+anti", "rqmc+kl", "Largest bias z"],
+        rows)  # fmt: skip
+    rows = []
+    for task, t in tasks.items():
+        ref = t["precision"].get("reference", {})
+        tr = t["truth"].get("reference")
+        cells = [_f(ref[m].get("cpu_to_1pct")) if m in ref else "" for m in
+                 ("mc", "rqmc", "rqmc+anti", "rqmc+kl")]  # fmt: skip
+        sl = t["scaling"].get(compiled_method(task), {}).get("slope")
+        rows.append([task, _f(tr["mean"], 4) if tr else "n/a", *cells, _f(sl)])
+    out["efficiency"] = _table(
+        ["Task", "Value", "mc", "rqmc", "rqmc+anti", "rqmc+kl", "Slope"], rows
+    )
+    rows = []
+    for task, t in tasks.items():
+        cell = []
+        for pol in POLICIES:
+            s = t["state"].get(pol)
+            if not s:
+                cell.append(["n/a"] * 3)
+                continue
+            a = s["middle"]["agreement"]
+            mid = (f"{_f(a['z_sd'])}, {_f(a['max_abs_z'])}" if a["z_sd"] is not None
+                   else f"exact, {_f(a['max_rel'])} rel.")  # fmt: skip
+            cell.append([_f(s["start"].get("z")), mid,
+                         _f(s["middle"]["memory_median_rel"])])  # fmt: skip
+        rows.append([task, *(f"{r} / {n}" for r, n in zip(*cell))])
+    out["state"] = _table(
+        ["Task", "Start z", "Middle: z sd, largest z", "Reset memory: median rel."],
+        rows)  # fmt: skip
+    rows = []
+    for task, t in tasks.items():
+        g = t.get("gap")
+        if not g:
+            continue
+        r = g["replicates"]
+        rows.append([task, g["plant"], f"{_f(r['mean'], 3)} +- {_f(r['se'])}",
+                     _f(r["honesty"]["ratio"]), _f(g["pairing_gain"])])  # fmt: skip
+    out["gap"] = _table(["Task", "Plant", "Gap", "Ratio", "Pairing gain"], rows)
+    return out
+
+
+def write_tables(data, page, check):
+    """Fill the page's ``<!-- table:NAME -->`` blocks; with ``check``, only
+    report the ones that differ."""
+    import re
+
+    text = pathlib.Path(page).read_text()
+    new = text
+    for name, body in tables(json.loads(pathlib.Path(data).read_text())).items():
+        block = re.compile(rf"<!-- table:{name} -->\n.*?<!-- /table -->", re.S)
+        fill = f"<!-- table:{name} -->\n{body}\n<!-- /table -->"
+        new = block.sub(lambda _: fill, new)
+    if check:
+        return new == text
+    pathlib.Path(page).write_text(new)
+    return True
+
+
 # --- the command line ------------------------------------------------------------
 
 
@@ -591,6 +942,13 @@ def main() -> None:
     p.add_argument("name")
     p.add_argument("--out", required=True)
     p.add_argument("--quick", action="store_true")
+    s = sub.add_parser("assemble")
+    s.add_argument("out")
+    s.add_argument("--data", default=str(DATA))
+    t = sub.add_parser("tables")
+    t.add_argument("--data", default=str(DATA))
+    t.add_argument("--page", default=str(PAGE))
+    t.add_argument("--check", action="store_true")
     args = a.parse_args()
     global SIZE
     if getattr(args, "quick", False):
@@ -600,6 +958,10 @@ def main() -> None:
         run(args.task, args.out, args.quick, args.retry)
     elif args.cmd == "part":
         run_part(args.task, args.name, args.out)
+    elif args.cmd == "assemble":
+        assemble(args.out, args.data)
+    elif not write_tables(args.data, args.page, args.check):
+        sys.exit(f"{args.page}'s tables differ from {args.data}: run tables")
 
 
 if __name__ == "__main__":

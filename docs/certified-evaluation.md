@@ -11,6 +11,11 @@ standard error, to whatever precision you pay for. Use it to:
 - compare two policies whose gap is smaller than ten seeds can resolve;
 - measure the sim-to-real gap on [hidden plants](transfer-track.md).
 
+[Value oracles: cost and precision](value-oracle-costs.md) measures how long
+each entry point takes on every task, checks that its error bar holds, and
+shows recipes: checking a critic, ground-truth advantages, a paired comparison
+of two policies, stopping once the error is small enough, and hidden plants.
+
 ## The value of a policy
 
 ```python

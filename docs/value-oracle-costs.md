@@ -137,3 +137,236 @@ with the run that shows the result, and the pattern across tasks decides.
 ## Results
 
 Work in progress: the measurements are running on bob.
+
+### Time
+
+<!-- table:value-time -->
+<!-- /table -->
+
+<!-- table:evaluator-time -->
+<!-- /table -->
+
+### Is the error bar honest?
+
+<!-- table:honesty -->
+<!-- /table -->
+
+### Precision per CPU second
+
+<!-- table:efficiency -->
+<!-- /table -->
+
+### The value of a state
+
+<!-- table:state -->
+<!-- /table -->
+
+### Hidden plants
+
+<!-- table:gap -->
+<!-- /table -->
+
+## Usage examples
+
+Each example runs on its own, on cstr, in under a minute on two cores. Swap in
+your task, your policy and more episodes. A policy goes in as `tg.score` takes
+it: `policy(obs) -> action`, or an object with `reset()` and
+`step(memory, obs) -> (action, memory)` like `tg.make_reference(task)`.
+
+### Check a learned critic against the oracle
+
+A critic predicts the cost still to come from a state. `values_at` gives the
+true value at a batch of states, with its standard error, so the critic's
+error can be read against the oracle's own noise. Draw the states from your
+policy's rollouts, and pass the policy's memory at each state: the value of a
+state depends on what the policy carries (an integral, a filter), not only on
+the plant.
+
+```python
+# doc: records -- builds a frozen reference
+import jax
+import numpy as np
+
+import target_gym as tg
+from target_gym import certified
+
+task, scenario, t = "cstr", "normal", 300
+policy = tg.make_reference(task)
+env, _ = tg.make(task, scenario=scenario)
+params = policy.params(scenario)
+
+
+def visit(key):
+    """The observation, state and policy memory before step t of one run."""
+    obs, state = env.reset_env(key, params)
+
+    def step(carry, k):
+        obs, state, memory = carry
+        action, memory = policy.step(memory, obs)
+        obs, state, *_ = env.step_env(k, state, action, params)
+        return (obs, state, memory), None
+
+    keys = jax.random.split(jax.random.fold_in(key, 1), t)
+    return jax.lax.scan(step, (obs, state, policy.reset()), keys)[0]
+
+
+obs, states, memory = jax.vmap(visit)(jax.random.split(jax.random.PRNGKey(0), 32))
+truth = certified.values_at(
+    task, policy, states, obs, t, scenario, memory=memory, episodes=8
+)
+v = np.array([r.mean for r in truth])
+noise = np.sqrt(np.mean([r.se**2 for r in truth]))
+
+# The critic under test: here a stand-in, a linear fit on the observation,
+# fitted on 16 states and checked on the other 16.
+X = np.c_[np.asarray(obs), np.ones(len(v))]
+w = np.linalg.lstsq(X[:16], v[:16], rcond=None)[0]
+error = X[16:] @ w - v[16:]
+print(f"critic error {np.sqrt(np.mean(error**2)):.5f}, oracle noise {noise:.5f}")
+```
+
+A critic that reads only the observation estimates the average value over the
+states that observation allows, not the value of one simulator state. Compare
+averages over many states, or give the critic the state.
+
+### Compute ground-truth advantages
+
+The advantage of an action is what taking the action, then following the
+policy, saves over following the policy throughout: A(s, a) = Q(s, a) - V(s).
+Q(s, a) is the step's cost plus the value where the step lands, averaged over
+the step's noise. A `StateEvaluator` built once for the landing states
+evaluates every candidate action without compiling again.
+
+```python
+# doc: records -- builds a frozen reference
+import jax
+import jax.numpy as jnp
+import numpy as np
+
+import target_gym as tg
+from target_gym import certified
+from target_gym.evaluation import scored_window
+from target_gym.registry import get
+
+task, scenario, n = "cstr", "normal", 32
+policy = tg.make_reference(task)
+env, _ = tg.make(task, scenario=scenario)
+params = policy.params(scenario)
+window = scored_window(get(task), int(params.max_steps_in_episode))
+length = window.stop - window.start  # value's units: cost per step of the window
+
+obs, state = env.reset_env(jax.random.PRNGKey(0), params)
+action, after = policy.step(policy.reset(), obs)  # the policy's move, its memory after
+keys = jax.random.split(jax.random.PRNGKey(1), n)  # n draws of the step's noise
+step = jax.vmap(env.step_env, in_axes=(0, None, None, None))
+memory = jax.tree.map(lambda m: jnp.stack([m] * n), after)
+landing = step(keys, state, action, params)
+later = certified.StateEvaluator(
+    task, policy, None, scenario, landing[1], landing[0], t_min=1, memory=memory,
+    episodes=4,
+)
+
+
+def q(a):
+    """Take ``a`` at step 0, then follow the policy."""
+    obs1, state1, reward, *_ = step(keys, state, a, params)
+    v1, _, _ = later(None, state1, obs1, 1, memory=memory)
+    return float(np.mean(-np.asarray(reward) / length + v1))
+
+
+v = certified.value_at(task, policy, state, obs, 0, scenario, episodes=16).mean
+print(f"A(s, policy's move) = {q(action) - v:+.6f}")  # zero, up to noise
+print(f"A(s, 10 % smaller move) = {q(0.9 * action) - v:+.6f}")
+```
+
+Step 0 lies inside cstr's scored window. Where a step falls outside the window,
+its cost counts for nothing. On a task with an edge charge that is not
+credited, pass the store at the window's start as `start_value`.
+
+### Compare two policies, paired
+
+Two values estimated apart each carry their own noise. Run both policies on the
+same points and seeds instead, and the difference is measured episode by
+episode: `paired` gives the difference with its standard error.
+
+```python
+# doc: records -- builds a frozen reference
+from scipy import stats
+
+import target_gym as tg
+from target_gym import certified
+
+task, scenario = "cstr", "normal"
+kw = dict(method="rqmc", episodes=64, seed=0)  # the same points and seeds for both
+expert = certified.sample(task, tg.make_expert(task), scenario, **kw)
+reference = certified.sample(task, tg.make_reference(task), scenario, **kw)
+d = certified.paired(expert, reference)  # expert minus reference
+half = stats.t.ppf(0.975, 7) * d.se  # RQMC's 8 replicates: 7 degrees of freedom
+a, b = certified.estimate(expert), certified.estimate(reference)
+print(f"expert {a.mean:.4f} +- {a.se:.4f}, reference {b.mean:.4f} +- {b.se:.4f}")
+print(f"expert - reference = {d.mean:+.5f} +- {half:.5f} (95 %)")
+```
+
+The interval uses Student's t with 7 degrees of freedom, because an RQMC error
+comes from 8 replicates. With 1.96 instead, a 95 % interval holds the truth
+about 91 % of the time. With `method="mc"`, the error has one degree of freedom
+fewer than the episodes, and 1.96 is right.
+
+### Stop once the error is small enough
+
+An `Evaluator` call with a new seed runs fresh, independent episodes, so calls
+can be pooled until the error reaches a target. Each call costs the same and
+compiles nothing.
+
+```python
+# doc: records -- builds a frozen reference
+import numpy as np
+
+import target_gym as tg
+from target_gym import certified
+
+policy = tg.make_reference("cstr")
+ev = certified.Evaluator("cstr", policy, None, scenarios=["normal"], episodes=64)
+means, ses = [], []
+for seed in range(50):
+    v = ev(None, seed=seed)["design"]
+    means.append(v.mean)
+    ses.append(v.se)
+    mean, se = np.mean(means), np.sqrt(np.sum(np.square(ses))) / len(ses)
+    if len(means) >= 2 and se <= 0.001 * abs(mean):  # 0.1 % of the value
+        break
+print(f"{mean:.5f} +- {se:.5f} after {len(means)} calls of 64 episodes")
+```
+
+Stopping on an estimated error favours calls whose error came out small by
+chance. Asking for at least two calls, each with its own 8 replicates, keeps
+that effect small.
+
+### Evaluate on hidden plants
+
+A [hidden plant](transfer-track.md) is the task with its physics perturbed
+within a catalogue. `gap` measures what moving from the design model to the
+plant costs a policy, both runs on the same seeds, so the gap's error is far
+smaller than either value's. An `Evaluator` with several plants gives every
+plant's value and gap in one call.
+
+```python
+# doc: records -- builds a frozen reference
+import target_gym as tg
+from target_gym import certified, transfer
+
+policy = tg.make_reference("cstr")
+ids = transfer.list_plants("cstr", "dev", 1)[:3]
+plants = [transfer.plant(i) for i in ids]
+ev = certified.Evaluator(
+    "cstr", policy, None, scenarios=["normal"], plants=plants, episodes=64
+)
+out = ev(None, seed=0)
+print(f"design model {out['design'].mean:.4f}")
+for i, p in zip(ids, out["plants"]):
+    g = p["gap"]
+    print(f"plant {i.index}: {p['value'].mean:.4f}, gap {g.mean:+.5f} +- {g.se:.5f}")
+```
+
+For a single plant and scenario, `certified.gap(task, policy, plant, scenario)`
+gives the same gap without building an evaluator.
