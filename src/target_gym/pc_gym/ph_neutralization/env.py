@@ -61,15 +61,8 @@ from target_gym.utils import (
     stationary_innovation,
 )
 
-# Bisection steps for the pH root-find. The bracket is [0, 14], so 20 halvings
-# resolve to ~1.3e-5 pH units, three orders of magnitude finer than a pH
-# electrode, which reads to about 0.01. Bisection rather than Newton: the
-# residual is near-vertical at the equivalence point, where Newton overshoots
-# out of the bracket.
-#
-# The count is the whole cost of the environment: the scan is sequential, and
-# throughput is exactly linear in it (44 halvings give 2.03 M steps/s, 20 give
-# 4.05, 8 give 8.09). More halvings resolve digits nothing downstream can see.
+# Bisection steps for the pH root-find: 20 halvings resolve 1.3e-5 pH. Throughput is
+# linear in the count (PHYSICS.md, Code comment notes).
 PH_BISECTION_STEPS = 20
 
 # Ornstein-Uhlenbeck buffer-flow disturbance: mean-reversion rate (1/s).
@@ -80,11 +73,8 @@ BUFFER_OU_THETA = 2.0e-3
 
 @struct.dataclass
 class PHParams(EnvParams):
-    # ---- Stages (charter Amendment 3) ----
-    # Two stirred tanks in series, as strong acid neutralization is staged
-    # [P3; P5, p. 2; P7, p. 1], each holding more than 10 min of flow at the
-    # nominal steady state (about 32.8 mL/s), the retention [P4, p. 2] asks of
-    # a continuous tank. Ours, family member: 20 L each, about 10.2 min.
+    # Two stirred tanks in series [P3; P5, p. 2; P7, p. 1], 20 L each, about 10.2 min
+    # of nominal flow, above the 10 min retention [P4, p. 2] (ours).
     V_s1: float = 20000.0  # mL, stage 1
     V: float = 20000.0  # mL, stage 2, whose outlet is the discharge
 
@@ -101,11 +91,8 @@ class PHParams(EnvParams):
     Wa2: float = -3.0e-2  # M
     Wb2: float = 3.0e-2  # M
 
-    # ---- Base reagent (NaOH + NaHCO3) -- the manipulated variables ----
-    # One valve per stage [P3, pp. 4-5]. No source gives a floor on reagent
-    # flow: a dosing pump or valve can stop. The stage-1 top is ours (the rig's
-    # valve size was not found). The stage-2 trim valve is a tenth of it, as
-    # the two final elements of [P4, p. 2] (1 and 0.1 GPM).
+    # One valve per stage [P3, pp. 4-5], no source floor; the stage-1 top is ours,
+    # the stage-2 trim valve a tenth of it [P4, p. 2].
     q3_min: float = 0.0  # mL/s
     q3_max: float = 22.0  # mL/s
     q3_trim_max: float = 2.2  # mL/s
@@ -116,13 +103,8 @@ class PHParams(EnvParams):
     pK1: float = 6.35
     pK2: float = 10.25
 
-    # ---- Influent upsets (REALITY.md, "A normal day and a bad day") ----
-    # Large unknown changes in the influent's strong acid concentration from
-    # production units [P3, p. 4]: two an episode, within +-acid_upset_size of
-    # nominal, ramped over 10 min. The bad day sets them to +-20 % (ours, the
-    # "calm to rocking and reeling during one lunch break" of [P3, p. 8]); the
-    # default is the normal day, the heaviest scenario, with none (owner,
-    # 2026-11-27).
+    # Large unknown changes in the influent's strong acid concentration [P3, p. 4]:
+    # two an episode within +-acid_upset_size, ramped over 10 min. Normal day: none.
     acid_upset_size: float = 0.0  # fraction of Wa1
     acid_upset_ramp: float = 600.0  # s
     # Influent flow swings (Amendment 3), metered [P3, Figure 2]: two an
@@ -139,18 +121,14 @@ class PHParams(EnvParams):
 
     # ---- Limits (REALITY.md, "Limits"; charter rule 14) ----
     # Zone: the permit range, which the applicable guideline sets [P8]. Cited:
-    # secondary treatment's "within the limits of 6.0 to 9.0" [P11] (owner,
-    # 2026-11-25).
+    # secondary treatment's "within the limits of 6.0 to 9.0" [P11].
     permit_low: float = 6.0  # pH
     permit_high: float = 9.0  # pH
     # Timed: no single excursion outside the range over 60 min [P8], diverted
     # or not (Amendment 3). Past it is a permit violation, the task's trip.
     excursion_limit: float = 3600.0  # s
-    # Protected: no discharge below pH 5.0 to a public sewer [P9]; the field
-    # plant diverts effluent when the tank is too low [P3, pp. 4-5], into a
-    # finite basin (Amendment 3) that is pumped back to stage 1 for treatment.
-    # Overrunning the basin is a violation. Ours, family range "hours of
-    # flow": 2 h of nominal discharge; pump-back at a quarter of the influent.
+    # Protected: no discharge below pH 5.0 to a public sewer [P9]; the field plant diverts
+    # into a finite basin pumped back to stage 1 (ours: 2 h of nominal discharge).
     sewer_floor: float = 5.0  # pH
     basin_volume: float = 2.0 * 3600.0 * 32.8 / 1000.0  # L
     pumpback_flow: float = 4.15  # mL/s
@@ -162,35 +140,15 @@ class PHParams(EnvParams):
     reagent_cost_weight: float = 0.0
 
     # ---- Episode (charter rules 17 and 20) ----
-    # Established operation: both tanks on the steady state at the operator's
-    # set point. The set point is the operator's choice [P3, p. 4] and is not
-    # scored; reagent is saved by holding it nearer the permit's low limit while
-    # the discharge stays comfortably above it [P3, pp. 4-5]. Ours: 6.45, where
-    # the reference's rule places it, the lowest step of the permit's grid (6.0
-    # to the centre 7.5 in tenths of the way) at which the reference leaves the
-    # permit on none of its seeds (charter J1; owner, 2026-11-23 and 2026-11-25;
-    # reference/rows/ph_neutralization.py, PHYSICS.md section 10). An agent and
-    # the reference start the same episodes.
-    # 2 h at 5 s: longer than the 60 min excursion the permit counts [P8], with
-    # room for the upsets. Ours. The scenario suite (scenarios.py) sets which
-    # upsets run.
+    # Established operation: both tanks on the steady state at the set point 6.45,
+    # unscored (PHYSICS.md, Code comment notes). An episode is 2 h at 5 s.
     setpoint_pH: float = 6.45
     delta_t: float = 5.0
     max_steps_in_episode: int = 1440
 
     # ---- Score (charter rule 15; REALITY.md, "The operator's job") ----
-    # Keep the effluent inside the permit without overdosing reagent [P5, p. 2].
-    # In litres of reagent, the quantity the field plant tracks per shift
-    # [P3, p. 9]. No price was found, so each charge is in reagent litres, ours:
-    # - excursion_price: a minute outside the permit costs 100 minutes of the
-    #   reagent a hold uses (about 1 L/min), so leaving the zone never pays;
-    # - diversion_price: a diverted litre is pumped back and treated again,
-    #   priced above reagent (Amendment 3): 2 L per L, the reagent it takes
-    #   again (about 1 L per L with this dilute base) and the pumping;
-    # - a violation is charged as another hour at 13 L a step, 9360 L, above
-    #   the worst episode the plant survives (8879 L on its normal day under
-    #   random actions, tests/test_failure_cost_bound.py), so tripping on
-    #   purpose never pays (owner, 2026-11-27).
+    # Effluent inside the permit without overdosing reagent [P5, p. 2], in litres of
+    # reagent [P3, p. 9]; the prices are ours (PHYSICS.md, Code comment notes).
     reward_version: int = 4
     reagent_price: float = 1.0  # per L of reagent
     excursion_price: float = 100.0 / 60.0  # L per s outside the permit
@@ -204,52 +162,6 @@ class PHParams(EnvParams):
     e_floor: float = 1.5  # pH
 
 
-#: Units of the PHParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "V_s1": "mL",
-    "V": "mL",
-    "q1": "mL/s",
-    "Wa1": "mol/L",
-    "Wb1": "mol/L",
-    "q2_nominal": "mL/s",
-    "q2_noise_std": "mL/s",
-    "q2_min": "mL/s",
-    "q2_max": "mL/s",
-    "Wa2": "mol/L",
-    "Wb2": "mol/L",
-    "q3_min": "mL/s",
-    "q3_max": "mL/s",
-    "q3_trim_max": "mL/s",
-    "Wa3": "mol/L",
-    "Wb3": "mol/L",
-    "pK1": "-",
-    "pK2": "-",
-    "acid_upset_size": "-",
-    "acid_upset_ramp": "s",
-    "flow_swing": "-",
-    "window_upsets": "-",
-    "event_hold": "s",
-    "permit_low": "pH",
-    "permit_high": "pH",
-    "excursion_limit": "s",
-    "sewer_floor": "pH",
-    "basin_volume": "L",
-    "pumpback_flow": "mL/s",
-    "pH_min": "pH",
-    "precision_floor": "pH",
-    "pH_max": "pH",
-    "reagent_cost_weight": "-",
-    "setpoint_pH": "pH",
-    "reward_version": "-",
-    "reagent_price": "L/L",
-    "excursion_price": "L/s",
-    "diversion_price": "L/L",
-    "failure_cost": "L",
-    "restart_steps": "steps",
-    "e_floor": "pH",
-}
-
-
 @struct.dataclass
 class PHState(EnvState):
     Wa: float  # stage 2 (discharge) charge invariant (HIDDEN)
@@ -260,7 +172,7 @@ class PHState(EnvState):
     q3: float  # stage-1 reagent valve, mL/s
     # The permit's centre, which the observation shows as the target. The
     # operator's set point (``setpoint_pH``) is the expert's own and never scored,
-    # so the observation does not carry it (owner, 2026-11-25).
+    # so the observation does not carry it.
     target_pH: float
 
     # Influent acid strength and flow, as multiples of nominal (acid HIDDEN,

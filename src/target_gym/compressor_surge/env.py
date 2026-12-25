@@ -144,7 +144,7 @@ class CompressorSurgeParams(EnvParams):
     #: reads each move (``benchmark.target_changes``).
     setpoint_ramp_s: float = 10.0  # s
     #: The consumers' openings the demand blocks are drawn in: the normal day's,
-    #: the heaviest scenario (owner, 2026-11-27). The approaches move it down
+    #: the heaviest scenario. The approaches move it down
     #: (``scenarios.py``).
     demand_range: Tuple[float, float] = (0.7, 0.95)  # opening
     demand_block_steps: int = 200  # 20 s
@@ -165,26 +165,14 @@ class CompressorSurgeParams(EnvParams):
     surge_window: float = 15.0  # s
 
     # ---- Reset (ours) ----
-    #: Established operation (charter B5): the plant starts, and restarts
-    #: after a trip, on a control line this far right of the surge line, in
-    #: flow at speed, at the header setpoint (``established_point``). Ours, the
-    #: family's low end: about 10 % [C6], 10 to 15 % [C1].
+    #: Established operation (charter B5): the plant starts, and restarts after a
+    #: trip, this far right of the surge line in flow at speed (family low end).
     reset_margin: float = 0.10
-    #: The machine's true surge line against the map the controller reads
-    #: (``surge_flow_per_speed``): each episode's machine has its line a hidden
-    #: fraction left or right of the map's, drawn uniformly within this at the
-    #: reset. Field and shop curves differ, the line drifts with the machine's
-    #: condition [C1; C10], and invariant coordinates leave 2.6 to 7 % at low
-    #: suction pressure [C14]. Ours, inside that range. The machine differs
-    #: from its map only between its true line and the map's control line
-    #: (``on_the_map``), so it must stay under ``reset_margin``.
+    #: The machine's true surge line sits a hidden fraction, at most this, left or
+    #: right of the map's (PHYSICS.md, Code comment notes).
     line_shift_max: float = 0.05
-    #: Which tenth of that range the machine comes from: -1 draws it over the
-    #: whole range, as a user's or a training run's reset does; 0 to 9 draws it
-    #: inside tenth k, from -max up. The evaluation protocol sets it from the
-    #: seed (``CompressorSurge.params_for_seed``), so any ten consecutive seeds
-    #: hold one machine per tenth and every evaluation has machines on both
-    #: sides of the map (owner, 2026-11-24).
+    #: Which tenth of the line-shift range the machine comes from (-1: the whole
+    #: range; 0 to 9: tenth k). The evaluation sets it from the seed.
     machine_stratum: int = -1
     #: A reset point (rated speed, recycle 0.35) the reset does not read: kept
     #: for PHYSICS.md section 2's check of the equilibrium solver and for the
@@ -203,16 +191,8 @@ class CompressorSurgeParams(EnvParams):
     max_steps_in_episode: int = 1200  # 120 s
 
     # ---- Score (charter rule 15; REALITY.md, "The operator's job") ----
-    # Meet the header pressure, right of the surge line, with as little
-    # recycle as possible and no counted surge [C3, pp. 1-2; C5]. In kJ of
-    # recycle energy, the cost the margin trades against [C3, p. 1; C1]. No
-    # price was found for the rest, so each is in kJ, ours:
-    # - zone_price: a second outside the header zone costs 1,000 kJ, about 16 s
-    #   of the hold's recycle power, so failing the consumers never pays;
-    # - surge_price: each surge costs service life and efficiency [C3, p. 1],
-    #   priced at 2,000 kJ;
-    # - the trip (the counted surges) is 15 min of lost service at the worst
-    #   surviving step's cost per step.
+    # Score: header pressure met, right of the surge line, with
+    # as little recycle as possible, in kJ of recycle energy (PHYSICS.md, Code comment notes).
     reward_version: int = 3
     energy_price: float = 1.0  # per kJ of recycle energy
     zone_price: float = 1000.0  # kJ per s outside the zone
@@ -226,62 +206,6 @@ class CompressorSurgeParams(EnvParams):
     #: Version 1 only: the transmitter's reference accuracy and the envelope.
     precision_floor: float = 0.0275  # kPa
     dp_error_max: float = 20.68  # kPa
-
-
-#: Units of the CompressorSurgeParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "P01": "Pa",
-    "T01": "K",
-    "R_gas": "J/(kg K)",
-    "gamma": "-",
-    "A_c": "m^2",
-    "L_c": "m",
-    "V_p": "m^3",
-    "U_r": "m/s",
-    "psi_c0": "-",
-    "H": "-",
-    "W": "-",
-    "phi_join": "-",
-    "k_d": "kg/(s Pa^0.5)",
-    "dp_out": "Pa",
-    "k_r": "kg/(s Pa^0.5)",
-    "check_width": "Pa",
-    "N_min": "-",
-    "N_max": "-",
-    "drive_rate": "1/s",
-    "tau_N": "s",
-    "valve_open_rate": "1/s",
-    "valve_close_rate": "1/s",
-    "setpoint_block_steps": "steps",
-    "setpoint_ramp_s": "s",
-    "demand_block_steps": "steps",
-    "demand_ramp_s": "s",
-    "demand_sigma": "-",
-    "demand_theta": "1/s",
-    "demand_dev_reset_clip": "-",
-    "reset_margin": "-",
-    "line_shift_max": "-",
-    "machine_stratum": "-",
-    "N_reset": "-",
-    "x_reset": "-",
-    "reset_newton_iters": "-",
-    "soft_min_temperature": "-",
-    "time_unit_seconds": "s",
-    "reward_version": "-",
-    "energy_price": "1/kJ",
-    "zone_price": "kJ/s",
-    "surge_price": "kJ",
-    "valve_lag": "s",
-    "header_setpoint": "Pa",
-    "header_band": "Pa",
-    "surge_trip_count": "-",
-    "surge_window": "s",
-    "e_floor": "kPa",
-    "dp_error_max": "kPa",
-    "failure_cost": "kJ",
-    "restart_steps": "steps",
-    "precision_floor": "kPa",
-}
 
 
 @struct.dataclass

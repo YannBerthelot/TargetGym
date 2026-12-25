@@ -87,7 +87,7 @@ def row() -> Row:
         """kg/s on the valve for the pull and cullet charged, at the gas read."""
         return (fuel0 + (need(o[8], o[10]) - base_need) / available) * lhv / o[15]
 
-    # The levers of 2026-12-08 (docs/proposals/glass-furnace-levers.md, the recipe):
+    # The levers (docs/proposals/glass-furnace-levers.md, the recipe):
     # the boost off, raised only by its override below; the tilt held at its design
     # value, as a fixed ratio per port is changed by hand over weeks [S2; S4]; the
     # cullet drawn at the design share, trimmed by P-only averaging level control on

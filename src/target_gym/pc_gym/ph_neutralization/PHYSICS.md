@@ -75,11 +75,11 @@ family's documented range, or ours with a reason.
 | `q3_trim_max` | 2.2 | mL/s | ours, family: a tenth of stage 1's, as the 1 and 0.1 GPM final elements of [P4, p. 2] |
 | `q2_noise_std`, `BUFFER_OU_THETA` | 0.35, 2e-3 | mL/s, 1/s | ours: buffering changes are sourced [P1; P2], their size and rate are not |
 | `q2_min`, `q2_max` | 0, 2.5 | mL/s | ours: keeps the buffer flow physical |
-| `acid_upset_size`, `acid_upset_ramp` | 0, 600 | -, s | ours: large acid changes are sourced [P3, p. 4], their size is not. 0.2 on the bad day; none by default, the normal day, the heaviest scenario (owner, 2026-11-27, the RL research review's H1) |
+| `acid_upset_size`, `acid_upset_ramp` | 0, 600 | -, s | ours: large acid changes are sourced [P3, p. 4], their size is not. 0.2 on the bad day; none by default, the normal day, the heaviest scenario |
 | `flow_swing` | 0 | - | ours: influent flow swings (Amendment 3), metered [P3, Figure 2]; size not found. 0.2 on the bad day, none by default |
 | `event_hold` | 2 | h (stream) | ours: how long an influent upset holds before it ramps back, until the producing unit's batch ends; no source gives it; a window never sets it, so its upsets never return |
 | `window_upsets` | 1, 0 | - | the window's own upsets on (1), or off in a stream (0), which starts its own |
-| `permit_low`, `permit_high` | 6, 9 | pH | cited: secondary treatment, "within the limits of 6.0 to 9.0" [P11] (owner, 2026-11-25; was [P7]'s example product spec, pH 7 +- 1) |
+| `permit_low`, `permit_high` | 6, 9 | pH | cited: secondary treatment, "within the limits of 6.0 to 9.0" [P11] (was [P7]'s example product spec, pH 7 +- 1) |
 | `excursion_limit` | 3600 | s | cited: no single excursion over 60 min [P8] |
 | `sewer_floor` | 5.0 | pH | cited [P9] |
 | `basin_volume` | 236.2 | L | ours, family "hours of flow" (Amendment 3): 2 h of nominal discharge |
@@ -89,7 +89,7 @@ family's documented range, or ours with a reason.
 | `reagent_price` | 1 | L/L | ours: the score is reagent litres, the field plant's metric [P3, p. 9] |
 | `excursion_price` | 1.667 | L/s | ours: no price found; a minute outside costs 100 minutes of hold reagent |
 | `diversion_price` | 2 | L/L | ours: above reagent (Amendment 3): a diverted litre is pumped back and treated again, about 1 L of this dilute base per litre, plus the pumping |
-| `failure_cost` | 13.0 | L | ours: the 720-step restart's 9360 L is above the worst episode the plant survives, 8879 L on its normal day under random actions (`tests/test_failure_cost_bound.py`; owner, 2026-11-27). 9 L, the worst surviving step (outside, both valves full, diverting at full flow, 8.96 L), held for a step but not for that episode |
+| `failure_cost` | 13.0 | L | ours: the 720-step restart's 9360 L is above the worst episode the plant survives, 8879 L on its normal day under random actions (`tests/test_failure_cost_bound.py`). 9 L, the worst surviving step (outside, both valves full, diverting at full flow, 8.96 L), held for a step but not for that episode |
 | `restart_steps` | 720 | steps | ours: a violation is charged another hour; no fine found |
 | `e_floor` | 1.5 | pH | cited: the permit's half-width [P11], around its centre, which the observation shows; read by the time-in-band KPI only |
 | `precision_floor`, `pH_min`, `pH_max`, `reagent_cost_weight` | 0.01, 2, 12, 0 | - | the retired version-1 reward only |
@@ -118,7 +118,7 @@ and the plant runs on (D5).
 |---|---|---|
 | 0 | discharge pH, stage 2's probe (section Readings) | [P5, p. 1; P6] |
 | 1 | stage-1 reagent valve, percent | the operator's own |
-| 2 | the permit's centre, pH 7.5 | the permit [P11]; the operator's set point is the expert's own and the score never reads it, so the observation does not carry it (owner, 2026-11-25) |
+| 2 | the permit's centre, pH 7.5 | the permit [P11]; the operator's set point is the expert's own and the score never reads it, so the observation does not carry it |
 | 3 | minutes outside the permit in this excursion | the monitor [P5, p. 2; P8] |
 | 4 | stage-1 pH, its probe | a transmitter per stage [P3, pp. 4-5] |
 | 5 | stage-2 trim valve, percent | the operator's own |
@@ -143,7 +143,7 @@ point sits, not from riding the disturbances. The reference holds pH 6.45, the
 lowest set point at which it leaves the permit on none of its seeds. The ceiling
 holds the permit's edge, pH 6.00, because it knows the hidden buffer flow and acid
 strength. Placing a set point safely without that knowledge is a real control
-skill, and it is most of what this task scores (owner, 2026-11-25).
+skill, and it is most of what this task scores.
 
 | obs | meaning |
 |---|---|
@@ -179,7 +179,7 @@ drawn within its size, ramped over 10 min.
 | `bad_day` | acid strength and influent flow together, each +-20 %, the flow metered | [P3, p. 8]; acid [P3, p. 4]; flow [P3, Figure 2] |
 | `buffer_loss` | buffering falls away (nominal buffer 0) | [P1]; [P2] |
 
-**The evaluation cut** (owner, 2026-11-24): a scenario stays only if removing it
+**The evaluation cut**: a scenario stays only if removing it
 would hide a named behaviour or change which controller looks better. Each kept
 one shows one: the edge held against the unmetered buffer (`normal`), the permit
 held through an unannounced upset (`bad_day`), the steep curve (`buffer_loss`). The
@@ -190,8 +190,7 @@ on the same seeds. They are folded into the bad day. On the cut suite, under the
 6 to 8 permit then shipped, the reference was placed at 6.5 on every rung, the feedforward is kept, the best null wins 2 seeds
 of 10, and the room on seeds 200 to 209 is 1.167 (1.154 to 1.179), as on the full
 suite (1.167, 1.154 to 1.180). Windows stay 2 h: the permit's 60 min clock is the
-only trip. The scoring seeds are the ten anchor seeds 200 to 209 (owner,
-2026-11-27, "Fixed seeds, run-level bootstrap"): the stop rule that added blocks
+only trip. The scoring seeds are the ten anchor seeds 200 to 209: the stop rule that added blocks
 of 10 after each look is dropped.
 
 Probe coating [P5, pp. 2-3; P6] is documented as a bad day but has no sourced
@@ -216,8 +215,7 @@ Inside the permit only reagent counts. Adding no reagent now costs far more
 than holding the band (section 8), where the review measured it within 1.1 to
 1.4 times a perfect hold.
 
-**The tanks' capacity at the window's edges** (owner, 2026-11-28, v1 task pages,
-item 2). The two tanks hold reagent: the base above the pH an episode starts at, in
+**The tanks' capacity at the window's edges**. The two tanks hold reagent: the base above the pH an episode starts at, in
 litres of the base stream (`env.stored_capacity`, `env.stored_value`). Spent at the
 episode's end it was free: both valves shut for the last 5 min saved 4.1 % on the
 normal day, where the same cut mid-episode cost 344 %. The evaluation scores every
@@ -310,7 +308,7 @@ measured upset size from a plant was found. The owner kept D7 (2026-11-25): an
 assumed design basis does not size the task's upsets. At +-50 % acid, stage 1
 would need more than its 22 mL/s valve.
 
-**Sensitivity** (owner, 2026-11-24; `scripts/ph_sensitivity.py`). None of the 29
+**Sensitivity** (`scripts/ph_sensitivity.py`). None of the 29
 `ours` numbers has a documented family range, so the charter's sweep (B7) runs the
 shipped member alone. In its place, a sensitivity with stated spans, not sourced
 ones: each group scaled by 0.5 and 1.5, the ladder climbed afresh on each, the nulls
@@ -347,14 +345,14 @@ is the bicarbonate a hold on the edge uses that a reference held higher pays for
   holds the lowest step of the permit's grid (6.0 to the centre 7.5 in ten steps
   of 0.15) at which it leaves the permit on none of the ladder's seeds, in any
   scenario, and the ladder keeps the cheapest rung (`ladder.zone_grid`,
-  `ladder.first_without_exit`; charter J1, owner, 2026-11-23). Each candidate is
+  `ladder.first_without_exit`; charter J1). Each candidate is
   run from episodes started on
   it, and every rung takes over from the valves as the reset left them: stage 1's
   valve there depends on the buffer flow the tanks meet, which is hidden, so no
   balance gives it. Measured on 2026-11-25 on the 6 to 9 permit, of 30 episodes
   (10 seeds, three scenarios): the pi rung leaves on 30, 14, 2 and 0 at 6.0, 6.15,
   6.3 and 6.45, the feedforward and the override on 30, 13, 2 and 0. All three
-  keep 6.45, which is `setpoint_pH` (owner, 2026-11-25). (Under the 6 to 8 permit,
+  keep 6.45, which is `setpoint_pH`. (Under the 6 to 8 permit,
   in tenths, all three kept 6.5.) A seed no candidate could hold would not
   constrain a rung's placement and would be listed; here every seed is held at
   6.45, so none is.
@@ -370,10 +368,9 @@ is the bicarbonate a hold on the edge uses that a reference held higher pays for
   the steady balance (`steady_base_flow`), as the field case names [P3, p. 3].
 - The expert (`experts.py`) runs the linearised PI on stage 1 and a trim PI on
   the discharge with the same gains, to the operator's set point `setpoint_pH`,
-  which it holds in its own parameters (owner, 2026-11-25). Its demand is fed
+  which it holds in its own parameters. Its demand is fed
   forward from the metered influent (obs 6): the bias and both readings are
-  linearised at the flow the meter reads, as a loop on a metered stream is
-  (owner, 2026-11-25). The gains are tuned on the two-stage plant at its steepest
+  linearised at the flow the meter reads, as a loop on a metered stream is. The gains are tuned on the two-stage plant at its steepest
   point, the buffer off (`scripts/tune_process_experts.py`).
 
 ## 11. The oracle
@@ -390,7 +387,7 @@ diversion and trip terms are charged by the replay if a plan leaves the permit. 
 plan runs to the end of the episode, in moves of 11 steps
 (`data/oracle_horizons/ph_neutralization.json`).
 
-**The ceiling is the perfect hold** (owner, 2026-11-23), not a solve:
+**The ceiling is the perfect hold**, not a solve:
 `oracle.perfect_hold(env, params, reset_key, step_keys)` holds the discharge
 exactly on the permit's low edge, pH 6.00, through the episode those keys name
 (a seed's, as `benchmark.episode_keys` draws them; the oracle module draws none). At every step its base
@@ -402,7 +399,7 @@ plant with these flows and reads the discharge within 0.005 pH of 6.00. It reads
 the buffer flow and the acid strength, which the observation hides, and the
 buffer's next draw.
 
-**The start's inventory is counted in the ceiling** (owner, 2026-11-24). An episode
+**The start's inventory is counted in the ceiling**. An episode
 starts on the reference's set point, 6.45, where the two tanks hold base the edge
 does not need: about 1.6 L of the base stream on seeds 100 to 109 (0.5 to 2.9),
 1.9 % of the hold's reagent over 2 h, measured from 6.5 (2026-11-24). The reagent a policy adds, plus what the
@@ -525,3 +522,67 @@ The credibility check on a sourced real figure has nothing to read here. The own
 accepted a class exception on 2026-11-06: no published figure could be found or opened
 after two searches with a re-fetch check. The plan in docs/proposals/industrial-fixes.md
 says what was tried.
+
+## Code comment notes
+
+Longer reasons behind values and steps in the code, moved out of comments.
+
+- **scenarios.py: stream numbers.** The stream's numbers (docs/proposals/long-strata.md, S1; REALITY.md, "How often
+  each window occurs"). A normal day lasts a day: a large process plant meets an
+  abnormal situation almost daily [ST1]. The rest is ours, set once without tuning
+  (no source gives how long an influent upset lasts): an upset regime lasts a
+  shift, 8 h (shifts run 8 to 12 h [ST2, ST3]), and brings one upset per visit on
+  average (the buffer loss is the regime itself and brings none). An influent
+  upset holds 2 h, until the producing unit's batch ends, then ramps back.
+
+- **env.py: score prices.** Keep the effluent inside the permit without overdosing reagent [P5, p. 2].
+  In litres of reagent, the quantity the field plant tracks per shift
+  [P3, p. 9]. No price was found, so each charge is in reagent litres, ours:
+  - excursion_price: a minute outside the permit costs 100 minutes of the
+    reagent a hold uses (about 1 L/min), so leaving the zone never pays;
+  - diversion_price: a diverted litre is pumped back and treated again,
+    priced above reagent (Amendment 3): 2 L per L, the reagent it takes
+    again (about 1 L per L with this dilute base) and the pumping;
+  - a violation is charged as another hour at 13 L a step, 9360 L, above
+    the worst episode the plant survives (8879 L on its normal day under
+    random actions, tests/test_failure_cost_bound.py), so tripping on
+    purpose never pays.
+- **env.py: episode and set point.** Established operation: both tanks on the steady state at the operator's
+  set point. The set point is the operator's choice [P3, p. 4] and is not
+  scored; reagent is saved by holding it nearer the permit's low limit while
+  the discharge stays comfortably above it [P3, pp. 4-5]. Ours: 6.45, where
+  the reference's rule places it, the lowest step of the permit's grid (6.0
+  to the centre 7.5 in tenths of the way) at which the reference leaves the
+  permit on none of its seeds (charter J1;
+  reference/rows/ph_neutralization.py, PHYSICS.md section 10). An agent and
+  the reference start the same episodes.
+  2 h at 5 s: longer than the 60 min excursion the permit counts [P8], with
+  room for the upsets. Ours. The scenario suite (scenarios.py) sets which
+  upsets run.
+- **env.py: sewer floor.** Protected: no discharge below pH 5.0 to a public sewer [P9]; the field
+  plant diverts effluent when the tank is too low [P3, pp. 4-5], into a
+  finite basin (Amendment 3) that is pumped back to stage 1 for treatment.
+  Overrunning the basin is a violation. Ours, family range "hours of
+  flow": 2 h of nominal discharge; pump-back at a quarter of the influent.
+- **env.py: acid upsets.** Large unknown changes in the influent's strong acid concentration from
+  production units [P3, p. 4]: two an episode, within +-acid_upset_size of
+  nominal, ramped over 10 min. The bad day sets them to +-20 % (ours, the
+  "calm to rocking and reeling during one lunch break" of [P3, p. 8]); the
+  default is the normal day, the heaviest scenario, with none.
+- **env.py: reagent valves.** One valve per stage [P3, pp. 4-5]. No source gives a floor on reagent
+  flow: a dosing pump or valve can stop. The stage-1 top is ours (the rig's
+  valve size was not found). The stage-2 trim valve is a tenth of it, as
+  the two final elements of [P4, p. 2] (1 and 0.1 GPM).
+- **env.py: stages.** Two stirred tanks in series, as strong acid neutralization is staged
+  [P3; P5, p. 2; P7, p. 1], each holding more than 10 min of flow at the
+  nominal steady state (about 32.8 mL/s), the retention [P4, p. 2] asks of
+  a continuous tank. Ours, family member: 20 L each, about 10.2 min.
+- **env.py: bisection.** Bisection steps for the pH root-find. The bracket is [0, 14], so 20 halvings
+  resolve to ~1.3e-5 pH units, three orders of magnitude finer than a pH
+  electrode, which reads to about 0.01. Bisection rather than Newton: the
+  residual is near-vertical at the equivalence point, where Newton overshoots
+  out of the bracket.
+  
+  The count is the whole cost of the environment: the scan is sequential, and
+  throughput is exactly linear in it (44 halvings give 2.03 M steps/s, 20 give
+  4.05, 8 give 8.09). More halvings resolve digits nothing downstream can see.
