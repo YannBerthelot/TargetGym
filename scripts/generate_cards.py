@@ -77,7 +77,7 @@ ROOM = (
 
 
 def _pct(x) -> str:
-    return "n.m." if x is None or x != x else f"{100.0 * x:+.1f} %"
+    return "n.m." if x is None or x != x else f"{100.0 * x:+,.1f} %"
 
 
 def _scoring_text(scoring: dict, unit: str) -> str:

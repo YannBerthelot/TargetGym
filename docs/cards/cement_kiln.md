@@ -30,7 +30,7 @@ Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a820e21be
 | Expert (the frozen reference) | 16.09 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | 0 |
 | MPC on the observation | 14.11 | +12.3 % | [+6.3 %, +17.6 %] | +12.3 % | 0 |
 | PPO, 30 runs | 14.47 | +10.1 % | [+4.8 %, +16.0 %] | +10.1 % | 0 |
-| SAC, 30 runs | 155.5 | -866.4 % | [-1568.0 %, -324.3 %] | -866.4 % | 59 |
+| SAC, 30 runs | 155.5 | -866.4 % | [-1,568.0 %, -324.3 %] | -866.4 % | 59 |
 
 PPO trained 30 runs of 204,800 steps in 146.9 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
