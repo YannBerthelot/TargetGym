@@ -7,15 +7,13 @@ horizontal axis, the trolley's, with the rope length fixed during travel.
 
 Contract for `target_gym.overhead_crane`. Method: `docs/PHYSICS_METHODOLOGY.md`.
 
-## Status: scored, joined 2026-12-08
+## Status: scored
 
-The owner picked the crane's build on 2026-12-08 from the sim-to-real specs
-(`docs/proposals/new-tasks-specs.md`, page 5) and, after the room probe, its
-three open choices: the expert is S08's published architecture, the shaped move
-with the camera's swing damping; the off-centre pick weighs 0.1; and every
-unsourced figure below is accepted as ours, listed on the card. It joined the
-scored suite on its build branch, where its v1 record runs; its freeze lands
-after the 0.8.0 tag.
+The crane is built from the sim-to-real specs
+(`docs/proposals/new-tasks-specs.md`, page 5). Its three open choices: the expert is S08's published
+architecture, the shaped move with the camera's swing damping; the off-centre pick weighs 0.1; and every
+unsourced figure below is accepted as ours, listed on the card. The task is in
+the scored suite.
 
 ## 1. Model
 
@@ -68,8 +66,8 @@ leaves the load behind, within `2 a_max / g`.
 | `restart_steps` | the window plus 5 min (1200 + 6000) | ours |
 
 The drive's figures come from a 30-ton crane, larger than the 250 to 5 000 kg
-Konecranes C-series class the spec first named; the owner accepted them as the
-crane's on 2026-12-08.
+Konecranes C-series class the spec first named; they are taken as the
+crane's.
 
 ## 3. Task design
 
@@ -111,7 +109,7 @@ so nothing at the end can be gamed.
 **Scenarios** (`scenarios.py`, all ours): `long_move`, a 3 to 5 m rope over a
 6 to 12 m move; `short_move`, a 6 to 10 m rope over 2 to 5 m; and `off_centre`,
 any rope and move with the load already swinging 0.05 to 0.2 m from an
-off-centre pick. Weights 0.45, 0.45 and 0.1 (owner, 2026-12-08). A 0.3 m start
+off-centre pick. Weights 0.45, 0.45 and 0.1. A 0.3 m start
 tripped the shipped expert once in 4 096 episodes, at a 10 m rope (peak 0.498 m
 of the 0.5 m trip), so the draw stops at 0.2 m.
 
@@ -136,7 +134,7 @@ distance, the swing's squared amplitude and the trolley's speed, each priced a
 step of crane time per band). `observation_only_mpc` feeds it the shared
 estimator's belief from the laser, the drive's speed and the camera.
 
-**Probe** (2026-12-08, design plant with noise, seeds 200 to 203 paired with the
+**Probe** (design plant with noise, seeds 200 to 203 paired with the
 expert on the same seeds): the observation-only MPC saves 23.3 % [21.1, 25.5] on
 long moves, 17.7 % [6.2, 29.1] on short ones and 21.0 % [12.0, 29.9] on
 off-centre picks over the shipped expert, 21.0 % [16, 26] weighted. The v1
@@ -176,7 +174,7 @@ included.
 | `L` | | 1 cm | the hoist's encoder | ours |
 | `theta` | 0.001 rad | | the sway camera | ours |
 
-## Unsourced, accepted by the owner on 2026-12-08
+## Unsourced figures, accepted as ours
 
 "Accept all, noted": the 50 ms decision; the landed rule's 2 cm/s trolley
 speed; the 0.5 m trip and the 5 min recovery; the off-centre swing of 0.05 to

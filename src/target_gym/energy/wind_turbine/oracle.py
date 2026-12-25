@@ -17,8 +17,7 @@ section 5.4), run by ``target_gym.oracles.controller.Oracle``:
   (``rotor_ahead``), and on the episode's own path for the ceiling
   (``ceiling_data``), which knows the turbulence ahead as a ceiling may; the
   gust and the de-rate as the episode carries them (their own clocks, the
-  gust's size, the de-rate's level and end), not the params' (owner,
-  2026-11-23);
+  gust's size, the de-rate's level and end), not the params';
 - objective: the score's lost production against the available power (the
   rating, timed curtailment included, or the wind at peak Cp), a one-sided
   epigraph row, and the pitch system's wear, an absolute row on the pitch's
@@ -225,7 +224,7 @@ def wind_step(env, p, x, v, t, task, widths):
     if path is None:
         # Each event as the episode carries it (env.py, ``step_env``): its own
         # clock, the gust's size and the de-rate's level and end, so the plan
-        # sees the episode's curtailment, not the params' (owner, 2026-11-23).
+        # sees the episode's curtailment, not the params'.
         derate_t0, derate_c0, level, until = derate
         t_gust = (now + t + 1 - gust_c0) * p.delta_t
         t_derate = (now + t + 1 - derate_c0) * p.delta_t
@@ -256,7 +255,7 @@ TRIM_MARGIN = 1.0e-5
 def trim_plan(env, p, task, x0, moves):
     """A ceiling plan's ``moves`` (steps, 2) from the state ``x0`` on the data
     ``task``, with the torque trimmed to what the converter delivers on the
-    plant's exact tables (owner, 2026-11-24).
+    plant's exact tables.
 
     The solver's model reads Cp and Ct smoothed (K2), so a plan that rests on
     the set point there ends over it on the exact tables (by 0.8 to 11 kW of
@@ -523,11 +522,11 @@ def ceiling_data(env, p, state, step_keys, run_as=scored_run):
     )  # fmt: skip
 
 
-#: K11h's window for the overspeed level, steps (protocol Amendment 6, owner
-#: 2026-11-23): the time the pitch rate limit needs to take back a 2-sigma gust,
+#: K11h's window for the overspeed level, steps: the time the pitch rate limit
+#: needs to take back a 2-sigma gust,
 #: dbeta = 2 sigma (dtau/dv) / |dtau/dbeta| at the reset's operating point, over
 #: the registered mean winds, 13 to 25 m/s, where the pitch regulates. Longest
-#: at 13 m/s, 1.28 s, so 6 steps of 0.25 s. Fixed before any run; nearer rated
+#: at 13 m/s, 1.28 s, so 6 steps of 0.25 s. Nearer rated
 #: the pitch sits on its fine stop and the linear formula overstates it.
 HOLD_WINDOW = 6
 
@@ -607,10 +606,8 @@ FILTERED = (
     "v_mean",
 )
 
-#: The observing MPC's horizon, 0.25 s steps: 30 s, the horizon the item-5 probe
-#: measured the room at (docs/proposals/v1-wind-turbine.md), in place of the
-#: horizon file's 66.5 s. A solve's cost grows with the horizon, and at 30 s a
-#: window already takes about 6.5 h on bob.
+#: The observing MPC's horizon, 0.25 s steps: 30 s. A solve's cost grows with
+#: the horizon, and at 30 s a window already takes about 6.5 h.
 OBSERVING_HORIZON = 120
 
 

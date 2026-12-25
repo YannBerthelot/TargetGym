@@ -151,7 +151,7 @@ So the sourced mechanism, alkali vapour, attacks a hotter crown less, up to the 
 own limit near 1600 to 1620 C [S13; S47; TR5]. Wear against crown temperature in air-fired
 furnaces, an activation energy, and campaign life against crown temperature: not found
 (searched again 2026-12-05, every figure above read twice). Crown wear has no family
-price, and the crown is a limit, not a price (owner, 2026-12-06): the plant's override
+price, and the crown is a limit, not a price: the plant's override
 holds the hottest face 5 K under 1620 C.
 
 **Quality, read late.** Float lines inspect the cut glass at the cold end: scanners

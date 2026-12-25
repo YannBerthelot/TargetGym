@@ -26,7 +26,7 @@ The recipe ([S08], section 3.3, and the spec's page 5):
 searched.
 
 The shipped expert (``make_overhead_crane_expert``) is all four steps, the
-architecture S08 published (owner, 2026-12-08, "ZVD + P + swing damping").
+architecture S08 published ("ZVD + P + swing damping").
 ``zvd_expert(swing_damping=False)`` is steps 1 to 3 alone, the open-loop
 shaper with position feedback the spec first named.
 """

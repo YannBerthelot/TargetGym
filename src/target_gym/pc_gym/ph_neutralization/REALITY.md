@@ -121,7 +121,7 @@ volume of 250,000 m3 with one tank, 316 m3 with two, 40.7 m3 with three,
   excursion over 60 minutes [P8]. This is a timed limit. The range itself is
   set by the applicable guideline, not by this section [P8]; the federal
   secondary treatment standard sets 6.0 to 9.0 [P11], which the task's permit
-  takes (owner, 2026-11-25).
+  takes.
 - Discharge to a public sewer works: no discharge with pH lower than 5.0,
   unless the works is designed for it [P9]. This is a hard limit.
 - Field case: any tank discharge below the low environmental pH limit, however

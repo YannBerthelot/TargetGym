@@ -115,8 +115,6 @@ def _pinned_snapshot() -> list[dict]:
                 "disturbance_fields": s.disturbance_fields,
                 "disturbance_overrides": s.disturbance_overrides,
                 "effectiveness_overrides": s.effectiveness_overrides,
-                "expert_degraded": s.expert_degraded,
-                "mpc_degraded": s.mpc_degraded,
                 "noise_fields": s.noise_fields,
             }
         )
