@@ -15,15 +15,19 @@ Contract (sources in src/target_gym/plane/REALITY.md and PHYSICS.md):
   1 500 s.
 - Score (rule 15). Speed inside +-10 kt of the assigned speed [AIM 4-4-12]. In a
   level change, climb or descend at no less than 500 fpm [AIM 4-4-10]: the
-  altitude band is +-65 ft [RVSM] about a level that closes at 500 fpm from
+  altitude band is +-100 ft [ACS IR.III.B.S4], the levels being 3 400 to
+  7 300 m, below the RVSM airspace where +-65 ft applies (audit
+  tasks-aircraft-7, owner 2026-12-25), about a level that closes at 500 fpm from
   the clearance, so the band travels with that profile. Within 1 000 ft of the level, no more than
   1 500 fpm [AIM 4-4-10], charged past that edge in 500 fpm widths, half the
   AIM's 500 to 1 500 fpm range.
+- Turbulence. The light zone's sigma from the sharp-edged gust load at the
+  middle level, 5 350 m, on the 290 KCAS schedule, as ``plane``'s at FL330.
 
 Hand-derived numbers: 2 000 ft = 609.6 m; 500 fpm = 2.54 m/s, so 60 s after the
 clearance the profile is 609.6 - 152.4 = 457.2 m short of the level. Not having
-moved, the aircraft is 152.4 m behind the profile, 132.588 m past its +-19.812 m
-band, (132.588 / 19.812)^2 = 44.79 per second. 2 000 fpm
+moved, the aircraft is 152.4 m behind the profile, 121.92 m past its +-30.48 m
+band, (121.92 / 30.48)^2 = 16.0 per second. 2 000 fpm
 within 1 000 ft is 500 fpm past 1 500, (500 / 500)^2 = 1.0 per second.
 """
 
@@ -167,7 +171,7 @@ def test_climbing_faster_than_500_fpm_costs_nothing():
 def test_not_starting_a_cleared_climb_is_charged_past_the_500_fpm_profile():
     params = _params()
     env, state = _state(params, 360, BASE)
-    assert float(-env.compute_reward(state, params)) == pytest.approx(44.79, rel=1e-3)
+    assert float(-env.compute_reward(state, params)) == pytest.approx(16.0, rel=1e-3)
 
 
 def test_more_than_1500_fpm_within_1000_ft_of_the_level_is_charged():
@@ -189,6 +193,20 @@ def test_after_a_speed_clearance_the_band_is_about_the_new_speed():
     _, below = _state(params, 610, level, cas=old - 5.0 * KT)
     assert float(-env.compute_reward(edge, params)) == pytest.approx(0.0, abs=1e-3)
     assert float(-env.compute_reward(below, params)) == pytest.approx(0.25, rel=5e-3)
+
+
+def test_the_light_zone_is_derived_at_the_middle_level():
+    """dn/dw = rho V S a / (2 m g) at 5 350 m, the middle of 3 400 to 7 300 m,
+    on the 290 KCAS schedule. ISA at 5 350 m: 253.38 K, rho 0.7086 kg/m3, a
+    319.1 m/s; 290 KCAS is M 0.602 there, so V = 192.1 m/s. The swept wing's
+    slope at M 0.602 is 5.56 per rad [PHYSICS.md 4] and the tail adds 0.64, so
+    a = 6.21 per rad and dn/dw = 0.7086 x 192.1 x 122.6 x 6.21 / (2 x 73 500 x
+    9.81) = 0.0718 g per m/s. A minute is 60 V / L = 21.6 scale lengths of
+    533.4 m, whose expected range is 2 sqrt(2 ln 21.6) = 4.96 standard
+    deviations, so 0.2 g peak to peak [BEA447 Figure 24's usual level] needs
+    0.2 / (4.96 x 0.0718) = 0.562 m/s."""
+    _, params = tg.make("plane_energy")
+    assert float(params.turbulence_sigma) == pytest.approx(0.562, rel=0.01)
 
 
 @pytest.mark.medium

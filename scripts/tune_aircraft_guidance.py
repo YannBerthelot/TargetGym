@@ -163,9 +163,15 @@ FLIGHT_LEVELS = {
         (29_000 * 0.3048, 33_000 * 0.3048, 35_000 * 0.3048),
         (73_500.0, 78_000.0),
     ),
-    "plane3d_racetrack": ((3_000.0, 5_500.0, 8_000.0), (73_500.0,)),
-    "plane3d_heading": ((3_000.0, 5_500.0, 8_000.0), (73_500.0,)),
-    "plane_energy": ((3_400.0, 5_350.0, 7_300.0), (73_500.0,)),
+    "plane3d_racetrack": ((3_000.0, 5_500.0, 8_000.0), (73_500.0, 78_000.0)),
+    "plane3d_heading": ((3_000.0, 5_500.0, 8_000.0), (73_500.0, 78_000.0)),
+    "plane_energy": ((3_400.0, 5_350.0, 7_300.0), (73_500.0, 78_000.0)),
+    "plane_sine": ((3_000.0, 5_500.0, 8_000.0), (73_500.0, 78_000.0)),
+    "plane3d_circle": ((3_000.0, 5_500.0, 8_000.0), (73_500.0, 78_000.0)),
+    "plane3d_figure8": ((3_000.0, 5_500.0, 8_000.0), (73_500.0, 78_000.0)),
+    # wake_surf is left out: its follower flies in the lead's wake, which
+    # upsets it at idle. Its two aircraft are plane's airframe on plane's
+    # M 0.78 schedule at plane's levels, so plane's rows are theirs.
 }
 THROTTLES = (-1.0, -0.5, 0.0, 0.5, 1.0)
 
@@ -194,14 +200,16 @@ def flight_test_levels(name, levels, masses, seconds=240):
             climbs = []
             for thr in THROTTLES:
                 _, s = env.reset_env(key, p)
+                ac = getattr(s, "follower", s)  # wake_surf flies the follower
                 speed = float(
-                    jnp.sqrt(s.x_dot**2 + getattr(s, "y_dot", 0.0) ** 2 + s.z_dot**2)
+                    jnp.sqrt(ac.x_dot**2 + getattr(ac, "y_dot", 0.0) ** 2 + ac.z_dot**2)
                 )
                 integ, log = 0.0, []
                 for _ in range(seconds):
+                    ac = getattr(s, "follower", s)
                     v = float(
                         jnp.sqrt(
-                            s.x_dot**2 + getattr(s, "y_dot", 0.0) ** 2 + s.z_dot**2
+                            ac.x_dot**2 + getattr(ac, "y_dot", 0.0) ** 2 + ac.z_dot**2
                         )
                     )
                     integ += speed - v
@@ -219,7 +227,7 @@ def flight_test_levels(name, levels, masses, seconds=240):
                             f"{name} flight test at {alt:.0f} m, {mass:.0f} kg, "
                             f"throttle {thr}: tripped"
                         )
-                    log.append(float(s.z_dot))
+                    log.append(float(getattr(s, "follower", s).z_dot))
                 climbs.append(float(np.mean(log[-60:])))
             rows.append(
                 {
@@ -350,6 +358,7 @@ def main() -> int:
         help="the flight test at each task's own levels and masses "
         "(FLIGHT_LEVELS), written to OUT as JSON",
     )
+    ap.add_argument("--only", help="with --levels, these tasks only (comma-separated)")
     args = ap.parse_args()
     if args.check:
         check()
@@ -360,6 +369,7 @@ def main() -> int:
         rows = [
             r
             for n, (lv, ms) in FLIGHT_LEVELS.items()
+            if not args.only or n in args.only.split(",")
             for r in flight_test_levels(n, lv, ms)
         ]
         with open(args.levels, "w") as f:

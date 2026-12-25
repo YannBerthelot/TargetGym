@@ -16,7 +16,7 @@
     "make_pid": [
       "_pid.<locals>.make",
       "target_gym.plane.experts",
-      "make_plane_pid_controller"
+      "make_plane_cruise_pid_controller"
     ],
     "make_mpc": null,
     "scored_overrides": {
@@ -79,9 +79,9 @@
     "make_mpc": null,
     "scored_overrides": {
       "max_steps_in_episode": 1800,
-      "e_floor": 19.812,
-      "e_tol": 19.812,
-      "failure_cost": 377468.4556213017,
+      "e_floor": 30.48,
+      "e_tol": 30.48,
+      "failure_cost": 159201.0,
       "rho_floor_tracking": 0.0,
       "rho_floor": 0.0,
       "target_altitude_range": [
@@ -89,6 +89,7 @@
         7300.0
       ],
       "target_pattern": 5,
+      "turbulence_sigma": 0.562,
       "speed_band_cost": true
     },
     "tuned_gains_key": "plane",
@@ -185,12 +186,20 @@
     "make_mpc": null,
     "scored_overrides": {
       "max_steps_in_episode": 600,
-      "e_floor_altitude": 19.812,
-      "e_tol_altitude": 19.812,
+      "target_altitude_range": [
+        3048.0,
+        8000.0
+      ],
+      "e_floor_altitude": 30.48,
+      "e_tol_altitude": 30.48,
       "e_floor_heading": 0.17453292519943295,
-      "failure_cost": 377468.4556213017,
+      "failure_cost": 159201.0,
       "rho_floor_tracking": 0.0,
       "rho_floor": 0.0,
+      "initial_altitude_range": [
+        3048.0,
+        8000.0
+      ],
       "initial_altitude_offset_range": [
         0.0,
         0.0

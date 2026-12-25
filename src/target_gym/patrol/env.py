@@ -119,12 +119,18 @@ LEAD_AUTOPILOT = Plane3DGuidanceParams(
 )
 
 #: An airliner lead, for the wake-surfing task: the 3D heading expert on the
-#: same kind of fixed constants.
+#: same kind of fixed constants. Its TECS figures are the A320's flight test in
+#: the cruise band (``plane.experts_tecs.AIRLINER_CRUISE``, written out here as
+#: the plant's): full throttle climbs 1.18 m/s at FL350 and 73.5 t and 1.32 at
+#: FL330 and 78 t, idle sinks 14.70 m/s at FL330, where level flight trims at
+#: 0.68 (audit tasks-aircraft-1, 2026-12-25).
 AIRLINER_LEAD = LEAD_AUTOPILOT.replace(
     cruise_cas=290.0 * 1852.0 / 3600.0,
     cruise_mach=0.78,
     v_min_eas=104.0,
-    tecs=LEAD_AUTOPILOT.tecs.replace(climb_max=8.0, sink_min=23.0),
+    tecs=LEAD_AUTOPILOT.tecs.replace(
+        climb_max=1.1, sink_min=14.7, sink_max=10.0, thr_trim=0.68
+    ),
 )
 
 
@@ -458,9 +464,17 @@ class WakeSurfParams(PatrolParams):
     airliner_lead: bool = True
     sortie_mass_range: Tuple[float, float] = _A320.sortie_mass_range
 
-    #: Transatlantic cruise levels, FL330 to FL370 (ours, the A320's cruise).
-    target_altitude_range: Tuple[float, float] = (33_000.0 * 0.3048, 37_000.0 * 0.3048)
-    initial_altitude_range: Tuple[float, float] = (33_000.0 * 0.3048, 37_000.0 * 0.3048)
+    #: Transatlantic cruise levels, FL310 to FL350 (ours, the A320's cruise),
+    #: under the recommended maximum altitude at 73.5 t. A sortie's level stays
+    #: under the heavier aircraft's (``ceiling_levels``; audit tasks-aircraft-3).
+    target_altitude_range: Tuple[float, float] = (31_000.0 * 0.3048, 35_000.0 * 0.3048)
+    initial_altitude_range: Tuple[float, float] = (31_000.0 * 0.3048, 35_000.0 * 0.3048)
+    #: The highest level a mass allows, m, linear between two corners and flat
+    #: outside them: plane's (``PlaneParams.ceiling_levels``), FL350 at 73.5 t
+    #: and FL330 at 78 t, where the A320 keeps 300 ft/min at full thrust [SF21
+    #: p. 5].
+    ceiling_masses: Tuple[float, float] = (73_500.0, 78_000.0)
+    ceiling_levels: Tuple[float, float] = (35_000.0 * 0.3048, 33_000.0 * 0.3048)
     #: The station. In trail, 1.2 to 1.8 km: the trials' 4,000 ft at the near end,
     #: the 50 spans NASA calls the larger end of the usable range at the far one
     #: [REALITY.md, N1 III.D]; 5 to 8 s, inside 0.5 to 2 nm [N3 I]. Across, 1.38

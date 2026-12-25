@@ -15,7 +15,10 @@ Contract:
   within 0.02 g, in a level coordinated turn.
 - Readings (rule 16): airspeed and normal acceleration.
 - Episode (rule 17): established, wings level, at the assigned level and speed.
-- Heading score (rule 15): altitude +-65 ft [RVSM], speed +-10 kt [AIM 4-4-12],
+- Heading score (rule 15): altitude +-100 ft [ACS IR.III.B.S4], since heading
+  select is flown from FL100 to 8 000 m, below the RVSM airspace where +-65 ft
+  applies, and from FL100 up since 250 KIAS binds under 10 000 ft [14 CFR
+  91.117(a)] (audit tasks-aircraft-7, owner 2026-12-25); speed +-10 kt [AIM 4-4-12],
   heading +-10 deg [ACS] about a heading the aircraft turns toward at no less
   than the rate of a turn at 3 deg/s or 25 deg of bank, whichever is less: the
   AIM's bank with a flight director and the bottom of the family's 25 to 30
@@ -46,7 +49,7 @@ from target_gym.plane.dynamics import scheduled_airspeed
 FT, KT, G = 0.3048, 1852.0 / 3600.0, 9.81
 BAND = 65.0 * FT
 #: The band each task's altitude is held to (module docstring).
-ALTITUDE_BAND = {"plane3d_heading": BAND, "plane3d_racetrack": 100.0 * FT}
+ALTITUDE_BAND = {"plane3d_heading": 100.0 * FT, "plane3d_racetrack": 100.0 * FT}
 KEY = jax.random.PRNGKey(11)
 HEADING, RACETRACK = "plane3d_heading", "plane3d_racetrack"
 
@@ -152,6 +155,16 @@ def test_a_level_turn_follows_the_kinematics(bank_deg):
     assert not tripped
     assert rate == pytest.approx(G * np.tan(phi) / speed, rel=0.03)
     assert n == pytest.approx(1.0 / np.cos(phi), abs=0.02)
+
+
+def test_heading_select_is_flown_at_fl100_and_above():
+    """The 290 KCAS schedule is flown only where it is allowed: 250 KIAS binds
+    below 10 000 ft MSL [14 CFR 91.117(a)], so every level is FL100 or above."""
+    env, params = tg.make(HEADING)
+    keys = jax.random.split(KEY, 512)
+    _, states = jax.vmap(env.reset_env, in_axes=(0, None))(keys, params)
+    assert float(jnp.min(states.target_altitude)) >= 10_000.0 * FT
+    assert float(jnp.min(states.z)) >= 10_000.0 * FT - 0.5
 
 
 # -- Readings (rule 16) and the start (rule 17) -----------------------------------
@@ -437,8 +450,8 @@ def test_flying_the_pattern_backwards_is_charged_on_heading():
 @pytest.mark.medium
 @pytest.mark.parametrize("name", (HEADING, RACETRACK))
 def test_the_reference_holds_the_rvsm_band_in_still_air(name):
-    """B1: its altitude band in calm air (+-65 ft [RVSM] on the heading task,
-    +-100 ft [ACS] on the hold) through the task under the reference,
+    """B1: its altitude band in calm air (+-100 ft [ACS] on both) through the
+    task under the reference,
     whose whole-episode cost is printed (the room's numerator), not asserted."""
     env, _ = tg.make(name)
     params = _params(name)

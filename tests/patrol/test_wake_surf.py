@@ -6,6 +6,8 @@ Contract, from the plant record and the owner's decisions of 2026-11-23:
   time in trail, ``w0 t`` with ``w0 = Gamma / (2 pi b0)``, ``Gamma = W / (rho V b0)``
   and ``b0 = pi b / 4`` [Holzapfel and Steen 2007; Blake and Multhopp]. Two line
   vortices lift most on their own plane, so the upwash falls on either side of it.
+  ``b`` is the A320-233's 34.1 m, the span its aspect ratio is taken from (audit
+  tasks-aircraft-9, owner 2026-12-25).
 - It is 1.38 spans from the wake's centreline, inside the 0.94 to 1.8 spans the
   extended-formation trials flew [REALITY.md: N2, N1 figure 10], and 1.2 to 1.8 km
   in trail: their 4,000 ft at the near end, the 50 spans NASA calls the larger end
@@ -24,7 +26,7 @@ Contract, from the plant record and the owner's decisions of 2026-11-23:
   It is NASA's own arithmetic: a one-knot wind error is 10 ft at six seconds in
   trail [REALITY.md: N1 V.B].
 - A wake crossing trips the plant [REALITY.md: N4 VI.D, N1 V.A]: the follower's
-  centreline inboard of the near vortex, ``b0 / 2 = pi b / 8`` = 14.06 m from the
+  centreline inboard of the near vortex, ``b0 / 2 = pi b / 8`` = 13.39 m from the
   wake's centreline, with the vortex within half a span of its height (ours): a
   follower further above or below flies over or under it. The patrol does not
   trip on it, and with the wake switched off (``wake_strength`` 0) there is no
@@ -40,7 +42,11 @@ Contract, from the plant record and the owner's decisions of 2026-11-23:
 - A bank past 60 deg is an upset, a trip [EASA AMC 25.1329, A4.2: Hazardous]; the
   patrol, which does not set ``upset_bank``, does not trip on it.
 - Both seats are A320s: the lead flies the airliner's schedule, 290 KCAS then
-  M 0.78, at the A320's 73.5 t.
+  M 0.78, at the A320's 73.5 t. The pair cruises at FL310 to FL350, and a
+  sortie's level is under the heavier aircraft's recommended maximum altitude,
+  plane's: FL350 at 73.5 t, FL330 at 78 t, linear between [SF21 p. 5], above
+  which neither keeps 300 ft/min at full thrust (audit tasks-aircraft-3, owner
+  2026-12-25).
 - The reference surfs (large): on held-out seeds, with the station predicted and
   the wake drifting, it never trips, stays within 5 m of its place in the wake on
   average, inside the reported band and the along-track tolerance past the scored
@@ -72,6 +78,7 @@ from target_gym.plane.dynamics import (
     scheduled_airspeed,
     trim_level,
 )
+from target_gym.stream import make_stream
 
 KEY = jax.random.PRNGKey(5)
 KT = 1852.0 / 3600.0
@@ -247,7 +254,7 @@ def test_a_wake_crossing_trips_the_wake_surfer_only(name, trips, from_the_centre
     inboard = from_the_centreline - abs(float(state.slot_right))
     state = _at_station(state, right=side * inboard)
     tripped, _ = check_is_terminal_patrol(state, params)
-    assert bool(tripped) is (trips and from_the_centreline < 14.06)
+    assert bool(tripped) is (trips and from_the_centreline < 13.39)
 
 
 @pytest.mark.parametrize(
@@ -256,7 +263,7 @@ def test_a_wake_crossing_trips_the_wake_surfer_only(name, trips, from_the_centre
 def test_a_crossing_needs_the_vortex_within_the_wings_reach_in_height(above, trips):
     """12 m from the wake's centreline is inboard of the near vortex, but the
     follower passes through it only with the vortex within half a span of its
-    own height, 17.9 m (ours): above or below that it flies over or under it."""
+    own height, 17.05 m (ours): above or below that it flies over or under it."""
     _, params, state = _reset()
     inboard = 12.0 - abs(float(state.slot_right))
     side = float(jnp.sign(state.slot_right))
@@ -333,8 +340,37 @@ def test_both_seats_are_a320s_on_the_airliner_schedule():
     expected = float(scheduled_airspeed(lead.z, 290.0 * KT, 0.78))
     assert speed == pytest.approx(expected, rel=1e-3)
     assert float(params.initial_mass) == pytest.approx(73_500.0)
-    assert float(params.wingspan) == pytest.approx(35.8)
+    assert float(params.wingspan) == pytest.approx(34.1)
     assert np.isclose(float(lead.m), float(state.follower.m))
+
+
+FT = 0.3048
+
+
+def _ceiling(mass):
+    """plane's recommended maximum altitude, m: FL350 at 73.5 t and FL330 at
+    78 t, linear between and flat outside [SF21 p. 5]."""
+    return np.interp(mass, [73_500.0, 78_000.0], [35_000.0 * FT, 33_000.0 * FT])
+
+
+def test_the_window_cruises_at_fl310_to_fl350():
+    env, params = tg.make("wake_surf")
+    keys = jax.random.split(KEY, 256)
+    _, states = jax.vmap(env.reset_env, in_axes=(0, None))(keys, params)
+    levels = np.asarray(states.lead.target_altitude) / FT
+    assert levels.min() >= 31_000.0 - 1.0 and levels.max() <= 35_000.0 + 1.0
+    assert levels.max() - levels.min() > 3_000.0
+
+
+def test_a_sortie_cruises_under_the_heavier_aircraft_s_ceiling():
+    stream = make_stream("wake_surf")
+    env, params = stream.env, stream.scenario_params(stream.default_params, 0)
+    keys = jax.random.split(KEY, 512)
+    _, states = jax.vmap(env.reset_env, in_axes=(0, None))(keys, params)
+    heavier = np.maximum(np.asarray(states.lead.m), np.asarray(states.follower.m))
+    level = np.asarray(states.lead.target_altitude)
+    assert heavier.max() > 76_000.0  # the heavy corner is drawn
+    assert (level <= _ceiling(heavier) + 0.5).all()
 
 
 # ─── The reference, flown on the scored configuration ───

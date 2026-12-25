@@ -491,12 +491,19 @@ class Plane3DHeading(_Airplane3DBase):
         # select from established cruise, 600 s (ours: the longest turn, 180
         # deg at the protected bank, takes 96 to 122 s, then a held heading
         # through the turbulence zone, which starts anywhere in the episode).
-        band = 65.0 * 0.3048  # +-65 ft [RVSM A.4.1.4]
+        # +-100 ft, the ACS altitude tolerance [ACS IR.III.B.S4]: the levels
+        # are below the RVSM airspace where +-65 ft applies, and start at
+        # FL100, under which 250 KIAS binds [14 CFR 91.117(a)] where the
+        # schedule asks 290 KCAS (audit tasks-aircraft-7, 2026-12-25).
+        band = 100.0 * 0.3048
         ten = float(np.deg2rad(10.0))  # +-10 deg [ACS]
+        fl100 = 10_000.0 * 0.3048
         return PlaneParams3D(
             max_steps_in_episode=600,
             heading_clearance_period=150.0,
             amended=True,
+            target_altitude_range=(fl100, 8_000.0),
+            initial_altitude_range=(fl100, 8_000.0),
             turbulence_sigma=0.564,
             zone_onset_range=(0.0, 600.0),
             initial_altitude_offset_range=(0.0, 0.0),

@@ -13,8 +13,9 @@ experts', flies 4.0.9's throttle loop and master's pitch loop
 The aircraft's own numbers, as ArduPilot's tuning guide has a pilot measure
 them in flight: ``climb_max``, the climb full throttle sustains at cruise
 speed, and ``sink_min``, the sink at idle. ``thr_trim`` is the throttle that
-holds level cruise and ``pitch_trim`` the pitch that does. ``AIRLINER`` holds
-this aircraft's, which the 2D and 3D tasks share. TECS's pitch demand goes to
+holds level cruise and ``pitch_trim`` the pitch that does. ``AIRLINER``,
+``AIRLINER_CRUISE`` and ``AIRLINER_HOLD`` hold this aircraft's in the three
+envelopes the 2D and 3D tasks fly. TECS's pitch demand goes to
 the plant, whose fixed inner loop holds it (``plane.dynamics.attitude_axis``).
 """
 
@@ -269,17 +270,28 @@ def tecs_step(p, state, h, h_dot, v, h_dem, v_dem, phi, xp):
     return thr, pitch, new_state
 
 
-# The airliner's numbers, from a flight test of the model at 230 m/s with no
-# turbulence (``scripts/tune_aircraft_guidance.py``). Full throttle climbs 10.2,
-# 10.1 and 7.9 m/s at 3500, 5500 and 7500 m; idle sinks 27, 25 and 23 m/s;
-# level flight trims at 0.15 to 0.36 of the throttle action (span [-1, 1]). The
-# climb limit is the highest altitude's (ArduPilot's guide). ``spd_weight`` is
-# set per task.
+# The airliner's numbers, from ArduPilot's flight test of the model at each
+# task's own levels and speeds, calm air, at the scored 73.5 t and the sorties'
+# heaviest 78 t (``scripts/tune_aircraft_guidance.py --levels``; audit
+# tasks-aircraft-1, 2026-12-25). As the guide asks, ``climb_max`` is at most the
+# full-throttle climb at the highest level and heaviest mass, ``sink_max`` at
+# most the idle sink at the lowest level, and ``sink_min`` and ``thr_trim`` are
+# the idle sink and the level throttle at the middle level and 73.5 t. Three
+# envelopes, three sets: the plant is one airframe, but a 2 000 m band at
+# 290 KCAS, a cruise band at M 0.78 and holds at green dot are flown at speeds
+# and heights far enough apart that one set breaks the guide's rules somewhere.
+# ``spd_weight`` is set per task.
+#
+# ``AIRLINER``, the 290 KCAS schedule at 3 000 to 8 000 m (``plane_sine``,
+# ``plane_energy``, ``plane3d_heading``, ``_circle``, ``_figure8``): full throttle
+# climbs 4.26 m/s at 8 000 m and 78 t (4.84 at 73.5 t; 11.9 at 3 000 m); idle
+# sinks 9.82 m/s at 3 000 m and 78 t, 12.07 at 5 500 m; level flight trims at
+# -0.09 of the throttle action (span [-1, 1]) at 5 500 m, -0.34 to 0.35 across.
 AIRLINER = TECSParams(
-    climb_max=8.0,
-    sink_min=23.0,
-    sink_max=10.0,
-    thr_trim=0.2,
+    climb_max=4.2,
+    sink_min=12.1,
+    sink_max=9.5,
+    thr_trim=-0.09,
     thr_min=-1.0,
     thr_max=1.0,
     pitch_trim=0.0,
@@ -289,4 +301,23 @@ AIRLINER = TECSParams(
     ptch_damp=1.0,
     integ_gain=0.1,
     spd_weight=0.0,
+)
+
+#: The cruise band, FL290 to FL350 at M 0.78 (``plane``; ``wake_surf``'s two
+#: aircraft, plane's airframe on plane's schedule): full throttle climbs 1.18
+#: m/s at FL350 and 73.5 t and 1.32 at FL330 and 78 t, each mass's top level;
+#: idle sinks 13.5 to 15.2 m/s, 14.70 at FL330 and 73.5 t, where level flight
+#: trims at 0.68 (0.46 to 0.87 across). The guide's climb limit leaves a level
+#: change of 2 000 ft about nine minutes, which no scored episode asks: they
+#: start established at their level.
+AIRLINER_CRUISE = AIRLINER.replace(
+    climb_max=1.1, sink_min=14.7, sink_max=10.0, thr_trim=0.68
+)
+
+#: The holds, FL100 to FL260 at green dot (``plane3d_racetrack``): full
+#: throttle climbs 4.52 m/s at 8 000 m and 78 t; idle sinks 6.40 m/s at 3 000 m
+#: and 73.5 t, 7.73 at 5 500 m, where level flight trims at -0.23 (-0.46 to
+#: 0.17 across).
+AIRLINER_HOLD = AIRLINER.replace(
+    climb_max=4.5, sink_min=7.7, sink_max=6.0, thr_trim=-0.23
 )

@@ -22,7 +22,7 @@ from target_gym.experts.pid import (
     _wrap_angle,
 )
 from target_gym.plane.dynamics import BANK_DEMAND_MAX, PITCH_DEMAND_MAX
-from target_gym.plane.experts_tecs import AIRLINER, TECSParams
+from target_gym.plane.experts_tecs import AIRLINER, AIRLINER_CRUISE, TECSParams
 from target_gym.plane3d import hornet
 from target_gym.plane3d.experts import (
     Plane3DGuidanceParams,
@@ -52,8 +52,12 @@ _RB_V_LEAD = 21
 
 #: The Hornet's TECS: AIRLINER's gains with the Hornet's own flight test at the
 #: AFF point, full military power climbing 25 m/s and idle sinking 15 m/s
-#: (the model's excess thrust, plane3d/hornet.py).
-HORNET_TECS = AIRLINER.replace(climb_max=25.0, sink_min=15.0)
+#: (the model's excess thrust, plane3d/hornet.py). Its trim throttle and
+#: descent limit are the airliner's of before the re-measure (audit
+#: tasks-aircraft-1), kept so the patrol family flies as recorded.
+HORNET_TECS = AIRLINER.replace(
+    climb_max=25.0, sink_min=15.0, sink_max=10.0, thr_trim=0.2
+)
 
 
 @struct.dataclass
@@ -456,7 +460,7 @@ _WAKE_SURF_CASCADE = HOLD.replace(
     cruise_cas=290.0 * 1852.0 / 3600.0,
     cruise_mach=0.78,
     v_min_eas=96.0,
-    tecs=AIRLINER,
+    tecs=AIRLINER_CRUISE,
     k_x=0.01,  # 1/s
     k_xi=0.0,
 )

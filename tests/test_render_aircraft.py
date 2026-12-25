@@ -3,13 +3,18 @@
 Contract (owner, the 2026-11-10 aircraft review): ``patrol``,
 ``patrol_range_bearing`` and ``formation`` fly an F/A-18 Hornet and are drawn as
 one; ``wake_surf`` and the ``plane3d`` tasks fly the A320 and keep its model.
-Each model is drawn to true scale, so its span is its airframe's: the A320's
-35.8 m (``PlaneParams3D.wingspan``) and the Hornet's 37.42 ft [HARV Table 1],
+Each model is drawn to true scale, so its span is its airframe's: the
+A320-233's 34.1 m (``PlaneParams3D.wingspan``, the span its aspect ratio is
+taken from; audit tasks-aircraft-9) and the Hornet's 37.42 ft [HARV Table 1],
 and the Hornet is 56 ft nose to tail, AFF's figure.
+
+The 2D panel's fuel gauge is the fuel aboard over the fuel the episode loaded
+(``initial_fuel_quantity``; audit tasks-aircraft-10).
 
 The models are swappable: a projection draws whichever model it is handed.
 """
 
+import jax
 import numpy as np
 import pytest
 
@@ -34,7 +39,7 @@ def test_each_task_is_drawn_as_the_airframe_it_flies(task, airframe):
     assert ra.model_for(params).name == airframe
 
 
-@pytest.mark.parametrize("name, span", [("a320", 35.8), ("hornet", 37.42 * FT)])
+@pytest.mark.parametrize("name, span", [("a320", 34.1), ("hornet", 37.42 * FT)])
 def test_models_span_their_airframes_wingspan(name, span):
     # 5 cm: the meshes are placed by hand to the centimetre.
     assert ra.aircraft_model(name).span == pytest.approx(span, abs=0.05)
@@ -56,7 +61,15 @@ def _drawn_width(model, scale_px):
 def test_a_projection_draws_the_model_it_is_handed():
     # Nose up, a model's drawn width is its span, plus the nav-light halos at
     # the wingtips (a few pixels each). At the same scale the Hornet is about a
-    # third as wide as the A320: 11.41 / 35.8 = 0.32.
+    # third as wide as the A320: 11.41 / 34.1 = 0.33.
     hornet = _drawn_width(ra.aircraft_model("hornet"), 4.0)
     a320 = _drawn_width("a320", 4.0)
-    assert hornet / a320 == pytest.approx(11.41 / 35.8, abs=0.05)
+    assert hornet / a320 == pytest.approx(11.41 / 34.1, abs=0.05)
+
+
+@pytest.mark.parametrize("burnt", [0.0, 0.5, 0.9])
+def test_the_fuel_gauge_reads_the_fuel_left_of_the_fuel_loaded(burnt):
+    params = REGISTRY["plane"].make_test_params()
+    _, state = REGISTRY["plane"].make_env().reset_env(jax.random.PRNGKey(0), params)
+    state = state.replace(fuel=params.initial_fuel_quantity * (1.0 - burnt))
+    assert ra.fuel_fraction(state, params) == pytest.approx(1.0 - burnt, rel=1e-6)

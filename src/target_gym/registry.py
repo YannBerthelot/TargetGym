@@ -594,7 +594,9 @@ _SPECS: tuple[EnvSpec, ...] = (
         # The end energy charged both ways.
         evaluation=_plane_evaluation,
         params_cls=_LazyParams("target_gym.plane.env", "PlaneParams"),
-        make_pid=_pid("make_plane_pid_controller", module="target_gym.plane.experts"),
+        make_pid=_pid(
+            "make_plane_cruise_pid_controller", module="target_gym.plane.experts"
+        ),
         make_mpc=None,
         baselines_note=(
             "No oracle ships: the shipped planner still plans the earlier "

@@ -223,8 +223,11 @@ class PlaneParams3D(EnvParams):
     downwash_ratio: float = 1.0
     stabilizer_setting: float = 0.02417
 
-    # Roll-specific A320 parameters
-    wingspan: float = 35.8
+    # Roll-specific A320 parameters. The span is the A320-233's published
+    # 34.1 m, the one ``aspect_ratio`` is taken from, so the roll damping, the
+    # wake and the lift slope describe one wing (audit tasks-aircraft-9,
+    # 2026-12-25; it was the A320neo's 35.8 m with sharklets).
+    wingspan: float = 34.1
     aileron_surface: float = 6.0
     moment_arm_aileron: float = 14.0
     C_lp: float = -0.4  # roll damping derivative
