@@ -98,6 +98,8 @@ PPO trained 30 runs of 204,800 steps in 435.7 s on 8 CPUs allotted by labd, of t
 
 SAC trained 30 runs of 204,800 steps in 14615.5 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
+
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
 The room, the best line's saving over the expert, is +3.0 % [+2.7 %, +3.2 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.

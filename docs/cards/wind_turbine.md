@@ -41,6 +41,8 @@ PPO trained 30 runs of 204,800 steps in 341.4 s on 132 cores (cpu, JAX 0.11.2, a
 
 SAC trained 30 runs of 204,800 steps in 29411.5 s on 132 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
+
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
 The MPC on the observation solves every 0.25 s step over 30 s. A window takes it 5 to 11 h on one CPU, so it ran on 4 seeds a scenario (owner, 2026-12-05). A 1 s re-plan, its 30 moves each held for 4 steps, was tried on seed 200 of each scenario and dropped: it cost 1.2 to 27 times the expert's, most of it tower fatigue, and ran no faster, since a stage holding 4 steps makes each solve about 4 to 5 times dearer.

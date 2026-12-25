@@ -39,6 +39,8 @@ PPO trained 30 runs of 204,800 steps in 175.5 s on 32 cores (cpu, JAX 0.11.2, aj
 
 SAC trained 30 runs of 204,800 steps in 8707.7 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
+
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
 Where the saving comes from: each cost term's mean a step, in kmol of boilup, each scenario weighted as J weights it (each cost term of the env's reward over the recorded runs: the expert's priced reference rows and the MPC line's 40 saved record episodes, seeds 200 to 209, run at commit 8a6589d5 and assembled at b97a7e04 on the machine that recorded the MPC line). Each column sums to its line's recorded J, to within 0.5 %.

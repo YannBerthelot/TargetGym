@@ -67,7 +67,10 @@ Every environment ships a tuned PID, and all but six
 
 PPO and SAC, 30 runs each, are recorded on all eleven scored tasks. They lose
 to the reference on every task but `cement_kiln`, where PPO saves 10.1 %
-[4.8 %, 16.0 %] with no trip. [RL protocol](docs/rl-protocol.md) says how to
+[4.8 %, 16.0 %] with no trip. The two lines are a preliminary slice, not a
+protocol result: PPO and SAC trained on `tg.make`'s single default
+configuration rather than the score's scenario mix
+([Known limits](docs/known-limits.md#what-a-scored-number-is)). [RL protocol](docs/rl-protocol.md) says how to
 measure a learned policy.
 
 ---

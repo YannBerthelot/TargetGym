@@ -225,10 +225,57 @@ def _baselines(
             f"({machine['backend']}, JAX {machine['jax']}, {run['library']} "
             f"{run['version']})."
         )
+    if trained:
+        out += ["", _recipe_text(trained)]
     said = _stack_text(rec["lines"])
     if said:
         out += ["", said]
     return out
+
+
+#: How a learned line whose record stamps no recipe was trained: the 0.9.0
+#: recipe of ``target_gym.learned`` (audit rl-api-1 and rl-api-3).
+UNSTAMPED_RECIPE = (
+    "trained on the measured reward but on `tg.make`'s single default "
+    "configuration rather than the score's scenario mix, over whole episodes "
+    "with no edge charge, at gamma 0.99 on agent seeds 0 to 29"
+)
+#: The normalisation an Ajax 0.5.0 run gets when its settings say nothing.
+AJAX_050_NORMALISES = {"normalize_observations": False, "normalize_rewards": False}
+
+
+def _normalised(run: dict) -> str:
+    """What a learned run normalised, from its settings, with Ajax 0.5.0's
+    defaults where the settings are silent."""
+    settings = dict(run.get("settings") or {})
+    if run.get("version") == "0.5.0":
+        settings = AJAX_050_NORMALISES | settings
+    obs, rew = (settings.get(k) for k in AJAX_050_NORMALISES)
+    if obs is None or rew is None:
+        return f"{run['algorithm']}'s normalisation is not recorded"
+    said = {(True, True): "observations and rewards", (True, False): "observations"}
+    said |= {(False, True): "rewards", (False, False): "neither"}
+    return f"{run['algorithm']} normalised {said[(obs, rew)]}"
+
+
+def _recipe_text(trained: list[dict]) -> str:
+    """How the learned lines trained, beyond their runs and steps: the 0.9.0
+    recipe for a record that stamps none, and each run's normalisation."""
+    names = _join([run["algorithm"] for run in trained])
+    stamped = [run for run in trained if "environment" in run]
+    if stamped:
+        how = "; ".join(
+            f"{run['algorithm']} trained on {run['environment']}, at gamma "
+            f"{run.get('settings', {}).get('gamma', 'not recorded')}"
+            for run in stamped
+        )
+        head = f"The {names} lines: {how}."
+    else:
+        head = (
+            f"The {names} lines are a preliminary slice, not a protocol result: "
+            f"they {UNSTAMPED_RECIPE}."
+        )
+    return head + " " + "; ".join(_normalised(run) for run in trained) + "."
 
 
 def _stack_text(lines: dict) -> str:

@@ -34,11 +34,16 @@ its card, under "What it does not model".
   it.
 - **Prices.** Each card lists the price of every trade-off the score makes and
   its source. A price or a band with no published source says so on the card.
-- **Learned policies.** The PPO and SAC lines on the cards are a small first
-  slice: 30 runs each of about 200,000 steps with one set of hyperparameters.
+- **Learned policies.** The PPO and SAC lines on the cards are a preliminary
+  slice, not a protocol result: 30 runs each of about 200,000 steps with one
+  set of hyperparameters. PPO and SAC trained on the measured reward but on
+  `tg.make`'s single default configuration rather than the score's scenario
+  mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0
+  to 29. PPO normalised observations and rewards; SAC normalised neither, as
+  Ajax 0.5.0 does by default. Each card says so beside the lines.
   One beats its reference: on `cement_kiln`, PPO saves 10.1 % [4.8 %, 16.0 %]
   with no trip. Every other learned line on the eleven scored tasks costs more
-  than the reference, often far more: on `plane`, PPO crashes in 415 of its
+  than the reference, often far more: on `plane`, PPO crashes in 415 of the line's
   2,700 episodes, and on `unstable_cstr` 22 of PPO's 30 runs settle on one
   policy that costs about 124 times the reference. These lines say what one
   cheap budget reached, not what reinforcement learning can reach on the

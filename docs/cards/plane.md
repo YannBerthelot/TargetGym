@@ -44,6 +44,8 @@ PPO trained 30 runs of 204,800 steps in 374.8 s on 8 CPUs allotted by labd, of t
 
 SAC trained 30 runs of 204,800 steps in 13206 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
+
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
 The MPC plans two set points of the expert's own loops, the level and the speed it holds, each within half its band (32.5 ft and 5 kt either side; owner, 2026-12-06), on the closed loop from the shared estimator's belief, re-planning every 16 s over 96 s and pricing the energy a plan ends with at the score's store. So its saving is a lower bound on what control of the thrust lever and the pitch demand could reach. Its noise floor, 2.9 %, comes from the severe zone alone (weight 0.0001; every other scenario stays under 2.5e-5), so the probability of improvement counts the MPC's per-seed gains as ties: read the room from the headline's interval (owner, 2026-12-07).

@@ -36,6 +36,8 @@ PPO trained 30 runs of 204,800 steps in 101 s on 16 CPUs allotted by labd, of th
 
 SAC trained 30 runs of 204,800 steps in 9668.6 s on 16 CPUs allotted by labd, of the 16 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
+
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
 The MPC plans every step on the true model on the shared solver, from the shared estimator's belief built on the laser, the drive's speed and the camera; the landed indicator, which has no gradient, is planned through a surrogate (the trolley's distance, the swing's squared amplitude and the trolley's speed past part of their bands) that the scoring replay leaves out.
