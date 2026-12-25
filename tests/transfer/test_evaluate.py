@@ -150,9 +150,13 @@ def test_each_plants_value_is_that_plant_run_on_its_own(catalogue):
 
 
 def _cstr_record_as(tmp_path, monkeypatch, **settings):
-    """cstr's record, fresh on this tree, as if run on ``settings``: a copy in
-    a data directory of the test's own, where ``report.load`` then reads it."""
+    """cstr's record as if run on this tree and on ``settings``: a copy in a
+    data directory of the test's own, where ``report.load`` then reads it. The
+    copy carries this tree's transfer parts, so it is fresh whether or not the
+    shipped record waits for a re-record (``KNOWN_STALE`` in
+    test_record_pages.py checks the shipped one)."""
     record = report.load("cstr")
+    record["transfer_parts"] = report.parts("cstr")
     assert report.stale("cstr", record) == []
     record.update(settings)
     for name in ("transfer", "v1"):
