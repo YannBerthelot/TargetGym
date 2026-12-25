@@ -160,12 +160,6 @@ def _plane_speed(obs, state, params):
     return abs(float(speed - target_airspeed(state, params)))
 
 
-def _battery_fade(obs, state, params):
-    from target_gym.energy.battery.env import degradation_rate
-
-    return float(degradation_rate(state.current, state.T_cell, params) * params.delta_t)
-
-
 def _boiler_errors(obs, state, params):
     return np.array(
         [abs(float(state.level)), abs(float(state.pressure - state.target_pressure))]
@@ -291,15 +285,14 @@ PLANTS = {
         400,
     ),
     # The battery's dispatch schedule covers the 60 min test episode and holds
-    # its last block forever after, draining the pack; so it keeps the test
-    # length and no burn-in -- the cell's 50 min thermal constant moves the fade
-    # cost, not the tracking error, and the hold is scored per dispatch block
-    # after settling.
+    # its last block after, draining the pack; so it keeps the test length and
+    # no burn-in, and the hold is scored per dispatch block after settling. The
+    # rebuilt plant has no cell fade, so no consumption is recorded.
     "battery": (
         lambda o, s, p: np.array([abs(float(s.target_power - s.power))]),
-        _battery_fade,
+        None,
         0,
-        "per dispatch block; thermal 50 min affects fade only",
+        "per dispatch block",
         None,
     ),
     # Six 10-minute blocks, and the last level holds past step 1200, so the task

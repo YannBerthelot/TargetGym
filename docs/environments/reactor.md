@@ -48,7 +48,7 @@ actuator range inside the environment.
 | 8 | hours until the planned ramp down starts, 0 once it has, 24 at most (the dispatch is day-ahead) |
 | 9 | hours until the planned ramp up starts, 0 once it has, 24 at most |
 | 10 | the recent power the starting xenon is balanced with (rule 16: operators know their power history); after a trip's restart, the power whose balance is the restart's xenon, 1 when it is above full power's |
-| 11 | the day's ramp rate, % of rated load a minute, as the dispatch gives it (owner, 2026-11-12) |
+| 11 | the day's ramp rate, % of rated load a minute, as the dispatch gives it |
 | 12 | the day's minimum load, a fraction of rated, as the dispatch gives it |
 | 13 | the fraction of its cycle the core has burnt, which the operator's curve book is indexed by |
 | 14 | the dispatch plan's load now, a fraction of rated: what the turbine may take, where observation 3 is what it takes |

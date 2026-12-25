@@ -38,12 +38,10 @@ from target_gym.plane.dynamics import BANK_DEMAND_MAX, PITCH_DEMAND_MAX
 # The twin-autopilot law
 # ---------------------------------------------------------------------------
 
-#: Correction gains of the twin-autopilot law. Tuned by cross-entropy search on
-#: training seeds 100-115 (never the protocol seeds 0-2), on the protocol
-#: window's mean cost of the law alone under the version-2 reward with an 18.6 m
-#: slot floor. Re-searched under the 3 m floor they did worse on held-out and
-#: protocol seeds, so they stand. The planner on top re-weighs slot against
-#: heading by itself, since it descends the reward.
+#: Correction gains of the twin-autopilot law, tuned by cross-entropy search on
+#: training seeds 100-115 on the protocol window's mean cost of the law alone.
+#: The planner on top re-weighs slot against heading by itself, since it
+#: descends the reward.
 TWIN_GAINS = dict(
     k_y=2.3974102432667543e-4,  # rad of heading offset per m of lateral error
     k_yd=5.869187831606593e-4,  # rad per (m/s) of lateral relative velocity
@@ -57,9 +55,8 @@ TWIN_GAINS = dict(
 )
 
 
-#: The heading PID the twin law flies, on the gains ``pid_gains.json`` held for it
-#: on 2026-11-03. The scripted lead flies ``env.LEAD_AUTOPILOT`` instead, so the
-#: law no longer flies the lead's own autopilot (patrol/PHYSICS.md).
+#: The heading PID the twin law flies, on the gains ``pid_gains.json`` held for
+#: it. The scripted lead flies ``env.LEAD_AUTOPILOT`` instead (patrol/PHYSICS.md).
 TWIN_AUTOPILOT = Plane3DHeadingPIDParams(
     Kp_alt=0.00037733,
     Ki_alt=9.45e-06,
@@ -219,14 +216,12 @@ class PatrolTwinOracle:
         self.max_residual = float(max_residual)
         self.gains = dict(TWIN_GAINS, **(gains or {}))
         self.plans = self.horizon > 0 and self.n_iter > 0
-        # The planner's model: the turbulence zeroed here as well, so the
-        # oracle predicts the mean gust even when it is built on raw params.
-        # plan_params (which baseline_policy uses) does the same, so this is a
-        # no-op on the protocol path.
+        # The planner's model zeroes the turbulence here as well, so the oracle
+        # predicts the mean gust even when built on raw params (``plan_params``
+        # does the same).
         self._model = params.replace(turbulence_sigma=0.0)
-        # With the turbulence zeroed the model's step key only seeds the
-        # restart draw after a trip in a proposal, which is charged the trip
-        # cost whatever the draw.
+        # With the turbulence zeroed, the step key only seeds the restart draw
+        # after a trip, which is charged the trip cost whatever the draw.
         self._key = jax.random.PRNGKey(0)
         gains_ = self.gains
 
