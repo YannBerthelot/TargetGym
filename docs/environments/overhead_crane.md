@@ -69,15 +69,15 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Baselines
 
-The expert is the task's shipped controller, frozen as its reference.
+The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `de2e1172b2` (overhead_crane-v2). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `de2e1172b2` (overhead_crane-v2). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.0001432. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds), of 12 for MPC on the observation (its 4 seeds) and of 900 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (USD a step) | Saving | Interval | `long_move` | `short_move` | `off_centre` | Trips |
 |---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 0.0004546 | -220.9 % | [-253.0 %, -194.2 %] | -173.9 % | -298.5 % | -190.6 % | 0 |
 | Expert (the frozen reference) | 0.0001417 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 0.0001184 | +17.3 % | [+13.5 %, +23.4 %] | +22.1 % | +11.3 % | +14.0 % | 0 |
+| MPC on the observation | 0.0001184 (seeds 200 to 203) | +17.3 % | [+13.5 %, +23.4 %] | +22.1 % | +11.3 % | +14.0 % | 0 |
 | PPO, 30 runs | 0.02848 | -20001.7 % | [-25240.3 %, -14625.2 %] | -3882.1 % | -44546.1 % | -16422.8 % | 701 |
 | SAC, 30 runs | 0.002992 | -2011.9 % | [-2633.2 %, -1517.4 %] | -1756.9 % | -2362.4 % | -2079.4 % | 384 |
 
