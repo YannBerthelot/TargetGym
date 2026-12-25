@@ -40,8 +40,9 @@ with [Comparing an agent with the reference](docs/comparing.md), and read
   found over it, a [certified evaluator](docs/certified-evaluation.md) that
   gives a policy's expected cost with its standard error, and a [transfer
   record](docs/transfer-track.md) of the reference on hidden plants. The other
-  fifteen run the same way and are not scored yet, so no result is published
-  for them. See [Environments](#environments).
+  fifteen run the same way with no published result: each is under review,
+  kept as Extra with its reason, or a test fixture, and its page says which.
+  See [Environments](#environments).
 - **Baselines included.** Every environment ships a tuned PID, and all but six
   an MPC with full state access, a line for context rather than a bound. Each
   scored task's card also records doing nothing, an MPC that reads only the
@@ -55,9 +56,10 @@ with [Comparing an agent with the reference](docs/comparing.md), and read
 - **gymnax API**, with a Gymnasium wrapper for non-JAX libraries and a JaxMARL
   interface for the multi-agent formation task.
 
-PPO and SAC, 30 runs each, are recorded on every scored task, and lose to its
-reference on all five. [RL protocol](docs/rl-protocol.md) says how to measure
-a learned policy.
+PPO and SAC, 30 runs each, are recorded on all eleven scored tasks. They lose
+to the reference on every task but `cement_kiln`, where PPO saves 10.1 %
+[4.8 %, 16.0 %] with no trip. [RL protocol](docs/rl-protocol.md) says how to
+measure a learned policy.
 
 ---
 
@@ -164,11 +166,13 @@ m = tg.score("cstr", policy, seeds=(200,))  # all 10 seeds for a result
 print(f"saving {m['saving']:+.1%} over the reference, interval {m['saving_ci']}")
 ```
 
-`tg.make_reference(name)` is that reference, stepped as the expert is. On the
-reactor it is the shipped expert. On the other four it is a rung of the task's
-reference ladder, frozen as data, which can differ from the shipped expert,
-`tg.make_expert(name)`; each card says which rung. A result is a saving over
-the reference, not over the expert. Outside the scored suite,
+`tg.make_reference(name)` is that reference, stepped as the expert is. On
+`reactor`, `overhead_crane`, `plane3d_racetrack`, `plane` and `cement_kiln` it
+is the shipped expert, `tg.make_expert(name)`. On `hvac`, `cstr`,
+`wind_turbine`, `distillation`, `glass_furnace` and `unstable_cstr` it is a
+rung of the task's reference ladder, frozen as data, which differs from the
+shipped expert; each card says which rung. A result is a saving over the
+reference, not over the expert. Outside the scored suite,
 `tg.score_policy` runs a task against its expert.
 [Comparing an agent with the reference](docs/comparing.md) says how to train
 on the scenarios, where to choose checkpoints and how to read the result.
@@ -214,14 +218,17 @@ only.
 | [`unstable_cstr`](docs/environments/unstable_cstr.md) | An LDPE autoclave held at its unstable operating point, its polymer kept on grade | `TargetGym/unstable_cstr-v1` | [card](docs/cards/unstable_cstr.md) | +83.0 % |
 
 The room is how much an MPC that reads only the observation saves over the
-reference, on the scoring seeds (on wind_turbine, seeds 200 to 203 of each
-scenario, since a window takes its MPC 5 to 11 h on one CPU; on overhead_crane
-and unstable_cstr the same four, the default for a new record since 2026-12-05); each card gives
-its interval and every other baseline. It is an upper bound on what a deployed
-controller would gain, not a ceiling on the score: the MPC plans on the task's
-own model, and a policy may beat it. PPO and SAC, 30 runs each of about 200,000
-steps, lose to the reference on every frozen task but cement_kiln, where PPO
-saves 10.1 % [4.8 %, 16.0 %] with no trip and SAC loses.
+reference, on the scoring seeds 200 to 209. Five rooms were measured on seeds
+200 to 203 of each scenario alone, against the reference on the same windows:
+`wind_turbine`'s, since a window takes its MPC 5 to 11 h on one CPU, and
+`overhead_crane`'s, `plane3d_racetrack`'s, `plane`'s and `unstable_cstr`'s,
+four seeds being the default for a new record since 2026-12-05. Each card gives
+the interval and every other baseline. The room is an upper bound on what a
+deployed controller would gain, not a ceiling on the score: the MPC plans on
+the task's own model, and a policy may beat it. PPO and SAC, 30 runs each of
+about 200,000 steps, lose to the reference on every frozen task but
+`cement_kiln`, where PPO saves 10.1 % [4.8 %, 16.0 %] with no trip and SAC
+loses.
 
 ```python
 import gymnasium
@@ -233,9 +240,10 @@ env = gymnasium.make("TargetGym/hvac-v1")  # the scored episode, heaviest scenar
 ### Registered, not scored
 
 These tasks have the same interface and ship the same controllers, but no
-result is published for them. Most are under review and can join the scored
-suite in a later release. A few are kept as Extra, with the reason on their
-page, and `first_order` is a test fixture.
+result is published for them. Some are under review and can join the scored
+suite in a later release. Others are kept as Extra, never scored, with the
+reason on their page, and `first_order` is a test fixture. The environment
+reference gives each one's status.
 
 | Family | Tasks |
 |---|---|
@@ -285,23 +293,35 @@ does not:
 
 Also modelled: actuator lag, competing objectives, and scheduled setpoints that
 reward anticipation (the building's night setback and the furnace's crown
-schedule). Aircraft fly in steady wind, altitude shear and
-Ornstein-Uhlenbeck turbulence, unobservable by default.
+schedule). Aircraft fly in steady wind and altitude shear, unobservable by
+default. The scored aircraft meet turbulence as a Dryden gust inside a
+turbulence zone, with calm air outside it, and `plane` also meets mountain
+waves; the aircraft tasks outside the suite that were not amended keep an
+Ornstein-Uhlenbeck gust.
 
 ---
 
 ## Baselines
 
+Each scored task's card gives every baseline's numbers: doing nothing, the
+reference, the MPC on the observation, and PPO and SAC, each with its interval
+and trips (see the [suite table](#the-scored-suite)).
+
+<details>
+<summary>The results chart of the earlier protocol, which draws no row in this release</summary>
+
 The chart below compares the shipped controllers on each scored task with its
-expert. Its rows were recorded on earlier versions of the tasks, so this release
-draws none; they show again once re-recorded, here and in the
+expert, from the records of the protocol before v1. Those rows were recorded
+on earlier versions of the tasks, so this release draws none; they show again
+once the chart is rebuilt on the v1 records, here and in the
 [interactive version](https://yannberthelot.github.io/TargetGym/latest/baseline-results/#at-a-glance).
-Until then, each scored task's card gives every baseline's numbers.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://yannberthelot.github.io/TargetGym/latest/images/results-vs-expert-dark.svg">
   <img alt="Each scored task's shipped controllers against its expert, on a log scale; no rows until re-recorded" src="https://yannberthelot.github.io/TargetGym/latest/images/results-vs-expert.svg" width="680">
 </picture>
+
+</details>
 
 Every environment ships a tuned PID, and all but six (`cstr`, `wake_surf`,
 `plane`, `plane_energy`, `plane3d_heading` and `plane3d_racetrack`) an MPC. On `patrol_range_bearing`, which
@@ -324,15 +344,17 @@ Controller structure is chosen per plant:
   is the pairing industrial anti-surge systems use, and the recycle valve gets
   a loop of its own because the margin it protects is not a tracked output.
 
-The MPC slot holds the best controller each task allows: on eleven process and
-industrial plants a shared interior-point planner (`target_gym.oracles`), which
-plans the episode's reward on the plant with its noise zeroed, on the pH plant
-and the reactor a second-order planner (iterative LQR) through the JAX
-dynamics, on the aircraft and the distillation column gradient-based planning
-through them, and on
-the patrol tasks the lead's own autopilot flown on the follower's state with a
-short residual planner on top. Solver convergence is recorded alongside every
-result.
+The MPC slot holds the best controller each task allows. On thirteen tasks it
+is a shared interior-point planner (`target_gym.oracles`), which plans the
+episode's reward on the plant with its noise zeroed: `plane_sine`,
+`first_order`, `four_tank`, `ph_neutralization`, `distillation`, `reactor`,
+`hvac`, `cement_kiln`, `boiler_drum`, `wind_turbine`, `unstable_cstr`,
+`compressor_surge` and `overhead_crane`. The glass furnace plans with SciPy's
+SLSQP through the plant's own step, and the battery searches its settlement
+baselines without derivatives. The two 3D path tasks outside the suite plan
+by gradient through the JAX dynamics, and the patrol tasks and the formation
+fly the lead's own autopilot on the follower's state with a short residual
+planner on top. Solver convergence is recorded alongside every result.
 
 Each baseline must beat the best constant action on its environment, a
 deliberately low bar that a mis-wired controller fails. Weak baselines are
@@ -382,7 +404,7 @@ method and lists what each model is validated against.
 | **[Known limits](docs/known-limits.md)** | What a scored number can and cannot tell you |
 | **[Getting started](docs/getting-started.md)** | Episodes, vectorised rollouts, the registry, Gymnasium |
 | **[Using the PIDs](docs/using-the-pids.md)** | Running the baseline, scoring against it, using it in training |
-| **[Environment reference](docs/environments.md)** | All 25: shapes, tracked variables, baselines, contracts |
+| **[Environment reference](docs/environments.md)** | All 26: shapes, tracked variables, baselines, contracts |
 | **[Choosing an environment](docs/complexity.md)** | Which task to start with for what you want to test |
 | **[Public API](docs/api.md)** | Stable and provisional surface |
 | **[Certified values](docs/certified-evaluation.md)** | A policy's expected cost on a scored task, with its standard error |
@@ -451,11 +473,18 @@ shared check, and writing a `PHYSICS.md` sourcing its numbers.
 
 ## Citation
 
+To cite a result on a scored task, name the task's frozen ID and the package
+version, as in `TargetGym/hvac-v1` with target-gym 0.9.0. A task outside the
+scored suite has no frozen ID: cite its development stamp, written
+`<task>-dev<N>`, with the package version. [Public API](docs/api.md#citing-a-result)
+gives the rule. To cite the package:
+
 ```bibtex
-@misc{targetgym2025,
+@misc{targetgym,
   title        = {TargetGym: Reinforcement Learning Environments for Target MDPs},
   author       = {Yann Berthelot},
-  year         = {2025},
+  year         = {2026},
+  version      = {0.9.0},
   url          = {https://github.com/YannBerthelot/TargetGym},
   note         = {Lightweight physics-based RL environments for aircraft, process control, and industrial systems}
 }

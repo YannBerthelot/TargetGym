@@ -1,14 +1,25 @@
 # Enables GitHub's "Cite this repository" button. Keep in step with the
-# BibTeX block in README.md.
+# BibTeX block in README.md, and set version and date-released to the
+# release at each release (tests/test_docs.py checks them against the
+# newest CHANGELOG entry).
+#
+# A result on a scored task cites the task's frozen ID, TargetGym/<task>-v1,
+# with the package version below; a task outside the scored suite cites its
+# development stamp, written <task>-dev<N> (docs/api.md, "Citing a result").
 cff-version: 1.2.0
-message: "If you use TargetGym in your research, please cite it as below."
+message: >-
+  If you use TargetGym in your research, please cite it as below. Cite a
+  result on a scored task by its frozen ID, TargetGym/<task>-v1, with the
+  package version, and a task outside the scored suite by its development
+  stamp, <task>-dev<N>, with the package version.
 title: "TargetGym: Reinforcement Learning Environments for Target MDPs"
 abstract: >-
-  JAX reinforcement learning environments built around target MDPs -- tasks
+  JAX reinforcement learning environments built around target MDPs: tasks
   where the objective is to reach and maintain a subset of states rather than
-  to reach a goal and stop. Twenty-five environments spanning aircraft,
+  to reach a goal and stop. Twenty-six environments spanning aircraft,
   process, industrial and energy plants, each with a documented and tested
-  physics contract and PID/MPC baselines.
+  physics contract and PID/MPC baselines, eleven of them scored against a
+  frozen reference controller.
 type: software
 authors:
   - family-names: Berthelot
@@ -16,7 +27,8 @@ authors:
 repository-code: "https://github.com/YannBerthelot/TargetGym"
 url: "https://github.com/YannBerthelot/TargetGym"
 license: MIT
-year: 2025
+version: "0.9.0"
+date-released: "2026-12-22"
 keywords:
   - reinforcement-learning
   - jax

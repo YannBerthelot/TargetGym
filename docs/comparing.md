@@ -10,20 +10,29 @@ same way for everyone, so two results from one release compare.
 
 Each frozen task's card gives every baseline's saving with its interval:
 [reactor](cards/reactor.md), [hvac](cards/hvac.md), [cstr](cards/cstr.md),
-[wind_turbine](cards/wind_turbine.md), [distillation](cards/distillation.md) and
-[cement_kiln](cards/cement_kiln.md).
+[wind_turbine](cards/wind_turbine.md), [distillation](cards/distillation.md),
+[glass_furnace](cards/glass_furnace.md),
+[overhead_crane](cards/overhead_crane.md),
+[plane3d_racetrack](cards/plane3d_racetrack.md), [plane](cards/plane.md),
+[cement_kiln](cards/cement_kiln.md) and
+[unstable_cstr](cards/unstable_cstr.md).
 [Known limits](known-limits.md) says what such a number can and cannot tell
 you.
 
 ## The reference
 
-The reference is a controller built by one fixed recipe on every task: PI loops
-tuned by SIMC from bump tests on the plant, then feedforward from the plant's
-balances, a cascade or an override where they pay. Each step of that recipe is
-a rung, and the reference is the cheapest rung that trips nothing and stays
-inside its zones. On the reactor it is the published rod procedure, the
-shipped expert. Its numbers are frozen in the package, so it is the same object
-on every machine:
+The reference is frozen in the package, so it is the same object on every
+machine. On `reactor`, `overhead_crane`, `plane3d_racetrack`, `plane` and
+`cement_kiln` it is the shipped expert, `tg.make_expert(name)`; on the reactor,
+for example, that is the published rod procedure. On `hvac`, `cstr`,
+`wind_turbine`, `distillation`, `glass_furnace` and `unstable_cstr` it is a
+rung of the task's reference ladder, which differs from the shipped expert.
+The ladder follows one fixed recipe: PI loops tuned by SIMC from bump tests on
+the plant, then feedforward from the plant's balances, a cascade or an
+override where they pay, and a published controller where the task has one
+(`wind_turbine`'s rung). Each step of that recipe is a rung, and the reference
+is the cheapest rung that trips nothing and stays inside its zones. Each card
+says which controller its reference is:
 
 ```python
 # doc: records -- builds a frozen reference
@@ -34,9 +43,8 @@ print(ref.rung)                     # the rung the recipe kept
 memory = ref.reset()                # stepped as tg.make_expert's expert is
 ```
 
-On every scored task but the reactor, the reference can differ from the shipped
-expert, `tg.make_expert(name)`. A result is a saving over the reference, not over
-the expert.
+A result is a saving over the reference, not over the expert, which on a
+ladder task is another controller.
 
 ## Train on the scenarios
 

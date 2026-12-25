@@ -399,3 +399,110 @@ def test_a_card_says_which_steps_a_burn_in_leaves_unscored():
     assert "after its first 120 steps" in text
     scoring["evaluation"]["unscored_steps"] = 0
     assert "each whole episode" in cards._scoring_text(scoring, "EUR")
+
+
+# --- the docs audit of 2026-12-25 (docs-ux stream, approved by the owner) ----
+
+
+def test_a_card_says_the_score_is_the_saving_over_the_reference(
+    recorded, tmp_path, monkeypatch
+):
+    """Contract: ``tg.score`` divides by the reference's cost, so a card says the
+    saving is over the reference; where the reference is a ladder rung (this
+    task's), it says the rung differs from the shipped expert, and where it is
+    the shipped expert it says that instead."""
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "the saving over the reference, 1 - J / J_reference" in text
+    assert "saving over the expert" not in text
+    assert "differs from the shipped expert" in text
+
+    real = reference.load(TASK)
+    monkeypatch.setattr(reference, "load", lambda task: {**real, "kind": "expert"})
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "The reference is the task's shipped expert" in text
+    assert "differs from the shipped expert" not in text
+
+
+def test_a_card_says_how_many_episodes_its_trips_are_counted_of(recorded, tmp_path):
+    """Contract: the Trips column counts the episodes with a trip, over every
+    scenario and seed a line ran, and over its runs for a learned line; the card
+    gives each line's total. The fixture's task has 3 scenarios and the scoring
+    seeds are 10, so a line on every seed ran 30 episodes; the MPC on 4 seeds,
+    12; PPO's 30 runs on every seed, 900."""
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert (
+        "The Trips column counts the episodes in which a line tripped at least "
+        "once, of 30 for a line on every seed (3 scenarios of 10 seeds)." in text
+    )
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    rec["lines"]["mpc"]["seeds"] = [200, 201, 202, 203]
+    rec["lines"]["ppo"] = _line(-2.0, -3.0, -1.0, PER["nothing"])
+    machine = {"cpu": "x86_64", "cores": 8, "jax": "0.11.2", "backend": "cpu"}
+    rec["lines"]["ppo"]["training"] = {
+        "algorithm": "PPO",
+        "library": "ajax",
+        "version": "0.5.0",
+        "runs": 30,
+        "steps": 204_800,
+        "training_seconds": 375.0,
+        "machine": machine,
+    }
+    path.write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert (
+        "of 30 for a line on every seed (3 scenarios of 10 seeds), of 12 for MPC on "
+        "the observation (its 4 seeds) and of 900 for PPO (30 runs on every seed)."
+        in text
+    )
+
+
+def test_a_line_on_fewer_seeds_marks_its_cost_and_gives_the_experts_there(
+    recorded, tmp_path
+):
+    """Contract: a line run on fewer seeds is compared with the expert on those
+    seeds, so its J cell says which seeds it is on and the card gives the
+    expert's J there, the cost its saving is taken against. Here the expert
+    costs 3.5 on seeds 200 to 203, against 3 over every seed."""
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    rec["lines"]["mpc"].update(seeds=[200, 201, 202, 203], J_reference=3.5)
+    path.write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "| MPC on the observation | 2.631 (seeds 200 to 203) | +12.3 % |" in text
+    assert "There the expert's J is 3.5." in text
+    assert "| Doing nothing (actuators held) | 111 | " in text
+
+
+def test_a_frozen_card_lists_its_unsourced_prices_under_the_owners_reading(
+    recorded, tmp_path
+):
+    """Contract (owner, 2026-12-25; docs/task-protocol.md): unsourced trade-off
+    prices were accepted for the frozen tasks and are listed on each card, so a
+    frozen card does not say its task waits for a source."""
+    manifests = tmp_path / "frozen"
+    manifests.mkdir()
+    entry = {**v1.manifest(TASK), "frozen": "2026-12-01", "commit": "fedcba9876"}
+    (manifests / f"{TASK}.json").write_text(json.dumps(entry))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=manifests)
+    assert "1 of 2 prices have a published source." in text
+    assert "A task waits until every one does" not in text
+    assert "the owner's reading of 2026-12-25" in text
+
+
+def test_a_card_says_when_its_record_names_no_stack(recorded, tmp_path):
+    """Contract (owner, 2026-11-30, and the audit): a card names the Python and
+    the JAX its lines ran on, and says so where the record does not, for every
+    line or for the lines that lack it."""
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "The record does not name the Python and the JAX its lines ran on." in text
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    rec["lines"]["mpc"]["stack"] = {"python": "3.14.10", "jax": "0.11.2"}
+    path.write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "Every line was recorded" not in text
+    assert (
+        "The record does not name them for Doing nothing (actuators held) and "
+        "Expert (the frozen reference)." in text
+    )
