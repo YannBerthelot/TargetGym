@@ -237,5 +237,5 @@ explains why the fingerprint is taken over source rather than behaviour.
   mis-indexed setpoint fails.
 - The MPC returns no less than the PID's mean return minus 10% of its size.
   That tolerance is a tripwire against an MPC that has stopped controlling, not
-  the published comparison. An MPC that runs but loses to its PID would be
-  recorded in `EnvSpec.mpc_degraded`, and none currently is.
+  the published comparison. No MPC currently loses to its PID; one that did
+  would say so in its task's `baselines_note`.

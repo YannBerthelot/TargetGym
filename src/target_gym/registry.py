@@ -135,13 +135,6 @@ class EnvSpec:
         scored episode is too short to tell a working
         controller from a constant (the reactor, whose xenon transient outlasts
         the scored episode).
-    expert_degraded:
-        Set when a baseline exists but loses to a constant action, so the gap
-        is recorded and explained rather than a silently bad number.
-    mpc_degraded:
-        The same, for the MPC: set when the MPC exists and runs but returns
-        materially less than the PID, so it is not the upper bound the benchmark
-        presents it as. The reason should carry the measured numbers.
     noise_fields:
         Parameters that scale process noise. A planner's copy of the params
         has them zeroed, so it plans on the mean disturbance
@@ -187,8 +180,6 @@ class EnvSpec:
     oracle_gains_keys: tuple[str, ...] = ()
     oracle_data: tuple[str, ...] = ()
     baselines_note: str | None = None
-    expert_degraded: str | None = None
-    mpc_degraded: str | None = None
     effectiveness_overrides: dict[str, Any] = field(default_factory=dict)
     disturbance_fields: tuple[str, ...] = ()
     #: Parameters that scale *process* noise, zeroed in the copy of the params
