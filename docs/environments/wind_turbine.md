@@ -16,7 +16,7 @@ env, params = tg.make("wind_turbine")
 | Observation space | `Box((8,))` |
 | Tracked variable(s) | electrical power (MW) |
 | Episode length | 2400 steps of 0.25 s (10 min) |
-| Cite as | `wind_turbine-v6` |
+| Cite as | `TargetGym/wind_turbine-v1`, with the package version |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/energy/wind_turbine/PHYSICS.md) |
 
@@ -75,7 +75,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The reference is the reference ladder's `published` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. That rung is the task's published controller, which is also the shipped expert, `tg.make_expert`.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `ce82b336ca` (wind_turbine-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 6.773e-05. The Trips column counts the episodes in which a line tripped at least once, of 60 for a line on every seed (6 scenarios of 10 seeds), of 24 for MPC on the observation (its 4 seeds) and of 1800 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `ce82b336ca` (wind_turbine-dev6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 6.773e-05. The Trips column counts the episodes in which a line tripped at least once, of 60 for a line on every seed (6 scenarios of 10 seeds), of 24 for MPC on the observation (its 4 seeds) and of 1800 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (USD a step) | Saving | Interval | `normal` | `near_rated` | `gusty_class_a` | `curtailment` | `near_cut_out` | `extreme_gust` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|

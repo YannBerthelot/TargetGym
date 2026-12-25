@@ -16,7 +16,7 @@ env, params = tg.make("overhead_crane")
 | Observation space | `Box((5,))` |
 | Tracked variable(s) | trolley x (m) |
 | Episode length | 1200 steps of 0.05 s (60 s) |
-| Cite as | `overhead_crane-v2` |
+| Cite as | `TargetGym/overhead_crane-v1`, with the package version |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/overhead_crane/PHYSICS.md) |
 
@@ -71,7 +71,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `de2e1172b2` (overhead_crane-v2). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.0001432. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds), of 12 for MPC on the observation (its 4 seeds) and of 900 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `de2e1172b2` (overhead_crane-dev2). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.0001432. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds), of 12 for MPC on the observation (its 4 seeds) and of 900 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (USD a step) | Saving | Interval | `long_move` | `short_move` | `off_centre` | Trips |
 |---|---|---|---|---|---|---|---|

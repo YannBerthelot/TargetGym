@@ -1,6 +1,6 @@
 # Overhead crane: the task card
 
-Frozen as `TargetGym/overhead_crane-v1` on 2026-12-15 at commit `1054859beb` (overhead_crane-v2).
+Frozen as `TargetGym/overhead_crane-v1` on 2026-12-15 at commit `1054859beb` (development stamp overhead_crane-dev2).
 
 ## The job
 
@@ -22,7 +22,7 @@ The cost is in USD, averaged over each whole episode. The score is the saving ov
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `de2e1172b2` (overhead_crane-v2). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.0001432. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds), of 12 for MPC on the observation (its 4 seeds) and of 900 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `de2e1172b2` (overhead_crane-dev2). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.0001432. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds), of 12 for MPC on the observation (its 4 seeds) and of 900 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (USD a step) | Saving | Interval | `long_move` | `short_move` | `off_centre` | Trips |
 |---|---|---|---|---|---|---|---|
@@ -63,6 +63,11 @@ The rest stay unsourced (owner, 2026-12-08, 'Accept all, noted': the 50 ms decis
 - A price on the drive's wear and reversals. Moves are free.
 - The payload hanging on its rigging below the hook, a double pendulum (US 8,235,229 B2): the hidden-plant catalogue carries it as a test-only deviation.
 - Hoisting and rope stretch: the rope is fixed during travel, and no scenario hoists. The bridge's own travel and the trolley's skew are left out too.
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The overhead_crane catalogue](../transfer/overhead_crane.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("overhead_crane", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("overhead_crane", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

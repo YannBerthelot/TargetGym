@@ -1,6 +1,6 @@
 # Building HVAC: the task card
 
-Frozen as `TargetGym/hvac-v1` on 2026-11-28 at commit `a060e1ff91` (hvac-v6).
+Frozen as `TargetGym/hvac-v1` on 2026-11-28 at commit `a060e1ff91` (development stamp hvac-dev6).
 
 ## The job
 
@@ -22,7 +22,7 @@ The cost is in EUR, averaged over steps 288 to 960 of each episode, charged once
 
 The reference is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `847ed54820` (hvac-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds) and of 900 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `847ed54820` (hvac-dev6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds) and of 900 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | `shoulder_season` | `cold_snap` | Trips |
 |---|---|---|---|---|---|---|---|
@@ -58,6 +58,11 @@ The room, the best line's saving over the reference, is an upper bound on what a
 - cooling
 - a second zone
 - a cross-check against BOPTEST's bestest_hydronic_heat_pump
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The hvac catalogue](../transfer/hvac.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("hvac", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("hvac", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

@@ -1,6 +1,6 @@
 # Distillation: the task card
 
-Frozen as `TargetGym/distillation-v1` on 2026-12-02 at commit `e0e8f9531f` (distillation-v9).
+Frozen as `TargetGym/distillation-v1` on 2026-12-02 at commit `e0e8f9531f` (development stamp distillation-dev9).
 
 distillation-v1 was first frozen on 2026-11-30 on the default tie, 0.001. No release shipped that version, so on 2026-12-01 it was frozen again in place on the task's measured noise floor, 0.00227, and every line was recorded again (owner, 2026-12-01).
 
@@ -25,7 +25,7 @@ The cost is in kmol of boilup, averaged over each whole episode. The score is th
 
 The reference is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `b97a7e0450` (distillation-v9). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 40 for a line on every seed (4 scenarios of 10 seeds) and of 1200 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `b97a7e0450` (distillation-dev9). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 40 for a line on every seed (4 scenarios of 10 seeds) and of 1200 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (kmol of boilup a step) | Saving | Interval | `normal` | `feed_rate_step` | `feed_composition_step` | `both_steps` | Trips |
 |---|---|---|---|---|---|---|---|---|
@@ -71,6 +71,11 @@ The rest stay unsourced (owner, picker 2026-11-29: the bottoms' second pass kept
 - A charge at the window's end. With the state known, the plan draws about 1.4 kmol of purity down in the last 50 min, about 0.1 % of the score; the observation has no clock.
 - Flooding, the column's hydraulic limit, which has no sourced kind; the feed's enthalpy, its pressure and the drums' level loops, held at their design.
 - The shared estimator's two faults, worked around in this task's oracle until the reactor's record is frozen: it names no stage by a negative index, and it steps each minute on the minute before's metered feed, which biased the belief about 1e-4 for 100 min after a rate step.
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The distillation catalogue](../transfer/distillation.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("distillation", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("distillation", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

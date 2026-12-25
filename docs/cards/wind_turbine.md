@@ -1,6 +1,6 @@
 # Wind Turbine: the task card
 
-Frozen as `TargetGym/wind_turbine-v1` on 2026-12-06 at commit `c90a4bb081` (wind_turbine-v6).
+Frozen as `TargetGym/wind_turbine-v1` on 2026-12-06 at commit `c90a4bb081` (development stamp wind_turbine-dev6).
 
 wind_turbine-v1 was first frozen on 2026-12-01. No release shipped that version, so it was frozen again in place on 2026-12-06 on a fixed plant, and every line was recorded again (owner, 2026-12-02 and 2026-12-04). The certified-evaluation study had found the expert's expected cost decided by rare cascades of overspeed trips that the 10 scored seeds a scenario never drew: a reset in a rotor wind over 32.5 m/s started at fine pitch, since the balancing pitch was sought only up to 30 deg, and tripped again at every restart. The reset now balances to feather; a trip keeps the turbine down for its 2 h restart, so a window holds at most one; and a smooth overspeed supervisor from about 1.10 times rated, reading the rotor in the free wind, feathers whatever the controller sends, so no controller tried reaches the trip.
 
@@ -27,7 +27,7 @@ The cost is in USD, averaged over each whole episode. The score is the saving ov
 
 The reference is the reference ladder's `published` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. That rung is the task's published controller, which is also the shipped expert, `tg.make_expert`.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `ce82b336ca` (wind_turbine-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 6.773e-05. The Trips column counts the episodes in which a line tripped at least once, of 60 for a line on every seed (6 scenarios of 10 seeds), of 24 for MPC on the observation (its 4 seeds) and of 1800 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `ce82b336ca` (wind_turbine-dev6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 6.773e-05. The Trips column counts the episodes in which a line tripped at least once, of 60 for a line on every seed (6 scenarios of 10 seeds), of 24 for MPC on the observation (its 4 seeds) and of 1800 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (USD a step) | Saving | Interval | `normal` | `near_rated` | `gusty_class_a` | `curtailment` | `near_cut_out` | `extreme_gust` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -84,6 +84,11 @@ The rest stay unsourced (owner, 2026-11-30: the callout, frozen with the bracket
 - Operation below rated wind (Regions 1.5 and 2) outside the near-rated transition, and a lidar's preview of the wind ahead.
 - The turbulence's full spectrum. The hub's turbulence is a first-order fit with the IEC Kaimal integral time scale; under the Kaimal spectrum itself the expert's cost doubles (certified-evaluation study, 2026-12-03). A realism question for the 0.10.0 batch, not a change in this version.
 - Doing nothing reproduced across software stacks. With the pitch held, the overspeed supervisor is the only feedback on the rotor, and that loop carries float rounding far: the line's cost moves by up to 17 % between the recording stack (Python 3.14, JAX 0.11.2) and CI's records stack (Python 3.13, JAX 0.6.2), while the expert's moves by 5e-5 at most. CI holds it to its record at the usual 1e-3 on the recording stack, and to its trips on the other (owner, 2026-12-04).
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The wind_turbine catalogue](../transfer/wind_turbine.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("wind_turbine", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("wind_turbine", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

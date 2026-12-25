@@ -58,6 +58,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import target_gym as tg  # noqa: E402
 from target_gym import registry, scenarios, v1  # noqa: E402
+from generate_env_reference import dev_stamp  # noqa: E402
 
 CARDS = ROOT / "docs" / "cards"
 NAMES = {
@@ -172,7 +173,7 @@ def _baselines(
     out = [
         f"Recorded on the scoring seeds{where} "
         f"at commit `{(rec.get('commit') or '?')[:10]}` "
-        f"({rec['stamp']}). The interval is 95 %, over seeds, and over runs too for "
+        f"({dev_stamp(rec['stamp'])}). The interval is 95 %, over seeds, and over runs too for "
         "the learned agents. A scenario's column is the line's saving on that "
         "scenario alone."
         + "".join(
@@ -382,11 +383,15 @@ def card(task: str, inputs: dict, records=v1.RECORDS, manifests=v1.MANIFESTS) ->
     suite = {s.name: s for s in scenarios.suite(spec)}
     title = registry.display_name(task)
     if entry is None:
-        status = f"A v1 candidate, not frozen yet; its development stamp is {spec.versioned_name}."
+        status = (
+            "A v1 candidate, not frozen yet; its development stamp is "
+            f"{dev_stamp(spec.versioned_name)}."
+        )
     else:
         status = (
             f"Frozen as `{entry['id']}` on {entry['frozen']} at commit "
-            f"`{(entry['commit'] or '?')[:10]}` ({entry['stamp']})."
+            f"`{(entry['commit'] or '?')[:10]}` (development stamp "
+            f"{dev_stamp(entry['stamp'])})."
         )
     lines = [f"# {title}: the task card", "", status, ""]
     if inputs.get("history"):
@@ -410,6 +415,7 @@ def card(task: str, inputs: dict, records=v1.RECORDS, manifests=v1.MANIFESTS) ->
     lines += _prices(inputs, task, frozen=entry is not None)
     lines += ["", "## What it does not model", ""]
     lines += [f"- {item}" for item in inputs["not_modelled"]]
+    lines += _beyond(task)
     if entry is not None:
         lines += [
             "",
@@ -421,6 +427,26 @@ def card(task: str, inputs: dict, records=v1.RECORDS, manifests=v1.MANIFESTS) ->
         ]
         lines += ["", f'env = gymnasium.make("{entry["id"]}")', "```"]
     return "\n".join(lines) + "\n"
+
+
+def _beyond(task: str) -> list[str]:
+    """Where the card's task meets the two tools beside the score: its hidden
+    plants, where it has a transfer catalogue page, and its certified values."""
+    out = ["", "## Hidden plants and certified values", ""]
+    if (ROOT / "docs" / "transfer" / f"{task}.md").is_file():
+        out.append(
+            f"- **Hidden plants.** [The {task} catalogue](../transfer/{task}.md) "
+            "lists how its plants differ from the design model and the "
+            "reference's record on them; "
+            f'`transfer.evaluate("{task}", policy)` runs a policy on them '
+            "([Transfer track](../transfer-track.md))."
+        )
+    out.append(
+        f'- **Certified values.** `certified.value("{task}", policy)` gives a '
+        "policy's expected cost per step, the J above, with its standard error "
+        "([Certified values](../certified-evaluation.md))."
+    )
+    return out
 
 
 def write(task: str) -> pathlib.Path | None:

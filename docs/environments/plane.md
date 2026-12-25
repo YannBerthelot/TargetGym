@@ -16,7 +16,7 @@ env, params = tg.make("plane")
 | Observation space | `Box((12,))` |
 | Tracked variable(s) | altitude (m) |
 | Episode length | 1800 steps of 1 s (30 min) |
-| Cite as | `plane-v8` |
+| Cite as | `TargetGym/plane-v1`, with the package version |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 
@@ -79,7 +79,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 1.011. The Trips column counts the episodes in which a line tripped at least once, of 90 for a line on every seed (9 scenarios of 10 seeds), of 36 for MPC on the observation (its 4 seeds) and of 2700 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane-dev8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 1.011. The Trips column counts the episodes in which a line tripped at least once, of 90 for a line on every seed (9 scenarios of 10 seeds), of 36 for MPC on the observation (its 4 seeds) and of 2700 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (seconds of the reference cruise's fuel and time a step) | Saving | Interval | `normal` | `calm` | `heavy_high` | `light_low` | `worst_zone` | `long_zone` | `wave_downdraft` | `wave_headwind_loss` | `severe_zone` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|

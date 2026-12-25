@@ -1,6 +1,6 @@
 # Reactor: the task card
 
-Frozen as `TargetGym/reactor-v1` on 2026-11-30 at commit `710a6ea73e` (reactor-v10).
+Frozen as `TargetGym/reactor-v1` on 2026-11-30 at commit `710a6ea73e` (development stamp reactor-dev10).
 
 ## The job
 
@@ -23,7 +23,7 @@ The cost is in USD, averaged over a 7-day run of 20160 steps, charged once for w
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `c8289a8bbd` (reactor-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 40 for a line on every seed (4 scenarios of 10 seeds) and of 1200 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `c8289a8bbd` (reactor-dev10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 40 for a line on every seed (4 scenarios of 10 seeds) and of 1200 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (USD a step) | Saving | Interval | `baseload` | `edf_daily` | `krsko_slow` | `fast_return` | Trips |
 |---|---|---|---|---|---|---|---|---|
@@ -74,6 +74,11 @@ The room, the best line's saving over the reference, is an upper bound on what a
 - Load-follow days drawn from real units' output: each day is its source's standard shape.
 - Xenon in the end charge: the stock a run ends with counts Tavg's place in its band, the rods and the boron line.
 - The rule against entering a limit's Condition on purpose: Tavg may sit above its DNB limit for its 2 h to restore (STS LCO 3.4.1, Condition A) at no charge past its band price, where the 2 h is time to find and correct an off-normal condition (NUREG-1431 Rev. 5.0, Vol. 2, B 3.4.1, Required Action A.1) and an action statement is not entered for operational convenience (NRC OpESS 2012/02 Rev. 1, section 03.02). The MPC on the observation enters it on a fast drop, for about 40 min, and pays the band price; its planner holds the limit as hard, so the 2 h buys it nothing.
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The reactor catalogue](../transfer/reactor.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("reactor", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("reactor", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

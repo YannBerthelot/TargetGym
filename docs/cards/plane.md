@@ -1,6 +1,6 @@
 # Altitude hold: the task card
 
-Frozen as `TargetGym/plane-v1` on 2026-12-15 at commit `86421769e7` (plane-v8).
+Frozen as `TargetGym/plane-v1` on 2026-12-15 at commit `86421769e7` (development stamp plane-dev8).
 
 0.8.0 shipped plane-v7 before these changes, so they are plane-v8. It changed on 2026-12-06: the A320-233 plant and fuel law of PRs 239 and 251, the end energy charged both ways (owner, 2026-12-06, protocol item 1), and the actuators starting at trim. The last two moved no step, reward or observation of the design model. On 2026-12-15 its attitude loop's pitch integral gain was re-tuned to 0.0318 by the inner loop's recipe on that airframe (owner, 'Ship 0.0318 now'), and the task was recorded and frozen again on it.
 
@@ -30,7 +30,7 @@ The cost is in seconds of the reference cruise's fuel and time, averaged over ea
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 1.011. The Trips column counts the episodes in which a line tripped at least once, of 90 for a line on every seed (9 scenarios of 10 seeds), of 36 for MPC on the observation (its 4 seeds) and of 2700 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane-dev8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 1.011. The Trips column counts the episodes in which a line tripped at least once, of 90 for a line on every seed (9 scenarios of 10 seeds), of 36 for MPC on the observation (its 4 seeds) and of 2700 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (seconds of the reference cruise's fuel and time a step) | Saving | Interval | `normal` | `calm` | `heavy_high` | `light_low` | `worst_zone` | `long_zone` | `wave_downdraft` | `wave_headwind_loss` | `severe_zone` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -71,6 +71,11 @@ The rest stay unsourced (owner, 2026-12-07: accepted, noted: the cost index (30 
 - The minimum speed. The plant does not hold VLS, 1.23 to 1.28 times the 1 g stall (Airbus Safety First #24); the speed band keeps every line far above it.
 - The arrival time. A window prices time by the cost index alone; ATC's sequencing and the flight's schedule are outside it.
 - The centre of gravity and the fuel's place. A window flies its scenario's mass, which the burn lightens; the centre of gravity stays at 29 % MAC.
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The plane catalogue](../transfer/plane.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("plane", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("plane", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

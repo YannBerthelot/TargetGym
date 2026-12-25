@@ -1,6 +1,6 @@
 # Cement Kiln: the task card
 
-Frozen as `TargetGym/cement_kiln-v1` on 2026-12-07 at commit `0fd650584f` (cement_kiln-v6).
+Frozen as `TargetGym/cement_kiln-v1` on 2026-12-07 at commit `0fd650584f` (development stamp cement_kiln-dev6).
 
 cement_kiln-v6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change.
 
@@ -22,7 +22,7 @@ The cost is in EUR, averaged over each episode after its first 120 steps, charge
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a820e21be9` (cement_kiln-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 10 for a line on every seed (1 scenarios of 10 seeds) and of 300 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a820e21be9` (cement_kiln-dev6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 10 for a line on every seed (1 scenarios of 10 seeds) and of 300 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | Trips |
 |---|---|---|---|---|---|
@@ -64,6 +64,11 @@ The rest stay unsourced (owner, 2026-12-05: off-spec clinker at its whole value,
 - The window's last minutes. The heat the kiln holds is charged and credited at the coal's price, but part of a cut's coal would have left with the exhaust: a fuel cut over the last 1 to 3 min keeps EUR 0.3 to 6.4 a window (under 0.07 %); longer cuts cost or trip.
 - Process CO2 from the feed's carbonate, which no move changes, and the kiln speed, which costs nothing here.
 - The hot meal enters at the design model's 800 C; sourced plants run 850 to 900 C, which the hidden-plant catalogue carries as a documented deviation.
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The cement_kiln catalogue](../transfer/cement_kiln.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("cement_kiln", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("cement_kiln", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

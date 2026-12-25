@@ -942,3 +942,43 @@ def test_no_page_keeps_v1_scored_beside_v2():
         )
     ]
     assert not wrong, wrong
+
+
+# --- the citation form on generated pages (docs-ux-4, owner 2026-12-25) ------
+
+#: A task name followed by ``-v<N>`` and not preceded by ``TargetGym/``: a
+#: development stamp written as a frozen ID would be.
+_STAMP_AS_ID = re.compile(r"(?<![/\w])([a-z0-9_]+)-v(\d+)\b")
+
+
+def _generated_pages() -> list[pathlib.Path]:
+    return [
+        DOCS / "environments.md",
+        *sorted((DOCS / "environments").glob("*.md")),
+        *sorted((DOCS / "cards").glob("*.md")),
+    ]
+
+
+def test_no_generated_page_writes_a_stamp_as_a_frozen_id():
+    """``<task>-v<N>`` without the namespace is read as a frozen ID, so it
+    must be one; a development stamp is written ``<task>-dev<N>``."""
+    frozen = {entry["id"].split("/")[1] for entry in v1.frozen().values()}
+    wrong = [
+        f"{path.relative_to(ROOT)}: {m.group(0)}"
+        for path in _generated_pages()
+        for m in _STAMP_AS_ID.finditer(path.read_text())
+        if m.group(1) in _NAMES and m.group(0) not in frozen
+    ]
+    assert not wrong, wrong
+
+
+@pytest.mark.parametrize("name", sorted(_NAMES))
+def test_an_environment_page_cites_what_a_result_on_it_cites(name):
+    """docs/api.md's rule: a scored task's frozen ID, any other task's
+    development stamp written ``<task>-dev<N>``, each with the package
+    version."""
+    text = (DOCS / "environments" / f"{name}.md").read_text()
+    cell = re.search(r"^\| Cite as \| `([^`]+)`, with the package version \|", text, re.M)
+    entry = v1.frozen().get(name)
+    want = entry["id"] if entry else f"{name}-dev{registry.get(name).version}"
+    assert cell and cell.group(1) == want, (cell and cell.group(0), want)

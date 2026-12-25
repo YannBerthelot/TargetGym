@@ -19,7 +19,7 @@ env, params = tg.make("plane3d_circle")
 | Observation space | `Box((17,))` |
 | Tracked variable(s) | altitude (m) |
 | Episode length | 600 steps of 1 s (10 min) |
-| Cite as | `plane3d_circle-v7` |
+| Cite as | `plane3d_circle-dev7`, with the package version |
 | Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane3d/PHYSICS.md) |
 
