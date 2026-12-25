@@ -991,7 +991,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         # of the analyser-fed expert. The column is the slowest environment per
         # step (80 states, 16 substeps for stability).
         tuned_gains_key="distillation",
-        version=9,
+        version=10,
         scenarios=_scenarios(
             "distillation_scenarios", module="target_gym.pc_gym.distillation.scenarios"
         ),
