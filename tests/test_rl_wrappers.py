@@ -311,6 +311,16 @@ def test_an_episode_drawn_into_a_scenario_is_that_scenarios_episode():
         np.testing.assert_allclose(r, r_p, rtol=1e-6, atol=1e-9)
 
 
+def test_the_mix_states_its_episode_length_as_gymnax_params_do():
+    # gymnax's EnvParams carry a scalar max_steps_in_episode, which learners
+    # read for the episode's length (Ajax tells one system per copy from a
+    # params whose every leaf has a leading axis by its absence).
+    _, params = make_mix("plane")
+    _, plain = tg.make("plane")
+    assert np.ndim(params.max_steps_in_episode) == 0
+    assert int(params.max_steps_in_episode) == int(plain.max_steps_in_episode)
+
+
 def test_the_mix_runs_behind_the_gymnasium_api():
     env = GymnasiumEnv(*make_mix("overhead_crane"))
     obs, _ = env.reset(seed=0)

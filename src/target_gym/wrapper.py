@@ -468,10 +468,14 @@ class ScoredReward(environment.Environment):
 @struct.dataclass
 class MixParams:
     """A task's parameters, one row per scenario on a leading axis, each
-    scenario's weight, and the scenarios' names in that order."""
+    scenario's weight, the scenarios' names in that order, and the longest
+    episode of any scenario as ``max_steps_in_episode``, a scalar, as gymnax
+    params carry it (a learner reads it, and Ajax reads a params whose every
+    leaf has a leading axis as one system per copy)."""
 
     rows: Any
     weights: jax.Array
+    max_steps_in_episode: jax.Array
     names: tuple = struct.field(pytree_node=False)
 
 
@@ -577,7 +581,13 @@ def make_mix(name: str, **overrides):
     rows = [api.make(name, scenario=s, **overrides)[1] for s in weights]
     stacked = jax.tree.map(lambda *xs: jnp.stack([jnp.asarray(x) for x in xs]), *rows)
     w = jnp.asarray(list(weights.values()), jnp.float32)
-    params = MixParams(rows=stacked, weights=w / w.sum(), names=tuple(weights))
+    longest = jnp.max(jnp.asarray(stacked.max_steps_in_episode))
+    params = MixParams(
+        rows=stacked,
+        weights=w / w.sum(),
+        max_steps_in_episode=longest,
+        names=tuple(weights),
+    )
     return ScenarioMix(api.make(name)[0], params), params
 
 
