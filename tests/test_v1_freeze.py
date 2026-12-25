@@ -42,6 +42,22 @@ def test_a_frozen_task_still_matches_its_manifest(task):
     )
 
 
+def test_a_scoring_definitions_shares_are_the_same_on_every_python():
+    # A frozen task's scoring definition holds its weights, so they cannot
+    # depend on how the interpreter adds floats. distillation declares shares
+    # of 0.7, 0.1, 0.1 and 0.1 (pc_gym/distillation/scenarios.py). Added left
+    # to right, as Python 3.11's sum does, they total 0.9999999999999999; their
+    # correctly rounded total, which 3.12's sum gives, is 1, so each weight is
+    # its declared share.
+    want = {
+        "normal": 0.7,
+        "feed_rate_step": 0.1,
+        "feed_composition_step": 0.1,
+        "both_steps": 0.1,
+    }
+    assert v1.scenario_names("distillation") == want
+
+
 @pytest.mark.records
 @pytest.mark.parametrize("task", sorted(FROZEN))
 def test_a_frozen_tasks_v1_record_was_taken_on_its_frozen_parts(task):
@@ -62,8 +78,11 @@ def test_a_frozen_tasks_v1_record_was_taken_on_its_frozen_parts(task):
 #: Broadwell), and hvac's, made on bob under the Python 3.14 learning venv:
 #: - where a cost is smooth in the trajectory, the gap is float32 rounding carried
 #:   through an episode: 4.3e-8 at most for cstr's reference across the two CPUs
-#:   and 2.9e-6 across hvac's two stacks. SMOOTH_RTOL leaves ten times the worst,
-#:   and the test fails on a scored window shifted by one step (hvac's scenarios
+#:   and 2.9e-6 across hvac's two stacks. SMOOTH_RTOL leaves ten times that worst
+#:   on the locked stack, Python 3.13 with JAX 0.6.2, where CI's records job runs
+#:   this. It holds on that stack only: on Python 3.14 with JAX 0.11.2, one of
+#:   hvac's seeds moved by 1.02e-5 (2026-12-02), a margin of about three, not
+#:   ten. The test fails on a scored window shifted by one step (hvac's scenarios
 #:   move by 2e-5 to 2.6e-4) and on the reference's integral 1 % faster (hvac's by
 #:   3.7e-4 to 3.0e-3, cstr's by 9e-6 to 1.4e-4, three of five over the bound);
 #: - cstr charges a step's product as off-spec when T is outside its band, a step
@@ -76,6 +95,71 @@ SMOOTH_RTOL = 3e-5
 STEP_RTOL = 1e-3
 MEASURED = {"hvac", "cstr"}
 FLIPS = {("cstr", "nothing")}
+#: Lines held to their record on the stack that recorded it, and on any other to
+#: their trips and scenarios only (owner, 2026-12-04, "Strict on its own stack").
+#: wind_turbine's doing nothing holds the pitch, so its overspeed supervisor is
+#: the only feedback on the rotor; that loop carries float rounding far, and the
+#: line's cost moved by 0.3 % to 17 % from Python 3.14 and JAX 0.11.2 to 3.13
+#: and 0.6.2 while the expert's moved by 5e-5 at most.
+OWN_STACK = {("wind_turbine", "nothing")}
+#: plane is held to its trips and scenarios on every stack: its severe zone
+#: (weight 0.0001) carries rounding into a different band excursion, and not only
+#: the stack's. On Python 3.14.10 and JAX 0.11.2 its expert there costs 1.3792
+#: as recorded on bob and 1.3637 on GitHub's runner (Ki_theta 0.0318); on the
+#: earlier gain 1.3587 as recorded, 1.3422 on flanders and 1.3817 on GitHub
+#: (2026-12-15; owner, "Drop pairs, then merge"; on 2026-12-07 it was strict on
+#: its own stack).
+TRIPS_ONLY = {("plane", "nothing"), ("plane", "expert")}
+
+
+def test_the_package_gate_holds_each_reference_as_this_file_does():
+    """tests/release_smoke.py scores each frozen task's reference (the ``expert``
+    line) again on the installed wheel, on GitHub's Python 3.11 and 3.14 with the
+    newest dependencies the ranges allow. It holds a reference to its trips and
+    scenarios only where ``TRIPS_ONLY`` does, and every other one to its costs
+    (owner, 2026-12-22, "Match the freeze test"), so the two lists cannot drift
+    apart."""
+    from tests import release_smoke
+
+    assert release_smoke.TRIPS_ONLY == {
+        task for task, line in TRIPS_ONLY if line == "expert"
+    }
+
+
+def _own_stack(line: dict) -> bool:
+    """Whether this process runs the Python (major and minor) and the JAX that
+    recorded ``line``."""
+    import jax
+
+    ran = line.get("stack", {})
+    here = ".".join(sys.version.split()[0].split(".")[:2])
+    there = ".".join(str(ran.get("python", "")).split(".")[:2])
+    return here == there and jax.__version__ == ran.get("jax")
+
+
+def _rescore(task: str, line: str, costs: bool) -> None:
+    """``line`` of ``task`` scored again through ``tg.score`` on its seeds (the
+    line's own, else the record's) by the record command's own line builder: each
+    scenario's costs (when ``costs``) and its trips as the v1 record says."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
+    record_v1 = importlib.import_module("record_v1")
+    rec = v1.record(task)
+    want = {row["scenario"]: row for row in rec["lines"][line]["scenarios"]}
+    seeds = rec["lines"][line].get("seeds", rec["seeds"])
+    got = record_v1.record_line(task, line, seeds=seeds)
+    for row in got["scenarios"]:
+        was = want[row["scenario"]]
+        for key in ("J_policy", "J_reference") if costs else ():
+            rtol = _rescore_rtol(task, line, key)
+            assert row[key] == pytest.approx(was[key], rel=rtol), (
+                row["scenario"],
+                key,
+            )
+        assert (row["policy_trips"], row["reference_trips"]) == (
+            was["policy_trips"],
+            was["reference_trips"],
+        ), row["scenario"]
+    assert set(want) == {row["scenario"] for row in got["scenarios"]}
 
 
 def _rescore_rtol(task: str, line: str, key: str) -> float:
@@ -98,25 +182,32 @@ def test_a_frozen_tasks_lines_score_as_its_v1_record_says(task, line):
     line builder, cost per scenario what the v1 record says, with the same trips:
     a change to the evaluation's code, the rollout or the reference's stepping
     shows here. A change inside the MPC alone does not (owner, picker 2026-11-29,
-    "Re-aim it at v1 tasks")."""
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
-    record_v1 = importlib.import_module("record_v1")
-    rec = v1.record(task)
-    want = {row["scenario"]: row for row in rec["lines"][line]["scenarios"]}
-    got = record_v1.record_line(task, line, seeds=rec["seeds"])
-    for row in got["scenarios"]:
-        was = want[row["scenario"]]
-        for key in ("J_policy", "J_reference"):
-            rtol = _rescore_rtol(task, line, key)
-            assert row[key] == pytest.approx(was[key], rel=rtol), (
-                row["scenario"],
-                key,
-            )
-        assert (row["policy_trips"], row["reference_trips"]) == (
-            was["policy_trips"],
-            was["reference_trips"],
-        ), row["scenario"]
-    assert set(want) == {row["scenario"] for row in got["scenarios"]}
+    "Re-aim it at v1 tasks"). A line in ``OWN_STACK`` is held here to its trips
+    and scenarios unless this is the stack that recorded it; its costs are held
+    on that stack (``test_a_frozen_line_scores_as_recorded_on_its_own_stack``).
+    A line in ``TRIPS_ONLY`` is held to its trips and scenarios on every stack."""
+    own = _own_stack(v1.record(task)["lines"][line])
+    pair = (task, line)
+    _rescore(
+        task, line, costs=pair not in TRIPS_ONLY and (pair not in OWN_STACK or own)
+    )
+
+
+#: Doing nothing on wind_turbine took about 4 min on one bob core.
+@pytest.mark.own_stack
+@pytest.mark.medium
+@pytest.mark.parametrize("task, line", sorted(OWN_STACK))
+def test_a_frozen_line_scores_as_recorded_on_its_own_stack(task, line):
+    """A line in ``OWN_STACK``, on the Python and the JAX that recorded it, costs
+    per scenario what its v1 record says, at the usual tolerance, with the same
+    trips. Elsewhere it skips: CI runs it in the own-stack job, on Python 3.14
+    from the lock, which fails on a skip."""
+    if task not in FROZEN:
+        pytest.skip(f"{task} is not frozen")
+    line_rec = v1.record(task)["lines"][line]
+    if not _own_stack(line_rec):
+        pytest.skip(f"{task}'s {line} was recorded on {line_rec.get('stack')}")
+    _rescore(task, line, costs=True)
 
 
 @pytest.mark.parametrize("task", sorted(FROZEN))

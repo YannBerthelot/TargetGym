@@ -7,19 +7,15 @@ are ours, inside the family range its PHYSICS.md states. Sources are this
 folder's ``REALITY.md``.
 """
 
-#: The stream's numbers (docs/proposals/long-strata.md, draft 4, S1), from REALITY.md
-#: (Amendment 3, "Stream numbers, second search", 2026-11-11). A normal day lasts a
-#: day: a large process plant meets an abnormal situation almost daily [ST1]. The
-#: rest is ours, set once without tuning and open for the owner: an upset regime
-#: lasts a shift, 8 h (shifts run 8 to 12 h [ST2, ST3]), and brings one event per
-#: visit on average. A throughput step holds for a shift, a warm feed until its
-#: cooler recovers (2 h), an initiator's lost efficiency until its batch is
-#: changed (a day).
+#: The stream's mean dwells (docs/proposals/long-strata.md, S1; REALITY.md "Stream
+#: numbers"). A normal day lasts a day [ST1]. An upset regime lasts a shift, 8 h
+#: [ST2, ST3], with one event a visit. A warm feed lasts 2 h, an initiator's lost
+#: efficiency a day.
 _DAY_H, _SHIFT_H = 24.0, 8.0
 #: A stream starts no event of its own window: only the stream starts events.
 _NO_WINDOW_EVENT = {"event_window": (1.0e9, 1.0e9)}
 
-#: A grade is a held level (owner, 2026-11-11). The plant runs on one of two
+#: A grade is a held level. The plant runs on one of two
 #: grades, the zones held at 513 and 537 K [L1, p. 3], 24 K apart, and a grade
 #: change moves it to the other. A specialty line sees about 2 transitions a
 #: month [ST5], so a grade holds about two weeks, and a transition takes 50 min to
@@ -64,8 +60,7 @@ def unstable_cstr_scenarios() -> tuple[dict, ...]:
         _row(
             "grade_change",
             {"setpoint_step": _GRADE_STEP},
-            source="[L1, p. 3: zones at 513 to 537 K]; [L2, section 3.2]; "
-            "[ST4]; [ST5]",
+            source="[L1, p. 3: zones at 513 to 537 K]; [L2, section 3.2]; [ST4]; [ST5]",
             description="a grade change moves the zone's setpoint up 24 K; in a "
             "stream, to the other grade, held until the next change",
             weight=_GRADE_SHARE,

@@ -183,8 +183,12 @@ def ceiling_search(env, params, state, keys):
         "final_step": step,
         "converged": bool(step < STEP_TOL),
         "starts": [
-            {"baselines_raw": [float(b) for b in r[0]], "cost": r[1],
-             "evaluations": r[2], "final_step": r[3]}
+            {
+                "baselines_raw": [float(b) for b in r[0]],
+                "cost": r[1],
+                "evaluations": r[2],
+                "final_step": r[3],
+            }
             for r in runs
         ],  # fmt: skip
         "seconds": time.time() - t0,

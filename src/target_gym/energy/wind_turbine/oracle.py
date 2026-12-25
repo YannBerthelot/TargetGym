@@ -17,8 +17,7 @@ section 5.4), run by ``target_gym.oracles.controller.Oracle``:
   (``rotor_ahead``), and on the episode's own path for the ceiling
   (``ceiling_data``), which knows the turbulence ahead as a ceiling may; the
   gust and the de-rate as the episode carries them (their own clocks, the
-  gust's size, the de-rate's level and end), not the params' (owner,
-  2026-11-23);
+  gust's size, the de-rate's level and end), not the params';
 - objective: the score's lost production against the available power (the
   rating, timed curtailment included, or the wind at peak Cp), a one-sided
   epigraph row, and the pitch system's wear, an absolute row on the pitch's
@@ -26,27 +25,28 @@ section 5.4), run by ``target_gym.oracles.controller.Oracle``:
   the env's rainflow count of the base moment (ASTM E1049), which reads the
   history's turning points and so can't be planned through by a gradient
   planner. It is planned by online rainflow counting (Loew and Bottasso, WES 7,
-  1605, 2022): the count is run outside the solver on a plan's own moments
-  (``rainflow_rows``), which pairs up the record's turning points, and frozen
-  in the data as rows. Each pair's range is charged at its two ends: about the
-  partner's moment where the partner is already past, exactly, and about the
-  pair's midpoint where both ends are in the plan, |a - b|^m <= 2^(m-1) (|a -
-  c|^m + |b - c|^m), which is exact at the plan the rows were counted on and
-  never under the count elsewhere. A driver re-solves on the new plan's rows
-  until they stop changing. With no rows (the registry's receding slot) the
-  fatigue is not planned. The receding slot keeps the speed's resting target
-  at rated (G12); the ceiling plans the score alone;
-- limit: the rotor speed under the safety system's overspeed level on every
-  visited state, elastic at the trip cost per unit (T3);
+  1605, 2022): the count is run outside the solver on a plan's own moments and
+  frozen in the data as rows (``rainflow_rows``), and a driver re-solves on
+  the new plan's rows until they stop changing. With no rows (the registry's
+  receding slot) the fatigue is not planned. The receding slot keeps the
+  speed's resting target at rated (G12); the ceiling plans the score alone;
+- limit: on every visited state, the rotor speed under the safety system's
+  overspeed level less K11h's hold, and the overspeed supervisor's margin h
+  (``env.supervisor_margin``, on the model's own acceleration) under the h at
+  which its level sigmoid(h / eps) is ``SUPERVISOR_LEVEL``, as one row, their
+  smooth maximum, elastic at the trip cost per unit (T3). The row leaves out
+  the level's gust look-ahead (``env.run_on``), and the model leaves out the
+  supervisor's blend, which moves a command s of the way to feather, so the
+  model is the plant's only while s is small (closed-loop checks in PHYSICS.md
+  sec. 9). The hold is the trip's alone;
 - the converter's power limit: the env loads the rotor with no more torque than
   delivers the set point (``env.compute_velocity``). The model keeps its torque
   free and pays for power above the set point at ten times the energy price, a
   surrogate (the env charges nothing there: it never delivers it), so a plan
   stays where the model and the env agree. Ten times is ours: an exact penalty
-  only has to exceed what shedding power can buy. The solver's
-  model reads the tables smoothed, so a plan resting on the set point there
-  ends a little over it on the exact ones: a ceiling's plan is trimmed to the
-  cap on the exact tables before the env runs it (``trim_plan``);
+  only has to exceed what shedding power can buy. The solver's model reads the
+  tables smoothed, so a ceiling's plan is trimmed to the cap on the exact
+  tables before the env runs it (``trim_plan``);
 - dropped guards (T4): the speed and wind floors, and the pitch and torque
   clips after the step, since a ramp toward an in-range command stays in range.
 
@@ -78,6 +78,7 @@ from target_gym.energy.wind_turbine.env import (
     rotor_area,
     rotor_blend,
     rotor_filter,
+    supervisor_margin,
     tower_base_moment,
     tower_cost,
     tower_damping,
@@ -223,7 +224,7 @@ def wind_step(env, p, x, v, t, task, widths):
     if path is None:
         # Each event as the episode carries it (env.py, ``step_env``): its own
         # clock, the gust's size and the de-rate's level and end, so the plan
-        # sees the episode's curtailment, not the params' (owner, 2026-11-23).
+        # sees the episode's curtailment, not the params'.
         derate_t0, derate_c0, level, until = derate
         t_gust = (now + t + 1 - gust_c0) * p.delta_t
         t_derate = (now + t + 1 - derate_c0) * p.delta_t
@@ -247,25 +248,22 @@ def wind_step(env, p, x, v, t, task, widths):
 #: The share of the set point a trimmed plan keeps under it (``trim_plan``). Off
 #: the cap the float32 plant follows a float64 plan: over an episode's 2400
 #: steps no step clipped and the speeds ended 1.2e-5 of rated apart (normal
-#: seed 102, 2026-11-24).
+#: seed 102).
 TRIM_MARGIN = 1.0e-5
 
 
 def trim_plan(env, p, task, x0, moves):
     """A ceiling plan's ``moves`` (steps, 2) from the state ``x0`` on the data
     ``task``, with the torque trimmed to what the converter delivers on the
-    plant's exact tables (owner, 2026-11-24).
+    plant's exact tables.
 
     The solver's model reads Cp and Ct smoothed (K2), so a plan that rests on
-    the set point there ends over it on the exact tables: by 0.8 to 11 kW of
-    5 MW on the plans measured, and by 0 W in its own model, so the price on
-    the model's excess does not see it. The env runs a plan open loop, each
-    move from the torque the plant is at (``wind_model``'s action): where the
-    plant ends a step over the set point the converter clips its torque, the
-    moves that follow start from the clipped torque, and the rotor is braked
-    less than planned from then on. Plans 3.8 to 5.5 kW over tripped the plant
-    on every re-solve of normal seed 102, and one 11 kW over on near_rated seed
-    101 (2026-11-24).
+    the set point there ends over it on the exact tables (by 0.8 to 11 kW of
+    5 MW on the plans measured), which the price on the model's excess does not
+    see. The env runs a plan open loop, each move from the torque the plant is
+    at (``wind_model``'s action): where the plant ends a step over the set
+    point the converter clips its torque, and the rotor is braked less than
+    planned from then on. Untrimmed plans 3.8 to 11 kW over tripped the plant.
 
     So the plan is run here on the exact tables (width 0), toward the pitch and
     torque it asks for after every step. Where a step would end over the set
@@ -317,7 +315,8 @@ def rainflow_rows(stack, depth, moment, moments, exponent):
       its moment and the scale ``count^(1/m)``, so the row is the range itself.
     - Partner at another step of the plan: the centre is the pair's midpoint on
       this plan and the scale ``(2^(m-1) count)^(1/m)`` at both ends, which
-      adds up to the range's own charge at this plan.
+      adds up to the range's own charge at this plan and is never under it
+      elsewhere: |a - b|^m <= 2^(m-1) (|a - c|^m + |b - c|^m).
     - ``constant``, (MN m)^m: the ranges between two past points, less what the
       record has been charged already (its open ranges as half cycles).
 
@@ -372,6 +371,14 @@ def rainflow_rows(stack, depth, moment, moments, exponent):
     return centres, scales, float(constant)
 
 
+#: The level the supervisor's margin term keeps under on a plan (ours): where
+#: the plant's level is under it, the blend moves a command by under 0.1 % of
+#: the way to its protection, so the model, which leaves the blend out, stays
+#: the plant's. The row does not hold the gust look-ahead, the level's other
+#: term (module docstring).
+SUPERVISOR_LEVEL = 1.0e-3
+
+
 def wind_model(
     env, p, rest: bool = True, hold: float = 0.0, disturbances=None
 ) -> TaskModel:
@@ -397,6 +404,14 @@ def wind_model(
     # $ per W above the set point for a step: the plan's price for power the
     # converter will not deliver.
     per_excess = 10.0 * per_W * float(p.energy_price)
+    supervised = float(p.supervisor) > 0.5
+    width = float(p.supervisor_width) * float(rated)
+    # h where s is SUPERVISOR_LEVEL, and the trip's speed less K11h's hold: the
+    # hold is the trip's alone (an unforecast gust carried over the supervisor's
+    # onset costs production, not a trip; PHYSICS.md sec. 9).
+    edge = width * float(np.log(SUPERVISOR_LEVEL / (1.0 - SUPERVISOR_LEVEL)))
+    trip = float(p.overspeed_factor * rated) - hold
+    smooth = 0.1 * width
 
     def step(d, x, u, t):
         task = d["task"]
@@ -406,16 +421,27 @@ def wind_model(
         moment = tower_base_moment(x1[3], p)
         if len(task) > 8:  # the tower's rows, frozen by the outer loop
             centres, scales, constant = task[8]
-            centres, scales = jnp.asarray(centres, x.dtype), jnp.asarray(
-                scales, x.dtype
+            centres, scales = (
+                jnp.asarray(centres, x.dtype),
+                jnp.asarray(scales, x.dtype),
             )
             k = jnp.minimum(t, centres.shape[0] - 1)
             rows = scales[k] * (moment - centres[k]) / 1.0e6
             cost = jnp.where(t == 0, per_damage * constant, 0.0).astype(x.dtype)
         else:
             rows, cost = jnp.zeros(2, x.dtype), jnp.zeros((), x.dtype)
+        # The limit's quantity, held at or under 0: the larger, smoothly, of the
+        # speed past the trip less its hold and the supervisor's margin past its
+        # edge.
+        excess = x1[0] - trip
+        if supervised:
+            # In the free wind, as the plant's supervisor reads it.
+            still = x1.at[4].set(0.0)
+            accel = velocity(still, jnp.zeros(2), v_wind, d["widths"], p)[0][0]
+            onset = supervisor_margin(x1[0], accel, p) - edge
+            excess = smooth * jnp.logaddexp(excess / smooth, onset / smooth)
         y = jnp.stack(
-            [available - power, x1[1] - x[1], rows[0], rows[1], power - rating, x1[0]]
+            [available - power, x1[1] - x[1], rows[0], rows[1], power - rating, excess]
         )
         return x1, cost, y, power[None], ()
 
@@ -446,7 +472,7 @@ def wind_model(
             Hinge(weight=per_excess, surrogate=True),
         ),
         limits=(
-            Limit(hi=p.overspeed_factor * rated - hold, price=float(trip_cost(p))),
+            Limit(hi=0.0, price=float(trip_cost(p))),
         ),
         move_rows=lambda x, v, steps: reach(p, x[1:3], v, steps),
         move_scale=lambda steps: (1.0, 1.0),
@@ -496,11 +522,11 @@ def ceiling_data(env, p, state, step_keys, run_as=scored_run):
     )  # fmt: skip
 
 
-#: K11h's window for the overspeed level, steps (protocol Amendment 6, owner
-#: 2026-11-23): the time the pitch rate limit needs to take back a 2-sigma gust,
+#: K11h's window for the overspeed level, steps: the time the pitch rate limit
+#: needs to take back a 2-sigma gust,
 #: dbeta = 2 sigma (dtau/dv) / |dtau/dbeta| at the reset's operating point, over
 #: the registered mean winds, 13 to 25 m/s, where the pitch regulates. Longest
-#: at 13 m/s, 1.28 s, so 6 steps of 0.25 s. Fixed before any run; nearer rated
+#: at 13 m/s, 1.28 s, so 6 steps of 0.25 s. Nearer rated
 #: the pitch sits on its fine stop and the linear formula overstates it.
 HOLD_WINDOW = 6
 
@@ -560,3 +586,154 @@ def make_wind_turbine_mpc(env, params, disturbances=None) -> Oracle:
     hold = hold_backoff(env, run) - float(noise)
     build = functools.partial(wind_model, hold=hold, disturbances=run)
     return Oracle(env, params, "wind_turbine", build)
+
+
+# ---- The MPC on the observation (v1 item 5) ---------------------------------
+
+#: What the filter estimates: the rotor, the actuators, the tower's mode, Oye's
+#: lag, the hub's turbulence and the rotor filter's two lags of it, and the
+#: window's mean wind (drawn at the reset from the scenario's range).
+FILTERED = (
+    "omega",
+    "pitch",
+    "torque",
+    "x_tower",
+    "v_tower",
+    "w_induced",
+    "v_turb",
+    "v_lag_fast",
+    "v_lag_slow",
+    "v_mean",
+)
+
+#: The observing MPC's horizon, 0.25 s steps: 30 s. A solve's cost grows with
+#: the horizon, and at 30 s a window already takes about 6.5 h.
+OBSERVING_HORIZON = 120
+
+
+class OnlineRainflow:
+    """``oracle`` (an ``Oracle`` on ``wind_model``) with the tower's fatigue
+    planned as the ceiling plans it, by rainflow rows (:func:`rainflow_rows`),
+    counted online (Loew and Bottasso, WES 7, 1605, 2022): before each solve, on
+    the last plan shifted one step and rerun from the state now, from the
+    state's open turning points. Without rows the receding oracle plans no
+    tower at all. ``step(obs, state)`` as the oracle's."""
+
+    def __init__(self, oracle):
+        self.o = oracle
+        self.P = int(oracle.P)
+        base = oracle.model.data
+        self._zero = (np.zeros((self.P, 2)), np.zeros((self.P, 2)), 0.0)
+        self.rows = self._zero
+        oracle.model = oracle.model._replace(data=lambda s: (*base(s), self.rows))
+        step = oracle.model.step
+        p = oracle.params
+        self._p = p
+
+        def moments(d, x0, us):
+            def f(x, inp):
+                u, t = inp
+                x1 = step(d, x, u, t)[0]
+                return x1, tower_base_moment(x1[3], p)
+
+            return jax.lax.scan(f, x0, (us, jnp.arange(us.shape[0])))[1]
+
+        self._moments = jax.jit(moments)
+
+    @property
+    def certificates(self):
+        return self.o.certificates
+
+    def reset(self):
+        self.o.reset()
+        self.rows = self._zero
+
+    def _count(self, state):
+        """The rows on the plan the next solve warm starts from."""
+        prev = self.o._plan
+        if prev is None:
+            us = np.zeros((self.P, 2))
+        else:
+            mv = np.asarray(self.o.shooting.moves(prev), float)
+            us = np.concatenate([mv[1:], mv[-1:] * 0.0], axis=0)
+        with enable_x64():
+            st = float64(state)
+            m = self.o.model
+            task = (*m.data(st)[:8], self._zero)
+            d = {"task": task, "widths": jnp.asarray(self.o.widths)}
+            moments = np.asarray(self._moments(d, m.state_x(st), jnp.asarray(us)))
+        return rainflow_rows(
+            np.asarray(state.moment_stack),
+            int(state.moment_depth),
+            float(state.moment),
+            moments,
+            float(self._p.fatigue_exponent),
+        )
+
+    def step(self, obs, state):
+        self.rows = self._count(state)
+        return self.o.step(obs, state)
+
+
+def _known_events(p_rated):
+    """What the controller knows of the events: the rating it reads (obs[4],
+    MW, exact), held from now on, and no gust ahead. The filter's own start
+    would carry its template reset's draws of both."""
+
+    def known(state, obs):
+        rating = obs[4] * 1.0e6
+        z = jnp.zeros_like(state.gust_c0)
+        return state.replace(
+            target_power=rating.astype(state.target_power.dtype),
+            gust_t0=jnp.asarray(-1.0, state.gust_t0.dtype),
+            derate_t0=jnp.asarray(0.0, state.derate_t0.dtype),
+            derate_c0=z,
+            derate_level=(rating / p_rated).astype(state.derate_level.dtype),
+            derate_until=jnp.asarray(1.0e9, state.derate_until.dtype),
+        )
+
+    return known
+
+
+def observation_only_mpc(env, params, plan):
+    """The MPC on the observation (v1 item 5), the line ``scripts/record_v1.py``
+    records: the receding oracle on ``plan``, the planner's params, with the
+    tower's rainflow rows counted online (:class:`OnlineRainflow`), backed off
+    by ``params``' turbulence and planning :data:`OBSERVING_HORIZON` steps, fed
+    the shared estimator's belief in place of the true state
+    (``estimation.ObservationOnly``). The filter reads the rating off the
+    observation and foresees no gust or curtailment (``_known_events``).
+    ``params`` is the run's own configuration, noise included, which the filter
+    reads its noise and its prior from. A host policy: ``policy.reset()``, then
+    ``policy(obs)``."""
+    from target_gym.estimation import Estimator, ObservationOnly
+    from target_gym.oracles import controller
+
+    # The plant's instruments, the first seven channels: the last, the
+    # supervisor's level, is a function of the state the filter estimates.
+    estimator = Estimator(
+        env,
+        params,
+        FILTERED,
+        model=plan,
+        known=_known_events(float(params.P_rated)),
+        channels=tuple(range(7)),
+    )
+    # The shared Oracle reads its horizon from the horizon file as it is built:
+    # it is built here with the observing horizon in place of the file's P,
+    # and the file and the Oracle are left as they are.
+    rows = controller.records
+    load = rows.load_row
+
+    def shorter(kind, name, _load=load):
+        row = _load(kind, name)
+        if kind == "oracle_horizons":
+            return {**row, "P": OBSERVING_HORIZON}
+        return row
+
+    rows.load_row = shorter
+    try:
+        oracle = make_wind_turbine_mpc(env, plan, disturbances=params)
+    finally:
+        rows.load_row = load
+    return ObservationOnly(OnlineRainflow(oracle), estimator)

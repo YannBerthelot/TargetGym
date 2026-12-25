@@ -69,17 +69,21 @@ def run(p0, p, seed, n):
         act, mem = C.step(C.params, mem, o, jnp)
         o1, s1, r, _, _ = L.ENV.step_env(k, s0, act, p)
         T = s1.plant.T
-        return (s1, mem, o1), dict(
-            crown=jnp.max(s1.plant.T_roof[0]),
-            melter_floor=T[-1, 7],  # bottom glass under the hot spot
-            melter_mean=jnp.sum(T[:, 8] * dz)
-            / jnp.sum(dz),  # depth mean past the spring zone
-            hot_surface=jnp.sum(T[:4, 10] * dz[:4])
-            / jnp.sum(dz[:4]),  # top 8 cm, fining zone
-            first_unfired=jnp.sum(T[:5, 12] * dz[:5]) / jnp.sum(dz[:5]),  # top 16 cm
-            refiner=jnp.sum(T[:5, 13] * dz[:5]) / jnp.sum(dz[:5]),
-            waist_mean=jnp.sum(T[:, 16] * dz) / jnp.sum(dz),
-            lost=E.compute_reward_terms(s1, p)["tracking"] > 0,
+        return (
+            (s1, mem, o1),
+            dict(
+                crown=jnp.max(s1.plant.T_roof[0]),
+                melter_floor=T[-1, 7],  # bottom glass under the hot spot
+                melter_mean=jnp.sum(T[:, 8] * dz)
+                / jnp.sum(dz),  # depth mean past the spring zone
+                hot_surface=jnp.sum(T[:4, 10] * dz[:4])
+                / jnp.sum(dz[:4]),  # top 8 cm, fining zone
+                first_unfired=jnp.sum(T[:5, 12] * dz[:5])
+                / jnp.sum(dz[:5]),  # top 16 cm
+                refiner=jnp.sum(T[:5, 13] * dz[:5]) / jnp.sum(dz[:5]),
+                waist_mean=jnp.sum(T[:, 16] * dz) / jnp.sum(dz),
+                lost=E.compute_reward_terms(s1, p)["tracking"] > 0,
+            ),
         )
 
     return jax.lax.scan(f, (st, m, L.ENV.get_obs(st, p)), L.episode_keys(seed, n)[1])[1]

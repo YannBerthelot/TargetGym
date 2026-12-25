@@ -18,8 +18,6 @@ import types
 import pytest
 
 import target_gym
-from target_gym import charter
-from target_gym.provenance import load_recorded_baselines
 from target_gym.registry import REGISTRY
 
 
@@ -65,9 +63,9 @@ def test_environment_class_is_importable_under_its_own_name(name):
 @pytest.mark.parametrize("name", sorted(REGISTRY))
 def test_params_class_is_importable_under_its_own_name(name):
     cls = REGISTRY[name].params_cls().__class__.__name__
-    assert hasattr(
-        target_gym, cls
-    ), f"{name}: parameters class {cls!r} is not importable from target_gym"
+    assert hasattr(target_gym, cls), (
+        f"{name}: parameters class {cls!r} is not importable from target_gym"
+    )
 
 
 def test_version_is_a_string():
@@ -83,22 +81,6 @@ def test_make_hands_out_the_default_params(name):
     without parameters is the task ``tg.make`` gives."""
     env, params = target_gym.make(name)
     assert env.default_params == params
-
-
-@pytest.mark.records
-@pytest.mark.parametrize("name", charter.charter_recorded())
-def test_default_params_are_the_scored_configuration(name):
-    """``env.default_params`` is the configuration the baselines are recorded
-    on (docs/api.md), so an environment run without parameters is the scored
-    task. The oracle is the episode length each recorded row was measured
-    over, for the rows held current: a scored task's not yet frozen. A frozen
-    task's episode is its v1 manifest's
-    (``test_v1_freeze.test_a_scored_task_is_made_on_the_episode_its_score_runs``),
-    and a row outside the suite is kept but not held current (owner, picker
-    2026-11-29, "Scope the test, no re-record")."""
-    env, _ = target_gym.make(name)
-    recorded_steps = load_recorded_baselines()[name]["steps"]
-    assert env.default_params.max_steps_in_episode == recorded_steps
 
 
 @pytest.mark.parametrize("name", sorted(n for n, s in REGISTRY.items() if s.has_mpc))

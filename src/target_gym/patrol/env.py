@@ -68,29 +68,18 @@ from target_gym.utils import log_scaled_reward
 # ─── State & parameters ─────────────────────────────────
 
 
-#: Legs in the lead's route, cycled. A patrol *is* a repeating circuit: fly a
-#: leg, turn onto the next, fly it, turn again. Eight of them at the default
-#: leg length gives a 200-step episode three turn onsets and a 1500-step one
-#: about twenty-five.
-#:
-#: The lead used to draw one turn rate at reset and hold it for the whole
-#: episode, which made the task unable to measure what it claimed. Tracking a
-#: reference that rotates at a *constant, exactly observable* rate is cancelled
-#: outright by feedforward -- with one added, the follower's settled error went
-#: from 77.8 m at the hardest turn to 2.4 m, against a 3 m reward precision
-#: floor -- and a planner has nothing to anticipate, because the future is a
-#: linear extrapolation of the present at every instant.
-#:
-#: A route puts the difficulty back where the task says it is. Feedforward is
-#: momentarily wrong at every turn onset, which is exactly the lag a follower
-#: should have to work for, and a planner rolling ``step_env`` forward sees the
-#: next turn coming because the schedule is in the state.
+#: Legs in the lead's route, cycled. A patrol is a repeating circuit: fly a leg,
+#: turn onto the next. Eight legs at the default leg length give a 200-step
+#: episode three turn onsets and a 1500-step one about twenty-five.
+#: A constant, exactly observable turn rate is cancelled by feedforward. A route
+#: keeps feedforward momentarily wrong at each turn onset, and a planner rolling
+#: ``step_env`` forward sees the next turn because the schedule is in the state.
 N_LEAD_LEGS = 8
 
-#: The scripted lead: the 3D heading expert on its 2026-11-06 values, the values
-#: ``plane3d.experts`` and ``plane.experts_tecs`` shipped when the lead moved onto
-#: it. The lead is part of the plant, so they are task constants: a retune of that
-#: expert does not reach this task, and moving them is a task change.
+#: The scripted lead: the 3D heading expert on fixed task constants, the values
+#: ``plane3d.experts`` and ``plane.experts_tecs`` held when the lead moved onto
+#: it. The lead is part of the plant, so a retune of that expert does not reach
+#: this task, and moving the constants is a task change.
 LEAD_AUTOPILOT = Plane3DGuidanceParams(
     max_bank_rad=45.0 * jnp.pi / 180.0,
     tau_hdg=10.0,
@@ -129,8 +118,8 @@ LEAD_AUTOPILOT = Plane3DGuidanceParams(
     ),
 )
 
-#: An airliner lead, for the wake-surfing task: the 3D heading expert on its
-#: 2026-11-06 values (the lead the patrol flew before it moved to the Hornet).
+#: An airliner lead, for the wake-surfing task: the 3D heading expert on the
+#: same kind of fixed constants.
 AIRLINER_LEAD = LEAD_AUTOPILOT.replace(
     cruise_cas=290.0 * 1852.0 / 3600.0,
     cruise_mach=0.78,
@@ -149,12 +138,11 @@ def lead_autopilot(params):
 
 def lead_autopilot_step(params, memory, obs):
     """One step of the scripted lead's autopilot: ``(action, memory)`` from its
-    3D heading observation. Its TECS is the 4.0.9 port it shipped with
+    3D heading observation. Its TECS is the 4.0.9 port
     (``experts_tecs.tecs_step_409``): the lead is part of the plant, so the
-    experts' move to master's pitch loop (2026-11-12) does not reach it. It
-    engages in the level trim the lead spawns in (owner, 2026-11-24): before,
-    it started on the airliner's trim constants and sank 18 to 22 m in its
-    first 5 s."""
+    experts' master pitch loop does not reach it. The autopilot engages in the
+    level trim the lead spawns in, not on the airliner's trim constants, which
+    would sink the lead 18 to 22 m in its first 5 s."""
     return plane3d_heading_step(
         lead_autopilot(params), memory, obs, tecs_fn=tecs_step_409, engage=True
     )
@@ -241,7 +229,7 @@ class PatrolParams(PlaneParams3D):
     """Physics params (inherited from :class:`PlaneParams3D`, with the F/A-18
     Hornet's airframe, ``plane3d.hornet``) + patrol config."""
 
-    # ---- The airframe: an F/A-18 Hornet (owner, 2026-11-10; hornet.py) ----
+    # ---- The airframe: an F/A-18 Hornet (hornet.py) ----
     initial_mass: float = hornet.MASS
     initial_fuel_quantity: float = hornet.FUEL
     wings_surface: float = hornet.WING_AREA
@@ -274,6 +262,10 @@ class PatrolParams(PlaneParams3D):
     moment_arm_aileron: float = hornet.AILERON_ARM
     thrust_output_at_sea_level: float = hornet.THRUST_SEA_LEVEL
     specific_fuel_consumption: float = hornet.SFC
+    #: The Hornet has no fuel law of its own and keeps its constant dry figure
+    #: (``plane.dynamics.fuel_flow``).
+    fuel_static: float = 0.0
+    fuel_speed_slope: float = 0.0
     power_response_rate: float = hornet.POWER_RESPONSE_RATE
     load_factor_max: float = hornet.LOAD_FACTOR_MAX
     load_factor_min: float = hornet.LOAD_FACTOR_MIN
@@ -327,27 +319,18 @@ class PatrolParams(PlaneParams3D):
     #: length, 56 ft, the nose-to-tail limit AFF flew to [AFF].
     min_separation: float = 56.0 * 0.3048
     max_slot_error: float = 1500.0  # follower lost the formation (m) -> terminal
-    #: Slot error below which the reward stops paying, in metres. Relative
-    #: position between two aircraft comes from differencing GPS fixes, so a
-    #: few metres is the honest resolution; asking for better is measuring
-    #: noise.
+    #: Slot error below which the reward stops paying, in metres. Relative position
+    #: comes from differencing GPS fixes, so a few metres is the resolution.
     slot_precision_floor: float = 3.0
 
     # ---- Reward (docs/reward-shaping.md; version 2) ----
-    # Slot position, quadratic outside a tolerance of ``e_tol_slot`` (0
-    # provisionally: the formation's station-keeping radius is a procedural
-    # number to be supplied), normalised by the 3 m relative-GPS resolution
-    # above; heading alignment with the lead, quadratic, normalised by the
-    # inherited 0.0087 rad AHRS resolution. The oracle holds both below their
-    # instruments in the test turbulence (scripts/measure_hold.py), so the
-    # instruments set the scale. Losing the formation, a collision or a crash
-    # costs, per step, twice the 1500 m slot-loss bound plus the heading term.
-    #
-    # patrol-v3: the slot floor was 18.6 m, an earlier planner's lowest
-    # per-seed hold. The twin-autopilot
-    # oracle that replaced it held 0.41 m under that floor and holds 0.10 m
-    # under this one (lowest per-seed holds), so the floor is now the
-    # instrument rather than the next oracle's hold.
+    # Slot position, quadratic outside ``e_tol_slot`` (0 provisionally: the
+    # formation's station-keeping radius is a procedural number to be supplied),
+    # normalised by the 3 m relative-GPS resolution; heading alignment with the
+    # lead, quadratic, normalised by the 0.0087 rad AHRS resolution. The oracle
+    # holds both below their instruments (scripts/measure_hold.py). Losing the
+    # formation, a collision or a crash costs, per step, twice the 1500 m slot-loss
+    # bound plus the heading term.
     e_floor_slot: float = 3.0  # m, relative-GPS resolution (slot_precision_floor)
     e_tol_slot: float = 0.0  # provisional; station-keeping radius to be supplied
     # Overrides the inherited aircraft value: twice the slot-loss bound's cost.
@@ -380,6 +363,14 @@ class PatrolParams(PlaneParams3D):
     #: The circulation's decay per ``t0 = 2 pi b0^2 / Gamma``: our fit, ``exp(-0.2 t /
     #: t0)``, to the lidar median of Holzapfel and Steen (2007), figure 3.
     wake_decay_rate: float = 0.2
+    #: 1 carries the wake with the air the lead left it in: each sample moves
+    #: with the gust the lead met there (Taylor's frozen field, as the lead's
+    #: gust reaches its follower). 0 leaves it on the lead's track, as the
+    #: patrol flies it: under two seconds old, it has no time to move.
+    wake_drift: float = 0.0
+    #: A wake crossing trips the plant: the follower's centreline inboard of
+    #: the near vortex [REALITY.md, N4 VI.D]. ``wake_surf`` sets it.
+    crossing_trips: bool = False
 
     # Follower is spawned near the slot with this much isotropic position noise
     # (m) so the episode starts solvable but not perfectly trimmed.
@@ -404,45 +395,22 @@ class PatrolParams(PlaneParams3D):
     delta_t: float = 1.0
 
 
-#: Units of the PatrolParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "slot_tolerance": "m",
-    "heading_tolerance": "rad",
-    "min_separation": "m",
-    "max_slot_error": "m",
-    "slot_precision_floor": "m",
-    "e_floor_slot": "m",
-    "e_tol_slot": "m",
-    "failure_cost": "reward",
-    "restart_steps": "steps",
-    "rho_floor_tracking": "reward",
-    "rho_floor": "reward",
-    "lead_leg_seconds": "s",
-    "wake_strength": "-",
-    "wake_core_ratio": "-",
-    "wake_decay_rate": "-",
-    "follower_spawn_noise": "m",
-    "spacing_tolerance": "m",
-    "airliner_lead": "-",
-    "upset_bank": "rad",
-    "delta_t": "s",
-}
-
-
 _A320 = PlaneParams3D
 
 
 @struct.dataclass
 class WakeSurfParams(PatrolParams):
-    """``wake_surf``: an A320 follower surfing an A320 lead's wake (owner,
-    2026-11-10), wake-energy retrieval as Airbus's fello'fly flew it, two A350s
+    """``wake_surf``: an A320 follower surfing an A320 lead's wake:
+    wake-energy retrieval as Airbus's fello'fly flew it, two A350s
     3 km apart (patrol/REALITY.md).
 
     The airframe is the A320 of the transport tasks (``PlaneParams3D``), its
     attitude loop and protections included. The station sits where the
-    extended-formation trials flew, 1.2 to 1.3 spans from the lead's
-    centreline (theirs: 0.94 to 1.8), and on the vortex plane, below the lead
-    by the pair's sink over the time in trail (``wake_sink``).
+    extended-formation trials flew, 1.38 spans from the wake's centreline
+    (theirs: 0.94 to 1.8) and 1.2 to 1.8 km in trail, on the vortex plane,
+    below the lead by the pair's sink over the time in trail (``wake_sink``).
+    The wake drifts with the air, the station the follower is given is a
+    prediction, and passing through the vortex trips the plant.
     """
 
     initial_mass: float = _A320.initial_mass
@@ -477,6 +445,8 @@ class WakeSurfParams(PatrolParams):
     moment_arm_aileron: float = _A320.moment_arm_aileron
     thrust_output_at_sea_level: float = _A320.thrust_output_at_sea_level
     specific_fuel_consumption: float = _A320.specific_fuel_consumption
+    fuel_static: float = _A320.fuel_static
+    fuel_speed_slope: float = _A320.fuel_speed_slope
     power_response_rate: float = _A320.power_response_rate
     load_factor_max: float = _A320.load_factor_max
     load_factor_min: float = _A320.load_factor_min
@@ -491,21 +461,36 @@ class WakeSurfParams(PatrolParams):
     #: Transatlantic cruise levels, FL330 to FL370 (ours, the A320's cruise).
     target_altitude_range: Tuple[float, float] = (33_000.0 * 0.3048, 37_000.0 * 0.3048)
     initial_altitude_range: Tuple[float, float] = (33_000.0 * 0.3048, 37_000.0 * 0.3048)
-    #: The station: 2.8 to 3.7 km in trail (fello'fly's 3 km; ours, about it),
-    #: 1.2 to 1.3 spans to a side drawn at random (ours, inside the 0.94 to
-    #: 1.8 spans the trials flew, REALITY.md), and on the vortex plane: its
-    #: height is ``-wake_sink``, 19 to 26 m down, so ``slot_up_range`` is not read.
-    slot_back_range: Tuple[float, float] = (2_800.0, 3_700.0)
+    #: The station. In trail, 1.2 to 1.8 km: the trials' 4,000 ft at the near end,
+    #: the 50 spans NASA calls the larger end of the usable range at the far one
+    #: [REALITY.md, N1 III.D]; 5 to 8 s, inside 0.5 to 2 nm [N3 I]. Across, 1.38
+    #: spans from the wake's centreline to a side drawn at random (ours, inside the
+    #: 0.94 to 1.8 spans the trials flew; PHYSICS.md). In height, on the vortex
+    #: plane: ``-wake_sink``, 8 to 12 m down, so ``slot_up_range`` is not read.
+    slot_back_range: Tuple[float, float] = (1_200.0, 1_800.0)
     slot_right_range: Tuple[float, float] = (
-        1.2 * _A320.wingspan,
-        1.3 * _A320.wingspan,
+        1.38 * _A320.wingspan,
+        1.38 * _A320.wingspan,
     )
     slot_up_range: Tuple[float, float] = (0.0, 0.0)
-    #: The box across the wake about the station, m (ours, a span: no public
-    #: tolerance for a station was found). Inside it only the economy counts.
+    wake_drift: float = 1.0
+    crossing_trips: bool = True
+    #: The error of the follower's wind estimate across the track, m/s (ours):
+    #: 0.5, the airspeed's share alone, to about 2, a typical 2 to 3 m/s
+    #: vector over two axes [REALITY.md, M1]. Times the time in trail, it is
+    #: how far the station the follower is given lies from the true one.
+    wind_estimate_sigma: float = 1.0
+    #: The band across the wake about the station, m (ours, a span: no public
+    #: tolerance for a station was found). It is reported, as the share of time on
+    #: station, and the reward does not read it.
     e_floor_slot: float = 30.0
-    e_tol_slot: float = 30.0
     slot_tolerance: float = 30.0
+    #: The height about the station's, +-65 ft, the tolerance an aircraft holds
+    #: about an assigned level [14 CFR 91 App. G, RVSM], as the other airliner tasks
+    #: price it; read on the altimeter, ``precision_floor``. Without it a glide at a
+    #: window's end would buy fuel.
+    e_floor_altitude: float = 65.0 * 0.3048
+    e_tol_altitude: float = 65.0 * 0.3048
     #: The along-track tolerance, m: the +-250 ft the Gulfstream's pilot held
     #: by throttle, the wake changing slowly along it [REALITY.md, N1 IV].
     spacing_tolerance: float = 250.0 * 0.3048
@@ -513,10 +498,10 @@ class WakeSurfParams(PatrolParams):
     #: Established on the station (charter B5), not capturing it: within the
     #: reference's own hold, 1.5 m RMS across and in height (ours).
     follower_spawn_noise: float = 2.0
-    #: Straight and level, as fello'fly's oceanic track (ours): the station is
-    #: held in the lead's frame, and in a turn the wake stays on the lead's
-    #: past track, 3.7 deg of turn and 100 m off that frame at 0.3 deg/s
-    #: (plane3d/PHYSICS.md, known deviations).
+    #: Straight and level, as fello'fly's oceanic track (ours): the station is held
+    #: in the lead's frame, and in a turn the wake stays on the lead's past track,
+    #: 3.7 deg of turn and 100 m off that frame at 0.3 deg/s (plane3d/PHYSICS.md,
+    #: known deviations).
     lead_turn_rate_range: Tuple[float, float] = (0.0, 0.0)
     lead_leg_seconds: float = 300.0
     upset_bank: float = 60.0 * 3.14159265 / 180.0
@@ -632,9 +617,26 @@ def slot_error(state: PatrolState):
 
 def station_distance(state: PatrolState):
     """Distance from the slot across the lead's track, sideways and in height
-    (metres): what ``wake_surf``'s box reads."""
+    (metres): ``wake_surf``'s tracked reading."""
     _, er, eu = slot_error_vector(state)
     return jnp.sqrt(er**2 + eu**2 + 1e-8)
+
+
+def wake_offset(state: PatrolState, params):
+    """Where the follower's centreline is in the wake's own frame, as
+    ``wake_air`` places the wake (where the lead was a time in trail ago,
+    drifted and sunk): ``(outboard, above)`` in metres, outboard of the wake's
+    centreline on the slot's side, negative past it, and above its vortex plane."""
+    speed = air_speed(state.lead, state.gust_history[0], params)
+    delay = slot_delay(jnp.atleast_1d(state.slot_back), speed, params)
+    px, py, pz, rx, ry, _, gamma = jnp.moveaxis(
+        at_delay(state.wake_history, delay), -1, 0
+    )
+    follower = state.follower
+    across = (follower.x - px) * rx + (follower.y - py) * ry
+    b0 = jnp.pi / 4.0 * params.wingspan
+    sink = gamma / (2.0 * jnp.pi * b0) * delay * params.delta_t
+    return (jnp.sign(state.slot_right) * across)[0], (follower.z - pz + sink)[0]
 
 
 def separation(state: PatrolState):
@@ -653,14 +655,24 @@ def check_is_terminal_patrol(state: PatrolState, params: PatrolParams, xp=jnp):
 
     Terminal (irrecoverable) if either aircraft leaves the 3D tasks' envelope
     (altitude, bank, load factor, EAS, Mach), the two collide, or the follower
-    falls out of formation past ``max_slot_error``.
+    falls out of formation past ``max_slot_error``. With ``crossing_trips``,
+    also if the follower passes through the lead's near vortex: its centreline
+    inboard of it, ``b0 / 2`` from the wake's own, within half a span of the
+    vortex plane, while there is a wake.
     """
     follower_crash, _ = check_is_terminal_3d(state.follower, params, xp)
     lead_crash, _ = check_is_terminal_3d(state.lead, params, xp)
     collision = separation(state) <= params.min_separation
     lost = slot_error(state) >= params.max_slot_error
     upset = (params.upset_bank > 0.0) & (xp.abs(state.follower.phi) > params.upset_bank)
-    terminated = follower_crash | lead_crash | collision | lost | upset
+    # No wake, no vortex to cross: ``wake_strength`` 0 is the plant without it.
+    # Through it: inboard of the vortex, with the vortex inside the wing's
+    # reach in height, half a span (ours). Further up or down it flies past.
+    outboard, above = wake_offset(state, params)
+    inboard = outboard < jnp.pi / 8.0 * params.wingspan
+    through = inboard & (jnp.abs(above) < params.wingspan / 2.0)
+    crossed = params.crossing_trips & (params.wake_strength > 0.0) & through
+    terminated = follower_crash | lead_crash | collision | lost | upset | crossed
     truncated = state.time >= params.max_steps_in_episode
     return terminated, truncated
 
@@ -705,19 +717,20 @@ def compute_reward_terms_patrol(
 def compute_reward_terms_wake_surf(
     state: PatrolState, params: PatrolParams, xp=jnp, tripped=None
 ):
-    """``wake_surf``'s cost terms, each >= 0: the station box across the wake,
-    the along-track tolerance, and what the follower's operator pays, fuel and
-    time by the cost index per air distance (``plane.env.economy_cost``).
-    Inside both the economy is all that counts, so the cost falls where the
-    follower finds the lead's upwash."""
+    """``wake_surf``'s cost terms, each >= 0: the along-track tolerance, the
+    height band about the station's (RVSM), and what the follower's operator
+    pays, fuel and time by the cost index per air distance
+    (``plane.env.economy_cost``). Inside both the economy is all that counts,
+    so the cost falls where the follower finds the lead's upwash. Nothing is
+    priced sideways: no source gives a station a tolerance there, and passing
+    through the vortex is a trip."""
     p = params
-    across = station_distance(state)
-    box = R.tracking_cost(across, p.e_floor_slot, p.e_tol_slot, 2.0, xp)
-    back = slot_error_vector(state)[0]
+    back, _, up = slot_error_vector(state)
     spacing = R.tracking_cost(back, p.spacing_tolerance, p.spacing_tolerance, 2.0, xp)
+    height = R.tracking_cost(up, p.e_floor_altitude, p.e_tol_altitude, 2.0, xp)
     follower = state.follower
     terms = {
-        "tracking": box + spacing,
+        "tracking": spacing + height,
         "economy": economy_cost(
             follower.power,
             follower.z,
@@ -868,13 +881,13 @@ def get_obs_full(state: PatrolState, xp=jnp):
 
 
 def get_obs_range_bearing(state: PatrolState, xp=jnp):
-    """Partial (bearing + range) observation (21 values).
+    """Partial (bearing + range) observation (24 values).
 
-    The wingman's sight of the lead (its range) and a TCAS-style sensor yield
-    only the range and the azimuth/elevation *bearing* to the lead — no lead
-    velocity, heading or the decomposed slot error.  Recovering the slot then requires the follower to
-    infer the lead's motion.  The tracked scalar is measured range against the
-    commanded slot range.
+    The lead's ADS-B reports, with the wingman's own fix, yield the range and
+    the azimuth/elevation *bearing* to the lead, and the lead's broadcast ground
+    velocity: no lead attitude and no decomposed slot
+    error, so the follower places the slot from its own estimate of the lead's
+    frame. The tracked scalar is measured range against the commanded slot range.
 
     Layout::
 
@@ -882,7 +895,8 @@ def get_obs_range_bearing(state: PatrolState, xp=jnp):
           range, azimuth, elevation,                                           # 10-12
           slot_back, slot_right, slot_up,                                       # 13-15
           power, stick, aileron,                                              # 16-18
-          range, slot_range ]                                                  # 19-20 (value, target)
+          range, slot_range,                                                   # 19-20 (value, target)
+          lead x_dot, lead y_dot, lead z_dot ]                                 # 21-23
     """
     f = state.follower
     # Bearing measured in the *follower* body frame.
@@ -922,8 +936,36 @@ def get_obs_range_bearing(state: PatrolState, xp=jnp):
             f.aileron,
             rng,
             slot_range,
+            state.lead.x_dot,
+            state.lead.y_dot,
+            state.lead.z_dot,
         ]
     )
+
+
+# ─── The spawn ──────────────────────────────────────────
+
+
+def clear_spawn(slot, lead, noise, clearance):
+    """Where a follower spawns: ``slot + noise``, per axis x, y, z (``slot`` and
+    ``lead`` are triples, ``noise`` the drawn offset), unless that is nearer
+    ``lead`` than ``clearance``; then the offset is shortened along its own
+    direction until the spawn is exactly ``clearance`` from the lead. The draw
+    is the same either way, so a reset makes the same draws, and where the rule
+    does not bind the spawn is the drawn sum itself, ``slot[i] + noise[i]``, so
+    it is bit for bit what it was (the rule only selects). Needs the slot at
+    least ``clearance`` from the lead (the scored slots are 38 m out or more)."""
+    drawn = tuple(slot[i] + noise[i] for i in range(3))
+    d = jnp.stack([slot[i] - lead[i] for i in range(3)])
+    nn = jnp.dot(noise, noise)
+    dn = jnp.dot(d, noise)
+    # |d + k noise| = clearance at the smaller root k of a quadratic, in (0, 1)
+    # whenever the drawn spawn (k = 1) is inside and the slot (k = 0) is not.
+    gap = jnp.dot(d, d) - clearance**2
+    k = (-dn - jnp.sqrt(jnp.maximum(dn**2 - nn * gap, 0.0))) / jnp.maximum(nn, 1e-12)
+    inside = jnp.dot(d + noise, d + noise) < clearance**2
+    k = jnp.clip(k, 0.0, 1.0)
+    return tuple(jnp.where(inside, slot[i] + k * noise[i], drawn[i]) for i in range(3))
 
 
 # ─── Action decoding (shared with Plane3D convention) ───
@@ -1159,6 +1201,10 @@ def compute_next_state_patrol(
         integration_method,
     )
 
+    # The wake moves with the air it was left in: each sample with the gust
+    # the lead met there, so by that gust times its age (``wake_drift``).
+    carried = params.wake_drift * params.delta_t * state.gust_history
+    drifted = state.wake_history.at[:, :3].add(carried)
     new_state = state.replace(
         follower=new_follower,
         lead=new_lead,
@@ -1169,8 +1215,6 @@ def compute_next_state_patrol(
         time=state.time + 1,
         gust_history=history,
         gust_own=own,
-        wake_history=shed_wake(
-            state.wake_history, wake_sample(new_lead, lift, speed, params)
-        ),
+        wake_history=shed_wake(drifted, wake_sample(new_lead, lift, speed, params)),
     )
     return new_state, metrics

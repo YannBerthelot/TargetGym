@@ -11,7 +11,8 @@
 > Hornet's. Both aircraft spawn in level trim; the air keeps 20 s. `wake_surf`
 > is this module with A320s 3 km apart: its plant record is REALITY.md, and its
 > task section below replaces plane3d/PHYSICS.md's "Wake surfing" where they differ
-> (the station, the box and the reference changed on 2026-11-23).
+> (the station, the box, the reference, the drifting wake and the predicted
+> station all date from 2026-11-23).
 >
 > The lead turns at up to 0.0303 rad/s, the parade turn's 30 deg of bank [CNATRA] at
 > 25 000 ft. The expert is NASA AFF's direct hold (figure 3 of the TM): on each axis a
@@ -24,8 +25,13 @@
 > reversal of the bank demand. On `patrol_range_bearing` the wingman sees the lead
 > and knows its range from vision (the owner, 2026-11-10), in place of TCAS's 15 m,
 > which was set for an A320 slot 150 to 300 m out and left that follower 130 m off;
-> its estimator takes the lead's velocity as the raw difference (`t_rate` 0) and
-> filters the turn rate (`k_omega` 0.3), since its lead heading is an estimate.
+> its estimator took the lead's velocity as the raw difference of its position (no
+> rate filter) and filters the turn rate (`k_omega` 0.3), since its lead heading
+> is an estimate.
+> Since 2026-12-08 that wingman reads the lead as ADS-B In does (the owner,
+> "Design on ADS-B too"), not by camera or TCAS: range and bearing are worked out
+> from the lead's reports, its fix in 5.1 m steps and its altitude in 25 ft steps
+> (Readings).
 >
 > The expert is a reference, not a bound: no deployed autopilot holds a wingman's
 > slot (D1), and it need not meet the 10 ft objective (the owner, 2026-11-10). It
@@ -63,9 +69,10 @@ code each is `EnvSpec.extra` on its registry entry, so
 - **No ceiling.** The shipped oracle loses to the reference (7 424 a step
   against 4.97). A stand-in planner over the reference hold costs 0.86, but
   63 % of that gap is the start and the rest is precision inside 10 ft.
-- **`patrol_range_bearing`** costs 2.1 times `patrol`, and a third of its
-  cost is one provisional azimuth figure (0.026 rad) with no source for a
-  wingman 40 to 80 m out.
+- **`patrol_range_bearing`** cost 2.1 times `patrol` on its earlier sensor,
+  a third of it one provisional azimuth figure (0.026 rad) with no source for
+  a wingman 40 to 80 m out. Since 2026-12-08 it reads the lead over ADS-B,
+  whose figures are sourced (Readings).
 
 What would bring them back: a plant record that finds a cost operators pay for
 station keeping. None of the AFF sources prices it; the fuel saving belongs to
@@ -177,16 +184,19 @@ wake can be flown, as NASA's pilots flew it.
 What it leaves out: the tail and fin (no yaw or pitch moment), the follower's
 effect on the vortex, the roll-up itself, the gust carrying the pair, and a
 wingman's own wake, which only the unscored ranks behind it would meet.
-`wake_strength` 0 turns it off.
+`wake_strength` 0 turns it off. The transfer track's hidden plants for `patrol` and `patrol_range_bearing`
+carry the wake with the air (`transfer/hidden/patrol.py`, `wake_carried`).
 
 ### The range-and-bearing variant
 
 `PlanePatrolRangeBearing` replaces the full relative state with what the wingman
-sees and a TCAS-style sensor gives: **range, azimuth and elevation** to the lead, measured in the
-follower's body frame, plus the follower's own state and the commanded slot. It
-was `patrol_bearing_only` until 0.8.0. A bearings-only tracker is passive and must
-work out range from its own manoeuvres; this one measures range, by interrogating
-the lead, so that name claimed a problem the task does not pose.
+works out from the lead's ADS-B reports: **range, azimuth and elevation** to the lead,
+in the follower's body frame, plus the follower's own state and the commanded slot.
+It was `patrol_bearing_only` until 0.8.0. A bearings-only tracker is passive and must
+work out range from its own manoeuvres; this one has the lead's position, so that
+name claimed a problem the task does not pose. ADS-B also carries the lead's
+velocity; the observation leaves it out, so the task stays `patrol` without the
+lead's motion, not a copy of it.
 
 Range with azimuth and elevation is a *complete relative-position*
 measurement, so the follower always knows where the lead is. The genuinely
@@ -249,6 +259,8 @@ Flight parameters are inherited from `PlaneParams3D`; see the
 | `wake_strength` | 1 | Scales the lead's wake; 0 turns it off |
 | `wake_core_ratio` | 0.0582 | Burnham core radius over the span |
 | `wake_decay_rate` | 0.2 | The wake's decay per `t0` |
+| `wake_drift` | 0 | 1 carries the wake with the gust the lead left it in (`wake_surf`) |
+| `crossing_trips` | off | A wake crossing trips the plant (`wake_surf`) |
 | `follower_spawn_noise` | 40 m | Isotropic spawn offset, so the episode starts solvable but untrimmed |
 | `delta_t` | 1.0 s | Step size |
 
@@ -303,60 +315,123 @@ is charged too, and coming too close to the lead trips the plant.
 
 ### Task: `wake_surf`
 
-Surf a lead airliner's wake: hold an A320 at a station 3 km behind another, where
-the lead's upwash lifts it, and pay for fuel and time as an operator does. The
-station sits 1.2 to 1.3 spans from the lead's centreline, where the
-extended-formation trials flew, and on the vortex plane, below the lead by the
-pair's sink. Inside a 30 m box across the wake and 250 ft along it only the economy
-counts, so the cost falls where the follower finds the upwash. The upwash grows
-toward the vortex core, 0.8 to 0.9 span inboard, where a vortex can roll the
-follower past 60 deg, an upset (REALITY.md).
+Surf a lead airliner's wake: hold an A320 at a station 1.2 to 1.8 km behind another,
+where the lead's upwash lifts it, and pay for fuel and time as an operator does. The
+wake drifts with the air the lead left it in, and the station the follower is given
+is only a prediction, off by its wind estimate's error. Within 250 ft of its distance
+in trail only the economy counts, so the cost falls where the follower finds the
+upwash. The upwash grows toward the near vortex, a span inboard, and passing through
+it trips the plant, as does a bank past 60 deg (REALITY.md).
 
-**The station** (owner, 2026-11-23). Until then it sat 0.87 span out, the tip overlap
-of NASA's close-formation F/A-18s, at a height drawn apart from its distance, up to
-7 m off the vortex plane. No extended-formation trial held a point that close: the
-Gulfstream and the C-17 flew 0.94 to 1.8 spans out [REALITY.md, N1, N2]. At 0.87
-span the model saves 16.5 % of fuel flow (14.9 to 18.4 over ten seeds), above the 7
-to 10 % those trials report; at 1.2 to 1.3 spans it saves about 5 %, and from 1.0
-to 1.7 spans 9 to 2 %, in line with the Gulfstream's map. Its height is
-`-wake_sink`, `Gamma / (2 pi b0)` times the time in trail, 19 to 26 m; the lead's
-weight sets it, so a stream's sortie has its own. The follower starts within 2 m of
-it (ours, the reference's hold), established as the charter asks.
+**The station** (owner, 2026-11-23). In trail, 1.2 to 1.8 km: the trials' 4,000 ft at
+the near end, and at the far one the 50 spans NASA calls the larger end of the usable
+range, which is 5 to 8 s and inside its 0.5 to 2 nm [REALITY.md, N1 III.D, N3 I]. Across,
+1.38 spans from the wake's centreline, inside the 0.94 to 1.8 spans the Gulfstream and
+the C-17 flew [N1, N2]. That figure is the charter's zone rule on the reference: 1.15
+spans, the closest station it holds inside the protected bank with the wake known and
+still, moved out by two standard deviations of the wake's own drift, 4.1 m. In height,
+on the vortex plane: `-wake_sink`, `Gamma / (2 pi b0)` times the time in trail, 8 to
+12 m; the lead's weight sets it, so a stream's sortie has its own. The follower starts
+within 2 m of its true place in the wake (ours, the reference's hold), established as
+the charter asks. Until 2026-11-23 the station sat 2.8 to 3.7 km back, first at 0.87
+span, the tip overlap of close-formation F/A-18s, then at 1.2 to 1.3 spans.
 
-**The score.** `tracking` is the box, on the distance across the wake (sideways and
-in height, the tracked observation), plus the along-track error past +-250 ft, the
-tolerance the Gulfstream's pilot held by throttle [REALITY.md, N1 IV], each the
-squared excess in its own width. Both read the two aircraft's relative position, good
-to 3 m (`slot_precision_floor`), so the tracking ceiling is one resolution past each,
-(3 / 30)^2 + (3 / 76.2)^2 = 0.0116 a step, and the settle band 2. `economy` is the
-follower's fuel and time by the cost index (plane/PHYSICS.md).
+**The wake drifts** (`wake_drift`). Each wake sample moves with the gust the lead met
+where it left it, so by that gust times its age. It is Taylor's frozen field, which
+the plant already uses to hand the lead's gust to its follower a time in trail later,
+and it adds no number: in this task's light turbulence the wake at the follower
+wanders 4.1 m RMS across the track and as much in height (8.4 m at the 2.8 to 3.7 km
+flown before). The patrol leaves it off: its wake is under two seconds old.
+
+**The station is a prediction** (`wind_estimate_sigma`). The follower's avionics place
+the wake from the lead's reported track, its own wind estimate and the time in trail
+[REALITY.md, N1 III.B]; nothing measures it. The model draws the estimate's error across
+the track once per 30-minute window, 1 m/s (ours; an aircraft's own wind is good to
+0.5 m/s at best and 2 to 3 m/s typically as a vector [M1]), and the station the
+observation gives is off by that error times the time in trail the pair is assigned
+(its distance at the lead's scheduled speed), 5 to 8 m at one standard deviation. The follower's own place from the lead is read as before, and its
+aileron reads the wake's rolling moment. With `sensor_noise_scale` 0 the station is
+exact. How fast the error moves is not in the sources, so it is held.
+
+**The crossing** (`crossing_trips`). The follower's centreline inboard of the near
+vortex, `b0 / 2` = 14.1 m from the wake's centreline, with the vortex within half a
+span of its own height (ours: further up or down it flies over or under the wake), is
+a wake crossing and trips the plant: NASA's Gulfstream flights had ten, rated uncomfortable and to be avoided on
+passenger flights, and one ended a test point [REALITY.md, N4 III.D, VI.D; N1 V.A]. It is
+the ride limit the sources name. The cabin vibration they measured sits at 16 to
+28 Hz and does not grow toward the core, so a plant stepped at 1 Hz does not carry it.
+
+**The score** (owner, 2026-11-23 and 24). `tracking` is the along-track error past
++-250 ft, the tolerance the Gulfstream's pilot held by throttle [REALITY.md, N1 IV], and
+the height error past +-65 ft about the station's height, the RVSM tolerance about an
+assigned level [14 CFR 91 App. G] that `plane` and the 3D tasks also price, each the
+squared excess in tolerance widths. The first reads the two aircraft's relative position,
+good to 3 m (`slot_precision_floor`), the second the altimeter, good to 1 m
+(`precision_floor`), so the tracking ceiling is one resolution past each,
+(3 / 76.2)^2 + (1 / 19.812)^2 = 0.0041 a step, and the settle band 2. `economy` is the
+follower's fuel and time by the cost index (plane/PHYSICS.md). With the height unpriced,
+a glide over a window's last 100 s burned 4.7 % less fuel in it, about the wake's whole
+saving; priced, it costs about 44 a step. Nothing is priced sideways: no source gives a
+station a tolerance there, and what stops the follower is the crossing. The 30 m across
+the wake (ours, a span, `e_floor_slot`) stays as a reported band, the share of time the
+follower's true distance to its station across the wake is inside it.
 
 **The reference.** The formation hold's guidance cascade over the A320's own
 autopilot as the 3D tasks fly it: one TECS tune, height on pitch and speed on
-thrust. Its spacing loop is slow, 100 s, with no integral, since the tolerance along
-the track is wide and the trials left the throttle alone a minute at a time. On
-training seeds 100 to 109 (`scripts/wake_surf_review.py`) it holds 1.5 m across and
-in height with a bank under 8 deg, and saves 4.9 to 5.7 % of fuel against the same
-seeds with the wake off. It cannot hold 0.87 span: there it swings 41 m across and
-banks to 59 deg, as NASA's Gulfstream autopilot lost its tracking where the trim
-disturbance steepens near the core [REALITY.md, N1 V.A]. The reference shipped until
-2026-11-23, a TECS retuned on the 3D distance to the station, swung 62 m RMS in
-height with the wake on or off and met no upwash.
+thrust, with a spacing loop of 100 s and no integral, since the tolerance along the
+track is wide and the trials left the throttle alone a minute at a time. It does not
+trust the predicted station. As NASA's crews stepped inward until the roll trim
+passed a set level [REALITY.md, N1 III.D], it moves its station outboard while its
+filtered aileron holds more than the level the task's station gives, 1.35 deg, and
+inboard while less (`wake_surf_hold_step`); it engages where it starts. A plain hold
+on the predicted station crossed the wake on 1 to 3 of 20 held-out seeds in the
+prototype; this one on none, at wind errors of 0.5, 1 and 2 m/s, where it stayed
+1.34 to 1.42 spans from the wake.
 
-**Known deviations from the record.** The wake is exactly where the model puts it
-and stays on the lead's ground track; in flight it drifts with the wind and is
-predicted, never measured. No ride limit is modelled; cabin vibration set the
-Gulfstream's. The station is 78 to 103 spans in trail against the trials' 20 to 50.
-The box across the wake is ours. No oracle ships: against the wake's best steady
-point, held perfectly, the reference's cost is 1.06 to 1.08 (a static bound, not a
-measured room).
+**Lens park, reason (b), 2026-12-08** (the owner's pick, "Park under (b)"). Rare wake
+crossings carry the value, so a certified value from a census of 4 096 episodes would
+mislead.
+
+- **Census** (shipped expert, plain MC on the certified evaluator's seeds, 64 x 1 024 =
+  65 536 episodes, flanders). As shipped, 2 crossings, at 139 s and 155 s: a rate of
+  3.1e-5 an episode (95 % bound 9.6e-5). The first 8 192 episodes had none. Each time
+  the expert had stepped in to 0.7 to 0.9 span from the true wake, on its aileron rule,
+  while its predicted distance still read 1.0 to 1.2 spans (the wind estimate's error),
+  and slid through the core in about 6 s. Its closest approach to the near core over
+  all 65 536 episodes is 3.6 m; the median of each episode's closest is 0.65 span.
+- **Crossing as an upset** (probed, not built). A crossing becomes a wake upset the
+  hold must recover from, and the trip stays only for loss of control: a bank past 60
+  deg (Hazardous en route, EASA AMC 25.1329, A4.2) or the follower more than 300 ft from
+  its station's height (a large height deviation, ICAO safety indicator 1.304). On the
+  same 65 536 episodes, of the two upsets one recovered (49.9 deg of bank, 126 ft) and
+  one lost 492 ft at 57.8 deg: 1 trip, a rate of 1.5e-5 (95 % bound 4.7e-5). At the trip's
+  price (`restart_steps x failure_cost`, 1.36e9) that one trip carries 12 times the
+  trip-free value of 0.943 a step (bound 38 times). The first 4 096 episodes have no
+  trip.
+- **Room:** the full-knowledge station bound (the hold on a station placed with the wake
+  known, 128 paired seeds) saves 0.83 % at 1.25 spans with no upset; closer stations
+  meet the core on most episodes (at 1.20 spans 44 of 128, 20 of them past 300 ft).
+- **Tried and dropped:** a breakaway supervisor on a roll-control-ratio share (ours) and
+  one on NASA's display circle, a lead's span about the predicted wake [N3 p. 8]. Both
+  left crossings reachable at a 0.9-span station (7 of 8 seeds crossed with the circle):
+  the circle's edge is 3.8 m outside the core, and the wake's own drift puts the true
+  wake up to 10 m nearer than predicted.
+- **What would un-park it:** an upset-recovery source that makes a 300 ft deviation
+  unreachable for a follower that meets the core, or a height deviation priced rather
+  than tripped.
+
+**Known deviations from the record.** The wind estimate's error is held over a
+window, where the sources show it moving without giving a rate (owner, 2026-11-23:
+held). The transfer track's hidden plants move it (`transfer/hidden/wake_surf.py`,
+`wind_estimate_drift`). The cabin's vibration in the wake is not modelled. No oracle ships:
+it waits for the corrected A320, as do the savings, which are shares of its drag.
 
 | obs | meaning |
 |---|---|
 | 0-9 | the follower's own state, as in `plane3d_heading` |
-| 10-12 | offset from the station in the lead's frame: back, right, up (m) |
+| 10-12 | offset from the station as given, in the lead's frame: back, right, up (m) |
 | 13-15 | velocity relative to the lead in the lead's frame: forward, right, up (m/s) |
-| 16-18 | the station in the lead's frame: back, right, up (m) |
+| 16-18 | the station as given, in the lead's frame: back, right (the predicted one), up (m) |
 | 19 | the lead's heading relative to the follower's (rad) |
 | 20 | the lead's speed (m/s) |
 | 21 | throttle, 0 to 1 |
@@ -367,8 +442,9 @@ measured room).
 
 ### Task: `patrol_range_bearing`
 
-The `patrol` task flown by sight and a TCAS-style sensor: the wingman sees range,
-azimuth and elevation to the lead instead of the lead's relative state. The
+The `patrol` task flown on ADS-B In alone: the wingman reads range, azimuth and
+elevation to the lead, worked out from the lead's position reports, instead of the
+lead's relative state. The
 lead's heading, which places the slot, is not measured and has to be inferred
 from how the bearing changes. The tracked value is the measured range,
 against the distance at which the slot sits from the lead.
@@ -385,6 +461,7 @@ against the distance at which the slot sits from the lead.
 | 18 | aileron deflection (rad) |
 | 19 | range to the lead (m), the tracked value |
 | 20 | distance from the lead to the slot (m), its target |
+| 21-23 | the lead's broadcast ground velocity: x, y, up (m/s) |
 
 ### Scoring
 
@@ -412,10 +489,10 @@ surfaces. The height and speed demands go to TECS as
 they are, with only their rates filtered. Unfiltered, every step-to-step wobble
 of the lead's track reaches the pitch loop.
 
-On `patrol_range_bearing` an estimator feeds the same hold. Range, azimuth and
-elevation fix the relative position. The lead's velocity is the filtered rate of
-that position, with the follower's own motion added back, and its heading is
-that track less the crab the follower flies in the same air.
+On `patrol_range_bearing` the same hold reads what ADS-B In gives. Range,
+azimuth and elevation fix the relative position, the lead's broadcast velocity
+is its velocity, and its heading is that track less the crab the follower flies
+in the same air.
 
 The gains were tuned on training seeds 100-109 and checked once on held-out
 seeds 200-209 (`scripts/tune_formation_hold.py`,
@@ -524,7 +601,7 @@ those slots: it is stricter than NASA's requirement there too.
 | environment | steps | step (s) | episode | action | obs | float state |
 | --- | --- | --- | --- | --- | --- | --- |
 | `patrol` | 200 | 1 | 3 min | 3 in [-1, 1] | 26 | 219 |
-| `patrol_range_bearing` | 200 | 1 | 3 min | 3 in [-1, 1] | 21 | 219 |
+| `patrol_range_bearing` | 200 | 1 | 3 min | 3 in [-1, 1] | 24 | 219 |
 | `wake_surf` | 1800 | 1 | 30 min | 3 in [-1, 1] | 26 | 219 |
 
 `float state` counts the scalar and array float fields the state carries,
@@ -536,12 +613,12 @@ which is what the recorded baselines use.
 
 ## Reward (version 2)
 
-`compute_reward = -(tracking + failure)`: slot position plus heading alignment with the lead, see docs/reward-shaping.md. `PatrolParams` inherits the 3D aircraft's reward parameters (`e_floor_altitude`, `e_tol_altitude`, `e_floor_heading`, `e_tol_heading`, `e_floor_path`, `e_tol_path`, `tracking_exponent`, `failure_cost`, `rho_floor_tracking`, `rho_floor`, `floor_is_documented_minimum`); the heading term uses `e_floor_heading`, the others are unused here.
+`compute_reward = -(tracking + failure)`: slot position plus heading alignment with the lead, see docs/reward-shaping.md. `PatrolParams` inherits the 3D aircraft's reward parameters (`e_floor_altitude`, `e_tol_altitude`, `e_floor_heading`, `e_tol_heading`, `e_floor_path`, `e_tol_path`, `tracking_exponent`, `failure_cost`, `rho_floor_tracking`, `rho_floor`, `floor_is_documented_minimum`); the heading term uses `e_floor_heading`; `wake_surf`'s height term uses `e_floor_altitude` and `e_tol_altitude`, both 19.812 m (+-65 ft, RVSM); the others are unused here.
 
 | parameter | value | source |
 | --- | --- | --- |
-| `e_floor_slot` | 3 m; 30 m on `wake_surf`, its station box (ours, a span) | relative position from differenced GPS fixes (`slot_precision_floor`), an instrument resolution: the oracle holds 0.10 m (lowest per-seed hold in the test turbulence, `scripts/measure_hold.py`; the expert 3.4 to 5.2 m RMS on held-out seeds), so the instrument sets the scale. Until version 3 it was 18.6 m, an earlier planner's hold; the oracle audit (2026-10) found the current oracle holding 0.41 m under it |
-| `e_tol_slot` | 0; 30 m on `wake_surf` | **provisional** on the patrol: the formation's station-keeping radius is a procedural number to be supplied. On `wake_surf` the station box, inside which only the economy counts (plane3d/PHYSICS.md, wake surfing) |
+| `e_floor_slot` | 3 m; 30 m on `wake_surf`, a reported band its reward does not read (ours, a span) | relative position from differenced GPS fixes (`slot_precision_floor`), an instrument resolution: the oracle holds 0.10 m (lowest per-seed hold in the test turbulence, `scripts/measure_hold.py`; the expert 3.4 to 5.2 m RMS on held-out seeds), so the instrument sets the scale. Until version 3 it was 18.6 m, an earlier planner's hold; the oracle audit (2026-10) found the current oracle holding 0.41 m under it |
+| `e_tol_slot` | 0 | **provisional** on the patrol: the formation's station-keeping radius is a procedural number to be supplied. |
 | `e_floor_heading` | 0.0087 rad | inherited 0.5 deg AHRS resolution; the oracle holds alignment below it (1.6e-3 rad, lowest per-seed hold in the test turbulence), so the instrument sets the scale |
 | `failure_cost` | 2 x ((1500 / 3)^2 + (pi / 0.0087)^2) = 7.6e5 per step | losing the formation, a collision or a crash: twice the slot-loss bound plus the heading term; overrides the inherited aircraft value |
 | `restart_steps` | 3600 (1 h) | restart time priced into a trip, `restart_steps x failure_cost` (a crash, collision or lost formation loses the sortie: an hour of flight, provisional); where a plant engineer would get it: the plant's restart procedure |
@@ -609,35 +686,36 @@ The lead's readings on `patrol`:
 | `lead.z_dot` | 0.03 m/s | 1 ft/min | Lead IRS vertical speed over the datalink | No source: a placeholder | [NovAtel OEM7](https://docs.novatel.com/OEM7/Content/Technical_Specs_Receiver/SMART7_Performance_Specs.htm) |
 | `lead.psi` | 1.3e-4 rad at 230 m/s, as 0.03 / V | from the lead's velocities | Lead true track over the datalink | Confirmed | [NovAtel OEM7](https://docs.novatel.com/OEM7/Content/Technical_Specs_Receiver/SMART7_Performance_Specs.htm) |
 
-On `patrol_range_bearing` the follower has no datalink: it sees the lead, and a
-TCAS-style sensor reports its bearing and altitude. **These figures are
-provisional, marked pending a real sensor.** None has been sourced for a wingman
-40 to 80 m out:
+On `patrol_range_bearing` the follower reads the lead as ADS-B In does (the
+owner, 2026-12-08, "Design on ADS-B too"; until then a camera's range and TCAS's
+bearing, provisional). ADS-B gives the lead's position and velocity twice a second,
+in 5.1 m and 25 ft resolution [REALITY.md, N1]:
 
 | reading | sigma | step | instrument | status | source |
 | --- | --- | --- | --- | --- | --- |
-| range | none | none | Seen: the wingman judges the lead's distance by eye (the owner, 2026-11-10; it was TCAS II's, 15 m, set for slots 150 to 300 m out) | Assumed | none |
-| azimuth | 0.026 rad | none | TCAS II four-monopole direction-finding antenna | Corrected: the random part, provisional | [Harman 1984](https://archive.ll.mit.edu/mission/aviation/publications/publication-files/ms-papers/Harman_1984_CACA_MS-6526_WW-18698A.pdf) |
-| elevation | 0.0088 rad at 250 m, as 1 / range | through `lead.z` | TCAS relative altitude from Mode S reports | No source: provisional | none opened |
+| `lead.x`, `lead.y` | 0.27 m | 5.1 m | Lead GNSS fix as ADS-B reports it | Corrected (the fix), sourced (the resolution) | [NASA AFF](https://ntrs.nasa.gov/api/citations/20030005820/downloads/20030005820.pdf); [REALITY.md, N1] |
+| `lead.z` | 0.2 m | 25 ft | Lead baro altitude as ADS-B reports it | Sourced (the resolution) | [REALITY.md, N1] |
+| `lead.x_dot`, `lead.y_dot` | 0.03 m/s | 1 kt | Lead ground velocity as ADS-B broadcasts it, each component | Ceiling (the scatter, as `x_dot`), sourced (the resolution) | [NovAtel OEM7](https://docs.novatel.com/OEM7/Content/Technical_Specs_Receiver/SMART7_Performance_Specs.htm); [REALITY.md, D1] |
+| `lead.z_dot` | 0.03 m/s | 64 ft/min | Lead vertical rate as ADS-B broadcasts it | Placeholder (the scatter), sourced (the resolution) | [REALITY.md, D1] |
 
-Range and azimuth are taken on the true geometry, because computed from the
-fixes they would inherit GNSS-grade noise: the azimuth as a channel reading, the
-range as seen, with no scatter. The tracked value is that same range, not a
-second instrument.
+Range, azimuth and elevation have no draw of their own: they are worked out from
+the lead's reports and the wingman's own fix, so they inherit both. Straight
+behind at range R and before rounding, the range scatters by 0.27 m x sqrt(2),
+0.38 m, the azimuth by that over R and the elevation by 0.2 m x sqrt(2) over R. The
+5.1 m steps add 5.1 / sqrt(12), 1.5 m, on each horizontal axis, as the lead moves
+across them: 0.025 rad of azimuth at 60 m, near the TCAS figure this replaced. The
+25 ft steps give elevation 25 ft / sqrt(12) or 2.2 m over the range, 0.0088 rad at
+250 m, and leave a steady error of up to 3.8 m while the lead holds its altitude.
+The tracked value is that same range, not a second instrument. The datalink's age
+is the transfer track's (`docs/transfer/patrol_range_bearing.md`); the design
+model reads the reports when they are made.
 
-Elevation has no draw of its own. TCAS measures no angle: it takes the lead's
-altitude from a Mode S report coded in 25 ft steps. So on this task `lead.z` is
-that report, 0.2 m of baro scatter rounded to 25 ft, and elevation is computed
-from it. This is one altitude path: the rounding's own scatter, 25 ft / sqrt(12)
-or 2.2 m, over a 250 m range gives the 0.0088 rad, and it falls as 1 / range. It
-replaces the datalink table's 1 ft step for `lead.z`, which on this task would
-contradict elevation by a factor of ten. The 25 ft coding comes from no opened
-source. The rounding also leaves a steady error of up to 3.8 m while the lead
-holds its altitude.
-
-`lead.x`, `lead.y` and the lead's velocities are declared on this task too, with
-the figures above, but the observation does not show them. They reach only the
-measured reward, through the slot error and `lead.psi`.
+The lead's broadcast velocity is in the observation (obs 21-23, the owner,
+2026-12-08, "Add broadcast velocity"): on the camera's figures this task had no
+trip in 4 096 census episodes, but on ADS-B's 5.1 m position steps its expert,
+differencing the lead's position, collided with the lead in 6 (0.15 %). With the
+lead's velocity as ADS-B gives it, the task is `patrol` read in range and
+bearing, without the lead's attitude.
 
 The figure the tracked altitude rests on is weak. No air data computer publishes
 its scatter, so 0.2 m comes from a ground test set, and the benchmark runs at
@@ -645,16 +723,13 @@ its scatter, so 0.2 m comes from a ground test set, and the benchmark runs at
 ground velocity figure is a receiver's accuracy, so true scatter is smaller, and
 the vertical speed figure is a placeholder.
 
-The expert reads these values, and so does every tuner. The range-and-bearing
-estimator takes the lead's velocity as the filtered rate of the lead's position
-(`t_rate`): 20 s while the range carried TCAS's 15 m, whose raw difference was
-21 m/s of speed noise; 0, the raw difference, since the range comes from vision.
-The difference's step of lag still leaves this expert short of the 10 ft limit: the
-expert protocol on noisy plants has to replace this estimator. The oracle plans and acts on the true state, so it stays
+The expert reads these values, and so does every tuner. Until 2026-12-08 the
+range-and-bearing expert took the lead's velocity as the filtered rate of its
+position (a 20 s filter on TCAS's 15 m, then none, the raw difference, on the
+seen range); it now reads the broadcast velocity. The oracle plans and acts on the true state, so it stays
 a full-state bound. `reward`, trips and the score read the true state.
 `info["measured_reward"]` is the same cost on the field readings, with any trip
-taken from the true state. A channel reading stays out of it, so on
-`patrol_range_bearing` it does not see the 15 m of range noise.
+taken from the true state. A channel reading stays out of it.
 
 ## The stream (docs/proposals/long-strata.md, S1b)
 
@@ -677,3 +752,20 @@ As a continuing plant (`target_gym.stream`) `patrol`, `patrol_range_bearing` and
   stream it keeps the sortie's mass.
 
 In a window nothing changes (PR description: bit-identical, traced and constant).
+
+## The fighter's direct hold: gain placement
+
+The Hornet's hold (`law` 1, `_direct_hold`) places each axis from the plant's own
+response at the AFF point, a damping of 0.8 on every axis.
+
+- Along track, at 0.3 rad/s: a unit of power gives 36.9 kN / 15.1 t = 2.44 m/s^2,
+  so kp = 0.09 / 2.44 per m and kd = 0.48 / 2.44 per m/s.
+- Across track, at 0.4 rad/s, because the bank loop is faster than the engine: a
+  radian of bank gives g, so the lateral demand is 0.16 per m and 0.64 per m/s.
+- Vertically, a climb demand of 0.3 per m.
+- The integrals run at a tenth of the loop's rate.
+- The engine's 2.6 s and the bank loop's 1 s keep each loop's third-order Routh
+  condition (lag x kp < kd) with room.
+
+Checked on training seeds 100-103 [slot loops]: along track at 0.45 and across at
+0.5 each diverge on a seed, while 0.3 and 0.4 hold every one.

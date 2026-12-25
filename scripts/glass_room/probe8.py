@@ -114,7 +114,7 @@ for label, ch in steps.items():
             t50_h=t50,
         )
         print(
-            f"{label:16s} {name:18s} 6h {d[6*H]:+.4f} 12h {d[12*H]:+.4f} 24h {d[24*H]:+.4f} "
+            f"{label:16s} {name:18s} 6h {d[6 * H]:+.4f} 12h {d[12 * H]:+.4f} 24h {d[24 * H]:+.4f} "
             f"120h {final:+.4f}  10% at {t10:.1f} h, half at {t50:.1f} h",
             flush=True,
         )

@@ -68,9 +68,7 @@ class Filter:
             states, logw, key = carry
             u, y = x
             key, k_step, k_pick = jax.random.split(key, 3)
-            step = lambda k, s: L.ENV.step_env(k, s, E.to_action(u, p), p)[
-                1
-            ]  # noqa: E731
+            step = lambda k, s: L.ENV.step_env(k, s, E.to_action(u, p), p)[1]  # noqa: E731
             states = jax.vmap(step)(jax.random.split(k_step, n), states)
             planned = jax.vmap(
                 lambda s: E.planned_pull(E.event_hours(s.time, s, p), s, p)

@@ -103,6 +103,6 @@ print(
 )
 for n, d in out["scenarios"].items():
     print(
-        f"   {n}: cost {d['cost']:.2f}, fuel {d['fuel']:.2f}, glass lost {100*d['lost']:.2f} %, under a mark {d['mark_h']:.1f} h, X min {d['X_min']:.3f}"
+        f"   {n}: cost {d['cost']:.2f}, fuel {d['fuel']:.2f}, glass lost {100 * d['lost']:.2f} %, under a mark {d['mark_h']:.1f} h, X min {d['X_min']:.3f}"
     )
 json.dump(out, open(sys.argv[1], "w"), indent=1)

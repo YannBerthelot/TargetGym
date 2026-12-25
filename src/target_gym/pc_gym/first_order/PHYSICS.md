@@ -133,6 +133,31 @@ deterministic given the sampled setpoint, and linear. It shares none of the
 properties — partial observability, irrecoverable states, non-minimum phase,
 transport delay — that the rest of the suite exists to pose.
 
+### Transfer track: parked, reason (a)
+
+The lens program gives each task a hidden plant and a certified value, or parks
+it. first_order is parked under reason (a): the job is
+synthetic, so no sourced error belongs to it as a plant.
+
+The probe that decided it stepped the shipped expert by hand, since
+first_order has no frozen reference and never gets one. It ran 256 episodes on
+paired keys against 8 plants per split at levels 1 to 3, with the two generic
+classes that have a published spec:
+
+- a transmitter bias at Rosemount 3051C's 0.04, 0.14 and 0.2 % of span;
+- a valve dead band at 1, 5 and 8 % of the action's span, test only.
+
+x has no unit and no instrument, so the transmitter needs a span the task does
+not have. On the target range (1) the bias moves the expert's cost by +0.001 to
++0.006 % at the median dev plant; on the guard range (6), by +0.008 to +0.047 %.
+The figure is set by the span chosen, by about 7 times. The dead band moves it by
++0.7, +3.4 and +5.6 % at levels 1 to 3 whatever the span, but it presumes a
+valve, and D1 says the lag models none. No plant tripped.
+
+What would un-park it: a physical plant behind the lag, with units, an
+instrument range and an actuator, and a frozen reference. The task has no reference: first_order is `tests/test_reference.py`'s example of a task
+with none.
+
 ---
 
 ## 6. Expert
@@ -233,7 +258,6 @@ A plant resting exactly on target pays 0.034 per step in measured reward,
 
 ## Written exception to check 2
 
-The credibility check on a sourced real figure has nothing to read here. The owner
-accepted a class exception on 2026-11-06: no published figure could be found or opened
+The credibility check on a sourced real figure has nothing to read here. A class exception applies: no published figure could be found or opened
 after two searches with a re-fetch check. The plan in docs/proposals/industrial-fixes.md
 says what was tried.

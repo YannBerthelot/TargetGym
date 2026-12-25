@@ -1,8 +1,5 @@
 # 3D holding pattern
 
-!!! note "Under review"
-    3D holding pattern is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
-
 <p align="center"><img src="../../videos/plane3d_racetrack/pid_output.gif" width="480px"/></p>
 
 Fly a holding pattern, two straight legs joined by half circles, at a target altitude with the 3D airliner. The observation gives the signed cross-track error, the tangent heading and the curvature at the nearest point of the pattern, so the work is in the transitions between straight and turning flight. What the hold costs is the fuel it burns, at whatever speed the aircraft flies under the maximum holding airspeed.
@@ -19,8 +16,8 @@ env, params = tg.make("plane3d_racetrack")
 | Observation space | `Box((25,))` |
 | Tracked variable(s) | altitude (m) |
 | Episode length | 1200 steps of 1 s (20 min) |
-| Cite as | `plane3d_racetrack-v10` |
-| Status | Under review, not scored |
+| Cite as | `plane3d_racetrack-v11` |
+| Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane3d/PHYSICS.md) |
 
 ## Action space
@@ -85,9 +82,27 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Baselines
 
-Not measured. A PID ships and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
+The expert is the task's shipped controller, frozen as its reference.
 
-No oracle ships until the 3D oracle is rebuilt for the Amendment 2 score (the holding pattern's bands and its fuel, plane3d/PHYSICS.md): the shipped model plans the earlier cost, so the room is not measured (charter rule 9).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane3d_racetrack-v11). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+
+| Baseline | J (kg of fuel a second a step) | Saving | Interval | `normal` | `calm` | `moderate_wind` | `high_hold_wind` | `low_hold_wind` | `worst_zone` | `design_wind_low` | Trips |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 4673 | -719158.5 % | [-774084.0 %, -663758.6 %] | -731633.5 % | -732566.5 % | -707942.2 % | -744892.6 % | -616681.3 % | -730306.7 % | -619626.0 % | 0 |
+| Expert (the frozen reference) | 0.6497 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 0.6267 | +3.0 % | [+2.7 %, +3.2 %] | +3.4 % | +3.4 % | +2.6 % | +2.3 % | +0.8 % | +3.5 % | +0.5 % | 0 |
+| PPO, 30 runs | 1.968e+05 | -30287588.6 % | [-47104719.2 %, -17073188.8 %] | -27498879.6 % | -27773365.1 % | -24982967.5 % | -10875526.4 % | -83162805.0 % | -26718029.3 % | -79563123.3 % | 746 |
+| SAC, 30 runs | 1.011e+04 | -1555347.1 % | [-3003177.9 %, -914934.6 %] | -1562637.9 % | -1570109.3 % | -1584349.8 % | -825942.0 % | -2064431.7 % | -1553178.0 % | -2121674.7 % | 8 |
+
+PPO trained 30 runs of 204,800 steps in 435.7 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 14615.5 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The room, the best line's saving over the expert, is +3.0 % [+2.7 %, +3.2 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/plane3d_racetrack.md) also gives the prices and what the task does not model.
 
 ## Arguments
 
@@ -105,7 +120,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `actuator_lag` | 0 | delta_t units |
 | `gravity` | 9.81 | m/s^2 |
 | `initial_mass` | 73500 | kg |
-| `thrust_output_at_sea_level` | 240000 | N |
+| `thrust_output_at_sea_level` | 197840 | N |
 | `air_density_at_sea_level` | 1.225 | kg/m^3 |
 | `frontal_surface` | 12.6 | m^2 |
 | `wings_surface` | 122.6 | m^2 |
@@ -113,6 +128,8 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `C_z0` | 0.9 | - |
 | `initial_fuel_quantity` | 19088 | kg |
 | `specific_fuel_consumption` | 0.0175 | kg/(kN.s) |
+| `fuel_static` | 1.04e-05 | kg/(N.s) |
+| `fuel_speed_slope` | 3.38e-08 | kg/(N.m) |
 | `power_response_rate` | 0.588235 | 1/s |
 | `idle_power` | 0.05 | - |
 | `stick_response_rate` | 16.6667 | 1/s |

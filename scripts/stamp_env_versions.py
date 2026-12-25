@@ -20,8 +20,11 @@ is where you say which one you took:
 2. The behaviour cannot have changed, and the fingerprint moved for another
    reason: a rename, a refactor, a constant pulled into a shared module. The
    fingerprint is taken over source, so it reports staleness that is not real
-   rather than freshness that is not real. Re-stamp *in place* and write a note
-   saying why the change is behaviour-preserving.
+   rather than freshness that is not real. Since 2026-12-25 that is proven,
+   not argued: run `scripts/prove_identity.py prove`, then its `restamp`,
+   which re-stamps in place with a note naming the proof and carries every
+   record and v1 manifest along (docs/task-protocol.md, "Re-stamping a
+   refactor in place"). A task the proof refuses takes option 1.
 
 Never re-stamp in place to make a red test green without deciding which of those
 two it is. That is the only way this file can lie.

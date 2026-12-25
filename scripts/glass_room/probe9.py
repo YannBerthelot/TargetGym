@@ -68,19 +68,22 @@ def run(c, p0, change, n):
         o1, s1, r, _, _ = L.ENV.step_env(k, s0, act, p)
         read = P.sensors(s1.plant, p.grid, p.plant)
         T = s1.plant.T
-        return (s1, mem, o1), dict(
-            cost=-r,
-            X=read["fining"],
-            hot=read["hot"],
-            canal=read["canal"],
-            valve=s1.fuel,
-            cooling=s1.cooling / p.cooling_max,
-            pull=s1.pull,
-            refiner=jnp.sum(T[:5, 13] * a.dz[:5])
-            / jnp.sum(a.dz[:5]),  # top 16 cm, unfired zone
-            waist=jnp.sum(T[:5, 16] * a.dz[:5]) / jnp.sum(a.dz[:5]),
-            end=jnp.sum(T[:5, 18] * a.dz[:5]) / jnp.sum(a.dz[:5]),
-            lost=E.compute_reward_terms(s1, p)["tracking"] > 0,
+        return (
+            (s1, mem, o1),
+            dict(
+                cost=-r,
+                X=read["fining"],
+                hot=read["hot"],
+                canal=read["canal"],
+                valve=s1.fuel,
+                cooling=s1.cooling / p.cooling_max,
+                pull=s1.pull,
+                refiner=jnp.sum(T[:5, 13] * a.dz[:5])
+                / jnp.sum(a.dz[:5]),  # top 16 cm, unfired zone
+                waist=jnp.sum(T[:5, 16] * a.dz[:5]) / jnp.sum(a.dz[:5]),
+                end=jnp.sum(T[:5, 18] * a.dz[:5]) / jnp.sum(a.dz[:5]),
+                lost=E.compute_reward_terms(s1, p)["tracking"] > 0,
+            ),
         )
 
     return jax.lax.scan(f, (st, m, L.ENV.get_obs(st, p)), ks)[1]

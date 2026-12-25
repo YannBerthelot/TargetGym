@@ -140,18 +140,22 @@ def pytest_configure(config):
     jax.config.update("jax_persistent_cache_min_compile_time_secs", 0.0)
 
 
-def in_shard(nodeid: str, k: int, n: int) -> bool:
-    """Whether a test runs on shard ``k`` of ``n`` (1-based). A test's shard is
-    a hash of its id, so it does not depend on what else is collected."""
-    return zlib.crc32(nodeid.encode()) % n == k - 1
-
-
 #: Tests whose compile alone fills most of a 16 GB CI runner, as measured on
 #: bob (2026-11-25, JAX 0.6.2, cold cache, peak resident size). They are marked
 #: solo here, where a parametrised case can be named on its own, so CI runs them
 #: on one worker (owner's rule, 2026-11-25): two of them on the two workers of
 #: one runner shut push run 45655952101's shards down. A test past 6 GB joins.
+#: The large tier's were measured on 2026-12-10 (bob, JAX 0.6.2, cold cache, each
+#: test's own peak in its shard, the formation pair also alone with
+#: /usr/bin/time), after main's push run lost two hosted runners (owner, picker
+#: 2026-12-10, "Measure, then run solo"). The twelve at the end were measured on
+#: 2026-12-19 (flanders, JAX 0.6.2, cold cache, each alone in its process), after
+#: medium 1/3 on Python 3.13 lost its runner on two push runs in a row.
 FILLS_A_RUNNER = {
+    "tests/formation/test_formation_experts.py::"
+    "test_the_oracle_holds_the_whole_formation": 22.5,
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[formation]": 22.5,
     "tests/oracles/test_process_oracles.py::"
     "test_the_column_solves_its_reset_to_the_solvers_tolerance": 15.3,
     "tests/experts/test_pid_tuning.py::"
@@ -173,19 +177,64 @@ FILLS_A_RUNNER = {
     "test_the_lead_rolls_at_the_parade_rate_through_route_reversals": 9.6,
     "tests/boiler_drum/test_boiler_drum_reality.py::"
     "test_feedwater_steps_show_inverse_response_and_stay_in_band": 7.1,
+    "tests/reactor/test_reactor_rod_bump.py::"
+    "test_the_recipe_runs_on_the_weakest_member_drawn": 6.8,
+    "tests/test_benchmark_runner.py::test_the_batched_oracle_runs_the_same_episodes": 6.8,
     "tests/boiler_drum/test_boiler_drum_reality.py::"
     "test_swell_grows_toward_low_load": 6.4,
     "tests/experts/test_mpc_baselines.py::"
     "test_registered_mpc_builds_and_controls[plane3d_figure8]": 6.1,
+    "tests/reactor/test_reactor_bumps.py::"
+    "test_the_experts_bump_numbers_are_the_recipes_on_the_shipped_member": 6.1,
+    # The landing train's (flanders, 2026-12-19).
+    "tests/oracles/test_thermal_energy_oracles.py::"
+    "test_wind_plan_keeps_the_supervisor_under_the_level_its_model_assumes": 11.9,
+    "tests/oracles/test_aircraft_setpoint.py::"
+    "test_the_filter_starts_at_the_readings_and_the_mpc_flies[plane3d_heading]": 7.5,
+    "tests/patrol/test_observation_mpc.py::"
+    "test_it_keeps_station_within_the_aff_limit_after_the_join_up": 7.5,
+    "tests/patrol/test_observation_mpc.py::"
+    "test_it_flies_the_first_half_minute_without_a_trip[patrol]": 7.3,
+    "tests/patrol/test_observation_mpc.py::"
+    "test_it_flies_the_first_half_minute_without_a_trip[patrol_range_bearing]": 7.3,
+    "tests/patrol/test_observation_mpc.py::"
+    "test_the_belief_places_the_lead_where_the_observation_does[patrol]": 7.3,
+    "tests/patrol/test_observation_mpc.py::"
+    "test_the_belief_places_the_lead_where_the_observation_does[patrol_range_bearing]": 7.3,
+    "tests/patrol/test_observation_mpc.py::"
+    "test_the_belief_weighs_the_leads_adsb_fix_against_its_broadcast_velocity": 7.3,
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[patrol]": 6.5,
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[patrol_range_bearing]": 6.5,
+    "tests/test_observing_process_energy.py::"
+    "test_the_boilers_feed_cap_lifts_once_the_standby_pump_shows": 6.4,
+    "tests/test_observing_process_energy.py::"
+    "test_the_boilers_runback_runs_on_from_the_load_it_reads": 6.4,
+}
+
+
+#: Of those, the tests no hosted runner holds even alone: 22.5 GB each against a
+#: runner's 16 GB (bob, 2026-12-10). They are marked oversize, which hosted CI
+#: leaves out; a release runs them on a machine with the memory first (owner,
+#: picker 2026-12-10, "Run them on bob").
+OVERSIZE = {
+    "tests/formation/test_formation_experts.py::"
+    "test_the_oracle_holds_the_whole_formation",
+    "tests/experts/test_mpc_baselines.py::"
+    "test_registered_mpc_builds_and_controls[formation]",
 }
 
 
 @pytest.hookimpl(tryfirst=True)  # before ``-m`` deselects on the marks
 def pytest_collection_modifyitems(items):
-    """Mark the tests in ``FILLS_A_RUNNER`` solo."""
+    """Mark the tests in ``FILLS_A_RUNNER`` solo, and those in ``OVERSIZE``
+    oversize."""
     for item in items:
         if item.nodeid in FILLS_A_RUNNER:
             item.add_marker(pytest.mark.solo)
+        if item.nodeid in OVERSIZE:
+            item.add_marker(pytest.mark.oversize)
 
 
 #: Seconds per test, for the tests of 3 s or more, as CI's ``--durations``

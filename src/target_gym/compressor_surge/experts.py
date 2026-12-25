@@ -3,9 +3,9 @@ the guard its factory applies. The reference NMPC is in ``oracle.py``.
 
 See ``PHYSICS.md`` in this directory, section 7. Everything here is outside
 the version stamp and inside the expert fingerprint: the env never imports
-this module at load time, so editing a controller never moves
-``compressor_surge-v2``. The oracle reads the pair (its cold guess and its
-fallback), so this module is in the oracle fingerprint too.
+this module at load time, so editing a controller never moves the env's
+version. The oracle reads the pair (its cold guess and its fallback), so this
+module is in the oracle fingerprint too.
 
 The pair is the arrangement industrial anti-surge systems use. A pressure PI
 on the drive's speed command tracks the header setpoint. An anti-surge PI on
@@ -70,14 +70,8 @@ DEFAULT_GAINS: dict = {
     "kp_speed": 0.08,
     # Per kPa s (ours).
     "ki_speed": 0.04,
-    # Recycle opening per unit of flow-coefficient margin (ours). Above the
-    # nominal gain below 1 that Mirsky et al. (2015) p.13 call typical, which
-    # relies on open-loop steps that are modelled here only as the override.
-    # At 3.0, after the battery's demand drops, the command swings faster
-    # than the valve closes and the valve ratchets against its closing limit
-    # in a limit cycle, which the guard's travel check refuses
-    # (``GUARD_MAX_TRAVEL``; measured, scripts/compressor_surge_numbers.py
-    # --section guard).
+    # Recycle opening per unit of flow-coefficient margin (ours). At 3.0 the valve
+    # ratchets in a limit cycle (PHYSICS.md, Code comment notes).
     "kp_surge": 2.0,
     # Per unit margin s (ours). At 0.3 the linearised closed loop keeps a mode
     # decaying at 0.083 /s, under ``GUARD_MIN_DECAY`` (derived,
@@ -95,12 +89,8 @@ DEFAULT_GAINS: dict = {
     # Filter on the margin the anti-surge PI reads, in s; the override reads
     # the margin unfiltered.
     "Tf_surge": 0.0,
-    # Rate action's lead, in s: the control line moves right by this times the
-    # margin's rate of fall [C3, p. 2; C7]. No source gives a size; the recipe
-    # sets it to the anti-surge loop's own dead time, the time the valve takes
-    # to answer, so it opens as early as the loop is late (ours). Off here, so
-    # the fallback is the PI pair with its backup line: the term divides a
-    # margin change by the step, which amplifies rounding tenfold.
+    # Rate action's lead, s: the control line moves right by this times the margin's
+    # rate of fall [C3, p. 2; C7]. Off here (PHYSICS.md, Code comment notes).
     "rate_lead": 0.0,
 }
 #: The gains the tuner searches.
@@ -412,23 +402,11 @@ def make_compressor_surge_pid_controller() -> _pid_mod.Controller:
 #: (ours). ``DEFAULT_GAINS`` decay at 0.45 /s or faster (derived,
 #: scripts/compressor_surge_numbers.py --section guard).
 GUARD_MIN_DECAY = 0.2
-#: Smallest margin over the surge line the stress battery may reach (derived:
-#: the battery minimum of ``DEFAULT_GAINS``, 0.1133, less 0.015 (ours) and
-#: rounded down to 0.001, never below the override line 0.075;
-#: scripts/compressor_surge_numbers.py --section guard). Moving the start
-#: pressures by 1e-7 to 1e-5 relative leaves that minimum at 0.1133
-#: (measured, --section guard). The 0.015 leaves the tuner room to trade
-#: margin for tracking. Frozen with the physics: moving it re-opens the
-#: tuning.
+#: Smallest margin over the surge line the stress battery may reach: the battery
+#: minimum of ``DEFAULT_GAINS`` less 0.015, rounded down (PHYSICS.md, Code comment notes).
 GUARD_MIN_MARGIN = 0.098
-#: Largest valve-command travel, in openings, a battery run may show over its
-#: last ``GUARD_TRAVEL_STEPS`` steps, 30 to 40 s after the move (ours: the
-#: level --section guard uses to say the valve has stopped ringing). A loop
-#: that passes the decay check can still ring once the valve's rate limits
-#: act, which the linearisation leaves out: the valve then ratchets open at
-#: up to 0.05 and shut at up to 0.01 per step in a limit cycle. There
-#: ``DEFAULT_GAINS`` travel under 1e-4 and the anti-surge set (3, 3) up to
-#: 2.52 (measured, --section guard).
+#: Steps at the end of each battery run over which the travel is summed (10 s).
+#: (Largest travel: see ``GUARD_MAX_TRAVEL``.)
 GUARD_MAX_TRAVEL = 0.01
 #: Steps at the end of each battery run over which the travel is summed: the
 #: last 10 s.
@@ -443,12 +421,8 @@ GUARD_POINTS = (
     (24.0e3, 0.50),
     (28.0e3, 0.60),
 )
-#: The stress battery (ours): (setpoint before, setpoint after, opening
-#: before, opening after). Demand drops from 0.95 put the anti-surge loop to
-#: work from a shut valve; two setpoint-only moves at low demand; and the
-#: corner of the demand clip, 0.20, below the drawable levels on purpose. For
-#: ``DEFAULT_GAINS`` the clip corner comes closest to the surge line, the
-#: drops next and the setpoint-only moves least (measured, --section guard).
+#: The stress battery (ours): (setpoint before, setpoint after, opening before,
+#: opening after) (PHYSICS.md, Code comment notes).
 BATTERY = (
     (20.0e3, 20.0e3, 0.95, 0.35),
     (24.0e3, 24.0e3, 0.95, 0.35),
@@ -609,9 +583,9 @@ def closed_loop_decay(
     J is the Jacobian of one closed-loop step (``pair_step``, then the env's
     own ``compute_next_state`` with the deviation off) in
     ``(m_c, dp, N, N_ramp, x, I_N, I_x)`` and the valve's commands in flight
-    behind its dead time (``valve_cmds``; owner, 2026-11-25: without them this
-    step's command never reached the valve and the anti-surge integrator read
-    as open), at ``settled_point``, where the rate limits, the override and
+    behind its dead time (``valve_cmds``, without which this step's command
+    never reaches the valve), at ``settled_point``, where
+    the rate limits, the override and
     the reset band are inactive. Computed in float64, so the verdict does not
     depend on the caller's precision. ``slowest_decay`` is the same rate for
     any step function.

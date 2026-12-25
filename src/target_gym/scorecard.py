@@ -1,4 +1,4 @@
-"""The charter's comparison as one call (charter J4; outside review C1 and L2).
+"""The charter's comparison as one call (charter J4).
 
 :func:`rollouts` runs a policy in the experts' form on every seed of a task at
 once, compiled once: the episodes ``benchmark.run_policy`` runs one step at a
@@ -16,44 +16,74 @@ import jax.numpy as jnp
 import numpy as np
 
 from target_gym import evaluation
-from target_gym.benchmark import _per_seed, episode_keys
+from target_gym.benchmark import _per_seed, seed_keys
 
-__all__ = ["BASELOAD", "episode_costs", "rollouts", "score"]
+__all__ = ["BASELOAD", "episode_costs", "lines", "rollouts", "score"]
 
 
-def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
+def rollouts(
+    spec,
+    params,
+    policy,
+    seeds,
+    n_steps: int | None = None,
+    apart: bool = False,
+    terms: bool = False,
+    env=None,
+    uniforms=None,
+) -> dict:
     """``policy``'s episodes on ``seeds`` of ``spec`` at ``params``, every seed at
-    once in one compiled program. ``policy`` has the experts' form:
+    once in one compiled program; ``apart``, one seed at a time through one
+    compiled program for a single episode, so that an episode gives the same
+    numbers whichever seeds are run beside it. ``policy`` has the experts' form:
     ``memory = policy.reset(n)``, then ``action, memory = policy.step(memory,
-    obs)`` for one episode, pure, so it is vmapped over the seeds.
+    obs)`` for one episode, pure, so it is vmapped over the seeds. A policy
+    with ``start(memory, state) -> memory`` reads each episode's state once, at
+    its reset, as doing nothing reads where the reset left the actuators.
 
     Episode ``i`` is the one ``benchmark.run_policy`` runs on ``seeds[i]``: its
     reset and step keys, its parameters (``benchmark.seed_params``), and its plant
     frozen once it terminates. Returns per-episode, per-step ``reward``,
     ``tripped`` and, for a plant that stores what it buys, ``stored_value``, each
     ``(n, T)``; ``actions``, what the actuators did as fractions of their span,
-    ``(n, T, n_act)``; and each episode's ``length``."""
-    env = spec.make_env()
+    ``(n, T, n_act)``; and each episode's ``length``. With ``terms``, each
+    reward term ``k`` at ``"term:k"``, ``(n, T)``, as ``benchmark.run_policy``
+    records it.
+
+    ``env`` runs the episodes on that environment instead of the task's own
+    (a hidden plant, ``target_gym.transfer``). ``uniforms``, ``(n, d)``, gives
+    each episode's reset its row to read its draws from
+    (``certified.scripted_draws``), its steps still on their keys."""
+    env = spec.make_env() if env is None else env
     n = len(seeds)
     T = int(params.max_steps_in_episode) if n_steps is None else int(n_steps)
     per_seed = hasattr(env, "params_for_seed")
     p = _per_seed(env, params, seeds, False) if per_seed else params
     pa = 0 if per_seed else None
-    pairs = [episode_keys(jax.random.PRNGKey(int(s)), 1, T) for s in seeds]
-    reset_keys = jnp.concatenate([r for r, _ in pairs])
-    step_keys = jnp.concatenate([k for _, k in pairs], axis=1)
+    reset_keys, step_keys = seed_keys(seeds, T)
     stored = getattr(env, "stored_value", None)
     n_act = env.action_space(params).shape[0]
+    at_reset = getattr(policy, "start", None)
+    terms_fn = getattr(env, "reward_terms", None) if terms else None
+    m = 1 if apart else n  # the episodes one call of the program runs
 
-    def run(reset_keys, step_keys, p, memory):
-        obs, state = jax.vmap(env.reset_env, in_axes=(0, pa))(reset_keys, p)
+    def run(reset_keys, step_keys, p, memory, uniforms):
+        if uniforms is None:
+            obs, state = jax.vmap(env.reset_env, in_axes=(0, pa))(reset_keys, p)
+        else:
+            from target_gym.certified import scripted_reset
+
+            reset = jax.vmap(scripted_reset(env), in_axes=(0, 0, pa))
+            obs, state = reset(uniforms, reset_keys, p)
+        if callable(at_reset):
+            memory = jax.vmap(at_reset)(memory, state)
         step = jax.vmap(env.step_env, in_axes=(0, 0, 0, pa))
         act = jax.vmap(policy.step)
 
         def body(carry, keys):
             obs, state, memory, done = carry
             action, memory = act(memory, obs)
-            action = jnp.reshape(jnp.asarray(action, jnp.float32), (n, n_act))
+            action = jnp.reshape(jnp.asarray(action, jnp.float32), (m, n_act))
             obs_n, state_n, r, term, info = step(keys, state, action, p)
             live = ~done
 
@@ -64,9 +94,9 @@ def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
             obs_n = freeze(obs_n, obs)
             state_n = jax.tree.map(freeze, state_n, state)
             tripped = info.get("tripped") if isinstance(info, dict) else None
-            tripped = jnp.zeros(n, bool) if tripped is None else tripped.astype(bool)
+            tripped = jnp.zeros(m, bool) if tripped is None else tripped.astype(bool)
             applied = info.get("applied_action") if isinstance(info, dict) else None
-            applied = action if applied is None else jnp.reshape(applied, (n, n_act))
+            applied = action if applied is None else jnp.reshape(applied, (m, n_act))
             out = {
                 "reward": jnp.where(done, 0.0, r),
                 "tripped": tripped & live,
@@ -75,13 +105,34 @@ def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
             }
             if stored is not None:
                 out["stored_value"] = jax.vmap(stored, in_axes=(0, pa))(state_n, p)
+            if terms:
+                step_terms = (
+                    info.get("reward_terms") if isinstance(info, dict) else None
+                )
+                if step_terms is None and terms_fn is not None:
+                    step_terms = jax.vmap(terms_fn, in_axes=(0, pa))(state_n, p)
+                out |= {f"term:{k}": v for k, v in (step_terms or {}).items()}
             return (obs_n, state_n, memory, done | term), out
 
-        start = (obs, state, memory, jnp.zeros(n, bool))
+        start = (obs, state, memory, jnp.zeros(m, bool))
         _, out = jax.lax.scan(body, start, step_keys)
         return out
 
-    out = jax.jit(run)(reset_keys, step_keys, p, policy.reset(n))
+    program = jax.jit(run)
+    if apart:
+        parts = [
+            program(
+                reset_keys[i : i + 1],
+                step_keys[:, i : i + 1],
+                jax.tree.map(lambda x: x[i : i + 1], p) if per_seed else p,
+                policy.reset(1),
+                None if uniforms is None else uniforms[i : i + 1],
+            )
+            for i in range(n)
+        ]
+        out = {k: jnp.concatenate([o[k] for o in parts], axis=1) for k in parts[0]}
+    else:
+        out = program(reset_keys, step_keys, p, policy.reset(n), uniforms)
     out = {k: np.swapaxes(np.asarray(v), 0, 1) for k, v in out.items()}
     space = env.action_space(params)
     low = np.broadcast_to(np.asarray(space.low, float), (n_act,))
@@ -94,33 +145,37 @@ def rollouts(spec, params, policy, seeds, n_steps: int | None = None) -> dict:
     return out
 
 
-def episode_costs(spec, out: dict) -> np.ndarray:
-    """Each episode of :func:`rollouts` as ``evaluation.episode_cost`` reads it:
-    its mean cost per step over the scored window, with the edge charge."""
+def _episodes(out: dict) -> list:
+    """Each episode of :func:`rollouts` as an ``eval.Episode``, cut at its
+    length, its terms the reward terms and the store's value it recorded."""
     from target_gym.eval import Episode
 
-    costs = []
-    for i, L in enumerate(np.asarray(out["length"], int)):
-        terms = (
-            {"stored_value": out["stored_value"][i, :L]}
-            if "stored_value" in out
-            else {}
-        )
-        episode = Episode(
+    named = {k.removeprefix("term:"): k for k in out if k.startswith("term:")}
+    if "stored_value" in out:
+        named["stored_value"] = "stored_value"
+    return [
+        Episode(
             cost=-out["reward"][i, :L],
             in_band=np.zeros(L, bool),
             target_change=np.zeros(L, bool),
             failed=out["tripped"][i, :L],
-            terms=terms,
+            terms={k: np.asarray(out[v][i, :L], float) for k, v in named.items()},
+            actions=out["actions"][i, :L],
         )
-        costs.append(evaluation.episode_cost(spec, episode))
-    return np.asarray(costs, float)
+        for i, L in enumerate(np.asarray(out["length"], int))
+    ]
+
+
+def episode_costs(spec, out: dict) -> np.ndarray:
+    """Each episode of :func:`rollouts` as ``evaluation.episode_cost`` reads it:
+    its mean cost per step over the scored window, with the edge charge."""
+    return np.asarray([evaluation.episode_cost(spec, e) for e in _episodes(out)], float)
 
 
 # --- the charter's comparison -------------------------------------------------
 
 #: The scenario a load-following plant spends holding full power, which J4 reads
-#: apart from its load-following days (owner, 2026-11-27).
+#: apart from its load-following days.
 BASELOAD = "baseload"
 
 
@@ -161,19 +216,54 @@ def _form(policy, jit: bool):
     return "compiled", _Pure(policy)
 
 
-def host_episode(spec, params, policy, seed) -> dict:
+def host_episode(spec, params, policy, seed, env=None, checkpoint=None) -> dict:
     """One episode of a host ``policy`` on ``params`` and ``seed``, reset first:
     its ``cost`` as the charter reads it, its ``trip`` (1 if it tripped), its
     actuators' ``travel`` and ``reversals``, and its cost by ``terms``: each
     reward term's mean a step over the scored window, and the edge charge where
-    the task has one, which add up to the cost."""
+    the task has one, which add up to the cost. ``env`` runs that environment
+    instead of the task's own (a hidden plant). ``checkpoint`` keeps the run, so
+    that a killed run resumes (``benchmark.run_policy``)."""
     from target_gym import eval as E
     from target_gym.api import as_policy
 
     own = as_policy(policy)
     if callable(getattr(own, "reset", None)):
         own.reset()
-    e = E.run_episode(spec, params, own, seed=int(seed))
+    episode = E.run_episode(
+        spec, params, own, seed=int(seed), env=env, checkpoint=checkpoint
+    )
+    return _episode_record(spec, episode)
+
+
+def host_run(name, scenario, policy, seeds, params=None, env=None) -> dict:
+    """``{"costs", "trips"}`` per seed of a host ``policy`` on a scored run
+    (``scoring_runs``), one at a time as it keeps its own memory; ``params``
+    and ``env`` as ``scoring_runs.stream`` takes them."""
+    from target_gym import scoring_runs
+    from target_gym.api import as_policy
+    from target_gym.benchmark import CallablePolicy
+    from target_gym.runners.runners import reads_state
+
+    costs, trips = [], []
+    for seed in seeds:
+        own = as_policy(policy)
+        if callable(getattr(own, "reset", None)):
+            own.reset()
+        call = own if reads_state(own) else (lambda o, s, own=own: own(o))
+        adapter = CallablePolicy(
+            lambda _t, call=call: call, name="policy", oracle=reads_state(own)
+        )
+        out = scoring_runs.run(name, scenario, adapter, [seed], params=params, env=env)
+        costs += out["costs"]
+        trips += out["trips"]
+    return {"costs": costs, "trips": trips}
+
+
+def _episode_record(spec, e) -> dict:
+    """``host_episode``'s record of the episode ``e`` (an ``eval.Episode``)."""
+    from target_gym import eval as E
+
     cost = evaluation.episode_cost(spec, e)
     window = evaluation.scored_window(spec, len(e.cost))
     edge = evaluation.of(spec).edge_charge
@@ -193,40 +283,65 @@ def host_episode(spec, params, policy, seed) -> dict:
     }
 
 
+def _kept(spec, scenario, params, policy, seeds, episodes) -> dict:
+    """``_scenario_run`` for a policy in the experts' form with ``start``: each
+    seed's episode as kept in ``episodes``, the others run compiled and apart,
+    then kept, each as ``host_episode`` records it."""
+    kept = {
+        int(s): None if episodes is None else episodes.get(scenario, int(s))
+        for s in seeds
+    }
+    todo = [s for s, e in kept.items() if e is None]
+    if todo:
+        out = rollouts(spec, params, policy, todo, apart=True, terms=True)
+        for seed, e in zip(todo, _episodes(out)):
+            kept[seed] = _episode_record(spec, e)
+            if episodes is not None:
+                episodes.put(scenario, seed, kept[seed])
+    runs = [kept[int(s)] for s in seeds]
+    return {
+        "costs": [r["cost"] for r in runs],
+        "trips": [r["trip"] for r in runs],
+        "travel": [r["travel"] for r in runs],
+        "reversals": [r["reversals"] for r in runs],
+    }
+
+
 def _scenario_run(
     name, spec, scenario, params, form, policy, seeds, protocol, episodes=None
 ):
     """``{"costs", "trips", "travel", "reversals"}`` per seed of ``policy`` in one
-    scenario, each cost as the charter reads it. ``episodes``, for a host policy,
-    keeps them: ``get(scenario, seed)``, None if not kept, and ``put``."""
+    scenario, each cost as the charter reads it. ``episodes``, for a host policy
+    or one that reads the state only at the reset, keeps them: ``get(scenario,
+    seed)``, None if not kept, and ``put``; and, where it has one,
+    ``checkpoint(scenario, seed)`` keeps a host episode in flight."""
     from target_gym import eval as E
     from target_gym import scoring_runs
+    from target_gym.api import FullState
 
     if protocol:
+        # A FullState that reads the state only at the reset runs compiled: on
+        # the host one episode is a week of steps.
+        inner = policy.policy if isinstance(policy, FullState) else None
+        if all(callable(getattr(inner, m, None)) for m in ("reset", "step", "start")):
+            form, policy = "compiled", inner
         if form == "compiled":
-            act = policy.step
             out = scoring_runs.run_functional(
-                name, scenario, act, policy.reset(), seeds
+                name,
+                scenario,
+                policy.step,
+                policy.reset(),
+                seeds,
+                start=getattr(policy, "start", None),
             )
             return {"costs": out["costs"], "trips": out["trips"]}
-        from target_gym.benchmark import CallablePolicy
-
-        costs, trips = [], []
-        for seed in seeds:  # one at a time: the policy keeps its own memory
-            from target_gym.api import as_policy
-            from target_gym.runners.runners import reads_state
-
-            own = as_policy(policy)
-            if callable(getattr(own, "reset", None)):
-                own.reset()
-            call = own if reads_state(own) else (lambda o, s, own=own: own(o))
-            adapter = CallablePolicy(
-                lambda _t, call=call: call, name="policy", oracle=reads_state(own)
-            )
-            out = scoring_runs.run(name, scenario, adapter, [seed])
-            costs += out["costs"]
-            trips += out["trips"]
-        return {"costs": costs, "trips": trips}
+        return host_run(name, scenario, policy, seeds)
+    if isinstance(policy, FullState):
+        # Compiled, its episodes run apart, so one kept and assembled is the one a
+        # whole run gives.
+        inner = policy.policy
+        if all(callable(getattr(inner, m, None)) for m in ("reset", "step", "start")):
+            return _kept(spec, scenario, params, inner, seeds, episodes)
     if form == "compiled":
         out = rollouts(spec, params, policy, seeds)
         actions = [out["actions"][i, :L] for i, L in enumerate(out["length"])]
@@ -240,7 +355,9 @@ def _scenario_run(
     for seed in seeds:
         kept = None if episodes is None else episodes.get(scenario, int(seed))
         if kept is None:
-            kept = host_episode(spec, params, policy, seed)
+            keep = getattr(episodes, "checkpoint", None)
+            ckpt = keep(scenario, int(seed)) if callable(keep) else None
+            kept = host_episode(spec, params, policy, seed, checkpoint=ckpt)
             if episodes is not None:
                 episodes.put(scenario, int(seed), kept)
         runs.append(kept)
@@ -252,15 +369,69 @@ def _scenario_run(
     }
 
 
-def _lines(name: str, spec, weights: dict) -> dict:
+def lines(name: str) -> dict:
+    """The recorded lines :func:`score` reports beside a policy's saving.
+
+    On a frozen task they are its v1 record's: ``J``, each recorded baseline's cost
+    (``nothing``, ``expert`` (the frozen reference), ``mpc``, ``ppo``, ``sac``);
+    ``room``, the best of the MPC's and the learned agents' savings over the
+    reference, with ``room_ci``, ``room_line`` (the line it is) and
+    ``room_by_scenario``; and ``current``, whether the record was measured on the
+    tree as it is now. ``record`` is ``"v1"``. On a scored task not frozen yet they
+    are the charter record's, and ``record`` is ``"charter"``.
+    """
+    from target_gym import v1
+
+    if name in v1.frozen():
+        return _v1_lines(name)
+    return _charter_lines(name)
+
+
+def _v1_lines(name: str) -> dict:
+    from target_gym import charter, v1
+
+    rec = v1.record(name)
+    if rec is None:
+        return {"record": "v1", "current": False, "J": {}, "room": charter.NOT_MEASURED}
+    got = rec["lines"]
+    out = {
+        "record": "v1",
+        "current": rec["parts"] == v1.manifest(name)["parts"],
+        "J": {line: got[line]["J"] for line in v1.LINES if line in got},
+    }
+    recorded = [line for line in v1.ROOM_LINES if line in got]
+    if not recorded:
+        return {**out, "room": charter.NOT_MEASURED, "room_by_scenario": {}}
+    best = max(recorded, key=lambda line: got[line]["saving"])
+    return {
+        **out,
+        "room": got[best]["saving"],
+        "room_ci": list(got[best]["saving_ci"]),
+        "room_line": best,
+        "room_by_scenario": {
+            r["scenario"]: r["saving"] for r in got[best]["scenarios"]
+        },
+    }
+
+
+def _charter_lines(name: str) -> dict:
     """J3's lines from the task's charter record, each ``J``, its room, and
     whether the record was measured on this plant."""
-    from target_gym import charter
+    from target_gym import charter, scenarios, scoring_runs
     from target_gym.provenance import environment_fingerprint
+    from target_gym.registry import get
 
+    spec = get(name)
+    protocol = name in scoring_runs.PROTOCOLS
+    weights = scoring_runs.weights(name) if protocol else scenarios.weights(spec)
     record = charter.load(name)
     if record is None:
-        return {"current": False, "J": {}, "room": charter.NOT_MEASURED}
+        return {
+            "record": "charter",
+            "current": False,
+            "J": {},
+            "room": charter.NOT_MEASURED,
+        }
     lines = charter.j3(record)
     J = {k: v["J"] if isinstance(v, dict) else v for k, v in lines.items()}
     best = lines["best_null"]
@@ -276,6 +447,7 @@ def _lines(name: str, spec, weights: dict) -> dict:
     )
     stamp = environment_fingerprint(spec)
     return {
+        "record": "charter",
         "current": record.get("version", {}).get("stamp") == stamp,
         "J": J,
         "best_null": best["name"] if isinstance(best, dict) else best,
@@ -313,7 +485,9 @@ def _by_scenario(policy, weights) -> dict[str, list]:
     return out
 
 
-def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dict:
+def score(
+    name: str, policy, seeds=None, jit: bool = True, episodes=None, unscored=False
+) -> dict:
     """The charter's comparison of ``policy`` with scored task ``name``'s
     reference (charter J4): ``scoring.headline`` over every scenario, weighted by
     its share of operating time, on the scoring seeds, each episode read over the
@@ -324,7 +498,9 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
     the experts' form (``reset``, ``step(memory, obs)``), compiled too. A policy
     that keeps its own Python memory (it has ``reset`` but no ``step``), one that
     cannot be compiled (``jit=False``) or a ``FullState`` runs on the host, one
-    episode at a time. A list of policies is one per training run; the interval
+    episode at a time; on the reactor's runs, a ``FullState`` whose policy is in
+    the experts' form with ``start(memory, state) -> memory``, reading the state
+    once at the reset, runs compiled. A list of policies is one per training run; the interval
     then covers the runs too. A mapping gives each scenario its own policy, or
     its own list, for a controller built on each scenario's model such as an
     MPC; it names every scenario, with the same number of runs in each.
@@ -333,12 +509,15 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
     once for a final result; choose checkpoints and settings on
     ``charter.VALIDATION_SEEDS`` instead. ``episodes`` keeps a host policy's
     episodes apart, one by one (``scripts/record_v1.py``'s ``Episodes``), for a
-    single policy on a task not scored on runs.
+    single policy on a task not scored on runs. ``unscored`` measures a task
+    outside the scored set against its frozen reference, for its own record
+    (``scripts/record_v1.py``'s unscored mode): never a published score, so
+    ``tg.score`` refuses one.
 
     Returns the headline's keys, then ``scenarios``, one row per scenario
     (its weight, both ``J``, the saving, the trips and the room), ``lines``
-    (the charter record's reference, best null, MPC and ceiling ``J``, the room,
-    and whether the record was measured on this plant), ``reference`` (its rung,
+    (:func:`lines`: on a frozen task, its v1 record's baselines and room, as its
+    card shows them), ``reference`` (its rung,
     and its exits out of sample, on J2's hash seeds), ``read_state`` and, on the
     reactor, ``days``: the saving on baseload days and on load-following days.
     """
@@ -348,7 +527,7 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
     from target_gym.scoring import headline
 
     spec = get(name)
-    if charter.status(name) != charter.SCORED:
+    if charter.status(name) != charter.SCORED and not unscored:
         raise ValueError(
             f"{name} is {charter.status(name)}, not scored: its charter lines are "
             f"not held current. The scored tasks: {list(charter.FLAGSHIP)}"
@@ -387,7 +566,7 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
         costs[s] = row
     tie = charter.tie_tolerance(name)
     head = headline(costs, weights, tie)
-    lines = _lines(name, spec, weights)
+    recorded = lines(name)
     for s, w in weights.items():
         table.append(
             {
@@ -398,7 +577,9 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
                 "saving": head["per_scenario"][s],
                 "policy_trips": int(np.sum(costs[s]["policy_trips"])),
                 "reference_trips": int(np.sum(costs[s]["reference_trips"])),
-                "room": lines.get("room_by_scenario", {}).get(s, charter.NOT_MEASURED),
+                "room": recorded.get("room_by_scenario", {}).get(
+                    s, charter.NOT_MEASURED
+                ),
             }
         )
     frozen = reference.load(name)
@@ -407,7 +588,7 @@ def score(name: str, policy, seeds=None, jit: bool = True, episodes=None) -> dic
         "seeds": list(seeds),
         **head,
         "scenarios": table,
-        "lines": lines,
+        "lines": recorded,
         "reference": {"rung": ref.rung, "exits": frozen.get("exits")},
         "read_state": any(
             isinstance(p, FullState) for runs in by_scenario.values() for p in runs

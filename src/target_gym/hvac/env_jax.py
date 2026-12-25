@@ -119,9 +119,7 @@ class BuildingHVAC(
             key,
             integration_method=self.integration_method,
         )
-        # A trip is part of the kernel: the step is charged the trip cost and
-        # the plant restarts at once, or is lost (``terminated``) with
-        # ``params.continuing = False`` (``base.finish_step``).
+        # ``base.finish_step`` charges and restarts a trip; this plant has none.
         new_state, reward, terminated, info = finish_step(
             self, key, state, new_state, params
         )
@@ -149,7 +147,7 @@ class BuildingHVAC(
         # for days, settled for the last day's mean weather and gains as a
         # heating curve holds it [7, p. 7], at the level that meets the band:
         # held on its supply, the room is at the heating edge [9, p. 5] when
-        # the office opens (owner, 2026-11-23).
+        # the office opens.
         weather_dev = params.T_out_noise_std * jax.random.normal(key)
         past = jnp.arange(-DAY_STEPS + 1, 1)
         history = outdoor_temperature(past, weather_dev, params)

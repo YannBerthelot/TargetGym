@@ -39,8 +39,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-    - uses: actions/checkout@v4
-    - uses: astral-sh/setup-uv@v5
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        persist-credentials: false
+    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -49,8 +51,8 @@ jobs:
     # heavy sync entirely and reports in well under a minute.
     - name: Lint with Ruff
       run: uv run --frozen --only-group lint ruff check src/ tests/ scripts/
-    - name: Check formatting with Black
-      run: uv run --frozen --only-group lint black --check .
+    - name: Check formatting with ruff
+      run: uv run --frozen --only-group lint ruff format --check .
 
   docs:
     # The documentation is generated from the registry, so it can go stale
@@ -69,8 +71,10 @@ jobs:
     env:
       UV_PYTHON: "3.13"
     steps:
-    - uses: actions/checkout@v4
-    - uses: astral-sh/setup-uv@v5
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        persist-credentials: false
+    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -123,8 +127,10 @@ jobs:
       UV_PYTHON: "3.13"
       JAX_PLATFORMS: cpu
     steps:
-    - uses: actions/checkout@v4
-    - uses: astral-sh/setup-uv@v5
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        persist-credentials: false
+    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -159,8 +165,10 @@ jobs:
       UV_PYTHON: "3.14"
       JAX_PLATFORMS: cpu
     steps:
-    - uses: actions/checkout@v4
-    - uses: astral-sh/setup-uv@v5
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        persist-credentials: false
+    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -201,7 +209,7 @@ jobs:
     # the re-record. Drop this condition when that branch lands.
     if: ${{ !cancelled() && github.base_ref != 'feat/sensor-noise' && (needs.records.result == 'success' || github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') }}
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') && 60 || 30 }}
+    timeout-minutes: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && 60 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -211,35 +219,40 @@ jobs:
         # that also type-checks and enforces coverage. The push after its merge
         # runs the whole tier on 3.13 and 3.14, the two JAX versions; 3.11 and
         # 3.12 share 3.13's JAX and run the light job below (owner, 2026-11-25).
-        python-version: ${{ fromJSON(github.base_ref == 'int/amendment3' && '["3.13"]' || github.ref == 'refs/heads/int/amendment3' && '["3.13", "3.14"]' || '["3.11", "3.12", "3.13", "3.14"]') }}
+        # A pull request into main and a push to main run as int's push does:
+        # int's suite filled one unsharded runner per Python, which shut down
+        # within five minutes on pull request 362 (owner, picker 2026-12-01).
+        python-version: ${{ fromJSON(github.base_ref == 'int/amendment3' && '["3.13"]' || (github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '["3.13", "3.14"]' || '["3.11", "3.12", "3.13", "3.14"]') }}
         # A pull request into int/amendment3 runs its tests in shards on
         # several runners at once (owner, 2026-11-24), and so does the push
-        # after a merge, which ran past 60 minutes unsplit (owner, 2026-11-25).
+        # after a merge, which ran past 60 minutes unsplit (owner, 2026-11-25),
+        # and main, as above.
         # Four, balanced by recorded durations (tests/ci_durations.json); 0 is
         # no sharding.
-        shard: ${{ fromJSON((github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') && '[1, 2, 3, 4]' || '[0]') }}
+        shard: ${{ fromJSON((github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '[1, 2, 3, 4]' || '[0]') }}
     env:
       UV_PYTHON: ${{ matrix.python-version }}
       TG_SHARD: ${{ matrix.shard != 0 && format('{0}/4', matrix.shard) || '' }}
-      # On the integration branch only, until its one re-record. Every plant
-      # compiles from scratch there, and the compiled programs fill a runner on
-      # the older JAX, whatever the worker count, so they are freed after each
-      # module and memory and disk are logged. These two examples compare with
-      # records that are stale until then, so they would stop the medium tier
-      # and the cache. Drop all of this when that branch lands, with the timeout
-      # above and the job's `if`.
-      FREE_COMPILED_PROGRAMS: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') && '1' || '' }}
-      INTEGRATION_ARGS: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') && '-n 2 --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:2] --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:6]' || '' }}
+      # On the integration branch and on main. Every plant compiles from
+      # scratch, and the compiled programs fill a runner on the older JAX,
+      # whatever the worker count, so they are freed after each module and
+      # memory and disk are logged. On int only, two examples are left out:
+      # they compared with records that were stale there until its re-record,
+      # so they would stop the medium tier and the cache. Main runs them, as
+      # the package gate's docs check does on the installed wheel.
+      FREE_COMPILED_PROGRAMS: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '1' || '' }}
+      INTEGRATION_ARGS: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') && '-n 2 --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:2] --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:6]' || (github.ref == 'refs/heads/main' || github.base_ref == 'main') && '-n 2' || '' }}
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       with:
         # Two commits: a pull request's merge commit and its first parent, the
         # base it is read against by scripts/ci_select_tests.py.
         fetch-depth: 2
+        persist-credentials: false
 
     - name: Install uv
-      uses: astral-sh/setup-uv@v5
+      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -264,7 +277,7 @@ jobs:
       # 3.11 and 3.14 never passed on the integration branch, so they compiled
       # cold on every push (run 45655952101). A pull request reads the
       # entries its base branch saved.
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: .jax_cache
         key: jax-${{ runner.os }}-py${{ matrix.python-version }}-s${{ matrix.shard }}-${{ hashFiles('src/**/*.py', 'uv.lock') }}
@@ -295,10 +308,10 @@ jobs:
         if [ -n "$INTEGRATION_ARGS" ]; then ( while sleep 60; do echo "[watch] $(free -m | awk 'NR==2{print "used",$3,"avail",$7}') disk $(df -m . | awk 'NR==2{print $4}') cache $(du -sm .jax_cache | cut -f1) rss $(ps -eo rss= --sort=-rss | head -3 | awk '{printf "%d ", $1/1024}') in $(cat .jax_cache/current-test-* 2>/dev/null | tr '\n' ' ')"; done ) & fi
         uv run pytest -q -n auto -m "not medium and not large and not records and not solo" --durations=0 --durations-min=3 $INTEGRATION_ARGS
 
-    # One column carries the coverage gate, over the small tier (93% on
-    # 2026-10-28, without the medium tests' 1.4 points). pytest-cov aggregates
-    # the xdist workers. sysmon is coverage's low-overhead tracer on Python
-    # 3.12 and later, and measures the same lines.
+    # One column carries the coverage gate, over the small tier here and the
+    # medium tier in its own job. pytest-cov aggregates the xdist workers.
+    # sysmon is coverage's low-overhead tracer on Python 3.12 and later, and
+    # measures the same lines.
     - name: Small tests, enforcing coverage
       if: matrix.python-version == '3.13' && github.base_ref != 'int/amendment3'
       env:
@@ -308,11 +321,11 @@ jobs:
         uv run pytest -q -n auto -m "not medium and not large and not records and not solo" --cov=target_gym ${{ matrix.shard != 0 && '--cov-fail-under=0' || '' }} --durations=0 --durations-min=3 $INTEGRATION_ARGS
         if [ "${{ matrix.shard }}" != "0" ]; then mv .coverage "coverage-${{ matrix.shard }}.data"; fi
 
-    # A shard covers a third of the tests, so its coverage is gated once, in
-    # 'tests pass', over the three shards' data combined.
+    # A shard covers part of the tests, so its coverage is gated once, in
+    # 'tests pass', over the data of every shard, small and medium, combined.
     - name: Keep this shard's coverage
       if: matrix.python-version == '3.13' && github.base_ref != 'int/amendment3' && matrix.shard != 0
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: coverage-${{ matrix.shard }}
         path: coverage-${{ matrix.shard }}.data
@@ -338,7 +351,7 @@ jobs:
 
     - name: Save the XLA compilation cache
       if: always() && github.event_name == 'push'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: .jax_cache
         key: jax-${{ runner.os }}-py${{ matrix.python-version }}-s${{ matrix.shard }}-${{ hashFiles('src/**/*.py', 'uv.lock') }}
@@ -354,24 +367,28 @@ jobs:
     # tests its change selects; on the push after the merge instead.
     if: ${{ !cancelled() && github.base_ref != 'feat/sensor-noise' && github.base_ref != 'int/amendment3' && (needs.records.result == 'success' || github.head_ref == 'feat/sensor-noise' || github.ref == 'refs/heads/int/amendment3') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The twelve tests that run alone since 2026-12-19 bring a shard to about an
+    # hour, where it stopped at 60 minutes.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.13", "3.14"]
-        shard: ${{ fromJSON(github.ref == 'refs/heads/int/amendment3' && '[1, 2, 3]' || '[0]') }}
+        shard: ${{ fromJSON((github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '[1, 2, 3]' || '[0]') }}
     env:
       UV_PYTHON: ${{ matrix.python-version }}
       TG_SHARD: ${{ matrix.shard != 0 && format('{0}/3', matrix.shard) || '' }}
       JAX_PLATFORMS: cpu
-      # As in the test job, until the integration branch lands.
-      FREE_COMPILED_PROGRAMS: ${{ (github.head_ref == 'feat/sensor-noise' || github.ref == 'refs/heads/int/amendment3') && '1' || '' }}
+      # As in the test job.
+      FREE_COMPILED_PROGRAMS: ${{ (github.head_ref == 'feat/sensor-noise' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '1' || '' }}
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        persist-credentials: false
 
     - name: Install uv
-      uses: astral-sh/setup-uv@v5
+      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -379,7 +396,7 @@ jobs:
 
     - name: Restore the XLA compilation cache
       # As in the test job: one entry per shard, saved by every push.
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: .jax_cache
         key: jax-${{ runner.os }}-py${{ matrix.python-version }}-medium-s${{ matrix.shard }}-${{ hashFiles('src/**/*.py', 'uv.lock') }}
@@ -401,14 +418,29 @@ jobs:
     # A medium test whose compile fills most of the runner (solo, see
     # FILLS_A_RUNNER in tests/conftest.py) runs after the rest, on one worker:
     # two of them at once shut down three shards of push run 45655952101.
+    #
+    # The 3.13 shards keep their coverage for the floor, with the small tier's:
+    # the planners, the observers and the checkpoint code are tested here.
     - name: Medium tests
+      env:
+        COVERAGE_CORE: sysmon
+        COVERAGE_ARGS: ${{ matrix.python-version == '3.13' && matrix.shard != 0 && '--cov=target_gym --cov-report= --cov-fail-under=0' || '' }}
       run: |
-        uv run pytest -q -m "medium and not solo and not records" -n 2 --durations=0 --durations-min=3
-        uv run pytest -q -m "medium and solo and not records" -n 0 || test $? -eq 5
+        uv run pytest -q -m "medium and not solo and not records" -n 2 --durations=0 --durations-min=3 $COVERAGE_ARGS
+        uv run pytest -q -m "medium and solo and not records" -n 0 $COVERAGE_ARGS ${COVERAGE_ARGS:+--cov-append} || test $? -eq 5
+        if [ -n "$COVERAGE_ARGS" ]; then mv .coverage "coverage-medium-${{ matrix.shard }}.data"; fi
+
+    - name: Keep this shard's coverage
+      if: matrix.python-version == '3.13' && matrix.shard != 0
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: coverage-medium-${{ matrix.shard }}
+        path: coverage-medium-${{ matrix.shard }}.data
+        include-hidden-files: true
 
     - name: Save the XLA compilation cache
       if: always() && github.event_name == 'push'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: .jax_cache
         key: jax-${{ runner.os }}-py${{ matrix.python-version }}-medium-s${{ matrix.shard }}-${{ hashFiles('src/**/*.py', 'uv.lock') }}
@@ -418,10 +450,11 @@ jobs:
     # what they can break alone is the interpreter: they import every test
     # module, run the documented examples and the public API, and reset and
     # step every task (owner, 2026-11-25). On the push to the integration
-    # branch; elsewhere the test job still runs all four interpreters.
+    # branch and on main (owner, picker 2026-12-01); elsewhere the test job
+    # still runs all four interpreters.
     name: light (py${{ matrix.python-version }})
     needs: records
-    if: ${{ !cancelled() && github.ref == 'refs/heads/int/amendment3' }}
+    if: ${{ !cancelled() && (github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -434,17 +467,19 @@ jobs:
       FREE_COMPILED_PROGRAMS: "1"
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        persist-credentials: false
 
     - name: Install uv
-      uses: astral-sh/setup-uv@v5
+      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
         cache-dependency-glob: "uv.lock"
 
     - name: Restore the XLA compilation cache
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: .jax_cache
         key: jax-${{ runner.os }}-py${{ matrix.python-version }}-light-${{ hashFiles('src/**/*.py', 'uv.lock') }}
@@ -458,19 +493,18 @@ jobs:
       run: uv run pytest --collect-only -q -m "not records" | tail -3
 
     - name: Light tests
-      # The two using-the-pids examples compare with records that are stale on
-      # the integration branch, as in the test job.
+      # The two using-the-pids examples are left out on the integration
+      # branch only, as in the test job.
       run: >-
         uv run pytest -q -n 2
         -m "not medium and not large and not records and not solo"
         tests/test_docs.py tests/test_public_api.py tests/test_env_conformance.py
         -k "not test_env_conformance or test_step_env_is_jittable"
-        --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:2]
-        --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:6]
+        ${{ github.ref == 'refs/heads/int/amendment3' && '--deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:2] --deselect=tests/test_docs.py::test_documented_example_runs[docs/using-the-pids.md:6]' || '' }}
 
     - name: Save the XLA compilation cache
       if: always() && github.event_name == 'push'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: .jax_cache
         key: jax-${{ runner.os }}-py${{ matrix.python-version }}-light-${{ hashFiles('src/**/*.py', 'uv.lock') }}
@@ -479,10 +513,11 @@ jobs:
     # The one check the integration branch requires: every shard of the test,
     # medium and light jobs passed. Their names change with the matrix; this
     # one does not. A pull request into the branch runs neither the medium nor
-    # the light job.
+    # the light job. Main runs it too; its branch protection must require it
+    # in place of test (py3.11) to test (py3.13), which no run reports now.
     name: tests pass
     needs: [test, medium, light]
-    if: ${{ always() && (github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') }}
+    if: ${{ always() && (github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -495,19 +530,21 @@ jobs:
         done
     # The push's shards each kept their coverage; the floor in
     # pyproject.toml is enforced here, over all of them.
-    - uses: actions/checkout@v4
-      if: github.ref == 'refs/heads/int/amendment3'
-    - uses: astral-sh/setup-uv@v5
-      if: github.ref == 'refs/heads/int/amendment3'
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      if: github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main'
+      with:
+        persist-credentials: false
+    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      if: github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main'
       with:
         version: ${{ env.UV_VERSION }}
-    - uses: actions/download-artifact@v4
-      if: github.ref == 'refs/heads/int/amendment3'
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      if: github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main'
       with:
         pattern: coverage-*
         merge-multiple: true
     - name: Coverage over the shards
-      if: github.ref == 'refs/heads/int/amendment3'
+      if: github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main'
       env:
         UV_PYTHON: "3.13"
       run: |
@@ -516,55 +553,41 @@ jobs:
         uv run coverage report
 
   large-test:
-    # Closed-loop contracts that still roll the plant out here: PID beats the
-    # best constant action, states stay bounded and physical under extreme
-    # actions, the regimes join. Minutes of rollouts that exercise the baselines
-    # rather than the environments, so they run on merges to main rather than on
-    # every push.
+    # Closed-loop contracts that still roll the plants out: PID beats the best
+    # constant action, states stay bounded and physical under extreme actions,
+    # the regimes join. They exercise the baselines more than the environments,
+    # so they run after a merge rather than on every pull request, and on one
+    # interpreter: controller behaviour does not vary across Python versions.
     #
-    # The MPC-versus-PID contract used to live here and was most of the bill --
-    # profiled, [plane] alone took 836 s of a 19:47 job, and since xdist
-    # parallelises across tests rather than within one, that single test set
-    # roughly 70% of the wall-clock floor and came close to this job's
-    # 30-minute timeout on four slower cores. It is now asserted from
-    # src/target_gym/data/baseline_returns.json, recorded by hand with
-    # scripts/record_baselines.py and guarded by a fingerprint of the physics,
-    # controllers, gains and parameters it was taken against. That moved it into
-    # the fast job above, where it runs on every push and across the whole
-    # matrix instead of once per merge on one interpreter.
+    # The MPC contracts read recorded costs instead (data/baseline_returns.json
+    # and data/protocol_results.json, each guarded by a fingerprint), and run in
+    # the fast job.
     #
-    # One interpreter is enough: what these assert is controller behaviour,
-    # which does not vary across Python versions the way an import or a wheel
-    # does. The grid above is what covers those.
-    #
-    # The floor check (test_mpc_does_not_beat_a_measured_floor) briefly brought
-    # MPC rollouts back here, and the same thing happened: 52 of the suite's 65
-    # core-minutes, and a run killed by this timeout on a four-core runner. It
-    # now reads the MPC's cost from src/target_gym/data/protocol_results.json
-    # under the same fingerprint, and runs in the fast job; one slow test
-    # re-runs the protocol on the pH plant to keep the recording honest.
-    #
-    # 60 minutes: on 2026-10-28 the job reached 87% at 24 minutes and the old
-    # 30-minute limit cancelled it, which reports nothing at all. It runs after
-    # a merge, so the limit never holds up a pull request.
-    name: large tests
+    # Three shards, as the medium tier runs. The plants compile about 3.4 GB per
+    # process, so each shard runs two workers, frees compiled programs and runs
+    # its solo tests alone. "large tests" is the name release.yml's slow check
+    # looks for.
+    name: large tests (${{ matrix.shard }}/3)
     needs: records
     if: ${{ !cancelled() && ((github.event_name == 'push' && needs.records.result == 'success') || github.head_ref == 'feat/sensor-noise') }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.head_ref == 'feat/sensor-noise' && 120 || 60 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
       UV_PYTHON: "3.13"
-      # The 0.8.0 integration branch's plants compile about 3.4 GB per process, and
-      # four workers ended this job mid-run with no failure to read. Gone when the
-      # branch lands, with the same exceptions in the small tier.
-      FREE_COMPILED_PROGRAMS: ${{ github.head_ref == 'feat/sensor-noise' && '1' || '' }}
-      INTEGRATION_ARGS: ${{ github.head_ref == 'feat/sensor-noise' && '-n 2' || '' }}
+      TG_SHARD: ${{ matrix.shard }}/3
+      FREE_COMPILED_PROGRAMS: "1"
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        persist-credentials: false
 
     - name: Install uv
-      uses: astral-sh/setup-uv@v5
+      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true
@@ -583,20 +606,71 @@ jobs:
       # interpreter, and any computation that changed simply misses and is
       # recompiled. Entries are keyed internally by jaxpr, backend and JAX
       # version, so a stale one is never wrongly reused.
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: .jax_cache
-        key: jax-${{ runner.os }}-py${{ env.UV_PYTHON }}-${{ hashFiles('src/**/*.py', 'uv.lock') }}
+        # One entry per shard, as in the test job.
+        key: jax-${{ runner.os }}-py${{ env.UV_PYTHON }}-large-s${{ matrix.shard }}-${{ hashFiles('src/**/*.py', 'uv.lock') }}
         restore-keys: |
+          jax-${{ runner.os }}-py${{ env.UV_PYTHON }}-large-s${{ matrix.shard }}-
           jax-${{ runner.os }}-py${{ env.UV_PYTHON }}-
 
     - name: Install dependencies
       run: uv sync --frozen --group dev
 
     - name: Run the large closed-loop tests
+      # Exit code 5 is "no tests collected": a shard may hold no solo test.
       run: |
-        if [ -n "$INTEGRATION_ARGS" ]; then ( while sleep 60; do echo "[watch] $(free -m | awk 'NR==2{print "used",$3,"avail",$7}') disk $(df -m . | awk 'NR==2{print $4}') cache $(du -sm .jax_cache | cut -f1)"; done ) & fi
-        uv run pytest -q -n auto -m "large and not records" $INTEGRATION_ARGS
+        ( while sleep 60; do echo "[watch] $(free -m | awk 'NR==2{print "used",$3,"avail",$7}') disk $(df -m . | awk 'NR==2{print $4}') cache $(du -sm .jax_cache | cut -f1)"; done ) &
+        uv run pytest -q -n 2 -m "large and not solo and not records and not oversize" --durations=0 --durations-min=3
+        uv run pytest -q -n 0 -m "large and solo and not records and not oversize" || test $? -eq 5
+
+  large-tests:
+    # The large tier's one check: every shard passed. release.yml's slow check
+    # looks for a job of this name in a push run on the release commit.
+    name: large tests
+    needs: large-test
+    if: ${{ always() && needs.large-test.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - run: test "${{ needs.large-test.result }}" = "success"
+
+  own-stack:
+    # The frozen lines held to their v1 record on the stack that recorded them,
+    # tests/test_v1_freeze.py's OWN_STACK (owner, 2026-12-04, "Strict on its own
+    # stack"): wind_turbine's doing nothing, whose supervisor-held rotor carries
+    # float rounding far, so the records job holds it to its trips alone. Its
+    # record ran on Python 3.14 and JAX 0.11.2, which the lock gives 3.14. The
+    # test skips on another stack, so a skip here means the stack did not
+    # install, and fails the job.
+    name: own stack
+    needs: records
+    if: ${{ !cancelled() && github.base_ref != 'feat/sensor-noise' && needs.records.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      UV_PYTHON: "3.14"
+      JAX_PLATFORMS: cpu
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        persist-credentials: false
+    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      with:
+        version: ${{ env.UV_VERSION }}
+        enable-cache: true
+        cache-dependency-glob: "uv.lock"
+    - name: Install dependencies
+      run: uv sync --frozen --group dev
+    - name: Hold the own-stack lines to their record
+      run: |
+        set -o pipefail
+        uv run pytest tests/test_v1_freeze.py -q -n 0 -m "own_stack and not records" -rs | tee "$RUNNER_TEMP/own_stack.log"
+        if grep -q " skipped" "$RUNNER_TEMP/own_stack.log"; then
+          echo "::error::an own-stack test skipped: this job did not run the stack that recorded its line"
+          exit 1
+        fi
 
   records:
     # The checks a `re-record` fixes, apart from the rest of the suite. They
@@ -613,10 +687,12 @@ jobs:
       UV_PYTHON: "3.13"
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        persist-credentials: false
 
     - name: Install uv
-      uses: astral-sh/setup-uv@v5
+      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       with:
         version: ${{ env.UV_VERSION }}
         enable-cache: true

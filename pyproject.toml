@@ -117,7 +117,6 @@ test = [
 ]
 lint = [
     "ruff>=0.12.11",
-    "black>=25.1.0",
     "mypy>=1.6.1",
 ]
 # Opt-in (``uv sync --group agent``), not part of dev: SB3 brings torch and
@@ -183,20 +182,19 @@ packages = ["src/target_gym"]
 [tool.hatch.build.targets.sdist]
 include = ["src/target_gym", "README.md", "LICENSE"]
 
-[tool.black]
-line-length = 88
-target-version = ["py311"]
-include = '\.pyi?$'
-
 [tool.ruff]
 line-length = 88
 target-version = "py311"
+
+[tool.ruff.format]
+# Code blocks in the docs keep their hand-aligned comments.
+exclude = ["*.md"]
 
 [tool.ruff.lint]
 # A deliberately narrow set, chosen so that what it reports is always worth
 # acting on: real defects (F -- undefined names, unused imports, f-strings
 # without placeholders), syntax and import errors (E4, E9), and import
-# ordering (I). Formatting is black's job and is not duplicated here.
+# ordering (I). Formatting is `ruff format`'s job.
 #
 # Most of ruff's default style rules are off on purpose rather than by
 # omission. E741 would rename `I` and `l`, which are moment of inertia and
@@ -260,10 +258,12 @@ show_missing = true
 # their failures live. What is left is error branches and __main__ guards, where
 # a test costs more than it is worth.
 #
-# CI measures it over the small tier alone (93% on 2026-10-28); the medium
-# tests add 1.4 points but run on other interpreters, so moving a test to
-# medium takes it out of this number.
-fail_under = 89
+# CI measures it over the small and medium tiers on Python 3.13, the shards'
+# data combined: 95.25% on 2026-12-19, where the small tier alone gave 88.21%
+# because the planners, the observers and the checkpoint code are tested in the
+# medium one. The bar went from 89 to 94 with that change. Large tests are not
+# counted.
+fail_under = 94
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -279,6 +279,8 @@ markers = [
     "large: closed-loop or multi-seed behaviour that only shows at the scored length; runs on merges to main",
     "records: reads the rows the re-record label writes; CI runs these in the records job",
     "solo: compiles so much it fills a CI runner alone (about 11 GB); CI runs these on one worker after the tier",
+    "oversize: needs more memory than a 16 GB CI runner has, even alone; hosted CI leaves these out, and a release runs them on a machine with the memory first",
     "agent: needs the opt-in agent group (stable-baselines3, torch) and skips without it; CI runs these in the agent job",
     "learning: needs the opt-in learning group (ajax-rl, on Python 3.14) and skips without it; CI runs these in the learning job",
+    "own_stack: a frozen line held to its v1 record on the Python and JAX that recorded it, and skipped elsewhere; CI runs these in the own-stack job",
 ]

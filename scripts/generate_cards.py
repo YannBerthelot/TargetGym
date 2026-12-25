@@ -16,6 +16,8 @@ say what only the task's session knows, and the session writes them:
       ],
       "not_modelled": ["what the task leaves out, one item each"],
       "unsourced_accepted": "owner, 2026-11-29",
+      "history": "How this version came to be, where it changed in place.",
+      "mpc": "How the task's MPC on the observation runs, where it says more.",
       "breakdown": {
         "source": "what produced the figures: the script, its commit, the machine",
         "terms": {"Plan not taken": {"expert": 1.234, "mpc": 0.456}}
@@ -25,8 +27,11 @@ say what only the task's session knows, and the session writes them:
 A price is a parameter that trades one goal against another; its ``source`` is
 where it is published, or null where the price is the project's own. A task
 waits until every price has a source, unless the owner lets the rest stay
-unsourced: ``unsourced_accepted`` then says who decided and when. The
-breakdown is optional: each cost term's mean a step, each scenario weighted as J
+unsourced: ``unsourced_accepted`` then says who decided and when. An optional
+``history`` follows the status line: where a version no release shipped changed
+in place and kept its number, the card says so there. An optional ``mpc``
+follows the baselines: how the MPC runs, where the task's differs (its re-plan
+interval, say). The breakdown is optional: each cost term's mean a step, each scenario weighted as J
 weights it, for the expert and one other recorded line. The card shows each
 term's share of the saving and refuses a column that does not sum to its line's
 recorded J, so the figures cannot drift from the record. The rest
@@ -79,6 +84,8 @@ def _scoring_text(scoring: dict, unit: str) -> str:
     elif ev["scored_steps"] is not None:
         start = ev["unscored_steps"]
         span = f"steps {start} to {start + ev['scored_steps']} of each episode"
+    elif ev.get("unscored_steps"):
+        span = f"each episode after its first {ev['unscored_steps']} steps"
     else:
         span = "each whole episode"
     # A run's protocol charges its end; an evaluation, its window's edges.
@@ -122,11 +129,20 @@ def _baselines(task: str, rec: dict | None, unit: str, names: list) -> list[str]
             f"{task}: the record holds no saving for {said}: record it again (--again)"
         )
     heads = "".join(f" `{s}` |" for s in names)
+    seeds = rec.get("seeds")
+    where = f", {seeds[0]} to {seeds[-1]} of each scenario," if seeds else ""
     out = [
-        f"Recorded on the scoring seeds at commit `{(rec.get('commit') or '?')[:10]}` "
+        f"Recorded on the scoring seeds{where} "
+        f"at commit `{(rec.get('commit') or '?')[:10]}` "
         f"({rec['stamp']}). The interval is 95 %, over seeds, and over runs too for "
         "the learned agents. A scenario's column is the line's saving on that "
-        "scenario alone.",
+        "scenario alone."
+        + "".join(
+            f" {NAMES[x]} ran on seeds {got['seeds'][0]} to {got['seeds'][-1]} of "
+            "each scenario alone, against the expert on the same windows."
+            for x, got in rec["lines"].items()
+            if "seeds" in got
+        ),
         "",
         f"| Baseline | J ({unit} a step) | Saving | Interval |{heads} Trips |",
         "|---|---|---|---|" + "---|" * (len(names) + 1),
@@ -146,14 +162,44 @@ def _baselines(task: str, rec: dict | None, unit: str, names: list) -> list[str]
     trained = [rec["lines"][x]["training"] for x in ("ppo", "sac") if x in rec["lines"]]
     for run in trained:
         machine = run["machine"]
+        on = f"{machine['cores']} cores"
+        if machine.get("allotted"):
+            on = (
+                f"{machine['allotted']} CPUs allotted by labd, "
+                f"of the {machine['cores']} it could run on"
+            )
         out.append("")
         out.append(
             f"{run['algorithm']} trained {run['runs']} runs of {run['steps']:,} steps "
-            f"in {run['training_seconds']:g} s on {machine['cores']} cores "
+            f"in {run['training_seconds']:g} s on {on} "
             f"({machine['backend']}, JAX {machine['jax']}, {run['library']} "
             f"{run['version']})."
         )
+    said = _stack_text(rec["lines"])
+    if said:
+        out += ["", said]
     return out
+
+
+def _stack_text(lines: dict) -> str:
+    """The Python and the JAX the record's lines ran on, where it says (owner,
+    2026-11-30): one sentence if they share one, else the most common with the
+    others named."""
+
+    def words(s):
+        return f"Python {s['python']} and JAX {s['jax']}"
+
+    stacks = {x: lines[x]["stack"] for x in NAMES if "stack" in lines.get(x, {})}
+    if not stacks:
+        return ""
+    said = [words(s) for s in stacks.values()]
+    common = max(said, key=said.count)
+    if said.count(common) == len(said):
+        return f"Every line was recorded on {common}."
+    others = [
+        f"{NAMES[x]}: {words(s)}" for x, s in stacks.items() if words(s) != common
+    ]
+    return f"The lines were recorded on {common} ({'; '.join(others)})."
 
 
 #: How far a breakdown's column may sum from its line's recorded J. The terms are
@@ -182,7 +228,13 @@ def _breakdown(task: str, breakdown: dict, rec: dict | None, unit: str) -> list[
     for x in lines:
         if x not in recorded:
             raise SystemExit(f"{task}: the breakdown has {x}, which the record lacks")
+    # A line run on fewer seeds is set against the expert on its own windows, as
+    # its saving is: there the expert costs the line's J_reference.
+    seeds = recorded[other].get("seeds")
+    for x in lines:
         J = recorded[x]["J"]
+        if x == "expert" and seeds:
+            J = recorded[other]["J_reference"]
         if abs(totals[x] - J) > TOTAL_RTOL * abs(J):
             raise SystemExit(
                 f"{task}: the breakdown's {x} terms sum to {totals[x]:.4g}, the "
@@ -192,7 +244,13 @@ def _breakdown(task: str, breakdown: dict, rec: dict | None, unit: str) -> list[
     out = [
         f"Where the saving comes from: each cost term's mean a step, in {unit}, each "
         f"scenario weighted as J weights it ({breakdown['source']}). Each column "
-        f"sums to its line's recorded J, to within {100 * TOTAL_RTOL:g} %.",
+        f"sums to its line's recorded J, to within {100 * TOTAL_RTOL:g} %."
+        + (
+            f" Both columns are on seeds {seeds[0]} to {seeds[-1]}, the ones "
+            f"{NAMES[other]} ran on."
+            if seeds
+            else ""
+        ),
         "",
         f"| Term | {NAMES['expert']} | {NAMES[other]} | Share of the saving |",
         "|---|---|---|---|",
@@ -258,7 +316,10 @@ def card(task: str, inputs: dict, records=v1.RECORDS, manifests=v1.MANIFESTS) ->
             f"Frozen as `{entry['id']}` on {entry['frozen']} at commit "
             f"`{(entry['commit'] or '?')[:10]}` ({entry['stamp']})."
         )
-    lines = [f"# {title}: the task card", "", status, "", "## The job", ""]
+    lines = [f"# {title}: the task card", "", status, ""]
+    if inputs.get("history"):
+        lines += [inputs["history"], ""]
+    lines += ["## The job", ""]
     lines += [inputs["job"], "", f"**The decision.** {inputs['decision']}", ""]
     lines += ["## The score", "", _scoring_text(scoring, inputs["unit"]), ""]
     lines += ["| Scenario | Weight | What it is |", "|---|---|---|"]
@@ -267,6 +328,8 @@ def card(task: str, inputs: dict, records=v1.RECORDS, manifests=v1.MANIFESTS) ->
     lines += ["", "## Baselines", "", _expert(task), ""]
     rec = v1.record(task, records)
     lines += _baselines(task, rec, inputs["unit"], list(scoring["scenarios"]))
+    if inputs.get("mpc"):
+        lines += ["", inputs["mpc"]]
     if "breakdown" in inputs:
         lines += ["", *_breakdown(task, inputs["breakdown"], rec, inputs["unit"])]
     lines += ["", ROOM, "", "## Prices", ""]

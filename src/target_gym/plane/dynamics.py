@@ -206,9 +206,7 @@ def check_power(power):
 EPS = 1e-8
 
 
-# First-order actuator lags. They are parameters so that a slower engine or a
-# stiffer control system is expressible, and so that they appear in the parameter
-# table rather than sitting unsourced in the code.
+# First-order actuator lags: engine spool-up (1.7 s) and elevator servo (0.06 s).
 POWER_RESPONSE_RATE = 1.0 / 1.7
 IDLE_POWER = 0.05
 STICK_RESPONSE_RATE = 1.0 / 0.06
@@ -275,10 +273,12 @@ class InnerLoop:
     """The attitude loop's gains, per radian of error and rad/s of rate, one
     tune for every task (``scripts/tune_inner_loop.py``, by the manual procedure
     of ``docs/proposals/expert-protocols-aircraft.md``), and ArduPilot's airspeed
-    scaler about the tuning test's EAS, 230 m/s at 5500 m."""
+    scaler about the tuning test's EAS, 230 m/s at 5500 m. The pitch test
+    overshoots at the integral's first step, so the recipe halves it: Ki_theta
+    is 0.0318."""
 
     Kp_theta: float = 1.5279
-    Ki_theta: float = 0.0637
+    Ki_theta: float = 0.0318
     Kd_theta: float = 0.1273
     Kp_roll: float = 1.2732
     Ki_roll: float = 0.0318
@@ -323,7 +323,6 @@ def compute_thrust_output(
     """
     # --- altitude factor (simple density scaling) ---
     sigma = rho / 1.225  # density ratio
-    # altitude_factor = 0.8 * sigma + 0.2  # tunable
     altitude_factor = sigma
     # --- Mach effects ---
     # Ram drag effect (gradual quadratic decrease)
@@ -351,8 +350,7 @@ def standard_atmosphere(z, xp=jnp):
 
 def compute_air_density_from_altitude(altitude: float) -> float:
     """The standard atmosphere's air density (kg/m3) at ``altitude`` metres."""
-    # Clipped so a divergent gradient-tuning rollout past the terminal state
-    # stays finite; termination bounds are well inside.
+    # Clipped so a divergent rollout stays finite; termination bounds are inside.
     altitude = jnp.clip(altitude, -50_000.0, 40_000.0)
     temperature, pressure = standard_atmosphere(altitude)
     return pressure / (287.05 * temperature)
@@ -382,71 +380,38 @@ def aero_coefficients(aoa_deg, mach, params):
     Realistic lift (CL) and drag (CD) coefficients for an A320.
     AoA in degrees. Mach effects included.
 
-    Stall model: lift rises linearly at ``cl_alpha`` and *peaks at*
-    ``aoa_stall``. The separation sigmoid is therefore centred
-    ``aoa_stall_width`` degrees *beyond* the stall angle -- centring it on
-    ``aoa_stall`` itself (as it was originally) halves the lift exactly where
-    it should be maximal, which capped attainable CL at ~0.70 and put the
-    clean stall speed at 228 kt. See ``PHYSICS.md`` §4.
+    Stall model: lift rises linearly at ``cl_alpha`` and peaks at ``aoa_stall``.
+    The separation sigmoid is centred ``aoa_stall_width`` degrees beyond the
+    stall angle, so lift is still attached at the peak. See ``PHYSICS.md`` §4.
     """
 
-    # Wrap into [-180, 180]. ``theta`` is not wrapped by the integrator, so a
-    # departed aircraft can arrive here with an incidence of several thousand
-    # degrees; without this the model would be evaluated at an angle it has no
-    # meaning for.
+    # Wrap into [-180, 180]: ``theta`` is not wrapped, so a departed aircraft
+    # can arrive with an incidence of thousands of degrees.
     aoa_deg = ((aoa_deg + 180.0) % 360.0) - 180.0
 
     # --- Lift coefficient ---
     CL_linear = params.cl0 + params.cl_alpha * aoa_deg
     stall_centre = params.aoa_stall + params.aoa_stall_width
-    # How abruptly attached flow gives way to separated flow. This is not a free
-    # constant: the wing has to reach CL_max essentially *attached* at
-    # ``aoa_stall``, because the separated branch develops far less lift and any
-    # appreciable blend at the peak would eat CL_max and move the validated
-    # stall speed. Requiring the separated fraction to be 1 % there, given that
-    # the sigmoid is centred ``aoa_stall_width`` beyond the stall angle, fixes
-    # it at ln(99)/aoa_stall_width = 1.53 -- which is the 1.5 that used to be
-    # written here, rounded.
-    #
-    # It is bounded from the other side too: much sharper and the wing would
-    # separate over well under a degree, which no wing does. The 10-90 % band
-    # this gives is 2.9 deg, in the 2-5 deg a clean transport wing shows.
+    # Stall sharpness: the separated fraction is 1 % at ``aoa_stall``, so the sigmoid
+    # centred ``aoa_stall_width`` beyond it gives ln(99)/aoa_stall_width = 1.53 per
+    # deg. The 10-90 % band is 2.9 deg, as for a clean transport wing (PHYSICS.md 4).
     stall_sharpness = jnp.log(99.0) / params.aoa_stall_width
-    # ``jax.nn.sigmoid`` rather than ``1 / (1 + exp(u))``, which is the same
-    # function written so it survives float32. A departed aircraft reaches
-    # incidences of 80 deg and beyond, and there ``exp(u)`` overflows: at 90 deg
-    # the exponent is 110, ``exp`` returns inf, and while the forward value is
-    # still a perfectly good 0, the reverse-mode derivative of ``x / (1 + inf)``
-    # is NaN. That poisoned every gradient in any rollout long enough to depart,
-    # which is what made ``tune_plane_pid`` return NaN gains and pinned two of
-    # the 3D aircraft tuners as expected failures.
+    # ``jax.nn.sigmoid`` stays finite in float32 at the 80 deg incidences of a
+    # departed aircraft, where ``1 / (1 + exp(u))`` has a NaN reverse-mode derivative.
     CL = CL_linear * jax.nn.sigmoid(-(aoa_deg - stall_centre) * stall_sharpness)
     # Positive and negative stall limits. A cambered transport wing stalls
     # asymmetrically: CL_max ~ +1.5 near +15 deg, CL_min ~ -1.0 near -10 deg.
-    # Only the positive limit existed before; with the corrected (steeper)
-    # lift slope the negative branch runs away without this clamp.
     CL = jnp.clip(CL, params.CL_min, params.CL_max)
 
-    # --- Drag coefficient ---
-    CD = params.cd0 + params.k * CL**2
-
     # --- Mach corrections ---
-    # The swept wing's own growth of lift slope with Mach (``compressibility``),
-    # not Prandtl-Glauert's 1/beta, which is a 2D section's and overstated the
-    # A320's slope at M 0.78 by a fifth.
+    # Lift slope grows with Mach by the swept-wing law (``compressibility``). The 2D
+    # Prandtl-Glauert 1/beta would overstate it by a fifth at M 0.78.
     growth = compressibility(mach, params.aspect_ratio, params.sweep_half_chord)
     CL = CL * growth
 
-    # Shock stall (PHYSICS.md D3). Compressibility raises the lift *slope* with
-    # Mach, which is right, but on its own it also raises the attainable PEAK
-    # lift -- the opposite of what happens. Past the critical Mach number,
-    # shock-induced separation makes CL_max collapse; that is lift divergence,
-    # and it is why transport aircraft have an overspeed limit at all.
-    #
-    # The cap is therefore the compressibility-scaled stall limit up to
-    # ``M_crit``, and falls beyond it. The two branches agree at ``M_crit``, so
-    # this is a no-op everywhere the model was validated (cruise sits near
-    # M 0.7) and only bites in the regime the model previously got backwards.
+    # Shock stall (PHYSICS.md D3). Past the critical Mach number, shock-induced
+    # separation makes CL_max collapse (lift divergence). The cap equals the
+    # compressibility-scaled stall limit up to M_crit and falls beyond it.
     growth_crit = compressibility(
         params.M_crit, params.aspect_ratio, params.sweep_half_chord
     )
@@ -467,40 +432,25 @@ def aero_coefficients(aoa_deg, mach, params):
     )
     CL = jnp.clip(CL, cl_floor, cl_cap)
 
+    # --- Drag coefficient ---
+    # Induced drag follows the lift after the Mach corrections (PHYSICS.md 4).
+    CD = params.cd0 + params.k * CL**2
     drag_rise = jnp.where(
         mach > params.M_crit, params.k_drag * (mach - params.M_crit) ** 2, 0.0
     )
     CD = CD + drag_rise
 
-    # --- Post-stall: blend to a flat plate -------------------------------
-    # Below stall the wing is an aerofoil; well past it, it is a barn door.
-    # The attached-flow model above cannot represent that, and its failure is
-    # not merely a loss of accuracy: ``CD = cd0 + k*CL**2`` ties drag to lift,
-    # so the stall sigmoid that collapses CL collapses CD with it. A fully
-    # separated wing came out at CD = cd0 = 0.02 -- less drag than in cruise --
-    # which left a departed aircraft with no aerodynamic forces at all. It fell
-    # at 300 m/s (the implied terminal velocity is 767 m/s) and tumbled without
-    # damping, because nothing opposed the rotation either.
-    #
-    # A flat plate at incidence gives CL = sin 2a and CD = 2 sin^2 a, so CD is
-    # about 2 at 90 deg rather than 0.02, and the implied terminal velocity is
-    # ~108 m/s. The blend uses the same centre and steepness as the stall
-    # sigmoid above, so lift is handed over to the plate exactly as separation
-    # takes it away, and it is driven by |aoa| so both branches stall.
-    #
-    # Applied after the Mach corrections on purpose: separated flow is not a
-    # compressibility effect, and the Mach factor has no business scaling it.
-    # Same sharpness as the lift break above: one separation process, so lift is
-    # handed to the plate exactly as it is taken from the aerofoil.
+    # --- Post-stall: blend to a flat plate ---
+    # Past stall, attached-flow drag (cd0 + k CL^2) would fall with the collapsing
+    # lift, so a flat plate (CL = sin 2a, CD ~ 2 sin^2 a) takes over, with the same
+    # centre and steepness as the stall sigmoid. It acts after the Mach corrections
+    # because separation is not a compressibility effect (PHYSICS.md 4).
     separated = 1.0 / (
         1.0 + jnp.exp(-(jnp.abs(aoa_deg) - stall_centre) * stall_sharpness)
     )
     aoa_rad = jnp.deg2rad(aoa_deg)
-    # Peak normal-force coefficient of the separated wing. A 2D flat plate
-    # reaches 2; a finite wing reaches less, because flow relieves around the
-    # tips. Viterna & Corrigan (1981) give CD_max = 1.11 + 0.018 AR for the
-    # fully separated case, which for this wing's AR of 9.48 is 1.28 -- so this
-    # is the wing's own geometry rather than an assumed value.
+    # Peak normal-force coefficient of the separated finite wing. Viterna and
+    # Corrigan (1981): 1.11 + 0.018 AR, which is 1.28 at AR 9.48 (PHYSICS.md 4).
     cn_max = 1.11 + 0.018 * params.aspect_ratio
     CL_plate = 0.5 * cn_max * jnp.sin(2.0 * aoa_rad)
     CD_plate = params.cd0 + cn_max * jnp.sin(aoa_rad) ** 2
@@ -508,8 +458,7 @@ def aero_coefficients(aoa_deg, mach, params):
     CD = (1.0 - separated) * CD + separated * CD_plate
 
     CL = jnp.clip(CL, -2.0, 2.0)  # typical A320: max lift ~1.5-1.7
-    # Upper bound is now the flat plate's ~2.0, not 1.0: the old cap predates
-    # there being any post-stall drag to accommodate.
+    # Flat-plate lift peaks near 2.0 at 45 deg.
     CD = jnp.clip(CD, 0.0, 2.1)  # headroom over the separated wing's ~1.3
 
     return CL, CD
@@ -578,6 +527,36 @@ def pitch_demand_bounds(gamma_air, air_speed, z, mass, params, load_reference=1.
     return gamma_air + incidence(cl_lo), gamma_air + incidence(cl_hi)
 
 
+def fuel_flow(thrust, air_speed, z, params, xp=jnp, sound=None):
+    """The fuel the engines burn, kg/s, making ``thrust`` (N) at true airspeed
+    ``air_speed`` (m/s) and height ``z`` (m). ``sound`` is the speed of sound
+    there, for a caller that has its own (the oracle's smoothed one).
+
+    Fuel per unit of thrust is ``fuel_speed_slope V + fuel_static sqrt(T / T0)``:
+    Mattingly's law for high-bypass turbofans, ``(a + b M) sqrt(theta)``, in the
+    SI form Roux and Scholz adjusted it to [HAMMAMI eq. 2.1 and 2.2]. It rises
+    with speed and falls with the air's temperature, where a constant figure
+    put the max-range Mach above the cruise Mach at every weight.
+
+    An aircraft that has not taken the law keeps its constant
+    ``specific_fuel_consumption``, kg/(kN s): one whose parameters do not carry
+    the law's two numbers, or carry them at zero (the Hornet, which has no
+    numbers of its own for it, shares the 3D airliner's parameter set).
+    """
+    if not hasattr(params, "fuel_static"):
+        return params.specific_fuel_consumption * 1e-3 * thrust
+    if sound is None:
+        sound = compute_speed_of_sound_from_altitude(z)
+    theta = sound**2 / (1.4 * 287.0 * 288.15)
+    per_thrust = params.fuel_speed_slope * air_speed + params.fuel_static * xp.sqrt(
+        theta
+    )
+    if not hasattr(params, "specific_fuel_consumption"):
+        return per_thrust * thrust
+    constant = params.specific_fuel_consumption * 1e-3
+    return xp.where(params.fuel_static > 0.0, per_thrust, constant) * thrust
+
+
 def economy_cost(power, z, tas, target_tas, params, xp=jnp):
     """What the operator pays per second inside the bands, in reference-cruise
     seconds: fuel plus time, by the cost index, per air distance flown.
@@ -592,7 +571,7 @@ def economy_cost(power, z, tas, target_tas, params, xp=jnp):
     rho = compute_air_density_from_altitude(z)
     mach = tas / compute_speed_of_sound_from_altitude(z)
     thrust = compute_thrust_output(power, params.thrust_output_at_sea_level, mach, rho)
-    flow = params.specific_fuel_consumption * 1e-3 * thrust
+    flow = fuel_flow(thrust, tas, z, params, xp)
     per_second = (flow + params.cost_index / 60.0) * target_tas / xp.maximum(tas, 1.0)
     return params.economy_weight * per_second / params.economy_scale
 
@@ -694,8 +673,13 @@ def pitch_inertia(mass, params):
 
 def tail_section(params):
     """The horizontal tail as a section for ``aero_coefficients``: symmetric, on
-    its own lift slope, span and sweep, with its own stall."""
+    its own lift slope, span and sweep, with its own stall.
+
+    It has no zero-lift drag of its own: ``cd0`` is the whole airframe's, tail
+    included (PHYSICS.md, figures of merit), and the wing-body's term already
+    holds it. Its induced drag stays."""
     return params.replace(
+        cd0=0.0,
         cl0=0.0,
         cl_alpha=params.tail_cl_alpha,
         aspect_ratio=params.tail_aspect_ratio,
@@ -793,8 +777,7 @@ def compute_acceleration(
     air_x = x_dot - params.wind_x
     air_z = z_dot - params.wind_z
     alpha, gamma = compute_alpha(theta, air_x, air_z)
-    # The all-up mass of this step: the caller threads what the tanks hold
-    # through ``initial_mass`` (``compute_next_state``).
+    # All-up mass of this step, as threaded in by ``compute_next_state``.
     m = params.initial_mass
     rho = compute_air_density_from_altitude(z)
     M = compute_Mach_from_velocity_and_speed_of_sound(
@@ -817,12 +800,12 @@ def compute_acceleration(
     accelerations = xp.array([F_x / m, F_z / m, M_y / pitch_inertia(m, params)])
 
     if clip:
-        assert (
-            min_clip_boundaries is not None
-        ), "Clipped without providing min_clip_boundaries"
-        assert (
-            max_clip_boundaries is not None
-        ), "Clipped without providing max_clip_boundaries"
+        assert min_clip_boundaries is not None, (
+            "Clipped without providing min_clip_boundaries"
+        )
+        assert max_clip_boundaries is not None, (
+            "Clipped without providing max_clip_boundaries"
+        )
         accelerations = jnp.clip(
             accelerations,
             jnp.array(min_clip_boundaries),

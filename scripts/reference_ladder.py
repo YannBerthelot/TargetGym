@@ -11,27 +11,33 @@ tests, and the rows hold only what the plant's datasheet and balances say, plus 
 test's step size and length.
 
 Each task's row lives in its own module, ``target_gym.reference.rows.<task>``,
-defining ``row()``. A loop on a zone (``Cv.zone``) holds a setpoint ``k = 2`` standard deviations
-inside the zone's cheap edge, never past its centre (``ladder.zone_setpoint``). The
-deviation is the controlled variable's, with the pi rung holding it on the bump-test
-seeds in the scored normal day, over the second half of each episode: first at the
+defining ``row()``.
+
+A loop on a zone (``Cv.zone``) holds a setpoint ``k = 2`` standard deviations inside
+the zone's cheap edge, never past its centre (``ladder.zone_setpoint``). The
+deviation is the controlled variable's under the pi rung, on ``PLACEMENT_SEEDS`` in
+the scored normal day, over the second half of each episode. It is read first at the
 zone's centre, then at each placed setpoint until the setpoint stops moving, since on
 a nonlinear plant the spread depends on where the loop holds.
-A zone whose exit the score prices as a violation is placed otherwise (J1, owner,
-2026-11-23): its loop names the reward terms charged for leaving (``Cv.exit_terms``),
-and each rung, on its own, holds the first setpoint of ``ladder.zone_grid``, from the
-cheap edge, at which it leaves the zone on none of the seeds in any scenario
-(``zone_exits``, ``ladder.first_without_exit``). A seed of a scenario that leaves
-from every candidate does not constrain a rung's placement: the rung pays for its
-exits there and it is listed. The ladder then keeps the cheapest rung that trips no
-seed and leaves on none of the seeds it can hold (``keep_rung``). Where the plant's
-reset depends on the setpoint (``Cv.established``), each candidate's episodes start on
-it, and a rung's runs start on its own. A row whose reset no balance can compute
-starts ``bumpless``, and so do its candidates. ``Row.placements`` and ``Row.starts``
-keep each rung's; ``Row.placed``, ``Row.scans``, ``Row.unheld`` and the start in
-``Row.score`` show the pi rung's until a rung is kept, then the kept one's.
-Bumps are read against the same seed's unstepped run (``Plant(paired=True)``), so a
-slow walk or drift the two runs share leaves the response.
+
+A zone whose exit the score prices as a violation is placed by the exit rule instead
+(J1, owner, 2026-11-23): its loop names the reward terms charged for leaving
+(``Cv.exit_terms``), and each rung, on its own, holds the first setpoint of
+``ladder.zone_grid``, from the cheap edge, at which it leaves the zone on none of the
+placement seeds in any scenario (``zone_exits``, ``ladder.first_without_exit``). A
+seed of a scenario that leaves from every candidate does not constrain a rung's
+placement: the rung pays for its exits there and it is listed. The ladder then keeps
+the cheapest rung that trips no seed and leaves on none of the seeds it can hold
+(``keep_rung``).
+
+Where the plant's reset depends on the setpoint (``Cv.established``), each
+candidate's episodes start on it, and a rung's runs start on its own. A row whose
+reset no balance can compute starts ``bumpless``, and so do its candidates.
+``Row.placements`` and ``Row.starts`` keep each rung's. ``Row.placed``,
+``Row.scans``, ``Row.unheld`` and the start in ``Row.score`` show the pi rung's until
+a rung is kept, then the kept one's. Bumps are read against the same seed's
+unstepped run (``Plant(paired=True)``), so a slow walk or drift the two runs share
+leaves the response.
 
 A rung a task doesn't have is reported with the reason from its row.
 """
@@ -109,15 +115,13 @@ FREE = (-np.inf, np.inf)
 #: A valve position loop's closed-loop time, in dead times. Its source tuned it at one
 #: dead time, as every other loop here, found "an aggressive behavior and oscillations"
 #: and gives the remedy: it "should be increased to at least" 30 (Reyes-Lua, Zotica and
-#: Skogestad, IFAC ADCHEM 2018, p. 438). On the cstr production prototype one dead time
-#: asks a gain of 8.2 and six of ten normal-day seeds leave the band at every set point.
+#: Skogestad, IFAC ADCHEM 2018, p. 438).
 VALVE_TAU_C = 30.0
 
 
 def scheduled(name, row, spec, label, law):
-    """The scheduled rung ``label``, ``law(setpoint)``, at the first point of its
-    zone loop's grid, from the cheap edge, at which it leaves the zone on none of
-    the seeds it can hold (J1, as ``build`` places the PI rungs)."""
+    """The scheduled rung ``label``, ``law(setpoint)``, placed by the exit rule
+    (J1) as ``build`` places the PI rungs."""
     (c,) = [c for c in row.loops if c.zone and c.exit_terms]
 
     def exits_at(point):
@@ -415,8 +419,7 @@ def build(name: str, row: Row, spec=None) -> dict:
     def make(numbers):
         """The rung of law ``numbers`` (``law``) as a controller, its law kept in
         ``row.frozen``. Its loops on zones priced as a violation are placed for it
-        alone (J1): each holds the first candidate, from the cheap edge, at which
-        this rung leaves the zone on none of the seeds it can hold."""
+        alone by the exit rule (J1)."""
         label = numbers["rung"]
         if not priced:
             row.frozen[label] = numbers

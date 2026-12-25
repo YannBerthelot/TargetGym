@@ -1,8 +1,8 @@
 """
-Binary distillation — Skogestad's "Column A".
+Binary distillation: Skogestad's "Column A".
 
-See ``PHYSICS.md`` in this directory for provenance, the sourced parameter
-table and validation targets. Method: ``docs/PHYSICS_METHODOLOGY.md``.
+``PHYSICS.md`` gives the provenance, the sourced parameter table and the
+validation targets. Method: ``docs/PHYSICS_METHODOLOGY.md``.
 
 Model
 -----
@@ -33,9 +33,9 @@ Why this is a hard target MDP
 * **Slow and high-order.** 41 states with a dominant time constant of hours,
   and the composition profile inside the column is the memory.
 * **Only the products are analysed.** 39 of the 41 stage compositions are
-  hidden -- a real column has analysers on the product streams and
+  hidden. A real column has analysers on the product streams and
   thermocouples on a few trays, here one, on stage 15.
-* **Feed composition drifts and is unmeasured**, which moves the whole profile.
+* **Feed composition steps and is unmeasured**, which moves the whole profile.
 """
 
 from typing import Tuple
@@ -134,19 +134,31 @@ class DistillationParams(EnvParams):
 
     # ---- Score (charter rule 15; REALITY.md, "The operator's job") ----
     # Keep both impurities inside their zones at the least reflux and boilup
-    # [D4, p. 5]. In kmol of boilup per step: the boilup itself, and each kmol
-    # of off-spec product, which is run through the column again at the
-    # nominal V/F = 3.206 kmol of boilup per kmol (ours: no price was found,
-    # and a second pass is the cheapest way to recover it). Inside the zones
-    # purity earns nothing more; it costs the boilup it takes.
+    # [D4, p. 5], and sell what the feed can give [D8]. In kmol of boilup per
+    # step: the boilup itself; what each product gives up to the other's price;
+    # and each kmol of off-spec product.
     reward_version: int = 3
     boilup_price: float = 1.0  # per kmol of boilup
-    reprocess_price: float = 3.206  # kmol of boilup per kmol off spec
-    # Recovery: light key leaving in the bottoms is sold at the bottoms' price
-    # instead of the distillate's. On Column A, distillate 2 $/mol, bottoms
-    # 1 $/mol and boilup about 0.01 $/mol for hydrocarbons [D8, Table 1, p.
-    # 2965], so each kmol lost costs (2 - 1) / 0.01 = 100 kmol of boilup.
-    recovery_price: float = 100.0  # kmol of boilup per kmol of light key lost
+    # The bottoms' spec is a product spec [D4, Table 1], held binding: the
+    # recorded expert never leaves it and the MPC only briefly (0.00002 kmol of
+    # boilup a step), so its charge trades almost nothing against another goal
+    # and needs no price source. Off-spec bottoms are run
+    # through the column again at the nominal V/F = 3.206 kmol of boilup per
+    # kmol, the cheapest way to recover them.
+    reprocess_price: float = 3.206  # kmol of boilup per kmol of bottoms off spec
+    # Off-spec distillate sells a grade down. US contract polymer-grade
+    # propylene was 35.50 cents/lb and chemical grade 34.00 in August and
+    # September 2025 [D9, p. 2]: 1.5 / 35.5 of its value, on Column A's
+    # 2 $/mol with boilup at 0.01 $/mol [D8].
+    downgrade_price: float = 1.5 / 35.5 * 2.0 / 0.01  # kmol of boilup per kmol
+    # The distillate's premium over the bottoms. On Column A, distillate
+    # 2 $/mol, bottoms 1 $/mol and boilup about 0.01 $/mol for hydrocarbons
+    # [D8, Table 1, p. 2965]: (2 - 1) / 0.01 = 100 kmol of boilup a kmol. It
+    # prices the light key the bottoms carry away, and the distillate's
+    # give-away: at purity y the distillate holds D y of light key, which at
+    # the spec's purity is D y / spec of on-spec product, D (y - spec) / spec
+    # more than was drawn [D8; D10, pp. 36-37].
+    recovery_price: float = 100.0  # kmol of boilup per kmol sold at the bottoms' price
     # No trip (the zones are not trips), so a trip has no cost: 0, the
     # charter's convention for a plant with no trip (B5).
     failure_cost: float = 0.0
@@ -155,44 +167,6 @@ class DistillationParams(EnvParams):
     # analysers' scatter.
     e_floor_top: float = 4e-4  # mole fraction
     e_floor_bottom: float = 4e-4
-
-
-#: Units of the DistillationParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "alpha": "-",
-    "M_tray": "kmol",
-    "M_reboiler": "kmol",
-    "M_condenser": "kmol",
-    "tau_L": "min",
-    "L_nominal": "kmol/min",
-    "F": "kmol/min",
-    "zF_nominal": "-",
-    "qF": "-",
-    "feed_step": "-",
-    "zF_step": "-",
-    "event_hold": "min",
-    "step_window": "min",
-    "L_min": "kmol/min",
-    "L_max": "kmol/min",
-    "V_min": "kmol/min",
-    "V_max": "kmol/min",
-    "D_min": "kmol/min",
-    "D_max": "kmol/min",
-    "yD_spec": "-",
-    "xB_spec": "-",
-    "precision_floor": "-",
-    "boilup_cost_weight": "-",
-    "delta_t": "min",
-    "time_unit_seconds": "s",
-    "reward_version": "-",
-    "boilup_price": "kmol",
-    "reprocess_price": "kmol/kmol",
-    "recovery_price": "kmol/kmol",
-    "failure_cost": "kmol",
-    "restart_steps": "steps",
-    "e_floor_top": "-",
-    "e_floor_bottom": "-",
-}
 
 
 def steady_liquid(L, params: DistillationParams):
@@ -334,15 +308,15 @@ def compute_next_state(
     stiffest composition mode is |lambda| = 32.5 /min at the nominal point and
     37.6 /min across the flow box, and the tray flows lag at 1 / tau_L = 15.9
     /min, inside that. RK4 is stable only for h*|lambda| < 2.78, and 16 substeps
-    give 2.35 at worst. Fewer substeps do not merely lose accuracy -- the
+    give 2.35 at worst. Fewer substeps do not merely lose accuracy: the
     profile saturates to 0/1 within a few steps.
 
-    They are also what resolves the tray flows. A stiff step is stable at one
-    per minute, but the 39 flow lags are real dynamics that every input step
-    excites: on the square wave of ``tests/test_plant_numerics.py`` one RODAS3
-    or Rodas5P step per minute costs 3e-4 to 4e-4 more or less than the
-    converged plant, where these 16 substeps are 2.5e-7 from it, and with the
-    column's tridiagonal solve it is no faster (measured 2026-11-24).
+    They also resolve the tray flows. A stiff step is stable at one per minute,
+    but the 39 flow lags are real dynamics that every input step excites: on
+    the square wave of ``tests/test_plant_numerics.py`` one RODAS3 or Rodas5P
+    step per minute is 3e-4 to 4e-4 off the converged plant, where these 16
+    substeps are 2.5e-7 from it, and with the column's tridiagonal solve it is
+    no faster.
     """
     p = params
     L = convert_raw_action_to_range(
@@ -382,12 +356,10 @@ def compute_next_state(
     )
 
 
-# Deliberately not jitted. It was decorated with
-# ``@partial(jax.jit, static_argnames=["params"])``, which keys the compilation
-# cache on the params object: a fresh ``Params(...)`` -- what every sweep, tuner
-# and MPC builds -- was a cache miss and a full recompile, measured at ~1600x the
-# cost of a cached call. Callers that want it fused already jit ``step_env``,
-# which traces this inline.
+# Deliberately not jitted: a jit with static ``params`` keys its cache on the
+# params object, so every fresh ``Params(...)`` a sweep, tuner or MPC builds
+# recompiles, about 1600x a cached call. Callers that want it fused jit
+# ``step_env``, which traces this inline.
 def tray_temperature(state: DistillationState):
     """The stage-15 tray sensor's reading, K (``TEMPERATURE_STAGE``)."""
     x = state.x[TEMPERATURE_STAGE - 1]
@@ -434,9 +406,13 @@ def compute_reward_terms(
     (``DistillationParams``, "Score").
 
     - ``boilup``: the reboiler's duty [D4, p. 5];
-    - ``off_spec``: each product outside its zone, run through again;
+    - ``off_spec``: the distillate under its spec, sold a grade down [D9];
+    - ``reprocess``: the bottoms over their spec, run through again: a product
+      spec [D4, Table 1], held binding;
     - ``light_lost``: the light key leaving in the bottoms, sold at the
-      bottoms' price instead of the distillate's [D8].
+      bottoms' price instead of the distillate's [D8];
+    - ``give_away``: the on-spec distillate a purer one could have been, at
+      the same premium [D8; D10, pp. 36-37].
 
     ``tripped`` overrides the trip check on ``state``, for a measured copy,
     whose noise must not fire or hide a trip (``base.measured_reward``).
@@ -445,16 +421,18 @@ def compute_reward_terms(
     if tripped is None:
         tripped, _ = check_is_terminal(state, p, xp)
     D, B = flows(state.L, state.V, p, state.F)
-    off_top = xp.where(state.x[-1] < p.yD_spec, D, 0.0)
-    off_bottom = xp.where(state.x[0] > p.xB_spec, B, 0.0)
+    yD, xB = state.x[-1], state.x[0]
+    off_top = xp.where(yD < p.yD_spec, D, 0.0)
+    off_bottom = xp.where(xB > p.xB_spec, B, 0.0)
+    spare = xp.maximum(yD - p.yD_spec, 0.0) / p.yD_spec
     terms = {
         "boilup": R.priced_cost(state.V * p.delta_t, p.boilup_price, xp),
-        "off_spec": R.priced_cost(
-            (off_top + off_bottom) * p.delta_t, p.reprocess_price, xp
-        ),
+        "off_spec": R.priced_cost(off_top * p.delta_t, p.downgrade_price, xp),
+        "reprocess": R.priced_cost(off_bottom * p.delta_t, p.reprocess_price, xp),
         "light_lost": R.priced_cost(
-            B * xp.clip(state.x[0], 0.0, 1.0) * p.delta_t, p.recovery_price, xp
+            B * xp.clip(xB, 0.0, 1.0) * p.delta_t, p.recovery_price, xp
         ),
+        "give_away": R.priced_cost(D * spare * p.delta_t, p.recovery_price, xp),
     }
     return R.with_trip(terms, tripped, R.trip_cost(p), xp)
 

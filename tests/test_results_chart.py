@@ -201,9 +201,16 @@ def test_every_image_a_page_embeds_is_one_the_site_publishes(gen):
     ``src`` or ``srcset`` from that directory. Each must land on a file the
     site publishes: one under ``docs/``, one the build generates, or a
     task's clip, which the deploy renders at ``videos/<task>/pid_output.gif``
-    (``docs-deploy.yml``; the clips are not committed)."""
+    (``docs-deploy.yml``; the clips are not committed). A task in
+    ``runners.NO_CLIP_YET`` gets no clip, so no page may embed one."""
+    from target_gym.runners.runners import NO_CLIP_YET
+
     docs = ROOT / "docs"
-    clips = {f"videos/{name}/pid_output.gif" for name in registry.REGISTRY}
+    clips = {
+        f"videos/{name}/pid_output.gif"
+        for name in registry.REGISTRY
+        if name not in NO_CLIP_YET
+    }
     published = set(gen.outputs()) | clips
     missing = []
     for page in sorted(docs.rglob("*.md")):

@@ -1,7 +1,8 @@
 """The reference ladder's row for ``wind_turbine`` (docs/proposals/task-charter.md, J1).
 
-What the plant's datasheet and balances say, and nothing read from a score. The
-plant is version 5 (energy/wind_turbine/PHYSICS.md): observation ``[omega_rpm,
+What the plant's datasheet and balances say, and nothing read from a score.
+The plant is described in energy/wind_turbine/PHYSICS.md;
+observation ``[omega_rpm,
 pitch_deg, torque_pct, P_MW, rating_P_MW, a_fa, v_nacelle]``, action ``[pitch,
 torque]`` raw over ``[pitch_min, pitch_max]`` deg and ``[0, torque_max]`` N m.
 """
@@ -18,12 +19,11 @@ from target_gym.reference.row import (
 )
 from target_gym.registry import REGISTRY
 
-#: The published candidate charter J1 keeps at the task's prices: S1's with
-#: peak shaving (with the anemometer lined up with the rotor, 0.001488 $ a step
-#: on the ladder's seeds against S1's 0.001748, 2026-11-29). On the sourced
-#: prices of docs/proposals/v1-wind-turbine.md S1 is cheaper: change this with
-#: them (``reference_ladder.py --freeze`` refuses a mismatch).
-KEPT = "published_shaved"
+#: The published candidate charter J1 keeps at the task's prices: S1's own. On the
+#: sourced prices (docs/proposals/v1-wind-turbine.md) peak shaving buys tower life
+#: with production near rated, which no longer pays (``reference_ladder.py
+#: --freeze`` refuses a mismatch).
+KEPT = "published"
 
 
 def row() -> Row:

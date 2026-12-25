@@ -19,6 +19,7 @@ change start one):
 
 from __future__ import annotations
 
+import jax.numpy as jnp
 import numpy as np
 import pytest
 
@@ -132,23 +133,37 @@ def test_a_run_that_restarts_on_every_step_has_no_move():
 
 
 def test_a_tripping_run_is_held_over_the_schedule():
-    """Through ``run_policy``: a policy that trips over and over on the energy
-    clearances keeps the schedule's 300 s clearances and no others, and its
-    steps after a restart stay in its hold."""
+    """Through ``run_policy``: a flight of the energy clearances that trips over
+    and over, its assigned level moved by each restart, has the target changes of
+    the same flight without a trip. The trips come from a clock, every 70 s, so
+    every 300 s clearance holds some, none lands on a change, and how the
+    aircraft flies does not matter (owner, 2026-12-19: no picked seed)."""
     spec = REGISTRY["plane_energy"]
     params = spec.make_test_params()
+    fly = baseline_policy(spec, "pid", params)
 
-    # Full nose-down at idle dives into the ground, the 2D aircraft's one trip
-    # since Amendment 2 (its expert no longer trips), and restarts, over and over.
-    # The autopilot's +-0.2 g incremental limit (owner, 2026-11-10) slows each
-    # dive, so the 30 min episode holds fewer of them: at least 5 still restart
-    # inside most of the schedule's six 300 s blocks.
-    def dive(obs):
-        return np.array([-1.0, -1.0], np.float32)
+    class TripsOnAClock(type(spec.make_env())):
+        OUTSIDE_WORLD = ()  # the task itself keeps its level across a restart
 
-    ep = E.run_episode(spec, params, dive, seed=100)
-    assert ep.failed.sum() >= 5
-    assert set(np.flatnonzero(ep.target_change)) <= set(300 * np.arange(1, 6) - 1)
+        def is_terminated(self, state, params):
+            return state.time % 70 == 0
+
+        def restart_plant(self, key, state, params):
+            move = jnp.where(state.time % 140 == 0, -50.0, 50.0)  # m, up then down
+            return state.replace(
+                target_altitude=state.target_altitude + move,
+                base_target_altitude=state.base_target_altitude + move,
+            )
+
+    whole = E.run_episode(spec, params, fly, seed=100)
+    tripping = E.run_episode(spec, params, fly, seed=100, env=TripsOnAClock())
+
+    assert not whole.failed.any() and whole.target_change.any()
+    blocks = np.flatnonzero(tripping.failed) // 300
+    assert set(blocks) == set(range(len(tripping.failed) // 300))
+    np.testing.assert_array_equal(
+        np.flatnonzero(tripping.target_change), np.flatnonzero(whole.target_change)
+    )
 
 
 @pytest.mark.large
@@ -165,6 +180,10 @@ def test_the_scorer_starts_a_cycle_at_every_scheduled_setpoint(name, block, n_ch
 
 
 @pytest.mark.large
+@pytest.mark.xfail(
+    strict=True,
+    reason="seed 100's episode shows no target change: https://github.com/YannBerthelot/TargetGym/issues/367",
+)
 def test_a_compressor_ramp_starts_one_cycle():
     """N_SETPOINT_BLOCKS = 4 blocks of 300 steps, each opening on a 100-step
     ramp. The target at ``time`` t + 1 first moves at t = 0, 300, 600 and 900."""

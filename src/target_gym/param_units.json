@@ -1,0 +1,10 @@
+{
+ "delta_t": "s",
+ "max_steps_in_episode": "steps",
+ "sensor_noise_scale": "-",
+ "actuator_dead_band": "fraction of span",
+ "actuator_stiction": "fraction of span",
+ "action_noise": "fraction of span",
+ "actuator_rate": "fraction of span per delta_t unit",
+ "actuator_lag": "delta_t units"
+}

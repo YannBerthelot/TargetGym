@@ -1,0 +1,369 @@
+{
+  "commit": "15f2d62441116d5c7e2309a1dad03a0c75148f26",
+  "frozen": "2026-12-07",
+  "id": "TargetGym/unstable_cstr-v1",
+  "parts": {
+    "plant": "2ec71efb032daadf",
+    "reference": "916ff4212078f39a",
+    "scoring": "6629ca7b50803374"
+  },
+  "scoring": {
+    "evaluation": {
+      "edge_charge": null,
+      "edge_credit": false,
+      "scored_steps": null,
+      "unscored_steps": 0
+    },
+    "run": null,
+    "scenarios": {
+      "feed_temperature": {
+        "params": {
+          "Ed": "153500.0",
+          "Ep": "27100.0",
+          "Et": "16500.0",
+          "I_f_max": "0.001",
+          "I_f_min": "0.0",
+          "P": "162120000.0",
+          "T_band": "1.0",
+          "T_feed": "353.0",
+          "T_setpoint": "513.0",
+          "T_trip": "573.0",
+          "V": "0.498",
+          "Vp": "-2.31e-05",
+          "action_noise": "0.0",
+          "actuator_dead_band": "0.0",
+          "actuator_lag": "0.0",
+          "actuator_rate": "0.0",
+          "actuator_stiction": "0.0",
+          "continuing": "True",
+          "cp": "2500.0",
+          "dH": "-93600000.0",
+          "delta_t": "1.0",
+          "e_floor": "1.0",
+          "efficiency_drop": "0.0",
+          "event_hold": "1000000000.0",
+          "event_window": "(120.0, 900.0)",
+          "f_eff": "0.5",
+          "failure_cost": "0.958974",
+          "feed_T_step": "5.0",
+          "feed_T_wander": "1.0",
+          "feed_T_wander_period": "600.0",
+          "feed_flow_step": "0.0",
+          "feed_mass": "8.0",
+          "floor_is_documented_minimum": "True",
+          "grades": "(0.0,)",
+          "kd0": "4200000000000000.0",
+          "kp0": "1000000.0",
+          "kt0": "600000000.0",
+          "max_steps_in_episode": "1800",
+          "mw": "28.05",
+          "precision_floor": "1.0",
+          "restart_steps": "86400",
+          "reward_version": "4",
+          "rho": "499.0",
+          "rho_floor": "0.0",
+          "sensor_noise_scale": "1.0",
+          "setpoint_step": "0.0"
+        },
+        "stream": {
+          "dwell_h": 8.0,
+          "events_per_h": 0.125,
+          "overrides": {
+            "event_hold": 7200.0,
+            "event_window": [
+              1000000000.0,
+              1000000000.0
+            ],
+            "grades": [
+              0.0,
+              24.0
+            ]
+          },
+          "pinned_events_per_h": null
+        },
+        "weight": 0.10000000000000002
+      },
+      "grade_change": {
+        "params": {
+          "Ed": "153500.0",
+          "Ep": "27100.0",
+          "Et": "16500.0",
+          "I_f_max": "0.001",
+          "I_f_min": "0.0",
+          "P": "162120000.0",
+          "T_band": "1.0",
+          "T_feed": "353.0",
+          "T_setpoint": "513.0",
+          "T_trip": "573.0",
+          "V": "0.498",
+          "Vp": "-2.31e-05",
+          "action_noise": "0.0",
+          "actuator_dead_band": "0.0",
+          "actuator_lag": "0.0",
+          "actuator_rate": "0.0",
+          "actuator_stiction": "0.0",
+          "continuing": "True",
+          "cp": "2500.0",
+          "dH": "-93600000.0",
+          "delta_t": "1.0",
+          "e_floor": "1.0",
+          "efficiency_drop": "0.0",
+          "event_hold": "1000000000.0",
+          "event_window": "(120.0, 900.0)",
+          "f_eff": "0.5",
+          "failure_cost": "0.958974",
+          "feed_T_step": "0.0",
+          "feed_T_wander": "1.0",
+          "feed_T_wander_period": "600.0",
+          "feed_flow_step": "0.0",
+          "feed_mass": "8.0",
+          "floor_is_documented_minimum": "True",
+          "grades": "(0.0,)",
+          "kd0": "4200000000000000.0",
+          "kp0": "1000000.0",
+          "kt0": "600000000.0",
+          "max_steps_in_episode": "1800",
+          "mw": "28.05",
+          "precision_floor": "1.0",
+          "restart_steps": "86400",
+          "reward_version": "4",
+          "rho": "499.0",
+          "rho_floor": "0.0",
+          "sensor_noise_scale": "1.0",
+          "setpoint_step": "24.0"
+        },
+        "stream": {
+          "dwell_h": 2.0,
+          "events_per_h": 0.5,
+          "overrides": {
+            "event_window": [
+              1000000000.0,
+              1000000000.0
+            ],
+            "grades": [
+              0.0,
+              24.0
+            ]
+          },
+          "pinned_events_per_h": null
+        },
+        "weight": 0.005475701574264203
+      },
+      "initiator_efficiency": {
+        "params": {
+          "Ed": "153500.0",
+          "Ep": "27100.0",
+          "Et": "16500.0",
+          "I_f_max": "0.001",
+          "I_f_min": "0.0",
+          "P": "162120000.0",
+          "T_band": "1.0",
+          "T_feed": "353.0",
+          "T_setpoint": "513.0",
+          "T_trip": "573.0",
+          "V": "0.498",
+          "Vp": "-2.31e-05",
+          "action_noise": "0.0",
+          "actuator_dead_band": "0.0",
+          "actuator_lag": "0.0",
+          "actuator_rate": "0.0",
+          "actuator_stiction": "0.0",
+          "continuing": "True",
+          "cp": "2500.0",
+          "dH": "-93600000.0",
+          "delta_t": "1.0",
+          "e_floor": "1.0",
+          "efficiency_drop": "0.2",
+          "event_hold": "1000000000.0",
+          "event_window": "(120.0, 900.0)",
+          "f_eff": "0.5",
+          "failure_cost": "0.958974",
+          "feed_T_step": "0.0",
+          "feed_T_wander": "1.0",
+          "feed_T_wander_period": "600.0",
+          "feed_flow_step": "0.0",
+          "feed_mass": "8.0",
+          "floor_is_documented_minimum": "True",
+          "grades": "(0.0,)",
+          "kd0": "4200000000000000.0",
+          "kp0": "1000000.0",
+          "kt0": "600000000.0",
+          "max_steps_in_episode": "1800",
+          "mw": "28.05",
+          "precision_floor": "1.0",
+          "restart_steps": "86400",
+          "reward_version": "4",
+          "rho": "499.0",
+          "rho_floor": "0.0",
+          "sensor_noise_scale": "1.0",
+          "setpoint_step": "0.0"
+        },
+        "stream": {
+          "dwell_h": 8.0,
+          "events_per_h": 0.125,
+          "overrides": {
+            "event_hold": 86400.0,
+            "event_window": [
+              1000000000.0,
+              1000000000.0
+            ],
+            "grades": [
+              0.0,
+              24.0
+            ]
+          },
+          "pinned_events_per_h": null
+        },
+        "weight": 0.05000000000000001
+      },
+      "normal": {
+        "params": {
+          "Ed": "153500.0",
+          "Ep": "27100.0",
+          "Et": "16500.0",
+          "I_f_max": "0.001",
+          "I_f_min": "0.0",
+          "P": "162120000.0",
+          "T_band": "1.0",
+          "T_feed": "353.0",
+          "T_setpoint": "513.0",
+          "T_trip": "573.0",
+          "V": "0.498",
+          "Vp": "-2.31e-05",
+          "action_noise": "0.0",
+          "actuator_dead_band": "0.0",
+          "actuator_lag": "0.0",
+          "actuator_rate": "0.0",
+          "actuator_stiction": "0.0",
+          "continuing": "True",
+          "cp": "2500.0",
+          "dH": "-93600000.0",
+          "delta_t": "1.0",
+          "e_floor": "1.0",
+          "efficiency_drop": "0.0",
+          "event_hold": "1000000000.0",
+          "event_window": "(120.0, 900.0)",
+          "f_eff": "0.5",
+          "failure_cost": "0.958974",
+          "feed_T_step": "0.0",
+          "feed_T_wander": "1.0",
+          "feed_T_wander_period": "600.0",
+          "feed_flow_step": "0.0",
+          "feed_mass": "8.0",
+          "floor_is_documented_minimum": "True",
+          "grades": "(0.0,)",
+          "kd0": "4200000000000000.0",
+          "kp0": "1000000.0",
+          "kt0": "600000000.0",
+          "max_steps_in_episode": "1800",
+          "mw": "28.05",
+          "precision_floor": "1.0",
+          "restart_steps": "86400",
+          "reward_version": "4",
+          "rho": "499.0",
+          "rho_floor": "0.0",
+          "sensor_noise_scale": "1.0",
+          "setpoint_step": "0.0"
+        },
+        "stream": {
+          "dwell_h": 24.0,
+          "events_per_h": 0.0,
+          "overrides": {
+            "event_window": [
+              1000000000.0,
+              1000000000.0
+            ],
+            "grades": [
+              0.0,
+              24.0
+            ]
+          },
+          "pinned_events_per_h": null
+        },
+        "weight": 0.7945242984257358
+      },
+      "throughput_step": {
+        "params": {
+          "Ed": "153500.0",
+          "Ep": "27100.0",
+          "Et": "16500.0",
+          "I_f_max": "0.001",
+          "I_f_min": "0.0",
+          "P": "162120000.0",
+          "T_band": "1.0",
+          "T_feed": "353.0",
+          "T_setpoint": "513.0",
+          "T_trip": "573.0",
+          "V": "0.498",
+          "Vp": "-2.31e-05",
+          "action_noise": "0.0",
+          "actuator_dead_band": "0.0",
+          "actuator_lag": "0.0",
+          "actuator_rate": "0.0",
+          "actuator_stiction": "0.0",
+          "continuing": "True",
+          "cp": "2500.0",
+          "dH": "-93600000.0",
+          "delta_t": "1.0",
+          "e_floor": "1.0",
+          "efficiency_drop": "0.0",
+          "event_hold": "1000000000.0",
+          "event_window": "(120.0, 900.0)",
+          "f_eff": "0.5",
+          "failure_cost": "0.958974",
+          "feed_T_step": "0.0",
+          "feed_T_wander": "1.0",
+          "feed_T_wander_period": "600.0",
+          "feed_flow_step": "0.1",
+          "feed_mass": "8.0",
+          "floor_is_documented_minimum": "True",
+          "grades": "(0.0,)",
+          "kd0": "4200000000000000.0",
+          "kp0": "1000000.0",
+          "kt0": "600000000.0",
+          "max_steps_in_episode": "1800",
+          "mw": "28.05",
+          "precision_floor": "1.0",
+          "restart_steps": "86400",
+          "reward_version": "4",
+          "rho": "499.0",
+          "rho_floor": "0.0",
+          "sensor_noise_scale": "1.0",
+          "setpoint_step": "0.0"
+        },
+        "stream": {
+          "dwell_h": 8.0,
+          "events_per_h": 0.125,
+          "overrides": {
+            "event_hold": 28800.0,
+            "event_window": [
+              1000000000.0,
+              1000000000.0
+            ],
+            "grades": [
+              0.0,
+              24.0
+            ]
+          },
+          "pinned_events_per_h": null
+        },
+        "weight": 0.05000000000000001
+      }
+    },
+    "seeds": [
+      200,
+      201,
+      202,
+      203,
+      204,
+      205,
+      206,
+      207,
+      208,
+      209
+    ],
+    "tie": 0.0
+  },
+  "stamp": "unstable_cstr-v8",
+  "task": "unstable_cstr"
+}

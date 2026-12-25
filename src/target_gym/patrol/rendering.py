@@ -18,8 +18,7 @@ formation, an A320 on ``wake_surf``.
 A coloured ID ring under each aircraft distinguishes the lead (blue) from the
 wingmen (a fixed palette); green rings mark the slots.  Both panels carry the
 same console chrome as the rest of the suite: a step/status header along the
-top and a stack of labelled bars along the bottom, rather than the floating
-text box and blue-sky-and-grass scene this used to draw.
+top and a stack of labelled bars along the bottom.
 """
 
 import numpy as np
@@ -32,10 +31,8 @@ gfxdraw = render_extra("pygame.gfxdraw")
 
 _LEAD = ra.BLUE
 _SLOT = ra.GOOD
-# Distinct wingman ID-ring colours (cycled if there are more wingmen), drawn
-# from the shared console palette rather than the saturated primaries this
-# used to carry -- they were picked against a sky-blue panel that no longer
-# exists.
+# Distinct wingman ID-ring colours (cycled if there are more wingmen), from the
+# shared console palette.
 _WING_COLORS = [ra.TARGET, ra.TEAL, ra.ACCENT, (206, 147, 216)]
 
 #: Both panels fit the formation and its slots to FRAME_FILL of the panel, but
@@ -108,14 +105,14 @@ def _render_scene(cls, screen, params, frames, clock, lead, wingmen, slots, rewa
         pygame.font.init()
         screen = pygame.display.set_mode((total_w, panel_h))
         cls.trails = None
-        cls.cum_reward = 0.0
+        cls.rewards = []
         cls.font = pygame.font.SysFont(ra.MONO, 13)
     if clock is None:
         clock = pygame.time.Clock()
     if lead is None:
         return frames, screen, clock
 
-    cls.cum_reward += reward
+    cls.rewards.append(reward)
     n = len(wingmen)
     planes = [lead] + list(wingmen)  # index 0 = lead
     colors = [_LEAD] + [_WING_COLORS[i % len(_WING_COLORS)] for i in range(n)]
@@ -151,9 +148,8 @@ def _render_scene(cls, screen, params, frames, clock, lead, wingmen, slots, rewa
 
     side = pygame.Surface((panel_w, panel_h))
     side.fill(ra.SKY)
-    # Frame the formation and its slots rather than a fixed window. A fixed
-    # window was sized for the widest formation the environment can ask for,
-    # so a two-ship in close trail drew as a pair of specks in an empty panel.
+    # Frame the formation and its slots rather than a fixed window, so a two-ship in
+    # close trail does not draw as a pair of specks.
     slot_lat = [lateral(w[0], w[1]) for w in slot_world]
     slot_alt = [w[2] for w in slot_world]
     lats = [lateral(p[0], p[1]) for p in pos] + slot_lat
@@ -281,12 +277,12 @@ def _render_scene(cls, screen, params, frames, clock, lead, wingmen, slots, rewa
             ),
             (
                 "ALTITUDE",
-                f"{int(float(lead.z) * 3.281):,} ft",
+                f"{int(float(lead.z) * ra.FT_PER_M):,} ft",
                 float(lead.z) / 12000.0,
                 ra.BLUE,
                 None,
             ),
-            ("REWARD", f"{reward:+.3f}", max(0.0, float(reward)), ra.TEAL, None),
+            ra.cost_row(cls.rewards, params),
         ],
     )
     ra.header(side, panel_w, lead.time, status)
@@ -330,11 +326,10 @@ def _render_scene(cls, screen, params, frames, clock, lead, wingmen, slots, rewa
 
 def _render(cls, screen, state, params, frames, clock):
     """Adapter for the single-agent :class:`PatrolState` (1 lead + 1 follower)."""
-    from target_gym.patrol.env import compute_reward_patrol
-
     if state is None:
         return _render_scene(cls, screen, params, frames, clock, None, [], [], 0.0)
-    reward = float(compute_reward_patrol(state, params))
+    # The environment's own reward: ``wake_surf`` scores differently from ``patrol``.
+    reward = ra.env_reward(cls, state, params)
     slots = [(float(state.slot_back), float(state.slot_right), float(state.slot_up))]
     return _render_scene(
         cls, screen, params, frames, clock, state.lead, [state.follower], slots, reward

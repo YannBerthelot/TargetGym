@@ -1,9 +1,9 @@
 """
 Jacketed exothermic CSTR run for what it makes, a PARSEX-like member of its
-family (charter Amendment 3; version 8 by the owner's decision of 2026-11-24).
+family (charter Amendment 3, version 8).
 
-See ``PHYSICS.md`` in this directory for the sources, the limits and the
-score, and ``REALITY.md`` for the plant record they come from.
+``PHYSICS.md`` gives the sources, the limits and the score, ``REALITY.md`` the
+plant record they come from.
 
 The job [S13; S5; S6]: make product. Hold the reactor inside its temperature
 band by the cooling water, and carry as much feed as the cooling allows, cutting
@@ -86,12 +86,11 @@ class CSTRParams(EnvParams):
     #: The normal day's reactor temperature, 58 C [S1, Tables 3, 4].
     T_setpoint: float = 331.15  # K
     #: Product made more than this from the setpoint is off-spec. Ours: no
-    #: tolerance was found (REALITY.md, third and fourth searches); flat inside,
-    #: by the owner's decision of 2026-11-24.
+    #: tolerance was found (REALITY.md, third and fourth searches); flat inside.
     T_band: float = 1.0  # K
     #: Minutes a setpoint move takes. Derived: S1's closed loop took about an
-    #: hour to carry its 2 C move to its peak [S1, Fig. 2], and a band that
-    #: jumped 2 K at once could not be kept by anything.
+    #: hour to carry its 2 C move to its peak [S1, Fig. 2]. A band that jumped
+    #: 2 K at once could not be kept.
     setpoint_ramp: float = 60.0  # min
     #: The water valve at the reset, of its span: where [S13]'s example holds
     #: it, short of its limit [S13, pp. 436, 438].
@@ -138,48 +137,6 @@ class CSTRParams(EnvParams):
     floor_is_documented_minimum: bool = True
     #: Version 1 only.
     precision_floor: float = 0.1  # K
-
-
-#: Units of the CSTRParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "k0": "1/min",
-    "EA_over_R": "K",
-    "deltaHr": "J/mol",
-    "Caf": "mol/L",
-    "q": "L/min",
-    "q_min": "L/min",
-    "q_max": "L/min",
-    "V": "L",
-    "rho": "g/L",
-    "C": "J/(g*K)",
-    "UA": "J/(min*K)",
-    "Fw_min": "g/min",
-    "Fw_max": "g/min",
-    "Tw_in": "K",
-    "M_j": "g",
-    "feed_T_range": "K",
-    "feed_T_period": "min",
-    "T_setpoint": "K",
-    "T_band": "K",
-    "setpoint_ramp": "min",
-    "valve_rest": "fraction of span",
-    "T_trip": "K",
-    "delta_t": "min",
-    "time_unit_seconds": "s",
-    "event_window": "min",
-    "setpoint_step": "K",
-    "k0_drop": "-",
-    "k0_decay": "min",
-    "feed_rise": "-",
-    "cooling_loss": "min",
-    "event_hold": "min",
-    "reward_version": "-",
-    "e_floor": "K",
-    "failure_cost": "reward",
-    "restart_steps": "steps",
-    "rho_floor": "reward",
-    "precision_floor": "K",
-}
 
 
 @struct.dataclass
@@ -369,15 +326,12 @@ def feed_at_rest(T, T_f, F_w, params: CSTRParams):
 # Deliberately not jitted (see the other process tasks).
 def get_obs(state: CSTRState, params: CSTRParams):
     """``[T, T_j, F_w_pct, q_pct, T_setpoint]``: the reactor's temperature
-    probe, the jacket outlet temperature [S6; S8, Fig. 6], the water and feed
-    flows, logged on PARSEX [S1, Fig. 2; Table 1], and the setpoint. No
-    composition: an online analyser on such a reactor was not found, and Bayer
-    sampled once a day [S3].
+    probe, the jacket outlet temperature, the water and feed flows in percent
+    of their ranges, and the setpoint. No composition (PHYSICS.md, section 4).
 
-    This reads whatever ``state`` it is given. The instruments are not here:
-    ``CSTR.get_obs`` hands it the measured copy of the state (``CSTR.readings``),
-    with the thermowell's lag on ``T`` and the outlet's 2 min dead time on
-    ``T_j``, so the agent never reads the state's ``T_j`` directly."""
+    This reads whatever ``state`` it is given. ``CSTR.get_obs`` hands it the
+    measured copy (``CSTR.readings``), with the thermowell's lag on ``T`` and
+    the outlet's 2 min dead time on ``T_j``."""
     p = params
     water = 100.0 * (state.F_w - p.Fw_min) / (p.Fw_max - p.Fw_min)
     feed = 100.0 * (state.q - p.q_min) / (p.q_max - p.q_min)
@@ -400,7 +354,7 @@ def made(state: CSTRState, params: CSTRParams):
 def compute_reward_terms(state: CSTRState, params: CSTRParams, xp=jnp, tripped=None):
     """The reward's additive cost terms, each >= 0 (``target_gym.reward``), in
     fractions of the nameplate's production per step: what was not made, what
-    was made outside the band [S13; owner, 2026-11-24], and the interlock trip.
+    was made outside the band [S13], and the interlock trip.
 
     ``tripped`` overrides the trip check on ``state``, for a measured copy,
     whose noise must not fire or hide a trip (``base.measured_reward``).

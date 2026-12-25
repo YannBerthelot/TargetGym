@@ -1,7 +1,7 @@
 # Patrol - wingman
 
 !!! note "Extra task"
-    Patrol - wingman is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: solved (2026-11-24, owner's decision, aircraft five-task review): after its start the reference already holds its slot to 4.0 m RMS, inside NASA AFF's 10 ft, so a score from that source leaves it near 0; 63 % of its cost is the start, and its oracle loses to it (patrol/PHYSICS.md, Status).
+    Patrol - wingman is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: already solved: after its start the reference holds its slot to 4.0 m RMS, inside NASA AFF's 10 ft, so a score from that source leaves it near 0; 63 % of its cost is the start, and its oracle loses to it (patrol/PHYSICS.md, Status).
 
 <p align="center"><img src="../../videos/patrol/pid_output.gif" width="480px"/></p>
 
@@ -19,7 +19,7 @@ env, params = tg.make("patrol")
 | Observation space | `Box((26,))` |
 | Tracked variable(s) | slot error (m) |
 | Episode length | 200 steps of 1 s (3.33 min) |
-| Cite as | `patrol-v6` |
+| Cite as | `patrol-v7` |
 | Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/patrol/PHYSICS.md) |
 
@@ -106,6 +106,8 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `C_z0` | 0.9 | - |
 | `initial_fuel_quantity` | 3000 | kg |
 | `specific_fuel_consumption` | 0.0229433 | kg/(kN.s) |
+| `fuel_static` | 0 | kg/(N.s) |
+| `fuel_speed_slope` | 0 | kg/(N.m) |
 | `power_response_rate` | 0.905981 | 1/s |
 | `idle_power` | 0.05 | - |
 | `stick_response_rate` | 16.6667 | 1/s |
@@ -202,7 +204,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `hold_design_bank` | 0.436332 | rad |
 | `cost_index` | 30 | kg/min |
 | `economy_weight` | 0 | - |
-| `economy_scale` | 1.242 | kg/s |
+| `economy_scale` | 1.231 | kg/s |
 | `heading_clearance_period` | 0 | s |
 | `protected_bank` | 1.16937 | rad |
 | `holding_split_altitude` | 4267.2 | m |
@@ -222,6 +224,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `wake_strength` | 1 | - |
 | `wake_core_ratio` | 0.0582 | - |
 | `wake_decay_rate` | 0.2 | - |
+| `wake_drift` | 0 | - |
 | `follower_spawn_noise` | 10 | m |
 | `upset_bank` | 0 | rad |
 

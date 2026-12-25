@@ -1,14 +1,14 @@
 # Formation: physics model, provenance and validation
 
-> **Amendment 4 (2026-11-10): the formation flies F/A-18 Hornets**, as the patrol
+> **Amendment 4: the formation flies F/A-18 Hornets**, as the patrol
 > does (patrol/PHYSICS.md, Amendment 4): its V's ranks are 22 to 45 m out, the
 > separation one Hornet length, and the wingmen's objective AFF's 10 ft one sigma.
 > The expert's lead eases onto each new turn rate over 2 s: taken at once, a
 > reversal rolled it 60 deg in a second, its wingmen fell a step behind and two of
-> them collided. On held-out seeds 200-209 (2026-11-10) the wingmen hold a median
+> them collided. On held-out seeds 200-209 the wingmen hold a median
 > 3.9 m and at worst 6.7 m, no seed trips, and the lead stays within 0.7 m of its
 > altitude on average and 1.7 deg of its heading, the easing's cost. The expert is
-> a reference and need not meet the objectives (the owner, 2026-11-10).
+> a reference and need not meet the objectives.
 
 A lead and two wingmen in a V, every aircraft flown by the learner. The lead
 flies a patrol route, an altitude and a heading that turns onto a new rate
@@ -20,10 +20,9 @@ a learner, so it is a **multi-agent** target MDP: each wingman's reference is
 a co-player, not an exogenous signal (see `docs/target-mdp.md`, *Multi-agent
 target MDPs*).
 
-## Status: Extra, several agents, 2026-11-24
+## Status: Extra, several agents
 
-The owner's decision on the aircraft five-task review: `formation` leaves the
-core pool. One policy flies three aircraft, which is outside the charter's
+`formation` is outside the core pool. One policy flies three aircraft, which is outside the charter's
 scope of one plant and one agent. It is out of the headline (J4) and the
 capability claims, and it was the only task on the multi-agent spoke, which
 leaves the radar. Plant, expert, oracle, the `FormationMARL` view and tests
@@ -31,6 +30,35 @@ stay; in code it is `EnvSpec.extra`, so `registry.benchmark_specs()` leaves
 it out. The review measured (seeds 100 to 109) that a third of the reference's
 cost is its lead's start out of trim and a third the route asking for more
 than the parade limits allow (30 deg of bank, 10 deg/s of roll).
+
+## Lens park, reason (b)
+
+`formation` is parked on the lens program: rare collisions carry its value, and
+no change within the task removed them.
+
+- **Census** (shipped expert, plain MC on the certified evaluator's seeds, 4 x 1 024,
+  flanders): 29 collisions in 4 096 episodes (0.71 %). They carry 99.99995 % of the
+  value; from 4 096 episodes its relative error is 18.5 %, and 1 % needs about 1.4
+  million episodes. RQMC gains 3.7x over MC on them, far short.
+- **Where:** every collision is between the two wingmen, 28 of 29 at the route's leg
+  changes (steps 69 to 72, 129 to 132, 189 to 192) and one in the first turn (step 9),
+  each in a steady 30 deg turn.
+  The inside wingman slides toward the lead's track, the outside one swings wide and
+  cuts back in, and they meet behind the lead.
+- **Tried, and why it was dropped:**
+  - A separation supervisor (our trigger: 5 s lookahead, 34 m, 30 deg away). On
+    the 29 colliding episodes it cut the collisions from 28 to 8, and raised the
+    trip-free cost from 36 to 1 923 a step. Not committed.
+  - TW-4's parade turns for the wingmen ("Turns Into Wing": the inside wingman
+    rolls about the lead's longitudinal axis and steps down). 36 collisions in
+    4 096 (0.88 %), trip-free cost 34.4 a step against 20.7: the inside wingman
+    steps down 6 to 12 m but slides across the lead's track into the outside one.
+    Reverted.
+- **What would un-park it:** the lead's lever. VT-6: "Lead should allow wing time
+  to stabilize in position before reversing turns" [VT-6], with no number. A
+  sourced pause between reversals, or a route without back-to-back reversals,
+  would change the task's route, not the wingmen. Alternatively, a certified
+  method that resolves collisions at a rate near 0.7 %.
 
 ## 1. Model and provenance
 
@@ -93,7 +121,7 @@ aircraft, in the JaxMARL style; every agent receives the team reward and
 | Each wingman meets the lead's wake on its own side | one upwash in still air | `test_each_wingman_meets_the_wake_on_its_own_side` |
 | The expert's lead seat flies the schedule | 2 m/s of it at 3000 m, no trip | `test_the_formation_lead_seat_flies_the_schedule` |
 | The multi-agent view is the joint task split by seat | same observations, same reward | `tests/formation/test_formation_marl.py` |
-| The expert flies every held-out seed | no trip on seeds 200-209, and the lead's altitude within 2 m on average; the slot and heading objectives are reported, not required of a reference (owner, 2026-11-10) | `test_the_expert_never_trips`, `test_the_formation_lead_holds_its_altitude` |
+| The expert flies every held-out seed | no trip on seeds 200-209, and the lead's altitude within 2 m on average; the slot and heading objectives are reported, not required of a reference | `test_the_expert_never_trips`, `test_the_formation_lead_holds_its_altitude` |
 
 The environment also passes every shared contract in
 `tests/test_env_conformance.py`, including that its PID beats the best
@@ -155,11 +183,11 @@ TECS on height and the 3D tasks' speed schedule. With the engine's 1.7 s lag
 TECS's throttle flies as smooth and predictable as a formation lead should, so
 the set power the old 20 s lag called for is gone.
 
-It rolls at the parade rate of roll (owner's decision of 2026-11-12): its bank
+It rolls at the parade rate of roll its bank
 demand moves at no more than 10 deg/s, 30 deg of bank in 3 s. The source is
 VT-6's Formation Supplement (CNATRA TW-5, June 2022, T-6B): "A smooth,
 continuous roll rate of 3-5 seconds to reach 30 degrees AOB (or roll level out
-of turn) is a good benchmark", of which the owner took the fast end; it adds
+of turn) is a good benchmark", of which the task takes the fast end; the same text adds
 "Lead should allow wing time to stabilize in position before reversing turns",
 with no number [VT-6]. Two other sources were weighed. A draft Navy manual
 (P-1213) puts the parade rate at about 10 deg/s, but its page could not be
@@ -181,7 +209,7 @@ turn rate, the shortest of 2, 4 and 8 s that tripped no training seed.
   downloaded twice on 2026-11-12, both copies SHA-256
   a692782d7efaf6dd9ea211cf5c57df4b6a7a1b0986f99c617014088e8f49c138.
 
-It banks at most the parade turn's 30 deg (owner, 2026-11-12): parade turns are
+It banks at most the parade turn's 30 deg: parade turns are
 trained at "30º angle of bank" [TW-4] ("Focus on 30 degree VMC turns" [VT-6]), and
 the route's fastest leg is that turn. Both documents were downloaded twice with
 identical SHA-256 (TW-4's file:
@@ -200,7 +228,7 @@ geometry nor the wingmen's masses are the cause, and letting the wingmen bank to
 
 | formation expert | long stream (E1): collisions per 1 000 h, cost per step | scored windows, seeds 0-9: trips, cost per step |
 | --- | --- | --- |
-| before 2026-11-12 | 387, 12.6 | 0, 28.6 |
+| first expert (eased turn rates, TECS 4.0.9) | 387, 12.6 | 0, 28.6 |
 | master's TECS pitch loop | 387, 12.5 | 0, 30.8 |
 | and the parade rate of roll | 369, 16.5 | 2 (seeds 2 and 8), 39.9 on the other 8 |
 | and at most 30 deg of bank | 0, 19.0 | 0, 42.7 |
@@ -258,7 +286,7 @@ can fly into the other wingman's path without seeing it. Its own slot error,
 which it does observe, is what keeps it out of that region, and the trip on
 a collision is what charges a policy that lets it happen.
 
-**D3: the expert does not fly this plant yet.** PR 9 retunes it. On held-out
+**D3: the expert does not fly this plant yet.** On held-out
 seeds 200-209, 7 of 10 trip, 12 to 80 times an episode, and the wingmen hold 25 to
 153 m RMS. A wingman spawned up to about 40 m off its slot asks TECS for a height
 capture whose 2 s time constant pulls past 2.5 g, as on the 3D tasks, and after a

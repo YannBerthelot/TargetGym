@@ -1,11 +1,11 @@
 # pH neutralisation
 
 !!! note "Under review"
-    pH neutralisation is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
+    pH neutralisation is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
 
 <p align="center"><img src="../../videos/ph_neutralization/pid_output.gif" width="480px"/></p>
 
-Keep the discharge of a two-stage acid neutralisation inside its permit, pH 6 to 9, with a reagent valve on stage 1 and a trim valve on stage 2, without overdosing. The policy reads both stages' pH probes, its two valves, the influent flow, the time spent outside the permit and the diversion basin's level. The buffer flow and the acid strength are hidden. Each step is charged, in litres of reagent, the reagent used, the time outside the permit, and the effluent diverted while the discharge is below pH 5. One excursion longer than 60 min, or an overrun basin, is a violation and is charged as a restart. Most of the room between the reference and the ceiling comes from where the set point sits, not from riding the disturbances. The reference holds pH 6.45, the lowest set point at which it leaves the permit on none of its seeds. The ceiling holds the permit's edge, pH 6.00, because it knows the hidden buffer flow and acid strength. Placing a set point safely without that knowledge is a real control skill, and it is most of what this task scores (owner, 2026-11-25).
+Keep the discharge of a two-stage acid neutralisation inside its permit, pH 6 to 9, with a reagent valve on stage 1 and a trim valve on stage 2, without overdosing. The policy reads both stages' pH probes, its two valves, the influent flow, the time spent outside the permit and the diversion basin's level. The buffer flow and the acid strength are hidden. Each step is charged, in litres of reagent, the reagent used, the time outside the permit, and the effluent diverted while the discharge is below pH 5. One excursion longer than 60 min, or an overrun basin, is a violation and is charged as a restart. Most of the room between the reference and the ceiling comes from where the set point sits, not from riding the disturbances. The reference holds pH 6.45, the lowest set point at which it leaves the permit on none of its seeds. The ceiling holds the permit's edge, pH 6.00, because it knows the hidden buffer flow and acid strength. Placing a set point safely without that knowledge is a real control skill, and it is most of what this task scores.
 
 ```python
 import target_gym as tg
@@ -30,8 +30,8 @@ actuator range inside the environment.
 
 | # | meaning | min | max |
 |---|---|---|---|
-| 0 |  | -1 | 1 |
-| 1 |  | -1 | 1 |
+| 0 | stage-1 base flow | -1 | 1 |
+| 1 | stage-2 trim | -1 | 1 |
 
 ## Observation space
 

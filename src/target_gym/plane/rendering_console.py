@@ -11,12 +11,8 @@ Two panels, both of them straight out of :mod:`target_gym.render_aircraft`:
     what the task actually is -- hold a level, follow a ramp, chase a sinusoid
     -- only shows over the whole episode.
 
-This module used to draw its own console in matplotlib, with its own palette,
-its own projection of the A320 mesh, its own parallax clouds and its own gauge
-layout. That was a second implementation of the same picture, and the two drifted:
-the 2D tasks kept a night-time sky and metres while the 3D ones moved to daylight
-and feet. Everything shared now lives in the kit, and what is left here is the
-composition.
+The palette, mesh projection, graticule and gauge layout live in the shared
+kit (``target_gym.render_aircraft``). This module holds only the composition.
 """
 
 import numpy as np
@@ -56,17 +52,9 @@ def _render(cls, screen, state, params, frames, clock):
         cls.positions_history_xz = []
         cls.history = {k: [] for k in HISTORY_KEYS}
 
-    max_alt_diff = float(params.max_alt) - float(params.min_alt)
-    done_alt = (state.z <= params.min_alt) or (state.z >= params.max_alt)
-    reward = (
-        -1.0 * float(params.max_steps_in_episode)
-        if done_alt
-        else (
-            (max_alt_diff - abs(float(state.target_altitude) - float(state.z)))
-            / max_alt_diff
-        )
-        ** 2
-    )
+    from target_gym.plane.env import airspeed, target_airspeed
+
+    reward = ra.env_reward(cls, state, params)
 
     # Histories advance every step, so both traces stay dense even though the
     # frames themselves are sampled.
@@ -83,10 +71,17 @@ def _render(cls, screen, state, params, frames, clock):
     if not (state.time % stride == 0 or state.time <= 1 or not frames):
         return frames, screen, clock
 
-    side_surf = ra.side_scene(panel_w, panel_h, state, params, cls.positions_history_xz)
-    trace_surf = ra.trace_scene(
-        panel_w, panel_h, state, params, cls.history, reward=reward
+    side_surf = ra.side_scene(
+        panel_w,
+        panel_h,
+        state,
+        params,
+        cls.positions_history_xz,
+        rewards=cls.history["reward"],
+        airspeed=airspeed(state, params),
+        airspeed_target=target_airspeed(state, params),
     )
+    trace_surf = ra.trace_scene(panel_w, panel_h, state, params, cls.history)
     pygame.draw.line(trace_surf, ra.FRAME, (0, 0), (0, panel_h), 2)
 
     combined = pygame.Surface((total_w, panel_h))

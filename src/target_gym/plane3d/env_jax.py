@@ -253,8 +253,8 @@ class _Airplane3DBase(
         return state
 
     def restart_plant(self, key, state: PlaneState3D, params: PlaneParams3D):
-        """After a crash, the sortie's replacement (long-strata R8; owner,
-        2026-11-11): established in cruise at the sortie's level and with its
+        """After a crash, the sortie's replacement (long-strata R8):
+        established in cruise at the sortie's level and with its
         mass, on its pattern or heading, all of which the outside world keeps
         (``OUTSIDE_WORLD``), so two policies keep meeting the same sorties. The
         hour of ``restart_steps`` prices the gap. ``plane/REALITY.md`` names no
@@ -504,13 +504,11 @@ class Plane3DHeading(_Airplane3DBase):
             e_tol_altitude=band,
             e_floor_heading=ten,
             e_tol_heading=ten,
-            # The heading band travels at a 25 deg turn's rate, the AIM's bank
-            # with a flight director and the bottom of the family's 25 to 30
-            # deg, so any turn the family's autopilots make is inside it
-            # [AIM538]; at 30 deg it travelled at the protected bank itself
-            # (owner, 2026-11-23).
+            # The heading band travels at a 25 deg turn's rate, the AIM's bank with a flight
+            # director and the bottom of the family's 25 to 30 deg, so any turn the family's
+            # autopilots make is inside it [AIM538].
             holding_bank=float(np.deg2rad(25.0)),
-            # Fuel and time inside the bands, as ``plane`` (owner, 2026-11-10).
+            # Fuel and time inside the bands, as ``plane``.
             economy_weight=1.0,
             rho_floor_tracking=0.0,
             rho_floor=0.0,
@@ -581,7 +579,7 @@ class Plane3DHeading(_Airplane3DBase):
 
     @canonical_reset
     def reset_env(self, key: chex.PRNGKey, params: PlaneParams3D = None):
-        # Established on heading 0, a literal: the window's graph as it was.
+        # Established on heading 0, a literal.
         return self._reset_on(key, params, 0.0)
 
     def _fresh(self, key, params, state):
@@ -655,16 +653,11 @@ class Plane3DRacetrack(_Airplane3DBase):
     """
 
     obs_value_index: int = 2
-    # Declared, unlike the three tasks above it, only after its absence broke
-    # everything that rolls an episode out: ``runners.rollout`` reads it to
-    # know which observation carries the setpoint, so the tuner scored every
-    # candidate as -inf and ``scripts/record_baselines.py`` could not have
-    # recorded this environment at all.
+    # Index of the observation that carries the setpoint, read by
+    # ``runners.rollout``.
     obs_target_index: int = 10
     tracked_names: tuple = ("altitude (m)",)
-    # Without this the renderer's getattr falls back to "heading", and the
-    # holding pattern is drawn as a straight dashed line -- a picture of a
-    # different task than the one being scored.
+    # The renderer reads this to draw the holding pattern.
     task_type: str = "racetrack"
     registry_name: str = "plane3d_racetrack"
     obs_index = {
@@ -686,8 +679,8 @@ class Plane3DRacetrack(_Airplane3DBase):
         # holding pattern from established on its inbound leg, 1 200 s (ours:
         # three laps of the slowest pattern, 2 x 90 s legs and two 96 s turns,
         # with the turbulence zone anywhere in it).
-        # +-100 ft, the holding tolerance [ACS IR.III.B.S4]: the holds are at
-        # FL100 to FL260, below RVSM airspace (owner, 2026-11-08).
+        # +-100 ft, the holding tolerance [ACS IR.III.B.S4]: the holds are at FL100 to
+        # FL260, below RVSM airspace.
         band = 100.0 * 0.3048
         ten = float(np.deg2rad(10.0))  # +-10 deg [ACS IR.III.B.S4]
         track = 0.75 * 1852.0  # 3/4 of the +-1 NM terminal CDI [ACS, AIM]
@@ -704,9 +697,8 @@ class Plane3DRacetrack(_Airplane3DBase):
             e_tol_heading=ten,
             e_floor_path=track,
             e_tol_path=track,
-            # What a hold costs is its fuel, in kg a second: the time is ATC's,
-            # so nothing per distance and no cost index (owner, 2026-11-23;
-            # plane3d/hold.py).
+            # What a hold costs is its fuel, in kg a second: the time is ATC's, so nothing
+            # per distance and no cost index (plane3d/hold.py).
             economy_weight=1.0,
             economy_scale=1.0,
             cost_index=0.0,
@@ -748,6 +740,17 @@ class Plane3DRacetrack(_Airplane3DBase):
             compute_reward_racetrack_v1(state, params),
             R.total(hold.reward_terms(state, params)),
         )
+
+    def stored_value(self, state, params):
+        """The flight energy in kg of fuel, which the evaluation charges across
+        the window (``plane3d.hold.stored_value``)."""
+        return hold.stored_value(state, params)
+
+    def initial_action(self, state, params):
+        """Where the reset leaves the actuators: the trim that holds the
+        established level, wings level (``trim_action``), which doing nothing
+        holds and a hidden plant's actuator starts from."""
+        return self.trim_action(state, params)
 
     def _terms(self, state, params, tripped=None):
         return hold.reward_terms(state, params, tripped=tripped)
@@ -857,18 +860,16 @@ class Plane3DCircle(_Airplane3DBase):
 
     @property
     def default_params(self) -> PlaneParams3D:
-        # The scored configuration: the 1 m altimeter and 3 m GPS
-        # resolutions. The oracle holds below both, and rho is its lowest
-        # per-seed holds (0.6657 m, 0.4504 m; `scripts/measure_hold.py`) in
-        # floor units.
+        # The scored configuration: the 1 m altimeter and 3 m GPS resolutions. rho is
+        # the oracle's lowest per-seed holds (0.6657 m, 0.4504 m;
+        # `scripts/measure_hold.py`) in floor units.
         rho = (0.6657 / 1.0) ** 2 + (0.4504 / 3.0) ** 2
         return PlaneParams3D(
-            # The amended plant (Amendment 4): the protected 30 deg bank and
-            # the autopilot's 0.2 g, light Dryden zones, established at its
-            # level. Radii a 25 deg turn flies on the cruise schedule at every
-            # level, 10.5 km at 8 000 m and 219 m/s (V^2 / (g tan 25 deg)), to
-            # 15 km; 600 s, a lap of the largest at the slowest speed to two of
-            # the smallest at the fastest.
+            # The amended plant (Amendment 4): the protected 30 deg bank, the autopilot's
+            # 0.2 g, light Dryden zones, established at its level. Radii a 25 deg turn flies
+            # on the cruise schedule at every level, 10.5 km at 8 000 m and 219 m/s
+            # (V^2 / (g tan 25 deg)), to 15 km; 600 s is a lap of the largest at the slowest
+            # speed to two of the smallest at the fastest.
             amended=True,
             max_steps_in_episode=600,
             target_radius_range=(10_500.0, 15_000.0),
@@ -985,19 +986,17 @@ class Plane3DFigureEight(_Airplane3DBase):
 
     @property
     def default_params(self) -> PlaneParams3D:
-        # The scored configuration: the path term alone, its floor the 3 m
-        # GPS resolution. The oracle holds below it, and rho is its lowest
-        # per-seed hold (1.2871 m; `scripts/measure_hold.py`) in floor units.
-        # The tips have radius a / 3, so at 25 deg of bank and 230 m/s a is
-        # 34.7 km. A lap is 5.244 a, 183 km, so 1000 steps reach both tips at
-        # the slowest speed the schedule flies and nearly close the lap. The
-        # failure cost is twice the path's size, as it was at the old 10 km.
+        # The scored configuration: the path term alone, its floor the 3 m GPS
+        # resolution. rho is the oracle's lowest per-seed hold (1.2871 m;
+        # `scripts/measure_hold.py`) in floor units. The tips have radius a / 3, so at
+        # 25 deg of bank and 230 m/s a is 34.7 km. A lap is 5.244 a, 183 km, so 1000
+        # steps reach both tips at the slowest speed. The failure cost is twice the
+        # path's size.
         rho = (1.2871 / 3.0) ** 2
         return PlaneParams3D(
-            # The amended plant (Amendment 4), as the circle. The tips' radius
-            # a / 3 at 22.5 deg, the expert's bank with a quarter in hand under
-            # the protected 30, and 219 m/s at 8 000 m: a = 3 V^2 / (g tan
-            # 22.5 deg) = 35.5 km; 36 to 38 km.
+            # The amended plant (Amendment 4), as the circle. The tips' radius a / 3 at
+            # 22.5 deg of bank, the expert's with a quarter in hand under the protected 30,
+            # and 219 m/s at 8 000 m: a = 3 V^2 / (g tan 22.5 deg) = 35.5 km; 36 to 38 km.
             amended=True,
             turbulence_sigma=0.564,
             zone_onset_range=(0.0, 1000.0),

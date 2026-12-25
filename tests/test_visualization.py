@@ -13,26 +13,10 @@ from target_gym.plane.env_jax import Airplane2D as JaxPlane2D
 from target_gym.plane.env_jax import PlaneParams, PlaneState
 from target_gym.registry import REGISTRY
 
-
-# -------------------------
-# Utilities
-# -------------------------
-def are_images_similar(
-    img1: np.ndarray, img2: np.ndarray, threshold: float = 0.95
-) -> bool:
-    if img1.shape != img2.shape:
-        return False
-    img1_norm = (img1 - img1.mean()) / img1.std()
-    img2_norm = (img2 - img2.mean()) / img2.std()
-    correlation = np.sum(img1_norm * img2_norm) / img1.size
-    return correlation > threshold
-
-
 # -------------------------
 # Parametrization
 # -------------------------
 
-max_steps_for_video = 100
 ENVIRONMENTS = [
     (
         JaxPlane2D,
@@ -47,33 +31,6 @@ ENVIRONMENTS = [
         lambda _: jnp.array([0.5, 0.5]),
     ),  # cstr: the water and the feed
 ]
-
-
-@pytest.mark.parametrize("jax_env_cls,EnvParamsCls,EnvStateCls,action_fn", ENVIRONMENTS)
-def test_render_trajectory_param(jax_env_cls, EnvParamsCls, EnvStateCls, action_fn):
-    jax_env = jax_env_cls()
-
-    # Initialize environment
-    key = jax.random.PRNGKey(0)
-    obs, state = jax_env.reset(key)
-    env_params = EnvParamsCls(
-        max_steps_in_episode=max_steps_for_video
-    )  # default parameters
-    frames_list = []
-    screen = None
-    clock = None
-
-    for _ in range(10):
-        action = action_fn(None)
-        obs, state, reward, terminated, truncated, info = jax_env.step(
-            key, state, action, env_params
-        )
-
-        # Render
-        rendered_frames, screen, clock = jax_env.render(
-            screen, state, env_params, frames_list, clock
-        )
-        frames_list.extend(rendered_frames)
 
 
 @pytest.mark.medium
@@ -130,14 +87,14 @@ def test_every_environment_renders(name):
     assert frames, f"{name}: rendered no frames in {RENDER_STEPS} steps"
 
     first = np.asarray(frames[0])
-    assert (
-        first.ndim == 3 and first.shape[2] == 3
-    ), f"{name}: frame is {first.shape}, expected (height, width, 3)"
+    assert first.ndim == 3 and first.shape[2] == 3, (
+        f"{name}: frame is {first.shape}, expected (height, width, 3)"
+    )
     # A GIF cannot be assembled from frames of differing size, so a renderer
     # whose layout depends on the data is broken even though it draws.
-    assert all(
-        np.asarray(f).shape == first.shape for f in frames
-    ), f"{name}: frame sizes differ across the episode"
+    assert all(np.asarray(f).shape == first.shape for f in frames), (
+        f"{name}: frame sizes differ across the episode"
+    )
     values = first.astype(np.int64)
     assert values.min() >= 0 and values.max() <= 255, f"{name}: pixels out of range"
     # A renderer that silently draws nothing still returns a frame, and every

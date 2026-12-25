@@ -4,9 +4,9 @@ This record describes how pressurised-water reactors of the large Western family
 (EDF's 900 to 1450 MWe units, Westinghouse 2 to 4-loop plants and their licensees)
 follow load: what operators read, what they move, which limits they keep and what a
 day of load follow looks like. It pools sources across the family (charter rule 19),
-listed at the end as [S1] to [S17] (no S5). EDF practice is the frame; a Westinghouse figure
-is used where EDF's was not found, and says so. Numbers read off a figure are
-labelled "read from fig. N".
+listed at the end as [S1] to [S24] (no S5) and [ST1] to [ST4]. EDF practice is the
+frame; a Westinghouse figure is used where EDF's was not found, and says so. Numbers
+read off a figure are labelled "read from fig. N".
 
 ## 1. The job
 
@@ -108,15 +108,14 @@ achieve, as flexibility can be limited by the core control system" [S2, section 
   the tighter of the figures seen: a 1982 demonstration at Tihange gained 230 MWe
   on a 9 K drop, and units count the return on colder water as a design
   transient, 2,000 over a unit's life [S23, search summaries]. The plant carries
-  the stop at 10 F under the program (PHYSICS.md section 1 and D14; owner,
-  2026-11-16).
+  the stop at 10 F under the program (PHYSICS.md section 1 and D14).
 
 - **The steam side bounds a hot primary.** The steam generators' safety valves
   protect the secondary side from overpressure and are the heat sink when the
   condenser is not: heat the reactor makes beyond what the turbine takes raises
   the steam's pressure until they open, and they are sized to hold it under 110 %
   of the steam generators' design pressure, on staggered set pressures so that
-  only the valves needed lift [ST1, Bases B 3.7.1, read in full on 2026-11-17].
+  only the valves needed lift [ST1, Bases B 3.7.1, read in full].
   The atmospheric valves below them are for cooldown and are opened by hand [ST1,
   Bases B 3.7.4]. The condenser steam dump (40 % of the full-load steam) acts on
   Tavg over its reference only once a load rejection has unblocked it, a 10 %
@@ -125,7 +124,7 @@ achieve, as flexibility can be limited by the core control system" [S2, section 
   7.7.1.1]. The lowest valve's set pressure is 1176 psig at North Anna 1 and V.C.
   Summer [S24, search summaries], units whose no-load Tavg is this plant's 557 F;
   Indian Point 2's is 1065 psig, an older design's. The plant carries one bank at
-  1176 psig (PHYSICS.md section 1 and D10; owner, 2026-11-17).
+  1176 psig (PHYSICS.md section 1 and D10).
 
 ## 5. Costs
 
@@ -137,8 +136,8 @@ achieve, as flexibility can be limited by the core control system" [S2, section 
   3-15), $0.040 to $0.159 per kg; the task's $0.0628 is inside.
 - Rod wear: no price per rod step found, only the mechanisms' design lives
   (AP1000's 9 million steps, from a search summary; the U.S. EPR's prototype tests
-  ran 3 million steps and 6 million more, FSAR Tier 2 section 3.9.4.4). The owner
-  dropped the price on 2026-11-28.
+  ran 3 million steps and 6 million more, FSAR Tier 2 section 3.9.4.4). The task
+  prices a step at $0.
 - Lost output's price: PJM's 2022 real-time load-weighted average, $80.14/MWh,
   against $75.35 to $75.44 day-ahead (IMM report to the Members Committee, January
   2023, slides 12 and 13); Germany's day-ahead averaged EUR 78.51/MWh in 2024 and
@@ -168,7 +167,7 @@ off full power for about 6.3 h, so 250 h is about 40 days a year, 11 % of days. 
 task weighs baseload days (with frequency control) at 0.892 and the five load-follow
 days at 0.0216 each, an equal split that no source gives (ours).
 
-## 8. The stream: regimes, restarts and the cycle (2026-11-11)
+## 8. The stream: regimes, restarts and the cycle
 
 Searched for the continuing plant (docs/proposals/long-strata.md, S1 and R8). A
 figure counts when it was read twice on separate fetches; "seen once" marks the
@@ -178,8 +177,8 @@ rest.
   50 % and 90 % of rated power the flux difference may sit outside its target band
   for "a 1 hour cumulative penalty deviation time limit, cumulative during the
   preceding 24 hours", alarmed past "1 hour in the previous 24 hours"; below 50 %
-  the time counts half [ST1, B 3.2.3A]. The task's clock looks back 24 h, and
-  since 2026-11-15 it counts by the power as these bases state it (section 4).
+  the time counts half [ST1, B 3.2.3A]. The task's clock looks back 24 h and
+  counts by the power as these bases state it (section 4).
 - **How load-follow days come.** EDF's units load-follow 250 h a year [S17]; units
   stood at their minimum on weekend nights "and sometimes longer", and one made two
   variations a day down to 20 % [S17, slides 4 and 5]. How many days in a row a unit
@@ -206,8 +205,8 @@ rest.
   was, so a mid-cycle trip does not restart the conditioning (IRSN 2023-00018). The
   post-trip state operators restart from: not found. The restart's xenon is the
   plant's own zero-power decay over the lump's time (PHYSICS.md section 4).
-- **The return to power after a trip** (re-record pass, step 2, 2026-11-11). Doel-3's
-  return after its 6 h scram was held at 15 % of rated power, because the xenon
+- **The return to power after a trip.** Doel-3's return after its 6 h scram was
+  held at 15 % of rated power, because the xenon
   built while it was down put the axial offset off its band, and the unit ran 18 h
   at reduced power before it reached full power again [S15]. APR1400's restart time
   of 22 to 70 h runs from the scram to the withdrawal of the rods for the restart:
@@ -236,6 +235,70 @@ rest.
 - [ST4] Lee et al. (KEPCO Nuclear Fuel), *FALCON code simulation for verification of
   fuel preconditioning guideline*, KNS Autumn 2015, 15A-200, Table 3 and section 2.6.
   <http://www.kns.org/files/pre_paper/34/15A-200%ec%9d%b4%ed%9d%ac%ed%9b%88.pdf>
+
+## Parameter notes (env.py)
+
+Longer reasons behind the values in `ReactorParams`, moved out of the code.
+
+- **Boron meter delay.** Areva's patent US 8,489,338 gives the reading "after a
+  significant delay, of the order of some twenty minutes". Framatome's COMBO meter
+  claims under a minute. The French family's 20 min is used. The queue holds one
+  extra slot so the oldest entry is exactly 40 steps old.
+- **Cycle end values.** The moderator coefficient runs from 0 to -80 pcm/K over the
+  family, and -80 is a typical specification limit. BEAVRS measures 10.8 to 10.9
+  pcm/ppm at lower boron. Boron, coefficient and boron worth move together along
+  straight lines (PHYSICS.md section 3).
+- **Valve limit.** 105 % of rated flow at the full-load program's steam (Wolf
+  Creek's heat balance), scaled by pressure over the square root of temperature
+  (Stodola's cone law). Saturated steam follows `ln p = a - steam_slope / T`
+  through 5.503 MPa at 270 C and 8.588 MPa at 300 C. The fit is ours.
+- **Loading stop.** Interlock C-16 stops loading while Tavg is 10 F under its
+  program. The stop covers a return to power on the moderator alone, faster than
+  the dilution follows (Vogtle UFSAR 7.7.1.4.3 and 7.7.2.4). It stops loading only.
+  The 10 F comes from a training card, not a plant document.
+- **Steam relief.** The lowest safety valve opens at 1176 psig (8.21 MPa, 570.0 K
+  on the steam curve), so the valves bound how hot the primary can sit at part
+  load (NUREG-1431 Bases B 3.7.1). The set pressure comes from search summaries.
+  The 3 % accumulation is the code's, not read from a source.
+- **Reward prices.** `imbalance_multiple` is spot x 0.23 %/K, the Carnot slope at
+  547 K steam and 305 K condenser. $80/MWh on 0.23 % of 1 GWe per K is $184/h per K,
+  or $1.533 per K over a 30 s step, linear. Spot prices this as every other lost
+  output (PJM's real-time prices ran 1.01 to 1.06 of day-ahead in 2022). Rod wear
+  has no published price, so `rod_step_price` is $0 and the card reports rod
+  travel. A trip is charged its dead time, `restart_steps` or `standby_steps`, at
+  `failure_cost` a step.
+- **Offset limits.** Constant axial offset control (NUREG-1431 Rev. 3.0, Bases
+  B 3.2.3A and its figure): the target is `ao_ref` times the power (0 here, by
+  construction), with a band of 5 % of rated delta I (EDF and Krsko). Penalty time
+  runs 1 s/s at or above `ao_half_power`, 0.5 s/s down to `ao_free_power`, and 0
+  below. `ao_allowed` per 24 h is free, and the clock looks back 24 h in whole
+  control hours (`roll_offset_clock`). Past it the unit derates to `derate_to`,
+  priced as lost output at spot. At `ao_strict_power` and above, 15 min to restore
+  the band plus 15 min to drop below that power (Required Actions A.1, B.1) gives
+  `ao_strict_allowed`. Between the two powers delta I must also stay inside a line
+  from `ao_limit_high` at `ao_strict_power` to `ao_limit_low` at `ao_half_power`
+  (the figure's (11, 90) and (31, 50)), for at most `ao_limit_allowed` (Required
+  Action C.1).
+- **Rod insertion limit.** A line from 22 % of the stroke in at full power to 78 %
+  at half (KAIST's lead). STS LCO 3.1.6 gives 2 h to restore (Condition B), then
+  MODE 2 with keff < 1.0 within 6 h (Condition D; NUREG-1431 Rev. 5.0,
+  ML21259A155). The turbine unloads along a straight line to no load, then the
+  unit goes to hot standby at `ril_allowed`.
+- **Tavg upper limit.** The DNB parameter of STS LCO 3.4.1 (NUREG-1431 Rev. 5.0,
+  page 3.4.1-1): 2 h to restore (Condition A), else MODE 2 within 6 h (Condition
+  B). Restoring it earlier ends the action (LCO 3.0.2). Past `dnb_restore` the
+  turbine unloads along a straight line to `mode_2_load` (Table 1.1-1) at
+  `dnb_allowed`, then hot standby. The margin is Braidwood's COLR, 588.0 F nominal
+  against a 593.1 F limit (a search summary), the only plant found with both
+  numbers.
+- **Effluent price.** Boiling off a kg is 2.26 MJ, 0.628 kWh, at $100/MWh: $0.0628.
+  US plants paid $0.15 a gallon to $0.60 for a filter and demineralizer system to
+  process liquid radwaste in 2005, typically under $0.25 all included (EPRI
+  1011728, pp. 3-4 and 3-15): $0.040 to $0.159 per kg.
+- **Restart reload.** After a restart the turbine reloads from `restart_load`.
+  Doel-3 held its return at 15 % after a 6 h scram (INIS 1ypr9-dk595). KEPCO NF's
+  conditioning guideline ramps at 3 %/h above 50 % (KNS 15A-200). Below 50 %,
+  Exelon's practice is about 15 %/h ([ST3]).
 
 ## Sources
 

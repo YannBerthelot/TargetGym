@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import json
 import pathlib
 import re
 import sys
@@ -42,9 +43,10 @@ import numpy as np  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from generate_cards import CARDS, NAMES, ROOM, _baselines, _expert, _pct  # noqa: E402
 from generate_env_reference import BLOB, physics_path, status_label  # noqa: E402
 
-from target_gym import charter, records  # noqa: E402
+from target_gym import charter, records, scorecard, v1  # noqa: E402
 from target_gym.provenance import (  # noqa: E402
     BASELINES_PATH,
     fingerprints,
@@ -94,7 +96,14 @@ def _video(name: str) -> str | None:
     which is exactly what CI caught: pages committed from a working tree with
     clips disagreed with pages generated in CI without them, and all twenty-one
     came back stale.
+
+    ``None`` for a task in ``runners.NO_CLIP_YET``: the deploy renders it no
+    clip, so its page says why in place of the picture.
     """
+    from target_gym.runners.runners import NO_CLIP_YET
+
+    if name in NO_CLIP_YET:
+        return None
     for candidate in (
         SPECIAL_VIDEOS.get(name),
         *(c.format(name=name) for c in VIDEO_CANDIDATES),
@@ -217,34 +226,42 @@ def _action_labels(env, n: int) -> list[str]:
     the meanings are written down, so it is the only honest source for them --
     inventing labels here would put words in the environment's mouth.
     """
-    doc = type(env).__doc__ or ""
-    for line in doc.splitlines():
+    lines = (type(env).__doc__ or "").splitlines()
+    for i, line in enumerate(lines):
         if "ction" not in line or "):" not in line:
             continue
-        # Everything after the arity marker. Two spellings are in use and both
-        # are read here: the bracketed list the aircraft carry,
+        # Everything after the arity marker, in one of the spellings in use:
         #   Action (3,): [power, stick, aileron] each in [-1, 1]
-        # and the prose form the process plants carry,
         #   Action (1,): base flow, raw in [-1, 1] -> [q3_min, q3_max]
-        # The earlier version took the first "[" on the line, which on the
-        # second spelling is the *range* -- so it read "-1, 1" as two labels,
-        # matched no single-action environment, and left eleven of twenty-two
-        # pages with a blank meaning column.
-        text = line.split("):", 1)[1].strip()
-        for cut in (", raw in", " raw in", " each in", "->"):
-            at = text.find(cut)
-            if at >= 0:
-                text = text[:at]
-        text = text.strip().rstrip(",").strip()
-        if text.startswith("["):
-            stop = text.find("]")
-            if stop < 0:
-                continue
-            text = text[1:stop]
-        parts = [x.strip() for x in text.split(",") if x.strip()]
+        #   Action (2,): stage-1 base flow and stage-2 trim, raw in [-1, 1]
+        # or one action a line, each line but the last ending in ";":
+        #   Action (2,): cooling water, raw in [-1, 1] -> [Fw_min, Fw_max];
+        #                feed, raw in [-1, 1] -> [q_min, q_max]
+        texts = [line.split("):", 1)[1]]
+        for nxt in lines[i + 1 :]:
+            if not texts[-1].rstrip().endswith(";"):
+                break
+            texts.append(nxt)
+        parts = [p for text in texts for p in _labels(text)]
+        if len(parts) == 1 and n > 1:
+            parts = [p.strip() for p in parts[0].split(" and ")]
         if len(parts) == n:
             return parts
     return []
+
+
+def _labels(text: str) -> list[str]:
+    """The action names in one docstring line, before its range."""
+    text = text.strip()
+    for cut in (", raw in", " raw in", " each in", "->"):
+        at = text.find(cut)
+        if at >= 0:
+            text = text[:at]
+    text = text.strip().rstrip(",;").strip()
+    if text.startswith("["):
+        stop = text.find("]")
+        text = text[1:stop] if stop >= 0 else ""
+    return [x.strip() for x in text.split(",") if x.strip()]
 
 
 def _space_table(space, labels: list[str]) -> str:
@@ -304,7 +321,7 @@ def _status_note(name: str, title: str) -> list[str]:
             '!!! note "Under review"',
             f"    {title} is registered and runs like every other task, but it "
             "is not scored in this release. It is under review, so its "
-            "reference, its ceiling and its room are not measured and no result "
+            "reference and its room are not measured and no result "
             "is published for it. It can join the scored suite in a later "
             "release, once it passes the bar the scored tasks passed.",
             "",
@@ -390,8 +407,7 @@ def charter_section(record: dict, stale=(), reads=()) -> str:
         said = "Room is unbounded: the ceiling costs nothing."
     else:
         said = (
-            f"Room, the reference's cost divided by the ceiling's, is "
-            f"{room['J']:.3g}."
+            f"Room, the reference's cost divided by the ceiling's, is {room['J']:.3g}."
         )
     return "\n".join(
         [
@@ -414,6 +430,39 @@ def charter_section(record: dict, stale=(), reads=()) -> str:
                 if reads
                 else []
             ),
+        ]
+    )
+
+
+def v1_section(name: str) -> str | None:
+    """A frozen task's baselines from its v1 record, as its card gives them, with
+    its room and a link to the card. None when the task has no v1 record or the
+    tree has moved from its parts: the page then shows its charter record, as
+    the results page does."""
+    rec = v1.record(name)
+    if not rec or rec["parts"] != v1.manifest(name)["parts"]:
+        return None
+    unit = json.loads((CARDS / f"{name}.json").read_text())["unit"]
+    names = list(v1.manifest(name)["scoring"]["scenarios"])
+    got = scorecard.lines(name)
+    room = ROOM
+    if got["room"] != charter.NOT_MEASURED:
+        lo, hi = got["room_ci"]
+        room = (
+            f"The room, the best line's saving over the expert, is "
+            f"{_pct(got['room'])} [{_pct(lo)}, {_pct(hi)}], from the "
+            f"{NAMES[got['room_line']]} line. It is " + ROOM.split(" is ", 1)[1]
+        )
+    return "\n".join(
+        [
+            _expert(name),
+            "",
+            *_baselines(name, rec, unit, names),
+            "",
+            room,
+            "",
+            f"The [task card](../cards/{name}.md) also gives the prices and what "
+            "the task does not model.",
         ]
     )
 
@@ -444,7 +493,7 @@ def _baseline_section(spec, row: dict | None, scored: bool, fps: dict) -> str:
         ]
         if spec.baselines_note:
             lines.append(f"\n{spec.baselines_note}")
-        return "\n".join(lines + _degraded_notes(spec))
+        return "\n".join(lines)
     if not spec.has_pid:
         return f"No baseline ships for this environment. {spec.baselines_note or ''}".strip()
     # A record of another episode length is a retired plant's (glass_furnace's
@@ -514,28 +563,7 @@ def _baseline_section(spec, row: dict | None, scored: bool, fps: dict) -> str:
             "No MPC ships with this environment, so there is no recorded "
             f"comparison. {spec.baselines_note or 'A PID ships.'}"
         )
-    return "\n".join(lines + _degraded_notes(spec))
-
-
-def _degraded_notes(spec) -> list[str]:
-    # Both degradation notes are surfaced, not just the MPC's. The homepage
-    # promises that "where a baseline is weak, the docs say how weak", and a
-    # weak *expert* is the case that misleads hardest: a reader who beats it
-    # concludes they beat a tuned controller. Rendered in full rather than
-    # truncated at the first period -- these notes carry the measured numbers
-    # that make the gap checkable, and the first sentence alone drops them.
-    lines = []
-    if spec.expert_degraded:
-        lines.append(
-            f'\n!!! warning "The shipped expert is weak here"\n'
-            f"    {spec.expert_degraded}"
-        )
-    if spec.mpc_degraded:
-        lines.append(
-            f'\n!!! warning "The MPC is not an upper bound here"\n'
-            f"    {spec.mpc_degraded.split('.')[0]}."
-        )
-    return lines
+    return "\n".join(lines)
 
 
 def page(name: str, spec, recorded: dict) -> tuple[str, str]:
@@ -582,6 +610,7 @@ def page(name: str, spec, recorded: dict) -> tuple[str, str]:
     episode = int(params.max_steps_in_episode)
 
     scored = charter.status(name) == charter.SCORED
+    frozen = v1_section(name) if scored else None
     record = (charter.load(name) or {}) if scored else {}
     current = charter.current(name) if scored else None
     out = [f"# {title}", "", *_status_note(name, title)]
@@ -600,6 +629,11 @@ def page(name: str, spec, recorded: dict) -> tuple[str, str]:
             f'<p align="center"><img src="../../{video}" width="480px"/></p>',
             "",
         ]
+    else:
+        from target_gym.runners.runners import NO_CLIP_YET
+
+        if name in NO_CLIP_YET:
+            out += [NO_CLIP_YET[name], ""]
     out += [
         block["summary"],
         "",
@@ -716,12 +750,13 @@ def page(name: str, spec, recorded: dict) -> tuple[str, str]:
                 ),
                 "",
             ]
-            if scored
+            if scored and frozen is None
             else []
         ),
         "## Baselines",
         "",
-        _baseline_section(spec, recorded.get(name), scored, fingerprints(spec)),
+        frozen
+        or _baseline_section(spec, recorded.get(name), scored, fingerprints(spec)),
         "",
         "## Arguments",
         "",

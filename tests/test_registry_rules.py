@@ -115,8 +115,6 @@ def _pinned_snapshot() -> list[dict]:
                 "disturbance_fields": s.disturbance_fields,
                 "disturbance_overrides": s.disturbance_overrides,
                 "effectiveness_overrides": s.effectiveness_overrides,
-                "expert_degraded": s.expert_degraded,
-                "mpc_degraded": s.mpc_degraded,
                 "noise_fields": s.noise_fields,
             }
         )
@@ -354,8 +352,7 @@ def test_imports_stay_inside_the_fingerprint():
                     )
                 ):
                     problems.append(
-                        f"{where}: imports its package's controllers outside a "
-                        "function"
+                        f"{where}: imports its package's controllers outside a function"
                     )
     assert not problems, "\n".join(problems)
 

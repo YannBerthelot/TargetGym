@@ -13,22 +13,39 @@ import pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "python-app.yml"
 
-#: Every test that reads the rows the ``re-record`` label writes
-#: (``baseline_returns.json`` and ``protocol_results.json``), by file.
-RECORD_CHECKS = {
-    "tests/experts/test_mpc_baselines.py": {
-        "test_recorded_baseline_still_describes_this_tree",
-        "test_mpc_controls_at_least_as_well_as_the_pid",
-        "test_an_oracle_under_the_rule_beats_its_expert_on_every_seed",
+#: Every test that checks a recorded number against the tree (a v1 record, a
+#: frozen reference, a certified value, a card), by file: the tests marked
+#: ``records``. A mark added or dropped in these files is caught here.
+RECORD_CHECKS: dict[str, set[str]] = {
+    "tests/certified/test_certified.py": {
+        "test_mc_on_a_records_seeds_is_the_record",
+        "test_mc_on_a_records_seeds_reproduces_its_do_nothing_line",
     },
-    "tests/test_reward_contract.py": {
-        "test_recorded_protocol_row_still_describes_this_tree",
-        "test_mpc_does_not_beat_a_measured_floor",
+    "tests/certified/test_seed_set.py": {
+        "test_the_seed_set_value_is_the_records",
+        "test_wind_turbines_auto_value_is_its_record",
     },
-    "tests/test_charter_records.py": {
-        "test_each_charter_task_has_a_current_valid_record",
-        "test_a_scored_task_has_its_lines_measured_and_is_accepted",
-        "test_the_ceiling_never_costs_more_than_the_oracle_on_the_same_seed",
+    "tests/pc_gym/ph_neutralization/test_ph_capacity.py": {
+        "test_draining_the_tanks_at_the_episodes_end_never_pays",
+    },
+    "tests/test_reference.py": {
+        "test_a_reference_steps_like_an_expert_under_jit_and_vmap",
+        "test_make_reference_costs_what_the_ladders_rung_cost_on_the_scoring_seeds",
+        "test_the_reactors_reference_is_its_shipped_expert",
+        "test_the_reference_and_the_charters_tasks_need_no_repository",
+    },
+    "tests/test_scorecard.py": {
+        "test_a_frozen_tasks_lines_carry_the_room_its_card_shows",
+        "test_a_full_state_policy_is_scored_and_said_to_read_the_state",
+        "test_a_pure_policy_costs_the_same_compiled_and_on_the_host",
+        "test_cstrs_lines_are_the_baselines_on_its_card",
+        "test_score_policy_on_a_scored_task_is_the_charters_comparison",
+        "test_the_reference_against_itself_saves_nothing_and_ties_every_seed",
+        "test_the_scenario_table_adds_up_to_the_headline",
+    },
+    "tests/test_v1_freeze.py": {
+        "test_a_frozen_tasks_lines_score_as_its_v1_record_says",
+        "test_a_frozen_tasks_v1_record_was_taken_on_its_frozen_parts",
     },
 }
 
@@ -74,3 +91,26 @@ def test_the_tests_wait_for_the_record_checks():
     for name in testing:
         needs = jobs[name].get("needs", [])
         assert "records" in ([needs] if isinstance(needs, str) else needs), name
+
+
+def test_a_stack_sensitive_line_is_held_on_its_own_stack_in_its_own_job():
+    """wind_turbine's doing-nothing line is held to its v1 record on the stack
+    that recorded it, and on the records job's stack to its trips and its
+    scenarios only (owner, 2026-12-04, "Strict on its own stack"): a job of its
+    own runs the ``own_stack`` tests on Python 3.14 from the lock, after
+    ``records``, and fails on a skip, which would mean that stack did not
+    install."""
+    import yaml
+
+    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+    own = [
+        name
+        for name, job in jobs.items()
+        if any("own_stack" in step.get("run", "") for step in job.get("steps", []))
+    ]
+    assert own == ["own-stack"], own
+    job = jobs["own-stack"]
+    assert job["env"]["UV_PYTHON"] == "3.14"
+    run = "\n".join(step.get("run", "") for step in job["steps"])
+    assert '-m "own_stack and not records"' in run
+    assert "skipped" in run

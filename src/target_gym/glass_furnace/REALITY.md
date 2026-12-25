@@ -29,7 +29,36 @@ modelling choice.
 - **Gas quality.** Natural gas composition "is usually weekly and sometimes even daily"
   [S19]; a stabiliser measures the Wobbe index to correct it [S19]. Network figures:
   entry points vary within 4 MJ/m3, mixed exit points by more than 6 MJ/m3 over a month,
-  LNG and biomethane by more than 3 MJ/m3 within a day [S20].
+  LNG and biomethane by more than 3 MJ/m3 within a day [S20]. On one glass melting tank
+  the net calorific value jumped from 9.6 to 10.1 kWh/m3(n) within 10 minutes [S49, pp.
+  101-102].
+- **Gas quality, measured on site (2026-12-11).** A minority of plants read it: in a
+  2016 survey of thermal-process operators, 23 % had local gas quality in real time, at
+  intervals of 15 min or less [S49, p. 2, citing DVGW], and the equipment "is not yet
+  commonly found in industrial plants" [ST1, slide 24]. Glass plants that do: a
+  glassworks near Leipzig whose Wobbe meter missed the swings bought a process gas
+  chromatograph; a UK glass-fibre plant controls on the Wobbe index [S49, pp. 6-8]; a
+  stabiliser's chromatograph transmits the Wobbe index [S19, p. 43]. In France the grid
+  operator installs a chromatograph at the delivery station and retransmits its heating
+  value in real time to the customer's site, and always does above 80 000 m3(n)/h [S51,
+  pp. 31-32]. Calorimeters, correlative analysers and process chromatographs were all
+  found suitable, and no one type could readily be recommended [S49, p. 104]. A
+  chromatograph measures discontinuously, at intervals of several minutes [S49, p.
+  104]: about 5 min on the ABB NGC8206, 3 min on the Emerson 770XA, repeatable to 0.025
+  % over the temperature range on the ABB [S50]. The sample line adds a dead time,
+  named but given no number [S49, p. 25]. The task reads the chromatograph: a 4 min
+  cycle within that range (ours), the ABB's repeatability, no sample-line delay (ours).
+  The hidden plants add the device's error and up to 10 min of sample line (the
+  transfer catalogue's `gas_chromatograph_bias` and `gas_sample_line_delay`).
+- **What the room's MPC assumes (ours, 2026-12-11 to 12-12).** Its particle filter
+  weighs the heating value at about 6 times the analyser's scatter, 0.0744 against
+  0.0125 MJ/kg, and jitters its copies' walks after each resample. No plant source sets
+  either. The filter is overconfident about fining: only 8 to 15 % of the true values
+  fall inside two of its standard deviations. PHYSICS.md, section 2, gives the details.
+- **What a plant does with it.** STG's energy-based control for glass furnaces sets the
+  gas flow to the energy set point over the measured net calorific value, SP_Gas =
+  SP_E * 1000 / Hu, and the air with it [S49, pp. 109-111, eq. 3.20]. The task's
+  reference does the same with the valve (its row's balance).
 
 ## 2. What they move, and in which mode
 
@@ -103,12 +132,27 @@ hard to reduce is in sections 1 to 5: lags of hours, unmeasured gas and batch ch
 quality read only after forming.
 
 **Crown wear.** A patent's model of a silica crown over an oxy-fuel furnace gives
-corrosion of 5.14 and 10.32 cm per year at a 1450 C crown surface [S34]. Its dependence on
-temperature is "very sensitive" and given in no number [S35]. A campaign runs "up to 16
-years and more" before the rebuild [S36]; one float rebuild cost 35 MEUR in 2008, for a
-furnace expected to last 18 years [S37]. Wear against crown temperature in air-fired
-furnaces, an activation energy, and campaign life against crown temperature: not found.
-So crown wear has no family price.
+corrosion of 2.55 cm per year at a 1450 C crown surface, 5.14 at 1520 C and 10.32 at
+1535 C [S34, Table 1], set by the gas's NaOH over its equilibrium level rather than by the
+temperature. Its dependence on temperature is "very sensitive" and given in no number
+[S35]. In air-fired superstructures, which approach 1600 C, corrosion is "more dependent
+on the position in the furnace and concentration of alkali than the temperature" [S48,
+pp. 13-14]. NaOH under about 15 ppm does not react with silica at 1400 to 1700 C, and
+silica's limiting temperature under stress and cycling is 1600 C [TR5]. The one
+temperature law found is a 24 h laboratory test in sodium carbonate vapour (ASTM C987):
+recession grew linearly with temperature from 1250 to 1450 C [S47, p. iv and Fig. 23], 100
+K under the crown's range, with a vapour source that heats with the brick. The same report
+finds silica aged in air growing more and losing its secondary phases from 1600 C,
+severely at 1650 C [S47]. A campaign runs "up to 16 years and more" before the rebuild
+[S36]; one float rebuild cost 35 MEUR in 2008, for a furnace expected to last 18 years
+[S37].
+
+So the sourced mechanism, alkali vapour, attacks a hotter crown less, up to the brick's
+own limit near 1600 to 1620 C [S13; S47; TR5]. Wear against crown temperature in air-fired
+furnaces, an activation energy, and campaign life against crown temperature: not found
+(searched again 2026-12-05, every figure above read twice). Crown wear has no family
+price, and the crown is a limit, not a price: the plant's override
+holds the hottest face 5 K under 1620 C.
 
 **Quality, read late.** Float lines inspect the cut glass at the cold end: scanners
 detect core bubbles, stones and scratches [S38; S39, seen once]. Their unit (per area or
@@ -288,6 +332,46 @@ defects: not found.
 - [TR13] US6796147B2, Stein Heurtey, filed 1999, https://patents.google.com/patent/US6796147B2/en
 - [TR14] Muller, Chmelar, Glass Worldwide, Sept-Oct 2012, pp. 52-53, as summarised by British Glass, https://britglass.org.uk/knowledge-base/digital-library-and-information-services/advances-float-glass-furnace-control
 
+## 11. The levers (2026-12-08)
+
+The owner added four levers (docs/proposals/glass-furnace-levers.md). What the sources
+say of each, as read on 2026-12-08:
+
+- **Electric boost.** Electrodes in the melt heat the glass directly; AGC fitted three
+  float lines from 2022 and calls it "twice as efficient" as gas [N1]. Container furnaces
+  boost up to 25 % of the melting power; a fossil-fired furnace runs near 45 %
+  efficiency and an electric one up to 85 %; one boost system measured 63 to 69 %, and
+  suppliers expect 80 to 90 % [N2]. Its share is set by convection and local heat, not
+  by energy prices [N2]. Boost power on a float furnace, in MW: not found.
+- **Firing profile.** The fuel goes "by fixed ratio per burner or per zone", changed by
+  hand or automatically [S2]; operators adjust individual port firing [S4]. A float
+  furnace's port split: not found (searched again).
+- **Cullet.** AGC's average is close to 30 %, aiming at 50 % by 2030 [N3]. A tonne of
+  cullet replaces 1.2 t of raw materials and saves 300 kg of direct CO2; makers pay at
+  most 50 to 80 EUR/t for building cullet [N4]; 10 points save 2.5 % of the energy
+  [S22; N4]. Batch raw materials: only assumed 2008 prices [N5].
+- **Air preheat.** The reversal is 15 to 30 minutes on most glass furnaces, capped by the
+  exhaust regenerator's refractories [N6], sometimes triggered on the flue temperature
+  [N7]. On a 380 t/d side-port furnace's model, the regenerator's efficiency falls from
+  76.0 % at 10 minutes to 72.9 % at 44, and the preheated air from about 1480 to 1397 K
+  [N8, Figs. 11 and 12, read off the figures]. No source prices a reversal.
+- **Crown.** An oxy-fired float crown lasts about 7 years, about five less than an
+  air-fired one [N9]. Crown swings of 25 to 30 K doubled one crown's corrosion [TR5].
+- **Carbon.** The EU ETS averaged 74 EUR/t in 2025 [N10].
+
+### Sources for section 11
+
+- [N1] AGC Glass Europe, electro-boosting, https://www.agc-glass.eu/index.php/en/sustainability/decarbonisation/electro-boosting
+- [N2] P. Barroso, Electrical boosting: assessment of the electric energy transfer in glass furnaces, MSc thesis, FEUP, https://repositorio-aberto.up.pt/bitstream/10216/152394/2/637974.pdf
+- [N3] AGC Glass Europe, recycling, https://www.agc-glass.eu/en/sustainability/environmental-achievements/recycling (seen in search, to re-read)
+- [N4] Deloitte for Glass for Europe, Economic study on recycling of building glass in Europe (2016), https://www.glassforeurope.com/wp-content/uploads/2018/04/Economic-study-on-recycling-of-building-glass-in-Europe-Deloitte.pdf
+- [N5] Glass International 2008 no. 6 p. 33, https://ilis.de/wp-content/uploads/pdf/en/glass_intl_2008_6_033.pdf (seen in search, to re-read)
+- [N6] A glass furnace patent giving 15 to 30 minutes (seen in search, to identify and re-read)
+- [N7] US3527445A, furnace reversal, https://patents.google.com/patent/US3527445A/en, and a furnace control patent with a 20-minute reversal (seen in search, to re-read)
+- [N8] M. H. Hamzeh, S. M. Sadrameli, Modeling and simulation of a side-port regenerative glass furnace, Iran. J. Chem. Chem. Eng. 23 (2004), https://www.ijcce.ac.ir/article_8142_649dd3c8fa74220a40d4b54e38ec9d21.pdf
+- [N9] US6313057B1, alkali resistant silica refractory, https://patents.google.com/patent/US6313057B1/en
+- [N10] ESMA, carbon markets report 2026, https://www.esma.europa.eu/sites/default/files/2026-07/ESMA50-481369926-34622_Carbon_markets_report_2026.pdf (seen in search, to re-read)
+
 ## Sources
 
 - [S1] G. Noboa, Glass Service, Glassman Sao Paulo 2019 slides, https://glassmanevents.com/content-images/main/01-Gabriel-Noboa-Glassman-Sao-Paulo-05122019.pdf
@@ -336,3 +420,8 @@ defects: not found.
 - [S44] US9103799B2, batch camera, https://patents.google.com/patent/US9103799B2/en
 - [S45] US6673730, float glass fining by the time-temperature integral, reboil from refiner firing, https://patents.google.com/patent/US6673730B1/en
 - [S46] US6871514B2, critical path residence, https://patents.google.com/patent/US6871514B2/en
+- [S47] Karakus et al., ORNL/TM-13757 (1999), silica and other refractories in oxy-fuel glass furnaces, https://www.osti.gov/servlets/purl/4204
+- [S48] EERC 2001-EERC-09-05, refractories for glass furnaces, https://www.osti.gov/servlets/purl/790130
+- [S49] GWI, HVG, BFI and STG, GasqualitaetGlas, final report (2018), https://www.gwi-essen.de/medien/publikationen/abschlussberichte/2018/gasqualitaetgas_abschlussbericht.pdf (printed pages; read twice, 2026-12-11)
+- [S50] ABB NGC8206 datasheet, p. 6, https://library.e.abb.com/public/49a53cb7564a4df1bff251e93d00ab58/DS_NGC8206-EN_RevB.pdf ; Emerson Rosemount 770XA, https://www.emerson.com/en-us/catalog/rosemount-770xa-gas-chromatograph (read twice, 2026-12-11)
+- [S51] GRTgaz, Catalogue des Prestations 2024, pp. 31-32, https://www.natrangroupe.com/sites/default/files/2024-01/catalogue-prestations-clients.pdf (read twice, 2026-12-11)

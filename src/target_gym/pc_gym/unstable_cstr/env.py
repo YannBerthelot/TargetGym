@@ -110,68 +110,30 @@ class UnstableCSTRParams(EnvParams):
     #: one grade, its setpoint.
     grades: Tuple[float, ...] = (0.0,)
 
-    # ---- Score (charter rule 15) ----
-    # The job is the temperature held at its setpoint, within a short time
-    # [L1, p. 3]: the polymer's grade rides on it. Quadratic on 1 K (ours, a
-    # zone thermocouple's useful resolution), plus the trip, priced as the lost
-    # production of a vent and restart (ours: 2 h; no restart time found).
-    reward_version: int = 3
+    # ---- Score (kg of polymer) ----
+    # The job is polymer on grade [L1, p. 3]: the grade rides on the zone's
+    # temperature. A second with the zone more than ``T_band`` from its
+    # setpoint loses the second's design production (``design_production``),
+    # made off grade or, the reactor gone cold, not made; a trip loses a day of
+    # it. kg throughout, so no price: no open off-grade discount was found.
+    reward_version: int = 4
+    #: Ours, bracketed: a zone held to +-0.75 to 1 C kept the melt index to +-0.1
+    #: g/10 min, and +-2.5 to 3 C let it move +-0.3 [US 5,965,674, Table 1,
+    #: Example 3]; no on-grade tolerance was found.
+    T_band: float = 1.0  # K
+    #: A zone thermocouple's useful resolution (ours): the planner's unit.
     e_floor: float = 1.0  # K
-    e_tol: float = 0.0
-    tracking_exponent: float = 2.0
-    # Above any untripped step: twice the cost of a reactor 220 K off (cold
-    # feed against the setpoint's 513 K).
-    failure_cost: float = 2.0 * (220.0 / 1.0) ** 2
-    restart_steps: int = 7200
-    rho_floor_tracking: float = 0.0
+    #: A step's design production, kg: ``design_production`` at these params
+    #: times ``delta_t``. The trip's price per step of restart.
+    failure_cost: float = 0.958974  # kg
+    #: A day of 1 s steps: "it takes one day to change the mixer" after a
+    #: decomposition on a 205 t/d autoclave line (Hydrocarbon Engineering, 6 Sep
+    #: 2021).
+    restart_steps: int = 86_400
     rho_floor: float = 0.0
     floor_is_documented_minimum: bool = True
     #: Version 1 only.
     precision_floor: float = 1.0  # K
-
-
-#: Units of the UnstableCSTRParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "V": "m^3",
-    "feed_mass": "kg/s",
-    "rho": "kg/m^3",
-    "mw": "kg/kmol",
-    "T_feed": "K",
-    "feed_T_wander": "K",
-    "feed_T_wander_period": "s",
-    "P": "Pa",
-    "kp0": "m^3/(kmol*s)",
-    "Ep": "J/mol",
-    "Vp": "m^3/mol",
-    "kt0": "m^3/(kmol*s)",
-    "Et": "J/mol",
-    "kd0": "1/s",
-    "Ed": "J/mol",
-    "f_eff": "-",
-    "dH": "J/kmol",
-    "cp": "J/(kg*K)",
-    "I_f_min": "kmol/m^3",
-    "I_f_max": "kmol/m^3",
-    "T_setpoint": "K",
-    "T_trip": "K",
-    "delta_t": "s",
-    "event_window": "s",
-    "setpoint_step": "K",
-    "feed_T_step": "K",
-    "efficiency_drop": "-",
-    "feed_flow_step": "-",
-    "event_hold": "s",
-    "grades": "K",
-    "reward_version": "-",
-    "e_floor": "K",
-    "e_tol": "K",
-    "tracking_exponent": "-",
-    "failure_cost": "reward",
-    "restart_steps": "steps",
-    "rho_floor_tracking": "reward",
-    "rho_floor": "reward",
-    "precision_floor": "K",
-}
 
 
 @struct.dataclass
@@ -393,24 +355,29 @@ def check_is_terminal(state: UnstableCSTRState, params: UnstableCSTRParams, xp=j
 def compute_reward_terms(
     state: UnstableCSTRState, params: UnstableCSTRParams, xp=jnp, tripped=None
 ):
-    """The reward's additive cost terms, each >= 0 (``target_gym.reward``): the
-    temperature held at its setpoint [L1], and the trip.
+    """The reward's additive cost terms, each >= 0 (``target_gym.reward``), in kg
+    a step: the design production lost while the zone is off its grade's band
+    [L1], and the trip.
 
     ``tripped`` overrides the trip check on ``state``, for a measured copy,
     whose noise must not fire or hide a trip (``base.measured_reward``).
     """
+    p = params
     if tripped is None:
-        tripped, _ = check_is_terminal(state, params, xp)
+        tripped, _ = check_is_terminal(state, p, xp)
+    on_grade = xp.abs(state.T - state.target_T) <= p.T_band
     terms = {
-        "tracking": R.tracking_cost(
-            state.target_T - state.T,
-            params.e_floor,
-            params.e_tol,
-            params.tracking_exponent,
-            xp,
-        ),
+        "off_grade": xp.where(on_grade, 0.0, design_production(p) * p.delta_t),
     }
-    return R.with_trip(terms, tripped, R.trip_cost(params), xp)
+    return R.with_trip(terms, tripped, R.trip_cost(p), xp)
+
+
+def design_production(params: UnstableCSTRParams):
+    """kg/s of polymer at the setpoint: the feed's mass flow times the conversion
+    the adiabatic energy balance allows there, c_p (T_sp - T_feed) / (-dH / M_w)
+    (``steady_state``'s, in mass)."""
+    p = params
+    return p.feed_mass * p.cp * (p.T_setpoint - p.T_feed) * p.mw / (-p.dH)
 
 
 def compute_reward_v1(state: UnstableCSTRState, params: UnstableCSTRParams, xp=jnp):

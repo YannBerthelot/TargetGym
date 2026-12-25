@@ -3,11 +3,17 @@ W2000b's peak, with the refiner cooling that holds the canal 1 K over its target
 
     python glass_slow_settle.py OUT.npz [days]
     python glass_slow_settle.py tune SETTLED.npz
+    python glass_slow_settle.py tilt [days]
 
 Both are found by secant steps on settled runs, the cooling inside the fuel. ``tune``
 steps the cooling by 5 % with the fuel held and sets the refiner loop by SIMC, with the
 closed-loop time the larger of the dead time and 30 min, the middle of the 20 to 40 min
-a glass loop answers in (Andritz). Nothing here feeds back into a parameter of the plant.
+a glass loop answers in (Andritz). Nothing here feeds back into a parameter of the plant, except ``tilt``: the design tilt
+(``GlassFurnaceParams.tilt``) is the normal day's steady optimum, so a recipe holding it
+leaves no static saving. ``tilt`` runs the env without walks or noise from the design
+state, at each tilt of a grid, the valve on a PI (``pid_gains.json``) holding the canal's
+true fining share at the frozen reference's setpoint, for ``days``, and prints each
+tilt's mean cost a step over the last two days, running and tracking.
 """
 
 import sys
@@ -99,8 +105,52 @@ def tune(path):
     )
 
 
+def tilt_scan(days=40, tilts=np.linspace(-0.3, 0.3, 7)):
+    import json
+    import pathlib
+
+    from target_gym.experts.pid import gain
+
+    env = E.GlassFurnace()
+    p = EP.replace(walk_sd=(0.0,) * len(E.WALKS), sensor_noise_scale=0.0)
+    ref = pathlib.Path(E.__file__).parents[1] / "data/reference/glass_furnace.json"
+    setpoint = json.loads(ref.read_text())["law"]["setpoints"]["fining on fuel"]
+    kp, ki = gain("glass_furnace", "Kp"), gain("glass_furnace", "Ki")
+    steps, last = int(days * 86400 / p.delta_t), int(2 * 86400 / p.delta_t)
+    keys = jax.random.split(jax.random.PRNGKey(1), steps)
+    _, s0 = env.reset_env(jax.random.PRNGKey(0), p)
+
+    def run(tilt):
+        a0 = E.to_action(s0.fuel, p, tilt=tilt)
+
+        def f(carry, k):
+            s, integral = carry
+            e = setpoint - P.sensors(s.plant, p.grid, p.plant)["fining"]
+            integral = integral + e * p.delta_t
+            a = a0.at[0].set(jnp.clip(a0[0] + kp * e + ki * integral, -1.0, 1.0))
+            _, s, _, _, _ = env.step_env(k, s, a, p)
+            terms = E.compute_reward_terms(s, p)
+            fining = P.sensors(s.plant, p.grid, p.plant)["fining"]
+            return (s, integral), jnp.stack(
+                [s.fuel, fining, terms["running"], terms["tracking"]]
+            )
+
+        out = jax.lax.scan(f, (s0, jnp.zeros(())), keys)[1]
+        return out[-last:].mean(0)
+
+    res = np.asarray(jax.jit(jax.vmap(run))(jnp.asarray(tilts)))
+    print(f"setpoint {setpoint:.4f}, {days} days, means over the last two")
+    for t, (fuel, fining, run_, track) in zip(tilts, res):
+        print(f"tilt {t:+.2f}: fuel {fuel:.4f} kg/s, fining {fining:.4f},"
+              f" running {run_:.3f}, tracking {track:.3f}, cost {run_ + track:.3f}")  # fmt: skip
+    best = int(np.argmin(res[:, 2] + res[:, 3]))
+    print(f"least cost at tilt {tilts[best]:+.2f}")
+
+
 if __name__ == "__main__" and sys.argv[1] == "tune":
     tune(sys.argv[2])
+elif __name__ == "__main__" and sys.argv[1] == "tilt":
+    tilt_scan(int(sys.argv[2]) if len(sys.argv) > 2 else 40)
 elif __name__ == "__main__":
     days = int(sys.argv[2]) if len(sys.argv) > 2 else 30
     fuel, q, s, crown, canal = settle(days)

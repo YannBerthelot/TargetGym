@@ -91,50 +91,11 @@ class FourTankParams(EnvParams):
     # charter's convention for a plant with no trip (B5).
     failure_cost: float = 0.0
     restart_steps: int = 1
-    #: The oracle's best hold: not measured on this rig yet.
+    #: The oracle's best hold: not measured on this rig.
     rho_floor_tracking: float = 0.0
     rho_floor: float = 0.0
     #: True where e_floor is a resolution, not a measured or certified floor.
     floor_is_documented_minimum: bool = True
-
-
-#: Units of the FourTankParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "g": "m/s^2",
-    "gamma1": "-",
-    "gamma2": "-",
-    "k1": "m^3/(V*s)",
-    "k2": "m^3/(V*s)",
-    "a1": "m^2",
-    "a2": "m^2",
-    "a3": "m^2",
-    "a4": "m^2",
-    "A1": "m^2",
-    "A2": "m^2",
-    "A3": "m^2",
-    "A4": "m^2",
-    "v_min": "V",
-    "v_max": "V",
-    "v_nominal": "V",
-    "h_max": "m",
-    "precision_floor": "m",
-    "setpoint_step": "m",
-    "setpoint_times": "steps",
-    "leak_fraction": "-",
-    "leak_duration": "steps",
-    "cup_volume": "m^3",
-    "window_events": "-",
-    "event_shares": "-",
-    "event_hold": "s",
-    "e_floor": "m",
-    "reward_version": "-",
-    "e_tol": "m",
-    "tracking_exponent": "-",
-    "failure_cost": "reward",
-    "restart_steps": "steps",
-    "rho_floor_tracking": "reward",
-    "rho_floor": "reward",
-}
 
 
 @struct.dataclass
@@ -296,9 +257,8 @@ def _safe_sqrt(x):
     Torricelli outflow goes as the square root of the level, and a tank can sit
     empty. Written as ``jnp.sqrt(jnp.maximum(h, 0.0))`` the forward value is
     right, but the reverse-mode derivative is not: d(sqrt)/dx is infinite at
-    zero, and the clamp contributes a zero, so the product is NaN. That NaN then
-    poisons the whole gradient -- which is why gradient-based PID tuning on this
-    plant returned NaN gains while its loss evaluated perfectly well.
+    zero, and the clamp contributes a zero, so the product is NaN and poisons
+    the whole gradient.
 
     The nested ``where`` is the standard remedy: the inner one keeps the value
     passed to ``sqrt`` away from zero along the differentiated path, and the
@@ -363,12 +323,10 @@ def compute_next_state(
     )
 
 
-# Deliberately not jitted. It was decorated with
-# ``@partial(jax.jit, static_argnames=["params"])``, which keys the compilation
-# cache on the params object: a fresh ``Params(...)`` -- what every sweep, tuner
-# and MPC builds -- was a cache miss and a full recompile, measured at ~1600x the
-# cost of a cached call. Callers that want it fused already jit ``step_env``,
-# which traces this inline.
+# Deliberately not jitted: a jit with static ``params`` keys its cache on the
+# params object, so every fresh ``Params(...)`` a sweep, tuner or MPC builds
+# recompiles, about 1600x a cached call. Callers that want it fused jit
+# ``step_env``, which traces this inline.
 def get_obs(state: FourTankState, params: FourTankParams):
     return jnp.array(
         [state.h1, state.h2, state.h3, state.h4, state.target_h1, state.target_h2]
@@ -418,13 +376,8 @@ def compute_reward_v1(state: FourTankState, params: FourTankParams, xp=jnp):
     Tracking is log-scaled (``utils.log_scaled_reward``): every halving of the
     error is worth the same increment, from the plant's operating envelope down
     to ``precision_floor``, the finest error its instrument can resolve. Below
-    that the reward stops paying, because further "improvement" is noise.
-
-    This replaced a clipped squared band, which was flat -- exactly zero, no
-    gradient -- for any error outside the band, and which stopped
-    discriminating just where a good controller operates. See
-    docs/reward-shaping.md.
-
+    that the reward stops paying, because further "improvement" is noise
+    (docs/reward-shaping.md).
     """
     span = params.h_max
     r1 = log_scaled_reward(

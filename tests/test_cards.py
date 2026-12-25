@@ -105,6 +105,23 @@ def test_a_card_says_the_job_the_score_and_the_baselines(recorded, tmp_path):
         assert f"- {item}" in text
 
 
+def test_a_card_says_the_seeds_of_a_line_run_on_fewer_and_its_mpc(recorded, tmp_path):
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    rec["lines"]["mpc"]["seeds"] = [200, 201, 202, 203]
+    path.write_text(json.dumps(rec))
+    inputs = {**INPUTS, "mpc": "The MPC re-plans every second."}
+    text = cards.card(TASK, inputs, records=recorded, manifests=tmp_path / "none")
+    assert (
+        "MPC on the observation ran on seeds 200 to 203 of each scenario alone, "
+        "against the expert on the same windows." in text
+    )
+    assert "The MPC re-plans every second." in text
+    plain = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "MPC on the observation ran on" in plain
+    assert "re-plans" not in plain
+
+
 def test_a_card_says_which_prices_are_sourced(recorded, tmp_path):
     text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
     scored = tg.make(TASK)[1]
@@ -123,6 +140,36 @@ def test_a_card_names_the_owner_who_let_a_price_stay_unsourced(recorded, tmp_pat
     assert "1 of 2 prices have a published source." in text
     assert "The rest stay unsourced (owner, 2026-11-29)." in text
     assert "A task waits until every one does" not in text
+
+
+def test_a_card_names_the_stack_its_lines_were_recorded_on(recorded, tmp_path):
+    """Contract (owner, 2026-11-30): a record and its card name the Python and the
+    JAX its lines ran on; a record that does not say gives no such sentence."""
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "recorded on Python" not in text
+    rec = json.loads((recorded / f"{TASK}.json").read_text())
+    for line in rec["lines"].values():
+        line["stack"] = {"python": "3.14.10", "jax": "0.11.2"}
+    (recorded / f"{TASK}.json").write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "Every line was recorded on Python 3.14.10 and JAX 0.11.2." in text
+    rec["lines"]["mpc"]["stack"] = {"python": "3.13.18", "jax": "0.6.2"}
+    (recorded / f"{TASK}.json").write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "The lines were recorded on Python 3.14.10 and JAX 0.11.2 (" in text
+    assert "MPC on the observation: Python 3.13.18 and JAX 0.6.2" in text
+
+
+def test_a_card_says_how_its_version_came_to_be_under_its_status(recorded, tmp_path):
+    """Contract (owner, 2026-12-01): a version no release shipped keeps its
+    number when it changes, and its card says so where it gives its status."""
+    note = "Frozen again in place on 2026-12-01, on its measured noise floor."
+    plain = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    text = cards.card(
+        TASK, {**INPUTS, "history": note}, records=recorded, manifests=tmp_path / "none"
+    )
+    assert note not in plain
+    assert note in text.split("## The job")[0]
 
 
 def test_the_gymnasium_id_appears_once_frozen(recorded, tmp_path):
@@ -226,6 +273,67 @@ def test_a_breakdown_the_record_does_not_bear_out_is_refused(
         cards.card(TASK, inputs, records=recorded, manifests=tmp_path / "none")
 
 
+def test_a_breakdown_of_a_line_run_on_fewer_seeds_takes_the_expert_on_them(
+    recorded, tmp_path
+):
+    """A line run on fewer seeds (record_v1.LINE_SEEDS) is compared with the
+    expert on its own windows, as its saving is: the expert's column sums to
+    the line's J_reference there, not to the expert's J over every seed."""
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    # On seeds 200 and 201 the expert costs 3.5; over every seed, 3.
+    rec["lines"]["mpc"].update(seeds=[200, 201], J_reference=3.5)
+    path.write_text(json.dumps(rec))
+    on_its_seeds = {
+        "Plan not taken": {"expert": 2.5, "mpc": 1.262},
+        "Effluent": {"expert": 1.0, "mpc": 1.369},
+    }
+    inputs = {**INPUTS, "breakdown": {"source": "a probe", "terms": on_its_seeds}}
+    text = cards.card(TASK, inputs, records=recorded, manifests=tmp_path / "none")
+    assert "| Total | 3.5 | 2.631 | +100.0 % |" in text
+    assert (
+        "Both columns are on seeds 200 to 201, the ones MPC on the observation "
+        "ran on." in text
+    )
+    with pytest.raises(SystemExit, match="sum to 3,"):
+        cards.card(
+            TASK,
+            {**INPUTS, "breakdown": BREAKDOWN},
+            records=recorded,
+            manifests=tmp_path / "none",
+        )
+
+
+@pytest.mark.parametrize(
+    "allotted, says",
+    [
+        ({}, "in 1234.5 s on 192 cores (cpu,"),
+        ({"allotted": None}, "in 1234.5 s on 192 cores (cpu,"),
+        (
+            {"allotted": 8},
+            "in 1234.5 s on 8 CPUs allotted by labd, of the 192 it could run on (cpu,",
+        ),
+    ],
+)
+def test_a_card_says_the_cpus_labd_allotted_a_training_run(
+    recorded, tmp_path, allotted, says
+):
+    """Contract (pilot, 2026-12-07): a learned line's sentence gives the CPUs
+    labd allotted its training job beside the CPUs it could run on; a run with no
+    allotment, or recorded before runs said, gives the CPUs it could run on."""
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    machine = {"cpu": "x86_64", "cores": 192, "jax": "0.11.2", "backend": "cpu"}
+    training = {"algorithm": "PPO", "library": "ajax", "version": "0.4.0"}
+    training |= {"runs": 30, "steps": 204_800, "training_seconds": 1234.5}
+    training["machine"] = machine | allotted
+    rec["lines"]["ppo"] = _line(-2.0, -3.0, -1.0, PER["nothing"])
+    rec["lines"]["ppo"]["training"] = training
+    path.write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert says in text
+
+
 def test_a_price_that_is_no_parameter_is_refused(recorded, tmp_path):
     wrong = {**INPUTS, "prices": [{"field": "no_such", "trades": "-", "unit": "-"}]}
     with pytest.raises(SystemExit, match="no_such"):
@@ -235,9 +343,9 @@ def test_a_price_that_is_no_parameter_is_refused(recorded, tmp_path):
 @pytest.mark.parametrize("source", sorted(cards.CARDS.glob("*.json")), ids=str)
 def test_every_card_is_current(source):
     text = cards.card(source.stem, json.loads(source.read_text()))
-    assert (
-        source.with_suffix(".md").read_text() == text
-    ), "run scripts/generate_cards.py"
+    assert source.with_suffix(".md").read_text() == text, (
+        "run scripts/generate_cards.py"
+    )
 
 
 @pytest.mark.parametrize(
@@ -275,3 +383,19 @@ def test_a_card_says_a_runs_end_charge(monkeypatch):
         text = cards._scoring_text(v1.manifest("reactor")["scoring"], "$")
         assert "a 7-day run of 20160 steps" in text and says in text
         assert ("credited" in text) == credit
+
+
+def test_a_card_says_which_steps_a_burn_in_leaves_unscored():
+    """An evaluation that skips its first steps and reads the rest (the kiln's
+    hour of burn-in, 120 of 700 steps) says so, and does not claim the whole
+    episode; one that skips none reads the whole episode."""
+    scoring = {
+        "evaluation": {"unscored_steps": 120, "scored_steps": None},
+        "run": None,
+        "seeds": list(range(200, 210)),
+    }
+    text = cards._scoring_text(scoring, "EUR")
+    assert "whole episode" not in text
+    assert "after its first 120 steps" in text
+    scoring["evaluation"]["unscored_steps"] = 0
+    assert "each whole episode" in cards._scoring_text(scoring, "EUR")

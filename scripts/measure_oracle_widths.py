@@ -13,7 +13,7 @@ quantity, with the widths found, plus one noise innovation's quantile.
 
 Writes ``data/oracle_widths/<task>.json`` for every task on the shared
 solver: its sites (none but the compressor's) and its dropped guards (T4).
-Run once, before the re-record; the file is in the oracle's fingerprint.
+Run it before re-recording the oracles: the file is in the oracle's fingerprint.
 
     uv run python scripts/measure_oracle_widths.py [--tasks cstr ...]
 """
@@ -108,8 +108,7 @@ GUARDS = {
         "inside [0, 1] below the trip",
     },
     "compressor_surge": {
-        "characteristic": "compressor_surge/env.py:314, the tangent past "
-        "phi_join (K9)"
+        "characteristic": "compressor_surge/env.py:314, the tangent past phi_join (K9)"
     },
 }
 
@@ -269,13 +268,18 @@ def _table_jumps(state, p):
     )
 
 
+#: The Betz limit, the scale of wind_turbine's recorded ``cp_floor`` width. The
+#: oracle no longer defines it since the plant was rebuilt on its Cp table.
+BETZ = 0.593
+
+
 def wind_sites(points) -> tuple[dict, list]:
     """Cp's floor, the table's two axes and the two rate limits, inside the
     right-hand side: each delta enters every evaluation of a step at once, the
     sensitivities of one step sharing their sign, against the electrical power;
     and the back-off of the speed limit."""
     from target_gym.energy.wind_turbine.env import electrical_power
-    from target_gym.energy.wind_turbine.oracle import BETZ, wind_model, wind_step
+    from target_gym.energy.wind_turbine.oracle import wind_model, wind_step
 
     spec = REGISTRY["wind_turbine"]
     env, p = spec.make_env(), float64(spec.make_test_params())
@@ -730,10 +734,10 @@ def hold_std(a: float, sigma: float, j: int) -> float:
 def noise_terms(name: str, points) -> list:
     """K11's noise term of each limit, in ``TaskModel.limits`` order: one
     innovation of the deviation, a field of the model's task data. For a task
-    in ``HOLD_NOISE``, the worst over j = 1..``uncorrected_steps`` of the limited quantity j
-    steps on, under a deviation held from the solve's start, with the std of
-    j innovations, s sqrt(sum_{m<j} a^2m): an upper bound on innovations
-    that arrive within the hold."""
+    in ``HOLD_NOISE``, the worst over j = 1..``uncorrected_steps`` of the
+    limited quantity j steps on, under a deviation held from the solve's start,
+    with the std of j innovations, s sqrt(sum_{m<j} a^2m): an upper bound on
+    innovations that arrive within the hold."""
     where, decay = NOISY[name]
     module, attr = where.split(":")
     build = getattr(importlib.import_module(module), attr)

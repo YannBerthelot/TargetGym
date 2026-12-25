@@ -2,9 +2,8 @@
 
 Kept apart from the expert (``experts.py``) so that each has a fingerprint of
 its own (``provenance.oracle_fingerprint``). Version 8 ships no oracle on the
-shared solver: the planner model of versions 5 to 7 moved one valve to track a
-setpoint, one for two moves and the production score is not written, and
-0.8.0 does not need it (owner, 2026-11-24; registry, ``baselines_note``).
+shared solver: none is written for two moves and the production score, and
+the task does not need one (registry, ``baselines_note``).
 """
 
 import math
@@ -20,24 +19,20 @@ def ceiling_margins(state, p):
     """The ceiling's margins (``pc_gym.foresight``), in tenths of a kelvin (the
     thermometry's resolution) backed off one tenth: the band's two edges and
     the interlock's temperature. The price is a step's product, what leaving
-    the band costs: priced at the trip's cost, 960 times steeper, L-BFGS-B
-    stalled against the wall (measured 2026-11-23)."""
+    the band costs. At the trip's cost, 960 times steeper, L-BFGS-B stalls
+    against the wall."""
     off = state.T - state.target_T
     edges = [p.T_band - off, p.T_band + off, p.T_trip - state.T]
     return jnp.stack([e / p.e_floor - 1.0 for e in edges]), 1.0
 
 
-# -- The observation-only MPC (v1 item 5, as the owner read it on 2026-11-28) -----
+# -- The observation-only MPC (v1 item 5) ------------------------------------------
 
-#: What the filter estimates (``estimation.Estimator``): the reactant, which no
-#: analyser reads [REALITY.md]; the two temperatures and their instruments'
-#: history, the thermowell's lag and the jacket outlet's 2 min; the two hidden
-#: upsets, the activity lost (``event_size[1]``) and the feed's rise in reactant
-#: (``event_size[3]``), each held by the filter's model as a step that has already
-#: happened (``_known``), so a scheduled upset is never foreseen; and the feed's
-#: temperature, through its day's phase (``feed_phase``), which the model holds
-#: still over a plan. Left out, its error lands on the activity: on S1's 40 % loss
-#: the filter then held 48 % lost, eight of its stated spreads off.
+#: What the filter estimates (``estimation.Estimator``): the reactant (no
+#: analyser reads it), the two temperatures with their instruments' history, the
+#: two hidden upsets (``event_size[1]``, ``event_size[3]``) and the feed's
+#: temperature through its day's phase (``feed_phase``). Each upset is held as a
+#: step that has already happened (``_known``), so no upset is foreseen.
 FILTERED = (
     "C_a", "T", "T_j", "sensor_history", "event_size[1]", "event_size[3]",
     "feed_phase",
@@ -110,10 +105,9 @@ class ProductionMPC:
     it applies now may open it fully, so the plan settles where the valve keeps
     the rest in reserve, as valve position control does, and spends it only to
     correct (constraint tightening). With the water at its limit only the feed is
-    left, and a feed cut heats the reactor first: on the normal day of seed 205 a
-    plan at the limit drifted out of the band with the feed's warming day and
-    found no move back for hours. A cap on every move put it in the same corner
-    at 95 %."""
+    left, and a feed cut heats the reactor first, so a plan at the limit can
+    drift out of the band with the feed's warming day and find no move back. A
+    cap on every move, the first included, leads to the same corner."""
 
     def __init__(
         self, env, plan, horizon=None, block=4, rho=100.0, maxiter=200, backoff=None,
@@ -194,9 +188,9 @@ class ProductionMPC:
 
 
 def observation_only_mpc(env, params, plan, **kwargs):
-    """The MPC on the observation (v1 item 5, as the owner read it on 2026-11-28),
-    the line ``scripts/record_v1.py`` records: :class:`ProductionMPC` on ``plan``,
-    the planner's params, fed the shared estimator's belief in place of the true
+    """The MPC on the observation (v1 item 5), the line
+    ``scripts/record_v1.py`` records: :class:`ProductionMPC` on ``plan``, the
+    planner's params, fed the shared estimator's belief in place of the true
     state (``estimation.ObservationOnly``). Neither the filter nor the plan knows
     the scenario's event (``without_events``): the filter reads the disturbances
     the observation shows (``FILTERED``, ``random_walks``). ``params`` is the run's

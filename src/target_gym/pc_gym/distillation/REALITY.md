@@ -119,16 +119,22 @@ Keep both product impurities inside their zones, at the least reflux and boilup,
 
 ## Sources
 
-- [D1] S. Skogestad, "Dynamics and control of distillation columns: a tutorial introduction", Trans IChemE 75 Part A, 1997, 539-562. Submitted version read: https://skoge.folk.ntnu.no/publications/1997/dist_plenary/submitted_version/dist_plenary.pdf . Figures 5, 6 (p.15) and 18 (p.33) were looked at as images. Checked twice.
-- [D2] S. Skogestad, "MATLAB Distillation column model (Column A)", NTNU web page, https://skoge.folk.ntnu.no/book/matlab_m/cola/cola.html . Checked twice.
-- [D3] J. Riggs, "Distillation: Inferential Temperature Control & Single-Ended Control", Control Guru (practitioner training material by a Texas Tech professor and industrial consultant), https://controlguru.com/distillation-inferential-temperature-control-single-ended-control/ . Checked twice.
-- [D4] A. I. Hinojosa, D. Odloak, "Using Dynsim to study the implementation of advanced control in a Propylene/Propane Splitter", IFAC DYCOPS 2013, Mumbai, pp. 33-38, https://skoge.folk.ntnu.no/prost/proceedings/dycops2013-and-cab2013/media/DYCOPS/files/0039.pdf . Page 5 (Fig. 1, G2 matrix, Tables 1 and 2) looked at as an image. Only G2 comes from plant step tests; the closed-loop runs are simulations. Checked twice.
-- [D5] M. H. Beauford (Phillips Petroleum), "Inferential correction of composition for a distillation analyzer", US Patent 5,464,504, 1995, https://patents.google.com/patent/US5464504 . Checked twice.
-- [D6] J. Cahill (Emerson), "Early Detection of Distillation Column Flooding Conditions", 1 Aug 2012, on R. Pihlaja's field test with the University of Texas Separations Research Program, https://www.emersonautomationexperts.com/2012/measurement/pressure/early-detection-of-distillation-column-flooding-conditions . Vendor blog. Checked twice.
+Sources [D1] to [D6] were each fetched twice, and the second fetch confirmed every statement cited from them.
+
+- [D1] S. Skogestad, "Dynamics and control of distillation columns: a tutorial introduction", Trans IChemE 75 Part A, 1997, 539-562. Submitted version read: https://skoge.folk.ntnu.no/publications/1997/dist_plenary/submitted_version/dist_plenary.pdf . Figures 5, 6 (p.15) and 18 (p.33) were looked at as images.
+- [D2] S. Skogestad, "MATLAB Distillation column model (Column A)", NTNU web page, https://skoge.folk.ntnu.no/book/matlab_m/cola/cola.html .
+- [D3] J. Riggs, "Distillation: Inferential Temperature Control & Single-Ended Control", Control Guru (practitioner training material by a Texas Tech professor and industrial consultant), https://controlguru.com/distillation-inferential-temperature-control-single-ended-control/ .
+- [D4] A. I. Hinojosa, D. Odloak, "Using Dynsim to study the implementation of advanced control in a Propylene/Propane Splitter", IFAC DYCOPS 2013, Mumbai, pp. 33-38, https://skoge.folk.ntnu.no/prost/proceedings/dycops2013-and-cab2013/media/DYCOPS/files/0039.pdf . Page 5 (Fig. 1, G2 matrix, Tables 1 and 2) looked at as an image. Only G2 comes from plant step tests; the closed-loop runs are simulations.
+- [D5] M. H. Beauford (Phillips Petroleum), "Inferential correction of composition for a distillation analyzer", US Patent 5,464,504, 1995, https://patents.google.com/patent/US5464504 .
+- [D6] J. Cahill (Emerson), "Early Detection of Distillation Column Flooding Conditions", 1 Aug 2012, on R. Pihlaja's field test with the University of Texas Separations Research Program, https://www.emersonautomationexperts.com/2012/measurement/pressure/early-detection-of-distillation-column-flooding-conditions . Vendor blog.
 
 - [D7] Distillation column design chapter, Taylor and Francis, book 9780429107290, chapter 10.1201/b10875-7, https://www.taylorfrancis.com/books/9780429107290/chapters/10.1201/b10875-7 . Fetched once, 2026-11-08, as a search-engine extract; the page itself returns 403 to the reader, so the re-fetch check could not be made (for the owner to open). The extract: with an upper limit of 1,000 ppm heavy key in the distillate and a standard deviation of 100 ppm, the desired impurity may be 700 ppm, 3 standard deviations below the limit; a second example puts a 32 % limit with a 0.2 % standard deviation.
 
 - [D8] M. G. Jacobsen, S. Skogestad, "Active constraint regions for optimal operation of distillation columns", Ind. Eng. Chem. Res. 51 (2012) 2963-2973, https://skoge.folk.ntnu.no/publications/2012/jacobsen_active-constraints-part2-distillation/ie201220m.pdf . Fetched twice on 2026-11-09, byte-identical. Column A (41 stages, feed on 21, alpha 1.5, zF 0.5): J = pF F + pV V - pD D - pB B with pF = pB = 1 $/mol, pD = 2 $/mol and pV 0.01 to 0.02 $/mol (Table 1, p. 2965); for hydrocarbons "pV/pF should be about 0.01" since combustion heat is about 100 times vaporization heat (p. 2965). With cheap energy the bottoms' spec is inactive and the bottoms are over-purified, moving light key to the distillate; past its spec the distillate's purity is give-away (p. 2966).
+
+- [D9] Argus Propylene, Issue 25-189, Friday 3 October 2025 (sample report), https://view.argusmedia.com/rs/584-BUW-606/images/CHE-Sample-Report-Argus%20Propylene%20%282025-10-03%29.pdf?version=0 . Fetched twice on 2026-11-23, same size; pages 1 to 3 read as images. "US contract pricing, monthly, Sep" (p. 2): polymer grade 35.50 cents/lb (783 $/t) for September and August and 37.50 (827) for July; chemical grade 34.00 (750), 34.00 (750) and 36.00 (794). So chemical grade sold 1.50 cents/lb under polymer grade in each of the three months, 4.0 to 4.2 % of its price. The same page gives a C3 fuel value of 15.50 to 16.50 cents/lb, so polymer-grade propylene stood at about 2.2 times the fuel value, against D8's 2.
+
+- [D10] D. C. White (Emerson Process Management), "Optimize Energy Use in Distillation", Chemical Engineering Progress, March 2012, pp. 35-41, https://www.aiche.org/sites/default/files/cep/20120335.pdf . Fetched twice on 2026-11-23, byte-identical; read page by page. The usual valuation of better control: reduce the controlled variable's spread, then move the operating target toward the specification limit (p. 36, Fig. 2); with a linear value and a constant mean a smaller spread alone earns nothing, the gain "comes from moving the average operating point" (p. 37). Products are priced in tiers, on spec and off spec (Table 1, p. 37: an assumed case study, 60 and 40 $/bbl for the top product, 80 and 60 for the bottoms). "At lower energy prices, the optimum reflux is actually unconstrained", and reflux 50 % over its optimum is common and costs the case study "in excess of $500,000/yr" (p. 39). DOE's estimate: more than 40,000 columns in North America, about 40 % of the energy of refining and bulk chemical plants (p. 35).
 
 ## For the owner to open by hand
 
@@ -139,33 +145,29 @@ Keep both product impurities inside their zones, at the least reflux and boilup,
 - S. Skogestad, M. Morari, "Understanding the dynamic behavior of distillation columns", Ind. Eng. Chem. Res. 27, 1988 (paywalled). The original Column A paper.
 - Fortuna, Graziani, Xibilia, "Soft sensors for product quality monitoring in debutanizer distillation columns", Control Engineering Practice 13, 2005 (paywalled). A search snippet says the GC delay is 30 to 75 min; check it in the paper.
 
-## How often each window occurs (2026-11-08)
+## How often each window occurs
 
 How often a normal day and each bad day occur: not found in the sources read.
 
-### Stream numbers, second search (2026-11-11)
+### Stream numbers
 
-A second search looked for plant records, operator surveys and standards on
-how long a plant runs between upsets and how long each upset lasts. Every
-figure below was read once and confirmed on a second fetch.
+Searched plant records, operator surveys and standards for how long a plant
+runs between upsets and how long each upset lasts. Every figure below was
+confirmed on a second fetch.
 
 - **A normal day.** The ASM consortium's visits to large process plants found
   that abnormal situations "occur almost on a daily basis in most large
   process" plants; most are small, and they are more likely during startup,
-  feed changes, product grade changes and shutdown [ST1, p. 3]. The stream's
-  normal regime keeps its day, now sourced for a large plant.
+  feed changes, product grade changes and shutdown [ST1, p. 3].
 - **A shift.** Most US refineries have staffed process operations with two
   12-hour shifts since the 1990s, and 91.7 % of 351 refinery workers surveyed
   worked 12-hour shifts [ST2, pp. 118, 120]. Across 400 shift operations in
   all industries, 37 % ran 12-hour and 34 % 8-hour shifts [ST3]. Family range
-  8 to 12 h; the stream's 8 h is inside it. That an upset regime lasts a
-  shift, and brings one event a visit, is ours.
+  8 to 12 h. That an upset regime lasts a shift, and brings one event a visit,
+  is ours.
 - **Feed changes.** A refinery crude unit (Marifu No. 4) runs different crude
   slates "with crude switches occurring every 2-5 days" [ST4]. A crude unit
   is not this task's family (high-purity splitters), so the 8 h hold is kept.
-  For comparison, the stream's two composition regimes (weights 0.1 each, one
-  event per 8 h visit) start a composition step about every 40 h, each held
-  8 h; on a crude unit a new crude holds until the next switch, 2 to 5 days.
 - **Not found.** How often an upstream unit changes the feed rate.
 
 - [ST1] P. Bullemer, D. Reising, "Managing Human Reliability: An Abnormal

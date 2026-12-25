@@ -1,0 +1,447 @@
+{
+ "commit": "b97a7e0450be3a450318df41dab680460c6ba7e9",
+ "lines": {
+  "expert": {
+   "J": 3.7480309300541874,
+   "J_reference": 3.7480309300541874,
+   "beats_reference": false,
+   "commit": "8a6589d564c04b8e54d6ed71e1fdfb4ef433ce65",
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "saving": 0.0,
+   "saving_ci": [
+    0.0,
+    0.0
+   ],
+   "scenarios": [
+    {
+     "J_policy": 3.7984001149535174,
+     "J_reference": 3.7984001149535174,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.0315398821259654,
+     "saving": 0.0,
+     "scenario": "normal",
+     "weight": 0.7
+    },
+    {
+     "J_policy": 3.541464251577854,
+     "J_reference": 3.541464251577854,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.0471563391414958,
+     "saving": 0.0,
+     "scenario": "feed_rate_step",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 3.803551284611225,
+     "J_reference": 3.803551284611225,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.1196778602640265,
+     "saving": 0.0,
+     "scenario": "feed_composition_step",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 3.546492959678173,
+     "J_reference": 3.546492959678173,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.1294835653733635,
+     "saving": 0.0,
+     "scenario": "both_steps",
+     "weight": 0.1
+    }
+   ],
+   "scoring_seconds": 9.0,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 1.0,
+   "worst": "normal"
+  },
+  "mpc": {
+   "J": 3.498845780628919,
+   "J_reference": 3.7480309300541874,
+   "beats_reference": true,
+   "commit": "b97a7e0450be3a450318df41dab680460c6ba7e9",
+   "episodes": {
+    "hosts": {
+     "scool-bob (AMD EPYC 9454 48-Core Processor)": 40
+    },
+    "one_host": true
+   },
+   "probability_of_improvement": 1.0,
+   "read_state": false,
+   "saving": 0.06648428310106413,
+   "saving_ci": [
+    0.06568376682855004,
+    0.06727256730342523
+   ],
+   "scenarios": [
+    {
+     "J_policy": 3.5466583865880965,
+     "J_reference": 3.7984001149535174,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.0315398821259654,
+     "saving": 0.0662757268183427,
+     "scenario": "normal",
+     "weight": 0.7
+    },
+    {
+     "J_policy": 3.310505340218544,
+     "J_reference": 3.541464251577854,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.0471563391414958,
+     "saving": 0.06521565515066519,
+     "scenario": "feed_rate_step",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 3.542407605051994,
+     "J_reference": 3.803551284611225,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.1196778602640265,
+     "saving": 0.06865785683389913,
+     "scenario": "feed_composition_step",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 3.308936154901981,
+     "J_reference": 3.546492959678173,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.1294835653733635,
+     "saving": 0.0669835827892773,
+     "scenario": "both_steps",
+     "weight": 0.1
+    }
+   ],
+   "scoring_seconds": 7.4,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "worst": "feed_rate_step"
+  },
+  "nothing": {
+   "J": 4.539546270054579,
+   "J_reference": 3.7480309300541874,
+   "beats_reference": false,
+   "commit": "b97a7e0450be3a450318df41dab680460c6ba7e9",
+   "probability_of_improvement": 0.0,
+   "read_state": true,
+   "saving": -0.2111816457152207,
+   "saving_ci": [
+    -0.27965575938621523,
+    -0.14231920546419663
+   ],
+   "scenarios": [
+    {
+     "J_policy": 3.921685223579407,
+     "J_reference": 3.7984001149535174,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.0315398821259654,
+     "saving": -0.032457114810138465,
+     "scenario": "normal",
+     "weight": 0.7
+    },
+    {
+     "J_policy": 5.549471873164176,
+     "J_reference": 3.541464251577854,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.0471563391414958,
+     "saving": -0.566999263282604,
+     "scenario": "feed_rate_step",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 6.1375986505746845,
+     "J_reference": 3.803551284611225,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.1196778602640265,
+     "saving": -0.6136495057676161,
+     "scenario": "feed_composition_step",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 6.256595611751079,
+     "J_reference": 3.546492959678173,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.1294835653733635,
+     "saving": -0.7641641144887072,
+     "scenario": "both_steps",
+     "weight": 0.1
+    }
+   ],
+   "scoring_seconds": 32.1,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "worst": "both_steps"
+  },
+  "ppo": {
+   "J": 6.843795569484233,
+   "J_reference": 3.7480309300541874,
+   "beats_reference": false,
+   "commit": "8a6589d564c04b8e54d6ed71e1fdfb4ef433ce65",
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "run_savings": [
+    -0.8528093308927833,
+    -0.8257834099767136,
+    -0.729698202374379,
+    -0.8780546897071662,
+    -0.8215528116926356,
+    -0.60223419772061,
+    -0.9614145906250207,
+    -0.8377235800840859,
+    -0.8763630838139282,
+    -0.7732096347636084,
+    -0.851175255754874,
+    -0.8023818958185107,
+    -0.831931219697398,
+    -0.861446307696708,
+    -0.8269124313367688,
+    -0.895839731329525,
+    -0.8352751612670628,
+    -0.8832905478607294,
+    -0.849022870649685,
+    -0.8784800268744455,
+    -0.8347087709101202,
+    -0.7766257985199487,
+    -0.826307774518896,
+    -0.6905151787366115,
+    -0.8506482393097463,
+    -0.845309539024848,
+    -0.7034090743824166,
+    -0.8459853068238292,
+    -0.8597231465029886,
+    -0.8712964632446425
+   ],
+   "saving": -0.8259709423970227,
+   "saving_ci": [
+    -0.8587220324382595,
+    -0.7869943967397905
+   ],
+   "scenarios": [
+    {
+     "J_policy": 6.974456899390617,
+     "J_reference": 3.7984001149535174,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.0315398821259654,
+     "saving": -0.8361564575394835,
+     "scenario": "normal",
+     "weight": 0.7
+    },
+    {
+     "J_policy": 6.573516514941057,
+     "J_reference": 3.541464251577854,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.0471563391414958,
+     "saving": -0.8561578059166659,
+     "scenario": "feed_rate_step",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 6.592065477259954,
+     "J_reference": 3.803551284611225,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.1196778602640265,
+     "saving": -0.7331343746910339,
+     "scenario": "feed_composition_step",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 6.4511754069070015,
+     "J_reference": 3.546492959678173,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.1294835653733635,
+     "saving": -0.8190295258593758,
+     "scenario": "both_steps",
+     "weight": 0.1
+    }
+   ],
+   "scoring_seconds": 63.9,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "training": {
+    "algorithm": "PPO",
+    "library": "ajax",
+    "machine": {
+     "backend": "cpu",
+     "cores": 32,
+     "cpu": "x86_64",
+     "jax": "0.11.2"
+    },
+    "runs": 30,
+    "settings": {
+     "batch_size": 256,
+     "n_envs": 16,
+     "n_epochs": 4,
+     "n_steps": 64,
+     "normalize_observations": true,
+     "normalize_rewards": true
+    },
+    "steps": 204800,
+    "training_seconds": 175.5,
+    "version": "0.5.0"
+   },
+   "worst": "feed_rate_step"
+  },
+  "sac": {
+   "J": 9.406460328084329,
+   "J_reference": 3.7480309300541874,
+   "beats_reference": false,
+   "commit": "8a6589d564c04b8e54d6ed71e1fdfb4ef433ce65",
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "run_savings": [
+    -0.8642220805031191,
+    -2.0217372364621435,
+    -1.5844876064510323,
+    -1.4671433089748374,
+    -1.787346477498184,
+    -2.0018153329317174,
+    -1.925374528663335,
+    -1.1902515364643396,
+    -0.9467966262502465,
+    -1.8364560775744265,
+    -0.9607019179701393,
+    -1.9789773685393395,
+    -1.4276033944397408,
+    -1.1519561025495353,
+    -1.009896840363926,
+    -1.69228765826549,
+    -1.1514550079520927,
+    -2.2847913651705527,
+    -0.8830766942318697,
+    -1.8604840102525464,
+    -1.1348577598940266,
+    -1.4780469142894428,
+    -1.3213977889203772,
+    -1.7109202412592412,
+    -1.3789048485055595,
+    -1.9410507684734082,
+    -1.2277539373093207,
+    -1.4048327581971565,
+    -1.664492848934365,
+    -2.002097900037789
+   ],
+   "saving": -1.5097072312443105,
+   "saving_ci": [
+    -1.6566126507541816,
+    -1.3602441973303832
+   ],
+   "scenarios": [
+    {
+     "J_policy": 9.469431723946332,
+     "J_reference": 3.7984001149535174,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.0315398821259654,
+     "saving": -1.493005327866102,
+     "scenario": "normal",
+     "weight": 0.7
+    },
+    {
+     "J_policy": 9.169188217337927,
+     "J_reference": 3.541464251577854,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.0471563391414958,
+     "saving": -1.5890952346201752,
+     "scenario": "feed_rate_step",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 9.48578487920165,
+     "J_reference": 3.803551284611225,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.1196778602640265,
+     "saving": -1.49392848141161,
+     "scenario": "feed_composition_step",
+     "weight": 0.1
+    },
+    {
+     "J_policy": 9.12360811667939,
+     "J_reference": 3.546492959678173,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": 1.1294835653733635,
+     "saving": -1.5725718957883714,
+     "scenario": "both_steps",
+     "weight": 0.1
+    }
+   ],
+   "scoring_seconds": 87.8,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "training": {
+    "algorithm": "SAC",
+    "library": "ajax",
+    "machine": {
+     "backend": "cpu",
+     "cores": 32,
+     "cpu": "x86_64",
+     "jax": "0.11.2"
+    },
+    "runs": 30,
+    "settings": {},
+    "steps": 204800,
+    "training_seconds": 8707.7,
+    "version": "0.5.0"
+   },
+   "worst": "feed_rate_step"
+  }
+ },
+ "parts": {
+  "plant": "0935dc33ecb27577",
+  "reference": "85469af8ea1386b5",
+  "scoring": "8b7f5625b2a6c75d"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "distillation-v9",
+ "task": "distillation",
+ "weights": {
+  "both_steps": 0.1,
+  "feed_composition_step": 0.1,
+  "feed_rate_step": 0.1,
+  "normal": 0.7
+ }
+}

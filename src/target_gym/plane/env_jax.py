@@ -20,7 +20,6 @@ from target_gym.plane.dynamics import (
     overspeed,
     read_angles,
     scheduled_airspeed,
-    total_wind_2d,
     trim_level,
 )
 from target_gym.plane.env import (
@@ -34,14 +33,13 @@ from target_gym.plane.env import (
     compute_reward,
     compute_reward_terms,
     get_obs,
+    stored_value,
     target_airspeed,
+    wind_on,
 )
 
 # Both panels come from target_gym.render_aircraft, the kit every aircraft
-# environment draws with. There used to be a second, older pygame scene in
-# rendering.py, kept on the grounds that it was faster per frame; nothing
-# imported it, and once the aircraft renderers were unified it was drawing in a
-# style that matched nothing else shipped, so it is gone.
+# environment draws with.
 from target_gym.plane.rendering_console import _render
 from target_gym.plane.stream_events import (
     carry,
@@ -54,6 +52,24 @@ from target_gym.plane.stream_events import (
     start_zone,
 )
 from target_gym.video import SavesVideo
+
+#: Salt for the wave's draws, apart from every other draw a reset makes.
+_WAVE = 0x57415645
+
+
+def _draw_wave(key, onset_low, onset_high, air_speed, params):
+    """``(start s, end s, downdraft m/s, tailwind m/s)`` of a mountain wave met
+    between ``onset_low`` and ``onset_high``: its sizes drawn over the scenario's
+    ranges, its length ``wave_length`` of track at ``air_speed``."""
+    k_onset, k_draft, k_shear = jax.random.split(key, 3)
+    start = jax.random.uniform(k_onset, minval=onset_low, maxval=onset_high)
+    draft = jax.random.uniform(
+        k_draft, minval=params.wave_draft_range[0], maxval=params.wave_draft_range[1]
+    )
+    shear = jax.random.uniform(
+        k_shear, minval=params.wave_shear_range[0], maxval=params.wave_shear_range[1]
+    )
+    return start, start + params.wave_length / air_speed, draft, shear
 
 
 class Airplane2D(
@@ -78,6 +94,10 @@ class Airplane2D(
         "zone_start",
         "zone_end",
         "zone_sigma",
+        "wave_start",
+        "wave_end",
+        "wave_draft",
+        "wave_shear",
         "m",
         "fuel",
         "cleared_speed",
@@ -93,7 +113,17 @@ class Airplane2D(
     #: size, the sinusoid wraps on whole periods.
     STREAM_READY = True
     #: What a new sortie flies into: the weather carries on (S1b).
-    WEATHER = ("zone_start", "zone_end", "zone_sigma", "gust_x", "gust_z")
+    WEATHER = (
+        "zone_start",
+        "zone_end",
+        "zone_sigma",
+        "gust_x",
+        "gust_z",
+        "wave_start",
+        "wave_end",
+        "wave_draft",
+        "wave_shear",
+    )
 
     registry_name: str = "plane"
 
@@ -133,11 +163,10 @@ class Airplane2D(
         # observe_wind=True  -> wind (wind_x, wind_z) is appended to the obs
         #                       (a fully-observable baseline / feedforward case).
         self.observe_wind = observe_wind
-        # Ten, not nine: the commanded airspeed is appended to the
-        # observation whether or not it is being scored, so the shape does not
-        # depend on a reward weight. Twelve with the wind sensor.
-        # Twelve with airspeed and normal acceleration, the air data and IRS
-        # readings an autopilot has (rule 16); fourteen with the wind sensor.
+        # The commanded airspeed is appended to the observation whether or not it is
+        # scored, so the shape does not depend on a reward weight. The observation holds
+        # ten fields, plus airspeed and normal acceleration, the air data and IRS
+        # readings an autopilot has (rule 16): twelve, fourteen with the wind sensor.
         self.obs_shape = (14,) if observe_wind else (12,)
         self.positions_history = []
         self.integration_method = integration_method
@@ -148,9 +177,10 @@ class Airplane2D(
         # cruise (ours: long enough for one turbulence zone of up to 30 min
         # with calm on either side when it is shorter [BEA447 Figure 24]).
         band = 65.0 * 0.3048  # +-65 ft [RVSM A.4.1.4]
-        # Cruise levels FL290 to FL370 (Amendment 3): RVSM airspace, where the
-        # band applies [RVSM], clear of the 39 100 ft maximum altitude [TCDS].
-        levels = (29_000.0 * 0.3048, 37_000.0 * 0.3048)
+        # Cruise levels FL290 to FL350: RVSM airspace, where the band applies
+        # [RVSM], up to the recommended maximum altitude of 73.5 t, where the
+        # plant keeps 300 ft/min at full thrust [SF21 p. 5; Amendment 5].
+        levels = (29_000.0 * 0.3048, 35_000.0 * 0.3048)
         return PlaneParams(
             max_steps_in_episode=1800,
             target_altitude_range=levels,
@@ -161,12 +191,11 @@ class Airplane2D(
             e_floor=band,
             e_tol=band,
             speed_band_cost=True,
-            # What the operator pays inside the bands, fuel and time by the
-            # cost index (owner, 2026-11-10; ``economy_cost``).
+            # What the operator pays inside the bands, fuel and time by the cost index
+            # (``economy_cost``).
             economy_weight=1.0,
-            # The bands cost nothing inside them; the economy term's best is
-            # not known until the oracle is rebuilt, so the floor stays at 0
-            # (never claimed reachable).
+            # The bands cost nothing inside them. The economy term's best is unknown, so
+            # the floor stays at 0 (never claimed reachable).
             rho_floor_tracking=0.0,
             rho_floor=0.0,
             # The ground is the one trip left (rule 14; REALITY.md finds no
@@ -195,6 +224,16 @@ class Airplane2D(
         params = self.default_params if params is None else params
         lever = (state.power - params.idle_power) / (1.0 - params.idle_power)
         return jnp.stack([2.0 * lever - 1.0, state.theta / PITCH_DEMAND_MAX])
+
+    def initial_action(self, state, params):
+        """Where the actuators start (``base.canonical_reset``): the trim the
+        reset flies, so a hidden plant's actuator memory starts there too."""
+        return self.trim_action(state, params)
+
+    def stored_value(self, state, params):
+        """The flight energy on the score's scale, which plane's evaluation
+        charges across the window (``plane.env.stored_value``)."""
+        return stored_value(state, params)
 
     def compute_reward(self, state, params):
         return compute_reward(state, params)
@@ -306,6 +345,13 @@ class Airplane2D(
             minval=params.zone_duration_range[0],
             maxval=params.zone_duration_range[1],
         )
+        wave_start, wave_end, wave_draft, wave_shear = _draw_wave(
+            jax.random.fold_in(zone_key, _WAVE),
+            params.wave_onset_range[0],
+            params.wave_onset_range[1],
+            air_speed,
+            params,
+        )
 
         state = PlaneState(
             x=0.0,
@@ -331,6 +377,10 @@ class Airplane2D(
             zone_start=zone_start,
             zone_end=zone_start + zone_length,
             zone_sigma=jnp.asarray(params.turbulence_sigma, jnp.float32),
+            wave_start=wave_start,
+            wave_end=wave_end,
+            wave_draft=wave_draft,
+            wave_shear=wave_shear,
             level_change_at=jnp.zeros((), jnp.int32),
         )
 
@@ -354,12 +404,25 @@ class Airplane2D(
         return pick(event_kind(k_kind, params), sortie, zone, task)
 
     def _task_event(self, state: PlaneState, key, params: PlaneParams):
-        """The task's own event in a stream; the altitude hold has none."""
-        return state
+        """The task's own event in a stream: the aircraft meets a mountain wave
+        now, of the scenario's sizes (zero outside the wave scenarios). One
+        still under way is left to finish."""
+        now = state.time * params.delta_t
+        start, end, draft, shear = _draw_wave(
+            key, now, now, airspeed(state, params), params
+        )
+        busy = (now >= state.wave_start) & (now < state.wave_end)
+        # The tailwind a past wave left stays: a new one adds to it.
+        return state.replace(
+            wave_start=jnp.where(busy, state.wave_start, start),
+            wave_end=jnp.where(busy, state.wave_end, end),
+            wave_draft=jnp.where(busy, state.wave_draft, draft),
+            wave_shear=jnp.where(busy, state.wave_shear, shear),
+        )
 
     def restart_plant(self, key, state: PlaneState, params: PlaneParams):
-        """After a crash, the sortie's replacement (long-strata R8; owner,
-        2026-11-11): established in cruise, level at the sortie's assigned level
+        """After a crash, the sortie's replacement (long-strata R8):
+        established in cruise, level at the sortie's assigned level
         and with its mass, both of which the outside world keeps
         (``OUTSIDE_WORLD``), so two policies keep meeting the same sorties. The
         hour of ``restart_steps`` prices the gap. ``plane/REALITY.md`` names no
@@ -384,8 +447,8 @@ class Airplane2D(
         state = read_angles(state, params, gamma=gamma)
         obs = get_obs(state, params, xp=jnp)
         if self.observe_wind:
-            # Realized wind = steady mean + altitude shear + current gust.
-            wx, wz = total_wind_2d(state.z, state.gust_x, state.gust_z, params)
+            # Realized wind = steady mean + altitude shear + gust + wave.
+            wx, wz = wind_on(state, params)
             obs = jnp.concatenate([obs, jnp.array([wx, wz])])
         return obs
 
@@ -510,19 +573,13 @@ class PlaneSine(Airplane2D):
 
     @property
     def default_params(self) -> PlaneParams:
-        # The scored configuration. 480 steps is two periods of the 240 s
-        # sinusoid: the first sheds the initial transient, the second is what
-        # a bandwidth probe reads.
-        #
-        # The amplitude is set by the climb rate: amplitude A and period T
-        # command a peak vertical rate of 2*pi*A/T. 300 m peaks at 7.9 m/s,
-        # inside the aircraft's 14.6 m/s best sustained climb, so the response
-        # is limited by the closed loop, not by the actuator saturating.
-        #
-        # ``c_hold`` is the PID's hold-phase airspeed deviation on the
-        # sinusoid. The altitude floor is an earlier oracle's hold, kept
-        # because the 1 m barometric resolution is within 1.5x of it; rho is
-        # the current oracle's lowest per-seed hold, 0.5285 m, in floor units
+        # The scored configuration. 480 steps is two periods of the 240 s sinusoid: the
+        # first sheds the initial transient, the second is what a bandwidth probe reads.
+        # The amplitude sets the peak vertical rate 2*pi*A/T: 300 m gives 7.9 m/s,
+        # inside the 14.6 m/s best sustained climb, so the closed loop limits the
+        # response, not actuator saturation. ``c_hold`` is the PID's hold-phase airspeed
+        # deviation on the sinusoid. ``e_floor`` is within 1.5x of the 1 m barometric
+        # resolution. rho is the oracle's lowest per-seed hold, 0.5285 m, in floor units
         # (`scripts/measure_hold.py`).
         rho = (0.5285 / 1.26) ** 2
         return PlaneParams(

@@ -14,9 +14,11 @@ fingerprint of each part its score depends on:
   shipped expert's gains and code for a task with no frozen reference.
 
 ``tests/test_v1_freeze.py`` fails when any part moves. A frozen task never
-changes: a change becomes ``<task>-v2`` beside it. The development stamps
-(``reactor-v10``) keep counting every change to the code, and a frozen task's
-manifest records the one it froze at.
+changes: a change becomes ``<task>-v2`` beside it. A refactor that
+``scripts/prove_identity.py`` proves leaves the task's computation unchanged
+updates the parts in place instead, and lists the proof under ``restamps``
+(docs/task-protocol.md, "Re-stamping a refactor in place"). The manifest records
+the development stamp (``reactor-v10``) the task froze at.
 
 ``import target_gym`` registers every frozen task with Gymnasium, so
 ``gymnasium.make("TargetGym/<task>-v1")`` finds it, on the episode its score
@@ -31,6 +33,7 @@ import dataclasses
 import datetime as _dt
 import hashlib
 import json
+import math
 import pathlib
 
 __all__ = ["FrozenTaskChanged", "NotReady", "changes", "freeze", "frozen", "gym_id"]
@@ -41,6 +44,9 @@ NAMESPACE = "TargetGym"
 MANIFESTS = pathlib.Path(__file__).resolve().parent / "data" / "v1"
 #: Each task's baselines (``scripts/record_v1.py``), the record a freeze reads.
 RECORDS = MANIFESTS.parent / "v1_records"
+#: The lines of a task outside the scored set that has a frozen reference
+#: (``scripts/record_v1.py``'s unscored mode): no freeze reads them.
+UNSCORED = MANIFESTS.parent / "unscored_lines"
 #: The baselines of item 4: doing nothing, the expert, the observation-only
 #: MPC, and PPO and SAC at one cheap budget.
 LINES = ("nothing", "expert", "mpc", "ppo", "sac")
@@ -67,13 +73,21 @@ def _digest(value) -> str:
 
 def scenario_names(task: str) -> dict[str, float]:
     """``task``'s scored scenarios with their weights, heaviest first: a task
-    scored on runs folds each dropped twin into the scenario named for it."""
+    scored on runs folds each dropped twin into the scenario named for it.
+
+    The declared shares are divided by their correctly rounded total
+    (``math.fsum``), which Python 3.12's ``sum`` gives and 3.11's does not, so
+    a frozen definition is the same on every Python. ``scenarios.weights``
+    keeps the plain sum: scenarios.py is in three plane tasks' version stamps,
+    and on 3.11 it differs from these weights by a rounding error at most."""
     from target_gym import registry, scenarios, scoring_runs
 
     if task in scoring_runs.PROTOCOLS:
         weights = scoring_runs.weights(task)
     else:
-        weights = scenarios.weights(registry.get(task))
+        declared = scenarios.suite(registry.get(task))
+        total = math.fsum(s.weight for s in declared)
+        weights = {s.name: s.weight / total for s in declared}
     return dict(sorted(weights.items(), key=lambda kv: -kv[1]))
 
 

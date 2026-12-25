@@ -17,27 +17,13 @@ from target_gym.experts.mpc import (
 # so an explicit ``lr_end=None`` (a fixed step) stays expressible.
 _TASK_DEFAULT = object()
 
-#: Solver settings per task, keyed by the environment class. They live here,
-#: not in the registry, because this file is in the four tasks' baseline
-#: fingerprint and the registry is not: a setting passed from the registry
-#: would change the oracle without staling its recorded scores.
-#:
+#: Solver settings per task, keyed by the environment class. They live here, not
+#: in the registry, because this file is in the four tasks' baseline fingerprint
+#: and the registry is not.
 #: The step decays geometrically from ``lr`` (0.05) to ``lr_end`` over each
-#: solve. A normalised descent cannot place an action closer than about its
-#: step to the optimum. At a fixed 0.05 for 50 iterations the planner held
-#: the circle 4.1 to 4.5 m off its altitude and 14.3 to 15.5 m off its path
-#: (the earlier hold rows). On the circle's protocol seeds 0 and 1, under
-#: the -v2 floors, the mean errors after the burn-in: the decay at 50
-#: iterations took them
-#: to 1.6 to 1.7 m and 4.6 to 7.6 m, and at 200 iterations to 0.86 to 1.0 m
-#: and 0.42 to 2.4 m. The figure-8 needs the 200: at 50 its protocol seed 0
-#: cost 3.3x the fixed step's (40 m excursions at the lobe tips, where the
-#: fixed step held a steady 15 m), at 200 it held 3.3 m. So does the
-#: racetrack: under the -v3 floors its protocol cost on seeds 0 to 2 is 4.58
-#: at 50 iterations (2.23, 7.54, 3.97) and 1.07 at 200 (0.960, 1.29, 0.962),
-#: zero trips either way, for 3.5x the compute per seed (11 to 14 min against
-#: 3.5 in the paired runs). The holds under the -v3 floors, the instrument
-#: resolutions, are in PHYSICS.md.
+#: solve, since a normalised descent cannot place an action closer than about
+#: its step to the optimum. The figure-8 and the racetrack need 200 iterations
+#: (PHYSICS.md, the oracle's holds).
 _TASK_SETTINGS = {
     "Plane3DHeading": dict(n_iter=200, lr_end=0.002),
     "Plane3DCircle": dict(n_iter=200, lr_end=0.002),
@@ -100,3 +86,18 @@ def make_plane3d_mpc(
         lr=lr,
         lr_end=lr_end,
     )
+
+
+def observation_only_mpc(env, params, plan):
+    """The MPC line ``scripts/record_v1.py`` records (v1 item 5): on
+    ``plane3d_racetrack``, the set-point planner on the shared estimator
+    (``plane3d.oracle_hold``; it plans the expert's set points, so its saving is
+    a lower bound on full control).
+    The other 3D tasks have none."""
+    from target_gym.plane3d.env_jax import Plane3DRacetrack
+
+    if not isinstance(env, Plane3DRacetrack):
+        raise LookupError(f"{type(env).__name__} has no observation-only MPC")
+    from target_gym.plane3d.oracle_hold import observation_only_mpc as hold
+
+    return hold(env, params, plan)

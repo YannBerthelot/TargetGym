@@ -1,0 +1,16 @@
+{
+ "commit": "ea3252ae6700da8f92537526c27a443607011a1f",
+ "dirty": false,
+ "env": "plane3d_circle-v7",
+ "expert": "2c8f26e7e051150c",
+ "fingerprint": "6dad2ba90ea23883",
+ "format": 1,
+ "generated": "2026-12-15T09:56:52+00:00",
+ "kind": "expert",
+ "params": {
+  "sensor_noise_scale": 1.0
+ },
+ "rung": "expert",
+ "stamp": "6471ab08befd466f",
+ "task": "plane3d_circle"
+}

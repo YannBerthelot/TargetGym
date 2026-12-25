@@ -285,7 +285,7 @@ def _draw_vessel(ax, state, params):
         ax,
         0.50,
         -0.10,
-        f"BORON {boron:.0f} ppm ●  ·  meter {meter:.0f} (late)" f"{drift}",
+        f"BORON {boron:.0f} ppm ●  ·  meter {meter:.0f} (late){drift}",
         color=_CYAN,
         size=7,
     )
@@ -405,7 +405,6 @@ def render_reactor(state, params, step, history):
             f"{meter:.0f} ppm",
             meter / (2.0 * p.boron_ref),
             _CYAN,
-            target_frac=0.5,
         ),
         rk.cost_gauge(history["reward"], p, "$"),
     ]

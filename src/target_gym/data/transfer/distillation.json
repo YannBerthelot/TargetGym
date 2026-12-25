@@ -1,0 +1,6263 @@
+{
+ "task": "distillation",
+ "commit": "d4e0670b519a92566d67c8cfe2fb90c6f021e5ee",
+ "v1_parts": {
+  "plant": "0935dc33ecb27577",
+  "reference": "85469af8ea1386b5",
+  "scoring": "8b7f5625b2a6c75d"
+ },
+ "design": {
+  "reference": {
+   "mean": 3.810170356075047,
+   "se": 0.00030174541492526805,
+   "trip_rate": 0.0,
+   "episodes": 1024,
+   "scenarios": {
+    "normal": {
+     "mean": 3.8000956783187574,
+     "se": 0.0003546660890878931,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_rate_step": {
+     "mean": 3.824399586911313,
+     "se": 0.0009525202768494612,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_composition_step": {
+     "mean": 3.805766099325847,
+     "se": 0.00040577535940886637,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "both_steps": {
+     "mean": 3.8708681262820024,
+     "se": 0.0013672846521603618,
+     "trip_rate": 0.0,
+     "episodes": 256
+    }
+   }
+  },
+  "null: constant 0.0": {
+   "mean": 20.715544685724193,
+   "se": 0.002267928235607612,
+   "trip_rate": 0.0,
+   "episodes": 1024,
+   "scenarios": {
+    "normal": {
+     "mean": 20.613654258847237,
+     "se": 0.0,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_rate_step": {
+     "mean": 20.716158548053354,
+     "se": 0.014120882665865624,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_composition_step": {
+     "mean": 20.947789749372753,
+     "se": 0.004323007008525095,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "both_steps": {
+     "mean": 21.195918747885152,
+     "se": 0.017212266885210797,
+     "trip_rate": 0.0,
+     "episodes": 256
+    }
+   }
+  },
+  "null: constant 0.5": {
+   "mean": 7.719734264219414,
+   "se": 0.0016024573949685985,
+   "trip_rate": 0.0,
+   "episodes": 1024,
+   "scenarios": {
+    "normal": {
+     "mean": 7.24955917596817,
+     "se": 0.0,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_rate_step": {
+     "mean": 8.89421795015689,
+     "se": 0.0029782694496340778,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_composition_step": {
+     "mean": 8.068149320650846,
+     "se": 0.0037309102072051346,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "both_steps": {
+     "mean": 9.488061139609197,
+     "se": 0.015296966705203467,
+     "trip_rate": 0.0,
+     "episodes": 256
+    }
+   }
+  },
+  "null: constant 1.0": {
+   "mean": 9.743550138783643,
+   "se": 0.0001216932321931572,
+   "trip_rate": 0.0,
+   "episodes": 1024,
+   "scenarios": {
+    "normal": {
+     "mean": 9.739441701173781,
+     "se": 0.0,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_rate_step": {
+     "mean": 9.754321986185385,
+     "se": 4.9549225171535954e-05,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_composition_step": {
+     "mean": 9.740059491014108,
+     "se": 7.990217527526708e-07,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "both_steps": {
+     "mean": 9.76502800242044,
+     "se": 0.0012159229054553194,
+     "trip_rate": 0.0,
+     "episodes": 256
+    }
+   }
+  },
+  "null: table": {
+   "mean": 9.485541775203313,
+   "se": 4.58657636992217e-05,
+   "trip_rate": 0.0,
+   "episodes": 1024,
+   "scenarios": {
+    "normal": {
+     "mean": 9.476932110190392,
+     "se": 0.0,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_rate_step": {
+     "mean": 9.50675898312591,
+     "se": 8.803273242808186e-05,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_composition_step": {
+     "mean": 9.477578375469893,
+     "se": 7.163479674963507e-07,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "both_steps": {
+     "mean": 9.532555622104555,
+     "se": 0.0004501294845243082,
+     "trip_rate": 0.0,
+     "episodes": 256
+    }
+   }
+  },
+  "nothing": {
+   "mean": 5.148482040189673,
+   "se": 0.0015067469590699708,
+   "trip_rate": 0.0,
+   "episodes": 1024,
+   "scenarios": {
+    "normal": {
+     "mean": 3.9216935634613037,
+     "se": 0.0,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_rate_step": {
+     "mean": 7.797184387492016,
+     "se": 0.0057890216116438485,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "feed_composition_step": {
+     "mean": 7.358697080456186,
+     "se": 0.001403679054809273,
+     "trip_rate": 0.0,
+     "episodes": 256
+    },
+    "both_steps": {
+     "mean": 8.877083989719395,
+     "se": 0.01383999832939551,
+     "trip_rate": 0.0,
+     "episodes": 256
+    }
+   }
+  }
+ },
+ "splits": {
+  "dev": {
+   "1": {
+    "reference": {
+     "median": 3.8120197324384937,
+     "worst": 3.847137403530768,
+     "gap_median": 0.0018493763634469273,
+     "gap_worst": 0.03696704745572062,
+     "trip_rate": 0.0,
+     "saving": null,
+     "saving_ci": null,
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 3.847137403530768,
+        "se": 0.00029262717103309237,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.836678435616195,
+          "se": 0.0003342755810722297,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8593915140070023,
+          "se": 0.0009581881437601547,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.8423372613964606,
+          "se": 0.000392971330395278,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.912896210590843,
+          "se": 0.0014195939899739776,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.03696704745572062,
+        "se": 7.811779538321918e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.03658275729743765,
+          "se": 2.0963303455813983e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.03499192709568887,
+          "se": 1.969606804783944e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.03657116207061337,
+          "se": 1.5547336588016416e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.04202808430884033,
+          "se": 0.000766861001932343,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 3.8068419926590287,
+        "se": 0.0003033843515615841,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.796785619789734,
+          "se": 0.00035716468556983873,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8213077374873685,
+          "se": 0.000951999693711386,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.8024494928354398,
+          "se": 0.0004066203451732344,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8671633577393365,
+          "se": 0.001371786768057275,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.003328363416017979,
+        "se": 1.510218945742634e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.0033100585290231025,
+          "se": 2.657877904642235e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.0030918494239449493,
+          "se": 2.7761378162773325e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.003316606490407128,
+          "se": 2.040245511288278e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.0037047685426659926,
+          "se": 0.00014983187800009495,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 3.816943223599112,
+        "se": 0.00030154484508297744,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.806720261089504,
+          "se": 0.00035119657251812917,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8303127733105793,
+          "se": 0.00095411386838385,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.812406816394068,
+          "se": 0.00039488105589612305,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8796708186599425,
+          "se": 0.0014082089484831635,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0067728675240650675,
+        "se": 4.28185707023662e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.006624582770746188,
+          "se": 3.8698996713369965e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0059131863992661245,
+          "se": 2.594172487280486e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0066407170682214155,
+          "se": 1.1827579436435053e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.008802692377939817,
+          "se": 0.0004271563510979203,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 3.8070962412778755,
+        "se": 0.00029503516061762345,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.796648017275147,
+          "se": 0.0003580000820686608,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8197732561640443,
+          "se": 0.00095491253707703,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.8023788305791095,
+          "se": 0.00037760835859784454,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.87227420510957,
+          "se": 0.001170508306172839,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.003074114797171213,
+        "se": 7.623614743717773e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.003447661043610436,
+          "se": 1.0173040706309946e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.004626330747269059,
+          "se": 8.948883229593829e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.003387268746737398,
+          "se": 3.554610926314502e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0014060788275673825,
+          "se": 0.0007581427056353613,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 3.8252770356952683,
+        "se": 0.00029582161313225394,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.8151093092840167,
+          "se": 0.0003456953074867667,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8388167404499836,
+          "se": 0.0009545788611899135,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.820779498282354,
+          "se": 0.0004029784169862313,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8874089532322254,
+          "se": 0.0013496937569424364,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.015106679620221252,
+        "se": 3.34792123154839e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.015013630965258916,
+          "se": 9.453270461000686e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.014417153538670395,
+          "se": 8.617905005207365e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.01501339895650744,
+          "se": 6.446891538641727e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.016540826950222257,
+          "se": 0.0003280107974309725,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 3.7867838357214354,
+        "se": 0.000317166144618902,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.7768576469435358,
+          "se": 0.000368766811971443,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.802461369666271,
+          "se": 0.0009489189760352615,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.7825377616030167,
+          "se": 0.0004181366696842159,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8448356973403133,
+          "se": 0.0015233816700551137,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.02338652035361157,
+        "se": 4.8758333597345396e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.023238031375221922,
+          "se": 1.4244907230841695e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.02193821724504231,
+          "se": 1.3126338970673565e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.023228337722830478,
+          "se": 1.3034997036439618e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.026032428941689445,
+          "se": 0.00047691964299841956,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 3.805279734235024,
+        "se": 0.00030910041752078696,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.7953203177382235,
+          "se": 0.0003572442948099993,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8204305776464755,
+          "se": 0.0009509664896190333,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.80097873326391,
+          "se": 0.0004207755065541641,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8641458072722887,
+          "se": 0.0014897539049513612,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.004890621840022509,
+        "se": 2.5832222196707966e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.004775360580533754,
+          "se": 4.496907402260743e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.003969009264837956,
+          "se": 2.3004786231473396e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.004787366061937052,
+          "se": 1.6833070240427562e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.0067223190097138,
+          "se": 0.0002558336163864193,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 3.8317620435268624,
+        "se": 0.00029471600836291294,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.821591277120169,
+          "se": 0.0003423752664749799,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.845177562965546,
+          "se": 0.0009553924679591162,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.8272439193422905,
+          "se": 0.0004033312516134758,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.894060013119597,
+          "se": 0.0013661922853606264,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.021591687451815233,
+        "se": 3.3725751995929e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.021495598801411678,
+          "se": 1.3055178199075331e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.020777976054232566,
+          "se": 1.2202747799546082e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.021477820016443747,
+          "se": 8.756693050046826e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.02319188683759424,
+          "se": 0.00032429246341749573,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    },
+    "null: constant 0.0": {
+     "median": 20.715544685724193,
+     "worst": 20.715544685724193,
+     "gap_median": 0.0,
+     "gap_worst": 0.0,
+     "trip_rate": 0.0,
+     "saving": -4.4287580776384,
+     "saving_ci": [
+      -4.429265862240164,
+      -4.428250293036636
+     ],
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 20.715544685724193,
+        "se": 0.002267928235607612,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 20.613654258847237,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 20.716158548053354,
+          "se": 0.014120882665865624,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 20.947789749372753,
+          "se": 0.004323007008525095,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 21.195918747885152,
+          "se": 0.017212266885210797,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 20.715544685724193,
+        "se": 0.002267928235607612,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 20.613654258847237,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 20.716158548053354,
+          "se": 0.014120882665865624,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 20.947789749372753,
+          "se": 0.004323007008525095,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 21.195918747885152,
+          "se": 0.017212266885210797,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 20.715544685724193,
+        "se": 0.002267928235607612,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 20.613654258847237,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 20.716158548053354,
+          "se": 0.014120882665865624,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 20.947789749372753,
+          "se": 0.004323007008525095,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 21.195918747885152,
+          "se": 0.017212266885210797,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 20.715544685724193,
+        "se": 0.002267928235607612,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 20.613654258847237,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 20.716158548053354,
+          "se": 0.014120882665865624,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 20.947789749372753,
+          "se": 0.004323007008525095,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 21.195918747885152,
+          "se": 0.017212266885210797,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 20.715544685724193,
+        "se": 0.002267928235607612,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 20.613654258847237,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 20.716158548053354,
+          "se": 0.014120882665865624,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 20.947789749372753,
+          "se": 0.004323007008525095,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 21.195918747885152,
+          "se": 0.017212266885210797,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 20.715544685724193,
+        "se": 0.002267928235607612,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 20.613654258847237,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 20.716158548053354,
+          "se": 0.014120882665865624,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 20.947789749372753,
+          "se": 0.004323007008525095,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 21.195918747885152,
+          "se": 0.017212266885210797,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 20.715544685724193,
+        "se": 0.002267928235607612,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 20.613654258847237,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 20.716158548053354,
+          "se": 0.014120882665865624,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 20.947789749372753,
+          "se": 0.004323007008525095,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 21.195918747885152,
+          "se": 0.017212266885210797,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 20.715544685724193,
+        "se": 0.002267928235607612,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 20.613654258847237,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 20.716158548053354,
+          "se": 0.014120882665865624,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 20.947789749372753,
+          "se": 0.004323007008525095,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 21.195918747885152,
+          "se": 0.017212266885210797,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    },
+    "null: constant 0.5": {
+     "median": 7.719734264219414,
+     "worst": 7.719734264219414,
+     "gap_median": 0.0,
+     "gap_worst": 0.0,
+     "trip_rate": 0.0,
+     "saving": -1.023049375717537,
+     "saving_ci": [
+      -1.0233607206740745,
+      -1.0227380307609995
+     ],
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 7.719734264219414,
+        "se": 0.0016024573949685985,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 7.24955917596817,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 8.89421795015689,
+          "se": 0.0029782694496340778,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 8.068149320650846,
+          "se": 0.0037309102072051346,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.488061139609197,
+          "se": 0.015296966705203467,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 7.719734264219414,
+        "se": 0.0016024573949685985,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 7.24955917596817,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 8.89421795015689,
+          "se": 0.0029782694496340778,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 8.068149320650846,
+          "se": 0.0037309102072051346,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.488061139609197,
+          "se": 0.015296966705203467,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 7.719734264219414,
+        "se": 0.0016024573949685985,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 7.24955917596817,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 8.89421795015689,
+          "se": 0.0029782694496340778,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 8.068149320650846,
+          "se": 0.0037309102072051346,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.488061139609197,
+          "se": 0.015296966705203467,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 7.719734264219414,
+        "se": 0.0016024573949685985,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 7.24955917596817,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 8.89421795015689,
+          "se": 0.0029782694496340778,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 8.068149320650846,
+          "se": 0.0037309102072051346,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.488061139609197,
+          "se": 0.015296966705203467,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 7.719734264219414,
+        "se": 0.0016024573949685985,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 7.24955917596817,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 8.89421795015689,
+          "se": 0.0029782694496340778,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 8.068149320650846,
+          "se": 0.0037309102072051346,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.488061139609197,
+          "se": 0.015296966705203467,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 7.719734264219414,
+        "se": 0.0016024573949685985,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 7.24955917596817,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 8.89421795015689,
+          "se": 0.0029782694496340778,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 8.068149320650846,
+          "se": 0.0037309102072051346,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.488061139609197,
+          "se": 0.015296966705203467,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 7.719734264219414,
+        "se": 0.0016024573949685985,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 7.24955917596817,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 8.89421795015689,
+          "se": 0.0029782694496340778,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 8.068149320650846,
+          "se": 0.0037309102072051346,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.488061139609197,
+          "se": 0.015296966705203467,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 7.719734264219414,
+        "se": 0.0016024573949685985,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 7.24955917596817,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 8.89421795015689,
+          "se": 0.0029782694496340778,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 8.068149320650846,
+          "se": 0.0037309102072051346,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.488061139609197,
+          "se": 0.015296966705203467,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    },
+    "null: constant 1.0": {
+     "median": 9.743550138783643,
+     "worst": 9.743550138783643,
+     "gap_median": 0.0,
+     "gap_worst": 0.0,
+     "trip_rate": 0.0,
+     "saving": -1.5534147097396152,
+     "saving_ci": [
+      -1.553556149868264,
+      -1.5532732696109663
+     ],
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 9.743550138783643,
+        "se": 0.0001216932321931572,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.739441701173781,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.754321986185385,
+          "se": 4.9549225171535954e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.740059491014108,
+          "se": 7.990217527526708e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.76502800242044,
+          "se": 0.0012159229054553194,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 9.743550138783643,
+        "se": 0.0001216932321931572,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.739441701173781,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.754321986185385,
+          "se": 4.9549225171535954e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.740059491014108,
+          "se": 7.990217527526708e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.76502800242044,
+          "se": 0.0012159229054553194,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 9.743550138783643,
+        "se": 0.0001216932321931572,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.739441701173781,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.754321986185385,
+          "se": 4.9549225171535954e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.740059491014108,
+          "se": 7.990217527526708e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.76502800242044,
+          "se": 0.0012159229054553194,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 9.743550138783643,
+        "se": 0.0001216932321931572,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.739441701173781,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.754321986185385,
+          "se": 4.9549225171535954e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.740059491014108,
+          "se": 7.990217527526708e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.76502800242044,
+          "se": 0.0012159229054553194,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 9.743550138783643,
+        "se": 0.0001216932321931572,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.739441701173781,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.754321986185385,
+          "se": 4.9549225171535954e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.740059491014108,
+          "se": 7.990217527526708e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.76502800242044,
+          "se": 0.0012159229054553194,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 9.743550138783643,
+        "se": 0.0001216932321931572,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.739441701173781,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.754321986185385,
+          "se": 4.9549225171535954e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.740059491014108,
+          "se": 7.990217527526708e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.76502800242044,
+          "se": 0.0012159229054553194,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 9.743550138783643,
+        "se": 0.0001216932321931572,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.739441701173781,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.754321986185385,
+          "se": 4.9549225171535954e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.740059491014108,
+          "se": 7.990217527526708e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.76502800242044,
+          "se": 0.0012159229054553194,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 9.743550138783643,
+        "se": 0.0001216932321931572,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.739441701173781,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.754321986185385,
+          "se": 4.9549225171535954e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.740059491014108,
+          "se": 7.990217527526708e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.76502800242044,
+          "se": 0.0012159229054553194,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    },
+    "null: table": {
+     "median": 9.485541775203313,
+     "worst": 9.485541775203313,
+     "gap_median": 0.0,
+     "gap_worst": 0.0,
+     "trip_rate": 0.0,
+     "saving": -1.4858005094308862,
+     "saving_ci": [
+      -1.4859367679049251,
+      -1.4856642509568472
+     ],
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 9.485541775203313,
+        "se": 4.58657636992217e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.476932110190392,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.50675898312591,
+          "se": 8.803273242808186e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.477578375469893,
+          "se": 7.163479674963507e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.532555622104555,
+          "se": 0.0004501294845243082,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 9.485541775203313,
+        "se": 4.58657636992217e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.476932110190392,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.50675898312591,
+          "se": 8.803273242808186e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.477578375469893,
+          "se": 7.163479674963507e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.532555622104555,
+          "se": 0.0004501294845243082,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 9.485541775203313,
+        "se": 4.58657636992217e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.476932110190392,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.50675898312591,
+          "se": 8.803273242808186e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.477578375469893,
+          "se": 7.163479674963507e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.532555622104555,
+          "se": 0.0004501294845243082,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 9.485541775203313,
+        "se": 4.58657636992217e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.476932110190392,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.50675898312591,
+          "se": 8.803273242808186e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.477578375469893,
+          "se": 7.163479674963507e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.532555622104555,
+          "se": 0.0004501294845243082,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 9.485541775203313,
+        "se": 4.58657636992217e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.476932110190392,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.50675898312591,
+          "se": 8.803273242808186e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.477578375469893,
+          "se": 7.163479674963507e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.532555622104555,
+          "se": 0.0004501294845243082,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 9.485541775203313,
+        "se": 4.58657636992217e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.476932110190392,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.50675898312591,
+          "se": 8.803273242808186e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.477578375469893,
+          "se": 7.163479674963507e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.532555622104555,
+          "se": 0.0004501294845243082,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 9.485541775203313,
+        "se": 4.58657636992217e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.476932110190392,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.50675898312591,
+          "se": 8.803273242808186e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.477578375469893,
+          "se": 7.163479674963507e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.532555622104555,
+          "se": 0.0004501294845243082,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 9.485541775203313,
+        "se": 4.58657636992217e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 9.476932110190392,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 9.50675898312591,
+          "se": 8.803273242808186e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 9.477578375469893,
+          "se": 7.163479674963507e-07,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 9.532555622104555,
+          "se": 0.0004501294845243082,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    },
+    "nothing": {
+     "median": 5.148482040189673,
+     "worst": 5.148482040189673,
+     "gap_median": 0.0,
+     "gap_worst": 0.0,
+     "trip_rate": 0.0,
+     "saving": -0.3492217504914148,
+     "saving_ci": [
+      -0.3495051579537563,
+      -0.3489383430290733
+     ],
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 5.148482040189673,
+        "se": 0.0015067469590699708,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.9216935634613037,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 7.797184387492016,
+          "se": 0.0057890216116438485,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 7.358697080456186,
+          "se": 0.001403679054809273,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 8.877083989719395,
+          "se": 0.01383999832939551,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 5.148482040189673,
+        "se": 0.0015067469590699708,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.9216935634613037,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 7.797184387492016,
+          "se": 0.0057890216116438485,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 7.358697080456186,
+          "se": 0.001403679054809273,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 8.877083989719395,
+          "se": 0.01383999832939551,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 5.148482040189673,
+        "se": 0.0015067469590699708,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.9216935634613037,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 7.797184387492016,
+          "se": 0.0057890216116438485,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 7.358697080456186,
+          "se": 0.001403679054809273,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 8.877083989719395,
+          "se": 0.01383999832939551,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 5.148482040189673,
+        "se": 0.0015067469590699708,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.9216935634613037,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 7.797184387492016,
+          "se": 0.0057890216116438485,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 7.358697080456186,
+          "se": 0.001403679054809273,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 8.877083989719395,
+          "se": 0.01383999832939551,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 5.148482040189673,
+        "se": 0.0015067469590699708,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.9216935634613037,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 7.797184387492016,
+          "se": 0.0057890216116438485,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 7.358697080456186,
+          "se": 0.001403679054809273,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 8.877083989719395,
+          "se": 0.01383999832939551,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 5.148482040189673,
+        "se": 0.0015067469590699708,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.9216935634613037,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 7.797184387492016,
+          "se": 0.0057890216116438485,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 7.358697080456186,
+          "se": 0.001403679054809273,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 8.877083989719395,
+          "se": 0.01383999832939551,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 5.148482040189673,
+        "se": 0.0015067469590699708,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.9216935634613037,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 7.797184387492016,
+          "se": 0.0057890216116438485,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 7.358697080456186,
+          "se": 0.001403679054809273,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 8.877083989719395,
+          "se": 0.01383999832939551,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 5.148482040189673,
+        "se": 0.0015067469590699708,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.9216935634613037,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 7.797184387492016,
+          "se": 0.0057890216116438485,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 7.358697080456186,
+          "se": 0.001403679054809273,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 8.877083989719395,
+          "se": 0.01383999832939551,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0,
+        "se": 0.0,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0,
+          "se": 0.0,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    }
+   },
+   "2": {
+    "reference": {
+     "median": 3.81245211735624,
+     "worst": 3.876549573380733,
+     "gap_median": 0.0022817612811923023,
+     "gap_worst": 0.06637921730568633,
+     "trip_rate": 0.0,
+     "saving": null,
+     "saving_ci": null,
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 3.876549573380733,
+        "se": 0.0003440239385348348,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.8646070085931568,
+          "se": 0.0003200944745567948,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8882658772240393,
+          "se": 0.001215227916529407,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.870265875223559,
+          "se": 0.0003787727065674755,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.954714921207633,
+          "se": 0.0022791305835123585,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.06637921730568633,
+        "se": 0.00024595021770132375,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.06451133027439937,
+          "se": 3.520189838164323e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.06386629031272605,
+          "se": 0.0004974799188296988,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.06449977589771153,
+          "se": 2.9262595447894146e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.08384679492563009,
+          "se": 0.0023958482591282353,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 3.796557880850742,
+        "se": 0.0003070692486384798,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.786551887064707,
+          "se": 0.0003640804529640605,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.81138535317732,
+          "se": 0.0009510876184697671,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.7922214157041165,
+          "se": 0.00040443724931864993,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.856108830173034,
+          "se": 0.001365957892470285,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.013612475224304947,
+        "se": 3.480298403180334e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.013543791254051031,
+          "se": 1.0377276638642416e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.013014233733993012,
+          "se": 1.0272704104572243e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.013544683621730658,
+          "se": 9.140826065808375e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.014759296108968555,
+          "se": 0.000340086725629948,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 3.8178606056557043,
+        "se": 0.00029322999385534307,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.8073750109691176,
+          "se": 0.00035100996796662276,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.830367850661278,
+          "se": 0.0009552760119541242,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.8130861025117335,
+          "se": 0.00038176001290103054,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8835270266002047,
+          "se": 0.0012259274367558348,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.007690249580657102,
+        "se": 8.639292562132763e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.007279332650359703,
+          "se": 7.021318028479677e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.005968263749964554,
+          "se": 3.739353283889292e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.007320003185886895,
+          "se": 2.7333617373161268e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.012658900318201641,
+          "se": 0.0008620887447957691,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 3.807043629056775,
+        "se": 0.0003388213699610368,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.7948638278059663,
+          "se": 0.00037288988648635535,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.820217675047461,
+          "se": 0.0012230381004291885,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.8006605922989545,
+          "se": 0.0003689055368097186,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.885511228579562,
+          "se": 0.0017420625933905257,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.003126727018272497,
+        "se": 0.00021628956942529537,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.00523185051279142,
+          "se": 5.42964567751154e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.0041819118638522675,
+          "se": 0.00053251714162698,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.005105507026892157,
+          "se": 7.954362536776378e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0146431022975594,
+          "se": 0.0020600385758661128,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 3.833406175245997,
+        "se": 0.0002937627686720606,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.823155857794918,
+          "se": 0.0003408124458738917,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8463707058015277,
+          "se": 0.0009558721151975029,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.8288330184319053,
+          "se": 0.00039823432409355556,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8967670236621053,
+          "se": 0.0013659689998035778,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.023235819170949974,
+        "se": 4.429956315005032e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.023060179476160545,
+          "se": 1.4270676645245196e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0219711188902147,
+          "se": 1.3043127669738363e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.023066919106058785,
+          "se": 9.96651287942599e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.025898897380102426,
+          "se": 0.00043127336642366466,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 3.7545855478453456,
+        "se": 0.0003475904691239922,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.7444579169037753,
+          "se": 0.0003908467373959807,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.7716232891986143,
+          "se": 0.0009456195749306675,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.750167713689152,
+          "se": 0.0004278428887945297,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.812859057239257,
+          "se": 0.001875998419529861,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.05558480822970161,
+        "se": 0.00012247083057069486,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.05563776141498239,
+          "se": 3.692118729748617e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.05277629771269858,
+          "se": 3.4167894519341615e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.05559838563669474,
+          "se": 2.7149294848830735e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.058009069042745984,
+          "se": 0.0011963320506195444,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 3.7970232158945882,
+        "se": 0.0003141326997846896,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.7871383210388014,
+          "se": 0.0003620933228780482,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8131596481474115,
+          "se": 0.000948977103380958,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.792787049338221,
+          "se": 0.0004356695219612782,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8543172141886313,
+          "se": 0.0015339826215195695,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.013147140180459255,
+        "se": 5.0920152951260754e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.01295735727995635,
+          "se": 9.523603991714399e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.011239938763901587,
+          "se": 5.758984393989391e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.012979049987625328,
+          "se": 3.27217329680315e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.01655091209337116,
+          "se": 0.0005037241976833538,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 3.850365773603787,
+        "se": 0.00028977060155833197,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.840058575102594,
+          "se": 0.00033243842887554625,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8630045124376196,
+          "se": 0.0009580271285398179,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.845701681766659,
+          "se": 0.00039895811861241165,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.914541516115423,
+          "se": 0.001380024076838485,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.04019541752873919,
+        "se": 5.359142730951823e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.03996289678383616,
+          "se": 2.338430931182258e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.03860492552630604,
+          "se": 2.2022308372919543e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.03993558244081214,
+          "se": 1.5308914343062564e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.04367338983342052,
+          "se": 0.0005095981681728691,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    }
+   },
+   "3": {
+    "reference": {
+     "median": 3.8253581348016166,
+     "worst": 3.9545264819364534,
+     "gap_median": 0.015187778726569368,
+     "gap_worst": 0.14435612586140634,
+     "trip_rate": 0.0,
+     "saving": null,
+     "saving_ci": null,
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 3.9545264819364534,
+        "se": 0.000696512974665811,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.9345191787555813,
+          "se": 0.000431986507297239,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.9952381632779725,
+          "se": 0.0031248884680850114,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.94020315940259,
+          "se": 0.00046397267469155577,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 4.068189245394898,
+          "se": 0.005421146467777274,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.14435612586140634,
+        "se": 0.0006171155644416381,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.1344235004368238,
+          "se": 0.0001368317032092503,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.17083857636665928,
+          "se": 0.002463590754284369,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.13443706007674336,
+          "se": 0.00014655800924179895,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.19732111911289393,
+          "se": 0.005574493743631768,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 3.799224713245873,
+        "se": 0.0003095208955546631,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.7892249682173134,
+          "se": 0.00036272405790555414,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.814201170904562,
+          "se": 0.0009509247660523982,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.7948768983012995,
+          "se": 0.00040736482322651236,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8585942857316695,
+          "se": 0.0014364003973863866,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.010945642829174184,
+        "se": 3.589571832979459e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.010870710101444287,
+          "se": 8.57855253767118e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.010198416006751348,
+          "se": 8.479599175907267e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.010889201024547213,
+          "se": 6.430894867073708e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.012273840550333266,
+          "se": 0.0003537386221658331,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 3.829860620335444,
+        "se": 0.0003140726008466727,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.8187641453137626,
+          "se": 0.0003445720482694997,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8414748820615934,
+          "se": 0.0009717290491489339,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.824479090818204,
+          "se": 0.00037365447453674807,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.9013032132782977,
+          "se": 0.0017211972353495199,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.019690264260396346,
+        "se": 0.00015219450158370537,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.018668466995004542,
+          "se": 1.1659938754756064e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.017075295150279987,
+          "se": 0.00019872952466077473,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.018712991492357108,
+          "se": 3.4727611923816585e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.03043508699629456,
+          "se": 0.0015063052299626896,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 3.8208556492677896,
+        "se": 0.000794133506601174,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.7984676403552293,
+          "se": 0.00037309504760213777,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.870743973189965,
+          "se": 0.003631859097279792,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.80688955958467,
+          "se": 0.0027594309886279107,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.9416494774166493,
+          "se": 0.005953078777780187,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.01068529319274239,
+        "se": 0.0007260399550592837,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.0016280379635281936,
+          "se": 4.0363442981069076e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.04634438627865166,
+          "se": 0.0030741803027947235,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0011234602588228865,
+          "se": 0.0024720549388271024,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.07078135113464669,
+          "se": 0.0060886722945682585,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 3.853043627693551,
+        "se": 0.0002905255143676664,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.8425710232299752,
+          "se": 0.00033035933575814266,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8651913295988924,
+          "se": 0.000958871122187191,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.848246808524709,
+          "se": 0.00039647178662594805,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.919000976202078,
+          "se": 0.0014199142572350325,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.04287327161850408,
+        "se": 8.219853260604694e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04247534491121768,
+          "se": 2.5404106721770923e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.04079174268757923,
+          "se": 2.3855560875002073e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.04248070919886232,
+          "se": 1.6681637254615404e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.04813284992007538,
+          "se": 0.0008019909277381855,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 3.737199798263144,
+        "se": 0.0004793042347005838,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.72524518065853,
+          "se": 0.0004046869910395132,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.753911966965534,
+          "se": 0.0009429536294107094,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.731644948995672,
+          "se": 0.0008071140893432933,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8097248020605186,
+          "se": 0.0036616736289082075,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.07297055781190284,
+        "se": 0.0003134103947853823,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.07485049766022712,
+          "se": 5.062912283498824e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.07048761994577943,
+          "se": 4.562251920369051e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.0741211503301747,
+          "se": 0.0006846091997639057,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.061143324221484364,
+          "se": 0.0030374716935998064,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 3.794057259850205,
+        "se": 0.0003192449233453868,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.7840648834127935,
+          "se": 0.00036393627449536934,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8109950191201643,
+          "se": 0.0009476615375669522,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.789695426658727,
+          "se": 0.000452465575212988,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8514279688335957,
+          "se": 0.0016121146481744828,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.016113096224842603,
+        "se": 9.659583304218895e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.016030794905964298,
+          "se": 1.37817398036164e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.013404567791149014,
+          "se": 7.341150427443802e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.01607067266711963,
+          "se": 5.195448030669496e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.01944015744840728,
+          "se": 0.0009596955008486765,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 3.870347382826731,
+        "se": 0.0003041001999213677,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.8597166474279945,
+          "se": 0.00032306210267352934,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.882070266401861,
+          "se": 0.0009572057275378901,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.865352602067869,
+          "se": 0.00039473121852005253,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.938034427801613,
+          "se": 0.0017497287311202421,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.06017702675168403,
+        "se": 0.00012145748718806776,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.059620969109237185,
+          "se": 3.330752832868605e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.05767067949054763,
+          "se": 3.8571526953497866e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.059586502742022276,
+          "se": 2.1979915432369642e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.06716630151961,
+          "se": 0.0011911595440179624,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "test": {
+   "1": {
+    "reference": {
+     "median": 3.8118727319005417,
+     "worst": 3.8525422561871823,
+     "gap_median": 0.001702375825494523,
+     "gap_worst": 0.04237190011213533,
+     "trip_rate": 0.0,
+     "saving": null,
+     "saving_ci": null,
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 3.8525422561871823,
+        "se": 0.00029771613438981477,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.842123610677663,
+          "se": 0.00033275471512866786,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.866445142447483,
+          "se": 0.0009541945391705317,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.847459154485259,
+          "se": 0.00040070977558882663,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.9166529901954346,
+          "se": 0.0015384650802629308,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.04237190011213533,
+        "se": 0.00011466289563923536,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04202793235890566,
+          "se": 2.467287399278651e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.042045555536169565,
+          "se": 2.215269814213703e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.04169305515941233,
+          "se": 1.3020908189128872e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.0457848639134318,
+          "se": 0.0011332558813923002,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 3.8085342668443927,
+        "se": 0.00030022961049552387,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.798420594388154,
+          "se": 0.00035617432773125436,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.825271816616878,
+          "se": 0.000946851792323911,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.803605544886086,
+          "se": 0.00041683876025650553,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8675211462238805,
+          "se": 0.0013142874868705373,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.0016360892306547734,
+        "se": 8.673544139739218e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.0016750839306041796,
+          "se": 9.006698699481335e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0008722297055646765,
+          "se": 7.613417513119363e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.0021605544397607316,
+          "se": 1.2295369145165395e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.0033469800581224195,
+          "se": 0.0008649390896240621,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 3.794020066116704,
+        "se": 0.0003138400856483148,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.784146456345916,
+          "se": 0.00036411390837922915,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8100077581335787,
+          "se": 0.0009492638091349451,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.7897954700584524,
+          "se": 0.00042837864883536465,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.851372238553595,
+          "se": 0.0015061812355683063,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.01615028995834291,
+        "se": 4.740655047967654e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.015949221972841772,
+          "se": 9.919443257254937e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.014391828777734192,
+          "se": 7.351964807422423e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.01597062926739454,
+          "se": 2.3751652932383223e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.019495887728407955,
+          "se": 0.00046829321804025815,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 3.8033327536627195,
+        "se": 0.00029035839763110193,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.7932989300973716,
+          "se": 0.00035914818956391063,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8213078602496533,
+          "se": 0.0009450853018553611,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.798290989724919,
+          "se": 0.0004218984097027979,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8606361759710124,
+          "se": 0.0010194271579238097,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.006837602412328127,
+        "se": 8.898596346384617e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.006796748221386232,
+          "se": 1.0870256825433747e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.0030917266616597473,
+          "se": 9.896530245736678e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.00747510960092768,
+          "se": 1.7555096740356876e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.010231950310990211,
+          "se": 0.000886371301959475,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 3.8152111969566906,
+        "se": 0.00030973335360728475,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.8048773717531006,
+          "se": 0.0003521642689011921,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8303009365731855,
+          "se": 0.000949079847686933,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.8101262601581403,
+          "se": 0.00038959311019207024,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.877543170563876,
+          "se": 0.001569705622924916,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.005040840881643819,
+        "se": 0.00013015622377015194,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.004781693434342739,
+          "se": 8.167640905065269e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.005901349661871809,
+          "se": 8.21819188055559e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.004360160832293344,
+          "se": 2.199411305057592e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.006675044281873868,
+          "se": 0.0013000939086789723,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 3.8347822792441586,
+        "se": 0.0003119960006074289,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.824300974847283,
+          "se": 0.00034089653617254076,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.849245043327101,
+          "se": 0.0009518445236063617,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.829527442289982,
+          "se": 0.00039217361656011736,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.898943482893519,
+          "se": 0.0017262764339787615,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.024611923169111823,
+        "se": 0.0001513752186539016,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.024205296528525627,
+          "se": 1.5916223999016392e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.02484545641578735,
+          "se": 1.3244172661618354e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.023761342964135117,
+          "se": 1.5110367644954754e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.028075356611516347,
+          "se": 0.0015095128246553052,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 3.817107710943791,
+        "se": 0.00030358943403057103,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.8070974492793903,
+          "se": 0.0003507378597549409,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8317720971861853,
+          "se": 0.000952894234888728,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.812733510360122,
+          "se": 0.0004168136531289001,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8768893569358625,
+          "se": 0.0014515778085149465,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.006937354868743572,
+        "se": 3.4874615771258655e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0070017709606327114,
+          "se": 6.258264813258733e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.007372510274872181,
+          "se": 5.589603273182652e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.006967411034274852,
+          "se": 1.5119320416682846e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.006021230653859698,
+          "se": 0.00034560803948911203,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 3.801960498400499,
+        "se": 0.0003110363771431629,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.791762453222182,
+          "se": 0.00036045931192031904,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8178492140979507,
+          "se": 0.0009472124855762021,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.7970105333370157,
+          "se": 0.00039298568567671267,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.862408064014744,
+          "se": 0.0015020315198765702,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.0082098576745484,
+        "se": 0.00010652838917996143,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.008333225096575914,
+          "se": 1.0432512333779377e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.006550372813362631,
+          "se": 1.241881477243542e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.008755565988831215,
+          "se": 2.3489926665244276e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.008460062267258756,
+          "se": 0.0010624456400901237,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    }
+   },
+   "2": {
+    "reference": {
+     "median": 3.815078717651312,
+     "worst": 3.9127954026733063,
+     "gap_median": 0.0049083615762647225,
+     "gap_worst": 0.10262504659825937,
+     "trip_rate": 0.0,
+     "saving": null,
+     "saving_ci": null,
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 3.9127954026733063,
+        "se": 0.000488767571778878,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.9013913158141076,
+          "se": 0.0005364658231894231,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.927147828969173,
+          "se": 0.001362573510926056,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.9065763605642134,
+          "se": 0.000565536956486242,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.9844906265009197,
+          "se": 0.0027587953725073597,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.10262504659825937,
+        "se": 0.0003125142336057874,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.10129563749535009,
+          "se": 0.00022415134415217344,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.1027482420578599,
+          "se": 0.0005786660347399712,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.10081026123836637,
+          "se": 0.00024377304544676904,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.1136225002189167,
+          "se": 0.0026287425727897188,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 3.8126433083964515,
+        "se": 0.00029304712409505086,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.802404672740958,
+          "se": 0.00035560932230620603,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8317541499342767,
+          "se": 0.0009449109035460878,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.8070286719338036,
+          "se": 0.0004288264060504757,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.870817552909721,
+          "se": 0.001146504023729827,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.0024729523214045953,
+        "se": 0.00013470616079461952,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.0023089944222010675,
+          "se": 1.3555754754388755e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0073545630229637105,
+          "se": 9.99506560172059e-06,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.0012625726079568411,
+          "se": 2.635654633428928e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -5.057337228207316e-05,
+          "se": 0.0013434196071482798,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 3.7833377816367433,
+        "se": 0.000337124568412565,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.7730444359499957,
+          "se": 0.0003729509349238535,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.801396946958266,
+          "se": 0.0009410606367338457,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.778484984470997,
+          "se": 0.0004596877537567814,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8421848332881927,
+          "se": 0.0018581878044491924,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.026832574438303718,
+        "se": 0.00011963732617592642,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.027051242368761462,
+          "se": 2.226928375330343e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.023002639953047042,
+          "se": 1.5747734821840342e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.027281114854849874,
+          "se": 5.734499250791257e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.028683292993810023,
+          "se": 0.0011846824102641925,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 3.799946424430004,
+        "se": 0.00035123202360758105,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.7890823132009244,
+          "se": 0.0003646516115597058,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8208919681259434,
+          "se": 0.0009433501801992559,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.793269685022533,
+          "se": 0.0004390633413710761,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8617263987450863,
+          "se": 0.0021767264797599847,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.0102239316450432,
+        "se": 0.0002227510729820682,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.011013365117833029,
+          "se": 1.6942590691378204e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.003507618785370134,
+          "se": 1.270731539788093e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.012496414303313925,
+          "se": 3.7278485536947356e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.009141727536916725,
+          "se": 0.0022240025567724225,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 3.8175141269061723,
+        "se": 0.0003837023289945261,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.80661121504847,
+          "se": 0.00035139536617065484,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.834273202433251,
+          "se": 0.001194059327015668,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.8116008723829875,
+          "se": 0.0003676731251833148,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.882988688906189,
+          "se": 0.0026667077191216424,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.00734377083112485,
+        "se": 0.000266099349770991,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.006515536729712026,
+          "se": 1.0345918499083718e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.009873615521937636,
+          "se": 0.00043006756656928125,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.00583477305714041,
+          "se": 4.999156960955003e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.01212056262418627,
+          "se": 0.002624535056454319,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 3.8566802915637384,
+        "se": 0.0004548452789609065,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.8442581782513296,
+          "se": 0.0003311717824085891,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.878699084597174,
+          "se": 0.001958790057748191,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.8490325920656323,
+          "se": 0.0003767761836559431,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.929263991215266,
+          "se": 0.00336682955800833,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.046509935488691555,
+        "se": 0.00037160655141110343,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.04416249993257224,
+          "se": 2.5261162403631752e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.05429949768586083,
+          "se": 0.0012629432465448038,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.04326649273978547,
+          "se": 3.514200572638492e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.05839586493326353,
+          "se": 0.003490216914553098,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 3.8260364204321524,
+        "se": 0.00030463506073725815,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.8160233506700023,
+          "se": 0.00034746781221192105,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.84186051916331,
+          "se": 0.0009484806240852636,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.8214649127121083,
+          "se": 0.00043186385828437526,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.884875317756087,
+          "se": 0.0015093607888898711,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.01586606435710564,
+        "se": 4.611599498098964e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.015927672351244836,
+          "se": 1.569764284908875e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.017460932251997262,
+          "se": 1.3008860329809568e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.015698813386261463,
+          "se": 3.374029839083141e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.014007191474083804,
+          "se": 0.00044641514038641595,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 3.787277634831146,
+        "se": 0.0003221945586970517,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.776941109823529,
+          "se": 0.0003726865598339379,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8047816193057225,
+          "se": 0.0009468284641065793,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.7817816285812293,
+          "se": 0.00036981447595684083,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8476253316598013,
+          "se": 0.0015943080493327566,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.022892721243901192,
+        "se": 0.00017955310296724494,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.023154568495228914,
+          "se": 2.3214753203580593e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.019617967605590796,
+          "se": 2.6713272493538028e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.023984470744617258,
+          "se": 6.248400998450132e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.023242794622201468,
+          "se": 0.0017868705925546745,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    }
+   },
+   "3": {
+    "reference": {
+     "median": 3.815243384426693,
+     "worst": 4.208834588445491,
+     "gap_median": 0.005073028351645909,
+     "gap_worst": 0.3986642323704436,
+     "trip_rate": 0.0,
+     "saving": null,
+     "saving_ci": null,
+     "plants": [
+      {
+       "index": 0,
+       "value": {
+        "mean": 4.208834588445491,
+        "se": 0.0011651041418718122,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 4.192962172795087,
+          "se": 0.001400594049129292,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 4.242243593875319,
+          "se": 0.0032573931616466777,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 4.197990921547171,
+          "se": 0.0014514301320693026,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 4.297376159466803,
+          "se": 0.005187290783299217,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.3986642323704436,
+        "se": 0.001118801045427839,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.3928664944763295,
+          "se": 0.001323427700319752,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.4178440069640056,
+          "se": 0.002708603117082353,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.3922248222213238,
+          "se": 0.001285832117517384,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.42650803318480035,
+          "se": 0.005509999984031519,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 1,
+       "value": {
+        "mean": 3.8041224483253906,
+        "se": 0.00035545912639483245,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.793087197977584,
+          "se": 0.0003627859070084968,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8250458760512993,
+          "se": 0.0009438908880919196,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.7970982718328017,
+          "se": 0.00043632279752547253,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.867469949526712,
+          "se": 0.0022593681328193127,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.0060479077496565945,
+        "se": 0.00023730654299680348,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.0070084803411737204,
+          "se": 1.6301869087618795e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.0006462891399860414,
+          "se": 1.2182219944768518e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.008667827493045479,
+          "se": 3.733960323851666e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.0033981767552904614,
+          "se": 0.002369994744003631,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 2,
+       "value": {
+        "mean": 3.762572281640722,
+        "se": 0.0006150295523756063,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.748754967420828,
+          "se": 0.00039014038332657776,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.7792261488363144,
+          "se": 0.0009369142511316664,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.759043411442544,
+          "se": 0.0020475664441723016,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.8461684841825625,
+          "se": 0.005029665193216304,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.047598074434325115,
+        "se": 0.0004617574144935409,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.05134071089792998,
+          "se": 3.7989998262851415e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.04517343807499857,
+          "se": 2.835635397814377e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.04672268788330257,
+          "se": 0.001967790359151567,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.02469964209944009,
+          "se": 0.004168725134278179,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 3,
+       "value": {
+        "mean": 3.7908141433601275,
+        "se": 0.0005289599561460163,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.7757694852328862,
+          "se": 0.00037510197464323274,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.813056887818966,
+          "se": 0.0011182838238858793,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.7793757978454234,
+          "se": 0.0007226198040166837,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.885322351306677,
+          "se": 0.004394627669211151,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.019356212714919822,
+        "se": 0.00040625999214979625,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.024326193085871646,
+          "se": 2.5823536504757206e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.011342699092347171,
+          "se": 0.00029160307629483507,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.02639030148042365,
+          "se": 0.0005746280847313885,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.014454225024674095,
+          "se": 0.004007095261588568,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 4,
+       "value": {
+        "mean": 3.830712393271737,
+        "se": 0.00048434708871089154,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.81303089289926,
+          "se": 0.0003486078320612295,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8747143510938624,
+          "se": 0.002440677409874857,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.817584679457359,
+          "se": 0.00034761463629146743,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.9236086518713273,
+          "se": 0.0033803290478423894,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.020542037196690212,
+        "se": 0.0004457135474892004,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.012935214580502348,
+          "se": 1.3272316045617504e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.050314764182548946,
+          "se": 0.0018857501409643102,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.01181858013151214,
+          "se": 7.738165886299282e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.052740525589324544,
+          "se": 0.004036754087379851,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 5,
+       "value": {
+        "mean": 3.9039049900660765,
+        "se": 0.0007366868479244598,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.8698836449394003,
+          "se": 0.000319806016776384,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 4.030655103155877,
+          "se": 0.003921394379723758,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.8741604935214857,
+          "se": 0.00036479842240492457,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 4.045048789407592,
+          "se": 0.005809373536812462,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.09373463399102913,
+        "se": 0.0007301126962949362,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.06978796662064268,
+          "se": 3.6399296164569494e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.20625551624456417,
+          "se": 0.00384360064069463,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.06839439419563861,
+          "se": 5.40497131574545e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.1741806631255895,
+          "se": 0.006202043787588335,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 6,
+       "value": {
+        "mean": 3.8263643205279956,
+        "se": 0.0003097656480428368,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.8163954111817295,
+          "se": 0.0003480242460029107,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.842735429960303,
+          "se": 0.0009479354889432954,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.821809866395779,
+          "se": 0.00044043019476714166,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.884330030651763,
+          "se": 0.001602495650100257,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": 0.016193964452948413,
+        "se": 5.784585462659349e-05,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 0.016299732862971712,
+          "se": 1.7415870210881963e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 0.018335843048989754,
+          "se": 1.3998740496623416e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 0.01604376706993208,
+          "se": 4.3691554044035726e-05,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 0.013461904369760316,
+          "se": 0.0005636018620381873,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      },
+      {
+       "index": 7,
+       "value": {
+        "mean": 3.7826903076944878,
+        "se": 0.0006539145368624348,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": 3.7682067383499813,
+          "se": 0.0004186706006671835,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": 3.8064273312548176,
+          "se": 0.000996690736422762,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": 3.776433075524401,
+          "se": 0.004204649650359366,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": 3.866595501715783,
+          "se": 0.003936874715351655,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       },
+       "gap": {
+        "mean": -0.027480048380559317,
+        "se": 0.000609631010367442,
+        "trip_rate": 0.0,
+        "episodes": 1024,
+        "scenarios": {
+         "normal": {
+          "mean": -0.03188893996877597,
+          "se": 0.00010469207777567625,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_rate_step": {
+          "mean": -0.017972255656495698,
+          "se": 0.0008753498012716405,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "feed_composition_step": {
+          "mean": -0.029333023801445958,
+          "se": 0.003919188222582913,
+          "trip_rate": 0.0,
+          "episodes": 256
+         },
+         "both_steps": {
+          "mean": -0.004272624566219714,
+          "se": 0.004527876119688287,
+          "trip_rate": 0.0,
+          "episodes": 256
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "method": "rqmc",
+ "episodes": 256,
+ "replicates": 8,
+ "seed": 0,
+ "gates": {
+  "reference_trip_rate_worst_plant": 0.0,
+  "trips_pass": true,
+  "nulls_beating_reference_at_median": [],
+  "nulls_pass": true
+ }
+}

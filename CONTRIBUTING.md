@@ -16,11 +16,11 @@ uv run pre-commit install    # optional: runs the CI checks on each commit
 ## Running the checks
 
 ```bash
-make ci          # everything CI runs: ruff, black --check, docs, small and medium tests
+make ci          # everything CI runs: ruff, ruff format --check, docs, small and medium tests
 make test        # small tests only, on 2 processes (`make test WORKERS=8` for more)
 make test-all    # every tier, including the large closed-loop controller checks
 make mypy        # type-check the enforced modules
-make coverage    # tests with the coverage threshold
+make coverage    # small tests with their coverage
 ```
 
 A plain `pytest` runs in one process. Each worker of
@@ -42,10 +42,10 @@ closed-loop controller contracts, which run on merges to `main` rather than on
 every pull request. `@pytest.mark.records` is separate: those tests read the
 recorded baselines and run in their own job.
 
-CI runs the small tier against Python 3.11 to 3.14 in parallel (3.13 with the
-coverage gate), the medium tier against 3.11 and 3.14, plus a lint
-job, a docs job (`make ci-docs`), the records job and, on merges to `main`, the
-large tier on one interpreter.
+CI runs the small tier against Python 3.11 to 3.14 in parallel, the medium tier
+against 3.13 and 3.14 (both tiers count towards the coverage gate on 3.13), plus
+a lint job, a docs job (`make ci-docs`), the records job and, on merges to
+`main`, the large tier on one interpreter.
 `uv.lock` puts 3.11 to 3.13 on JAX 0.6.2, the floor, and 3.14 on the newest
 JAX that gymnax allows, so the columns test both ends of the JAX range.
 If you add a dependency, check it resolves across that whole window --
@@ -65,10 +65,20 @@ with the version. It publishes only once the version's CHANGELOG entry is on
 `main` and those gates have passed on that exact commit, then creates the
 GitHub Release with that entry as its notes.
 
+Two large tests need more memory than a hosted runner has, even alone (about
+22.5 GB), so they carry the `oversize` marker, which CI leaves out. Before
+starting the Release workflow, the maintainer runs them on `main`'s commit on a
+machine with at least 24 GB of memory, and starts the release only if they
+pass:
+
+```bash
+uv run pytest -q -n 0 -m oversize
+```
+
 ## Style
 
-`ruff` and `black`, both enforced in CI and configured in `pyproject.toml`.
-`make format` applies both. The ruff rule set is deliberately narrow (real
+`ruff` lints and formats (`ruff format`), both enforced in CI and configured in
+`pyproject.toml`. `make format` applies both. The ruff rule set is deliberately narrow (real
 defects, import errors and import ordering) so that anything it reports is
 worth acting on; the reasoning for what is excluded is in `pyproject.toml`
 next to the `select` list.
@@ -81,11 +91,12 @@ ordinary flax idiom and produces hundreds of mismatches that are shorthand
 rather than bugs. `make mypy-all` shows the whole picture; widen the enforced
 list by making a module pass and adding it.
 
-Coverage sits above 90%, enforced at 89 by `make coverage` and on one CI
-column. It is a ratchet: raise it as coverage improves, never lower it to make
-a red build green. Nothing is excluded from the measurement. The tuners and
-the figure runner are things users run, so leaving them out would measure a
-smaller library than the one that ships.
+Coverage sits at 95%, enforced at 94 on CI's Python 3.13 column over the small
+and medium tiers together. `make coverage` reports the small tier's share alone
+and enforces nothing. The bar is a ratchet: raise it as coverage improves, never
+lower it to make a red build green. Nothing is excluded from the measurement.
+The tuners and the figure runner are things users run, so leaving them out would
+measure a smaller library than the one that ships.
 
 ## Adding an environment
 
@@ -120,6 +131,7 @@ shape of an existing one such as `src/target_gym/boiler_drum/`:
 |---|---|
 | `env.py` | parameters, state, dynamics, reward, termination |
 | `env_jax.py` | the gymnax `Environment` subclass |
+| `param_units.json` | the unit of each parameter field, for the generated pages |
 | `rendering.py` | a dashboard built on `target_gym.render_kit` |
 | `PHYSICS.md` | the physics contract (see below) |
 

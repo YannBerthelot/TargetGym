@@ -45,8 +45,9 @@ res["settled"] = dict(crown_sp=crown_sp, X=x0)
 held = L.cascade(outer=False, bias=row.balance, crown_rest=crown_sp)
 held_noff = L.cascade(
     outer=False,
-    bias=lambda o, xp: row.balance(o, xp) * 0
-    + L.E.to_action(jnp.asarray(0.4739), quiet),
+    bias=lambda o, xp: (
+        row.balance(o, xp) * 0 + L.E.to_action(jnp.asarray(0.4739), quiet)
+    ),
     crown_rest=crown_sp,
 )
 # its own settled start

@@ -1,4 +1,5 @@
-"""Attempt 3's scenario suite (charter Amendment 3, rule 20), each from REALITY.md.
+"""The glass furnace's scenario suite (charter Amendment 3, rule 20), each from
+REALITY.md.
 
 A float furnace runs continuously, so an episode is a window of it: seven days of
 established operation. Inside each scenario the walks and the event's start time are
@@ -11,14 +12,8 @@ import math
 
 from target_gym.scenarios import Scenario
 
-# Shares of operating time (charter J4), ours inside the family's ranges, which the
-# family sweep draws from. No source says how often a float line changes pull or meets a
-# gas swing of this size:
-# - gas swings: none at entry points that stay within 4 MJ/m3 over two years [S20], up to
-#   weekly where LNG and biomethane blend in [S19; S20]: each direction 0 to 0.3;
-# - planned pull changes: none on a float line holding its pull within 2 % [S5], up to
-#   about 20 job changes a month on a container line [S9]: each direction 0 to 0.3;
-# - the normal day: the rest, 0.4 to 1.
+# Shares of operating time (charter J4), ours inside the family's ranges:
+# gas swings 0 to 0.3 each way, pull changes 0 to 0.3 each way, the normal day the rest.
 WEIGHTS = {"normal": 0.7, "pull_up": 0.05, "pull_down": 0.05}
 WEIGHTS.update(gas_rich=0.1, gas_lean=0.1)
 
@@ -27,11 +22,8 @@ PULL_STEP = (
 )
 GAS_STEP = 0.06  # 3 MJ/m3 within a day on a Wobbe index of about 50 [S20], arithmetic
 
-#: The stream's numbers (docs/proposals/long-strata.md, draft 4, S1): how long each
-#: regime lasts (``dwell_h``), how often its event comes (``events_per_h``) and how
-#: long a change holds before it goes back (``event_hold_h``). REALITY.md section 9
-#: gives the sources and the searches; a number marked ours was set once, without
-#: tuning.
+#: The stream's numbers (docs/proposals/long-strata.md, S1): dwell, event rate
+#: and hold per regime. REALITY.md section 9 gives the sources.
 NORMAL_DWELL_H = 7 * 24.0  # ours
 PULL_DWELL_H = 7 * 24.0  # ours: a planned change and its return in one visit
 PULL_HOLD_H = 3 * 24.0  # ours
@@ -41,19 +33,15 @@ GAS_DWELL_H = 7 * 24.0  # ours: a week of blended gas
 #: the start keeps the swing above half its size for those 8 h.
 GAS_PER_H = 1.5 / 24.0
 GAS_HOLD_H = 8.0
-#: How long a change keeps its kind busy, h: a draw from its announcement until its
-#: return has ramped is absorbed (``env_jax.start_event``). A gas swing starts at once
-#: and holds 8 h, then ramps back over ``gas_swing_h`` (6 h); a pull change is
-#: announced ``pull_notice_h`` (8 h) ahead, holds 72 h, then ramps back over
-#: ``pull_ramp_h`` (2 h).
+#: How long a change keeps its kind busy, h: a draw from its announcement until
+#: its return has ramped is absorbed (``env_jax.start_event``).
 GAS_BUSY_H = GAS_HOLD_H + 6.0
 PULL_BUSY_H = 8.0 + PULL_HOLD_H + 2.0
 
 
 def draws_per_h(per_visit, dwell_h, busy_h):
     """The draw rate that delivers ``per_visit`` changes a visit on average, when a
-    draw is absorbed for ``busy_h`` after each change it starts (owner, 2026-11-11).
-
+    draw is absorbed for ``busy_h`` after each change it starts.
     A visit lasts a memoryless time of mean ``dwell_h`` and starts with nothing of its
     kind under way. A draw comes before it ends with chance p = lam / (lam + 1/dwell),
     and the visit outlasts a change's busy time with chance q = exp(-busy/dwell), so
@@ -72,17 +60,17 @@ def draws_per_h(per_visit, dwell_h, busy_h):
 def long_visit_draws_per_h(rate, busy_h):
     """The draw rate that delivers ``rate`` changes an hour in a scoring run pinned
     to the regime (R2), one endless visit: a draw rate lam then delivers
-    lam / (1 + lam busy) an hour (owner, 2026-11-12)."""
+    lam / (1 + lam busy) an hour."""
     if rate * busy_h >= 1.0:
         raise ValueError(f"{rate} an hour cannot be delivered with {busy_h} h busy")
     return rate / (1.0 - rate * busy_h)
 
 
-#: Gas swings drawn an hour: 0.389 (10.5 a visit at 1.5 a day, each busy 14 h), where
-#: drawing at the sourced 1.5 a day delivered 0.82 a day.
+#: Gas swings drawn an hour: 0.389 (10.5 a visit at 1.5 a day, each busy 14 h).
+#: Drawing at the sourced 1.5 a day would deliver 0.82 a day.
 GAS_EVENTS_PER_H = draws_per_h(GAS_PER_H * GAS_DWELL_H, GAS_DWELL_H, GAS_BUSY_H)
-#: Pull changes drawn an hour: 0.0097 (one a visit, each busy 82 h), where drawing one
-#: a visit's mean dwell delivered 0.72 a visit.
+#: Pull changes drawn an hour: 0.0097 (one a visit, each busy 82 h). Drawing one a
+#: visit's mean dwell would deliver 0.72 a visit.
 PULL_EVENTS_PER_H = draws_per_h(1.0, PULL_DWELL_H, PULL_BUSY_H)
 #: The same, in a scoring run pinned to the regime: gas swings 0.500 an hour and pull
 #: changes 0.0116, where the stream's rates would deliver 0.96 and 0.90 of theirs.

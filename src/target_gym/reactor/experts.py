@@ -157,7 +157,7 @@ def tavg_spread(plant, xp=jnp):
 class ReferenceParams:
     """The reference: the Westinghouse procedure (Krsko, NENE 2022, section 3; KNS
     18A-534), kept over EDF's Mode A (PHYSICS.md, D8), run from the operator's
-    curve book at the day's cycle point (PHYSICS.md section 6; owner, 2026-11-15).
+    curve book at the day's cycle point (PHYSICS.md section 6).
 
     Bank D holds the axial offset, never deeper than its insertion limit. Boron
     trims Tavg past its free band, fed forward from the day's plan, led by the
@@ -180,28 +180,26 @@ class ReferenceParams:
     # 5 to 15 min and the plant's lag. SIMC with tc = theta gives the boron loop
     # ``Kc = 1 / (k 2 theta)`` and ``Ti = 8 theta``, ``k`` the curve book's K of
     # Tavg per ppm. The recipe reads 660 s on this plant: its line's 600 s and a
-    # minute of the plant's own lag (2026-11-25; 600 s while the line's delay was
-    # drawn at every reset, 615 s on the plant before that).
+    # minute of the plant's own lag.
     theta: float = 660.0  # s
     ao_ref: float = 0.0
     # The rods' action band: no error while the flux difference is within half its
-    # 5 % target band (owner, 2026-11-08; PHYSICS.md section 6).
+    # 5 % target band (PHYSICS.md section 6).
     action_band: float = 0.025  # of rated delta I
     # The zone's back-off (charter J1): the operator's tool and the turbine act
     # this many standard deviations of Tavg, under the load's wobble, inside the
     # edge of its free band, since a Tavg that close predicts a charge. The Tavg
-    # loop itself acts only past the edge, on what is charged (owner, 2026-11-10).
+    # loop itself acts only past the edge, on what is charged.
     backoff: float = 2.0
-    # The turbine's thresholds, by the rule the recipe fixed before its run (owner,
-    # 2026-11-25; scripts/reactor_ladder.py, ``ON_PLAN_SD``): in standard
-    # deviations of the load read off its plan on a calm day, measured at 0.005025.
-    # Back on its plan within two; reloading after a trip's restart past ten; a
-    # restart a fall of the turbine's fastest step, 2.5 %, plus three.
+    # The turbine's thresholds are multiples of the standard deviation of the load
+    # off its plan on a calm day, 0.005025 (scripts/reactor_ladder.py,
+    # ``ON_PLAN_SD``): back on plan within 2, reloading past 10, a restart a fall
+    # of 2.5 % plus 3.
     reload_band: float = 0.05024742800742388
     restart_drop: float = 0.040074228402227165
     on_plan: float = 0.010049485601484776
     # The curve book, measured by the recipe's physics tests at power at the two
-    # ends of the load-following range (owner, 2026-11-25): a dilution bump for K
+    # ends of the load-following range: a dilution bump for K
     # of Tavg per ppm, a calibrated rod bump for the feedback, the fuel's Doppler
     # coefficient from the core's design. Straight lines in the cycle between them.
     book_alpha_coolant: float = -0.00011903199166229578
@@ -215,16 +213,13 @@ class ReferenceParams:
     @property
     def lead(self) -> float:
         """The plan's boron is sent this far ahead: the line's dead time, as the
-        recipe measured it on the member (owner, 2026-11-25; until then a fixed
-        600 s, the middle of a delay drawn each day)."""
+        recipe measured it on the member."""
         return self.theta
 
     @property
     def longest(self) -> float:
         """The tool's play pulls each edge in by what xenon moves Tavg before boron
-        sent now reaches the core: the member's own dead time, known now that the
-        line's delay is the plant's (until 2026-11-25 the longest of the drawn
-        delays, 900 s, since an edge is a limit)."""
+        sent now reaches the core: the member's own dead time."""
         return self.theta
 
 
@@ -311,7 +306,7 @@ def ppm_flow(ppm_rate, boron, plant, xp=jnp):
 
 
 def xenon_play(debt, ppm_rate, plant, dt, lead, dead_band, xp=jnp):
-    """The xenon tool with play (owner, 2026-11-10; PHYSICS.md section 6): the ppm
+    """The xenon tool with play (PHYSICS.md section 6): the ppm
     to move this step and the debt left.
 
     ``debt`` is the boron the tool did not move, in ppm; at steady power it leaves
@@ -399,9 +394,9 @@ def reference_step(params, state, obs, xp=jnp, book=None):
     di, boron, to_down, to_up = (obs[..., k] for k in (6, 7, 8, 9))
     planned_now = obs[..., 14]
     first = state.clock == 0.0
-    # Each day's dispatch is read as it comes (re-record pass, step 2): on the first
-    # step, and when the hours ahead show a new day once the day held has ended,
-    # with the day's own ramp rate and minimum (owner, 2026-11-12). A ramp the
+    # Each day's dispatch is read as it comes: on the first step, and when the
+    # hours ahead show a new day once the day held has ended, with the day's own
+    # ramp rate and minimum. A ramp the
     # dispatch reads 0 for has already run: it is placed a ramp before now.
     held_span = state.depth / xp.maximum(state.rate, 1e-12)
     ended = state.clock >= state.up + held_span
@@ -424,7 +419,7 @@ def reference_step(params, state, obs, xp=jnp, book=None):
     # The turbine is on its plan, held under it by this reference, or reloading
     # after a trip's restart. A restart shows as the load falling faster than any
     # plan moves it; the turbine then reads well under the plan without having been
-    # held, and climbs the plant's conditioning ramps (owner, 2026-11-12).
+    # held, and climbs the plant's conditioning ramps.
     behind = planned_now - load
     restarted = xp.logical_not(first) & (state.load - load > p.restart_drop)
     paced = xp.where(first | restarted, 0.0, state.paced)
@@ -502,9 +497,9 @@ def reference_step(params, state, obs, xp=jnp, book=None):
     Kc = 1.0 / (tavg_per_ppm(plant) * 2.0 * p.theta)  # ppm/s per K, negative
     Ti = 8.0 * p.theta
     trim = state.trim + Kc * ((e - state.last_e) + p.dt / Ti * e)
-    # Back inside the band the loop lets go: its output held there kept borating or
-    # diluting a Tavg nothing charges, which carried it to the band's far edge
-    # (package review, 2026-11-25). The tool below takes over inside the band.
+    # Back inside the band the loop lets go: held output would keep borating or
+    # diluting a Tavg nothing charges, carrying it to the band's far edge. The tool
+    # below takes over inside the band.
     trim = xp.where(e == 0.0, 0.0, xp.clip(trim, -dilute, borate))
     # The operator's tool keeps the boron that xenon and the fuel's burnup ask for
     # as a debt, the Tavg it would leave off its program, and moves it only once

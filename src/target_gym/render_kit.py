@@ -542,9 +542,12 @@ class Gauge:
 
     ``frac`` is 0..1, or -1..1 when ``bipolar`` (zero at the bar centre, which
     is how a signed quantity like rod reactivity or battery power should read).
-    ``limit_frac`` draws a red trip line; ``target_frac`` a white setpoint
-    marker. ``band`` is a ``(lo, hi)`` pair in the same units as ``frac``,
-    drawn as two green ticks: an allowed zone such as a dead band.
+    ``band`` is a ``(lo, hi)`` pair in the same units as ``frac``, drawn as two
+    green ticks: an allowed zone such as a dead band.
+
+    ``limit_frac`` (a red trip line) and ``target_frac`` (a white setpoint
+    marker) always read 0..1 across the whole bar, even when ``bipolar``: on a
+    bipolar bar a signed value ``v`` in -1..1 sits at ``0.5 * (1 + v)``.
     """
 
     label: str
@@ -1028,17 +1031,8 @@ def finish(fig) -> np.ndarray:
     return image
 
 
-# Frames rendered per clip, before ``utils.save_video`` halves them: it builds
-# the sequence at 60 fps and writes the GIF at 30, so ~200 rendered frames
-# become ~100 in the file. At the 10 fps those are re-timed to by
-# ``runners.video``, that is a ten-second clip. It was 90, which after the
-# halving left 46 frames played at 33 fps: the whole episode was over in 1.4 s.
-#: Frames a gallery clip aims for. At the 10 fps the clips play back at this is
-#: ten seconds, which matches the aircraft clips and the gallery this suite
-#: shipped before. It read 200 while ``utils.save_video`` built at 60 fps and
-#: wrote at 30, so moviepy dropped every other frame and 200 became 100; with
-#: that halving fixed in ``runners.video`` the number has to say 100 itself,
-#: or every process clip doubles in length and in bytes.
+#: Frames a gallery clip aims for. At the 10 fps the clips play back at, 100
+#: frames make a ten-second clip, the length of the aircraft clips.
 TARGET_FRAMES = 100
 
 

@@ -135,12 +135,10 @@ def _finding(reason):
     return pytest.mark.xfail(strict=True, reason=f"finding: {reason}")
 
 
-_STALE = _finding("PR 9: TECS's time_const 2 trips the new envelope")
-_MISSES = {
-    ("plane_energy", 200): _STALE,
-    ("plane_energy", 201): _STALE,
-    ("plane_energy", 202): _STALE,
-}
+#: plane_energy's seeds 200 to 202 (PR 9's finding, "TECS's time_const 2 trips
+#: the new envelope") pass since its expert levels off as AIM 4-4-10 asks: the
+#: marks are lifted (owner, 2026-12-07, "Park, keep the recipe").
+_MISSES: dict = {}
 
 
 @pytest.mark.large

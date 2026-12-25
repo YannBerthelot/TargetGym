@@ -85,7 +85,7 @@ def test_second_order_substep_convergence():
     assert err10 < err1 + 1e-7
 
 
-def test_invalid_method():
+def test_an_unknown_integration_method_raises():
     """Unknown method should raise ValueError."""
     with pytest.raises(ValueError):
         integrate_dynamics(
@@ -93,7 +93,7 @@ def test_invalid_method():
         )
 
 
-def test_missing_arguments():
+def test_a_method_without_its_dynamics_raises():
     """Missing velocity/acceleration definitions should raise ValueError."""
     with pytest.raises(ValueError):
         integrate_dynamics(jnp.array([0.0]), 1.0, "euler_1")

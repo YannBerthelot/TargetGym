@@ -1,13 +1,13 @@
 # Four-tank process: physics model, sources, limits and deviations
 
-## Status: Extra (charter rule 5, Amendment 3), 2026-11-08
+## Status: Extra (charter rule 5, Amendment 3)
 
-The owner's decision: a lab rig with no industrial job. Johansson's teaching
+The task is Extra: a lab rig with no industrial job. Johansson's teaching
 process tracks levels to 1 mm, and no plant family stands behind a right
 half-plane zero made by a flow split; strong interaction is carried by
 `distillation`, and inverse response by no core task since `boiler_drum`
-became Extra on 2026-11-24. In code it is `EnvSpec.extra` on the registry
-entry, so `registry.benchmark_specs()` leaves it out, and since that day its
+is Extra. In code it is `EnvSpec.extra` on the registry
+entry, so `registry.benchmark_specs()` leaves it out, and its
 capability tags are empty, as every Extra task's are (`suite.CAPABILITIES`). It keeps its plant, expert and tests: the decoupled expert was re-run
 on this rig by its recipe (`scripts/tune_process_experts.py --envs four_tank`),
 and `test_four_tank_decoupler.py` passes on it.
@@ -187,7 +187,8 @@ Effect: easier.
 
 **D2. Ideal pumps.** Flow is k v at once; k varies slightly with the operating
 point on the rig [S1; S2, p. 123], and unequal pumps break the linear model
-[S6]. Effect: easier.
+[S6]. Effect: easier. The hidden plants move the gains toward the rig's P-
+identification (`transfer.hidden.four_tank`, docs/transfer/four_tank.md).
 
 **D3. The level readings are a stand-in.** A radar's figures, ours; the rig's
 sensor type, noise and lag are not found.
@@ -254,7 +255,6 @@ Rounding to 1 mm adds `step^2 / 12` to each reading's variance, 1/12 per tank.
 
 ## Written exception to check 2
 
-The credibility check on a sourced real figure has nothing to read here. The owner
-accepted a class exception on 2026-11-06: no published figure could be found or opened
+The credibility check on a sourced real figure has nothing to read here. A class exception applies: no published figure could be found or opened
 after two searches with a re-fetch check. The plan in docs/proposals/industrial-fixes.md
 says what was tried.

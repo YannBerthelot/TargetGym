@@ -1,13 +1,13 @@
 # Grid battery: model, sources, limits and deviations
 
-## Status: Extra (charter rule 5, D4), 2026-11-15
+## Status: Extra (charter rule 5, D4)
 
-The owner's decision: battery leaves the core pool for 0.8.0. It is out of the
+battery leaves the core pool for 0.8.0. It is out of the
 headline (J4) and the capability claims; its plant, expert, oracle and tests
 stay. In code it is `EnvSpec.extra` on the registry entry, so
 `registry.benchmark_specs()` leaves it out, and its capability tags are empty
 (`suite.CAPABILITIES`), so it moves no spoke. The reasons, all measured on the
-v6 plant during the re-record pass (docs/proposals/re-record-pass.md, step 5):
+v6 plant (docs/proposals/re-record-pass.md, step 5):
 
 - **J2 rejected.** Constant 0.5 and hold reset beat the reference (the ladder's
   PI) on 16 of 30 hash seeds, more than half; the family sweep (B7) held on 0 of
@@ -35,7 +35,7 @@ v6 plant during the re-record pass (docs/proposals/re-record-pass.md, step 5):
 A future frequency-response task could start from this plant: a service whose
 cost charges the delivered response, not the energy traded around it.
 
-Version 5, 2026-11-08, under charter Amendments 1 to 3. The plant record is
+Version 5, under charter Amendments 1 to 3. The plant record is
 `REALITY.md`, its cold review `COLD_REVIEW.md`. Source tags (NESO-ST, ARX-LFP,
 EMAPS-GB, ...) are REALITY.md's. The task represents a family (rule 19): grid
 LFP units selling a frequency service under GB-style rules. Nothing here is
@@ -48,7 +48,7 @@ the estimated stored energy inside the window the market rules require for the
 whole contract block, using declared baseline changes only, never
 under-delivery (NESO-ST para. 6.11 to 6.13), at the least cost of energy.
 
-Named property (rule 18, the owner's pick for Amendment 3): **a 60 to 90 min
+Named property (rule 18, Amendment 3): **a 60 to 90 min
 delay on the only lever**. A baseline can be changed only for a settlement
 period whose start is more than 60 min away (gate closure, NESO-GUIDE p. 36),
 on 30 min periods, so a decision reaches the meter 60 to 90 min after it is
@@ -149,7 +149,7 @@ r  = clip(x, -1, 1),   dS/dt = r - m
 | `T_cell_start` | 25 | degC | TESLA-MP2XL rating temperature |
 | `soc_error_std` | 0.075 | - | MPS-ACCURE, +-15 % read as 2 sigma; ours within the family's 0 to 40 % |
 | `soc_drift_rate` | 8.27e-8 | 1/s | MPS-ACCURE, 10 % after 14 days; the random sign is ours |
-| `knee_soc` | -1, 2 (window); 0.20, 0.80 (stream) | - | The plateau's ends, ARX-LFP's "roughly SOC 20% to 80%"; that the BMS corrects right there is ours, family range 0.05 to 0.34 and 0.80 to 0.93 from gauge practice on LiFePO4 (REALITY.md [ST1], [ST2]) (owner, 2026-11-11: it recalibrates at a knee) |
+| `knee_soc` | -1, 2 (window); 0.20, 0.80 (stream) | - | The plateau's ends, ARX-LFP's "roughly SOC 20% to 80%"; that the BMS corrects right there is ours, family range 0.05 to 0.34 and 0.80 to 0.93 from gauge practice on LiFePO4 (REALITY.md [ST1], [ST2]) (it recalibrates at a knee) |
 | `soc_temp_coeff` | 0.0051 | 1/degC | ARX-LFP Fig. 5 |
 | `T_bms_curve` | 25 | degC | ARX-LFP, the 25 degC curve |
 | `reserve_fraction` | 0.4 | - | NESO-SOE sec. 3, DR |
@@ -286,7 +286,7 @@ did the true charge reach empty or full.
 | 8 | Exact follower returns less the losses | +-20 % | 0.01996 against 0.02001 | Pass |
 | 9 | Energy rule timed and priced, not a trip | exact | 48/50, then 50/50; 0.7 then 0.9 | Pass |
 | 10 | Step resolves the service | <= 1 s | 1 s | Pass |
-| 11 | Hornsdale contingency droop | dropped | - | Removed (owner, 2026-11-08) |
+| 11 | Hornsdale contingency droop | dropped | - | Removed |
 | 12 | Cycle life | <= 3.33e-5 per cycle | 0 | Pass, because fade is not modelled |
 | 13 | PJM score on a normal day | >= 0.75 | 0.885 | Pass |
 | 14 | Gate-closure delay, the named property | 3600 to 5400 s | 5399, 4800 and 3601 s, decided at 1, 600 and 1799 s into a period | Pass |
@@ -299,7 +299,7 @@ physics without the rounding.
 
 **Test 11** checked Hornsdale's FCAS contingency droop (AUR-Y1), another
 market's service: GB's DR reaches full delivery at 0.2 Hz, so it would give 1.0
-p.u. here, not 0.093. The owner dropped it on 2026-11-08, since the task does not
+p.u. here, not 0.093. The test is dropped, since the task does not
 model that service (section 8).
 
 **Test 12** passes only because capacity fade is not modelled (section 8).
@@ -312,8 +312,7 @@ Amendment 3 and pass.
 
 - **No grid frequency, no droop, no contingency duty.** The long deviation is
   put into the response directly, through DR's curve. Test 11, which checked
-  Hornsdale's contingency droop (AUR-Y1), was dropped by the owner on
-  2026-11-08 for that reason: it tests a service the task does not model.
+  Hornsdale's contingency droop (AUR-Y1), is dropped for that reason: it tests a service the task does not model.
 - **The signal's shape is ours**, inside the family range above. It is
   PJM-style regulation under GB rules.
 - **No BMS recalibration in a window**: its knees are out of reach, so the
@@ -323,7 +322,8 @@ Amendment 3 and pass.
 - **No thermal model**: the cells sit at 25 degC.
 - **Losses are lumped on charge** (CAISO's form), and the cell sees the meter's
   power; the 0.25 mOhm is an AC figure used for the DC drop.
-- **No capacity fade and no wear cost.**
+- **No capacity fade and no wear cost.** The hidden plants hold the fade
+  (`transfer.hidden.battery`, docs/transfer/battery.md).
 - **No K factor** (Schedule 3's scaling by the worst performance score).
 - **Baselines are one value per period**, where a PN may change within it at 1
   min resolution (NESO-GUIDE p. 36).
@@ -383,7 +383,7 @@ spike 60, long deviation 20, long deviation with a wrong estimate 1. All are
 ours, with family ranges in `scenarios.py`; REALITY.md gives the events but
 not how many blocks a year hold them.
 
-## The stream (docs/proposals/long-strata.md, S1; owner's calls of 2026-11-11)
+## The stream (docs/proposals/long-strata.md, S1)
 
 As a continuing plant (`target_gym.stream`) the battery runs block after block:
 
@@ -415,7 +415,7 @@ As a continuing plant (`target_gym.stream`) the battery runs block after block:
 - **A stream starts with neither of the window's events.**
 
 The knees' reading (that the BMS corrects at the plateau's ends) and the
-dwells are ours, set once without tuning and open for the owner. The search
+dwells are ours, set once without tuning. The search
 for a sourced recalibration threshold found only vendor posts and a patent
 that calibrates at 99 %, none a standard. In a window nothing changes: a
 scored window is bit-identical to what it was.

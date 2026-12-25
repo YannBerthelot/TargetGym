@@ -1,5 +1,5 @@
 """An optional wrapper that scales a task's observations and rewards for
-training, the score untouched (owner, picker 2026-11-25).
+training, the score untouched.
 
 Observations come in the plant's own units (kelvin, kilopascals, percent), and
 rewards in its own money or product, orders of magnitude apart between tasks.
@@ -47,11 +47,10 @@ SCALES = {
         high=(348.15, 348.15, 100.0, 100.0, 348.15),
         reward=1.0,
     ),
-    # Header and target on the pressure transmitter's 0 to 50 kPa span
-    # (reward-shaping.md); flows up to 20 kg/s, above the 18.70 kg/s the
-    # machine delivers at 105 % (PHYSICS.md); speed and its setpoint in
-    # percent, N_min 70 to N_max 105; valve 0 to 100 %; surges 0 to the trip's
-    # count of 3. Reward: a step outside the header zone, zone_price 1000 kJ/s
+    # Header and target on the pressure transmitter's 0 to 50 kPa span; flows
+    # up to 20 kg/s, above the 18.70 kg/s the machine delivers at 105 %; speed
+    # and its setpoint in percent, N_min 70 to N_max 105; valve 0 to 100 %;
+    # surges 0 to the trip's count of 3. Reward: a step outside the header zone, zone_price 1000 kJ/s
     # over delta_t 0.1 s.
     "compressor_surge": Scale(
         low=(0.0, 0.0, 0.0, 70.0, 70.0, 0.0, 0.0, 0.0),
@@ -87,15 +86,147 @@ SCALES = {
     # loads, the power history, the burnt fraction and the plan 0 to 1; delta I within
     # the lower acceptable-operation limit, ao_limit_low 0.31, either side;
     # boron 0 to 2000 ppm, above boron_ref's 1690 at the cycle's start; hours
-    # 0 to 24; the ramp rate 0 to 5 % a minute, the EUR load-follow rate
-    # (REALITY.md section 6). Reward: the rated 1 GW for one 30 s step at the
-    # spot price, $80/MWh, as the trip's failure_cost.
+    # 0 to 24; the ramp rate 0 to 5 % a minute. Reward: the rated 1 GW for one
+    # 30 s step at the spot price, $80/MWh, as the trip's failure_cost.
     "reactor": Scale(
         low=(0.0, 556.0, -1.0, 0.0, 556.0, 556.0, -0.31, 0.0)
         + (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
         high=(1.09, 610.0, 1.0, 1.09, 610.0, 610.0, 0.31, 2000.0)
         + (24.0, 24.0, 1.0, 5.0, 1.0, 1.0, 1.0, 24.0),
         reward=666.667,
+    ),
+    # Rotor speed 0 to the overspeed trip, 1.2 x 12.1 rpm; pitch pitch_min 0 to
+    # pitch_max 90 deg; torque 0 to 100 % of torque_max; power and the rating 0
+    # to 5.5 MW, the 5 MW rating and S1's 10 % torque margin; the
+    # fore-aft acceleration within 2 m/s^2 either side, the tower's first mode
+    # at 0.324 Hz, (2 pi f)^2 = 4.1 s^-2, on a 0.5 m swing; the anemometer 0 to
+    # v_ref 50 m/s; the overspeed supervisor's level 0 to 1, a sigmoid. Reward:
+    # a step that makes nothing, 5 MW for 0.25 s at the energy price, 39 $/MWh.
+    "wind_turbine": Scale(
+        low=(0.0, 0.0, 0.0, 0.0, 0.0, -2.0, 0.0, 0.0),
+        high=(14.52, 90.0, 100.0, 5.5, 5.5, 2.0, 50.0, 1.0),
+        reward=0.013542,
+    ),
+    # The products and both specs as mole fractions, 0 to 1; reflux and boilup
+    # as fractions of their ranges, 0 to 1; stage 15's temperature from the
+    # light component's boiling point, T_BOIL_LIGHT 341.9 K, to the heavy one's,
+    # T_BOIL_HEAVY 355.4 K; the metered feed from 0.8 to 1.2 kmol/min, F's
+    # sourced 20 % step either side of 1.0. Reward: one minute of Column A's
+    # nominal boilup, 3.206 kmol (L 2.706 plus D 0.5), the score's unit.
+    "distillation": Scale(
+        low=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 341.9, 0.8),
+        high=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 355.4, 1.2),
+        reward=3.206,
+    ),
+    # Temperatures in K: the crown couple over its limits, 1400 to 1620 C
+    # (crown_high); the floor couples over the glass's working range, the canal's
+    # 1100 C to the top of the fining band, 1500 C [S31]; the canal its 1100 C
+    # target 100 K either side (ours). The fining share, its pass mark and the
+    # refiner's cooling as shares, 0 to 1; the valve's range, fuel_min 0.25 to
+    # fuel_max 0.75 kg/s; the pull and the pull planned 15 % either side of the
+    # design 5.79 kg/s (the scenarios' 10 % change and the 2 % wander); the cullet
+    # ratio 0 to 1; the batch line over the melter's 21.5 m; defects per plate
+    # from ten of their reading's 0.005 scatters under 0, -0.05, to 1, where 63 %
+    # of the plates are rejected. The boost over its 0 to boost_max 2.4 MW; the
+    # cullet silo from empty to its 125 t start (silo_start) plus a week drawn at
+    # cullet_min against the design supply, 0.15 of 5.79 kg/s for 7 days, 525 t:
+    # 0 to 650 t (ours); the gas's heating value read, 50 MJ/kg nominal (LHV),
+    # 12 % either side: a 6 % step (GAS_STEP) on three of its walk's 2 % sigmas.
+    # Reward: a lost step, the step's whole pull, 5.79 kg/s for 120 s, at the
+    # lost glass price, 600 EUR/t.
+    "glass_furnace": Scale(
+        low=(1673.15, 1373.15, 1373.15, 1273.15, 0.0, 0.0, 0.0)
+        + (0.25, 4.92, 4.92, 0.0, 0.0, -0.05)
+        + (0.0, 0.0, 44.0),
+        high=(1893.15, 1773.15, 1773.15, 1473.15, 1.0, 1.0, 1.0)
+        + (0.75, 6.66, 6.66, 1.0, 21.5, 1.0)
+        + (2.4, 650.0, 56.0),
+        reward=416.88,
+    ),
+    # The trolley on its 0 to 16 m rail, as the target; its speed within the
+    # drive's 0.75 m/s; the rope 3 to 10 m (the lengths S08 tested); the rope's
+    # angle to the trip, a 0.5 m swing on the 3 m rope, asin(0.5 / 3) = 0.1674
+    # rad. Reward: one 50 ms step of crane time at $68,080 over 2 080 h,
+    # $4.5459e-4.
+    "overhead_crane": Scale(
+        low=(0.0, -0.75, 3.0, -0.1674, 0.0),
+        high=(16.0, 0.75, 10.0, 0.1674, 16.0),
+        reward=4.5459e-4,
+    ),
+    # The hold's 25 channels (get_obs_racetrack). Ground velocity within 250
+    # m/s either way: the 265 kt cap's true airspeed at FL260, about 202 m/s,
+    # plus the design wind, 67 kt (34 m/s). Height 500 m either side of the
+    # hold's levels, target_altitude_range 3 000 to 8 000 m; climb within 20 m/s
+    # (about 4 000 ft/min). Pitch from the A320's -15 to +30 deg protection;
+    # pitch rate within 0.1 rad/s; bank within the env's 60 deg trip
+    # (bank_limit) and roll rate within 30 deg/s, twice the FCOM's 15 deg/s at
+    # full stick; the flight-path angle within 0.2 rad; headings on the circle.
+    # Offsets from the pattern's centre within 20 km: its largest turn, about
+    # 9 km at the design bank and the high cap's TAS, plus its longest half
+    # leg, 90 s at that TAS over 2, about 9 km. The turn radius 4 to 10 km, from
+    # green dot at FL100 to the high cap at FL260; the legs' direction on
+    # pattern_heading_range. Throttle 0 to 1; the elevator's 15 deg and the
+    # ailerons' 25 deg of travel (plane/dynamics.py). Cross-track within two
+    # path bands, 1.5 NM; curvature within one over the 4 km tightest turn; the
+    # half leg 4 to 9.5 km, 60 s at the low hold's green dot to 90 s at the
+    # high cap. The assigned and the flown airspeed 100 to 220 m/s, under green
+    # dot at FL100 (about 133 m/s) to past the high cap at FL260, gusts either
+    # side. The load factor on load_factor_min to load_factor_max, -1 to 2.5 g.
+    # Reward: one second of the hold's fuel, about 0.65 kg at green dot (2.3 t/h,
+    # the A320 fuel law), the score's unit.
+    "plane3d_racetrack": Scale(
+        low=(-250.0, -250.0, 2500.0, -20.0, -0.2618, -0.1, -1.0472, -0.5236)
+        + (-0.2, -3.1416, 3000.0, -20000.0, -20000.0, 4000.0, 0.0, 0.0)
+        + (-0.2618, -0.4363, -2778.0, -3.1416, -2.5e-4, 4000.0, 100.0, 100.0)
+        + (-1.0,),
+        high=(250.0, 250.0, 8500.0, 20.0, 0.5236, 0.1, 1.0472, 0.5236)
+        + (0.2, 3.1416, 8000.0, 20000.0, 20000.0, 10000.0, 6.2832, 1.0)
+        + (0.2618, 0.4363, 2778.0, 3.1416, 2.5e-4, 9500.0, 220.0, 220.0)
+        + (2.5,),
+        reward=0.65,
+    ),
+    # plane's 12 channels (Airplane2D.obs_index). Levels FL290 to FL350, 8 839 to
+    # 10 668 m (the scored window's target_altitude_range), so the height 500 m
+    # either side, 8 300 to 11 200 m, and the assigned level 8 800 to 10 700 m.
+    # The cruise's true airspeed at 290 kt and M 0.78 is 225 to 240 m/s there,
+    # the speed bands +-10 kt, a wave's tailwind up to 20 m/s on the ground
+    # speed: ground, assigned and flown speeds 180 to 280 m/s. Climb within
+    # 20 m/s (about 4 000 ft/min); pitch from the A320's -15 to +30 deg
+    # protection; pitch rate within 0.1 rad/s; the flight-path angle within 0.2
+    # rad. Throttle 0 to 1; the stick's 15 deg of travel (STICK_TRAVEL). The
+    # load factor on load_factor_min to load_factor_max, -1 to 2.5 g. Reward:
+    # one second of the reference cruise's fuel and time (the economy term's
+    # unit, economy_scale), the score's unit.
+    "plane": Scale(
+        low=(180.0, 8300.0, -20.0, -0.2618, -0.1, -0.2, 8800.0, 0.0)
+        + (-0.2618, 180.0, 180.0, -1.0),
+        high=(280.0, 11200.0, 20.0, 0.5236, 0.1, 0.2, 10700.0, 1.0)
+        + (0.2618, 280.0, 280.0, 2.5),
+        reward=1.0,
+    ),
+    # Free lime and its day's limit in percent, 0 to lime_max 5 (the trip);
+    # the burning zone from T_bz_min 1620 K, below which the kiln has gone cold,
+    # to T_bz_max 1900 K, the ring limit; the gas at the kiln inlet and the
+    # back-end material on the same 300 to 1900 K span as any temperature the
+    # kiln holds, from ambient to the ring limit; the raw-meal feed 0.5 to 1.5
+    # times raw_meal_nominal 53.82 kg/s (env.py's clip, 26.91 to 80.73); fuel
+    # and speed in percent of their ranges. Reward: one 30 s step of coal at the
+    # nominal fuel_nominal 1.78 kg/s of fuel_lhv 26 MJ/kg, priced as
+    # coal_cost_per_joule: coal 4.156e-9 plus its CO2 6.130e-9 EUR/J, EUR 14.281.
+    "cement_kiln": Scale(
+        low=(0.0, 1620.0, 300.0, 300.0, 26.91, 0.0, 0.0, 0.0),
+        high=(5.0, 1900.0, 1900.0, 1900.0, 80.73, 100.0, 100.0, 5.0),
+        reward=14.281,
+    ),
+    # The zone and its setpoint on one scale, from the cold feed's T_feed 353 K,
+    # where a reactor gone cold settles, to the trip's T_trip 573 K; the
+    # initiator pump in percent of its range. Reward: a second off the grade's
+    # band, the design production 0.958974 kg (unstable_cstr/env.py
+    # ``design_production``), the score's unit.
+    "unstable_cstr": Scale(
+        low=(353.0, 0.0, 353.0),
+        high=(573.0, 100.0, 573.0),
+        reward=0.958974,
     ),
 }
 

@@ -166,9 +166,9 @@ def test_reset_varies_with_seed(spec):
         for s in range(8)
     ]
     stacked = jnp.stack(obs)
-    assert not jnp.allclose(
-        stacked, stacked[0]
-    ), "every seed produced an identical observation"
+    assert not jnp.allclose(stacked, stacked[0]), (
+        "every seed produced an identical observation"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -312,9 +312,20 @@ def test_state_space_has_one_dimension_per_state_field(spec):
     assert env.state_space(params).shape == len(state.__dataclass_fields__)
 
 
+def _left_where_it_was(state, new_state):
+    ticked = state.replace(time=new_state.time)
+    return all(
+        np.array_equal(old, new)
+        for old, new in zip(_leaves(ticked), _leaves(new_state))
+    )
+
+
 def test_every_integrator_family_steps_the_plant(spec):
     """Each family the constructor accepts gives a finite next state one tick
-    on; a plant may refuse one (the compressor is RK4 only) at construction."""
+    on; a plant may refuse one (the compressor is RK4 only) at construction.
+    A plant at rest under the zero action (the crane, holding still) shows
+    nothing there, so it is stepped at the action space's high bound instead
+    (amendment approved by the owner, 2026-12-08)."""
     shipped, params = spec.make_env(), spec.make_test_params()
     substeps = shipped.integration_method.rsplit("_", 1)[1]
     key = jax.random.PRNGKey(0)
@@ -328,14 +339,23 @@ def test_every_integrator_family_steps_the_plant(spec):
         _, state = env.reset_env(key, params)
         action = _zero_action(env, params)
         _, new_state, reward, _, _ = env.step_env(key, state, action, params)
+        at_rest = _left_where_it_was(state, new_state)
+        if at_rest:
+            # The held action moves with any action, so the step is judged by
+            # what the instruments read, noise-free.
+            high = jnp.asarray(env.action_space(params).high, jnp.float32)
+            quiet = params.replace(sensor_noise_scale=0.0)
+            _, new_state, reward, _, _ = env.step_env(key, state, high, quiet)
         assert int(new_state.time) == int(state.time) + 1, family
         assert np.isfinite(float(reward)), family
         assert _state_is_finite(new_state), family
-        ticked = state.replace(time=new_state.time)
-        assert not all(
-            np.array_equal(old, new)
-            for old, new in zip(_leaves(ticked), _leaves(new_state))
-        ), f"{family} left the state where it was"
+        if at_rest:
+            moved = env.get_obs(new_state, quiet) != env.get_obs(state, quiet)
+            assert bool(jnp.any(moved)), f"{family} left the plant where it was"
+        else:
+            assert not _left_where_it_was(state, new_state), (
+                f"{family} left the state where it was"
+            )
     assert accepted, f"{spec.name}: no integrator family was accepted"
 
 
@@ -564,9 +584,9 @@ def test_reward_is_bounded_over_an_episode(spec):
         if bool(terminated):
             break
     limit = 10.0 * max(1.0, float(params.max_steps_in_episode))
-    assert (
-        np.max(np.abs(rewards)) <= limit
-    ), f"reward magnitude {np.max(np.abs(rewards))}"
+    assert np.max(np.abs(rewards)) <= limit, (
+        f"reward magnitude {np.max(np.abs(rewards))}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -589,6 +609,17 @@ def test_step_env_is_jittable(spec):
     scale = float(jnp.max(jnp.abs(obs_e)))
     assert jnp.allclose(obs_j, obs_e, atol=1e-4 + 1e-6 * scale)
     assert float(reward_j) == pytest.approx(float(reward_e), rel=1e-4, abs=1e-4)
+
+
+#: The reward's vmap-against-single gap, where a task's cost amplifies float32
+#: rounding past the default 1e-4 (owner, 2026-12-14): plane3d_circle's path cost
+#: (d / e_floor_path)^2 reads d = |x - c| - R, a cancellation at R 8 to 12 km,
+#: where float32's step in |x - c| is 2^-10 m. The two programs' states agree to
+#: that step; two steps' disagreement at d up to e_floor_path, 3 m, move the cost
+#: by at most 2 * 3 * (2 * 2^-10) / 3^2 = 1.3e-3 (seed 1: one step at d = 1.547 m,
+#: 3.4e-4). Per step, so no episode length enters: each step recomputes it from
+#: the state.
+REWARD_VMAP_ATOL = {"plane3d_circle": 1.3e-3}
 
 
 def test_env_is_vmappable_over_seeds(spec):
@@ -623,7 +654,8 @@ def test_env_is_vmappable_over_seeds(spec):
         np.testing.assert_allclose(
             obs2[i], obs_i, atol=1e-4 + 1e-6 * scale, err_msg=f"seed row {i}"
         )
-        assert float(rewards[i]) == pytest.approx(float(reward_i), rel=1e-4, abs=1e-4)
+        atol = REWARD_VMAP_ATOL.get(spec.name, 1e-4)
+        assert float(rewards[i]) == pytest.approx(float(reward_i), rel=1e-4, abs=atol)
         assert bool(terminated[i]) == bool(terminated_i)
 
 
@@ -769,21 +801,10 @@ EFFECTIVENESS_SEEDS = 2
 # to demonstrate anything and lost to a constant.
 
 
-#: Experts a plant change left behind. Strict, so PR 9's retune removes the line.
-_STALE_TECS = "TECS's time_const 2 trips the new envelope; PR 9 retunes it"
-_STALE_HOLD = "the hold's gains predate the envelope, the 0.03 rad/s route and the "
-_STALE_HOLD += "decorrelated gust; PR 9 retunes it"
-STALE_EXPERTS = {
-    "formation": _STALE_HOLD,
-    "patrol_range_bearing": _STALE_HOLD,
-    "plane": _STALE_TECS,
-    "plane3d_circle": _STALE_TECS,
-    "plane3d_figure8": _STALE_TECS,
-    "plane3d_heading": _STALE_TECS,
-    "plane3d_racetrack": _STALE_TECS,
-    "plane_energy": _STALE_TECS,
-    "plane_sine": _STALE_TECS,
-}
+#: Experts a plant change left behind, strict, so a retune removes the line.
+#: None is left: the aircraft, formation and patrol experts marked here beat
+#: every constant on the large tier of 2026-12-02.
+STALE_EXPERTS: dict[str, str] = {}
 
 
 @pytest.mark.large
@@ -796,8 +817,6 @@ def test_pid_outperforms_the_best_constant_action(spec, request):
     """
     if not spec.has_pid:
         pytest.skip(f"{spec.name}: {spec.baselines_note}")
-    if spec.expert_degraded:
-        pytest.xfail(f"{spec.name}: {spec.expert_degraded}")
     if spec.name in STALE_EXPERTS:
         request.applymarker(
             pytest.mark.xfail(strict=True, reason=STALE_EXPERTS[spec.name])
@@ -996,7 +1015,9 @@ def test_no_new_write_only_state_fields():
 # hvac's oracle prices the lost work P(edge) - P(edge -+ d) by the performance
 # curve's Taylor terms at each edge, and the curve's constant cancels in that
 # difference. The planner's-rows tests in tests/hvac/test_hvac_observing_mpc.py
-# check the terms against the whole curve, constant included.
+# check the terms against the whole curve, constant included. glass_furnace's
+# particle filter carries its PRNG key, not env state, which the weighted mean
+# and the shown draw (with a key of its own) do not need (owner, 2026-12-14).
 KNOWN_DISCARDED_UNPACKS = {
     ("hvac/oracle.py", "c1, c2, c3, _ = PERFORMANCE_CURVE"),
     ("plane/dynamics.py", "_, z, theta = positions"),
@@ -1007,6 +1028,7 @@ KNOWN_DISCARDED_UNPACKS = {
     ("energy/wind_turbine/oracle.py", "_, v_mean, v_turb, now, gust_t0, _ = task"),
     ("compressor_surge/oracle.py", "_, demand, clock, drift, ramp, shift = task"),
     ("reactor/env.py", "T_f, T_h, T_c, _, _, Xe = slow"),
+    ("glass_furnace/oracle.py", "states, logw, _ = carry"),
 }
 
 
@@ -1217,8 +1239,7 @@ ACCELERATION_LIMIT = 8.0
 KNOWN_OPEN_LOOP_UNSTABLE: dict[str, str] = {
     "unstable_cstr": (
         "a saddle at every target: lambda+ 1.39 to 3.16 /min (43 to 19 s), "
-        "derived from the Jacobian by scripts/unstable_cstr_numbers.py "
-        "--section targets; asserted by tests/pc_gym/unstable_cstr/"
+        "derived and asserted from the Jacobian by tests/pc_gym/unstable_cstr/"
         "test_unstable_cstr_physics.py::test_every_target_is_a_saddle and, by "
         "stepping the env, test_unstable_cstr_env.py::"
         "test_unforced_error_grows_at_the_saddle_rate"

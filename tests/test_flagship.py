@@ -3,11 +3,16 @@ Words and J5).
 
 Contract, from the owner's decisions of 2026-11-24 and not from the code:
 
-- the scored suite is reactor, hvac and cstr, stated in one place
-  (``charter.FLAGSHIP``, also ``tg.FLAGSHIP``): the first suite of 2026-11-24
-  less compressor_surge and ph_neutralization, parked on 2026-11-28, which left
-  it when the v1 records replaced the charter's (owner, picker 2026-11-29, "v1
-  records replace them");
+- the scored suite is the tasks of ``ORDER`` below, stated in one place
+  (``charter.FLAGSHIP``, also ``tg.FLAGSHIP``): the first suite of
+  2026-11-24 less compressor_surge and ph_neutralization, parked on 2026-11-28,
+  which left it when the v1 records replaced the charter's (owner, picker
+  2026-11-29, "v1 records replace them"), with wind_turbine, which joined under
+  the v1 task protocol (owner, picker 2026-11-30), and with distillation, which
+  joined once its observation-only MPC beat the frozen cascade with an interval
+  above zero (owner, picker 2026-11-29). A task that joins later appends its
+  name to ``ORDER`` with the owner's pick, so the list is stated here and not
+  read off the code, and a task that drops out fails the test;
 - every other task ships registered, not scored: it runs through ``tg.make``,
   its page says it is under review and its charter lines are not measured, it
   is out of the results and moves no radar spoke, and its records are not held
@@ -15,6 +20,10 @@ Contract, from the owner's decisions of 2026-11-24 and not from the code:
 - a scored task frozen as v1 is checked against its v1 record: its charter
   record, baseline rows and protocol row are kept and no longer held current,
   and the recorders leave them alone (2026-11-29);
+- the results page has a charter-lines row for each scored task with a record:
+  one with no charter record matching the tree has its row from its v1 record,
+  when that record matches the tree, and the row says which record it came from
+  (the pilot, 2026-12-07, once cement_kiln froze with only its v1 record);
 - ``tg.list_envs()`` still gives every registered name;
 - the old-format rows of the tasks outside the suite stay in the repository,
   and no page prints a number from them;
@@ -31,6 +40,7 @@ from __future__ import annotations
 
 import importlib.util
 import inspect
+import json
 import math
 import os
 import pathlib
@@ -46,9 +56,28 @@ from target_gym import charter, registry, suite, v1
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 
-#: The owner's choice of 2026-11-24, less the two tasks parked on 2026-11-28
-#: (owner, 2026-11-29).
-SCORED = {"reactor", "hvac", "cstr"}
+#: The scored tasks, in the order the README's table gives them: the owner's
+#: choice of 2026-11-24, less the two tasks parked on 2026-11-28 (owner,
+#: 2026-11-29), wind_turbine, which joined under the v1 task protocol (owner,
+#: 2026-11-30), and distillation once its room cleared zero (owner, 2026-11-29).
+#: A task that joins appends its name on a line of its own, with its pick.
+ORDER = (
+    "reactor",
+    "hvac",
+    "cstr",
+    "wind_turbine",
+    "distillation",
+    "glass_furnace",
+    "overhead_crane",
+    "plane3d_racetrack",
+    "plane",  # owner, 2026-12-07: its room cleared zero at half the bands
+    "cement_kiln",
+    # Scored in kg of polymer once its observation-only MPC beat the frozen
+    # reference with an interval above zero (owner, 2026-12-06, "One more
+    # search, else kg"; +83.0 % [+76.6, +89.1] on 4 seeds a scenario).
+    "unstable_cstr",
+)
+SCORED = set(ORDER)
 OTHERS = set(registry.REGISTRY) - SCORED
 #: The scored tasks whose records are held current: those not frozen as v1.
 HELD = SCORED - set(v1.frozen())
@@ -72,8 +101,7 @@ def _names(text: str) -> list[str]:
 
 
 def test_the_flagship_is_the_tasks_of_the_owners_decisions():
-    assert len(charter.FLAGSHIP) == 3
-    assert set(charter.FLAGSHIP) == SCORED
+    assert charter.FLAGSHIP == ORDER
     assert tg.FLAGSHIP == charter.FLAGSHIP
 
 
@@ -89,11 +117,11 @@ def test_a_scored_task_is_registered_and_neither_extra_nor_a_fixture():
         ("reactor", "scored"),
         ("ph_neutralization", "under review"),
         ("compressor_surge", "under review"),
-        # The owner, 2026-11-24: glass_furnace joins when its four pieces are
-        # done, cement_kiln ships as it is, not scored.
-        ("glass_furnace", "under review"),
-        ("cement_kiln", "under review"),
-        ("plane", "under review"),
+        # glass_furnace and cement_kiln joined under the v1 task protocol (owner,
+        # pickers 2026-12-05 and 2026-12-06).
+        ("glass_furnace", "scored"),
+        ("cement_kiln", "scored"),
+        ("plane_energy", "under review"),
         ("four_tank", "extra"),
         ("battery", "extra"),
         ("first_order", "fixture"),
@@ -103,7 +131,7 @@ def test_a_task_has_the_status_its_place_gives_it(name, status):
     assert charter.status(name) == status
 
 
-def test_every_task_has_one_status_and_three_are_scored():
+def test_every_task_has_one_status_and_only_the_flagship_is_scored():
     statuses = {name: charter.status(name) for name in registry.REGISTRY}
     assert set(statuses.values()) <= {"scored", "under review", "extra", "fixture"}
     assert {n for n, s in statuses.items() if s == "scored"} == SCORED
@@ -171,11 +199,29 @@ def test_a_page_outside_the_suite_prints_no_recorded_number(name):
     assert "\n## Reference and ceiling\n" not in text
 
 
+#: A v1 record's lines, as its card and its page name them.
+V1_LINES = [
+    "Doing nothing (actuators held)",
+    "Expert (the frozen reference)",
+    "MPC on the observation",
+    "PPO, 30 runs",
+    "SAC, 30 runs",
+]
+
+
 @pytest.mark.parametrize("name", sorted(SCORED))
-def test_a_scored_page_shows_the_four_charter_lines(name):
+def test_a_scored_page_shows_its_recorded_lines(name):
     """Charter J3: the best null policy, the reference, the MPC and the
-    ceiling, each with its cost or "not measured"."""
-    section = _page(name).split("\n## Reference and ceiling\n")[1].split("\n## ")[0]
+    ceiling, each with its cost or "not measured". A task frozen as v1 shows
+    its v1 record's five lines instead, in its Baselines, with a link to its
+    card (owner, 2026-12-09)."""
+    text = _page(name)
+    if "\n## Reference and ceiling\n" not in text:
+        section = text.split("\n## Baselines\n")[1].split("\n## ")[0]
+        assert [row["Baseline"] for row in _table(section)] == V1_LINES
+        assert f"(../cards/{name}.md)" in section
+        return
+    section = text.split("\n## Reference and ceiling\n")[1].split("\n## ")[0]
     lines = re.findall(r"^\| (\w[\w ]*?) \|", section, re.MULTILINE)
     assert lines[1:] == ["Best null policy", "Reference", "MPC", "Ceiling"]
 
@@ -310,6 +356,71 @@ def test_the_results_page_has_a_row_for_scored_tasks_only(results, as_if_current
     assert set(_names(unscored)) == OTHERS
 
 
+def _v1_line(J: float, trips: tuple[int, int], seeds=None) -> dict:
+    """A v1 line of cost ``J`` a step whose two scenarios trip ``trips`` times."""
+    rows = [
+        {"scenario": s, "J_policy": J, "policy_trips": n}
+        for s, n in zip(("normal", "upset"), trips)
+    ]
+    return {"J": J, "scenarios": rows, **({"seeds": seeds} if seeds else {})}
+
+
+@pytest.fixture
+def only_v1_records(tmp_path, monkeypatch):
+    """No task has a charter record, and v1 records are read from a folder the
+    test fills: ``write(task, parts)`` writes ``task``'s."""
+    load, record = charter.load, v1.record
+    empty, folder = tmp_path / "charter", tmp_path / "v1_records"
+    folder.mkdir()
+    monkeypatch.setattr(charter, "load", lambda task, root=empty: load(task, root))
+    monkeypatch.setattr(v1, "record", lambda task, root=folder: record(task, root))
+
+    def write(task: str, parts: dict) -> None:
+        lines = {
+            "nothing": _v1_line(12.5, (2, 1)),
+            "expert": _v1_line(0.25, (0, 0)),
+            "mpc": _v1_line(0.125, (0, 0), seeds=[200, 201, 202, 203]),
+        }
+        rec = {"task": task, "parts": parts, "seeds": list(range(200, 210))}
+        (folder / f"{task}.json").write_text(json.dumps({**rec, "lines": lines}))
+
+    return write
+
+
+def _charter_rows(page: str) -> dict[str, dict]:
+    if "\n## Charter lines\n" not in page:
+        return {}
+    section = page.split("\n## Charter lines\n")[1].split("\n## ")[0]
+    return {row["task"]: row for row in _table(section)}
+
+
+def test_a_scored_task_with_only_a_v1_record_has_its_charter_row_from_it(
+    results, only_v1_records
+):
+    # Doing nothing costs 12.5 a step and trips 2 + 1 times, the frozen expert
+    # 0.25 and the MPC 0.125 on its four seeds, neither tripping. The record
+    # holds no ceiling and no J2.
+    only_v1_records("hvac", v1.manifest("hvac")["parts"])
+    rows = _charter_rows(results.outputs()[results.PAGE])
+    assert set(rows) == {"hvac"}
+    row = rows["hvac"]
+    assert row["record"].startswith("v1")
+    assert "200 to 209" in row["record"] and "MPC 200 to 203" in row["record"]
+    assert (row["best null"], row["reference"], row["MPC"]) == (
+        "12.5 (3)",
+        "0.25 (0)",
+        "0.125 (0)",
+    )
+    assert row["ceiling"] == row["accepted (J2)"] == "—"
+
+
+def test_a_v1_record_the_tree_has_moved_from_publishes_no_row(results, only_v1_records):
+    # The pages publish only rows that match the tree (owner, 2026-11-25).
+    parts = {**v1.manifest("hvac")["parts"], "plant": "another plant"}
+    only_v1_records("hvac", parts)
+    assert _charter_rows(results.outputs()[results.PAGE]) == {}
+
+
 def test_the_readme_chart_draws_scored_tasks_only(results, as_if_current):
     svg = results.outputs()[results.IMAGES[False]]
     drawn = {n for n in registry.REGISTRY if f">{n}<" in svg}
@@ -318,9 +429,9 @@ def test_the_readme_chart_draws_scored_tasks_only(results, as_if_current):
 
 def test_a_task_outside_the_suite_moves_no_spoke():
     high = {"score": 0.9, "transient_ratio": 3.0, "oracle_transient_ratio": 3.0}
-    tags = suite.CAPABILITIES["plane"]
+    tags = suite.CAPABILITIES["plane_energy"]
     assert tags
-    profile = suite.profile({"plane": high})
+    profile = suite.profile({"plane_energy": high})
     for which in ("hold", "reach"):
         assert all(math.isnan(profile[which][axis]) for axis in tags)
 
@@ -361,19 +472,14 @@ def test_the_capability_radar_is_out_of_the_built_docs(results):
 
 # --- the records ------------------------------------------------------------
 
+#: The files whose tests are marked ``records`` and run over tasks
+#: (``test_records_check.RECORD_CHECKS``).
 RECORD_FILES = (
-    "tests/test_charter_records.py",
-    "tests/experts/test_mpc_baselines.py",
-    "tests/test_reward_contract.py",
+    "tests/certified/test_certified.py",
+    "tests/test_reference.py",
+    "tests/test_scorecard.py",
+    "tests/test_v1_freeze.py",
 )
-#: The checks every scored task not frozen as v1 has a case in: its charter
-#: record is present, current and measured, and its protocol row describes this
-#: tree. A frozen task has its v1 record checked instead (test_v1_freeze.py).
-HELD_CURRENT = {
-    "test_each_charter_task_has_a_current_valid_record",
-    "test_a_scored_task_has_its_lines_measured_and_is_accepted",
-    "test_recorded_protocol_row_still_describes_this_tree",
-}
 #: A baseline row compares the PID with the MPC, so it exists only where both
 #: ship. A scored task may ship no MPC in this release (owner, 2026-11-24).
 WITH_MPC = {name for name in HELD if registry.get(name).has_mpc}
@@ -398,15 +504,16 @@ def test_the_records_job_covers_the_scored_tasks_and_only_them():
         },
     )
     cases: dict[str, set[str]] = {}
-    for test, task in re.findall(r"::(\w+)\[([\w-]+)\]", out.stdout):
-        cases.setdefault(test, set()).add(task)
+    for test, ident in re.findall(r"::(\w+)\[([\w-]+)\]", out.stdout):
+        # The task is the id's part that names a registered task ("cstr" in
+        # "cstr-nothing"). A test parametrized over no task collects as one
+        # skipped case, NOTSET, which names none.
+        task = next((p for p in ident.split("-") if p in registry.REGISTRY), None)
+        if task is not None:
+            cases.setdefault(test, set()).add(task)
     assert out.returncode in (0, 5), out.stdout[-2000:] + out.stderr[-2000:]
     for test, tasks in cases.items():
         assert tasks <= SCORED, test
-    for test in HELD_CURRENT:
-        assert cases.get(test, set()) == HELD, test
-    baseline = cases.get("test_recorded_baseline_still_describes_this_tree", set())
-    assert baseline == WITH_MPC
 
 
 def test_the_stale_list_names_held_scored_tasks_only(capsys):

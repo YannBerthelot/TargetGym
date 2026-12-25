@@ -85,8 +85,8 @@ HEADER = f"""# Environment reference
 to reach and hold a subset of the state space against disturbances, not to reach
 a goal and stop.
 
-{_scored()} A scored task has a measured reference and ceiling on its page,
-and its results are on [Baseline results](baseline-results.md). The others run
+{_scored()} A scored task is frozen with its reference controller,
+and its card gives every baseline's result. The others run
 the same way but have no published result: the **Status** column says whether
 a task is under review, Extra (kept with its reason, never scored) or a test
 fixture.

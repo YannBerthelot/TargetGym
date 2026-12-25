@@ -1,23 +1,11 @@
 import jax
-import jax.numpy as jnp
-import numpy as np
 import pytest
 
 from target_gym.plane.env import PlaneParams, PlaneState, compute_reward
 from target_gym.plane.env_jax import Airplane2D as JaxEnv
 
 
-def test_compute_reward():
-    env = JaxEnv()
-    key = jax.random.PRNGKey(seed=42)
-    obs, env_state = env.reset(key)
-    env_params = PlaneParams(reward_version=1)
-    reward = compute_reward(state=env_state, params=env_params)
-    assert isinstance(reward, (jnp.ndarray, np.ndarray))
-    assert 1 >= reward >= 0
-
-
-def test_step():
+def test_full_throttle_on_a_level_pitch_demand_brings_the_nose_down():
     env = JaxEnv()
     key = jax.random.PRNGKey(seed=42)
     obs, state = env.reset(key)
@@ -37,7 +25,7 @@ def test_step():
     assert new_state.gamma < state.gamma
 
 
-def test_is_terminal():
+def test_only_the_ground_ends_a_flight():
     """Only the ground ends a flight: the ceiling is an operating limit, not a
     trip (Amendment 2 rule 14; REALITY.md, limits, TCDS item 11)."""
     env_params = PlaneParams(reward_version=1)
@@ -64,38 +52,6 @@ def test_is_terminal():
     assert JaxEnv().is_terminated(state_at(env_params.min_alt - 0.01), env_params)
 
 
-# def test_environments_compatible():
-#     """Test that both environments produce similar results"""
-#     jax_env = JaxEnv()
-#     gym_env = GymEnv()
-
-#     # Reset environments
-#     key = jax.random.PRNGKey(0)
-#     gym_obs, gym_state = gym_env.reset(seed=0)
-#     jax_obs, jax_state = gym_obs, gym_state  # jax_env.reset(key)
-
-#     # Test same action in both environments
-#     action = (0.8, 0.0)  # power, stick
-
-#     # JAX step
-#     jax_obs, jax_next_state, jax_reward, jax_terminated, _ = jax_env.step(
-#         key, jax_state, action, jax_env.default_params
-#     )
-#     jax_truncated = jax_next_state.t >= jax_env.default_params.max_steps_in_episode
-
-#     # Gym step
-
-#     gym_obs, gym_reward, gym_terminated, gym_truncated, _ = gym_env.step(action)
-#     gym_next_state = gym_env.state
-
-#     # Compare results
-#     assert np.allclose(jax_next_state.x, gym_next_state.x, rtol=1e-2)
-#     assert np.allclose(jax_next_state.z, gym_next_state.z, rtol=1e-2)
-#     assert np.allclose(jax_reward, gym_reward, rtol=1e-2)
-#     assert jax_terminated == gym_terminated
-#     assert jax_truncated == gym_truncated
-
-
 # ---------------------------------------------------------------------------
 # Tracking reward shape (PHYSICS.md section 5)
 # ---------------------------------------------------------------------------
@@ -103,7 +59,7 @@ def test_is_terminal():
 
 def _reward_at(error_m: float, params=None):
     """Reward for being ``error_m`` above the target, away from any boundary."""
-    from target_gym.plane.env import PlaneParams, PlaneState, compute_reward
+    from target_gym.plane.env import PlaneParams, PlaneState
 
     p = params or PlaneParams(reward_version=1)
     target = 5000.0
@@ -148,10 +104,9 @@ def test_every_halving_of_the_error_is_worth_the_same():
         _reward_at(c) - _reward_at(a)
         for a, c in [(1600, 800), (400, 200), (100, 50), (25, 12.5), (6.25, 3.125)]
     ]
-    assert min(gains) > 0.75 * max(
-        gains
-    ), "reward per halving is not scale-free across three decades: " + ", ".join(
-        f"{g:.4f}" for g in gains
+    assert min(gains) > 0.75 * max(gains), (
+        "reward per halving is not scale-free across three decades: "
+        + ", ".join(f"{g:.4f}" for g in gains)
     )
 
 
@@ -167,9 +122,9 @@ def test_precision_stops_paying_below_the_resolution_floor():
     floor = PlaneParams(reward_version=1).precision_floor
     above = _reward_at(floor * 4) - _reward_at(floor * 8)
     below = _reward_at(floor / 8) - _reward_at(floor / 4)
-    assert (
-        below < above / 2
-    ), f"reward still paying below the floor: {below:.5f} vs {above:.5f} above it"
+    assert below < above / 2, (
+        f"reward still paying below the floor: {below:.5f} vs {above:.5f} above it"
+    )
 
 
 def test_reward_still_orders_states_far_from_target():

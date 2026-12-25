@@ -1,0 +1,93 @@
+{
+ "commit": "0b65fbedb028340c08199390979ea5ebe0ab6d21",
+ "lines": {
+  "mpc": {
+   "J": 0.06758061277069631,
+   "J_reference": 0.06964698030767477,
+   "beats_reference": false,
+   "commit": "0b65fbedb028340c08199390979ea5ebe0ab6d21",
+   "episodes": {
+    "hosts": {
+     "flanders (Intel(R) Xeon(R) Gold 6134 CPU @ 3.20GHz)": 12
+    },
+    "one_host": true
+   },
+   "probability_of_improvement": 0.9875,
+   "read_state": false,
+   "saving": 0.02966916193422886,
+   "saving_ci": [
+    -0.08223733910829245,
+    0.1423041805414207
+   ],
+   "scenarios": [
+    {
+     "J_policy": 0.0648966196078194,
+     "J_reference": 0.069358005627505,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.06432402401600168,
+     "scenario": "normal",
+     "weight": 0.8
+    },
+    {
+     "J_policy": 0.06417168756856925,
+     "J_reference": 0.0687510295889882,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.06660761370113966,
+     "scenario": "bad_day",
+     "weight": 0.15
+    },
+    {
+     "J_policy": 0.12075127898310795,
+     "J_reference": 0.07695842734645059,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -0.5690455632560056,
+     "scenario": "buffer_loss",
+     "weight": 0.05
+    }
+   ],
+   "scoring_seconds": 6.0,
+   "seeds": [
+    200,
+    201,
+    202,
+    203
+   ],
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.12.16"
+   },
+   "ties": 0.0,
+   "worst": "buffer_loss"
+  }
+ },
+ "parts": {
+  "plant": "aba2352c796e816c",
+  "reference": "668e7f09abcc5b46",
+  "scoring": "5e306c9d072c93e7"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "ph_neutralization-v6",
+ "task": "ph_neutralization",
+ "weights": {
+  "bad_day": 0.15,
+  "buffer_loss": 0.05,
+  "normal": 0.8
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "commit": "87680a475412bffb90aad38360c5d95a6cc54b7d",
+ "dirty": false,
+ "env": "plane-v8",
+ "expert": "c356c6fca6a72453",
+ "fingerprint": "26725a1227457105",
+ "format": 1,
+ "generated": "2026-12-15T09:56:16+00:00",
+ "kind": "expert",
+ "params": {
+  "sensor_noise_scale": 1.0
+ },
+ "rung": "expert",
+ "stamp": "7c3a41851870056e",
+ "task": "plane"
+}

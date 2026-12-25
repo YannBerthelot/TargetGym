@@ -24,10 +24,8 @@ schedules and the same noise, and their per-episode costs can be compared
 episode by episode. The convention (:func:`episode_keys`):
 ``k_reset, k_steps = split(key)``, the episodes reset on ``split(k_reset, n)``
 and step ``t`` of episode ``i`` on ``split(k_steps, T n).reshape(T, n, 2)[t,
-i]`` (the convention of TargetFoundation's paired runs, which a policy run
-here reproduces action for action, the rewards to float rounding); the
-policy's own key is ``fold_in(key, 1)``. Each step gets its own key, as in
-gymnax. It is the only loop here: seed ``s`` of ``runners.rollout``,
+i]``; the policy's own key is ``fold_in(key, 1)``. Each step gets its own key,
+as in gymnax. It is the only loop here: seed ``s`` of ``runners.rollout``,
 ``eval.run_episode`` and the recorded baselines is the one-episode run on
 ``PRNGKey(s)``.
 
@@ -127,7 +125,7 @@ def _as_tuple(index) -> tuple[int, ...]:
 
 #: Per task, the params field holding each observed output's tolerance, in
 #: ``obs_value_index`` order, and the factor from that field's units
-#: (``PARAM_UNITS``) to the observation's. The last field also covers any
+#: (the package's ``param_units.json``) to the observation's. The last field also covers any
 #: further outputs (formation: one slot per wingman). A task not listed holds
 #: every output to its ``e_floor``, already in the observation's units.
 _OUTPUT_FLOORS: dict[str, tuple[tuple[str, float], ...]] = {
@@ -143,6 +141,7 @@ _OUTPUT_FLOORS: dict[str, tuple[tuple[str, float], ...]] = {
     "boiler_drum": (("e_floor_level", 1.0), ("e_floor_pressure", 1.0)),
     "hvac": (("comfort_tolerance", 1.0),),  # the reward's dead band; no e_floor
     "cement_kiln": (("e_floor", 100.0),),  # a mass fraction; observed in %
+    "overhead_crane": (("band", 1.0),),  # the set-down spot's 4 cm [S05]; no e_floor
     "battery": (("e_floor", 1e-6),),  # W; observed in MW
     "wind_turbine": (("e_floor", 1e-6),),  # W; observed in MW
 }
@@ -202,8 +201,8 @@ def task_info(
 
 #: A step is a change when it moves a target this many times further than the
 #: target's median step over the episode. A schedule holds between changes, so
-#: its median step is zero; a drift moves every step, and a Gaussian increment
-#: ten times its median (6.7 standard deviations) does not occur by chance.
+#: its median step is zero; a drift moves every step and never reaches ten times
+#: its median.
 _CHANGE_OVER_MEDIAN_STEP = 10.0
 #: Relative movement below which a held target has only been rounded.
 _ROUNDING = 1e-6
@@ -256,6 +255,21 @@ def episode_keys(key, n: int, n_steps: int):
     k_reset, k_steps = jax.random.split(key)
     steps = jax.random.split(k_steps, n_steps * n).reshape(n_steps, n, 2)
     return jax.random.split(k_reset, n), steps
+
+
+def seed_keys(seeds, n_steps: int):
+    """The keys of one episode per seed: the reset keys ``(len(seeds), 2)`` and
+    the step keys ``(n_steps, len(seeds), 2)``, seed ``s``'s being
+    ``episode_keys(PRNGKey(s), 1, n_steps)``. They are joined on the host because
+    ``jnp.concatenate`` over the seeds compiles one program with an operand per
+    seed, in time growing about as the cube of their number."""
+    import jax
+    import jax.numpy as jnp
+
+    pairs = [episode_keys(jax.random.PRNGKey(int(s)), 1, n_steps) for s in seeds]
+    reset = np.concatenate([np.asarray(r) for r, _ in pairs])
+    steps = np.concatenate([np.asarray(k) for _, k in pairs], axis=1)
+    return jnp.asarray(reset), jnp.asarray(steps)
 
 
 def seed_params(env, params, seed: int):
@@ -327,6 +341,7 @@ def run_policy(
     per_episode_params: bool = False,
     record: Mapping[str, Callable[[Any, Any, Any], Any]] | None = None,
     seeds: Sequence[int] | None = None,
+    checkpoint=None,
 ) -> dict[str, Any]:
     """``task.n_episodes`` closed-loop episodes of ``policy`` on ``env``.
 
@@ -358,7 +373,12 @@ def run_policy(
 
     ``seeds`` replaces ``key``: episode ``i`` is then the one-episode run on
     ``PRNGKey(seeds[i])``, as ``runners.rollout`` and ``eval.run_episode`` run
-    seed ``s``, and the policy's key is the first seed's."""
+    seed ``s``, and the policy's key is the first seed's.
+
+    ``checkpoint`` (a ``target_gym.checkpoint.EpisodeCheckpoint``) keeps the
+    run: it resumes from its last save, and saves when due, so that a run killed
+    and run again on it, with a policy built the same way, is the run never
+    interrupted, bit for bit. The plant's last ``state`` is returned too."""
     import jax
     import jax.numpy as jnp
 
@@ -374,9 +394,7 @@ def run_policy(
         if len(seeds) != n:
             raise ValueError(f"{len(seeds)} seeds for {n} episodes")
         key = jax.random.PRNGKey(seeds[0])
-        pairs = [episode_keys(jax.random.PRNGKey(s), 1, T) for s in seeds]
-        reset_keys = jnp.concatenate([r for r, _ in pairs])
-        step_keys = jnp.concatenate([k for _, k in pairs], axis=1)
+        reset_keys, step_keys = seed_keys(seeds, T)
     try:
         reset, advance, terms_b = _batched(env, per_episode_params)
     except TypeError:  # an unhashable env: built for this run alone
@@ -399,8 +417,30 @@ def run_policy(
     names = ("reward", "tripped", "terminated", "action", "applied", "value", "target")
     rec: dict[str, list] = {k: [] for k in names}
     err_rec, band_rec, terms_rec = [], [], {}
-    t0 = time.perf_counter()
-    for t in range(T):
+    t0, start = time.perf_counter(), 0
+    resumed = None if checkpoint is None else checkpoint.load()
+    if resumed is not None:
+        from target_gym.checkpoint import CannotRestore, restore
+
+        if (resumed["T"], resumed["n"]) != (T, n) or not np.array_equal(
+            resumed["key"], np.asarray(key)
+        ):
+            raise ValueError(f"{checkpoint.path} is a save of another run")
+        try:
+            _, carry = restore((policy, carry), resumed["memory"])
+        except CannotRestore as why:
+            import warnings
+
+            warnings.warn(f"cannot resume from {checkpoint.path} ({why}): afresh")
+            resumed = None
+    if resumed is not None:
+        start, obs, state, done, length = (
+            resumed[k] for k in ("t", "obs", "state", "done", "length")
+        )
+        rec, err_rec, band_rec = resumed["rec"], resumed["err"], resumed["band"]
+        terms_rec, records_rec = resumed["terms"], resumed["records"]
+        t0 -= resumed["wall_s"]
+    for t in range(start, T):
         if oracle:
             action, carry = policy.act(carry, obs, t, state=state)
         else:
@@ -436,6 +476,19 @@ def run_policy(
         length = np.where(newly, np.minimum(length, t + 1), length)
         done |= np.asarray(term, bool)
         rec["terminated"].append(done.copy())
+        if checkpoint is not None and checkpoint.due(t + 1):
+            from target_gym.checkpoint import memory
+
+            checkpoint.save(
+                {
+                    "t": t + 1, "T": T, "n": n, "key": np.asarray(key),
+                    "obs": obs, "state": state, "done": done, "length": length,
+                    "rec": rec, "err": err_rec, "band": band_rec,
+                    "terms": terms_rec, "records": records_rec,
+                    "memory": memory((policy, carry)),
+                    "wall_s": time.perf_counter() - t0,
+                }
+            )  # fmt: skip
     out: dict[str, Any] = {k: np.stack(v, axis=1) for k, v in rec.items()}
     out["in_band"] = np.stack(band_rec, axis=1)
     out["target_change"] = np.stack(
@@ -453,6 +506,7 @@ def run_policy(
     out["length"] = length
     out["lead"] = fixed_lead(task.name)
     out["carry"] = carry  # the policy's final carry, for its own diagnostics
+    out["state"] = state  # the plant's last state
     out["wall_s"] = time.perf_counter() - t0
     return out
 
@@ -636,7 +690,7 @@ def shipped_policy(kind: str = "pid", test_params: bool = True) -> CallablePolic
     ``bind(env, params, seeds)`` sets the run's own params, as
     ``reference_ladder.run_suite`` binds each scenario's: the oracle is the
     problem definition, so it then plans on the scenario's values, those the
-    state does not carry included (owner, 2026-11-23). The expert reads only
+    state does not carry included. The expert reads only
     its observations, so binding leaves it as it is."""
     from target_gym.registry import REGISTRY
     from target_gym.runners.runners import baseline_policy

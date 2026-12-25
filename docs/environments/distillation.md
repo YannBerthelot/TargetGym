@@ -1,8 +1,5 @@
 # Distillation
 
-!!! note "Under review"
-    Distillation is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
-
 <p align="center"><img src="../../videos/distillation/pid_output.gif" width="480px"/></p>
 
 Keep both products of a 40-tray binary column on spec with the reflux and the boilup, using as little boilup as possible. The policy reads the two product analysers, one tray temperature, its own two flows, the specs and the feed flow. The feed composition and the column's interior profile are hidden. Each step is charged, in kmol of boilup, the boilup itself, any product outside its spec, and the light component leaving in the bottoms. Nothing trips.
@@ -20,7 +17,7 @@ env, params = tg.make("distillation")
 | Tracked variable(s) | yD (mole fraction), xB (mole fraction) |
 | Episode length | 400 steps of 60 s (6.67 h) |
 | Cite as | `distillation-v9` |
-| Status | Under review, not scored |
+| Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/distillation/PHYSICS.md) |
 
 ## Action space
@@ -56,7 +53,7 @@ Every environment in this suite scores on one contract. The reward is
 minus the sum of non-negative costs: a tracking cost where the task
 holds a target, a running cost for what the plant consumes or fails to
 deliver, and a failure cost for trips out of the operating envelope.
-This task's terms are `boilup`, `off_spec`, `light_lost`, `failure`, reported
+This task's terms are `boilup`, `off_spec`, `reprocess`, `light_lost`, `give_away`, `failure`, reported
 each step in `info["reward_terms"]`.
 The reward is never positive, and its scale differs
 by orders of magnitude between plants. Some plants are
@@ -76,7 +73,27 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Baselines
 
-Not measured. A PID and an MPC ship and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
+The expert is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
+
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `b97a7e0450` (distillation-v9). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+
+| Baseline | J (kmol of boilup a step) | Saving | Interval | `normal` | `feed_rate_step` | `feed_composition_step` | `both_steps` | Trips |
+|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 4.54 | -21.1 % | [-28.0 %, -14.2 %] | -3.2 % | -56.7 % | -61.4 % | -76.4 % | 0 |
+| Expert (the frozen reference) | 3.748 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 3.499 | +6.6 % | [+6.6 %, +6.7 %] | +6.6 % | +6.5 % | +6.9 % | +6.7 % | 0 |
+| PPO, 30 runs | 6.844 | -82.6 % | [-85.9 %, -78.7 %] | -83.6 % | -85.6 % | -73.3 % | -81.9 % | 0 |
+| SAC, 30 runs | 9.406 | -151.0 % | [-165.7 %, -136.0 %] | -149.3 % | -158.9 % | -149.4 % | -157.3 % | 0 |
+
+PPO trained 30 runs of 204,800 steps in 175.5 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 8707.7 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The room, the best line's saving over the expert, is +6.6 % [+6.6 %, +6.7 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/distillation.md) also gives the prices and what the task does not model.
 
 ## Arguments
 
@@ -118,6 +135,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `reward_version` | 3 | - |
 | `boilup_price` | 1 | kmol |
 | `reprocess_price` | 3.206 | kmol/kmol |
+| `downgrade_price` | 8.4507 | kmol/kmol |
 | `recovery_price` | 100 | kmol/kmol |
 | `failure_cost` | 0 | kmol |
 | `restart_steps` | 1 | steps |

@@ -1,0 +1,71 @@
+{
+ "commit": "4e0e76ca5f54b74787d019a0a9e26f555b8d1980",
+ "lines": {
+  "mpc": {
+   "J": 1.1283536175237183,
+   "J_reference": 4.37512408893146,
+   "beats_reference": true,
+   "commit": "4e0e76ca5f54b74787d019a0a9e26f555b8d1980",
+   "episodes": {
+    "hosts": {
+     "scool-bob (AMD EPYC 9454 48-Core Processor)": 4
+    },
+    "one_host": true
+   },
+   "probability_of_improvement": 1.0,
+   "read_state": false,
+   "saving": 0.7420979166331949,
+   "saving_ci": [
+    0.46010777589748997,
+    1.0863575628409015
+   ],
+   "scenarios": [
+    {
+     "J_policy": 1.1283536175237183,
+     "J_reference": 4.37512408893146,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.7420979166331949,
+     "scenario": "normal",
+     "weight": 1.0
+    }
+   ],
+   "scoring_seconds": 13.9,
+   "seeds": [
+    200,
+    201,
+    202,
+    203
+   ],
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "worst": "normal"
+  }
+ },
+ "parts": {
+  "plant": "6471ab08befd466f",
+  "reference": "18f17586e4042bc5",
+  "scoring": "158a6234911abc3f"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "plane3d_circle-v7",
+ "task": "plane3d_circle",
+ "weights": {
+  "normal": 1.0
+ }
+}

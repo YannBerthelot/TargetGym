@@ -1,6 +1,5 @@
-"""The F/A-18 Hornet airframe the patrol and formation tasks fly (owner,
-2026-11-10: a fighter's formation on a fighter, the A320 keeps the transport
-tasks). The 3D plant is the A320's (``plane3d.dynamics``); this module gives it
+"""The F/A-18 Hornet airframe the patrol and formation tasks fly: a fighter's
+formation flies on a fighter, and the A320 keeps the transport tasks. The 3D plant is the A320's (``plane3d.dynamics``); this module gives it
 the Hornet's numbers. plane3d/PHYSICS.md, section "The F/A-18", is the contract.
 
 Sources:
@@ -192,6 +191,9 @@ def airframe():
         moment_arm_aileron=AILERON_ARM,
         thrust_output_at_sea_level=THRUST_SEA_LEVEL,
         specific_fuel_consumption=SFC,
+        # No fuel law of its own: the constant dry figure [F404].
+        fuel_static=0.0,
+        fuel_speed_slope=0.0,
         power_response_rate=POWER_RESPONSE_RATE,
         load_factor_max=LOAD_FACTOR_MAX,
         load_factor_min=LOAD_FACTOR_MIN,

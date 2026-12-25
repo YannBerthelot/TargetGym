@@ -1,0 +1,16 @@
+{
+ "commit": "e90cf1c549db3f22edddf22e815ede2175b9884f",
+ "dirty": false,
+ "env": "plane3d_heading-v10",
+ "expert": "390dc43ed9002b6d",
+ "fingerprint": "425f5720b15af826",
+ "format": 1,
+ "generated": "2026-12-15T09:56:50+00:00",
+ "kind": "expert",
+ "params": {
+  "sensor_noise_scale": 1.0
+ },
+ "rung": "expert",
+ "stamp": "c49825371d670440",
+ "task": "plane3d_heading"
+}

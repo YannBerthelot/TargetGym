@@ -121,9 +121,9 @@ def test_mpc_step_returns_finite(env_cls, params_cls, make_fn, make_kwargs, acti
         assert np.isfinite(float(action)), "MPC action is not finite"
     else:
         arr = np.array(action)
-        assert arr.shape == (
-            action_dim,
-        ), f"Expected shape ({action_dim},), got {arr.shape}"
+        assert arr.shape == (action_dim,), (
+            f"Expected shape ({action_dim},), got {arr.shape}"
+        )
         assert np.all(np.isfinite(arr)), "MPC action contains non-finite values"
 
 
@@ -274,6 +274,19 @@ def test_the_shipped_oracle_reads_the_state_and_the_expert_does_not():
     assert not isinstance(R.baseline_policy(spec, "pid", params), tg.FullState)
 
 
+def test_the_recorders_mpc_reads_the_state_and_keeps_its_planner():
+    """``mpc_policy``, what scripts/record_baselines.py rolls out, is an MPC on
+    the true state, so it says so, and it still exposes its planner for the
+    solver report the recorder reads afterwards."""
+    import target_gym as tg
+
+    spec, params = _short()
+    policy = R.mpc_policy(spec, spec.make_env(), params)
+    assert isinstance(policy, tg.FullState)
+    assert callable(policy.controller.solver_report)
+    assert R.one_episode(spec, params, policy)["read_state"] is True
+
+
 def test_an_episode_record_says_whether_its_policy_read_the_state():
     import target_gym as tg
     from target_gym import eval as E
@@ -282,3 +295,43 @@ def test_an_episode_record_says_whether_its_policy_read_the_state():
     plain = E.run_episode(spec, params, lambda obs: np.zeros(1))
     full = E.run_episode(spec, params, tg.FullState(lambda obs, s: np.zeros(1)))
     assert (plain.read_state, full.read_state) == (False, True)
+
+
+# ---------------------------------------------------------------------------
+# Clips
+#
+# Contract, from the docs-deploy workflow and the 0.9.0 release decision (pilot,
+# 2026-12-22): the deploy renders one clip per registered environment with
+# ``runners --only videos --env <name>``. An environment with no renderer yet is
+# named in ``runners.NO_CLIP_YET`` with the reason, and ``video`` skips those
+# names and no others; any other environment without ``save_video`` still fails.
+# ---------------------------------------------------------------------------
+
+
+def test_every_environment_renders_a_clip_unless_named_as_having_none_yet():
+    missing = [
+        name
+        for name, spec in REGISTRY.items()
+        if not hasattr(spec.make_env(), "save_video") and name not in R.NO_CLIP_YET
+    ]
+    assert not missing, f"no save_video and not in runners.NO_CLIP_YET: {missing}"
+
+
+def test_an_environment_named_as_having_no_clip_yet_really_has_none():
+    """Fails once the environment is wired to render: take it out of the set
+    then, so the deploy renders its clip and its page shows it."""
+    renders = [
+        name
+        for name in R.NO_CLIP_YET
+        if hasattr(REGISTRY[name].make_env(), "save_video")
+    ]
+    assert not renders, f"in runners.NO_CLIP_YET but renders: {renders}"
+
+
+@pytest.mark.parametrize("name", sorted(R.NO_CLIP_YET))
+def test_the_clip_step_skips_an_environment_with_no_clip_yet(
+    name, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    assert R.video(name) is None
+    assert not (tmp_path / R.VIDEO_DIR / name).exists()

@@ -1,11 +1,8 @@
 # Wind Turbine
 
-!!! note "Under review"
-    Wind Turbine is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference, its ceiling and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
-
 <p align="center"><img src="../../videos/wind_turbine/pid_output.gif" width="480px"/></p>
 
-Run a 5 MW wind turbine above rated wind with blade pitch and generator torque: deliver the power the wind makes available, up to the rating, while sparing the tower and the pitch system. Pitching to hold speed changes the thrust, which swings the tower. The policy reads rotor speed, pitch, torque, power, the current rating, the nacelle's fore-aft acceleration and the nacelle wind speed. Each step is charged, in dollars, the production lost against the available power, the tower's fatigue damage and the pitch travel. Overspeed at 1.20 times rated speed trips the turbine, which is charged as a restart.
+Run a 5 MW wind turbine above rated wind with blade pitch and generator torque: deliver the power the wind makes available, up to the rating, while sparing the tower and the pitch system. Pitching to hold speed changes the thrust, which swings the tower. The policy reads rotor speed, pitch, torque, power, the current rating, the nacelle's fore-aft acceleration and the nacelle wind speed, and the level of the overspeed supervisor. Each step is charged, in dollars, the production lost against the available power, the tower's fatigue damage and the pitch travel. Overspeed at 1.20 times rated speed trips the turbine, which is charged as a restart and stays down for the rest of the window. From about 1.10 times rated the control system's supervisor takes the pitch toward feather, smoothly, so that no controller reaches the trip.
 
 ```python
 import target_gym as tg
@@ -16,11 +13,11 @@ env, params = tg.make("wind_turbine")
 | | |
 |---|---|
 | Action space | `Box((2,))`, all actions in [-1, 1] |
-| Observation space | `Box((7,))` |
+| Observation space | `Box((8,))` |
 | Tracked variable(s) | electrical power (MW) |
 | Episode length | 2400 steps of 0.25 s (10 min) |
 | Cite as | `wind_turbine-v6` |
-| Status | Under review, not scored |
+| Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/energy/wind_turbine/PHYSICS.md) |
 
 ## Action space
@@ -35,7 +32,7 @@ actuator range inside the environment.
 
 ## Observation space
 
-7 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[3]` against `obs[4]`.
+8 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[3]` against `obs[4]`.
 
 | # | meaning |
 |---|---|
@@ -46,6 +43,7 @@ actuator range inside the environment.
 | 4 | the current rating's power (MW) |
 | 5 | nacelle fore-aft acceleration (m/s^2) |
 | 6 | nacelle anemometer wind speed (m/s) |
+| 7 | the overspeed supervisor's level s, 0 to 1 |
 
 ## Rewards
 
@@ -65,17 +63,37 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Starting state
 
-`reset` samples the initial condition and the target; state has 40 fields.
+`reset` samples the initial condition and the target; state has 42 fields.
 
 ## Episode end
 
-**Termination.** None by default. Leaving the operating envelope trips the plant: the step that leaves it is charged the trip cost and sets `info["tripped"]` and `info["trip_cost"]`, and the plant restarts as `reset_env` would while the episode clock keeps running. Episodic use is optional: with `continuing = False` the plant is lost and `terminated` is raised on that step instead. A trip is the safety system's feather [S4]: no other limit trips. See [Reward shaping](../reward-shaping.md#failure).
+**Termination.** None by default. Leaving the operating envelope trips the plant: the step that leaves it is charged the trip cost and sets `info["tripped"]` and `info["trip_cost"]`, and the plant restarts as `reset_env` would while the episode clock keeps running. Episodic use is optional: with `continuing = False` the plant is lost and `terminated` is raised on that step instead. A trip is the safety system's feather [S4]: no other limit trips. It is the step the turbine goes down; the steps it stays down are not trips. See [Reward shaping](../reward-shaping.md#failure).
 
 **Truncation.** After 2400 steps.
 
 ## Baselines
 
-Not measured. A PID and an MPC ship and run, but this task is outside the scored suite, so its recorded numbers are not kept current and none is shown.
+The expert is the reference ladder's `published` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
+
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `ce82b336ca` (wind_turbine-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+
+| Baseline | J (USD a step) | Saving | Interval | `normal` | `near_rated` | `gusty_class_a` | `curtailment` | `near_cut_out` | `extreme_gust` | Trips |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 0.002537 | -4037.5 % | [-5723.3 %, -2681.0 %] | -2251.3 % | -7210.6 % | -1939.6 % | -1679.4 % | -1776.3 % | -61.4 % | 0 |
+| Expert (the frozen reference) | 6.13e-05 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 2.379e-05 | +64.9 % | [+53.1 %, +71.4 %] | +66.4 % | +60.8 % | +69.7 % | +67.9 % | +72.3 % | +96.5 % | 0 |
+| PPO, 30 runs | 0.003548 | -5687.3 % | [-6892.2 %, -4729.8 %] | -2650.8 % | -8992.5 % | -1785.8 % | -17047.3 % | -2183.5 % | -176.3 % | 0 |
+| SAC, 30 runs | 0.02719 | -44244.3 % | [-116818.7 %, -15902.8 %] | -28799.0 % | -73493.8 % | -15447.8 % | -33113.8 % | -30025.5 % | -1237.6 % | 0 |
+
+PPO trained 30 runs of 204,800 steps in 341.4 s on 132 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+SAC trained 30 runs of 204,800 steps in 29411.5 s on 132 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+
+The room, the best line's saving over the expert, is +64.9 % [+53.1 %, +71.4 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/wind_turbine.md) also gives the prices and what the task does not model.
 
 ## Arguments
 
@@ -122,23 +140,27 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `v_ref` | 50 | m/s |
 | `gust` | 0 | - |
 | `overspeed_factor` | 1.2 | - |
+| `supervisor` | 1 | - |
+| `supervisor_speed` | 1.1 | - |
+| `supervisor_width` | 0.005 | - |
+| `supervisor_sensitivity` | 2.552e+07 | W/rad |
 | `rating` | 1 | - |
 | `derate_to` | 1 | - |
 | `derate_hold` | 1e+09 | s |
 | `reward_version` | 4 | - |
-| `energy_price` | 60 | $/MWh |
+| `energy_price` | 39 | $/MWh |
 | `capex_per_kw` | 1750 | $/kW |
-| `turbine_share` | 0.75 | - |
-| `tower_share` | 0.263 | - |
-| `pitch_share` | 0.0266 | - |
+| `turbine_share` | 0.553714 | - |
+| `tower_share` | 0.252838 | - |
+| `pitch_share` | 0.0123839 | - |
 | `design_life_years` | 20 | years |
 | `tower_height` | 87.6 | m |
 | `fatigue_exponent` | 4 | - |
-| `tower_damage_design` | 1041 | (MN m)^m per step |
-| `pitch_travel_design` | 0.06644 | deg per step |
+| `tower_damage_design` | 43334.1 | (MN m)^m per step |
+| `pitch_travel_design` | 0.19 | deg per step |
 | `restart_steps` | 28800 | steps |
 | `reset_callout` | 1000 | $ |
-| `failure_cost` | 0.0555556 | $ per step |
+| `failure_cost` | 0.0482639 | $ per step |
 | `e_floor` | 1680 | W |
 | `precision_floor` | 1700 | W |
 

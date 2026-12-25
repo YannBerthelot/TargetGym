@@ -1,0 +1,712 @@
+{
+ "commit": "bb821a4d428714774a65d2d7847d3fc97816291f",
+ "lines": {
+  "expert": {
+   "J": 1.0063316182832418,
+   "J_reference": 1.0063316182832418,
+   "beats_reference": false,
+   "commit": "bb821a4d428714774a65d2d7847d3fc97816291f",
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "saving": 0.0,
+   "saving_ci": [
+    0.0,
+    0.0
+   ],
+   "scenarios": [
+    {
+     "J_policy": 1.0086012657149888,
+     "J_reference": 1.0086012657149888,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "normal",
+     "weight": 0.37996200379962003
+    },
+    {
+     "J_policy": 1.008388282173935,
+     "J_reference": 1.008388282173935,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "calm",
+     "weight": 0.34996500349965004
+    },
+    {
+     "J_policy": 1.009393204106696,
+     "J_reference": 1.009393204106696,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "worst_zone",
+     "weight": 0.04999500049995001
+    },
+    {
+     "J_policy": 1.008939954139843,
+     "J_reference": 1.008939954139843,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "long_zone",
+     "weight": 0.04999500049995001
+    },
+    {
+     "J_policy": 1.0285613511588056,
+     "J_reference": 1.0285613511588056,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "heavy_high",
+     "weight": 0.074992500749925
+    },
+    {
+     "J_policy": 1.3791732719833816,
+     "J_reference": 1.3791732719833816,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "severe_zone",
+     "weight": 9.999000099990002e-05
+    },
+    {
+     "J_policy": 0.9558903105793032,
+     "J_reference": 0.9558903105793032,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "light_low",
+     "weight": 0.074992500749925
+    },
+    {
+     "J_policy": 1.0150162706115364,
+     "J_reference": 1.0150162706115364,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "wave_downdraft",
+     "weight": 0.009999000099990002
+    },
+    {
+     "J_policy": 1.0189259136498405,
+     "J_reference": 1.0189259136498405,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0,
+     "scenario": "wave_headwind_loss",
+     "weight": 0.009999000099990002
+    }
+   ],
+   "scoring_seconds": 225.4,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 1.0000000000000002,
+   "worst": "normal"
+  },
+  "mpc": {
+   "J": 1.0079425133280253,
+   "J_reference": 1.0111925423361956,
+   "beats_reference": true,
+   "commit": "bb821a4d428714774a65d2d7847d3fc97816291f",
+   "episodes": {
+    "hosts": {
+     "scool-bob (AMD EPYC 9454 48-Core Processor)": 36
+    },
+    "one_host": true
+   },
+   "probability_of_improvement": 4.9995000499950014e-05,
+   "read_state": false,
+   "saving": 0.0032140555552969685,
+   "saving_ci": [
+    0.002602629758181152,
+    0.0038345536249478895
+   ],
+   "scenarios": [
+    {
+     "J_policy": 1.010851806173595,
+     "J_reference": 1.0142421416685672,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.003342727890792152,
+     "scenario": "normal",
+     "weight": 0.37996200379962003
+    },
+    {
+     "J_policy": 1.0112510291800492,
+     "J_reference": 1.0145368286475267,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0032387187677137552,
+     "scenario": "calm",
+     "weight": 0.34996500349965004
+    },
+    {
+     "J_policy": 1.0109929867324863,
+     "J_reference": 1.0143726870061425,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0033318131658602868,
+     "scenario": "worst_zone",
+     "weight": 0.04999500049995001
+    },
+    {
+     "J_policy": 1.0104004764073156,
+     "J_reference": 1.0137468260185396,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.003300971727198121,
+     "scenario": "long_zone",
+     "weight": 0.04999500049995001
+    },
+    {
+     "J_policy": 1.0243720183145875,
+     "J_reference": 1.0290379027912124,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.004534220230342334,
+     "scenario": "heavy_high",
+     "weight": 0.074992500749925
+    },
+    {
+     "J_policy": 1.2718301348433751,
+     "J_reference": 1.4114965759114202,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.09894918872039116,
+     "scenario": "severe_zone",
+     "weight": 9.999000099990002e-05
+    },
+    {
+     "J_policy": 0.9544894705552932,
+     "J_reference": 0.9552659152811802,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.000812804804888767,
+     "scenario": "light_low",
+     "weight": 0.074992500749925
+    },
+    {
+     "J_policy": 1.016885058077393,
+     "J_reference": 1.0203663056893373,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0034117626116558775,
+     "scenario": "wave_downdraft",
+     "weight": 0.009999000099990002
+    },
+    {
+     "J_policy": 1.0201442603885365,
+     "J_reference": 1.0220183008591155,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": 0.0018336662552947969,
+     "scenario": "wave_headwind_loss",
+     "weight": 0.009999000099990002
+    }
+   ],
+   "scoring_seconds": 99.9,
+   "seeds": [
+    200,
+    201,
+    202,
+    203
+   ],
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.9999250074992502,
+   "worst": "light_low"
+  },
+  "nothing": {
+   "J": 4.400922804620208,
+   "J_reference": 1.0063316182832418,
+   "beats_reference": false,
+   "commit": "bb821a4d428714774a65d2d7847d3fc97816291f",
+   "probability_of_improvement": 0.0,
+   "read_state": true,
+   "saving": -3.3732331615774847,
+   "saving_ci": [
+    -4.424990543232755,
+    -2.322717481687342
+   ],
+   "scenarios": [
+    {
+     "J_policy": 4.149682899072079,
+     "J_reference": 1.0086012657149888,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -3.1142947566404295,
+     "scenario": "normal",
+     "weight": 0.37996200379962003
+    },
+    {
+     "J_policy": 3.9300336167936925,
+     "J_reference": 1.008388282173935,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -2.8973416155938714,
+     "scenario": "calm",
+     "weight": 0.34996500349965004
+    },
+    {
+     "J_policy": 7.307594808255255,
+     "J_reference": 1.009393204106696,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -6.2395918444115255,
+     "scenario": "worst_zone",
+     "weight": 0.04999500049995001
+    },
+    {
+     "J_policy": 4.44863791427326,
+     "J_reference": 1.008939954139843,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -3.4092196924304394,
+     "scenario": "long_zone",
+     "weight": 0.04999500049995001
+    },
+    {
+     "J_policy": 4.112893926752747,
+     "J_reference": 1.0285613511588056,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -2.998686050296414,
+     "scenario": "heavy_high",
+     "weight": 0.074992500749925
+    },
+    {
+     "J_policy": 67.61490928447532,
+     "J_reference": 1.3791732719833816,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -48.025681296186,
+     "scenario": "severe_zone",
+     "weight": 9.999000099990002e-05
+    },
+    {
+     "J_policy": 4.475704491857425,
+     "J_reference": 0.9558903105793032,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -3.682236489189843,
+     "scenario": "light_low",
+     "weight": 0.074992500749925
+    },
+    {
+     "J_policy": 11.63282592641174,
+     "J_reference": 1.0150162706115364,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -10.460728525467959,
+     "scenario": "wave_downdraft",
+     "weight": 0.009999000099990002
+    },
+    {
+     "J_policy": 9.392536166073416,
+     "J_reference": 1.0189259136498405,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -8.218075662075282,
+     "scenario": "wave_headwind_loss",
+     "weight": 0.009999000099990002
+    }
+   ],
+   "scoring_seconds": 209.6,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "worst": "severe_zone"
+  },
+  "ppo": {
+   "J": 393730.21778901864,
+   "J_reference": 1.0063316182832418,
+   "beats_reference": false,
+   "commit": "bb821a4d428714774a65d2d7847d3fc97816291f",
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "run_savings": [
+    -439295.68931723415,
+    -42914.91598200701,
+    -223633.55481117187,
+    -30760.715148269897,
+    -4862.682228051084,
+    -6952.483675908469,
+    -270.7221441925483,
+    -921.35370398597,
+    -2754839.6452021766,
+    -4816.7492504505,
+    -98367.18030484887,
+    -212541.90771639932,
+    -30356.80444097149,
+    -212531.0702892376,
+    -44.88397984598126,
+    -30622.732073632113,
+    -667.6711818172563,
+    -144131.5412876212,
+    -217.94582817474685,
+    -2759190.626567405,
+    -7037.808034453158,
+    -2278997.1882449253,
+    -7710.011966736724,
+    -2346.586502166208,
+    -1489324.8965564962,
+    -801.3394295675919,
+    -7633.045157702824,
+    -2245.6970947810364,
+    -935879.1055638238,
+    -7642.049386132361
+   ],
+   "saving": -391251.953435673,
+   "saving_ci": [
+    -736461.8690544427,
+    -119104.74617729646
+   ],
+   "scenarios": [
+    {
+     "J_policy": 369036.3810830146,
+     "J_reference": 1.0086012657149888,
+     "policy_trips": 42,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -365888.27024735376,
+     "scenario": "normal",
+     "weight": 0.37996200379962003
+    },
+    {
+     "J_policy": 369086.45028855425,
+     "J_reference": 1.008388282173935,
+     "policy_trips": 42,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -366015.20309674647,
+     "scenario": "calm",
+     "weight": 0.34996500349965004
+    },
+    {
+     "J_policy": 358828.5317880395,
+     "J_reference": 1.009393204106696,
+     "policy_trips": 41,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -355488.34778652445,
+     "scenario": "worst_zone",
+     "weight": 0.04999500049995001
+    },
+    {
+     "J_policy": 376874.0825835094,
+     "J_reference": 1.008939954139843,
+     "policy_trips": 46,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -373533.69950033637,
+     "scenario": "long_zone",
+     "weight": 0.04999500049995001
+    },
+    {
+     "J_policy": 314846.9554649202,
+     "J_reference": 1.0285613511588056,
+     "policy_trips": 40,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -306103.2057532153,
+     "scenario": "heavy_high",
+     "weight": 0.074992500749925
+    },
+    {
+     "J_policy": 340032.6355504452,
+     "J_reference": 1.3791732719833816,
+     "policy_trips": 42,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -246547.16219099585,
+     "scenario": "severe_zone",
+     "weight": 9.999000099990002e-05
+    },
+    {
+     "J_policy": 754567.6225972496,
+     "J_reference": 0.9558903105793032,
+     "policy_trips": 78,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -789386.2489825271,
+     "scenario": "light_low",
+     "weight": 0.074992500749925
+    },
+    {
+     "J_policy": 369065.89337163954,
+     "J_reference": 1.0150162706115364,
+     "policy_trips": 42,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -363604.8889472592,
+     "scenario": "wave_downdraft",
+     "weight": 0.009999000099990002
+    },
+    {
+     "J_policy": 363962.212774639,
+     "J_reference": 1.0189259136498405,
+     "policy_trips": 42,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -357200.8415656044,
+     "scenario": "wave_headwind_loss",
+     "weight": 0.009999000099990002
+    }
+   ],
+   "scoring_seconds": 774.8,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 0.0,
+   "training": {
+    "algorithm": "PPO",
+    "library": "ajax",
+    "machine": {
+     "allotted": 8,
+     "backend": "cpu",
+     "cores": 8,
+     "cpu": "x86_64",
+     "jax": "0.11.2"
+    },
+    "resumed_from": null,
+    "runs": 30,
+    "settings": {
+     "batch_size": 256,
+     "n_envs": 16,
+     "n_epochs": 4,
+     "n_steps": 64,
+     "normalize_observations": true,
+     "normalize_rewards": true
+    },
+    "steps": 204800,
+    "training_seconds": 374.8,
+    "version": "0.5.0"
+   },
+   "worst": "light_low"
+  },
+  "sac": {
+   "J": 5351.109675050002,
+   "J_reference": 1.0063316182832418,
+   "beats_reference": false,
+   "commit": "bb821a4d428714774a65d2d7847d3fc97816291f",
+   "probability_of_improvement": 0.0,
+   "read_state": false,
+   "run_savings": [
+    -5.073858366539703,
+    -153.27656792427254,
+    -464.54264403566145,
+    -176.89855328183296,
+    -5440.597344127567,
+    -4694.716882818045,
+    -6246.130623985794,
+    -145.1649280639368,
+    -3210.1040365943736,
+    -1571.9074186988948,
+    -4502.849613035718,
+    -140.51626655594433,
+    -13.14545456586681,
+    -6332.522950770554,
+    -31.11066590645285,
+    -202.15955512559,
+    -3597.7685018732673,
+    -303.61813175814694,
+    -874.6635784756381,
+    -3556.1914978932537,
+    -6857.254621574951,
+    -3334.849992200114,
+    -6.95461070202562,
+    -2970.7347415376125,
+    -6902.9076422099615,
+    -3784.1174688771525,
+    -152.63265206931905,
+    -92379.22371426791,
+    -184.0363127270315,
+    -1257.5790956450844
+   ],
+   "saving": -5316.441664188951,
+   "saving_ci": [
+    -12856.381218597327,
+    -1575.1368021914907
+   ],
+   "scenarios": [
+    {
+     "J_policy": 4321.160389112566,
+     "J_reference": 1.0086012657149888,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -4283.309901246587,
+     "scenario": "normal",
+     "weight": 0.37996200379962003
+    },
+    {
+     "J_policy": 4360.394285160298,
+     "J_reference": 1.008388282173935,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -4323.122326927419,
+     "scenario": "calm",
+     "weight": 0.34996500349965004
+    },
+    {
+     "J_policy": 4285.643976853141,
+     "J_reference": 1.009393204106696,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -4244.762661584291,
+     "scenario": "worst_zone",
+     "weight": 0.04999500049995001
+    },
+    {
+     "J_policy": 4305.1737211851105,
+     "J_reference": 1.008939954139843,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -4266.0266981898085,
+     "scenario": "long_zone",
+     "weight": 0.04999500049995001
+    },
+    {
+     "J_policy": 13802.013281726511,
+     "J_reference": 1.0285613511588056,
+     "policy_trips": 4,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -13417.755493949662,
+     "scenario": "heavy_high",
+     "weight": 0.074992500749925
+    },
+    {
+     "J_policy": 14135.781620510108,
+     "J_reference": 1.3791732719833816,
+     "policy_trips": 4,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -10248.460243803534,
+     "scenario": "severe_zone",
+     "weight": 9.999000099990002e-05
+    },
+    {
+     "J_policy": 7404.327279451842,
+     "J_reference": 0.9558903105793032,
+     "policy_trips": 0,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -7745.000976790484,
+     "scenario": "light_low",
+     "weight": 0.074992500749925
+    },
+    {
+     "J_policy": 9360.11048682786,
+     "J_reference": 1.0150162706115364,
+     "policy_trips": 2,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -9220.635906573689,
+     "scenario": "wave_downdraft",
+     "weight": 0.009999000099990002
+    },
+    {
+     "J_policy": 6843.472832800849,
+     "J_reference": 1.0189259136498405,
+     "policy_trips": 1,
+     "reference_trips": 0,
+     "room": "not measured",
+     "saving": -6715.359591137699,
+     "scenario": "wave_headwind_loss",
+     "weight": 0.009999000099990002
+    }
+   ],
+   "scoring_seconds": 753.1,
+   "stack": {
+    "jax": "0.11.2",
+    "python": "3.14.10"
+   },
+   "ties": 3.333000033330001e-05,
+   "training": {
+    "algorithm": "SAC",
+    "library": "ajax",
+    "machine": {
+     "allotted": 8,
+     "backend": "cpu",
+     "cores": 8,
+     "cpu": "x86_64",
+     "jax": "0.11.2"
+    },
+    "resumed_from": null,
+    "runs": 30,
+    "settings": {},
+    "steps": 204800,
+    "training_seconds": 13206.0,
+    "version": "0.5.0"
+   },
+   "worst": "heavy_high"
+  }
+ },
+ "parts": {
+  "plant": "7c3a41851870056e",
+  "reference": "db96e5fd003a19ed",
+  "scoring": "1c1e28b8aa609539"
+ },
+ "seeds": [
+  200,
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209
+ ],
+ "stamp": "plane-v8",
+ "task": "plane",
+ "weights": {
+  "calm": 0.34996500349965004,
+  "heavy_high": 0.074992500749925,
+  "light_low": 0.074992500749925,
+  "long_zone": 0.04999500049995001,
+  "normal": 0.37996200379962003,
+  "severe_zone": 9.999000099990002e-05,
+  "wave_downdraft": 0.009999000099990002,
+  "wave_headwind_loss": 0.009999000099990002,
+  "worst_zone": 0.04999500049995001
+ }
+}

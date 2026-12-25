@@ -19,10 +19,8 @@ HISTORY_KEYS = ("t", "power", "target", "omega", "pitch", "wind", "x", "reward")
 
 # NREL 5 MW blade planform, normalised as (r/R, chord/R). The reference blade
 # is 61.5 m long with a 4.65 m maximum chord at about a quarter span, tapering
-# to roughly 1.4 m at the tip -- so chord/R peaks near 0.074 and the blade is
-# slender. The previous drawing was a triangle at chord/R = 0.37, widest at the
-# root and pointed at the tip, which is the shape of a paper dart and the
-# reverse of a blade.
+# to roughly 1.4 m at the tip, so chord/R peaks near 0.074 and the blade is
+# slender.
 _PLANFORM = (
     (0.04, 0.022),
     (0.12, 0.055),
@@ -116,7 +114,7 @@ def _draw_side(ax, state, params, x_scale):
         ax,
         bx,
         top + 0.27,
-        "side view, sway ×" f"{0.06 / x_scale * 100:.0f}",
+        f"side view, sway ×{0.06 / x_scale * 100:.0f}",
         color=rk.DIM,
         size=5.5,
     )
@@ -151,8 +149,7 @@ def _draw_turbine(ax, state, params, x_scale=0.2):
     ax.axhspan(0.0, 0.045, color=rk.PANEL, zorder=0)
     ax.axhline(0.045, color=rk.FRAME, lw=1.2, zorder=1)
 
-    # Tower: tapered, wider at the base. A constant-width line read as a stub
-    # because it was drawn in the hairline colour on a near-black ground.
+    # Tower: tapered, wider at the base.
     base_w, top_w = 0.020, 0.009
     ax.fill(
         [cx - base_w, cx + base_w, cx + top_w, cx - top_w],
@@ -275,6 +272,7 @@ def render_wind_turbine(state, params, step, history):
             rk.ORANGE,
             bipolar=True,
             neg_color=rk.ORANGE,
+            hidden=True,  # the controller reads the nacelle's acceleration only
         ),
         rk.Gauge(
             "ROTOR",

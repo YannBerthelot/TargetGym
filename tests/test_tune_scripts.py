@@ -172,9 +172,9 @@ def test_a_recipe_reproduces_what_is_stored(name):
                     stored[key], rel=ON_STACK_REL.get(name, 0.0), abs=1.5e-6
                 ), key
             else:
-                assert float(value) == pytest.approx(
-                    stored[key], rel=ACROSS_STACKS
-                ), key
+                assert float(value) == pytest.approx(stored[key], rel=ACROSS_STACKS), (
+                    key
+                )
 
 
 def _no_store(*args, **kwargs):
