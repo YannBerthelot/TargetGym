@@ -109,7 +109,7 @@ as measured.
 |---|---|
 | 0 | `T`, reactor temperature (K) |
 | 1 | `T_j`, jacket temperature (K), 2 min late |
-| 2 | cooling water flow, percent of its 40 to 136 g/s range |
+| 2 | cooling water flow, percent of its 40 to 136 g/s range; -41.7 % in a cooling loss, when no water flows |
 | 3 | feed flow, percent of its 40 to 110 g/s range |
 | 4 | reactor temperature setpoint (K) |
 
@@ -120,7 +120,11 @@ as measured.
 A window starts in established production: the reactor on its 58 C setpoint
 for the day's feed temperature, the water valve at 95 % of its span [S13] and
 the feed that takes, or, where the feed's top binds, the feed at its top and
-the water that takes. `scenarios.py`:
+the water that takes. A trip's restart is the same established production for
+the world the plant then meets (`restart_plant`, cstr env version 9): the
+setpoint now, the feed's temperature now, and a running event's feed strength
+and rate constant. Until then a restart drew a fresh day and solved at the
+nominal feed and catalyst (audit tasks-process-4). `scenarios.py`:
 
 | Scenario | Event | Source |
 |---|---|---|
@@ -260,7 +264,12 @@ name, written out with its gains as leaves (`experts.py`; a test holds the two
 laws equal move for move). A PI holds the reactor's temperature by the cooling
 water, and a slow PI holds the water valve at a set point by the feed, never
 past the throughput asked for. Both take the valves over where the reset left
-them.
+them. A water reading below the valve's range is no valve position: in a
+cooling loss no water flows, whatever the command, and the reading falls to
+-41.7 %. The valve loop then holds the feed it last asked for, and its
+integral, until the reading returns (audit tasks-process-5); before, the loop
+read the lost water as a shut valve and drove the feed to the feed's top for the
+whole loss.
 
 Its recipe is `tune_cstr` in `scripts/tune_process_experts.py`, run on version 8
 at the three noise levels:

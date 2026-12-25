@@ -38,7 +38,7 @@ actuator range inside the environment.
 |---|---|
 | 0 | `T`, reactor temperature (K) |
 | 1 | `T_j`, jacket temperature (K), 2 min late |
-| 2 | cooling water flow, percent of its 40 to 136 g/s range |
+| 2 | cooling water flow, percent of its 40 to 136 g/s range; -41.7 % in a cooling loss, when no water flows |
 | 3 | feed flow, percent of its 40 to 110 g/s range |
 | 4 | reactor temperature setpoint (K) |
 

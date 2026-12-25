@@ -8,6 +8,7 @@ from gymnax.environments import environment, spaces
 from target_gym.base import (
     FieldReading,
     actuate,
+    canonical_dtypes,
     canonical_reset,
     finish_step,
     measured_obs,
@@ -21,6 +22,7 @@ from target_gym.pc_gym.cstr.env import (
     compute_reward,
     compute_reward_terms,
     event_sizes,
+    events,
     feed_at_rest,
     feed_temperature,
     get_obs,
@@ -175,6 +177,34 @@ class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRP
 
         obs = self.get_obs(state)
         return obs, state
+
+    def restart_plant(self, key, state: CSTRState, params: CSTRParams) -> CSTRState:
+        """A trip's restart (``base.failure_kernel``): established production
+        for the world the plant meets on its next step, which is ``state``'s, not
+        a fresh draw's. The reactor on the setpoint now, with the feed's
+        temperature now and an active event's feed strength and rate constant,
+        the water at ``valve_rest`` of its span and the feed that takes, as the
+        reset does on its own day (audit tasks-process-4)."""
+        fresh = self.reset_env(key, params)[1]
+        _, Caf, k0, _ = events(state, params, state.time * params.delta_t)
+        now = params.replace(Caf=Caf, k0=k0)
+        T = state.target_T
+        span = params.Fw_max - params.Fw_min
+        rest = params.Fw_min + params.valve_rest * span
+        q = jnp.clip(
+            feed_at_rest(T, state.T_feed, rest, now), params.q_min, params.q_max
+        )
+        C_a, T_j, F_w = steady_state(T, state.T_feed, now, q)
+        restarted = fresh.replace(
+            C_a=C_a,
+            T=T,
+            T_j=T_j,
+            F_w=jnp.clip(F_w, params.Fw_min, params.Fw_max),
+            q=q,
+        )
+        return canonical_dtypes(
+            restarted.replace(actuator_held=self.initial_action(restarted, params))
+        )
 
     def start_event(self, state: CSTRState, key, params: CSTRParams) -> CSTRState:
         """The stream's event hook (docs/proposals/long-strata.md, S1): the

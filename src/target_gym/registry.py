@@ -897,7 +897,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "that reads only the observation instead."
         ),
         tuned_gains_key="cstr",
-        version=8,
+        version=9,
         scenarios=_scenarios(
             "cstr_scenarios", module="target_gym.pc_gym.cstr.scenarios"
         ),
@@ -1168,7 +1168,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         make_mpc=_mpc(
             "make_unstable_cstr_mpc", module="target_gym.pc_gym.unstable_cstr.oracle"
         ),
-        version=8,
+        version=9,
         tuned_gains_key="unstable_cstr",
         oracle_data=_shared_oracle("unstable_cstr"),
         scenarios=_scenarios(
