@@ -168,12 +168,14 @@ print(f"saving {m['saving']:+.1%} over the reference, interval {m['saving_ci']}"
 
 `tg.make_reference(name)` is that reference, stepped as the expert is. On
 `reactor`, `overhead_crane`, `plane3d_racetrack`, `plane` and `cement_kiln` it
-is the shipped expert, `tg.make_expert(name)`. On `hvac`, `cstr`,
-`wind_turbine`, `distillation`, `glass_furnace` and `unstable_cstr` it is a
-rung of the task's reference ladder, frozen as data, which differs from the
-shipped expert; each card says which rung. A result is a saving over the
-reference, not over the expert. Outside the scored suite,
-`tg.score_policy` runs a task against its expert.
+is the shipped expert, `tg.make_expert(name)`. On `wind_turbine` the kept rung
+of the task's reference ladder is the published NREL baseline controller,
+which is also the shipped expert. On `hvac`, `cstr`, `distillation`,
+`glass_furnace` and `unstable_cstr` the reference is a recipe rung of the
+task's reference ladder, frozen as data, which differs from the shipped
+expert; each card says which rung. A result is a saving over the reference,
+not over the expert. Outside the scored suite, `tg.score_policy` runs a task
+against its expert.
 [Comparing an agent with the reference](docs/comparing.md) says how to train
 on the scenarios, where to choose checkpoints and how to read the result.
 

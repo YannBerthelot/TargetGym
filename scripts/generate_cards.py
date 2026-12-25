@@ -314,7 +314,9 @@ def _breakdown(task: str, breakdown: dict, rec: dict | None, unit: str) -> list[
 
 def _expert(task: str) -> str:
     """Which controller the reference is (item 3, as read on 2026-11-28): the
-    shipped expert, or a ladder rung that differs from it."""
+    shipped expert, a published ladder rung, which is the shipped expert too
+    (``reference/frozen.py`` builds it from the registry entry), or a recipe
+    rung that differs from it."""
     from target_gym import reference
 
     frozen = reference.load(task)
@@ -323,11 +325,19 @@ def _expert(task: str) -> str:
             "The reference is the task's shipped expert, `tg.make_expert`, frozen "
             "as data."
         )
-    return (
+    kept = (
         f"The reference is the reference ladder's `{frozen['rung']}` rung, frozen as "
         "data: the ladder keeps the cheapest rung on its seeds, so its cost picked "
-        "it. It differs from the shipped expert, `tg.make_expert`; on this card, "
-        '"expert" names the reference.'
+        "it."
+    )
+    if frozen["law"].get("published"):
+        return (
+            f"{kept} That rung is the task's published controller, which is also "
+            "the shipped expert, `tg.make_expert`."
+        )
+    return (
+        f"{kept} It differs from the shipped expert, `tg.make_expert`; on this "
+        'card, "expert" names the reference.'
     )
 
 

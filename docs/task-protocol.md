@@ -58,7 +58,7 @@ Given by picker on 2026-12-25, on the docs audit's recommended answer.
 
 | Item | Answer | Reading |
 |---|---|---|
-| 2 and 3, score and expert | "Approve all" | The reading of 2026-11-28 was not applied as a gate to the frozen tasks: nine of the eleven froze with some trade-off prices unsourced, the owner accepting each. Those unsourced prices stand. Each card lists every price with its source, or "ours, not sourced", and says who accepted the unsourced ones and when. |
+| 2 and 3, score and expert | "Approve all" | The reading of 2026-11-28 was not applied as a gate to the frozen tasks: nine of the eleven froze with some trade-off prices unsourced. Eight of those cards note the owner's acceptance at freeze time, with who accepted the unsourced prices and when. The card of `unstable_cstr` notes no acceptance, and the unsourced band of `unstable_cstr` stands under this reading. All those unsourced prices stand. Each card lists every price with its source, or "ours, not sourced". |
 
 ## How a task becomes v1
 

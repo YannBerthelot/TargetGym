@@ -491,23 +491,42 @@ def test_no_page_counts_the_scored_tasks_wrongly():
 
 
 def _reference_kinds() -> tuple[set[str], set[str]]:
-    kinds = {task: reference.load(task)["kind"] for task in _FLAGSHIP}
-    expert = {t for t, k in kinds.items() if k == "expert"}
+    """The scored tasks whose reference is the shipped expert, and those whose
+    reference is a recipe rung that differs from it, read from each frozen
+    reference.
+
+    Assumed contract (``reference/frozen.py``): a frozen reference of kind
+    ``expert`` is ``tg.make_expert``'s controller. So is a ladder rung whose law
+    is published (``{"rung": "published", "published": true}``), since a
+    published rung is built from the task's registry entry, the expert's own
+    controller (``wind_turbine``'s kept rung, the NREL baseline controller).
+    Every other ladder rung is a recipe rung (PI, feedforward, cascade) and
+    differs from the shipped expert."""
+    frozen = {task: reference.load(task) for task in _FLAGSHIP}
+    expert = {
+        task
+        for task, f in frozen.items()
+        if f["kind"] == "expert" or f["law"].get("published")
+    }
     return expert, set(_FLAGSHIP) - expert
 
 
 @pytest.mark.parametrize("page", ["README.md", "docs/comparing.md"])
 def test_the_docs_name_which_references_are_the_shipped_expert(page):
-    expert, ladder = _reference_kinds()
+    """Every task named as having the shipped expert for its reference has it,
+    and every such task is named; a sentence saying the reference differs from
+    the shipped expert names exactly the recipe-rung tasks."""
+    expert, recipe = _reference_kinds()
     sentences = _sentences(ROOT / page)
-    said_expert = [s for s in sentences if "is the shipped expert" in s]
-    said_ladder = [s for s in sentences if "reference ladder" in s and _tasks(s)]
+    said_expert = [
+        s for s in sentences if re.search(r"\bis (?:also )?the shipped expert\b", s)
+    ]
+    said_differs = [s for s in sentences if "differs from the shipped expert" in s]
     assert said_expert, f"{page} does not say which references are the expert"
-    for s in said_expert:
-        assert _tasks(s) == expert, s
-    assert said_ladder, f"{page} does not say which references are ladder rungs"
-    for s in said_ladder:
-        assert _tasks(s) == ladder, s
+    assert set().union(*map(_tasks, said_expert)) == expert, said_expert
+    assert said_differs, f"{page} does not say which references differ from it"
+    for s in said_differs:
+        assert _tasks(s) == recipe, s
 
 
 def test_the_score_is_described_as_a_saving_over_the_reference():
@@ -653,18 +672,14 @@ def test_getting_started_names_the_tasks_without_an_oracle():
 
 
 def _on_the_shared_solver() -> set[str]:
-    """The tasks whose MPC slot runs on ``target_gym.oracles``, read from the
-    module each registry slot imports."""
-    out = set()
-    for spec in registry.all_specs():
-        if spec.make_mpc is None:
-            continue
-        cells = [c.cell_contents for c in spec.make_mpc.__closure__]
-        module = next(c for c in cells if str(c).startswith("target_gym."))
-        source = importlib.util.find_spec(module).origin
-        if "from target_gym.oracles" in pathlib.Path(source).read_text():
-            out.add(spec.name)
-    return out
+    """The tasks whose MPC slot runs on ``target_gym.oracles``. The registry
+    marks them: ``EnvSpec.oracle_data`` holds the data files an oracle on the
+    shared solver reads, and is empty for every other oracle."""
+    return {
+        spec.name
+        for spec in registry.all_specs()
+        if spec.make_mpc is not None and spec.oracle_data
+    }
 
 
 def test_the_readme_names_the_tasks_on_the_shared_solver():
@@ -756,6 +771,31 @@ def test_the_protocol_records_that_unsourced_prices_were_accepted():
     readings = (DOCS / "task-protocol.md").read_text().split("## The owner's readings")
     later = " ".join(readings[1].split("\n## How a task")[0].split())
     assert "2026-12-25" in later and "unsourced" in later, later
+
+
+def test_the_protocol_counts_the_cards_that_note_an_acceptance():
+    """The reading of 2026-12-25 counts the frozen tasks with an unsourced
+    price, counts the cards among them that note the owner's acceptance
+    (``unsourced_accepted`` in the card's inputs), and names each task whose
+    card notes none."""
+    unsourced, noted = set(), set()
+    for path in sorted((DOCS / "cards").glob("*.json")):
+        inputs = json.loads(path.read_text())
+        prices = inputs.get("prices", [])
+        if path.stem in v1.frozen() and any(not p.get("source") for p in prices):
+            unsourced.add(path.stem)
+            if inputs.get("unsourced_accepted"):
+                noted.add(path.stem)
+    readings = (DOCS / "task-protocol.md").read_text().split("## The owner's readings")
+    later = " ".join(readings[1].split("\n## How a task")[0].split())
+    reading = later[later.rindex("2026-12-25") :]
+    froze = re.search(r"\b([A-Za-z-]+) of the ([a-z-]+) froze with", reading)
+    assert froze, reading
+    frozen = len(v1.frozen())
+    assert (_count(froze[1]), _count(froze[2])) == (len(unsourced), frozen), reading
+    cards_noting = re.search(r"\b([A-Za-z-]+) of those cards note", reading)
+    assert cards_noting and _count(cards_noting[1]) == len(noted), reading
+    assert unsourced - noted <= _tasks(reading), reading
 
 
 # --- known limits (docs-ux-9, docs-ux-13) -----------------------------------

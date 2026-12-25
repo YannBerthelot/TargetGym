@@ -24,9 +24,11 @@ you.
 The reference is frozen in the package, so it is the same object on every
 machine. On `reactor`, `overhead_crane`, `plane3d_racetrack`, `plane` and
 `cement_kiln` it is the shipped expert, `tg.make_expert(name)`; on the reactor,
-for example, that is the published rod procedure. On `hvac`, `cstr`,
-`wind_turbine`, `distillation`, `glass_furnace` and `unstable_cstr` it is a
-rung of the task's reference ladder, which differs from the shipped expert.
+for example, that is the published rod procedure. On `wind_turbine` the kept
+rung of the task's reference ladder is the published NREL baseline controller,
+which is also the shipped expert. On `hvac`, `cstr`, `distillation`,
+`glass_furnace` and `unstable_cstr` the reference is a recipe rung of the
+task's reference ladder, which differs from the shipped expert.
 The ladder follows one fixed recipe: PI loops tuned by SIMC from bump tests on
 the plant, then feedforward from the plant's balances, a cascade or an
 override where they pay, and a published controller where the task has one
@@ -44,7 +46,7 @@ memory = ref.reset()                # stepped as tg.make_expert's expert is
 ```
 
 A result is a saving over the reference, not over the expert, which on a
-ladder task is another controller.
+task with a recipe rung is another controller.
 
 ## Train on the scenarios
 

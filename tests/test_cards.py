@@ -506,3 +506,21 @@ def test_a_card_says_when_its_record_names_no_stack(recorded, tmp_path):
         "The record does not name them for Doing nothing (actuators held) and "
         "Expert (the frozen reference)." in text
     )
+
+
+def test_a_card_says_a_published_rung_is_the_shipped_expert(tmp_path):
+    """Contract (``reference/frozen.py``): a published rung is built from the
+    task's registry entry, so it is the controller ``tg.make_expert`` returns.
+    The card of a task whose kept rung is published (``wind_turbine``'s, the
+    NREL baseline controller) says its reference is the shipped expert, and only
+    a recipe rung's card says the reference differs from it."""
+    law = reference.load("wind_turbine")["law"]
+    assert law.get("published"), "wind_turbine's kept rung is no longer published"
+    inputs = {**INPUTS, "prices": []}
+    none = tmp_path / "none"
+    published = cards.card("wind_turbine", inputs, records=none, manifests=none)
+    recipe = cards.card(TASK, inputs, records=none, manifests=none)
+    assert "the reference ladder's `published` rung" in published
+    assert "also the shipped expert, `tg.make_expert`" in published
+    assert "differs from the shipped expert" not in published
+    assert "differs from the shipped expert" in recipe

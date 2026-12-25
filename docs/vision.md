@@ -22,8 +22,8 @@ For each task that has reached v1:
 - `pip install target-gym`;
 - the task through `gymnasium.make("TargetGym/<task>-v1")` or the JAX API;
 - one number, the agent's saving over the reference, the controller frozen
-  with the task (the shipped expert on some tasks, a rung of the reference
-  ladder on the others);
+  with the task (the shipped expert on some tasks, a recipe rung of the
+  reference ladder that differs from the expert on the others);
 - published baselines: doing nothing, the reference, an MPC that reads only
   the observation, and PPO and SAC at one cheap budget;
 - a promise that the v1 task never changes.
