@@ -84,7 +84,7 @@ def runs(
             hk = dict(kw, method=host_method or method)
             design = certified.value(task, pol, s, **hk)
             values = [certified.value(task, pol, s, plant=h, **hk) for h in hidden]
-            gaps = [certified.gap(task, pol, h, s, **hk) for h in hidden]
+            gaps = [certified.gap(task, pol, s, plant=h, **hk) for h in hidden]
         elif "+" in resolved:  # pairs or KL order: one compiled evaluator
             ev = certified.Evaluator(
                 task, pol, None, scenarios=[s], method=resolved, plants=hidden,

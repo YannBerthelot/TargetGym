@@ -7,9 +7,10 @@ Contract (transfer v2, audit items s2r-9 and s2r-22, 2026-12-25):
   method and ``sample_se``, and each scenario's row beside it;
 - with ``blocks=True`` each scenario's row keeps the blocks behind its error,
   at most ``RECORD_BLOCKS`` of them: RQMC's replicates and a seed set's
-  seeds as they are, MC's episodes as the means of equal runs of consecutive
-  episodes, so a value read back pairs batch for batch with a fresh run on
-  the same seed (``stats.saving_of``);
+  seeds as they are, MC's episodes grouped by stride (batch ``j`` the mean of
+  episodes ``i = j mod 16``), the rule ``certified`` aligns MC values by, so
+  a value read back pairs batch for batch with a fresh run on the same seed
+  (``certified.ratio``);
 - read back, a row is the ``certified.Value`` it was, its blocks so grouped.
 """
 
@@ -24,15 +25,15 @@ def _suite(v):
                            scenarios={"normal": v}, trip_rate=v.trip_rate)  # fmt: skip
 
 
-def test_mc_episodes_are_kept_as_sixteen_batches_of_consecutive_episodes():
+def test_mc_episodes_are_kept_as_sixteen_batches_by_stride():
     costs = np.arange(256.0)
     v = certified.Value(float(costs.mean()), float(costs.std(ddof=1) / 16), 256,
                         "mc", trip_rate=0.25, df=255, blocks=tuple(costs))  # fmt: skip
     back = report.value(report.row(_suite(v), blocks=True)).scenarios["normal"]
     assert (back.mean, back.se, back.df, back.trip_rate) == (v.mean, v.se, 255, 0.25)
     assert (back.episodes, back.method) == (256, "mc")
-    # batch k holds episodes 16k to 16k + 15: mean 16k + 7.5
-    np.testing.assert_allclose(back.blocks, 16 * np.arange(16) + 7.5)
+    # batch j holds episodes j, j + 16, ..., j + 240: mean j + 120
+    np.testing.assert_allclose(back.blocks, np.arange(16) + 120.0)
 
 
 def test_rqmc_replicates_and_a_seed_sets_seeds_are_kept_as_they_are():
