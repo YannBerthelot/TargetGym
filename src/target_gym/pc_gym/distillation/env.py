@@ -169,45 +169,6 @@ class DistillationParams(EnvParams):
     e_floor_bottom: float = 4e-4
 
 
-#: Units of the DistillationParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "alpha": "-",
-    "M_tray": "kmol",
-    "M_reboiler": "kmol",
-    "M_condenser": "kmol",
-    "tau_L": "min",
-    "L_nominal": "kmol/min",
-    "F": "kmol/min",
-    "zF_nominal": "-",
-    "qF": "-",
-    "feed_step": "-",
-    "zF_step": "-",
-    "event_hold": "min",
-    "step_window": "min",
-    "L_min": "kmol/min",
-    "L_max": "kmol/min",
-    "V_min": "kmol/min",
-    "V_max": "kmol/min",
-    "D_min": "kmol/min",
-    "D_max": "kmol/min",
-    "yD_spec": "-",
-    "xB_spec": "-",
-    "precision_floor": "-",
-    "boilup_cost_weight": "-",
-    "delta_t": "min",
-    "time_unit_seconds": "s",
-    "reward_version": "-",
-    "boilup_price": "kmol",
-    "reprocess_price": "kmol/kmol",
-    "downgrade_price": "kmol/kmol",
-    "recovery_price": "kmol/kmol",
-    "failure_cost": "kmol",
-    "restart_steps": "steps",
-    "e_floor_top": "-",
-    "e_floor_bottom": "-",
-}
-
-
 def steady_liquid(L, params: DistillationParams):
     """Liquid leaving each tray, bottom tray first, at a steady reflux ``L``."""
     return jnp.where(TRAYS > N_FEED, L, L + params.qF * params.F)

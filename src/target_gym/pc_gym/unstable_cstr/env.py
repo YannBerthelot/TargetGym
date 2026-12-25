@@ -136,48 +136,6 @@ class UnstableCSTRParams(EnvParams):
     precision_floor: float = 1.0  # K
 
 
-#: Units of the UnstableCSTRParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "V": "m^3",
-    "feed_mass": "kg/s",
-    "rho": "kg/m^3",
-    "mw": "kg/kmol",
-    "T_feed": "K",
-    "feed_T_wander": "K",
-    "feed_T_wander_period": "s",
-    "P": "Pa",
-    "kp0": "m^3/(kmol*s)",
-    "Ep": "J/mol",
-    "Vp": "m^3/mol",
-    "kt0": "m^3/(kmol*s)",
-    "Et": "J/mol",
-    "kd0": "1/s",
-    "Ed": "J/mol",
-    "f_eff": "-",
-    "dH": "J/kmol",
-    "cp": "J/(kg*K)",
-    "I_f_min": "kmol/m^3",
-    "I_f_max": "kmol/m^3",
-    "T_setpoint": "K",
-    "T_trip": "K",
-    "delta_t": "s",
-    "event_window": "s",
-    "setpoint_step": "K",
-    "feed_T_step": "K",
-    "efficiency_drop": "-",
-    "feed_flow_step": "-",
-    "event_hold": "s",
-    "grades": "K",
-    "reward_version": "-",
-    "T_band": "K",
-    "e_floor": "K",
-    "failure_cost": "kg",
-    "restart_steps": "steps",
-    "rho_floor": "reward",
-    "precision_floor": "K",
-}
-
-
 @struct.dataclass
 class UnstableCSTRState(EnvState):
     I: float  # kmol/m3, initiator in the reactor, HIDDEN

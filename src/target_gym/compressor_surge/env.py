@@ -228,62 +228,6 @@ class CompressorSurgeParams(EnvParams):
     dp_error_max: float = 20.68  # kPa
 
 
-#: Units of the CompressorSurgeParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "P01": "Pa",
-    "T01": "K",
-    "R_gas": "J/(kg K)",
-    "gamma": "-",
-    "A_c": "m^2",
-    "L_c": "m",
-    "V_p": "m^3",
-    "U_r": "m/s",
-    "psi_c0": "-",
-    "H": "-",
-    "W": "-",
-    "phi_join": "-",
-    "k_d": "kg/(s Pa^0.5)",
-    "dp_out": "Pa",
-    "k_r": "kg/(s Pa^0.5)",
-    "check_width": "Pa",
-    "N_min": "-",
-    "N_max": "-",
-    "drive_rate": "1/s",
-    "tau_N": "s",
-    "valve_open_rate": "1/s",
-    "valve_close_rate": "1/s",
-    "setpoint_block_steps": "steps",
-    "setpoint_ramp_s": "s",
-    "demand_block_steps": "steps",
-    "demand_ramp_s": "s",
-    "demand_sigma": "-",
-    "demand_theta": "1/s",
-    "demand_dev_reset_clip": "-",
-    "reset_margin": "-",
-    "line_shift_max": "-",
-    "machine_stratum": "-",
-    "N_reset": "-",
-    "x_reset": "-",
-    "reset_newton_iters": "-",
-    "soft_min_temperature": "-",
-    "time_unit_seconds": "s",
-    "reward_version": "-",
-    "energy_price": "1/kJ",
-    "zone_price": "kJ/s",
-    "surge_price": "kJ",
-    "valve_lag": "s",
-    "header_setpoint": "Pa",
-    "header_band": "Pa",
-    "surge_trip_count": "-",
-    "surge_window": "s",
-    "e_floor": "kPa",
-    "dp_error_max": "kPa",
-    "failure_cost": "kJ",
-    "restart_steps": "steps",
-    "precision_floor": "kPa",
-}
-
-
 @struct.dataclass
 class CompressorSurgeState(EnvState):
     m_c: float

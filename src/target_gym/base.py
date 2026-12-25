@@ -78,21 +78,6 @@ class EnvParams:
     actuator_lag: float = 0.0
 
 
-#: Unit of each numeric params field, read by the generated environment pages.
-#: Every module that defines a params class keeps one of these for the fields
-#: it adds; "-" marks a dimensionless value.
-PARAM_UNITS = {
-    "delta_t": "s",
-    "max_steps_in_episode": "steps",
-    "sensor_noise_scale": "-",
-    "actuator_dead_band": "fraction of span",
-    "actuator_stiction": "fraction of span",
-    "action_noise": "fraction of span",
-    "actuator_rate": "fraction of span per delta_t unit",
-    "actuator_lag": "delta_t units",
-}
-
-
 @struct.dataclass
 class EnvState:
     time: int

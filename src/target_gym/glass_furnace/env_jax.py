@@ -188,52 +188,6 @@ class GlassFurnaceParams(EnvParams):
     restart_steps: int = 0
 
 
-PARAM_UNITS = {
-    "gas_price": "EUR/MWh",
-    "lost_glass_price": "EUR/t",
-    "pull": "kg/s",
-    "cullet": "-",
-    "thickness": "m",
-    "sulfate": "-",
-    "canal_target": "K",
-    "fining_pass": "-",
-    "e_floor": "-",
-    "crown_high": "K",
-    "fuel_min": "kg/s",
-    "fuel_max": "kg/s",
-    "override_margin": "K",
-    "override_gain": "kg/s per K",
-    "override_ti": "s",
-    "cooling_max": "W",
-    "cooling_above": "K",
-    "cooling_gain": "W/K",
-    "cooling_ti": "s",
-    "pull_change": "-",
-    "pull_ramp_h": "h",
-    "pull_notice_h": "h",
-    "gas_swing": "-",
-    "gas_swing_h": "h",
-    "event_hold_h": "h",
-    "electricity_price": "EUR/MWh",
-    "co2_price": "EUR/t",
-    "gas_co2": "t/MWh",
-    "boost_max": "W",
-    "tilt_max": "-",
-    "tilt": "-",
-    "cullet_min": "-",
-    "cullet_max": "-",
-    "silo_start": "kg",
-    "cullet_saving": "-",
-    "crown_campaign_cost": "EUR",
-    "crown_campaign_years": "years",
-    "crown_sd_ref": "K",
-    "crown_day_h": "h",
-    "reward_version": "-",
-    "failure_cost": "reward",
-    "restart_steps": "steps",
-}
-
-
 @struct.dataclass
 class GlassFurnaceState(EnvState):
     plant: P.Fields

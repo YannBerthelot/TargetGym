@@ -416,34 +416,6 @@ class PatrolParams(PlaneParams3D):
     delta_t: float = 1.0
 
 
-#: Units of the PatrolParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "slot_tolerance": "m",
-    "heading_tolerance": "rad",
-    "min_separation": "m",
-    "max_slot_error": "m",
-    "slot_precision_floor": "m",
-    "e_floor_slot": "m",
-    "e_tol_slot": "m",
-    "failure_cost": "reward",
-    "restart_steps": "steps",
-    "rho_floor_tracking": "reward",
-    "rho_floor": "reward",
-    "lead_leg_seconds": "s",
-    "wake_strength": "-",
-    "wake_core_ratio": "-",
-    "wake_decay_rate": "-",
-    "wake_drift": "-",
-    "crossing_trips": "-",
-    "wind_estimate_sigma": "m/s",
-    "follower_spawn_noise": "m",
-    "spacing_tolerance": "m",
-    "airliner_lead": "-",
-    "upset_bank": "rad",
-    "delta_t": "s",
-}
-
-
 _A320 = PlaneParams3D
 
 

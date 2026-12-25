@@ -74,27 +74,6 @@ class CraneParams(EnvParams):
     reward_version: int = 2
 
 
-PARAM_UNITS = {
-    "g": "m/s^2",
-    "v_max": "m/s",
-    "drive_freq": "rad/s",
-    "drive_damping": "-",
-    "damping_ratio": "-",
-    "rope": "m",
-    "x_start": "m",
-    "distance": "m",
-    "swing": "m",
-    "rail": "m",
-    "band": "m",
-    "speed_band": "m/s",
-    "crane_hour": "$/h",
-    "trip_distance": "m",
-    "failure_cost": "$",
-    "restart_steps": "steps",
-    "reward_version": "-",
-}
-
-
 @struct.dataclass
 class CraneState(EnvState):
     x: jax.Array  # trolley position, m
