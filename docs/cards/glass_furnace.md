@@ -10,7 +10,7 @@ An operator runs a 500 t/day float furnace for what it sells: the glass fined an
 
 ## The score
 
-The cost is in EUR, averaged over each whole episode. The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
+The cost is in EUR, averaged over each whole episode. The score is the saving over the reference, 1 - J / J_reference, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
 
 | Scenario | Weight | What it is |
 |---|---|---|
@@ -22,9 +22,9 @@ The cost is in EUR, averaged over each whole episode. The score is the saving ov
 
 ## Baselines
 
-The expert is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
+The reference is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d36855b3ea` (glass_furnace-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d36855b3ea` (glass_furnace-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | `gas_rich` | `gas_lean` | `pull_up` | `pull_down` | Trips |
 |---|---|---|---|---|---|---|---|---|---|
@@ -42,7 +42,7 @@ Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
 The MPC on the observation is a particle filter on the plant (512 copies, weighed on the couples, the cold end's fining and defect readings and the batch line) under the library's planner without foresight: a new plan every 4 h knot, the fining mark priced at the filter's own spread (oracle.observation_only_mpc). Its line runs all ten seeds, 200 to 209, by the owner's pick (2026-12-06): on 200 to 203 alone its interval touched zero. An episode takes 4.3 to 7.3 h on one CPU lane. A signal, not a result: on one hidden plant with generic instrument and actuator errors (s2r/integration's dev plant 1, the normal day, seed 200, one episode a level), the MPC's room was gone at levels 2 and 3, its cost up 0.52 and 0.55 EUR a step against the reference's 0.13 and 0.24; on four such plants the reference's own gap stayed within 0 to 0.53 %, with no trip. The record's one loss, pull_up seed 202 (126.7 EUR a step, 78.4 of it tracking), was the planner's keep rule, not the plant (a trace of the episode, 2026-12-08): every re-plan from 120 h missed a limit row by about 1e-3, and the rule then kept the plan in force, so the plan made at 116 h ran for the last 52 h while its replay on the filter's estimate showed the fining under its mark from 128 h. The levers' build fixes it: a re-plan is weighed against the plan in force on the same state (owner, 2026-12-08). The design recorded here is not recorded again; the levers' redesign replaces it.
 
-The room, the best line's saving over the expert, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+The room, the best line's saving over the reference, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
 ## Prices
 

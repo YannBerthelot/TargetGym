@@ -137,7 +137,7 @@ def ladder(task, table):
             for null in L.null_set(task):
                 try:
                     nulls[null.name] = L.run_suite(task, row, null)
-                except Exception as err:  # a stale null table, reported
+                except L.STALE_NULL_ERRORS as err:
                     broken[null.name] = f"{type(err).__name__}: {err}"
         finally:
             REGISTRY[task] = spec
