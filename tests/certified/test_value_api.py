@@ -114,7 +114,7 @@ def test_rqmc_refuses_a_plant_whose_reset_draws_differ(method):
     ref = tg.make_reference("cstr")
     with pytest.raises(ValueError, match="draws"):
         certified.gap(
-            "cstr", ref, _extra_draw_plant(), "normal", method=method, episodes=16
+            "cstr", ref, "normal", plant=_extra_draw_plant(), method=method, episodes=16
         )
 
 
