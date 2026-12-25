@@ -297,7 +297,19 @@ def _episode_length() -> dict[str, list[str]]:
     return {"docs/known-limits.md": ["2 steps", "299 and 1000 steps"]}
 
 
-CHECKS = (_suite_table, _learned_lines, _throughput, _episode_length)
+def _planner_settings() -> dict[str, list[str]]:
+    """Planner settings baselines.md quotes, as the planner's code sets them:
+    the 3D path tasks' gradient MPC plans 30 steps by default."""
+    import inspect
+
+    from target_gym.plane3d.oracle import make_plane3d_mpc
+
+    horizon = inspect.signature(make_plane3d_mpc).parameters["horizon"].default
+    assert horizon == 30, horizon
+    return {"docs/baselines.md": ["30 steps"]}
+
+
+CHECKS = (_suite_table, _learned_lines, _throughput, _episode_length, _planner_settings)
 
 
 @pytest.mark.parametrize("check", CHECKS, ids=lambda c: c.__name__.strip("_"))

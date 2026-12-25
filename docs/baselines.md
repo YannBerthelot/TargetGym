@@ -186,14 +186,19 @@ every record keeps the counts:
 ### What the MPC does not guarantee
 
 - **No stability certificate.** No planner has a terminal set or a terminal
-  cost, apart from the CSTR's and the four-tank's, which plan to the
-  episode's end, so there is no nominal stability guarantee in the Mayne
-  sense. The baselines are measured, not certified.
-- **Some aircraft horizons are short.** `scripts/audit_mpc_horizons.py` checks
+  cost. The shared solver plans over the horizon of Cooper's recipe
+  (`target_gym.oracles.horizon`, sized from the bump tests in
+  `data/oracle_horizons/`) and cuts the plan at the episode's end, so there is
+  no nominal stability guarantee in the Mayne sense. The baselines are
+  measured, not certified.
+- **The circle's horizon is short.** `scripts/audit_mpc_horizons.py` checks
   each horizon against the time a viable controller needs to close the error.
-  On `plane`, `plane3d_heading` and `plane3d_circle` the 30-step horizon covers
-  0.75 to 0.81 of it. A longer horizon helps only at several times the size and
-  about 9 times the compute, so this is an open item rather than a tuning knob.
+  When the audit last ran, the 30-step horizon covered 0.75 to 0.81 of that
+  time on `plane3d_circle` and on the two aircraft tasks that had an MPC then,
+  `plane` and `plane3d_heading`. The gradient MPC of `plane3d_circle` still
+  plans 30 steps. A longer horizon helps only at several times the size and
+  about 9 times the compute, so the short horizon is an open item rather than a
+  tuning knob.
 
 ## How the numbers are kept current
 
