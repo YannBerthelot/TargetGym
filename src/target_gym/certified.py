@@ -94,7 +94,8 @@ AUTO = {
 }
 __all__ = [
     "AUTO", "Episodes", "Evaluator", "Plant", "Policy", "SLOW_NOISE",
-    "StateEvaluator", "StateValues", "Value", "differential", "estimate", "gap",
+    "StateEvaluator", "StateValues", "Value", "across", "combine", "differential",
+    "estimate", "gap", "ratio",
     "integrate", "mirrored", "paired", "reset_draws", "sample", "scripted_draws",
     "scripted_reset", "seed_set", "suite", "value", "value_at", "values_at",
     "weights", "window",
@@ -670,14 +671,15 @@ def _family(method: str) -> str:
     return method.split("+")[0]
 
 
-def _aligned(values: dict, weights: dict):
-    """The suite's sum ``sum_s w_s b_{s,r}`` for each block ``r``, or None when
-    the values' blocks do not line up. The scenarios of one call share their
-    seeds (and the same scrambles), whatever each one's episodes: under RQMC,
-    replicate ``r`` of each is drawn together, so the sums over replicates are
-    independent; under MC (and on a seed set), episode ``i`` of each meets
-    the same seed, so with ``r`` the fewest episodes, block ``j`` gathers each
-    scenario's episodes ``i = j mod r``, on seeds no other block meets."""
+def _grouped(values: dict) -> dict | None:
+    """Each value's blocks grouped so that block ``r`` of every value is drawn
+    together and apart from every other block, or None when they do not line
+    up. Values run on the same ``seed`` share their seeds (and scrambles),
+    whatever each one's episodes: under RQMC, replicate ``r`` of each is drawn
+    together, so the replicates are independent; under MC (and on a seed set),
+    episode ``i`` of each meets the same seed, so with ``r`` the fewest
+    episodes, block ``j`` gathers each value's episodes ``i = j mod r``, on
+    seeds no other block meets."""
     if any(v.blocks is None for v in values.values()):
         return None
     families = {_family(v.method) for v in values.values()}
@@ -689,10 +691,17 @@ def _aligned(values: dict, weights: dict):
         return None
     if families == {"rqmc"} and len(set(sizes)) > 1:
         return None
-    return sum(
-        weights[s] * np.asarray(v.blocks, float).reshape(-1, r).mean(axis=0)
-        for s, v in values.items()
-    )
+    return {
+        k: np.asarray(v.blocks, float).reshape(-1, r).mean(axis=0)
+        for k, v in values.items()
+    }
+
+
+def _aligned(values: dict, weights: dict):
+    """The sum ``sum_s w_s b_{s,r}`` for each aligned block ``r``
+    (:func:`_grouped`), or None when the values' blocks do not line up."""
+    g = _grouped(values)
+    return None if g is None else sum(weights[k] * g[k] for k in values)
 
 
 def _count(episodes, scenario) -> int:
@@ -715,13 +724,13 @@ def _counts_cover(episodes, scenarios) -> None:
 
 def _suite(values: dict, weights: dict, method: str) -> Value:
     """The suite's value: its error from the aligned blocks' sums, or without
-    them the bound ``sum_s w_s se_s``, which holds whatever the correlation."""
+    them the bound ``sum_s |w_s| se_s``, which holds whatever the correlation."""
     mean = sum(weights[s] * v.mean for s, v in values.items())
     episodes = sum(v.episodes for v in values.values())
     rates = [v.trip_rate for v in values.values()]
     rate = (
         None
-        if None in rates
+        if None in rates or min(weights[s] for s in values) < 0
         else sum(weights[s] * v.trip_rate for s, v in values.items())
     )
     seeds_only = all(v.method == "seed_set" for v in values.values())
@@ -735,7 +744,9 @@ def _suite(values: dict, weights: dict, method: str) -> Value:
         spread = (
             None
             if None in parts
-            else float(sum(weights[s] * getattr(v, key) for s, v in values.items()))
+            else float(
+                sum(abs(weights[s]) * getattr(v, key) for s, v in values.items())
+            )
         )
         dfs = [v.df for v in values.values()]
         df = None if None in dfs else min(dfs)
@@ -744,6 +755,91 @@ def _suite(values: dict, weights: dict, method: str) -> Value:
     else:
         se, sample = spread, None
     return Value(float(mean), se, episodes, method, values, rate, sample, df, blocks)
+
+
+def _label(values) -> str:
+    methods = {v.method for v in values}
+    return methods.pop() if len(methods) == 1 else "auto"
+
+
+def combine(values: Mapping, weights: Mapping | None = None) -> Value:
+    """``sum_k w_k values[k]``, equal weights ``1 / n`` (the mean) by default,
+    with the error of that sum. Values run on the same ``seed`` (scenarios of
+    one call, a policy and the reference, several plants) share their seeds and
+    scrambles, so their errors are correlated: the error comes from their
+    aligned blocks, block by block, and without blocks from the bound
+    ``sum_k |w_k| se_k``, which holds whatever the correlation. ``scenarios``
+    of the result holds the parts, keyed as given."""
+    values = dict(values)
+    if weights is None:
+        weights = {k: 1.0 / len(values) for k in values}
+    return _suite(values, dict(weights), _label(values.values()))
+
+
+def ratio(num: Value, den: Value) -> Value:
+    """``num / den`` with its error: the delta method on the two values'
+    aligned blocks, ``z_r = (n_r - q d_r) / mean(d)`` with ``q`` the ratio,
+    ``df`` one less than the blocks. A saving over a reference is ``1 -
+    ratio(policy, reference)``, both run on the same ``seed``. Without aligned
+    blocks the error is the bound ``(se_n + |q| se_d) / |mean(d)|``. The result
+    keeps the linearised blocks ``q + z_r``, so it combines further."""
+    q = num.mean / den.mean
+    seeds_only = num.method == den.method == "seed_set"
+    g = _grouped({"n": num, "d": den})
+    blocks = None
+    if g is not None:
+        z = (g["n"] - q * g["d"]) / den.mean
+        spread, df = float(z.std(ddof=1) / np.sqrt(z.size)), z.size - 1
+        blocks = _Blocks((q + z).tolist())
+    else:
+        key = "sample_se" if seeds_only else "se"
+        se_n, se_d = getattr(num, key), getattr(den, key)
+        spread = (
+            None if None in (se_n, se_d) else (se_n + abs(q) * se_d) / abs(den.mean)
+        )
+        df = None if None in (num.df, den.df) else min(num.df, den.df)
+    se, sample = (0.0, spread) if seeds_only else (spread, None)
+    return Value(
+        float(q), se, num.episodes + den.episodes, _label([num, den]),
+        {"num": num, "den": den}, None, sample, df, blocks,
+    )  # fmt: skip
+
+
+def across(values) -> Value:
+    """The mean of values measured on a random sample of plants (or members),
+    as an estimate of the mean over the family they were drawn from, with its
+    error: the spread between the plants over their count, plus the noise
+    the plants share (they run on the same seeds), ``se^2 = s^2 / P + c``.
+    ``c``, the mean covariance of two plants' errors, comes from their aligned
+    blocks, and without blocks is bounded by the mean ``se^2``. ``df`` is
+    ``P - 1``: the plants, not the episodes, set it. The plants are taken to
+    be drawn independently from the family; an interval on these plants alone
+    is :func:`combine`'s."""
+    values = list(values)
+    P = len(values)
+    if P < 2:
+        raise ValueError("a family mean needs at least two plants")
+    m = np.array([v.mean for v in values], float)
+    seeds_only = all(v.method == "seed_set" for v in values)
+    key = "sample_se" if seeds_only else "se"
+    ses = [getattr(v, key) for v in values]
+    if None in ses:
+        raise ValueError("each plant's value needs its error")
+    v_hat = float(np.mean(np.square(ses)))
+    shared = combine(dict(enumerate(values)))
+    if shared.blocks is not None:
+        bar = getattr(shared, key) ** 2
+        c = max((P * bar - v_hat) / (P - 1), 0.0)
+    else:
+        c = v_hat
+    spread = float(np.sqrt(m.var(ddof=1) / P + c))
+    rates = [v.trip_rate for v in values]
+    rate = None if None in rates else float(np.mean(rates))
+    se, sample = (0.0, spread) if seeds_only else (spread, None)
+    return Value(
+        float(m.mean()), se, sum(v.episodes for v in values), _label(values),
+        None, rate, sample, P - 1,
+    )  # fmt: skip
 
 
 def _of(policy, scenario):
