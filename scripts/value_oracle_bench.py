@@ -597,10 +597,13 @@ def _dof(method, episodes):
 
 
 def _z(a, se_a, b, se_b):
-    se = math.hypot(se_a, se_b)
-    if se == 0:
-        return 0.0 if a == b else None
-    return (a - b) / se
+    """``a`` against ``b``: a z-score, or None where both errors are float
+    rounding (``agreement``'s rule), when the relative difference says it."""
+    return agreement([a], [se_a], [b], [se_b])["z_mean"]
+
+
+def _rel(a, b):
+    return abs(a - b) / max(abs(a), abs(b), 1e-12)
 
 
 def _calls(rows):
@@ -629,6 +632,7 @@ def _replicates(rows, method, episodes, truth):
     }
     if truth is not None:
         out["bias_z"] = _z(mean, se, truth["mean"], truth["se"])
+        out["bias_rel"] = _rel(mean, truth["mean"])
         out["cpu_to_1pct"] = cpu_to(c["cpu"], rms, truth["mean"])
         if rms > 0 and truth["se"] < rms / 3:
             out["coverage_z"] = coverage(c["means"], c["ses"], truth["mean"], 1.96)
@@ -671,7 +675,11 @@ def analyse(task, raw):
         rows = (res.get(f"value:{pol}") or {}).get("calls", [])
         for row in rows:
             if pol in truth:
-                row["z"] = _z(row["mean"], row["se"], truth[pol]["mean"],
+                # A seed set is exact on its seeds: as an estimate of the
+                # expectation it carries its sample error.
+                err = row["sample_se"] if row["method"] == "seed_set" else row["se"]
+                row["rel"] = _rel(row["mean"], truth[pol]["mean"])
+                row["z"] = _z(row["mean"], err, truth[pol]["mean"],
                               truth[pol]["se"])  # fmt: skip
         out["value"][pol] = rows
     out["suite"] = res.get("suite")
@@ -695,13 +703,14 @@ def analyse(task, raw):
         m, n = g["build"]["method"], g["build"]["episodes"]
         gaps = [c["gap"] | {k: c[k] for k in ("wall", "cpu")} for c in g["calls"]]
         unpaired = [math.hypot(c["plant"]["se"], c["design"]["se"]) for c in g["calls"]]
-        paired_se = [x["se"] for x in gaps]
+        paired = float(np.mean(np.square([x["se"] for x in gaps])))
         out["gap"] = {
             "plant": g["plant"], "method": m, "episodes": n,
             "call": g["gap_call"], "build": g["build"],
             "replicates": _replicates(gaps, m, n, None),
-            "pairing_gain": float(np.mean(np.square(unpaired))
-                                  / max(np.mean(np.square(paired_se)), 1e-300)),
+            # Undefined where the plant changes no episode (a gap of 0 +- 0).
+            "pairing_gain": float(np.mean(np.square(unpaired))) / paired
+            if paired > 0 else None,
         }  # fmt: skip
     out["state"] = {}
     for pol in POLICIES:
@@ -711,6 +720,7 @@ def analyse(task, raw):
         st, mid = s["start"], s["middle"]
         if pol in truth:
             st["z"] = _z(st["mean"], st["se"], truth[pol]["mean"], truth[pol]["se"])
+            st["rel"] = _rel(st["mean"], truth[pol]["mean"])
         mid["per_state_wall"] = mid["call"]["wall"] / mid["build"]["states"]
         mid["agreement"] = agreement(
             mid["value"], mid["se"], mid["runs_on"], mid["runs_on_se"]
@@ -729,28 +739,43 @@ def analyse(task, raw):
 def summary(tasks):
     """The four claims across tasks, and pooled coverage."""
     out_of_band, biased, covered, starts, middles = [], [], {}, [], []
+    tested = dict.fromkeys(("H1", "H2", "H3", "H4"), 0)
     for task, t in tasks.items():
         for pol, ms in t["precision"].items():
             for m, r in ms.items():
                 h = r["honesty"]
+                tested["H1"] += h["ratio"] is not None
+                tested["H2"] += "bias_rel" in r
                 if h["ratio"] is not None and not h["lo"] <= h["ratio"] <= h["hi"]:
                     out_of_band.append(f"{task} {pol} {m} {h['ratio']:.2f}")
                 if r.get("bias_z") is not None and abs(r["bias_z"]) > 3:
                     biased.append(f"{task} {pol} {m} z={r['bias_z']:.1f}")
+                elif r.get("bias_z") is None and r.get("bias_rel", 0) > 1e-4:
+                    biased.append(f"{task} {pol} {m} rel={r['bias_rel']:.2g}")
                 kind = "mc" if m == "mc" else "rqmc"
                 for k in ("coverage_z", "coverage_t"):
                     if k in r:
                         covered.setdefault(f"{kind} {k}", []).append(r[k])
         for pol, rows in t["value"].items():
+            seen = set()
             for r in rows:
+                if (r["method"], r["mean"]) in seen:  # a seed set, run again
+                    continue
+                seen.add((r["method"], r["mean"]))
+                tested["H2"] += "rel" in r
+                name = f"{task} {pol} value {r['method']} {r['episodes']}"
                 if r.get("z") is not None and abs(r["z"]) > 3:
-                    biased.append(
-                        f"{task} {pol} value {r['method']} {r['episodes']} z={r['z']:.1f}"
-                    )
+                    biased.append(f"{name} z={r['z']:.1f}")
+                elif r.get("z") is None and r.get("rel", 0) > 1e-4:
+                    biased.append(f"{name} rel={r['rel']:.2g}")
         for pol, s in t["state"].items():
             z = s["start"].get("z")
-            if z is not None and abs(z) > 3:
-                starts.append(f"{task} {pol} z={z:.1f}")
+            tested["H4"] += "rel" in s["start"]
+            tested["H3"] += 1
+            if (z is not None and abs(z) > 3) or (
+                z is None and s["start"].get("rel", 0) > 1e-4
+            ):
+                starts.append(f"{task} {pol} z={z} rel={s['start'].get('rel')}")
             a = s["middle"]["agreement"]
             sd, mx = a["z_sd"], a["max_abs_z"]
             if (sd is not None and not 0.7 <= sd <= 1.4) or (mx or 0) > 4:
@@ -759,7 +784,7 @@ def summary(tasks):
                 middles.append(f"{task} {pol} rel={a['max_rel']:.2g}")
     return {
         "H1_out_of_band": out_of_band, "H2_biased": biased,
-        "H3_disagree": middles, "H4_start_off": starts,
+        "H3_disagree": middles, "H4_start_off": starts, "tested": tested,
         "coverage": {k: {"mean": float(np.mean(v)), "intervals": 16 * len(v)}
                      for k, v in covered.items()},
     }  # fmt: skip
@@ -842,15 +867,18 @@ def tables(data):
         s = t["state"].get("reference", {}).get("middle")
         g = t.get("gap")
         big = ev.get(max(ev)) if ev else None
+        suite = t["suite"]
         rows.append([
-            task, _f(big["wall"]) if big else "n/a",
+            task, _f(suite["wall"]) if suite else "n/a",
+            _f(big["wall"]) if big else "n/a",
             _f(big["calls"][1]["wall"]) if big else "n/a",
             _f(g["call"]["wall"]) if g else "n/a",
             _f(s["build"]["wall"]) if s else "n/a",
             _f(1000 * s["per_state_wall"]) if s else "n/a",
         ])  # fmt: skip
     out["evaluator-time"] = _table(
-        ["Task", "Evaluator build", "Each call", "gap", "StateEvaluator build",
+        ["Task", "Suite value", "Evaluator build", "Each call", "gap",
+         "StateEvaluator build",
          "Per state (ms)"], rows)  # fmt: skip
     rows = []
     for task, t in tasks.items():
@@ -875,7 +903,8 @@ def tables(data):
         tr = t["truth"].get("reference")
         cells = [_f(ref[m].get("cpu_to_1pct")) if m in ref else "" for m in
                  ("mc", "rqmc", "rqmc+anti", "rqmc+kl")]  # fmt: skip
-        sl = t["scaling"].get(compiled_method(task), {}).get("slope")
+        m = "mc" if t["auto"] == "seed_set" else t["auto"]
+        sl = t["scaling"].get(m, {}).get("slope")
         rows.append([task, _f(tr["mean"], 4) if tr else "n/a", *cells, _f(sl)])
     out["efficiency"] = _table(
         ["Task", "Value", "mc", "rqmc", "rqmc+anti", "rqmc+kl", "Slope"], rows
@@ -891,7 +920,15 @@ def tables(data):
             a = s["middle"]["agreement"]
             mid = (f"{_f(a['z_sd'])}, {_f(a['max_abs_z'])}" if a["z_sd"] is not None
                    else f"exact, {_f(a['max_rel'])} rel.")  # fmt: skip
-            cell.append([_f(s["start"].get("z")), mid,
+            st = s["start"]
+            start = (
+                _f(st["z"])
+                if st.get("z") is not None
+                else f"exact, {_f(st['rel'])} rel."
+                if "rel" in st
+                else "n/a"
+            )
+            cell.append([start, mid,
                          _f(s["middle"]["memory_median_rel"])])  # fmt: skip
         rows.append([task, *(f"{r} / {n}" for r, n in zip(*cell))])
     out["state"] = _table(
@@ -906,6 +943,19 @@ def tables(data):
         rows.append([task, g["plant"], f"{_f(r['mean'], 3)} +- {_f(r['se'])}",
                      _f(r["honesty"]["ratio"]), _f(g["pairing_gain"])])  # fmt: skip
     out["gap"] = _table(["Task", "Plant", "Gap", "Ratio", "Pairing gain"], rows)
+    sm = data["summary"]
+    keys = ("H1_out_of_band", "H2_biased", "H3_disagree", "H4_start_off")
+    out["claims"] = _table(["Claim", "Results tested", "Outside", "Which"], [
+        [k[:2], str(sm["tested"][k[:2]]), str(len(sm[k])),
+         "; ".join(sm[k]) or "none"] for k in keys])  # fmt: skip
+    cov = sm["coverage"]
+    out["coverage"] = _table(
+        ["Estimators", "Intervals", "Within 1.96 se", "Within t se", "Expected"],
+        [[kind, str(cov[f"{kind} coverage_t"]["intervals"]),
+          f"{100 * cov[f'{kind} coverage_z']['mean']:.1f} %",
+          f"{100 * cov[f'{kind} coverage_t']['mean']:.1f} %", expect]
+         for kind, expect in (("mc", "95 %, 95 %"), ("rqmc", "91 %, 95 %"))
+         if f"{kind} coverage_t" in cov])  # fmt: skip
     return out
 
 

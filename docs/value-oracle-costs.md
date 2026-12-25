@@ -136,35 +136,143 @@ with the run that shows the result, and the pattern across tasks decides.
 
 ## Results
 
-Work in progress: the measurements are running on bob.
+Measured on 2026-12-25 on bob, an AMD EPYC 9454 48-Core Processor, each task
+on 2 threads, with CPython 3.13.18 and JAX 0.6.2 on the CPU. Times are wall
+seconds unless a column says otherwise. A cell reads n/a where the quantity
+does not exist: a relative error needs a value other than 0, and the
+reference costs exactly 0 on the main scenarios of boiler_drum and
+unstable_cstr, so the reference's error is 0 there too.
+
+### The four claims
+
+<!-- table:claims -->
+<!-- /table -->
+
+<!-- table:coverage -->
+<!-- /table -->
+
+- **H1, honest errors.** FILL_H1 The count of ratios outside the band is
+  close to what chance alone gives at a 95 % band. Six of the eight ratios lie
+  above the band, where the reported error is too small. Exploratory, not
+  planned: the six high ratios fall on `rqmc` and `rqmc+anti`, on hvac,
+  ph_neutralization, patrol's null policy and plane_sine. Fresh seeds on those
+  tasks would tell whether the pattern is real.
+- **Coverage.** The stated intervals hold the truth at their nominal rate once
+  the multiplier is Student's t at the estimator's degrees of freedom. With
+  1.96, an RQMC interval holds the truth about 91 % of the time, as Student's
+  law with 7 degrees of freedom predicts. For a 95 % interval on an RQMC
+  value, use `scipy.stats.t.ppf(0.975, 7) * se`, about 2.36 standard errors,
+  as the usage examples below do.
+- **H2, no bias.** FILL_H2 Exploratory reading, after the data: the plan's
+  threshold of 3 suits a normal law, but an RQMC error has 7 degrees of
+  freedom, and under Student's law 2 % of honest z-scores then lie beyond 3,
+  about 2.4 of the 120 RQMC values checked. The two RQMC flags match that
+  count. The third flag is wind_turbine's null policy on its 10 fixed seeds,
+  whose sample error has 9 degrees of freedom: a score beyond 3.3 then has a
+  probability of about 1 %.
+- **H3 and H4.** `values_at` agrees with the runs on from each state, in the
+  middle of the window, and its mean over reset states agrees with `value`, on
+  every task and both policies.
 
 ### Time
 
+`value` at method `auto`, in a fresh process: a first call at 64 episodes, a
+first call at 1 024 episodes (the default; 256 on the plane3d tasks, 10 seeds
+on wind_turbine), the seconds of that call spent compiling, its CPU seconds
+over both threads, and a second identical call in the same process.
+
 <!-- table:value-time -->
 <!-- /table -->
+
+- **`value` compiles on every call.** A second identical call costs as much
+  as the first, because `value` builds and compiles its programs each time.
+  Compiling takes FILL_COMPILE of a call at 1 024 episodes. Episodes are cheap
+  next to compiling: on most tasks, 1 024 episodes cost little more than 64.
+- **An `Evaluator` compiles once.** The build compiles every program, and each
+  later call compiles nothing. For more than a couple of values of one policy
+  (seeds, parameters, plants), build an `Evaluator` once and call the
+  evaluator repeatedly.
+
+Below: the suite value, `value(task, reference)` at its defaults (every
+scenario, weighted); an `Evaluator` over every scenario at 256 episodes per
+scenario, its build and each later call; one `gap` call at its defaults; a
+`StateEvaluator` on 32 states at 64 episodes per state, its build and the
+wall milliseconds per state in a later call.
 
 <!-- table:evaluator-time -->
 <!-- /table -->
 
 ### Is the error bar honest?
 
+The ratio of the observed spread of 16 replicate means to their root mean
+square reported error, for the reference and then the null policy, per
+estimator (95 % band: 0.64 to 1.40 for the RQMC estimators, 0.65 to 1.35 for
+MC). The last column is the largest bias z-score of the task's estimators
+against the truth. An empty cell is an estimator not measured on the task; n/a
+is an error of 0.
+
 <!-- table:honesty -->
 <!-- /table -->
 
 ### Precision per CPU second
 
+For the reference on the main scenario: the truth, then the CPU seconds each
+estimator needs for a standard error of 1 % of the value, from the 16
+replicates of 256 episodes. The slope is the log-log slope of the error
+against the episodes for the task's `auto` estimator, from 64 to 1 024
+episodes; plain Monte Carlo's is -0.5, and a steeper slope means the error
+falls faster with episodes.
+
 <!-- table:efficiency -->
 <!-- /table -->
 
+Exploratory: RQMC buys the most on smooth tasks, where a value moves
+smoothly with the noise. On cstr, overhead_crane and plane_sine, RQMC reaches a
+1 % error for under 1 % of MC's CPU seconds, and on
+distillation the antithetic pairs cut RQMC's cost about 200 times more. Where
+rare events or switching drive the value (battery, four_tank, wind_turbine,
+plane_energy), RQMC gains a factor of 2 or less. `auto` picks the cheapest
+estimator measured on most tasks; on plane3d_racetrack, `rqmc+anti` costs
+about a quarter of `auto`'s `rqmc`.
+
 ### The value of a state
+
+For the reference, then the null policy. Start: the z-score of the mean of
+`values_at` over 64 reset states against the truth. Middle: the standard
+deviation of the 32 per-state z-scores and the largest one, or "exact" with
+the largest relative difference where neither side has noise left. Reset
+memory: the median relative change of the value at the middle states when the
+policy's reset memory replaces its own.
 
 <!-- table:state -->
 <!-- /table -->
 
+A value at a state belongs to a policy and the policy's memory, not to the
+plant alone. Passing the reset memory, the default of `values_at` when
+`memory` is left out, asks for the value of a policy restarted at the state.
+For a policy whose memory steers the plant, that value differs: the median
+state's value moves by 7 times on plane3d_circle, 10 times on plane3d_figure8
+and 106 times on plane_sine, where the reference's integrators hold the
+aircraft on its track. For an integral that only trims a steady offset, the
+move is under 1 % (cstr, hvac, ph_neutralization). The memoryless null policy
+shows no change, as it must. Pass the memory your policy carries at each state,
+as the critic example below does.
+
 ### Hidden plants
+
+`Evaluator` replicates of the gap between the reference's value on the first
+`dev` plant at level 1 and the design model, on the main scenario: 16
+replicates of 256 episodes. The pairing gain is the variance of an unpaired
+difference of two separate values over the variance of the paired gap, about
+how many more episodes two separate values would need for the same error.
 
 <!-- table:gap -->
 <!-- /table -->
+
+Pairing pays on nearly every task, up to tens of thousands of times on
+plane3d_heading. On overhead_crane the first `dev` plant at level 1 changes no
+episode of the reference (the task's transfer record shows a gap of 0 for that
+plant as well), so the gap is exactly 0 and the pairing gain is undefined.
 
 ## Usage examples
 
