@@ -340,6 +340,10 @@ this table to those outputs.
 |  | catalyst_loss | 0.1 | rqmc | 450 [250, 700] | pairs 94 [53, 150] | 210 |
 |  | feed_buildup | 0.05 | rqmc | 990 [560, 1 600] | pairs 120 [67, 190] | 210 |
 |  | cooling_loss | 0.05 | rqmc | 27 [15, 43] | pairs 6.7 [3.8, 11] | 68 |
+| reactor | edf_daily | 0.043 | rqmc | 24 [13, 37] | pairs 11 [6.1, 17] | 9 900 |
+|  | krsko_slow | 0.043 | rqmc | 26 [15, 41] | pairs 7.5 [4.2, 12] | 4 600 |
+|  | fast_return | 0.022 | rqmc | 12 [6.9, 19] | pairs 6.9 [3.9, 11] | 5 400 |
+|  | baseload | 0.89 | rqmc | 60 [34, 95] | pairs 22 [13, 35] | 4 500 |
 | hvac | normal | 0.5 | rqmc+kl | 1.2 [0.68, 1.9] | pairs 6.6 [3.7, 10]; KL 25 [14, 39]; KL + pairs 4.9 [2.8, 7.7] | 180 |
 |  | cold_snap | 0.077 | rqmc+kl | 1.2 [0.65, 1.8] | pairs 8.2 [4.6, 13]; KL 31 [18, 49]; KL + pairs 12 [6.7, 19] | 79 |
 |  | shoulder_season | 0.42 | rqmc+kl | 1.3 [0.74, 2.1] | pairs 2.9 [1.6, 4.6]; KL 5.8 [3.2, 9]; KL + pairs 3.1 [1.7, 4.8] | 2 400 |
