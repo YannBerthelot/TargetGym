@@ -835,7 +835,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("patrol_suite", module="target_gym.patrol.scenarios"),
-        version=7,
+        version=8,
     ),
     EnvSpec(
         name="patrol_range_bearing",
@@ -881,7 +881,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("patrol_suite", module="target_gym.patrol.scenarios"),
-        version=7,
+        version=8,
     ),
     # -- Process control ----------------------------------------------------
     EnvSpec(
@@ -1294,7 +1294,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_scenarios(
             "formation_suite", module="target_gym.formation.scenarios"
         ),
-        version=6,
+        version=7,
     ),
     EnvSpec(
         name="wake_surf",
