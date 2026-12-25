@@ -132,14 +132,6 @@ is still an open question:
 
 Both lines are in `src/target_gym/data/unscored_lines/`.
 
-## Clips
-
-`overhead_crane` has no clip in 0.9.0, and `env.save_video` raises
-`AttributeError` on the crane. The crane's renderer is written but not wired
-into the environment, and wiring the renderer in changes the files that
-fingerprint `overhead_crane-v1`, so the clip comes with the task's next version.
-Every other environment renders.
-
 ## Stability
 
 A frozen task does not change: a change becomes `<task>-v2` beside it, and
