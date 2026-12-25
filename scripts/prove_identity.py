@@ -23,7 +23,9 @@ interpreter (so on one JAX and one XLA):
 
 A task is proven when each of its stamps that moved was moved only by changed
 files that a compared part runs (``cover``), and those parts are identical.
-A stamp moved by a file no part runs (a recorder script, data) is refused.
+A stamp moved by a file no part runs (a recorder script, data) is refused. A
+change to the hasher (``provenance.py``) moves every stamp with no code edit;
+the task is then compared on every part it has.
 
     python scripts/prove_identity.py prove --base int/amendment3 --label NAME
     python scripts/prove_identity.py restamp NAME
@@ -78,6 +80,9 @@ _SHARED_DIRS = {"oracles": "oracle", "observing": "mpc_line", "reference": "refe
 _PHYSICS = {"base.py", "utils.py", "integration.py", "reward.py", "tables.py"}
 _PHYSICS |= {"scenarios.py"}
 _NOT_TASKS = {"data", "experts", "runners", "transfer"}
+#: The module that computes every stamp: a change to it moves them all with no
+#: code edit, so a task is then compared on every part it has.
+HASHER = "src/target_gym/provenance.py"
 
 
 def cover(path: str) -> str | None:
@@ -386,7 +391,7 @@ def dump(tasks, parts: dict) -> dict:
 def verdict(base: dict, head: dict, changed) -> dict:
     """``{task: result}``: which stamps moved, the parts they need, whether
     those parts are identical, and why a task is refused."""
-    out = {}
+    out, hasher = {}, HASHER in changed
     for task, b in base["tasks"].items():
         h = head["tasks"].get(task, {"stamps": {}, "feeds": {}, "programs": {}})
         kinds = sorted(set(b["stamps"]) | set(h["stamps"]))
@@ -402,13 +407,18 @@ def verdict(base: dict, head: dict, changed) -> dict:
                 parts.add(PRIMARY[root])
             feeds = set(b["feeds"].get(kind, ())) | set(h["feeds"].get(kind, ()))
             hit = [f for f in changed if f in feeds]
-            if not hit:
+            if not hit and not hasher:
                 reasons.append(f"{kind} moved, but no changed file feeds it")
             for f in hit:
                 if cover(f) is None:
                     reasons.append(f"{kind} is fed by {f}, which no part runs")
                 else:
                     parts.add(cover(f))
+        if hasher and moved:
+            names = set(b["programs"]) | set(h["programs"])
+            parts |= {
+                PART_OF[n.split("/")[0]] for n in names if n.split("/")[0] in PART_OF
+            }
         compared, differs = {}, []
         for part in sorted(parts):
             names = sorted(

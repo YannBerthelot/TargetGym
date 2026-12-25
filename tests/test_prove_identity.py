@@ -167,6 +167,29 @@ def test_a_part_with_no_programs_at_either_tree_proves_nothing():
     assert not out["proven"] and "oracle" in out["reason"]
 
 
+HASHER = "src/target_gym/provenance.py"
+
+
+def test_a_new_digest_is_proven_on_every_part_the_task_has():
+    """A change to the hasher moves every stamp with no code edit, so every
+    part the task has is compared, not only the parts a changed file feeds."""
+    programs = {"step/test/traced": "s", "reference/1/traced": "r"}
+    programs |= {"oracle/episode": "o"}
+    base = _dump({"env": "a", "charter.anchor": "c"}, {"env": [ENV]}, programs)
+    head = _dump({"env": "b", "charter.anchor": "d"}, {"env": [ENV]}, programs)
+    out = PI.verdict(base, head, [HASHER])["t"]
+    assert out["proven"], out["reason"]
+    assert out["parts"] == ["oracle", "plant", "reference"]
+
+
+def test_a_new_digest_with_any_part_moved_is_refused():
+    programs = {"step/test/traced": "s", "oracle/episode": "o"}
+    base = _dump({"env": "a"}, {"env": [ENV]}, programs)
+    head = _dump({"env": "b"}, {"env": [ENV]}, programs | {"oracle/episode": "p"})
+    out = PI.verdict(base, head, [HASHER])["t"]
+    assert not out["proven"] and out["differs"] == ["oracle/episode"]
+
+
 def test_a_substitution_replaces_whole_stamps_only(tmp_path):
     (tmp_path / "a").mkdir()
     rec = tmp_path / "a" / "t.json"

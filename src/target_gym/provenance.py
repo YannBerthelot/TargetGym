@@ -33,6 +33,8 @@ edits prose constantly and none of it changes a number.
 from __future__ import annotations
 
 import ast
+import dataclasses
+import functools
 import hashlib
 import json
 import pathlib
@@ -104,35 +106,39 @@ def _is_doc_constant(node: ast.AST) -> bool:
     return all(isinstance(t, ast.Name) and t.id in _DOC_ONLY_NAMES for t in targets)
 
 
+#: Fields that cannot change behaviour: a string's ``u`` prefix and a
+#: ``# type:`` comment.
+_UNHASHED_FIELDS = frozenset({"kind", "type_comment"})
+
+
+@functools.lru_cache(maxsize=4096)
 def _stable_ast_digest(source: str) -> str:
     """Hash a module's structure, ignoring comments, docstrings and formatting.
 
-    ``ast.dump`` is not used: its output gains fields between Python versions,
-    so the same file would fingerprint differently across the CI matrix. This
-    walks the tree and emits only node type names and the few value-bearing
-    fields, which are stable across every supported version.
+    Every node's type and every field that is not a node (names, keyword
+    names, import sources and levels, constants) is hashed, so an edit that
+    changes behaviour only through a name moves the digest. ``ast.dump`` is
+    not used, since its output gains fields between Python versions: a field
+    that is None or an empty list emits nothing, so a field one version adds
+    with such a default leaves the digest alone. Positions are attributes, not
+    fields, so they are never hashed. Cached by source text, so a process
+    parses each file once (``gymnasium.make`` of a frozen task checks it).
     """
     tree = ast.parse(source)
     out: list[str] = []
 
     def emit(node: ast.AST) -> None:
         out.append(type(node).__name__)
-        if isinstance(node, ast.Constant):
-            out.append(repr(node.value))
-        elif isinstance(node, ast.Name):
-            out.append(node.id)
-        elif isinstance(node, ast.Attribute):
-            out.append(node.attr)
-        elif isinstance(node, ast.arg):
-            out.append(node.arg)
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            out.append(node.name)
-
         body = getattr(node, "body", None)
         for field, value in ast.iter_fields(node):
+            if field in _UNHASHED_FIELDS:
+                continue
             items = value if isinstance(value, list) else [value]
             for i, child in enumerate(items):
                 if not isinstance(child, ast.AST):
+                    # A None inside a list holds a place (``{**a}``'s key).
+                    if child is not None or isinstance(value, list):
+                        out.append(f"{field}={child!r}")
                     continue
                 # Drop documentation-only module constants (``PARAM_UNITS``):
                 # they describe a value and cannot change behaviour.
@@ -327,7 +333,7 @@ def _fingerprint(spec, part: str, sources, gains_of, extra=()) -> str:
     h = hashlib.sha256()
     h.update(f"{part}-v1".encode())
     h.update(_digest_paths(sources).encode())
-    h.update(json.dumps(_values(params), sort_keys=True).encode())
+    h.update(json.dumps(param_values(params), sort_keys=True).encode())
     h.update(json.dumps(gains, sort_keys=True).encode())
     h.update(json.dumps(list(extra)).encode())
     h.update(json.dumps(scored_burn_in(spec.name, params)).encode())
@@ -439,12 +445,26 @@ def fingerprints(spec) -> dict[str, str]:
     return out
 
 
-def _values(params) -> dict:
-    return {
-        k: repr(v)
-        for k, v in sorted(vars(params).items())
-        if isinstance(v, (int, float, bool, str, tuple))
-    }
+def param_values(params, prefix: str = "") -> dict[str, str]:
+    """``{name: repr}`` of every value of dataclass ``params``, a nested group's
+    under ``group.name``, and an array's as its dtype, shape and entries. A
+    value of any other type raises TypeError: a fingerprint that skipped it
+    would stay fresh when it moved."""
+    out = {}
+    for k, v in sorted(vars(params).items()):
+        name = f"{prefix}{k}"
+        if v is None or isinstance(v, (int, float, bool, str, tuple)):
+            out[name] = repr(v)
+        elif dataclasses.is_dataclass(v):
+            out |= param_values(v, f"{name}.")
+        elif hasattr(v, "dtype") and hasattr(v, "shape"):
+            import numpy as np  # here, so importing this module stays stdlib only
+
+            a = np.asarray(v)
+            out[name] = f"{a.dtype}{a.shape}{a.tolist()!r}"
+        else:
+            raise TypeError(f"{name}: a {type(v).__name__} has no fingerprint")
+    return out
 
 
 def environment_fingerprint(spec) -> str:
@@ -454,10 +474,10 @@ def environment_fingerprint(spec) -> str:
     shared physics and the parameter values, but not the controllers.
     """
     h = hashlib.sha256()
-    h.update(b"env-v1")
+    h.update(b"env-v2")
     h.update(_digest_paths(_env_sources(spec, controllers=False)).encode())
     h.update(_digest_paths(_PHYSICS_SOURCES).encode())
-    h.update(json.dumps(_values(spec.make_test_params()), sort_keys=True).encode())
+    h.update(json.dumps(param_values(spec.make_test_params()), sort_keys=True).encode())
     return h.hexdigest()[:16]
 
 
