@@ -11,7 +11,8 @@ Contract:
 - ``certified.value(task, policy, scenario)`` is the expectation of the
   per-seed cost ``tg.score`` averages in that scenario. With no scenario it is
   the scenarios weighted by their share of operating time
-  (``tg.list_scenarios``), the errors combined as independent ones. With
+  (``tg.list_scenarios``), the error from the per-episode suite sums, since
+  every scenario runs on the same seeds. With
   ``seeds``, ``"mc"`` runs exactly those seeds, so on a v1 record's seeds it
   is the record.
 - ``certified.gap(task, policy, plant)`` is the value on the plant less the
@@ -175,8 +176,12 @@ def test_the_suite_weights_the_scenarios_by_operating_time():
     w = tg.list_scenarios("cstr")
     assert set(v.scenarios) == set(w)
     assert v.mean == pytest.approx(sum(w[s] * v.scenarios[s].mean for s in w))
-    se = np.sqrt(sum((w[s] * v.scenarios[s].se) ** 2 for s in w))
-    assert v.se == pytest.approx(se)
+    # Every scenario runs on the same 8 seeds, so episode i of each is drawn
+    # together: the suite's error is that of the 8 per-episode suite sums
+    # (owner, 2026-12-25, replacing the independence formula pinned here).
+    sums = sum(w[s] * np.asarray(v.scenarios[s].blocks) for s in w)
+    assert v.se == pytest.approx(sums.std(ddof=1) / np.sqrt(8))
+    assert v.df == 7
     assert v.episodes == 8 * len(w)
 
 
