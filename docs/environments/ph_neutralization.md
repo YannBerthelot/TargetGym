@@ -5,7 +5,7 @@
 
 <p align="center"><img src="../../videos/ph_neutralization/pid_output.gif" width="480px"/></p>
 
-Keep the discharge of a two-stage acid neutralisation inside its permit, pH 6 to 9, with a reagent valve on stage 1 and a trim valve on stage 2, without overdosing. The policy reads both stages' pH probes, its two valves, the influent flow, the time spent outside the permit and the diversion basin's level. The buffer flow and the acid strength are hidden. Each step is charged, in litres of reagent, the reagent used, the time outside the permit, and the effluent diverted while the discharge is below pH 5. One excursion longer than 60 min, or an overrun basin, is a violation and is charged as a restart. Most of the room between the reference and the ceiling comes from where the set point sits, not from riding the disturbances. The reference holds pH 6.45, the lowest set point at which it leaves the permit on none of its seeds. The ceiling holds the permit's edge, pH 6.00, because it knows the hidden buffer flow and acid strength. Placing a set point safely without that knowledge is a real control skill, and it is most of what this task scores.
+Keep the discharge of a two-stage acid neutralisation inside its permit, pH 6 to 9, with a reagent valve on stage 1 and a trim valve on stage 2, without overdosing. The policy reads both stages' pH probes, its two valves, the influent flow, the time spent outside the permit and the diversion basin's level. The buffer flow and the acid strength are hidden. Each step is charged, in litres of reagent, the reagent used, the time outside the permit, and the effluent diverted while the discharge is below pH 5, on the metered flows (the influent and both valves; the unmetered buffer stream, about 2 % of the outflow at nominal, is not charged, so a measured reward can compute the cost; audit tasks-process-3, ph_neutralization-v7). One excursion longer than 60 min, or an overrun basin, is a violation and is charged as a restart. Most of the room between the reference and the ceiling comes from where the set point sits, not from riding the disturbances. The reference holds pH 6.45, the lowest set point at which it leaves the permit on none of its seeds. The ceiling holds the permit's edge, pH 6.00, because it knows the hidden buffer flow and acid strength. Placing a set point safely without that knowledge is a real control skill, and it is most of what this task scores.
 
 ```python
 import target_gym as tg
@@ -19,7 +19,7 @@ env, params = tg.make("ph_neutralization")
 | Observation space | `Box((8,))` |
 | Tracked variable(s) | pH |
 | Episode length | 1440 steps of 5 s (2 h) |
-| Cite as | `ph_neutralization-v6` |
+| Cite as | `ph_neutralization-v7` |
 | Status | Under review, not scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/ph_neutralization/PHYSICS.md) |
 
