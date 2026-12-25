@@ -21,37 +21,44 @@ import jax.numpy as jnp
 from jax import lax
 
 
-def _select(done, fresh, stepped):
-    return jax.tree.map(lambda x, y: lax.select(done, x, y), fresh, stepped)
+def _select(pred, fresh, kept):
+    return jax.tree.map(lambda x, y: lax.select(pred, x, y), fresh, kept)
 
 
-def _reset_where(env):
-    """``(done, key, obs, state, params) -> (obs, state)``: ``reset_env(key,
-    params)`` where ``done``, else ``(obs, state)``."""
+def lazy_select(pred, fn, kept, *args):
+    """``fn(*args)`` where ``pred``, else ``kept``: ``fn``'s output has
+    ``kept``'s structure.
+
+    Unbatched it is a ``lax.cond``. Under ``vmap`` (``vmap`` of a plain cond
+    runs both branches) ``fn`` runs for the whole batch, and is kept where
+    ``pred``, only if ``pred`` holds somewhere in the batch; otherwise ``kept``
+    passes through untouched.
+    """
 
     @jax.custom_batching.custom_vmap
-    def reset_where(done, key, obs, state, params):
-        return lax.cond(done, lambda: env.reset_env(key, params), lambda: (obs, state))
+    def chosen(pred, kept, args):
+        return lax.cond(pred, lambda: fn(*args), lambda: kept)
 
-    @reset_where.def_vmap
-    def batched(axis_size, in_batched, done, key, obs, state, params):
+    @chosen.def_vmap
+    def batched(axis_size, in_batched, pred, kept, args):
         def full(x, batched):
             return x if batched else jnp.broadcast_to(x, (axis_size, *jnp.shape(x)))
 
-        done, key, obs, state = (
-            jax.tree.map(full, x, b)
-            for x, b in zip((done, key, obs, state), in_batched[:4])
-        )
-        p_axes = jax.tree.map(lambda b: 0 if b else None, in_batched[4])
+        pred = full(pred, in_batched[0])
+        kept = jax.tree.map(full, kept, in_batched[1])
+        axes = jax.tree.map(lambda b: 0 if b else None, in_batched[2])
 
         def fresh():
-            reset = jax.vmap(env.reset_env, in_axes=(0, p_axes))(key, params)
-            return jax.vmap(_select)(done, reset, (obs, state))
+            if any(jax.tree.leaves(in_batched[2])):
+                out = jax.vmap(fn, in_axes=axes)(*args)
+            else:  # the same output for every member of the batch
+                out = jax.tree.map(lambda x: full(x, False), fn(*args))
+            return jax.vmap(_select)(pred, out, kept)
 
-        out = lax.cond(jnp.any(done), fresh, lambda: (obs, state))
+        out = lax.cond(jnp.any(pred), fresh, lambda: kept)
         return out, jax.tree.map(lambda _: True, out)
 
-    return reset_where
+    return chosen(pred, kept, args)
 
 
 def step(env, key, state, action, params=None):
@@ -66,7 +73,7 @@ def step(env, key, state, action, params=None):
     )
     truncated = env.is_truncated(state_st, params)
     done = jnp.logical_or(terminated, truncated)
-    obs, state = _reset_where(env)(done, key_reset, obs_st, state_st, params)
+    obs, state = lazy_select(done, env.reset_env, (obs_st, state_st), key_reset, params)
     info = {
         **info,
         "terminated": terminated,
