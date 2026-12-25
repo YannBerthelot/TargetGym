@@ -49,11 +49,10 @@ paired as for any policy.
 method refuses them rather than dropping them. A plant is a `certified.Plant`
 or a `PlantId` from `transfer.list_plants`.
 
-Each call of `value` compiles its programs anew. On cstr at 1 024 episodes
-that is about 2.4 s of a 3.4 s call, and a repeat call is no cheaper
-(exploratory measurement, 2026-12-25). For repeated queries, build an
-`Evaluator` once (below): on cstr it builds in about 12 s, then runs 256
-episodes in under a second a call.
+`value` compiles new programs on each call, so a repeat call pays the
+compile again. For repeated queries, build an `Evaluator` once (below): an
+`Evaluator` compiles when built, and each call of an `Evaluator` takes new
+weights and seeds as data.
 
 ## Probing during training
 
@@ -158,13 +157,13 @@ arguments, plus the weights' shape and a smallest `t_min`), whose calls take
 new weights, states and seeds as data. One call draws at most 100 000 runs
 (states times episodes); split a larger batch over `seed=0, 1, ...`.
 
-**Which memory.** Pass the policy's own carry at `t` as `memory=`: that is the
-value of the policy that ran up to `t`. Without it, the policy starts afresh
-at the state (its `reset`, then its `start` on the state, as at an episode's
-start), which is the value of handing the plant over to a restarted
-controller. The two can differ a lot: on four_tank's reference, restarting
-the memory mid-window moved V by a median 9.8 %, on cstr's by 0.13 %
-(exploratory measurement, 2026-12-25).
+**Which memory.** Pass the policy's own carry at `t` as `memory=` to get the
+value of the policy run up to `t`. Without `memory=`, the policy starts afresh
+at the state (the policy's `reset`, then the policy's `start` on the state, as
+at an episode's start): the value of handing the plant over to a restarted
+controller. The two agree only where the policy's memory at `t` does not
+change what the policy does next, so pass `memory=` whenever the policy keeps
+state (an integrator, a filter, a plan).
 
 **What a critic estimates.** `V_t(s)` is undiscounted, over a finite window,
 and indexed by time, and no observation shows `t`. No standard critic

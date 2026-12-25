@@ -16,10 +16,14 @@ step 959 change neither the cost nor the charge. So:
 - on hvac before step ``a - 1``, a step outside the window that fixes the
   start store: ``V(s) = E[V_a(s', start_value=stock(s'))]``;
 - the ``Evaluator``'s value reads the same window and charge, so two policies
-  that differ only after the window have the same value on the same seed.
+  that differ only after the window have the same value on the same seed;
+- ``value_at(..., replay_seed=i)`` reads the same charge on seed ``i``'s own
+  path: from step ``b - 1`` on hvac, ``(c + max(S - stock(s'), 0)) / N`` with
+  ``c`` and ``s'`` from step 959 on that seed's step key.
 
-Oracles: one ``step_env`` by hand over many keys; the invariance of the
-scored cost to what happens after the window.
+Oracles: one ``step_env`` by hand over many keys, or on one seed's key
+(``benchmark.episode_keys``); the invariance of the scored cost to what
+happens after the window.
 """
 
 from __future__ import annotations
@@ -31,6 +35,7 @@ import pytest
 
 import target_gym as tg
 from target_gym import certified
+from target_gym.benchmark import episode_keys
 from target_gym.registry import REGISTRY
 
 A, B, N = 288, 960, 672  # hvac's window
@@ -98,6 +103,44 @@ def test_hvacs_last_scored_step_charges_the_store_after_it(given):
     action, _ = pol.step(memory, obs)
     cost, stock = _one_step(env, params, state, action)
     _close(v, (cost + np.maximum(S - stock, 0.0)) / N)
+
+
+@pytest.mark.medium
+@pytest.mark.parametrize("given", [False, True])
+def test_a_replayed_seed_charges_the_store_after_hvacs_last_scored_step(given):
+    # One path, so the hand value is exact: step 959 on the seed's own key, then
+    # the tail days, where the policy refills the store and the charge must not
+    # look. Reading the store at the episode's end would charge nothing.
+    seed = 202
+    env, params = (
+        REGISTRY["hvac"].make_env(),
+        tg.make_reference("hvac").params("normal"),
+    )
+    T = int(params.max_steps_in_episode)
+    reset_keys, step_keys = episode_keys(jax.random.PRNGKey(seed), 1, T)
+    pol = _OffThenOn()
+    obs, state = env.reset_env(reset_keys[0], params)
+
+    def body(c, k):  # the seed's own episode up to step b - 1, as tg.score runs it
+        obs, state, memory = c
+        action, memory = pol.step(memory, obs)
+        obs, state, *_ = env.step_env(k, state, action, params)
+        return (obs, state, memory), None
+
+    (obs, state, memory), _ = jax.lax.scan(
+        body, (obs, state, pol.reset()), step_keys[: B - 1, 0]
+    )
+    S = float(env.stored_value(state, params)) + (5.0 if given else 0.0)
+    kw = dict(start_value=S) if given else {}
+    v = certified.value_at(
+        "hvac", pol, state, obs, B - 1, "normal", memory=memory, replay_seed=seed,
+        **kw,
+    )  # fmt: skip
+    action, _ = pol.step(memory, obs)
+    _, after, reward, _, _ = env.step_env(step_keys[B - 1, 0], state, action, params)
+    stock = float(env.stored_value(after, params))
+    want = (-float(reward) + max(S - stock, 0.0)) / N
+    assert v.mean == pytest.approx(want, rel=1e-5) and v.se == 0.0
 
 
 @pytest.mark.medium

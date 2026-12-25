@@ -14,7 +14,10 @@ is the step keys. So:
 - on the reactor's stream, whose steps take no key, V(s) is one deterministic
   run: any seed gives the same mean, se 0, on the design model and on a plant;
 - its last step's value is that step's cost plus its stock change, over N,
-  worked out by hand from one ``step_env``.
+  worked out by hand from one ``step_env``;
+- without ``memory``, the policy starts afresh at ``s``: its reset, then its
+  ``start`` on the state, on the default runs and on ``replay_seed``'s one
+  path alike.
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ import pytest
 
 import target_gym as tg
 from target_gym import certified, scoring_runs
+from target_gym.benchmark import episode_keys
 from target_gym.evaluation import scored_window
 from target_gym.registry import REGISTRY
 
@@ -223,6 +227,22 @@ def test_without_memory_a_policy_starts_at_the_state_as_value_starts_it():
     want = -reward / T
     se = np.hypot(v.se, want.std(ddof=1) / np.sqrt(want.size))
     assert abs(v.mean - want.mean()) < 4 * se + 1e-6 * abs(want.mean())
+
+
+@pytest.mark.medium
+def test_a_replay_without_memory_starts_the_policy_at_the_state():
+    # value_at(..., replay_seed=i) starts the policy as its runs do (above).
+    # From T - 1 the replay is one step, on seed i's own step key.
+    env, params, _ = _design("cstr", "normal")
+    T = int(params.max_steps_in_episode)
+    seed = 201
+    reset_keys, step_keys = episode_keys(jax.random.PRNGKey(seed), 1, T)
+    obs, state = env.reset_env(reset_keys[0], params)
+    pol = _StartsHigh()
+    v = certified.value_at("cstr", pol, state, obs, T - 1, "normal", replay_seed=seed)
+    action = pol.start(pol.reset(), state)
+    reward = env.step_env(step_keys[T - 1, 0], state, action, params)[2]
+    assert v.mean == pytest.approx(-float(reward) / T, rel=1e-5) and v.se == 0.0
 
 
 @pytest.mark.medium

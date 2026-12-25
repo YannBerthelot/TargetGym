@@ -65,7 +65,14 @@ def _band(method):
     return mean - 4 * sd, mean + 4 * sd
 
 
-@pytest.mark.parametrize("method", ["mc", "rqmc"])
+# Under RQMC each of the 200 estimates scrambles 8 Sobol nets: 1 600 for a
+# calibration and 8 000 for the suite's five scenarios, which takes those cases
+# past the small tier's 1 s a test (pytest --durations). Fewer seeds or
+# replicates would widen the bands, so the RQMC cases run in the medium tier.
+METHODS = ["mc", pytest.param("rqmc", marks=pytest.mark.medium)]
+
+
+@pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("f", [_quadratic, _indicator], ids=["quadratic", "indicator"])
 def test_the_error_is_calibrated_on_a_closed_form_integral(method, f):
     z = []
@@ -93,7 +100,7 @@ def _scenario_values(method, k):
     return values, exact
 
 
-@pytest.mark.parametrize("method", ["mc", "rqmc"])
+@pytest.mark.parametrize("method", METHODS)
 def test_a_suites_error_holds_when_its_scenarios_share_seeds(method):
     z = []
     for k in SEEDS:

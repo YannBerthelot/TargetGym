@@ -58,12 +58,16 @@ serious confound found.
 
 ## 3. Findings in detail
 
-> **Superseded (2026-12-25).** Sections 3.1 to 3.3 describe the code and the
-> data files at commit `3175225f` (2026-09-10), when this page was written.
-> The planners have changed since (see the header), and the files under
-> `src/target_gym/data/baseline_returns/` have been re-recorded: they now give
-> other episode lengths and timings than the table in 3.3. Read the figures
-> below as that commit's, not as current ones.
+> **Superseded figures (2026-12-25).** This page was written at commit
+> `3175225f` (2026-09-10), and most of sections 3.1 to 3.3 describe the
+> planners at that commit; the planners have changed since (see the header).
+> A few passages were updated later to describe the current code:
+> the evaluation harness's step keys in 3.1 (2026-12-25) and the oracle
+> paragraph in 3.3 (2026-10-27). The cost estimates in 3.3 come from
+> `data/baseline_returns.json` at commit `3175225f`. That file has since moved
+> to `src/target_gym/data/baseline_returns/`, one file per task, and been
+> re-recorded with other episode lengths and timings, so read the table in 3.3
+> as that commit's, not as current figures.
 
 ### 3.1 Stochasticity is present, and follows a house convention
 
@@ -217,8 +221,9 @@ parametric-uncertainty rather than the scenario MPC described in the brief; and
 the NLP grows as `k^n_robust`.
 
 **Cost estimates.** From the recorded per-environment timings in
-`src/target_gym/data/baseline_returns/` at commit `3175225f` (ten seeds, full
-episodes; the current files hold other lengths and timings):
+`data/baseline_returns.json` at commit `3175225f` (ten seeds, full episodes;
+the current files under `src/target_gym/data/baseline_returns/` hold other
+lengths and timings):
 
 | env | steps/episode | 10 seeds, MPC + PID | implied per MPC solve |
 |---|---|---|---|
@@ -427,5 +432,6 @@ split proposed.
 Nothing was modified. I deliberately did not run the test suite: a full baseline
 re-record was in progress on this machine while this was written, and the fast
 suite would have competed with it for cores. Every claim above is from reading
-source, from `src/target_gym/data/baseline_returns/`, or from short read-only introspection
+source, from `data/baseline_returns.json` (now
+`src/target_gym/data/baseline_returns/`), or from short read-only introspection
 of the registry and the do-mpc version.

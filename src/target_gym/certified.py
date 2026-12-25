@@ -821,8 +821,8 @@ def value(
     one episode at a time; ``jit=False`` runs a plain ``policy(obs)`` there,
     as ``tg.score`` does, for NumPy or SciPy code that cannot be traced.
 
-    Each call compiles its programs anew (about 2.4 s of a 3.4 s call on cstr
-    at 1 024 episodes): for repeated queries build an :class:`Evaluator`."""
+    Each call compiles its programs anew, so a repeat call pays the compile
+    again: for repeated queries build an :class:`Evaluator`."""
     method, plant = _seeds_method(method, seeds), _plant(plant)
     if scenario is None:
         values = {
