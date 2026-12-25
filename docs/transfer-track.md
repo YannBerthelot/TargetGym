@@ -11,15 +11,65 @@ differ from their models.
 It runs on the scored tasks: `hvac`, `cstr`, `reactor`, `wind_turbine`,
 `distillation`, `glass_furnace`, `overhead_crane`, `plane3d_racetrack`, `plane`,
 `cement_kiln` and `unstable_cstr`. Each value on it is a
-[certified value](certified-evaluation.md),
-with its standard error. Some tasks not scored get hidden plants too, so a policy
-can be checked on them before they are scored: `plane_energy`, `plane_sine`,
-`plane3d_heading`, `plane3d_circle` and `plane3d_figure8`; `patrol` and
-`patrol_range_bearing`, on their shipped experts frozen as their references.
+[certified value](certified-evaluation.md), with its standard error; on a seed
+set (wind_turbine's record) a value is exact for its episodes, its standard
+error 0, and the spread across the seeds is kept beside it. Some tasks not
+scored get hidden plants too, so a policy can be checked on them before they
+are scored: `plane_energy`, `plane_sine`, `plane3d_heading`, `plane3d_circle`
+and `plane3d_figure8`; `patrol` and `patrol_range_bearing`, on their shipped
+experts frozen as their references; `compressor_surge` and
+`ph_neutralization`, on references frozen from their charter's kept rung.
 Three Extra tasks have hidden plants too, on references frozen from their
 charter's kept rung: `boiler_drum`, `four_tank` and `battery`.
 
-## Scoring a policy on hidden plants
+## Scoring your policy on hidden plants
+
+One call scores a policy on a split's eight plants, beside the reference
+controller on the same plants:
+
+```python
+# doc: records -- reads the reference's values from data/transfer/cstr.json
+import jax.numpy as jnp
+
+from target_gym import transfer
+
+
+def my_policy(obs):  # your controller: observation in, action out
+    return jnp.zeros(2)
+
+
+report = transfer.evaluate("cstr", my_policy, scenario="normal", method="mc", episodes=4)
+print(f"median plant: {report['median']:.4f} a step, gap {report['gap_median']:+.4f}")
+saving, low, high = report["saving"]
+print(f"saving over the reference: {saving:+.1%} [{low:+.1%}, {high:+.1%}]")
+```
+
+`my_policy` can be anything `certified.value` takes: `policy(obs) ->
+action`, the experts' form (`reset`, `step`), or a mapping from scenario to
+policy. The example runs one scenario on a few episodes to stay quick. Drop
+`scenario`, `method` and `episodes` to score the whole suite, weighted by
+operating time, on the task's transfer record's settings
+(`data/transfer/<task>.json`: on most tasks 256 episodes a scenario):
+
+```python
+# doc: skip -- the whole suite on the record's settings, minutes on a laptop
+report = transfer.evaluate("cstr", my_policy)               # dev plants, level 1
+report = transfer.evaluate("cstr", my_policy, split="test", level=3)
+```
+
+A run is the policy on the design model and on each of the eight plants, in
+every scenario: on cstr, 5 scenarios of 9 runs of 256 episodes. One design run
+serves all eight plants, and the plants share one compilation. The
+reference's values are read from the record when the record holds that split
+and level and is not stale (`transfer.report.stale`): `report["reference_source"]`
+is then `"record"`. Otherwise the reference runs too, with your policy's
+settings (`reference="run"` forces that, `reference=None` leaves it out).
+
+A policy wrapped in `FullState` reads the plant's true state, past every
+instrument error a hidden plant carries, so `evaluate` refuses it unless you
+pass `oracle=True`; the report's `reads_state` then says so.
+
+`transfer.evaluate` builds on two calls you can use on their own:
 
 ```python
 # doc: records -- builds a frozen reference
@@ -37,20 +87,12 @@ print(f"cost on the plant less on the model: {gap.mean:+.4f} +- {gap.se:.4f}")
 same random numbers, so the difference is measured far more precisely than
 either value alone. A positive gap is cost the model error added.
 
-To score a policy over a whole split, use `transfer.evaluate`:
-
-```python
-# doc: skip -- runs eight plants, minutes on a laptop
-report = transfer.evaluate("cstr", policy, split="test", level=2)
-report["median"], report["worst"]     # the policy's value: median plant, worst decile
-report["gap_median"], report["saving"]
-```
-
-Per plant, it gives your policy's value, its gap to the design model and its
-saving over the reference controller on the same plant. Over the plants, it
-gives the median, the worst decile, the mean trip rate, and the saving on the
-summed values with its interval. Use `dev` plants to develop, and report
-`test` plants.
+`transfer.evaluate`'s report gives, per plant (`report["plants"]`), your
+policy's value, its gap to the design model and its saving over the reference
+controller on the same plant. Over the plants, it gives the median, the worst
+plant (`report["worst"]`, the worst decile of eight), the same two for the
+gap, the mean trip rate, and the saving on the summed values with its
+interval. Use `dev` plants to develop, and report `test` plants.
 
 ## The plants
 
@@ -65,7 +107,7 @@ summed values with its interval. Use `dev` plants to develop, and report
   kind of error `dev` lacks, so tuning to the `dev` plants does not carry over
   for free. On the reactor that class is the boration valve's dead band (1, 5
   and 8 % of span, sourced), so its test plants cost much more than its dev
-  plants: the reference's median gap is +77 % at level 3, and +360 % on the
+  plants: the reference's median gap is +212 % at level 3, and +356 % on the
   worst plant. That is by design, an error class held out from `dev`.
 - **The test plants are public, and held out by convention.** Both seeds are
   in the package, so anyone can rebuild every plant: that is what makes a
@@ -108,10 +150,17 @@ summed values with its interval. Use `dev` plants to develop, and report
   are on the task's 60 scoring seeds (10 per scenario), exact for those
   episodes, so `se` is 0 and the record keeps each value's `sample_se`. Each
   gap is paired with the design on the same seeds, which is why a gap's
-  `sample_se` is about 0.3 to 1 % of the design value while a value's is 6 %.
-- **plane's record is on `rqmc`.** The evaluator picks `rqmc+anti` for most
-  of plane's scenarios, but plant and design episodes are paired through
-  `certified.sample`, which does not run the "+" methods yet.
+  `sample_se` is 0.18 to 3.96 % of the design value, under 1 % on 43 of the 48
+  plants, while a value's is 5.8 to 8.3 %.
+- **plane's record is on AUTO.** The evaluator picks `rqmc+anti` for six of
+  plane's scenarios and `rqmc` for calm, severe_zone and wave_headwind_loss
+  (`certified.AUTO`). `scripts/record_transfer.py` runs a "+" method's design
+  model and plants in one compiled evaluator, paired on the same points.
+- **Each page prints its record.** A catalogue page's "Record figures" section
+  is generated from its record (`python scripts/record_transfer.py pages`) and
+  says whether the record is stale: a record stores a fingerprint of the
+  catalogue, the hidden plants' code and the frozen reference it was run on
+  (`transfer.report`), and a test fails when the tree no longer matches one.
 
 ## What it cannot tell you
 

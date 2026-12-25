@@ -9,10 +9,13 @@ import functools
 import numpy as np
 
 from target_gym import certified
+from target_gym.transfer import report
 from target_gym.transfer.plants import apply, list_plants, make_plant
 
 #: The share of plants the worst-case figure averages (CVaR 10 %).
 WORST = 0.1
+#: What a transfer run uses when the task has no record to take them from.
+DEFAULTS = dict(method="auto", episodes=256, replicates=8, seed=0)
 
 
 def plant(plant_id) -> certified.Plant:
@@ -37,31 +40,196 @@ def saving(policy: certified.Value, reference: certified.Value, z: float = 1.96)
     return 1 - r, 1 - r - z * se, 1 - r + z * se
 
 
-def evaluate(task: str, policy, split: str = "dev", level: int = 1, **kwargs) -> dict:
-    """``policy`` on each plant of ``task``'s ``split`` at ``level``.
+def runs(
+    task: str,
+    policy,
+    plants,
+    scenarios=None,
+    *,
+    method: str = "auto",
+    episodes: int = 256,
+    replicates: int = 8,
+    seed: int = 0,
+) -> dict:
+    """``policy`` on the design model and on each of ``plants``, scenario by
+    scenario (all of ``task``'s by default), each plant paired with the design
+    on the same points and seeds.
 
-    Per plant (``plants``): the policy's certified value and gap to the
-    design model, the reference's (``reference``, ``reference_gap``), and the
-    saving over it; each value carries its ``trip_rate``. Over the plants:
-    the policy's value at the median plant and over the worst decile
-    (``median``, ``worst``), the gap's (``gap_median``, ``gap_worst``), the
-    mean trip rate (``trip_rate``) and the saving on the summed values
-    (``saving``). ``kwargs`` go to
-    ``certified.value`` and ``certified.gap`` (``method``, ``episodes``,
-    ``replicates``, ``seed``), so the policy and the reference run on the same
-    seeds.
+    Returns ``{"methods": {s: method}, "design": {s: Value}, "values": [{s:
+    Value}], "gaps": [{s: Value}]}``, one dict per plant in ``values`` and
+    ``gaps``, each method as it resolved. One design run serves every plant
+    (``certified.sample`` and ``certified.paired``); a ``"+"`` method runs the
+    design and every plant in one compiled ``certified.Evaluator``. A policy
+    run on the host goes through ``certified.value`` and ``certified.gap``.
+    """
+    hidden = [plant(p) for p in plants]
+    scenarios = list(certified.weights(task) if scenarios is None else scenarios)
+    kw = dict(method=method, episodes=episodes, replicates=replicates, seed=seed)
+    out = {"methods": {}, "design": {}, "values": [{} for _ in hidden]}
+    out["gaps"] = [{} for _ in hidden]
+    for s in scenarios:
+        pol = policy[s] if isinstance(policy, dict) else policy
+        resolved = certified._method(task, method, s)
+        if certified._host(pol):
+            design = certified.value(task, pol, s, **kw)
+            values = [certified.value(task, pol, s, plant=h, **kw) for h in hidden]
+            gaps = [certified.gap(task, pol, h, s, **kw) for h in hidden]
+        elif "+" in resolved:  # pairs or KL order: one compiled evaluator
+            ev = certified.Evaluator(
+                task, pol, None, scenarios=[s], method=resolved, plants=hidden,
+                episodes=episodes, replicates=replicates,
+            )(None, seed=seed)  # fmt: skip
+            design = ev["scenarios"][s]
+            values = [row["value"].scenarios[s] for row in ev["plants"]]
+            gaps = [row["gap"].scenarios[s] for row in ev["plants"]]
+        else:
+            d = certified.sample(task, pol, s, **kw)
+            design, values, gaps = certified.estimate(d), [], []
+            for h in hidden:
+                e = certified.sample(task, pol, s, plant=h, **kw)
+                values.append(certified.estimate(e))
+                gaps.append(certified.paired(e, d))
+        out["methods"][s], out["design"][s] = design.method, design
+        for i in range(len(hidden)):
+            out["values"][i][s], out["gaps"][i][s] = values[i], gaps[i]
+    return out
+
+
+def _combined(task: str, values: dict) -> certified.Value:
+    """One scenario's value as it is, or the suite's over all of them."""
+    return (
+        next(iter(values.values()))
+        if len(values) == 1
+        else certified.suite(task, values)
+    )
+
+
+def _value(row: dict, method: str) -> certified.Value:
+    """A record's row (``scripts/record_transfer.py``) as a ``Value``."""
+    return certified.Value(
+        row["mean"],
+        row["se"],
+        row["episodes"],
+        row.get("method", method),
+        trip_rate=row.get("trip_rate"),
+        sample_se=row.get("sample_se"),
+    )
+
+
+def _recorded(task, record, split, level, scenarios) -> dict | None:
+    """The reference's runs as :func:`runs` gives them, read from ``task``'s
+    record; None when it has none for this split and level or is stale."""
+    line = record and record["splits"].get(split, {}).get(str(level), {})
+    line = line and line.get("reference")
+    if not line or report.stale(task, record):
+        return None
+    names = list(certified.weights(task) if scenarios is None else scenarios)
+    methods = record.get("methods", {})
+
+    def per(row):
+        return {s: _value(row["scenarios"][s], methods.get(s, record["method"]))
+                for s in names}  # fmt: skip
+
+    by_index = {p["index"]: p for p in line["plants"]}
+    plants = [by_index[i] for i in sorted(by_index)]
+    design = per(record["design"]["reference"])
+    return {
+        "methods": {s: v.method for s, v in design.items()},
+        "design": design,
+        "values": [per(p["value"]) for p in plants],
+        "gaps": [per(p["gap"]) for p in plants],
+    }
+
+
+def _reads_state(policy) -> bool:
+    from target_gym.api import FullState
+
+    own = policy.values() if isinstance(policy, dict) else [policy]
+    return any(isinstance(p, FullState) for p in own)
+
+
+def evaluate(
+    task: str,
+    policy,
+    split: str = "dev",
+    level: int = 1,
+    *,
+    scenario: str | None = None,
+    method: str | None = None,
+    episodes: int | None = None,
+    replicates: int | None = None,
+    seed: int | None = None,
+    reference: str | None = "record",
+    oracle: bool = False,
+) -> dict:
+    """``policy`` on each plant of ``task``'s ``split`` at ``level``, beside
+    the reference controller on the same plants.
+
+    ``policy`` is any policy ``certified.value`` takes (``policy(obs) ->
+    action``, the experts' ``reset``/``step`` form, or a mapping by scenario).
+    ``scenario`` scores one scenario; by default the suite, weighted by
+    operating time. ``method``, ``episodes``, ``replicates`` and ``seed`` are
+    ``certified.value``'s, by default the task's transfer record's (else
+    ``DEFAULTS``), so the policy runs on the record's points and seeds.
+
+    ``reference="record"`` reads the reference's values from the task's record
+    (``data/transfer/<task>.json``) when it holds this split and level and is
+    not stale (``report.stale``), and runs it otherwise; ``"run"`` always runs
+    it with the policy's settings; None leaves it out (no saving).
+
+    A ``FullState`` policy reads the plant's true state, so it sees through
+    every instrument error: it is refused unless ``oracle=True``, and
+    ``reads_state`` in the report says so.
+
+    Per plant (``plants``): the plant's id, the policy's certified value and
+    its gap to the design model (``value``, ``gap``), the reference's
+    (``reference``, ``reference_gap``) and the saving over it, each value with
+    its ``trip_rate``. Over the plants: the policy's value at the median plant
+    and over the worst decile (``median``, ``worst``; on eight plants the worst
+    plant), the gap's (``gap_median``, ``gap_worst``), the mean trip rate, and
+    the saving on the summed values with its interval (``saving``). Also the
+    policy's and the reference's values on the design model (``design``,
+    ``reference_design``), the settings run (``methods`` by scenario,
+    ``episodes``, ``replicates``, ``seed``) and where the reference came from
+    (``reference_source``: ``"record"``, ``"run"`` or None).
     """
     from target_gym.api import make_reference
 
-    reference = make_reference(task)
+    reads_state = _reads_state(policy)
+    if reads_state and not oracle:
+        raise TypeError(
+            "a FullState policy reads the plant's true state, past every "
+            "instrument error a hidden plant carries: pass oracle=True to score "
+            "it anyway (the report's reads_state is then True)"
+        )
+    if reference not in ("record", "run", None):
+        raise ValueError(f"reference={reference!r}: 'record', 'run' or None")
+    record = report.load(task)
+    asked = dict(method=method, episodes=episodes, replicates=replicates, seed=seed)
+    settings = {
+        k: v if v is not None else (record or DEFAULTS).get(k, DEFAULTS[k])
+        for k, v in asked.items()
+    }
+    plant_ids = list_plants(task, split, level)
+    scenarios = None if scenario is None else [scenario]
+    mine = runs(task, policy, plant_ids, scenarios, **settings)
+    ref, source = None, None
+    if reference == "record":
+        ref = _recorded(task, record, split, level, scenarios)
+        source = None if ref is None else "record"
+    if ref is None and reference is not None:
+        ref, source = (
+            runs(task, make_reference(task), plant_ids, scenarios, **settings),
+            "run",
+        )
     rows = []
-    for plant_id in list_plants(task, split, level):
-        hidden = plant(plant_id)
-        v = certified.value(task, policy, plant=hidden, **kwargs)
-        r = certified.value(task, reference, plant=hidden, **kwargs)
-        row = dict(plant=plant_id, value=v, reference=r, saving=saving(v, r))
-        row["gap"] = certified.gap(task, policy, hidden, **kwargs)
-        row["reference_gap"] = certified.gap(task, reference, hidden, **kwargs)
+    for i, plant_id in enumerate(plant_ids):
+        row = dict(plant=plant_id, value=_combined(task, mine["values"][i]))
+        row["gap"] = _combined(task, mine["gaps"][i])
+        if ref is not None:
+            row["reference"] = _combined(task, ref["values"][i])
+            row["reference_gap"] = _combined(task, ref["gaps"][i])
+            row["saving"] = saving(row["value"], row["reference"])
         rows.append(row)
     n = len(rows)
 
@@ -70,10 +238,8 @@ def evaluate(task: str, policy, split: str = "dev", level: int = 1, **kwargs) ->
         se = np.sqrt(sum(row[key].se ** 2 for row in rows)) / n
         return certified.Value(float(mean), float(se), 0, "sum")
 
-    values, gaps = (
-        [row["value"].mean for row in rows],
-        [row["gap"].mean for row in rows],
-    )
+    values = [row["value"].mean for row in rows]
+    gaps = [row["gap"].mean for row in rows]
     return dict(
         task=task,
         split=split,
@@ -84,5 +250,11 @@ def evaluate(task: str, policy, split: str = "dev", level: int = 1, **kwargs) ->
         gap_median=float(np.median(gaps)),
         gap_worst=worst(gaps),
         trip_rate=float(np.mean([row["value"].trip_rate for row in rows])),
-        saving=saving(total("value"), total("reference")),
+        saving=None if ref is None else saving(total("value"), total("reference")),
+        design=_combined(task, mine["design"]),
+        reference_design=None if ref is None else _combined(task, ref["design"]),
+        methods=mine["methods"],
+        **{k: settings[k] for k in ("episodes", "replicates", "seed")},
+        reference_source=source,
+        reads_state=reads_state,
     )

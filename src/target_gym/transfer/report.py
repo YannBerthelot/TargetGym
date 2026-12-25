@@ -1,0 +1,326 @@
+"""Transfer records as data: ``data/transfer/<task>.json``, what each was
+recorded on, and its results as the docs print them.
+
+A record stores ``transfer_parts``, one fingerprint per thing its plants and
+lines are built from: the catalogue's entries (``catalogue``, every field but
+the source text), the hidden environment's source (``hidden``, the modules of
+``transfer/hidden`` the catalogue imports, comments and docstrings aside) and
+the frozen reference (``reference``, ``data/reference/<task>.json`` without
+its commit and date). A frozen task's record also stores its v1 manifest's
+parts (``v1_parts``). :func:`stale` names the parts the tree no longer
+matches: such a record describes other plants or another reference.
+
+Not hashed into any fingerprint.
+"""
+
+from __future__ import annotations
+
+import ast
+import dataclasses
+import hashlib
+import json
+import pathlib
+from collections.abc import Callable
+
+#: ``src``: module ``target_gym.x`` is the file ``SRC / "target_gym/x.py"``.
+SRC = pathlib.Path(__file__).resolve().parents[2]
+DATA = SRC / "target_gym" / "data"
+#: A frozen reference's fields that say where and when it was written.
+_PROVENANCE = ("commit", "dirty", "generated")
+#: The packages whose modules a catalogue's hidden environment is built from.
+_FOLLOW = ("target_gym.transfer.catalogues", "target_gym.transfer.hidden")
+
+
+def tasks() -> list[str]:
+    """Every task with a transfer record."""
+    return sorted(p.stem for p in (DATA / "transfer").glob("*.json"))
+
+
+def load(task: str) -> dict | None:
+    """``task``'s transfer record, None if it has none."""
+    path = DATA / "transfer" / f"{task}.json"
+    return json.loads(path.read_text()) if path.is_file() else None
+
+
+def _digest(obj) -> str:
+    text = json.dumps(obj, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def entry_fields(entries) -> list[dict]:
+    """Each entry's fields as data, in catalogue order."""
+    return [
+        {f.name: getattr(e, f.name) for f in dataclasses.fields(e)} for e in entries
+    ]
+
+
+def catalogue_digest(fields: list[dict]) -> str:
+    """The fingerprint of a catalogue's entries (:func:`entry_fields`): every
+    field that shapes a plant, so a source text edited alone moves nothing."""
+    keys = ("name", "kind", "op", "target", "magnitude", "splits")
+    keys += ("signed", "bounds", "draw")
+
+    def plain(v):
+        return [plain(x) for x in v] if isinstance(v, (tuple, list)) else v
+
+    return _digest([{k: plain(f.get(k)) for k in keys} for f in fields])
+
+
+def _file(module: str) -> str:
+    return module.replace(".", "/")
+
+
+def _imports(source: str, module: str, package: bool) -> set[str]:
+    """The modules under ``_FOLLOW`` that ``module``'s ``source`` imports,
+    anywhere in it (a catalogue imports its hidden class inside a function)."""
+    parent = module if package else module.rpartition(".")[0]
+    out = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                anchor = parent.rsplit(".", node.level - 1)[0]
+                base = f"{anchor}.{base}" if base else anchor
+            names = [base] + [f"{base}.{a.name}" for a in node.names]
+        else:
+            continue
+        out |= {n for n in names if n.startswith(_FOLLOW)}
+    return out
+
+
+def hidden_sources(task: str, read: Callable[[str], str | None]) -> dict[str, str]:
+    """``{path: source}`` of each ``transfer/hidden`` module ``task``'s
+    catalogue imports, directly or through the modules it imports; ``read``
+    returns a file's text under ``src`` (None if absent)."""
+    seen, todo, out = set(), [f"target_gym.transfer.catalogues.{task}"], {}
+    while todo:
+        module = todo.pop()
+        if module in seen:
+            continue
+        seen.add(module)
+        for path, package in ((f"{_file(module)}.py", False),
+                              (f"{_file(module)}/__init__.py", True)):  # fmt: skip
+            text = read(path)
+            if text is not None:
+                break
+        else:
+            continue  # a name imported from a module, not a module
+        if module.startswith("target_gym.transfer.hidden"):
+            out[path] = text
+        todo += sorted(_imports(text, module, package) - seen)
+    return out
+
+
+def hidden_digest(sources: dict[str, str]) -> str:
+    """The fingerprint of :func:`hidden_sources`: each module's structure,
+    comments, docstrings and formatting aside (``provenance``'s rule)."""
+    from target_gym.provenance import _stable_ast_digest
+
+    return _digest({p: _stable_ast_digest(s) for p, s in sorted(sources.items())})
+
+
+def reference_digest(text: str | None) -> str | None:
+    """The fingerprint of a frozen reference's file, None without one."""
+    if text is None:
+        return None
+    frozen = json.loads(text)
+    return _digest({k: v for k, v in frozen.items() if k not in _PROVENANCE})
+
+
+def _read(path: str) -> str | None:
+    file = SRC / path
+    return file.read_text() if file.is_file() else None
+
+
+def parts(task: str) -> dict:
+    """``task``'s transfer parts as the tree has them now. A catalogue
+    installed with ``transfer.register`` has no module: its hidden part is
+    ``"registered"``, which no record matches."""
+    from target_gym.transfer import catalogue, plants
+
+    hidden = (
+        "registered"
+        if task in plants._REGISTERED
+        else hidden_digest(hidden_sources(task, _read))
+    )
+    return {
+        "catalogue": catalogue_digest(entry_fields(catalogue(task))),
+        "hidden": hidden,
+        "reference": reference_digest(_read(f"target_gym/data/reference/{task}.json")),
+    }
+
+
+def _manifest_parts(task: str) -> dict | None:
+    path = DATA / "v1" / f"{task}.json"
+    return json.loads(path.read_text())["parts"] if path.is_file() else None
+
+
+def stale(task: str, record: dict | None = None) -> list[str]:
+    """The parts of ``task``'s record (``load``'s, or ``record``) that the
+    tree no longer matches: each of ``transfer_parts`` (``"transfer_parts"``
+    itself when the record has none), and ``"v1_parts"`` when the task's v1
+    manifest differs from the parts the record was run on."""
+    record = load(task) if record is None else record
+    if record is None:
+        raise KeyError(f"{task} has no transfer record")
+    stored = record.get("transfer_parts")
+    out = (
+        ["transfer_parts"]
+        if stored is None
+        else [k for k, v in parts(task).items() if stored.get(k) != v]
+    )
+    manifest = _manifest_parts(task)
+    if manifest is not None and record.get("v1_parts") != manifest:
+        out.append("v1_parts")
+    return out
+
+
+# --- the record as a catalogue page prints it --------------------------------
+
+#: The generated section of ``docs/transfer/<task>.md`` sits between these.
+BEGIN = "<!-- transfer record: generated by `python scripts/record_transfer.py pages`"
+END = "<!-- /transfer record -->"
+#: The first of these headings a page has comes after the generated section.
+_BEFORE = (
+    "## The reference on these plants",
+    "## The record",
+    "## What the record shows",
+    "## Caveats",
+    "## Left out, and why",
+)
+
+
+def share(x: float) -> str:
+    """A gap as a share of the design value, as the pages print it."""
+    p = 100.0 * x
+    digits = 2 if abs(p) < 10 else 1 if abs(p) < 100 else 0
+    return f"{p:+,.{digits}f}".replace(",", " ") + " %"
+
+
+def _rate(r: float) -> str:
+    p = 100.0 * r
+    if 0 < p < 0.01:
+        return f"{p:.2g}"
+    return f"{p:.{0 if p >= 10 else 1 if p >= 1 else 2}f}"
+
+
+def _tripping(plants: list[dict]) -> str:
+    rates = sorted(p["value"]["trip_rate"] for p in plants if p["value"]["trip_rate"])
+    if not rates:
+        return "none"
+    span = (
+        _rate(rates[0])
+        if rates[0] == rates[-1]
+        else f"{_rate(rates[0])} to {_rate(rates[-1])}"
+    )
+    return f"{len(rates)} of {len(plants)}, in {span} % of episodes"
+
+
+def _methods(record: dict) -> str:
+    methods = record.get("methods")
+    if not methods:
+        if record["method"] == "auto":
+            return "`auto` (`certified.AUTO`'s pick for each scenario)"
+        return f"`{record['method']}`"
+    groups: dict[str, list[str]] = {}
+    for s, m in methods.items():
+        groups.setdefault(m, []).append(s)
+    if len(groups) == 1:
+        return f"`{next(iter(groups))}`"
+    return "; ".join(f"`{m}` on {', '.join(ss)}" for m, ss in groups.items())
+
+
+def section(task: str, record: dict | None = None) -> str:
+    """The generated section of ``task``'s catalogue page: how its record
+    was run, the reference's gap per split and level at the median and the
+    worst of the eight plants, its trips, the gates and the lines recorded."""
+    record = load(task) if record is None else record
+    design = record["design"]["reference"]
+    base = design["mean"]
+    episodes = sorted({v["episodes"] for v in design["scenarios"].values()})
+    count = str(episodes[0])
+    if len(episodes) > 1:
+        count = f"{episodes[0]} to {episodes[-1]}"
+    exact = record["method"] == "seed_set"
+    spread = design.get("sample_se") if exact else design["se"]
+    how = {
+        "seed_set": "on the task's seed set, exact for those episodes: a value's "
+        "standard error is 0, and the ± below is the spread over the seeds",
+        "mc": "plain Monte Carlo",
+        "auto": f"{record['replicates']} replicates where the pick is RQMC",
+    }.get(record["method"], f"{record['replicates']} replicates under RQMC")
+    stale_parts = stale(task, record)
+    out = [
+        f"{BEGIN} from data/transfer/{task}.json; edit the record, not this "
+        "section -->",
+        "## Record figures",
+        "",
+        f"`data/transfer/{task}.json` (commit `{record['commit'][:8]}`) holds the "
+        "reference's certified value on the design model and on every plant, "
+        f"eight per split and level: method {_methods(record)}, {count} "
+        f"episodes a scenario, {how}. On the design model the reference costs "
+        f"{base:.4g} ± {spread:.2g} a step. A gap is a plant's cost less the "
+        "design model's on the same random numbers, as a share of that design "
+        "value; the worst plant is the worst of the eight.",
+        "",
+        "| Split | Level | Median gap | Worst plant's gap | Mean trip rate "
+        "| Plants that trip |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for split in ("dev", "test"):
+        for level in sorted(record["splits"].get(split, {}), key=int):
+            ref = record["splits"][split][level]["reference"]
+            out.append(
+                f"| {split} | {level} | {share(ref['gap_median'] / base)} "
+                f"| {share(ref['gap_worst'] / base)} | {_rate(ref['trip_rate'])} % "
+                f"| {_tripping(ref['plants'])} |"
+            )
+    gates = record.get("gates")
+    if gates:
+        beaten = ", ".join(f"`{n}`" for n in gates["nulls_beating_reference_at_median"])
+        out += [
+            "",
+            "The gates, on the level 1 dev plants, reported and never tuned: the "
+            "reference trips on "
+            f"{_rate(gates['reference_trip_rate_worst_plant'])} % of episodes on "
+            f"its worst plant, against 1 in 30 allowed "
+            f"({'passes' if gates['trips_pass'] else 'fails'}); null policies that "
+            f"beat it at the median plant: {beaten or 'none'} "
+            f"({'passes' if gates['nulls_pass'] else 'fails'}).",
+        ]
+    named = sorted(record["splits"]["dev"]["1"])
+    out += [
+        "",
+        "Lines in the record: " + ", ".join(f"`{n}`" for n in named) + "; the null "
+        "policies and `nothing` on the level 1 dev plants only.",
+        "",
+        (
+            "The record is stale: "
+            + ", ".join(f"`{p}`" for p in stale_parts)
+            + " changed since it was run (`transfer.report.stale`), so these "
+            "figures wait for a re-record."
+        )
+        if stale_parts
+        else "The record matches the catalogue, hidden plants and reference the "
+        "tree holds (`transfer.report.stale`).",
+        END,
+    ]
+    return "\n".join(out)
+
+
+def with_section(text: str, task: str) -> str:
+    """Page ``text`` with ``task``'s generated section in place: between its
+    markers, or before the first heading of ``_BEFORE`` it has, else at the
+    end."""
+    new = section(task)
+    if BEGIN in text:
+        head, rest = text.split(BEGIN, 1)
+        tail = rest.split(END, 1)[1]
+        return head + new + tail
+    at = [text.find(f"\n{h}\n") for h in _BEFORE if f"\n{h}\n" in text]
+    if not at:
+        return text.rstrip("\n") + "\n\n" + new + "\n"
+    i = min(at) + 1
+    return text[:i] + new + "\n\n" + text[i:]
