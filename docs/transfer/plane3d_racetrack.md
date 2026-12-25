@@ -45,7 +45,7 @@ Two parameter errors a hold meets are run apart from the plants, with `transfer.
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
-Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`; the null policies and `nothing` on the level 1 dev plants only.
+Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
 The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
 <!-- /transfer record -->

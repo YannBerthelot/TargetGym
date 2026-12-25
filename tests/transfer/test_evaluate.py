@@ -11,9 +11,15 @@ items s2r-6, s2r-19 and tests-1, 2026-12-25):
 - each plant's value is that plant's cost, the same as running the policy on
   ``make_plant``'s environment and params episode by episode, and its gap is
   that less the design model's on the same seeds;
-- with ``reference="record"`` and a record that is not stale, the reference's
-  values are the record's, read rather than run.
+- its settings are by default the record's; a policy run on the host takes
+  mc or seed_set, so with no method named it runs on certified's ``"auto"``
+  when the record's method is another;
+- with ``reference="record"``, a record that is not stale and was run on the
+  call's method, episodes, replicates and seed gives the reference's values,
+  read rather than run; on other settings the reference runs on the call's.
 """
+
+import json
 
 import jax.numpy as jnp
 import numpy as np
@@ -59,6 +65,49 @@ def test_a_full_state_policy_is_refused_unless_it_is_flagged_an_oracle():
         transfer.evaluate("cstr", FullState(_never_full), oracle=True, **kw)
 
 
+class Remembers:
+    """A policy that keeps its own memory (``reset`` and no ``step``), so it
+    runs on the host, one episode at a time; ``Remembers(Ran)`` raises at its
+    first step."""
+
+    def __init__(self, raises=None):
+        self.raises = raises
+
+    def reset(self):
+        self.steps = 0
+
+    def __call__(self, obs):
+        if self.raises:
+            raise self.raises
+        self.steps += 1
+        return jnp.zeros(2)
+
+
+# cstr's record runs RQMC, which scripts its draws inside a compiled rollout. A
+# policy run on the host takes mc or seed_set, so with no method named it runs
+# on certified's "auto", which is mc for a host policy on cstr, rather than
+# being refused before its first episode.
+
+
+@pytest.mark.parametrize(
+    "policy, kw",
+    [(Remembers(Ran), {}), (FullState(_never_full), {"oracle": True})],
+    ids=["own memory", "full state"],
+)
+def test_a_host_policy_is_not_refused_with_no_method_named(policy, kw):
+    with pytest.raises(Ran):  # it reached its first step
+        transfer.evaluate("cstr", policy, scenario="normal", episodes=2, **kw)
+
+
+@pytest.mark.medium  # 50 host episodes of one cstr scenario, design and 8 plants
+def test_a_host_policy_runs_on_mc_with_no_method_named():
+    out = transfer.evaluate(
+        "cstr", Remembers(), scenario="normal", episodes=2, reference=None
+    )
+    assert out["methods"] == {"normal": "mc"}
+    assert [row["value"].episodes for row in out["plants"]] == [2] * 8
+
+
 @pytest.mark.medium  # two compilations and 20 host episodes of 400 steps
 def test_each_plants_value_is_that_plant_run_on_its_own(catalogue):
     # One spread every dev plant carries: the relative volatility drawn a third
@@ -100,16 +149,35 @@ def test_each_plants_value_is_that_plant_run_on_its_own(catalogue):
     assert row["gap"].mean == pytest.approx(hidden - design, rel=1e-4)
 
 
+def _cstr_record_as(tmp_path, monkeypatch, **settings):
+    """cstr's record, fresh on this tree, as if run on ``settings``: a copy in
+    a data directory of the test's own, where ``report.load`` then reads it."""
+    record = report.load("cstr")
+    assert report.stale("cstr", record) == []
+    record.update(settings)
+    for name in ("transfer", "v1"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "transfer" / "cstr.json").write_text(json.dumps(record))
+    v1 = report.DATA / "v1" / "cstr.json"
+    (tmp_path / "v1" / "cstr.json").write_text(v1.read_text())
+    monkeypatch.setattr(report, "DATA", tmp_path)
+    return record
+
+
+def _zeros(obs):
+    return jnp.zeros(2)
+
+
 @pytest.mark.medium  # two compilations of one cstr scenario
 @pytest.mark.records  # reads data/transfer/cstr.json, fresh on this tree
-def test_the_reference_is_read_from_a_fresh_record():
-    assert report.stale("cstr") == []
-    record = report.load("cstr")
-
-    def policy(obs):
-        return jnp.zeros(2)
-
-    out = transfer.evaluate("cstr", policy, scenario="normal", method="mc", episodes=2)
+def test_the_reference_is_read_from_a_fresh_record_run_on_the_same_settings(
+    tmp_path, monkeypatch
+):
+    # The record as if run on mc with 2 episodes, so the policy's run is small.
+    # A call naming no settings takes the record's, so the record's reference
+    # rows are the run the reference would make: they are read, not run.
+    record = _cstr_record_as(tmp_path, monkeypatch, method="mc", episodes=2)
+    out = transfer.evaluate("cstr", _zeros, scenario="normal")
     assert out["reference_source"] == "record"
     recorded = record["splits"]["dev"]["1"]["reference"]["plants"]
     for row, rec in zip(out["plants"], recorded):
@@ -124,3 +192,27 @@ def test_the_reference_is_read_from_a_fresh_record():
         out["reference_design"].mean
         == record["design"]["reference"]["scenarios"]["normal"]["mean"]
     )
+
+
+@pytest.mark.medium  # four compilations of one cstr scenario
+@pytest.mark.records  # reads data/transfer/cstr.json, fresh on this tree
+def test_a_seed_set_record_is_not_read_for_a_policy_run_on_other_settings(
+    tmp_path, monkeypatch
+):
+    # A seed-set row is exact on its ten seeds: its se is 0 and its sampling
+    # error sits in sample_se (wind_turbine's record). Read beside a policy run
+    # on mc, the saving's interval would leave the reference's sampling error
+    # out. Run on the policy's settings instead, the reference has its own.
+    record = _cstr_record_as(tmp_path, monkeypatch, method="seed_set")
+    for line in (record["design"]["reference"],
+                 *record["splits"]["dev"]["1"]["reference"]["plants"]):  # fmt: skip
+        rows = [line] if "scenarios" in line else [line["value"], line["gap"]]
+        for row in rows:
+            for r in (row, *row["scenarios"].values()):
+                r["sample_se"], r["se"] = r["se"], 0.0
+    (tmp_path / "transfer" / "cstr.json").write_text(json.dumps(record))
+
+    out = transfer.evaluate("cstr", _zeros, scenario="normal", method="mc", episodes=2)
+    assert out["reference_source"] == "run"
+    assert [row["reference"].method for row in out["plants"]] == ["mc"] * 8
+    assert all(row["reference"].se > 0 for row in out["plants"])

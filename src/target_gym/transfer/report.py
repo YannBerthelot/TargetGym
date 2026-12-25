@@ -291,10 +291,26 @@ def section(task: str, record: dict | None = None) -> str:
             f"({'passes' if gates['nulls_pass'] else 'fails'}).",
         ]
     named = sorted(record["splits"]["dev"]["1"])
+    elsewhere = {
+        n
+        for split, levels in record["splits"].items()
+        for level, lines in levels.items()
+        if (split, level) != ("dev", "1")
+        for n in lines
+    }
+    only = [n for n in named if n not in elsewhere]
     out += [
         "",
-        "Lines in the record: " + ", ".join(f"`{n}`" for n in named) + "; the null "
-        "policies and `nothing` on the level 1 dev plants only.",
+        "Lines in the record: "
+        + ", ".join(f"`{n}`" for n in named)
+        + "."
+        + (
+            " Run on the level 1 dev plants only: "
+            + ", ".join(f"`{n}`" for n in only)
+            + "."
+            if only
+            else ""
+        ),
         "",
         (
             "The record is stale: "

@@ -16,6 +16,8 @@ from target_gym.transfer.plants import apply, list_plants, make_plant
 WORST = 0.1
 #: What a transfer run uses when the task has no record to take them from.
 DEFAULTS = dict(method="auto", episodes=256, replicates=8, seed=0)
+#: The methods a policy run on the host takes (``certified._host_method``).
+HOST_METHODS = ("mc", "seed_set", "auto")
 
 
 def plant(plant_id) -> certified.Plant:
@@ -50,6 +52,7 @@ def runs(
     episodes: int = 256,
     replicates: int = 8,
     seed: int = 0,
+    host_method: str | None = None,
 ) -> dict:
     """``policy`` on the design model and on each of ``plants``, scenario by
     scenario (all of ``task``'s by default), each plant paired with the design
@@ -60,7 +63,8 @@ def runs(
     ``gaps``, each method as it resolved. One design run serves every plant
     (``certified.sample`` and ``certified.paired``); a ``"+"`` method runs the
     design and every plant in one compiled ``certified.Evaluator``. A policy
-    run on the host goes through ``certified.value`` and ``certified.gap``.
+    run on the host goes through ``certified.value`` and ``certified.gap``,
+    on ``host_method`` in place of ``method`` when it is given.
     """
     hidden = [plant(p) for p in plants]
     scenarios = list(certified.weights(task) if scenarios is None else scenarios)
@@ -71,9 +75,10 @@ def runs(
         pol = policy[s] if isinstance(policy, dict) else policy
         resolved = certified._method(task, method, s)
         if certified._host(pol):
-            design = certified.value(task, pol, s, **kw)
-            values = [certified.value(task, pol, s, plant=h, **kw) for h in hidden]
-            gaps = [certified.gap(task, pol, h, s, **kw) for h in hidden]
+            hk = dict(kw, method=host_method or method)
+            design = certified.value(task, pol, s, **hk)
+            values = [certified.value(task, pol, s, plant=h, **hk) for h in hidden]
+            gaps = [certified.gap(task, pol, h, s, **hk) for h in hidden]
         elif "+" in resolved:  # pairs or KL order: one compiled evaluator
             ev = certified.Evaluator(
                 task, pol, None, scenarios=[s], method=resolved, plants=hidden,
@@ -116,12 +121,21 @@ def _value(row: dict, method: str) -> certified.Value:
     )
 
 
-def _recorded(task, record, split, level, scenarios) -> dict | None:
-    """The reference's runs as :func:`runs` gives them, read from ``task``'s
-    record; None when it has none for this split and level or is stale."""
+def _same_run(settings: dict, record: dict) -> bool:
+    """Whether :func:`runs` on ``settings`` makes the run ``record`` holds:
+    the same method, and under any but ``"seed_set"`` (the published seeds
+    whatever the rest) the same episodes, replicates and seed."""
+    keys = ("method",) if settings["method"] == "seed_set" else tuple(DEFAULTS)
+    return all(settings[k] == record.get(k) for k in keys)
+
+
+def _recorded(task, record, split, level, scenarios, settings) -> dict | None:
+    """The reference's runs as :func:`runs` gives them on ``settings``, read
+    from ``task``'s record; None when it has none for this split and level,
+    was run on other settings, or is stale."""
     line = record and record["splits"].get(split, {}).get(str(level), {})
     line = line and line.get("reference")
-    if not line or report.stale(task, record):
+    if not line or not _same_run(settings, record) or report.stale(task, record):
         return None
     names = list(certified.weights(task) if scenarios is None else scenarios)
     methods = record.get("methods", {})
@@ -170,12 +184,19 @@ def evaluate(
     ``scenario`` scores one scenario; by default the suite, weighted by
     operating time. ``method``, ``episodes``, ``replicates`` and ``seed`` are
     ``certified.value``'s, by default the task's transfer record's (else
-    ``DEFAULTS``), so the policy runs on the record's points and seeds.
+    ``DEFAULTS``), so the policy runs on the record's points and seeds. A
+    policy run on the host takes ``"mc"`` or ``"seed_set"`` only: with no
+    ``method`` named and a record on another method, the policy runs on
+    ``"auto"`` (``mc`` unless the task's pick is ``seed_set``), and
+    ``methods`` gives the method each scenario ran.
 
     ``reference="record"`` reads the reference's values from the task's record
-    (``data/transfer/<task>.json``) when it holds this split and level and is
-    not stale (``report.stale``), and runs it otherwise; ``"run"`` always runs
-    it with the policy's settings; None leaves it out (no saving).
+    (``data/transfer/<task>.json``) when it holds this split and level, is not
+    stale (``report.stale``) and was run on this call's method, episodes,
+    replicates and seed (a call naming none of the four takes the record's),
+    and runs the reference on this call's settings otherwise. ``"run"``
+    always runs the reference on this call's settings; None leaves the
+    reference out (no saving).
 
     A ``FullState`` policy reads the plant's true state, so it sees through
     every instrument error: it is refused unless ``oracle=True``, and
@@ -210,12 +231,16 @@ def evaluate(
         k: v if v is not None else (record or DEFAULTS).get(k, DEFAULTS[k])
         for k, v in asked.items()
     }
+    # A host policy cannot run the record's RQMC or "+" method: unless the
+    # caller named one, it runs on "auto" (certified._host_method).
+    unnamed = method is None and settings["method"] not in HOST_METHODS
+    host = "auto" if unnamed else None
     plant_ids = list_plants(task, split, level)
     scenarios = None if scenario is None else [scenario]
-    mine = runs(task, policy, plant_ids, scenarios, **settings)
+    mine = runs(task, policy, plant_ids, scenarios, **settings, host_method=host)
     ref, source = None, None
     if reference == "record":
-        ref = _recorded(task, record, split, level, scenarios)
+        ref = _recorded(task, record, split, level, scenarios, settings)
         source = None if ref is None else "record"
     if ref is None and reference is not None:
         ref, source = (

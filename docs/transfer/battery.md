@@ -34,7 +34,7 @@ Observations: 2 cell temperature (C), 3 metered power (MW). The action is the Op
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
-Lines in the record: `expert`, `null: I-only`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: echo`, `null: table`, `reference`; the null policies and `nothing` on the level 1 dev plants only.
+Lines in the record: `expert`, `null: I-only`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: echo`, `null: table`, `reference`. Run on the level 1 dev plants only: `null: I-only`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: echo`, `null: table`.
 
 The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
 <!-- /transfer record -->

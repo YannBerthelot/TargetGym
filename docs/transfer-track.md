@@ -28,7 +28,7 @@ One call scores a policy on a split's eight plants, beside the reference
 controller on the same plants:
 
 ```python
-# doc: records -- reads the reference's values from data/transfer/cstr.json
+# doc: records -- builds cstr's frozen reference and runs it beside the policy
 import jax.numpy as jnp
 
 from target_gym import transfer
@@ -46,7 +46,11 @@ print(f"saving over the reference: {saving:+.1%} [{low:+.1%}, {high:+.1%}]")
 
 `my_policy` can be anything `certified.value` takes: `policy(obs) ->
 action`, the experts' form (`reset`, `step`), or a mapping from scenario to
-policy. The example runs one scenario on a few episodes to stay quick. Drop
+policy. A policy that keeps its own memory (`reset` and no `step`) runs on the
+host, one episode at a time, and a host run takes `mc` or `seed_set` only:
+with no `method` named and a record on another method, the policy runs on
+`"auto"`, and `report["methods"]` gives the method each scenario ran. The
+example runs one scenario on a few episodes to stay quick. Drop
 `scenario`, `method` and `episodes` to score the whole suite, weighted by
 operating time, on the task's transfer record's settings
 (`data/transfer/<task>.json`: on most tasks 256 episodes a scenario):
@@ -61,9 +65,11 @@ A run is the policy on the design model and on each of the eight plants, in
 every scenario: on cstr, 5 scenarios of 9 runs of 256 episodes. One design run
 serves all eight plants, and the plants share one compilation. The
 reference's values are read from the record when the record holds that split
-and level and is not stale (`transfer.report.stale`): `report["reference_source"]`
-is then `"record"`. Otherwise the reference runs too, with your policy's
-settings (`reference="run"` forces that, `reference=None` leaves it out).
+and level, is not stale (`transfer.report.stale`) and was run on your call's
+method, episodes, replicates and seed (a call naming none of the four takes the
+record's): `report["reference_source"]` is then `"record"`. Otherwise the reference runs
+too, on your call's settings, as in the example above (`reference="run"`
+forces that, `reference=None` leaves it out).
 
 A policy wrapped in `FullState` reads the plant's true state, past every
 instrument error a hidden plant carries, so `evaluate` refuses it unless you

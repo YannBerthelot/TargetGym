@@ -41,7 +41,7 @@ The static port's delay is accepted as weakly sourced at 0 to 2 s (owner, 2026-1
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
-Lines in the record: `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`; the null policies and `nothing` on the level 1 dev plants only.
+Lines in the record: `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
 The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
 <!-- /transfer record -->

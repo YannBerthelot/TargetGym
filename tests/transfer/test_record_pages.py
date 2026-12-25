@@ -80,6 +80,29 @@ def test_each_catalogue_page_prints_its_record(task):
     )
 
 
+#: The generated section's sentence naming the lines run on fewer plants.
+DEV_ONLY = "Run on the level 1 dev plants only:"
+
+
+@pytest.mark.records
+@pytest.mark.parametrize("task", report.tasks())
+def test_the_lines_a_page_names_are_its_records(task):
+    # The section names each line the record holds, and as run on the level 1
+    # dev plants only exactly those no other split and level holds: battery
+    # and three plane3d records have no `nothing` line, so naming it there
+    # names a line the record lacks.
+    splits = report.load(task)["splits"]
+    dev1 = set(splits["dev"]["1"])
+    others = [lines for s in splits for lv, lines in splits[s].items()
+              if (s, lv) != ("dev", "1")]  # fmt: skip
+    elsewhere = set().union(*others)
+    [line] = [x for x in report.section(task).splitlines() if x.startswith("Lines in")]
+    assert set(re.findall(r"`([^`]+)`", line)) <= dev1
+    head, _, only = line.partition(DEV_ONLY)
+    assert set(re.findall(r"`([^`]+)`", head)) == dev1
+    assert set(re.findall(r"`([^`]+)`", only)) == dev1 - elsewhere
+
+
 @pytest.mark.records
 def test_the_track_page_quotes_its_records():
     text = (ROOT / "docs" / "transfer-track.md").read_text()
