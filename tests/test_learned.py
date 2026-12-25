@@ -37,21 +37,45 @@ def test_a_learner_trains_on_the_measured_reward():
 # replay agent's replay in host memory on bob.
 
 
-def test_gamma_follows_the_protocols_rule_where_t_is_known():
-    # hvac: t_s 69 steps, preview 96 steps, so T = 96 and gamma = 1 - 1/960.
-    assert learned.gamma("hvac") == (pytest.approx(1 - 1 / 960), "rule")
+# T per task from section 6's table, measured by rule R1 on 2026-12-25
+# (src/target_gym/data/slow_modes.json, t_s rounded to a step) and the longest
+# preview: hvac max(69, 96), the reactor max(576, 1250), wind_turbine 22,
+# overhead_crane 53, cement_kiln 6.
+@pytest.mark.parametrize(
+    "task, horizon",
+    [
+        ("hvac", 96),
+        ("reactor", 1250),
+        ("wind_turbine", 22),
+        ("overhead_crane", 53),
+        ("cement_kiln", 6),
+    ],
+)
+def test_gamma_follows_the_protocols_rule_where_t_is_known(task, horizon):
+    assert learned.gamma(task) == (pytest.approx(1 - 1 / (10 * horizon)), "rule")
 
 
-@pytest.mark.parametrize("task, preview", [("reactor", 1250), ("glass_furnace", 240)])
-def test_a_preview_bounds_t_from_below_where_the_slow_mode_is_not_measured(
-    task, preview
-):
-    assert learned.gamma(task) == (pytest.approx(1 - 1 / (10 * preview)), "preview")
+def test_a_preview_bounds_t_from_below_where_the_slow_mode_gives_none():
+    # glass_furnace's start cost never forgets; its pull notice previews 240 steps.
+    assert learned.gamma("glass_furnace") == (pytest.approx(1 - 1 / 2400), "preview")
 
 
-def test_without_a_t_gamma_falls_back_and_says_so():
-    # cstr: the slow mode is not measurable and the observation previews nothing.
-    assert learned.gamma("cstr") == (0.99, "fallback")
+@pytest.mark.parametrize(
+    "task", ["cstr", "distillation", "plane", "plane3d_racetrack", "unstable_cstr"]
+)
+def test_without_a_t_gamma_falls_back_and_says_so(task):
+    # No t_s (never forgot, or no net bias) and no preview in the observation.
+    assert learned.gamma(task) == (0.99, "fallback")
+
+
+def test_the_slow_modes_cover_every_scored_task():
+    import json
+    from importlib import resources
+
+    from target_gym import charter
+
+    text = resources.files("target_gym").joinpath("data/slow_modes.json").read_text()
+    assert set(json.loads(text)) - {"_meta"} == set(charter.FLAGSHIP)
 
 
 @pytest.mark.parametrize("algorithm", ["PPO", "SAC"])

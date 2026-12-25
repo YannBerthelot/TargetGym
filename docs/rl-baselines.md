@@ -25,9 +25,9 @@ wherever the protocol fixes a setting, with no flag to remember:
 - `train` uses `make_training(task)`: the score's scenario mix, the measured
   reward, and the scored window with the window's edge charge (section 2);
 - gamma comes from [section 6's rule](rl-protocol.md#6-discount-factor-and-the-window-t),
-  `1 - 1 / (10 T)`. On a task whose table row has no `T`, a preview bounds
-  `T` from below (the reactor, glass_furnace); with neither, the run uses
-  Ajax's 0.99. The record states the gamma and the gamma's basis (`rule`,
+  `1 - 1 / (10 T)`, with each `T` measured on 2026-12-25. On a task whose
+  slow mode gives no `T`, a preview bounds `T` from below (glass_furnace);
+  with neither, the run uses Ajax's 0.99. The record states the gamma and the gamma's basis (`rule`,
   `preview` or `fallback`);
 - PPO and SAC both normalise observations and scale rewards by a running
   estimate of the return's spread (sections 6 and 7);

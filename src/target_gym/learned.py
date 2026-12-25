@@ -106,13 +106,17 @@ ENVIRONMENT = {
 }
 
 #: Section 6's ``T`` per scored task, in control steps, and where it comes
-#: from: ``"rule"`` where the slow mode is measured (``T = max(t_s, the
-#: longest preview)``), ``"preview"`` where only the longest preview is known,
-#: a lower bound on ``T``. A task absent here has no ``T`` in section 6's
-#: table, and :func:`gamma` falls back.
+#: from: ``"rule"`` where the slow mode is measured, ``T = max(t_s, the longest
+#: preview)``, with ``t_s`` from ``data/slow_modes.json`` (rule R1, measured
+#: 2026-12-25) rounded to a step; ``"preview"`` where the slow mode gives no
+#: ``t_s`` but the observation previews ahead, a lower bound on ``T``. A
+#: scored task absent here has neither, and :func:`gamma` falls back.
 HORIZONS = {
-    "hvac": (96, "rule"),  # t_s 69, the next-24 h outdoor mean previews 96
-    "reactor": (1250, "preview"),  # the dispatch's notice to a hold's end
+    "hvac": (96, "rule"),  # t_s 69; the next-24 h outdoor mean previews 96
+    "reactor": (1250, "rule"),  # t_s 576; the dispatch's notice to a hold's end
+    "wind_turbine": (22, "rule"),  # t_s 22
+    "overhead_crane": (53, "rule"),  # t_s 53
+    "cement_kiln": (6, "rule"),  # t_s 6
     "glass_furnace": (240, "preview"),  # the pull change announced 8 h ahead
 }
 
