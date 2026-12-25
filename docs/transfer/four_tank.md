@@ -52,7 +52,7 @@ The gates, on the level 1 dev plants, reported and never tuned: the reference tr
 
 Lines in the record: `expert`, `nothing`, `null: I-only`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: I-only`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record is stale: `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
+The record is stale: `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

@@ -215,7 +215,8 @@ scenario's params in place of the scored ones, as `make_plant` does.
 - **Each page prints its record.** A catalogue page's "Record figures" section
   is generated from its record (`python scripts/record_transfer.py pages`) and
   says whether the record is stale: a record stores a fingerprint of the
-  catalogue, the hidden plants' code and the frozen reference it was run on
+  catalogue, the hidden plants' code, the operators every plant shares and the
+  frozen reference it was run on, and the task's environment version
   (`transfer.report`), and a test fails when the tree no longer matches one.
 
 ## Open question: does the room survive on hidden plants?

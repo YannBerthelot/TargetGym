@@ -46,7 +46,8 @@ _V2_CATALOGUES = (
 KNOWN_STALE: dict[str, list[str]] = {
     task: sorted(
         _STALE_BEFORE_V2.get(task, [])
-        + ["operators"]
+        # Records before v2 store no environment version (``env``).
+        + ["env", "operators"]
         + (["catalogue"] if task in _V2_CATALOGUES else [])
         # The frozen reference now names unstable_cstr-v8 (same fingerprint);
         # the record ran against the v7 file.

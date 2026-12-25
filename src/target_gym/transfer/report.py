@@ -6,9 +6,11 @@ lines are built from: the catalogue's entries (``catalogue``, every field but
 the source text), the hidden environment's source (``hidden``, the modules of
 ``transfer/hidden`` the catalogue imports, comments and docstrings aside), the
 generic operators and the plant wrapper every task shares (``operators``,
-``transfer/perturbations.py`` and ``transfer/plants.py``, by the same rule)
-and the frozen reference (``reference``, ``data/reference/<task>.json``
-without its commit and date). A frozen task's record also stores its v1 manifest's
+``transfer/perturbations.py`` and ``transfer/plants.py``, by the same rule),
+the frozen reference (``reference``, ``data/reference/<task>.json``
+without its commit and date) and the task's environment version (``env``,
+``EnvSpec.version``, which a behaviour change bumps: a task with no v1 freeze
+has no manifest to say its environment moved). A frozen task's record also stores its v1 manifest's
 parts (``v1_parts``). :func:`stale` names the parts the tree no longer
 matches: such a record describes other plants or another reference.
 
@@ -203,11 +205,14 @@ def parts(task: str) -> dict:
         if task in plants._REGISTERED
         else hidden_digest(hidden_sources(task, _read))
     )
+    from target_gym import registry
+
     return {
         "catalogue": catalogue_digest(entry_fields(catalogue(task))),
         "hidden": hidden,
         "operators": operators_digest({path: _read(path) for path in OPERATORS}),
         "reference": reference_digest(_read(f"target_gym/data/reference/{task}.json")),
+        "env": f"{task}-v{registry.get(task).version}",
     }
 
 
@@ -220,7 +225,7 @@ def stale(task: str, record: dict | None = None) -> list[str]:
     """The parts of ``task``'s record (``load``'s, or ``record``) that the
     tree no longer matches: each of ``transfer_parts`` (``"transfer_parts"``
     itself when the record has none), and ``"v1_parts"`` when the task's v1
-    manifest differs from the parts the record was run on."""
+    manifest differs from the parts the record was run on, by name."""
     record = load(task) if record is None else record
     if record is None:
         raise KeyError(f"{task} has no transfer record")
@@ -233,7 +238,7 @@ def stale(task: str, record: dict | None = None) -> list[str]:
     manifest = _manifest_parts(task)
     if manifest is not None and record.get("v1_parts") != manifest:
         out.append("v1_parts")
-    return out
+    return sorted(out)
 
 
 # --- the catalogue as a page states it -----------------------------------------
