@@ -597,10 +597,7 @@ def page(name: str, spec, recorded: dict) -> tuple[str, str]:
 
     from target_gym.runners.runners import _tracked_labels
 
-    try:
-        labels = _tracked_labels(env, len(tracked))
-    except Exception:
-        labels = []
+    labels = _tracked_labels(env, len(tracked))
 
     title = display_name(name)
     video = _video(name)

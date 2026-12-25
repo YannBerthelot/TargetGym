@@ -150,6 +150,11 @@ conformance suite checks do not ratchet), `baselines_note` (why a PID or
 MPC is absent, or what a shipped one really is, so a gap or a caveat is
 documented rather than silent) and `gains_keys` (below).
 
+The `state_space(params)` that each `env_jax.py` defines is a `Box` with one
+entry per field of the state dataclass: a count of fields, not the size of the
+state, since a field can hold an array. Nothing in the package reads
+`state_space`; code that needs the state reads the state's fields.
+
 ### A task added after the 21
 
 The 21 tasks registered before the new task families are pinned
@@ -214,6 +219,42 @@ checks each one, and checks the tuner row only for a task that ships a PID.
   `DEFAULT_GAINS` of the package's `experts.py` when the gains file has no
   entry yet. A plain `make tuning` covers only the 21, so tune the new task by
   name, `make tuning-<name>`, before recording its baselines.
+
+### Joining the scored suite
+
+The scored suite is `charter.FLAGSHIP`, the one place where the suite's
+membership is written. A task joins by appending the task's name there, on a line of the
+name's own, and by one entry in each place that reads the set:
+
+- the task's name in `ORDER` in `tests/test_flagship.py`;
+- `extra=None` in the registry, with the task out of the Extra list in
+  `tests/test_charter.py`;
+- the task's name in `charter.EXPERT_REFERENCE` if the task's reference is
+  the task's shipped expert; otherwise `tests/test_reference.py` reads the task as a ladder task.
+  A task that joins `EXPERT_REFERENCE` also goes in the expected lists of the
+  two tests in `tests/test_charter.py` that hard-code the tasks the recorder
+  can run:
+  `test_charter_tasks_are_the_ladder_rows_less_fixtures_plus_the_expert_references`
+  and `test_charter_tasks_leave_out_extra_tasks`;
+- what the task's ceiling reads in `charter.CEILING_READS`, with a few words
+  of that reading in `NAMED` in `tests/test_ceiling_foresight.py`;
+- the task's observation ranges in `scaled.SCALES`;
+- the task's tags in `suite.CAPABILITIES`, and the tags' row in
+  `docs/capability-profile.md`;
+- the task's row in the discount table of `docs/rl-protocol.md`;
+- the task's row in the README's scored suite (out of the table below that
+  one), and the task's name in the list in `docs/index.md`;
+- the task's status in the task's `PHYSICS.md`;
+- the task's noise floor (`scripts/record_charter.py --noise-floor`), committed
+  before anything of the task's v1 record runs: the record's scoring part holds the tie
+  tolerance that the floor sets, so a line stamped without the floor is
+  started afresh;
+- a `TASK_LINE_SEEDS` entry in `scripts/record_v1.py` if more than 4 MPC seeds
+  are picked;
+- the task's v1 record and card (`scripts/record_v1.py`).
+
+Then regenerate the pages with `scripts/generate_env_pages.py` and
+`scripts/generate_env_reference.py`. The results page is built with the docs.
 
 ### The physics contract
 
