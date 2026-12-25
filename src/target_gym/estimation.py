@@ -102,21 +102,43 @@ def _set(state, field: str, value):
     return _replace(state, name, new)
 
 
+#: How far below 0 the least eigenvalue of a thresholded correlation matrix
+#: may lie before :func:`_cov` projects it: float32 round-off on the tasks'
+#: matrices (up to 66 fields) stays within 3e-6.
+_INDEFINITE = 1e-4
+
+
 def _cov(samples):
     """The covariance of the rows of ``samples``, with every correlation under
     four standard errors of a sample correlation, 4 / sqrt(n), set to 0.
 
     Fields drawn apart are correlated by a few hundredths in any finite sample,
     and a filter would learn a field no reading sees through that. A real one,
-    such as a sensor history's with its field, is far above it."""
+    such as a sensor history's with its field, is far above it.
+
+    Zeroing some correlations and keeping others can leave a matrix that is no
+    covariance (an eigenvalue below 0). Where the correlations' least
+    eigenvalue lies below ``-_INDEFINITE``, past float32 round-off, they are
+    projected onto the covariances: negative eigenvalues set to 0, then scaled
+    back to a unit diagonal, so each field keeps its own spread. A matrix
+    already a covariance is returned as thresholded, bit for bit."""
     n = samples.shape[0]
     centred = samples - jnp.mean(samples, axis=0)
     cov = centred.T @ centred / (n - 1)
     spread = jnp.sqrt(jnp.clip(jnp.diag(cov), 0.0))
     both = jnp.outer(spread, spread)
-    corr = jnp.where(both > 0, cov / jnp.where(both > 0, both, 1.0), 0.0)
-    keep = (jnp.abs(corr) >= 4.0 / np.sqrt(n)) | jnp.eye(cov.shape[0], dtype=bool)
-    return jnp.where(keep, cov, 0.0)
+    live = both > 0
+    corr = jnp.where(live, cov / jnp.where(live, both, 1.0), 0.0)
+    eye = jnp.eye(cov.shape[0], dtype=bool)
+    keep = (jnp.abs(corr) >= 4.0 / np.sqrt(n)) | eye
+    kept = jnp.where(keep, corr, 0.0)
+    # A field with no spread has a zero row: give it 1 on the diagonal, so it
+    # neither counts as a negative direction nor moves the others.
+    values, vectors = jnp.linalg.eigh(jnp.where(eye & ~live, 1.0, kept))
+    fixed = (vectors * jnp.clip(values, 0.0)) @ vectors.T
+    unit = jnp.sqrt(jnp.clip(jnp.diag(fixed), 1e-30))
+    fixed = jnp.where(live, fixed / jnp.outer(unit, unit), 0.0) * both
+    return jnp.where(values[0] < -_INDEFINITE, fixed, jnp.where(keep, cov, 0.0))
 
 
 class Estimator:
