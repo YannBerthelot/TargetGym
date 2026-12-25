@@ -13,9 +13,9 @@ and method the value, its error, degrees of freedom, rollouts, trip rate and
 seconds, and per comparison the factor, how many rollouts of the slower
 method one rollout of the faster is worth, with its 95 % interval:
 
-- RQMC over MC: ``(se_mc / se_rqmc)^2``. ``se_mc^2`` has ``n - 1`` degrees of
-  freedom and ``se_rqmc^2`` has ``replicates - 1``, so the estimate over the
-  true factor is F-distributed on ``(n - 1, replicates - 1)``.
+- each RQMC method over MC: ``(se_mc / se_x)^2``. ``se_mc^2`` has ``n - 1``
+  degrees of freedom and ``se_x^2`` has ``replicates - 1``, so the estimate
+  over the true factor is F-distributed on ``(n - 1, replicates - 1)``.
 - A refinement over RQMC at equal rollouts: ``(se_rqmc / se_x)^2``, F on
   ``(replicates - 1, replicates - 1)``.
 
@@ -23,8 +23,8 @@ The intervals assume normal replicate means (and episode costs for MC); a
 heavy-tailed cost, such as a rare trip, widens the truth beyond them. A factor
 holds at the budget it was measured at: an RQMC error need not fall as one
 over the square root of the episodes. ``pick`` applies the rule
-docs/certified-evaluation.md states: a refinement is taken only when its whole
-interval lies above 1. The script resumes: a method already in the output is
+docs/certified-evaluation.md states: a method replaces a simpler one only when
+the whole interval of its gain over that one lies above 1. The script resumes: a method already in the output is
 not run again.
 """
 
@@ -54,21 +54,23 @@ def factor(se_slow, df_slow, se_fast, df_fast, level=0.95):
 
 
 def pick(row: dict, methods: list[str]) -> str:
-    """The rule: RQMC over MC when its factor's interval lies above 1, then a
-    refinement over RQMC only when its interval lies above 1 too (the best
-    such by estimate); otherwise the simpler method."""
+    """The rule: start at MC; RQMC replaces it when RQMC's interval over MC
+    lies above 1; a refinement then replaces the pick when the refinement's
+    interval over the pick lies above 1 (the best such by estimate). A method
+    is never taken on an interval that straddles 1: the simpler one is no worse
+    within what was measured."""
 
     def above(f):
-        return f.get("interval") is not None and f["interval"][0] > 1.0
+        return f is not None and f.get("interval") is not None and f["interval"][0] > 1.0
 
-    if not above(row["factors"].get("rqmc over mc", {})):
-        return "mc"
+    factors = row["factors"]
+    best = "rqmc" if above(factors.get("rqmc over mc")) else "mc"
     better = [
-        (row["factors"][f"{m} over rqmc"]["estimate"], m)
+        (factors[f"{m} over {best}"]["estimate"], m)
         for m in methods
-        if m.startswith("rqmc+") and above(row["factors"].get(f"{m} over rqmc", {}))
+        if m.startswith("rqmc+") and above(factors.get(f"{m} over {best}"))
     ]
-    return max(better)[1] if better else "rqmc"
+    return max(better)[1] if better else best
 
 
 def _progress(done: int, total: int) -> None:
@@ -134,7 +136,10 @@ def main() -> None:
         r = {m: runs[m]["scenarios"][s] for m in methods}
         mc, rq = r["mc"], r["rqmc"]
         row = {"weight": w, "factors": {}}
-        row["factors"]["rqmc over mc"] = factor(mc["se"], mc["df"], rq["se"], rq["df"])
+        for m in methods[1:]:
+            row["factors"][f"{m} over mc"] = factor(
+                mc["se"], mc["df"], r[m]["se"], r[m]["df"]
+            )
         for m in methods[2:]:
             row["factors"][f"{m} over rqmc"] = factor(
                 rq["se"], rq["df"], r[m]["se"], r[m]["df"]

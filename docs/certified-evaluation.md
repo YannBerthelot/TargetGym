@@ -167,12 +167,12 @@ state (an integrator, a filter, a plan).
 
 **What a critic estimates.** `V_t(s)` is undiscounted, over a finite window,
 and indexed by time, and no observation shows `t`. No standard critic
-estimates it as such:
+estimates `V_t(s)` as such:
 
 - An average-cost critic (APO and kin) estimates a differential value
   `h_t(s) = (b - a) V_t(s) - (b - clip(t, a, b)) rho`, with `rho` the policy's
   `value`, up to a constant: `certified.differential(task, scenario, v, t,
-  rho)` computes it. Compare it with the critic on states of one `t`, after
+  rho)` computes `h`. Compare `h` with the critic on states of one `t`, after
   removing each side's mean.
 - A discounted critic on per-step costs, with `gamma` near 1, holds
   `rho / (1 - gamma) + h(s)` to first order, so only differences between
@@ -181,6 +181,62 @@ estimates it as such:
   inside what remains of the window. A critic trained on rewards (minus the
   cost), normalised, or on the measured reward, differs by sign and scale:
   compare by rank or by an affine fit across states.
+
+`value_at` takes no `gamma`: what a discounted critic learns also depends on
+the training wrapper's reward scale, normalisation and truncation, none of
+which `certified` can know, so the comparison goes through `h`. The example draws
+states from the policy's own runs at one step `t`, keeps the policy's memory
+there, and fits a critic's predictions to `h`:
+
+```python
+# doc: records -- builds a frozen reference
+import jax
+import numpy as np
+
+import target_gym as tg
+from target_gym import certified
+
+task, scenario, t = "cstr", "normal", 300
+policy = tg.make_reference(task)
+env, _ = tg.make(task, scenario=scenario)
+params = policy.params(scenario)
+
+
+def visit(key):
+    """The observation, state and policy memory before step t of one run."""
+    obs, state = env.reset_env(key, params)
+
+    def step(carry, k):
+        obs, state, memory = carry
+        action, memory = policy.step(memory, obs)
+        obs, state, *_ = env.step_env(k, state, action, params)
+        return (obs, state, memory), None
+
+    keys = jax.random.split(jax.random.fold_in(key, 1), t)
+    return jax.lax.scan(step, (obs, state, policy.reset()), keys)[0]
+
+
+obs, states, memory = jax.vmap(visit)(jax.random.split(jax.random.PRNGKey(0), 16))
+v = certified.values_at(task, policy, states, obs, t, scenario, memory=memory,
+                        episodes=8)  # fmt: skip
+rho = certified.value(task, policy, scenario, episodes=64).mean
+h = np.array([certified.differential(task, scenario, x.mean, t, rho) for x in v])
+
+# Your critic's predictions on obs: here a stand-in. An average-cost critic
+# compares with h after removing each side's mean; a discounted, normalised
+# or reward-trained one through an affine fit, critic = c0 + c1 h.
+critic = np.random.default_rng(0).normal(size=h.size)
+c1, c0 = np.polyfit(h, critic, 1)
+r2 = np.corrcoef(h, critic)[0, 1] ** 2
+a, b, _ = certified.window(task, scenario)
+noise = (b - a) * np.sqrt(np.mean([x.se**2 for x in v]))
+print(f"slope {c1:+.3g}, R^2 {r2:.2f}; h spread {h.std():.3g}, oracle noise {noise:.3g}")
+```
+
+The oracle's own noise on `h` is `(b - a)` times `value_at`'s `se`: a critic
+whose error is below that noise cannot be told apart from the truth with these
+episodes. On cstr under the cstr reference a state fixes the whole episode, so
+the oracle's noise is 0 here (see what V(s) conditions on, below).
 
 **What V(s) conditions on.** It is the value given the whole simulator state,
 hidden parts included: filter and disturbance states, a hidden plant's
@@ -219,7 +275,9 @@ per batch:
 
 ## How many episodes
 
-The standard error falls as one over the square root of the episodes. Two
+Under MC the standard error falls as one over the square root of the
+episodes; under RQMC it can fall faster where the reset carries the variance,
+so a gain measured at one episode count need not hold at another. Two
 estimators are offered, both unbiased:
 
 - `"mc"` runs independent episodes, each on a fresh seed, exactly as `tg.score`
@@ -229,19 +287,36 @@ estimators are offered, both unbiased:
   the whole run's world) on a scrambled Sobol point, and leaves each step's
   noise to the episode's key. Where the reset carries most of the variance, it
   reaches the same error with far fewer episodes. Its error comes from 8
-  independent replicates.
+  independent replicates. A reset draw that cannot change the episode, such
+  as the noise on the observation `reset_env` returns, which the scripted
+  reset reads again from the state, is held at 0.5 and given no Sobol
+  dimension.
 
 Two refinements cut the remaining step noise:
 
 - `"rqmc+anti"` runs each episode twice, the second time with every normal
   step draw mirrored, and averages the pair. It cancels noise whose effect is
-  close to linear.
+  close to linear. The twin's first reading is mirrored too, so a reading held
+  between samples keeps one draw through its period in both rollouts.
 - `"rqmc+kl"` (hvac) rebuilds the weather's whole path from its
   Karhunen-Loeve coordinates, the slowest first, so RQMC's points meet them
   first.
 
 `method="auto"`, the default, picks per task and scenario what was measured
-best. The last column compares, at equal work, the refinement with RQMC alone:
+best, by a fixed rule. The pick starts at MC. RQMC replaces MC only where the
+95 % interval of RQMC's gain over MC lies wholly above 1. A refinement
+(`+anti`, `+kl`) then replaces the pick only where the interval of the
+refinement's gain over the pick does too, the larger gain if several qualify.
+Where an interval straddles 1, the simpler method stays, since the simpler
+method is no worse within what was measured. Each gain is a ratio of two
+variances at equal rollouts, so the gain's interval comes from the F law on
+the two errors' degrees of freedom, and a gain holds at the episode count
+measured. (The rule first looked at refinements only once RQMC had beaten MC;
+on the first measurement of 2026-12-25 that would have dropped hvac's KL
+weather and distillation's pairs, which gain 20 and 4 000 times over MC, so
+the rule was amended before any pick was taken from those numbers.)
+The last column compares, at equal work,
+the refinement with RQMC alone:
 
 | Task | Method | MC rollouts per RQMC rollout | Refinement over RQMC |
 |---|---|---|---|
@@ -278,11 +353,36 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 8), and one less than the aligned blocks for a suite. `v.interval(0.95)` gives
 `mean +- t se` with Student's `t` on `df`: at 8 replicates `t` is 2.36, not
 1.96. RQMC refuses fewer than 4 replicates. All scenarios of one call run on
-the same seeds and scrambles, so their errors are correlated: a suite's error
-comes from the per-replicate (RQMC) or per-episode (MC) suite sums, whose
-spread holds whatever that correlation (`v.blocks` keeps them). Under
+the same seeds and scrambles, so the scenarios' errors are correlated: a
+suite's error comes from the per-replicate (RQMC) or per-episode (MC) suite
+sums, whose spread holds whatever that correlation (`v.blocks` keeps the
+sums). Under
 `"+anti"`, `episodes` counts pairs, each two rollouts, and `trip_rate` is the
 share of rollouts that tripped.
+
+**Episodes per scenario.** `episodes` may be a mapping from each scenario to
+a count of episodes in `value`, `gap` and `Evaluator`, so a scenario of small
+weight costs less than the scenario that carries the suite: plane's `severe_zone` weighs
+1e-4 of the suite, wind_turbine's `extreme_gust` 5e-5. The suite's error stays
+honest: replicate `r` of every scenario draws from the same block of seeds,
+whatever the counts, and under MC each block gathers the episodes that met the
+same seeds.
+
+**Combining values.** Values run on the same `seed` share seeds, so a sum or a
+ratio of such values needs the aligned blocks, not the errors alone:
+
+- `certified.combine(values, weights)` is a weighted sum (the mean by
+  default), such as a total over plants or a difference of two policies, with
+  the error of that sum;
+- `certified.ratio(num, den)` is `num / den` with its delta-method error: a
+  saving over the reference is `1 - ratio(policy, reference)`;
+- `certified.across(values)` is the mean over plants drawn from a family, as an
+  estimate of the family's mean: the error counts the spread between the
+  plants (`df` is the number of plants less one), where `combine`'s error holds
+  for these plants only.
+
+Each falls back to a bound that holds whatever the correlation when the blocks
+do not line up (different seeds, or MC beside RQMC).
 
 **Building blocks.** `certified.sample(task, policy, scenario, ...)` runs one
 scenario's episodes and keeps each one's cost (`Episodes`);
@@ -290,6 +390,10 @@ scenario's episodes and keeps each one's cost (`Episodes`);
 design)` into a paired gap when both ran on the same points, and
 `certified.suite(task, values)` combines one value per scenario. One design
 run then serves every plant, which is how the transfer records are built.
+
+`gap` takes its arguments as `value` does: `gap(task, policy, scenario,
+plant=plant)`. The form before 0.10.0, with the plant third, still runs and
+warns.
 
 The calls differ in what they take:
 

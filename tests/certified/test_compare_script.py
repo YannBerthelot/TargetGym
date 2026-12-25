@@ -6,8 +6,12 @@ episodes"):
 
 - a factor ``(se_slow / se_fast)^2`` comes with the 95 % interval of the true
   factor, from the F law on the two errors' degrees of freedom;
-- a refinement is picked only when its whole interval lies above 1, the best
-  such by estimate; RQMC only when its interval over MC lies above 1.
+- the pick starts at MC; RQMC replaces it when RQMC's interval over MC lies
+  above 1; a refinement then replaces the pick when the refinement's interval
+  over the pick lies above 1 (the best such by estimate). The first rule, which
+  looked at refinements only once RQMC had beaten MC, dropped hvac's KL weather
+  and distillation's pairs on their first measurement (2026-12-25), so it was
+  amended before any pick was made from those numbers.
 
 Oracles: an F table (F_{0.975}(30, 30) = 2.074, any statistics text's table)
 and hand-built rows.
@@ -35,18 +39,29 @@ def test_a_factor_carries_its_f_interval():
     assert hi == pytest.approx(4.0 * 2.074, rel=2e-3)
 
 
-def _row(rqmc, anti):
-    return {"factors": {"rqmc over mc": {"interval": rqmc},
-                        "rqmc+anti over rqmc": {"estimate": 3.0, "interval": anti}}}  # fmt: skip
+def _row(rqmc, anti_mc, anti_rqmc):
+    """Factors of a hand-built scenario: each a 95 % interval (the estimate,
+    which only orders qualifying methods, is the interval's midpoint)."""
+
+    def f(i):
+        return {"estimate": sum(i) / 2, "interval": i}
+
+    return {"factors": {"rqmc over mc": f(rqmc), "rqmc+anti over mc": f(anti_mc),
+                        "rqmc+anti over rqmc": f(anti_rqmc)}}  # fmt: skip
 
 
 @pytest.mark.parametrize(
-    "rqmc, anti, want",
+    "rqmc, anti_mc, anti_rqmc, want",
     [
-        ([1.5, 9.0], [1.2, 7.0], "rqmc+anti"),  # both clear of 1
-        ([1.5, 9.0], [0.8, 7.0], "rqmc"),  # the refinement straddles 1
-        ([0.7, 9.0], [1.2, 7.0], "mc"),  # RQMC itself straddles 1
+        ([1.5, 9.0], [2.0, 50.0], [1.2, 7.0], "rqmc+anti"),  # each step clear of 1
+        ([1.5, 9.0], [1.4, 40.0], [0.8, 7.0], "rqmc"),  # pairs straddle 1 over RQMC
+        ([0.7, 9.0], [0.9, 7.0], [1.2, 7.0], "mc"),  # nothing clears 1 over MC
+        # RQMC alone gains nothing, but pairs on it clear 1 over MC (distillation
+        # on normal days, hvac's KL weather): the refinement is taken.
+        ([0.5, 1.5], [2000.0, 8000.0], [2000.0, 8000.0], "rqmc+anti"),
     ],
 )
-def test_a_method_is_picked_only_when_its_interval_clears_one(rqmc, anti, want):
-    assert compare.pick(_row(rqmc, anti), ["mc", "rqmc", "rqmc+anti"]) == want
+def test_a_method_replaces_the_pick_only_when_its_interval_over_it_clears_one(
+    rqmc, anti_mc, anti_rqmc, want
+):
+    assert compare.pick(_row(rqmc, anti_mc, anti_rqmc), ["mc", "rqmc", "rqmc+anti"]) == want
