@@ -218,6 +218,27 @@ scenario's params in place of the scored ones, as `make_plant` does.
   catalogue, the hidden plants' code and the frozen reference it was run on
   (`transfer.report`), and a test fails when the tree no longer matches one.
 
+## Open question: does the room survive on hidden plants?
+
+On the design model, each scored task's observation-only MPC finds room over
+the reference (the task's v1 record). The MPC plans on the design model, so a
+hidden plant's errors reach the MPC unseen, and the study the track takes up
+next asks how much of that room is left on the plants. One labd job runs one
+MPC episode on one plant, scenario and seed:
+
+```bash
+python scripts/record_transfer.py episode glass_furnace --line mpc --split dev --level 1 --plant 0 --scenario normal --seed 200 --out DIR
+python scripts/record_transfer.py study glass_furnace --line mpc --episodes DIR
+```
+
+`study` pairs each plant's MPC episodes with the reference's on the same
+seeds (`--line reference` runs the reference's episodes) and writes
+`data/transfer/studies/mpc/<task>.json`, labelled exploratory: each plant's
+saving and the figures over the plants, as `transfer.evaluate` reports the
+figures.
+The first runs are glass_furnace's and the reactor's, on the level 1 dev
+plants, once the v2 plants of both tasks are frozen.
+
 ## The test results are exploratory, for now
 
 The plant definitions were revised after the first records were run, while

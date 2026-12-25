@@ -21,7 +21,14 @@ Contract (pilot, lens program Rulings revised, items 2 and 3, 2026-12-07):
   median plant's order-statistic interval and the worst of the plants; every
   line has its worst trip rate by plant and scenario; the trip gate reads the
   reference's worst plant in its worst scenario on the level 1 dev plants;
-  the catalogue page prints the record's numbers.
+  the catalogue page prints the record's numbers;
+- a line run on the host episode by episode (the observation-only MPC, audit
+  item s2r-15) is a study apart from the record: ``episode`` runs one
+  episode of a line on one plant, scenario and seed, the same cost the
+  certified evaluator gives that episode; ``study`` pairs each plant's
+  episodes with the reference's on the same seeds, per split, level and
+  scenario, into ``data/transfer/studies/<line>/<task>.json``, labelled
+  exploratory, and refuses a plant whose seeds the reference lacks.
 """
 
 from __future__ import annotations
@@ -242,3 +249,69 @@ def test_the_page_prints_the_records_savings_and_trips(merged):
               median["low"], median["high"], -0.2):  # fmt: skip
         assert share(x) in row
     assert "20 % of `cooling_loss`'s episodes on plant 3" in text
+
+
+def _episodes(
+    folder, task, line, costs_by_plant, scenario="normal", seeds=(200, 201, 202, 203)
+):
+    for i, costs in enumerate(costs_by_plant):
+        for seed, cost in zip(seeds, costs, strict=True):
+            row = {"task": task, "line": line, "split": "dev", "level": 1,
+                   "plant": i, "scenario": scenario, "seed": seed,
+                   "cost": float(cost), "trip": 0}  # fmt: skip
+            name = f"{task}__{line}__dev_1__p{i}__{scenario}__{seed}.json"
+            (folder / name).write_text(json.dumps(row))
+
+
+def test_a_study_pairs_each_plants_episodes_with_the_reference(script, tmp_path):
+    # The MPC costs c times the reference on plant i, seed for seed: its
+    # saving there is 1 - c, and over the plants the family figures of the
+    # merge test (mean 0.15, t interval half-width 0.204782 on 7 df).
+    folder = tmp_path / "episodes"
+    folder.mkdir()
+    _episodes(folder, "cstr", "reference", [REFERENCE] * 8)
+    _episodes(folder, "cstr", "mpc", [np.multiply(c, REFERENCE) for c in COSTS])
+    script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(folder)))
+    study = json.loads(
+        (tmp_path / "transfer" / "studies" / "mpc" / "cstr.json").read_text()
+    )
+    assert study["exploratory"] is True
+    normal = study["splits"]["dev"]["1"]["normal"]
+    assert normal["seeds"] == [200, 201, 202, 203]
+    for plant, c in zip(normal["plants"], COSTS):
+        assert plant["saving"]["saving"] == pytest.approx(1 - c)
+        assert plant["saving"]["df"] == 3
+    assert normal["saving"]["mean"] == pytest.approx(0.15)
+    assert normal["saving"]["high"] == pytest.approx(0.15 + 0.204782, abs=1e-6)
+    assert normal["saving_worst"]["plant"] == 7
+
+
+def test_a_study_refuses_a_plant_whose_seeds_the_reference_lacks(script, tmp_path):
+    folder = tmp_path / "episodes"
+    folder.mkdir()
+    _episodes(folder, "cstr", "reference", [REFERENCE] * 8)
+    _episodes(folder, "cstr", "mpc", [REFERENCE] * 8)
+    (folder / "cstr__reference__dev_1__p3__normal__203.json").unlink()
+    with pytest.raises(SystemExit, match="plant 3"):
+        script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(folder)))
+
+
+@pytest.mark.medium  # one host episode and one compiled episode of cstr
+def test_an_episode_costs_what_the_certified_evaluator_gives_it(script, tmp_path):
+    import target_gym as tg
+    from target_gym import certified, transfer
+
+    a = argparse.Namespace(
+        task="cstr", line="reference", split="dev", level=1, plant=2,
+        scenario="normal", seed=200, out=str(tmp_path), checkpoints=None,
+    )  # fmt: skip
+    script.episode(a)
+    [path] = tmp_path.glob("cstr__reference__dev_1__p2__normal__200.json")
+    row = json.loads(path.read_text())
+    plant = transfer.plant(transfer.list_plants("cstr", "dev", 1)[2])
+    want = certified.value(
+        "cstr", tg.make_reference("cstr"), "normal", plant=plant, seeds=[200]
+    )
+    # float32 rewards summed step by step and in a scan: a few ulps apart.
+    assert row["cost"] == pytest.approx(want.mean, rel=1e-5)
+    assert row["trip"] == want.trip_rate
