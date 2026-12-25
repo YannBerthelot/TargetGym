@@ -121,15 +121,15 @@ LEAD_AUTOPILOT = Plane3DGuidanceParams(
 #: An airliner lead, for the wake-surfing task: the 3D heading expert on the
 #: same kind of fixed constants. Its TECS figures are the A320's flight test in
 #: the cruise band (``plane.experts_tecs.AIRLINER_CRUISE``, written out here as
-#: the plant's): full throttle climbs 1.18 m/s at FL350 and 73.5 t and 1.32 at
-#: FL330 and 78 t, idle sinks 14.70 m/s at FL330, where level flight trims at
-#: 0.68 (audit tasks-aircraft-1, 2026-12-25).
+#: the plant's): full throttle climbs 1.1843 m/s at FL350 and 73.5 t and 1.319
+#: at FL330 and 78 t, idle sinks 14.699 m/s at FL330, where level flight trims
+#: at 0.6842 (audit tasks-aircraft-1, 2026-12-25).
 AIRLINER_LEAD = LEAD_AUTOPILOT.replace(
     cruise_cas=290.0 * 1852.0 / 3600.0,
     cruise_mach=0.78,
     v_min_eas=104.0,
     tecs=LEAD_AUTOPILOT.tecs.replace(
-        climb_max=1.1, sink_min=14.7, sink_max=10.0, thr_trim=0.68
+        climb_max=1.18, sink_min=14.69, sink_max=10.0, thr_trim=0.68
     ),
 )
 

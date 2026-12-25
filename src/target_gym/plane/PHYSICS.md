@@ -724,7 +724,9 @@ width measured by the protocol (K5) with the others on the new plant
 **Readings.** The commanded airspeed (channel 9) is a setpoint, ATC's assignment at
 the aircraft's height: it is now worked out on the true state, not on the altitude
 read, which moved it with the altimeter's noise against this section's "commanded
-airspeed exact" (`Airplane2D.get_obs`).
+airspeed exact" (`Airplane2D.get_obs`). Reversed in plane-v9: worked out on the
+true altitude, the channel told that altitude past the altimeter (the aircraft v2
+batch, below).
 
 **Known deviations (rule 13).** The trimmable stabiliser does not move: the attitude
 loop's integral trims on the elevator, about the stabiliser's cruise setting. The
@@ -986,8 +988,8 @@ Amendment 2 (below); `plane_sine` (Extra) keeps them.*
 
 | parameter | value | source |
 | --- | --- | --- |
-| `e_floor` | 19.812 m (`plane` and `plane_energy`, Amendment 2: the +-65 ft band [RVSM], below), 1.26 (`plane_sine`) | `plane` before Amendment 2 used 1 m, the resolution. The long-run mean \|error\| the shipped MPC holds in the test turbulence, lowest per seed (`scripts/measure_hold.py`, 2 seeds), floored at the 1 m barometric resolution: a hold the instrument cannot see is not a floor. `plane`: the resolution; the MPC holds 0.55 / 0.46 m (the cascaded PID 1.83 / 0.87; the expert 1.5 on held-out seeds). `plane_sine`: an earlier MPC's hold. The current one holds 0.53 / 0.53 m (the cascaded PID 45.4 / 44.7; the expert 1.9 on held-out seeds), below the resolution, and the resolution is within 1.5x of 1.26 m, so the floor stays (oracle audit, 2026-10). `plane_energy` (`-v3`): the MPC's 1.198 m between ladder steps, rounded; under that floor it holds 1.35 / 1.18 m (the cascaded PID 8.5 / 12.1). It was 4.55 m, an earlier MPC's hold taken before its moves toward the next target were separated from its hold. Upper bounds otherwise |
-| `e_tol` | 0; 19.812 m on `plane` and `plane_energy` | `plane` (Amendment 2): +-65 ft [RVSM A.4.1.4], inside which precision earns nothing (rule 15). The others: no dead zone. A +-30 m band (the pilot's instrument tolerance; the autopilot's is +-20 m, RVSM +-65 ft) was tried and made the hold vacuous: both controllers held within 0.1 m in still air, and the tracking cost was identically zero |
+| `e_floor` | 19.812 m (`plane`, Amendment 2: the +-65 ft band [RVSM], below), 30.48 m (`plane_energy` since `-v12`: the ACS +-100 ft, its levels being below RVSM airspace), 1.26 (`plane_sine`) | `plane` before Amendment 2 used 1 m, the resolution. The long-run mean \|error\| the shipped MPC holds in the test turbulence, lowest per seed (`scripts/measure_hold.py`, 2 seeds), floored at the 1 m barometric resolution: a hold the instrument cannot see is not a floor. `plane`: the resolution; the MPC holds 0.55 / 0.46 m (the cascaded PID 1.83 / 0.87; the expert 1.5 on held-out seeds). `plane_sine`: an earlier MPC's hold. The current one holds 0.53 / 0.53 m (the cascaded PID 45.4 / 44.7; the expert 1.9 on held-out seeds), below the resolution, and the resolution is within 1.5x of 1.26 m, so the floor stays (oracle audit, 2026-10). `plane_energy` (`-v3`): the MPC's 1.198 m between ladder steps, rounded; under that floor it holds 1.35 / 1.18 m (the cascaded PID 8.5 / 12.1). It was 4.55 m, an earlier MPC's hold taken before its moves toward the next target were separated from its hold. Upper bounds otherwise |
+| `e_tol` | 0; 19.812 m on `plane`, 30.48 m on `plane_energy` | `plane` (Amendment 2): +-65 ft [RVSM A.4.1.4], inside which precision earns nothing (rule 15); `plane_energy` since `-v12`: +-100 ft [ACS IR.III.B.S4], below RVSM airspace. The others: no dead zone. A +-30 m band (the pilot's instrument tolerance; the autopilot's is +-20 m, RVSM +-65 ft) was tried and made the hold vacuous: both controllers held within 0.1 m in still air, and the tracking cost was identically zero |
 | `tracking_exponent` | 2 | quadratic outside the tolerance |
 | `c_hold` | 5.06 m/s (`plane`), 8.15 (`plane_sine`), 5.23 (`plane_energy`) | airspeed deviation from `target_speed` while holding, the cascaded PID's (`scripts/measure_hold.py`), the better controller on speed when it was the expert. The MPC holds 5.13 and 8.25 m/s on `plane` and `plane_sine`, where its throttle is the PID's own airspeed loop once it holds, and 19.6 on `plane_energy`, where it plans the throttle itself |
 | `running_weight` | 1 | the speed term stands in for fuel; sweep 0.5 / 1 / 2 |
@@ -1017,7 +1019,9 @@ old weights are read only by it).
 ## Readings
 
 The observation reports the aircraft through its instruments, with the target
-altitude and commanded airspeed exact (`docs/proposals/measurement-noise.md`).
+altitude exact (`docs/proposals/measurement-noise.md`). The commanded airspeed is
+the schedule at the altitude read, as the 3D aircraft's, since plane-v9,
+plane_energy-v12 and plane_sine-v8 (the aircraft v2 batch, below).
 `sensor_noise_scale = 0` gives the noise-free task, rounding included.
 
 | reading | sigma | step | instrument | status | source |
@@ -1102,3 +1106,45 @@ stream".
 In a window nothing changes: `stream_mode` is off, and the scored windows are
 bit-identical to `ad6ece5`'s in observation, reward and trips, with params traced
 and constant, on bob and on the Mac (PR description).
+
+## The aircraft v2 batch (2026-12-25)
+
+The owner's decision of 2026-12-25 on the research-grade audit: a flaw in a
+frozen task is fixed now, in a new version. What changed on the 2D aircraft:
+
+- **The commanded airspeed is the schedule at the altitude read** (plane-v9,
+  plane_energy-v12, plane_sine-v8; audit tasks-aircraft-8). Worked out on the
+  true altitude, channel 9 told that altitude past the altimeter: at FL290 to
+  FL350 the M 0.78 target falls 0.0034 m/s per metre, a slope that pins the height to
+  a few millimetres in float32 against the altimeter's 0.2 m and 1 ft step.
+  The 3D aircraft read the commanded airspeed this way from the start.
+- **plane_energy holds the ACS +-100 ft** [ACS IR.III.B.S4] (plane_energy-v12;
+  audit tasks-aircraft-7): plane_energy's levels, 3 400 to 7 300 m, are below the RVSM
+  airspace where +-65 ft applies. `e_floor` and `e_tol` are 30.48 m and the
+  failure cost follows the band, ((12 192 - 30.48) / 30.48)^2 = 159 201.
+- **plane_energy's light zone is derived at the task's middle level**: 0.562 m/s, the
+  sharp-edged gust load at 5 350 m on the 290 KCAS schedule (M 0.602, 192.1 m/s)
+  on the airplane's own lift slope, 5.56 /rad of swept wing plus 0.64 of tail,
+  so dn/dw = 0.0718 g per m/s and 0.2 g peak to peak a minute needs 0.562 m/s.
+  The class default, 0.55, was derived at 5 500 m on Prandtl-Glauert's slope.
+- **TECS constants measured where each task flies** (audit tasks-aircraft-1;
+  decision D9, docs/proposals/expert-protocols-aircraft.md). The old set came
+  from a flight test at 230 m/s at 3 500 to 7 500 m on the plant before
+  Amendment 5, and demanded 8 m/s of climb where the plant now keeps 1.2 at
+  FL350. ArduPilot's flight test (`scripts/tune_aircraft_guidance.py --levels`)
+  at each task's levels and speeds, at 73.5 t and the sorties' 78 t, sets three
+  sets (`plane.experts_tecs`): `climb_max` the full-throttle climb at the highest
+  level and heaviest mass, as measured; `sink_max` at most the idle sink at the
+  lowest level; `sink_min` and `thr_trim` at the middle level and 73.5 t.
+
+| Set | Tasks | `climb_max` | `sink_max` | `sink_min` | `thr_trim` |
+|---|---|---|---|---|---|
+| `AIRLINER_CRUISE` | `plane`, `wake_surf` | 1.18 m/s (FL350, 73.5 t) | 10.0 | 14.69 (FL330) | 0.68 |
+| `AIRLINER` | `plane_sine`, `plane_energy`, `plane3d_heading`, `_circle`, `_figure8` | 4.25 (8 000 m, 78 t) | 9.8 (3 000 m, 78 t) | 12.07 (5 500 m) | -0.09 |
+| `AIRLINER_HOLD` | `plane3d_racetrack` | 4.51 (8 000 m, 78 t) | 6.4 (3 000 m) | 7.72 (5 500 m) | -0.23 |
+
+  `tests/plane/test_tecs_envelope.py` flies each expert's plant at the corners
+  of the expert's envelope and checks the rules. The 2D and 3D airframes measure alike at the same level
+  and speed. `make_plane_pid_controller` keeps the class band's set, and
+  `plane`'s expert is `make_plane_cruise_pid_controller`.
+

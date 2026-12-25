@@ -354,7 +354,7 @@ aileron reads the wake's rolling moment. With `sensor_noise_scale` 0 the station
 exact. How fast the error moves is not in the sources, so it is held.
 
 **The crossing** (`crossing_trips`). The follower's centreline inboard of the near
-vortex, `b0 / 2` = 14.1 m from the wake's centreline, with the vortex within half a
+vortex, `b0 / 2` = 13.4 m from the wake's centreline, with the vortex within half a
 span of its own height (ours: further up or down it flies over or under the wake), is
 a wake crossing and trips the plant: NASA's Gulfstream flights had ten, rated uncomfortable and to be avoided on
 passenger flights, and one ended a test point [REALITY.md, N4 III.D, VI.D; N1 V.A]. It is
@@ -526,9 +526,10 @@ not the flight it came from:
   goal ([TM-2002-210729](https://ntrs.nasa.gov/api/citations/20030005820/downloads/20030005820.pdf)).
   The route turns on most legs at up to 30 deg of bank, so this limit is asked of
   flight its source says it did not cover.
-- **The span is not settled.** The plant's `wingspan` is 35.8 m, on which the same
-  ratio gives 8.9 m. NASA gives the F/A-18's as 37.5 ft, 11.4 m, not 12.3 m, which
-  gives 9.1 m on 34.1 m ([TM-2003-210734](https://ntrs.nasa.gov/api/citations/20030075684/downloads/20030075684.pdf)).
+- **The span.** The A320's `wingspan` was 35.8 m then, on which the same ratio
+  gives 8.9 m; it is the A320-233's 34.1 m since the aircraft v2 batch
+  (2026-12-25), on which NASA's F/A-18 span, 37.5 ft, 11.4 m, not 12.3 m, gives
+  9.1 m ([TM-2003-210734](https://ntrs.nasa.gov/api/citations/20030075684/downloads/20030075684.pdf)).
 - **Its geometry fits.** NASA's trail positions run 2 to 6.6 spans, and these
   slots 4.4 to 8.8.
 
@@ -769,3 +770,31 @@ response at the AFF point, a damping of 0.8 on every axis.
 
 Checked on training seeds 100-103 [slot loops]: along track at 0.45 and across at
 0.5 each diverge on a seed, while 0.3 and 0.4 hold every one.
+
+## The aircraft v2 batch: `wake_surf-v5` (2026-12-25)
+
+The owner's decision of 2026-12-25 on the research-grade audit: a flaw is fixed
+now, in a new version. `wake_surf` is parked, so the fixes land as wake_surf's
+next version:
+
+- **Levels under the ceiling** (audit tasks-aircraft-3). The pair cruises at
+  FL310 to FL350 (FL330 to FL370 before), and a sortie's level stays under the
+  heavier aircraft's recommended maximum altitude [SF21 p. 5], as `plane`'s
+  levels do: FL350 at 73.5 t and FL330 at 78 t, linear between
+  (`ceiling_levels`), under the plant's 300 ft/min ceiling at M 0.78, 35 200 ft
+  at 73.5 t and 33 600 ft at 78 t (plane/PHYSICS.md, Amendment 5). FL370 was
+  above that ceiling at every mass the sorties draw.
+- **One wing** (audit tasks-aircraft-9). The A320-233's 34.1 m span, the span the
+  A320's aspect ratio uses (35.8 m before): `b0 = pi b / 4` = 26.8 m, the crossing
+  distance `b0 / 2` = 13.4 m, the station 1.38 spans = 47.1 m from the wake's
+  centreline. At a fixed number of spans the upwash goes as `Gamma / b0`, so as
+  `1 / b^2`, 10 % up; the station still saves inside the 3.5 to 10 % the trials
+  sustained (`tests/patrol/test_wake_surf.py`).
+- **TECS figures measured in the cruise band** (audit tasks-aircraft-1). The
+  lead's autopilot (part of the plant, `AIRLINER_LEAD`) and the follower's
+  expert fly plane's cruise-band set: climb limit 1.18 m/s, the full-throttle
+  climb at FL350 and 73.5 t, idle sink 14.69 m/s and trim throttle 0.68 at FL330
+  (plane/PHYSICS.md, "The aircraft v2 batch"). The follower's own flight test
+  would put the follower in the lead's wake, so the figures are plane's, the same airframe
+  on the same schedule.
+
