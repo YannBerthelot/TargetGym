@@ -168,9 +168,8 @@ def state_x(s):
 
 def plane_model(env, p) -> TaskModel:
     if bool(p.speed_band_cost) or float(p.e_tol) != 0.0:
-        # ``plane`` since Amendment 2 scores bands (plane/PHYSICS.md); this
-        # model plans the earlier quadratic cost. Its room is "not measured"
-        # (charter rule 9) until the oracle is rebuilt on the new score.
+        # This model plans the pre-Amendment-2 quadratic cost; the band score
+        # needs the oracle rebuilt (charter rule 9: room "not measured").
         raise NotImplementedError(
             "the 2D oracle plans the pre-Amendment-2 cost; "
             f"{env.registry_name}'s band score needs the oracle rebuilt"
@@ -220,9 +219,8 @@ def plane_model(env, p) -> TaskModel:
     )  # fmt: skip
 
 
-#: Iterations a solve may take, over the shared solver's 150. On the attitude
-#: loop's re-tuned gain (Ki_theta 0.0318) plane_sine's cold solve from seed 100
-#: takes 245 to reach 1e-8 on JAX 0.11.2 and 218 on 0.6.2 (flanders, 2026-12-19).
+#: Iterations a solve may take, over the shared solver's 150: plane_sine's cold
+#: solve from seed 100 needs about 245 to reach 1e-8.
 MAX_ITER = 500
 
 

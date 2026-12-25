@@ -3,7 +3,7 @@
 Kept apart from the expert (``experts.py``) so that each has a fingerprint of
 its own (``provenance.oracle_fingerprint``). Version 8 ships no oracle on the
 shared solver: none is written for two moves and the production score, and
-0.8.0 does not need one (owner, 2026-11-24; registry, ``baselines_note``).
+the task does not need one (registry, ``baselines_note``).
 """
 
 import math
@@ -28,15 +28,11 @@ def ceiling_margins(state, p):
 
 # -- The observation-only MPC (v1 item 5) ------------------------------------------
 
-#: What the filter estimates (``estimation.Estimator``): the reactant, which no
-#: analyser reads [REALITY.md]; the two temperatures and their instruments'
-#: history, the thermowell's lag and the jacket outlet's 2 min; the two hidden
-#: upsets, the activity lost (``event_size[1]``) and the feed's rise in reactant
-#: (``event_size[3]``), each held by the filter's model as a step that has already
-#: happened (``_known``), so a scheduled upset is never foreseen; and the feed's
-#: temperature, through its day's phase (``feed_phase``), which the model holds
-#: still over a plan. Left out, its error lands on the activity: on S1's 40 % loss
-#: the filter then held 48 % lost, eight of its stated spreads off.
+#: What the filter estimates (``estimation.Estimator``): the reactant (no
+#: analyser reads it), the two temperatures with their instruments' history, the
+#: two hidden upsets (``event_size[1]``, ``event_size[3]``) and the feed's
+#: temperature through its day's phase (``feed_phase``). Each upset is held as a
+#: step that has already happened (``_known``), so no upset is foreseen.
 FILTERED = (
     "C_a", "T", "T_j", "sensor_history", "event_size[1]", "event_size[3]",
     "feed_phase",
@@ -192,9 +188,9 @@ class ProductionMPC:
 
 
 def observation_only_mpc(env, params, plan, **kwargs):
-    """The MPC on the observation (v1 item 5, as the owner read it on 2026-11-28),
-    the line ``scripts/record_v1.py`` records: :class:`ProductionMPC` on ``plan``,
-    the planner's params, fed the shared estimator's belief in place of the true
+    """The MPC on the observation (v1 item 5), the line
+    ``scripts/record_v1.py`` records: :class:`ProductionMPC` on ``plan``, the
+    planner's params, fed the shared estimator's belief in place of the true
     state (``estimation.ObservationOnly``). Neither the filter nor the plan knows
     the scenario's event (``without_events``): the filter reads the disturbances
     the observation shows (``FILTERED``, ``random_walks``). ``params`` is the run's

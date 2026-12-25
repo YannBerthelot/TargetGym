@@ -279,7 +279,7 @@ confirmed on a second fetch.
   PDF pp. about 172 and 181]. A specialty polyethylene line averaged 2
   transitions a month [ST5, a vendor case study; the process is not stated].
   On those figures a grade holds about two weeks and the move between grades
-  takes 1 to 3 h. A grade is a held level (owner, 2026-11-11): the plant runs
+  takes 1 to 3 h. A grade is a held level: the plant runs
   on 513 or 537 K [L1, p. 3], and a grade change moves it to the other, where
   it holds until the next, about 2 a month. The stream's `grade_change`
   regime is the transition, 2 h (ours, the middle of 50 min to 3 h 5 min), so

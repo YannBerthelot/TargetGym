@@ -79,15 +79,7 @@ class CementKilnParams(EnvParams):
     max_steps_in_episode: int = 700  # 5.8 h at dt = 30 s
 
     # ---- Reward (docs/reward-shaping.md; version 2) ----
-    # Floor: the shipped MPC's long-run mean free-lime error under the shipped
-    # raw-meal disturbance, 4.9e-5 (fraction; the lowest of three seeds,
-    # 4.9 / 6.5 / 8.4e-5, PID 7.0-10.1e-4) over 1560 hold steps after a
-    # 180-step burn-in, `scripts/measure_hold.py`; an upper bound on the
-    # achievable floor. That is the current oracle,
-    # planning on the mean feed with a larger sampling budget; it held 3.3e-4
-    # before. e_tol = 0 provisionally: the free-lime specification band comes
-    # from the plant's quality system and is to be supplied. Fuel above the
-    # hold-phase rate (1.824 kg/s, PID; MPC 1.790) is charged at weight 1.
+    # Floor 4.9e-5 and no tolerance band (PHYSICS.md, Code comment notes).
     reward_version: int = 2
     # The MPC holds 4.9e-5 in the shipped disturbance, below the 5e-4 free-lime
     # assay resolution: the instrument sets the scale.
@@ -98,13 +90,12 @@ class CementKilnParams(EnvParams):
     running_weight: float = 1.0
     #: A tripped kiln's cost per step: the clinker it does not make, the nominal
     #: raw meal less its carbonate's CO2 (``clinker_rate``) at ``clinker_value``,
-    #: 35.1 kg/s x 30 s x EUR 58.8/t (v1 money score, owner 2026-12-05).
+    #: 35.1 kg/s x 30 s x EUR 58.8/t (v1 money score).
     failure_cost: float = 61.938
     #: Restart time priced into a trip (``reward.trip_cost``; 24 h at 30 s steps).
-    #: Unsourced, kept by the owner on 2026-12-05 ("Keep 24 h, noted unsourced"):
-    #: FLSmidth's start-up patent brackets a restart's heat from a 3 h stop to the
-    #: 30 h preheat after re-bricking (US 4,910,684). Tripping never pays at 24 h
-    #: or 30 h; at the 3 h end it could (PHYSICS.md, Score).
+    #: Unsourced. FLSmidth's start-up patent brackets a restart's heat from a 3 h
+    #: stop to a 30 h preheat after re-bricking (US 4,910,684). Tripping never pays
+    #: at 24 h or 30 h (PHYSICS.md, Score).
     restart_steps: int = 2880
     #: Tracking cost per step at the floor, in the reward's units.
     #: The oracle's best hold: the lowest per-seed hold cost the shipped MPC
@@ -177,11 +168,8 @@ class CementKilnParams(EnvParams):
     # -- disturbance ----------------------------------------------------------
     feed_noise_std: float = 2.0  # kg/s stationary std of the feed swing
 
-    # -- task -----------------------------------------------------------------
-    #: The day's free-lime limit (state ``target_lime``), drawn per window: the
-    #: sourced span is 0.6 to 2.0 % (Lafarge US 5,650,005; Pretoria Portland
-    #: Cement US 6,790,034 rejects clinker above about 2 %), drawn in 1.0 to
-    #: 2.0 % (owner, 2026-12-05, "Drawn limit, agent's own margin").
+    # -- task --
+    #: The day's free-lime limit, drawn per window in 1.0 to 2.0 % (sourced span 0.6 to 2.0 %).
     target_lime_range: Tuple[float, float] = (0.010, 0.020)
     # Error scale for the MPC's tracking term, not read by ``compute_reward``.
     # See "Why the MPC does not minimise the reward" in docs/baselines.md.
@@ -190,31 +178,12 @@ class CementKilnParams(EnvParams):
     T_bz_min: float = 1620.0  # K  the kiln has gone cold: the charge stops
     #                                 clinkering and recovery takes hours,
     #                                 longer than an episode
-    #: Discharge free lime at which the kiln is running raw and trips
-    #: (provisional, 5 %). Below ``T_bz_min`` is not the only way to go cold:
-    #: at minimum fuel the burning zone holds just above it while free lime
-    #: climbs past 30 %, so without this limit a cold kiln was charged its
-    #: tracking cost for as long as it ran, and ``failure_cost`` (sized on
-    #: this 5 %) was worth only ~400 such steps.
+    #: Discharge free lime at which the kiln runs raw and trips (provisional,
+    #: 5 %); the burning zone alone cannot catch a cold kiln (PHYSICS.md, Code comment notes).
     lime_max: float = 0.05
-    # ``T_wall_max`` is gone. It terminated the episode 111 K above a
-    # refractory the contract says runs several hundred degrees too hot,
-    # because clinker coating is not modelled -- deviation D1 states plainly
-    # that the wall temperature "should not be read as a prediction". A live
-    # trip cannot rest on a disclaimed quantity, and it was not needed:
-    # ``T_bz_max`` already catches ring formation, which is where the kiln
-    # actually fails, and it is on the solid, which *is* validated.
-    # Zeroed for the 0.6 line: this phase scores setpoint tracking alone.
-    # A running cost is a real part of every one of these plants, but its
-    # weight against tracking accuracy is a design decision this library has
-    # not earned yet, and an arbitrary one turns a tracking benchmark into a
-    # multi-objective problem whose Pareto point nobody chose. The glass
-    # furnace showed the cost of getting it wrong: its MPC sat 6 K cold with
-    # fuel at minimum 80% of the time, because a 0.1 fuel weight against a
-    # quadratic tracking surrogate made that the optimum of the objective it
-    # was given. The field and the term stay, so a weight can be restored
-    # once there is a defensible way to set it. See docs/roadmap.md.
-    fuel_weight: float = 0.0  # was 0.05
+    # No wall-temperature trip and no fuel weight: the wall temperature is
+    # not validated, and tracking is scored alone (PHYSICS.md, Code comment notes).
+    fuel_weight: float = 0.0
     # -- money (v1 item 2; docs/proposals/v1-cement-kiln.md, P1 to P5) --------
     #: Coal delivered to a European port, ARA CIF 2024 (IEA, Coal 2025, Prices
     #: and costs), USD per t at 6,000 kcal/kg NAR, 25.1208 GJ/t.
@@ -226,82 +195,11 @@ class CementKilnParams(EnvParams):
     co2_price: float = 64.8  # EUR/t, EU allowance, 2024 average (EEA)
     #: Clinker, extra-EU import value 2024 (Eurostat DS-045409, CN 25231000).
     clinker_value: float = 58.8  # EUR/t
-    #: Off-spec clinker, whole value over the limit (owner, 2026-12-05,
-    #: "Whole value if room holds both ends"), unsourced; and the bracket's low
+    #: Off-spec clinker, whole value over the limit, unsourced; and the bracket's low
     #: end, EUR per t per percent of free lime over the limit (-2 % strength
     #: per +1 % free lime, Alsop via ZKG 1/2021), 0 as scored.
     off_spec_value: float = 58.8  # EUR/t
     off_spec_per_percent: float = 0.0  # EUR/t per % free lime over the limit
-
-
-#: Units of the CementKilnParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "reward_version": "-",
-    "e_floor": "-",
-    "e_tol": "-",
-    "tracking_exponent": "-",
-    "c_hold": "kg/s",
-    "running_weight": "-",
-    "failure_cost": "EUR",
-    "restart_steps": "steps",
-    "rho_floor_tracking": "reward",
-    "rho_floor": "reward",
-    "diameter": "m",
-    "length": "m",
-    "slope": "-",
-    "n_zones": "-",
-    "w_bed_gas": "m",
-    "w_wall_gas": "m",
-    "w_wall_bed": "m",
-    "refractory_thickness": "m",
-    "rho_refractory": "kg/m^3",
-    "cp_refractory": "J/(kg K)",
-    "U_shell": "W/(m^2 K)",
-    "raw_meal_nominal": "kg/s",
-    "caco3_fraction": "-",
-    "calcination_upstream": "-",
-    "cp_solid": "J/(kg K)",
-    "cp_gas": "J/(kg K)",
-    "bulk_density": "kg/m^3",
-    "angle_of_repose": "deg",
-    "h_calcination": "J/kg",
-    "h_clinkerisation": "J/kg",
-    "A_calcination": "1/s",
-    "E_calcination": "J/mol",
-    "A_clinker": "1/s",
-    "E_clinker": "J/mol",
-    "fuel_lhv": "J/kg",
-    "air_fuel_ratio": "-",
-    "excess_air": "-",
-    "flame_length": "m",
-    "emissivity_gas": "-",
-    "h_convective": "W/(m^2 K)",
-    "h_wall_bed": "W/(m^2 K)",
-    "T_feed": "K",
-    "T_secondary_air": "K",
-    "T_ambient": "K",
-    "fuel_min": "kg/s",
-    "precision_floor": "-",
-    "fuel_max": "kg/s",
-    "rpm_min": "rpm",
-    "rpm_max": "rpm",
-    "fuel_nominal": "kg/s",
-    "rpm_nominal": "rpm",
-    "feed_noise_std": "kg/s",
-    "lime_band": "-",
-    "T_bz_max": "K",
-    "T_bz_min": "K",
-    "lime_max": "-",
-    "fuel_weight": "-",
-    "coal_price_usd": "USD/t",
-    "coal_price_basis": "J/t",
-    "usd_per_eur": "USD/EUR",
-    "co2_factor": "t/J",
-    "co2_price": "EUR/t",
-    "clinker_value": "EUR/t",
-    "off_spec_value": "EUR/t",
-    "off_spec_per_percent": "EUR/t per %",
-}
 
 
 @struct.dataclass
@@ -621,12 +519,8 @@ def discharge_lime(state: CementKilnState):
     return state.lime[-1]
 
 
-# Deliberately not jitted. It was decorated with
-# ``@partial(jax.jit, static_argnames=["params"])``, which keys the compilation
-# cache on the params object: a fresh ``Params(...)`` -- what every sweep, tuner
-# and MPC builds -- was a cache miss and a full recompile, measured at ~1600x the
-# cost of a cached call. Callers that want it fused already jit ``step_env``,
-# which traces this inline.
+# Not jitted: a jit keyed on the params object recompiles for every fresh
+# ``Params`` (PHYSICS.md, Code comment notes). Callers jit ``step_env``.
 def get_obs(state: CementKilnState, params: CementKilnParams):
     """Plant instrumentation only.
 

@@ -202,7 +202,7 @@ costs (2 - 1) / 0.01 = 100 kmol of boilup. With energy this cheap the
 bottoms pay to be over-purified, as D8 finds for Column A (its region with the
 bottoms' spec inactive).
 
-The same premium prices the distillate's give-away (owner, 2026-11-23). D8's
+The same premium prices the distillate's give-away. D8's
 margin pays the distillate on what is drawn, so purity past the spec is
 product not sold: at purity y the distillate holds D y of light key, which at
 the spec's purity is D y / spec of on-spec product, D (y - spec) / spec more
@@ -217,8 +217,7 @@ Off-spec distillate sells a grade down, 1.5 / 35.5 of its 2 $/mol (section 3,
 top product a third lower [D10, Table 1], but those are assumed prices of a
 debutanizer, so the splitter's own grades are kept.
 
-The bottoms' spec is a product spec [D4, Table 1], held binding (owner,
-2026-11-29): the recorded expert never leaves it and the MPC only briefly,
+The bottoms' spec is a product spec [D4, Table 1], held binding: the recorded expert never leaves it and the MPC only briefly,
 charged 0.00002 kmol of boilup a step, so its charge trades almost nothing
 against another goal and needs no price source. Off-spec bottoms are charged the
 second pass's boilup, in a term of their own, `reprocess`, so that the
@@ -270,13 +269,13 @@ realistic drums, against family ranges: each source span pooled over Column A
 | Product limits are zones | [D4, Table 1] | pass |
 | Inside spec, less boilup scores better | [D4, p. 5] | pass |
 
-**Test 3 (owner, 2026-11-12).** At D1's own 0.0027 kmol/min step the column
+**Test 3.** At D1's own 0.0027 kmol/min step the column
 is already nonlinear: the boilup step's steady effect on xD is 1.50 times the
 reflux step's, where eq. 31's linear gains give 0.98. D1's Fig. 5 draws the
 same asymmetry. "Almost the same" is the linear statement, so the test checks
 it on a step a hundredth of D1's, and Fig. 5 at D1's own step.
 
-**Test 4 (owner, 2026-11-12).** With D2's drums the internal-flow response is
+**Test 4.** With D2's drums the internal-flow response is
 slower: the 32.1 kmol condenser adds about 10 min of lag on yD. D1 gives no
 figure with liquid flow dynamics, and Column A itself misses a quarter (0.28),
 so "much faster" reads under half (ours).
@@ -345,7 +344,7 @@ scenario's step schedule, which is in the state. Not run.
 ## 13. Cold review of the restated ranges
 
 A reviewer with no context read REALITY.md, D1's text and the three tests,
-without their results (2026-11-08). Its fixes set the ranges of section 9:
+without their results. The fixes set the ranges of section 9:
 
 - Test 2: the lower end is the decay time of D4's G2, 2 / 0.01688 = 118.5 min,
   which matches D4's 118.6 min term and D3's 2 h, not its 100 min natural
@@ -477,7 +476,6 @@ benchmark's time-in-band KPI.
 
 ## Written exception to check 2
 
-The credibility check on a sourced real figure has nothing to read here. The
-owner accepted a class exception on 2026-11-06: no published figure could be
+The credibility check on a sourced real figure has nothing to read here. A class exception applies: no published figure could be
 found or opened after two searches with a re-fetch check
 (docs/proposals/industrial-fixes.md).

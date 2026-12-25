@@ -146,7 +146,7 @@ class StreamEnv(environment.Environment):
         self._event_p = jnp.asarray(rates)
         self._expected = float(rates[pin] * scored) if pin is not None else 0.0
         # A scoring run plans the floor or the ceiling of its expected count: fewer
-        # slots would drop events without a word (owner, 2026-11-12).
+        # slots would drop events without a word.
         most = int(np.ceil(self._expected))
         if self._max_events < most:
             raise ValueError(
