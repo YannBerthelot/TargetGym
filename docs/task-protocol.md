@@ -26,8 +26,8 @@ items below. Each task becomes v1 on its own, as it passes.
 7. **Speed.** An episode runs in under a second on a CPU.
 8. **Card and ID.** One task card and a Gymnasium ID.
 9. **Freeze.** The task is frozen at v1 in a fresh namespace,
-   `TargetGym/<task>-v1`, with a CI guard. Any later change becomes v2 beside
-   it. Today's version stamps become development stamps in the CHANGELOG.
+   `TargetGym/<task>-v1`, with a CI guard. Any later change makes the task
+   v2. Today's version stamps become development stamps in the CHANGELOG.
 
 The foresight ceiling may still be reported beside a task's numbers, as
 context.
@@ -99,8 +99,13 @@ freeze (added 2026-12-08).
 This amends item 9 (owner, by picker, 2026-12-25: "Re-stamp if proven
 identical"). Stamps hash source code, so a refactor moves them even when no
 number changes. A task then keeps its version and its records if a proof shows
-that its computation is unchanged. Any other change is still a new version
-beside the old one, recorded again.
+that its computation is unchanged. Any other change is still a new version,
+recorded again.
+
+A later reading of item 9 (owner, by picker, 2026-12-25: "Retire v1, error
+names v2"): the release that ships a task's v2 retires its v1. The v1 manifest
+stays in the package as a superseded record, and making `TargetGym/<task>-v1`
+raises an error that names `<task>-v2` and the last release that runs v1.
 
 The proof is `scripts/prove_identity.py prove --base <commit> --label <name>`.
 It runs on bob, since it compiles every planner. It compares the base commit

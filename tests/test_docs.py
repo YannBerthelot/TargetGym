@@ -40,6 +40,7 @@ from target_gym import charter, reference, registry, v1
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 GENERATOR = ROOT / "scripts" / "generate_env_reference.py"
+NOTEBOOK = ROOT / "notebooks" / "quickstart.ipynb"
 
 BLOCK = re.compile(r"^```python\n(.*?)^```", re.MULTILINE | re.DOTALL)
 # Every fence, so that a closing fence is never read as an opening one.
@@ -836,3 +837,108 @@ def test_a_cost_increase_is_printed_with_its_interval_in_its_convention():
     more = f"{-100 * line['saving']:,.0f} % more than the reference"
     interval = f"[{-100 * hi:+,.0f} %, {-100 * lo:+,.0f} %]"
     assert f"{more} {interval}" in text, (more, interval)
+
+
+# --- the first seven steps (docs stream, 2026-12-25) -------------------------
+#
+# Contract (pilot's brief for the docs stream): getting-started.md holds the
+# seven steps a researcher takes first, each one short runnable example that
+# the docs tests run; the README and the docs home link each step; an example
+# lives in one place only.
+
+_STEPS = DOCS / "getting-started.md"
+
+
+def _slug(heading: str) -> str:
+    """The anchor MkDocs' toc and GitHub both give a heading: lower case, code
+    marks and other punctuation dropped, spaces to hyphens."""
+    text = re.sub(r"[^\w\s-]", "", heading.lower())
+    return re.sub(r"\s+", "-", text.strip())
+
+
+def _step_sections() -> list[tuple[str, str]]:
+    """Each numbered step's heading and its section's text."""
+    text = _STEPS.read_text()
+    parts = re.split(r"^## (\d\. .+)$", text, flags=re.M)[1:]
+    return [
+        (heading, body.split("\n## ")[0])
+        for heading, body in zip(parts[::2], parts[1::2])
+    ]
+
+
+def test_getting_started_gives_the_seven_steps_in_order():
+    numbers = [int(heading.split(".")[0]) for heading, _ in _step_sections()]
+    assert numbers == list(range(1, 8)), numbers
+
+
+def test_each_step_is_one_example_the_docs_tests_run():
+    assert len(_step_sections()) == 7
+    for heading, body in _step_sections():
+        blocks = BLOCK.findall(body)
+        assert len(blocks) == 1, (heading, len(blocks))
+        assert not blocks[0].lstrip().startswith("# doc: skip"), heading
+
+
+@pytest.mark.parametrize(
+    "page, target",
+    [("README.md", "docs/getting-started.md"), ("docs/index.md", "getting-started.md")],
+)
+def test_the_readme_and_the_docs_home_link_every_step(page, target):
+    links = re.findall(rf"\]\({re.escape(target)}#([\w-]+)\)", (ROOT / page).read_text())
+    assert len(links) == 7 and links == [_slug(h) for h, _ in _step_sections()], links
+
+
+def test_a_step_example_lives_in_one_place():
+    steps = {" ".join(BLOCK.findall(body)[0].split()) for _, body in _step_sections()}
+    copies = [
+        path.relative_to(ROOT).as_posix()
+        for path in _pages()
+        if path != _STEPS
+        for code in _runnable_blocks(path)
+        if " ".join(code.split()) in steps
+    ]
+    assert len(steps) == 7 and not copies, copies
+
+
+# --- the planners and the v1 retirement (docs-ux-6, owner 2026-12-25) --------
+
+
+def _planner_rows() -> dict[str, set[str]]:
+    """The MPC table of baselines.md: each planner and the tasks it names."""
+    table = (DOCS / "baselines.md").read_text().split("| Planner | Tasks |")[1]
+    rows = {}
+    for line in table.split("\n")[2:]:
+        if not line.startswith("|"):
+            break
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        rows[cells[0]] = _tasks(cells[1])
+    return rows
+
+
+def test_the_baselines_page_puts_every_task_under_its_planner():
+    rows = _planner_rows()
+    named = sorted(t for tasks in rows.values() for t in tasks)
+    assert named == sorted(_NAMES), "each registered task is in exactly one row"
+    (shared,) = [tasks for name, tasks in rows.items() if "interior-point" in name]
+    assert shared == _on_the_shared_solver()
+    assert rows["None"] == _without_mpc()
+
+
+def test_the_baselines_page_counts_the_mpcs():
+    text = " ".join((DOCS / "baselines.md").read_text().split())
+    have, of = re.search(r"(\d+) of the (\d+) also ship an MPC", text).groups()
+    assert (int(have), int(of)) == (len(_NAMES) - len(_without_mpc()), len(_NAMES))
+
+
+def test_no_page_keeps_v1_scored_beside_v2():
+    """Owner, 2026-12-25 ("Retire v1, error names v2"): the release that ships
+    a task's v2 retires its v1, so no page promises v1 beside v2."""
+    pages = [*_CLAIM_PAGES, NOTEBOOK]
+    wrong = [
+        f"{path.relative_to(ROOT)}: {m.group(0)}"
+        for path in pages
+        for m in re.finditer(
+            r"v2`? beside it|one more release", " ".join(path.read_text().split())
+        )
+    ]
+    assert not wrong, wrong
