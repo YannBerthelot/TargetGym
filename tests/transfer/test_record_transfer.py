@@ -315,3 +315,16 @@ def test_an_episode_costs_what_the_certified_evaluator_gives_it(script, tmp_path
     # float32 rewards summed step by step and in a scan: a few ulps apart.
     assert row["cost"] == pytest.approx(want.mean, rel=1e-5)
     assert row["trip"] == want.trip_rate
+
+
+def test_a_job_reports_its_progress_to_labd_where_it_has_a_file(
+    script, tmp_path, monkeypatch
+):
+    # labd reads $LAB_PROGRESS, replaced whole, as {"done": k, "total": n}.
+    path = tmp_path / "progress.json"
+    monkeypatch.setenv("LAB_PROGRESS", str(path))
+    script._progress(3, 8)
+    assert json.loads(path.read_text()) == {"done": 3, "total": 8}
+    monkeypatch.delenv("LAB_PROGRESS")
+    script._progress(4, 8)  # no file to write: nothing happens
+    assert json.loads(path.read_text()) == {"done": 3, "total": 8}

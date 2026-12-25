@@ -124,8 +124,15 @@ def run(a) -> None:
     if a.lines:
         keep = [k.strip() for k in a.lines.split(",")]
         chosen = {k: v for k, v in chosen.items() if k in keep}
+    total, count = len(chosen) * len(certified.weights(a.task)), [0]
+
+    def done(_scenario):
+        count[0] += 1
+        _progress(count[0], total)
+
+    _progress(0, total)
     for name, policy in chosen.items():
-        r = runs(a.task, policy, plants, **kw)
+        r = runs(a.task, policy, plants, **kw, done=done)
         out.setdefault("methods", r["methods"])
         out["lines"][name] = {
             "design": row(certified.suite(a.task, r["design"]), blocks=True),

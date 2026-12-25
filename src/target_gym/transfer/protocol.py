@@ -59,6 +59,7 @@ def runs(
     replicates: int = 8,
     seed: int = 0,
     host_method: str | None = None,
+    done=None,
 ) -> dict:
     """``policy`` on the design model and on each of ``plants``, scenario by
     scenario (all of ``task``'s by default), each plant paired with the design
@@ -70,7 +71,8 @@ def runs(
     (``certified.sample`` and ``certified.paired``); a ``"+"`` method runs the
     design and every plant in one compiled ``certified.Evaluator``. A policy
     run on the host goes through ``certified.value`` and ``certified.gap``,
-    on ``host_method`` in place of ``method`` when it is given.
+    on ``host_method`` in place of ``method`` when it is given. ``done``, if
+    given, is called with each scenario's name once that scenario is run.
     """
     hidden = [plant(p) for p in plants]
     scenarios = list(certified.weights(task) if scenarios is None else scenarios)
@@ -103,6 +105,8 @@ def runs(
         out["methods"][s], out["design"][s] = design.method, design
         for i in range(len(hidden)):
             out["values"][i][s], out["gaps"][i][s] = values[i], gaps[i]
+        if done is not None:
+            done(s)
     return out
 
 
