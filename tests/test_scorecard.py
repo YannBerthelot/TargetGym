@@ -156,7 +156,94 @@ def test_the_result_keeps_every_episode_it_read(expert_on_hvac):
         assert sum(ep["policy_trips"]) == row["policy_trips"]
         assert len(ep["policy_travel"]) == len(ep["policy_reversals"]) == len(SEEDS)
     json.dumps(out["episodes"])
-    assert set(out["trip_split"]) >= {"policy_trip_share", "saving_trip_free"}
+    # The trip split is the one its kept episodes give.
+    weights = {r["scenario"]: r["weight"] for r in out["scenarios"]}
+    assert out["trip_split"] == scorecard.trip_split(out["episodes"], weights)
+
+
+# --- The trip-separated split beside the headline (audit of 2026-12-25,
+# rl-api-15; owner, 2026-12-25: "Approve all", the recommended answer: add the
+# decomposition, no cross-task aggregate). Contract: ``score`` adds
+# ``trip_split``, ``trip_split(costs, weights)`` on the episodes it read,
+# which says how much of the comparison is crashes and how much is holding:
+#   - ``policy_trip_share`` and ``reference_trip_share``: the weighted share of
+#     episodes with a trip, over seeds (and runs);
+#   - ``saving_trip_free``: the saving over the seed pairs where neither side
+#     tripped (each run paired with the reference's seed on an agent), with
+#     ``trip_free_weight``, the operating-time share of the scenarios that
+#     have such a pair, the weights renormalised over those;
+#   - ``policy_cost_from_trips``: the share of the policy's weighted J that
+#     comes from its episodes with a trip.
+# It is descriptive: the trip-free pairs are chosen by the outcome.
+
+
+def _trip_costs():
+    return {
+        "a": {
+            "policy": [1.0, 10.0],
+            "reference": [2.0, 2.0],
+            "policy_trips": [0, 1],
+            "reference_trips": [0, 0],
+        },
+        "b": {
+            "policy": [3.0, 3.0],
+            "reference": [4.0, 6.0],
+            "policy_trips": [0, 0],
+            "reference_trips": [0, 1],
+        },
+    }
+
+
+def test_the_trip_split_separates_crashes_from_holding():
+    split = scorecard.trip_split(_trip_costs(), {"a": 0.75, "b": 0.25})
+    # Trip shares: a 1 of 2 policy episodes, b 1 of 2 reference episodes.
+    assert split["policy_trip_share"] == pytest.approx(0.75 * 0.5)
+    assert split["reference_trip_share"] == pytest.approx(0.25 * 0.5)
+    # Trip-free pairs: a seed 0 (1 against 2), b seed 0 (3 against 4).
+    assert split["saving_trip_free"] == pytest.approx(1 - 1.5 / 2.5)
+    assert split["trip_free_weight"] == pytest.approx(1.0)
+    # J_policy = 0.75 * 5.5 + 0.25 * 3 = 4.875, of which 0.75 * 10 / 2 = 3.75
+    # comes from the tripped episode.
+    assert split["policy_cost_from_trips"] == pytest.approx(3.75 / 4.875)
+
+
+def test_the_trip_split_normalises_the_weights():
+    split = scorecard.trip_split(_trip_costs(), {"a": 3.0, "b": 1.0})
+    assert split["policy_trip_share"] == pytest.approx(0.75 * 0.5)
+    assert split["policy_cost_from_trips"] == pytest.approx(3.75 / 4.875)
+
+
+def test_an_agents_trip_split_pairs_each_run_with_the_reference():
+    costs = {
+        "a": {
+            "policy": [[1.0, 10.0], [2.0, 4.0]],
+            "reference": [2.0, 3.0],
+            "policy_trips": [[0, 1], [0, 0]],
+            "reference_trips": [0, 0],
+        }
+    }
+    split = scorecard.trip_split(costs, {"a": 1.0})
+    assert split["policy_trip_share"] == pytest.approx(0.25)
+    # Pairs (run 0, seed 0), (1, 0), (1, 1): policy 1 + 2 + 4, reference 2 + 2 + 3.
+    assert split["saving_trip_free"] == pytest.approx(0.0)
+    assert split["policy_cost_from_trips"] == pytest.approx(10 / 17)
+
+
+def test_a_scenario_without_a_trip_free_pair_leaves_the_trip_free_saving():
+    costs = _trip_costs()
+    costs["b"]["reference_trips"] = [1, 1]
+    split = scorecard.trip_split(costs, {"a": 0.75, "b": 0.25})
+    assert split["trip_free_weight"] == pytest.approx(0.75)
+    assert split["saving_trip_free"] == pytest.approx(1 - 1.0 / 2.0)
+
+
+def test_no_trip_free_pair_anywhere_gives_no_trip_free_saving():
+    costs = _trip_costs()
+    for row in costs.values():
+        row["reference_trips"] = [1, 1]
+    split = scorecard.trip_split(costs, {"a": 0.75, "b": 0.25})
+    assert split["trip_free_weight"] == 0.0
+    assert np.isnan(split["saving_trip_free"])
 
 
 @pytest.mark.medium

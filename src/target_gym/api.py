@@ -30,7 +30,7 @@ def make(name: str, scenario: str | None = None, **overrides):
 
     ``params`` is the scored configuration: on a scored task, its heaviest
     scenario, the one with the largest share of operating time in
-    :func:`list_scenarios` (as ``gymnasium.make("TargetGym/<task>-v1")``
+    :func:`list_scenarios` (as ``gymnasium.make`` on the task's scored id
     gives); on any other task, its default. ``scenario`` takes another of the
     task's scenarios, e.g. ``make("ph_neutralization", scenario="bad_day")``.
     Keyword ``overrides`` then replace single fields, e.g.

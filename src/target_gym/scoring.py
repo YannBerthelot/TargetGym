@@ -421,40 +421,6 @@ def _ratio_of(costs, names, w, key) -> float:
     return float(pol / ref) if ref > 0 else float("nan")
 
 
-def _trip_split(costs, names, w, xs, bs) -> dict:
-    """``headline``'s ``trip_split``: the trip shares, the saving on the seed
-    pairs where neither side tripped, and the share of the policy's J from its
-    episodes with a trip. ``xs`` are the policy's costs, ``(seeds,)`` or
-    ``(runs, seeds)``, ``bs`` the reference's, ``w`` the normalised weights."""
-    pol_share = ref_share = from_trips = j_pol = 0.0
-    clean_w, clean_pol, clean_ref = [], [], []
-    for wi, n, x, b in zip(w, names, xs, bs):
-        tx = np.asarray(costs[n]["policy_trips"]).reshape(x.shape) > 0
-        tb = np.asarray(costs[n]["reference_trips"]) > 0
-        pol_share += wi * tx.mean()
-        ref_share += wi * tb.mean()
-        from_trips += wi * np.mean(np.where(tx, x, 0.0))
-        j_pol += wi * x.mean()
-        clean = ~tx & ~np.broadcast_to(tb, x.shape)
-        if clean.any():
-            clean_w.append(wi)
-            clean_pol.append(x[clean].mean())
-            clean_ref.append(np.broadcast_to(b, x.shape)[clean].mean())
-    out = {
-        "policy_trip_share": float(pol_share),
-        "reference_trip_share": float(ref_share),
-        "trip_free_weight": float(sum(clean_w)),
-        "saving_trip_free": math.nan,
-        "policy_cost_from_trips": float(from_trips / j_pol) if j_pol > 0 else math.nan,
-    }
-    if clean_w:
-        cw = np.asarray(clean_w) / sum(clean_w)
-        ref = float(np.dot(cw, clean_ref))
-        if ref > 0:
-            out["saving_trip_free"] = float(1.0 - np.dot(cw, clean_pol) / ref)
-    return out
-
-
 def headline(costs, weights, tie: float = 0.0) -> dict:
     """A task's headline (charter J4): the frequency-weighted saving over the
     reference.
@@ -482,14 +448,7 @@ def headline(costs, weights, tie: float = 0.0) -> dict:
     means; with trips, ``beats_reference``: the interval above 0 and no more trips
     in any scenario (per run, on average); with travel and reversals,
     ``travel_ratio`` and ``reversal_ratio``, the policy's weighted mean over the
-    reference's, reported and never part of the verdict. With trips, also
-    ``trip_split``, which separates crashes from holding: each side's weighted
-    share of episodes with a trip (``policy_trip_share``,
-    ``reference_trip_share``), the saving over the seed pairs where neither side
-    tripped (``saving_trip_free``, on ``trip_free_weight`` of the operating time,
-    the scenarios with such a pair), and ``policy_cost_from_trips``, the share of
-    ``J_policy`` from its episodes with a trip. It is descriptive: the trip-free
-    pairs are chosen by the outcome.
+    reference's, reported and never part of the verdict.
     """
     names = list(costs)
     if set(weights) != set(names):
@@ -560,7 +519,6 @@ def headline(costs, weights, tie: float = 0.0) -> dict:
             for n in names
         )
         out["beats_reference"] = bool(ci[0] > 0 and fewer)
-        out["trip_split"] = _trip_split(costs, names, w, xs, bs)
     for key, label in (("travel", "travel_ratio"), ("reversals", "reversal_ratio")):
         if all(
             f"{s}_{key}" in costs[n] for n in names for s in ("policy", "reference")

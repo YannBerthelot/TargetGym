@@ -138,8 +138,8 @@ def test_every_scenario_is_pinned(task):
 # All eleven scored tasks (audit of 2026-12-25, rl-api-2 and rl-api-11; owner,
 # 2026-12-25: "Approve all", tg.make defaults to the heaviest scenario).
 # Contract: the README and comparing.md say ``tg.make(name)`` gives the task's
-# heaviest scenario, its scored configuration, as
-# ``gymnasium.make("TargetGym/<task>-v1")`` does; and ``tg.list_scenarios``
+# heaviest scenario, its scored configuration, as ``gymnasium.make`` on the
+# task's scored id does; and ``tg.list_scenarios``
 # gives the weights the score uses, which on the reactor are its four folded
 # scenarios. Overrides still replace single fields on top.
 
