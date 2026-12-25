@@ -1046,3 +1046,29 @@ def test_an_environment_page_cites_what_a_result_on_it_cites(name):
     entry = v1.frozen().get(name)
     want = entry["id"] if entry else f"{name}-dev{registry.get(name).version}"
     assert cell and cell.group(1) == want, (cell and cell.group(0), want)
+
+
+# --- wind_turbine's default certified method (audit oracle-7) ----------------
+
+#: Each page's sentence saying wind_turbine's default value has no standard
+#: error, true while ``certified.AUTO`` runs the task on its published seeds.
+_WIND_SEED_SET = {
+    "README.md": "`wind_turbine`\n  the default reads the scoring seeds exactly",
+    "docs/index.md": "`wind_turbine` the default reads the scoring seeds exactly",
+    "docs/known-limits.md": "On `wind_turbine` the default method reads the",
+}
+
+
+@pytest.mark.parametrize("page", sorted(_WIND_SEED_SET))
+def test_the_pages_give_wind_turbines_default_as_certified_runs_it(page):
+    """While wind_turbine's certified auto method reads its published seeds
+    (``seed_set``, standard error 0), the README, the docs home and known
+    limits say so beside their promise of a standard error; once the method
+    gives a standard error (the owner's move to MC), no page says it."""
+    from target_gym import certified
+
+    seed_set = certified.AUTO.get("wind_turbine") == "seed_set"
+    said = " ".join(_WIND_SEED_SET[page].split()) in " ".join(
+        (ROOT / page).read_text().split()
+    )
+    assert said == seed_set, (page, certified.AUTO.get("wind_turbine"))
