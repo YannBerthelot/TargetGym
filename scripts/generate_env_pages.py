@@ -493,7 +493,7 @@ def _baseline_section(spec, row: dict | None, scored: bool, fps: dict) -> str:
         ]
         if spec.baselines_note:
             lines.append(f"\n{spec.baselines_note}")
-        return "\n".join(lines + _degraded_notes(spec))
+        return "\n".join(lines)
     if not spec.has_pid:
         return f"No baseline ships for this environment. {spec.baselines_note or ''}".strip()
     # A record of another episode length is a retired plant's (glass_furnace's
@@ -563,28 +563,7 @@ def _baseline_section(spec, row: dict | None, scored: bool, fps: dict) -> str:
             "No MPC ships with this environment, so there is no recorded "
             f"comparison. {spec.baselines_note or 'A PID ships.'}"
         )
-    return "\n".join(lines + _degraded_notes(spec))
-
-
-def _degraded_notes(spec) -> list[str]:
-    # Both degradation notes are surfaced, not just the MPC's. The homepage
-    # promises that "where a baseline is weak, the docs say how weak", and a
-    # weak *expert* is the case that misleads hardest: a reader who beats it
-    # concludes they beat a tuned controller. Rendered in full rather than
-    # truncated at the first period -- these notes carry the measured numbers
-    # that make the gap checkable, and the first sentence alone drops them.
-    lines = []
-    if spec.expert_degraded:
-        lines.append(
-            f'\n!!! warning "The shipped expert is weak here"\n'
-            f"    {spec.expert_degraded}"
-        )
-    if spec.mpc_degraded:
-        lines.append(
-            f'\n!!! warning "The MPC is not an upper bound here"\n'
-            f"    {spec.mpc_degraded.split('.')[0]}."
-        )
-    return lines
+    return "\n".join(lines)
 
 
 def page(name: str, spec, recorded: dict) -> tuple[str, str]:

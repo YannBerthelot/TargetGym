@@ -131,6 +131,7 @@ shape of an existing one such as `src/target_gym/boiler_drum/`:
 |---|---|
 | `env.py` | parameters, state, dynamics, reward, termination |
 | `env_jax.py` | the gymnax `Environment` subclass |
+| `param_units.json` | the unit of each parameter field, for the generated pages |
 | `rendering.py` | a dashboard built on `target_gym.render_kit` |
 | `PHYSICS.md` | the physics contract (see below) |
 

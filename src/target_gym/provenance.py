@@ -89,6 +89,8 @@ _PHYSICS_SOURCES = (
 
 
 #: Module-level names that only document the code, skipped by the fingerprint.
+#: Units now live in each package's ``param_units.json``; the name stays
+#: skipped, so a module that still declares one keeps its stamp.
 _DOC_ONLY_NAMES = frozenset({"PARAM_UNITS"})
 
 

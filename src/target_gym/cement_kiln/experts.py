@@ -58,8 +58,8 @@ class CementKilnFuzzyParams:
     # temperature that would form rings or let it go cold.
     sp_trim_max: float = 120.0
     #: How far under the day's free-lime limit (observation index 7) the
-    #: supervisor holds free lime, a fraction: placed by the owner's zone rule
-    #: (``scripts/cement_kiln_margin.py``, v1, 2026-12-05).
+    #: supervisor holds free lime, a fraction, placed by a zone rule
+    #: (``scripts/cement_kiln_margin.py``).
     lime_margin: float = 0.0
     trend_steps: int = struct.field(pytree_node=False, default=10)
 

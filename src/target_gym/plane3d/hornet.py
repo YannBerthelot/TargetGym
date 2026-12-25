@@ -1,6 +1,5 @@
-"""The F/A-18 Hornet airframe the patrol and formation tasks fly (owner,
-2026-11-10: a fighter's formation on a fighter, the A320 keeps the transport
-tasks). The 3D plant is the A320's (``plane3d.dynamics``); this module gives it
+"""The F/A-18 Hornet airframe the patrol and formation tasks fly: a fighter's
+formation flies on a fighter, and the A320 keeps the transport tasks. The 3D plant is the A320's (``plane3d.dynamics``); this module gives it
 the Hornet's numbers. plane3d/PHYSICS.md, section "The F/A-18", is the contract.
 
 Sources:

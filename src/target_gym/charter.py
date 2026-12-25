@@ -67,9 +67,8 @@ FIXTURES = ("first_order",)
 #: Tasks whose reference is the shipped expert (reference_ladder ``--expert``).
 #: plane3d_racetrack's is its L1 guidance over TECS at green dot, tuned by
 #: ArduPilot's guide (docs/proposals/v1-plane3d-racetrack.md, item 3); plane's
-#: is its shipped TECS expert (owner, 2026-12-07, relayed). cement_kiln has no
-#: ladder row: its frozen reference is its rule-scaled expert (owner,
-#: 2026-12-05; docs/proposals/v1-cement-kiln.md).
+#: is its shipped TECS expert. cement_kiln has no
+#: ladder row: its frozen reference is its rule-scaled expert (docs/proposals/v1-cement-kiln.md).
 EXPERT_REFERENCE = (
     "reactor",
     "overhead_crane",
@@ -91,7 +90,7 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: its membership is written; the results, the headline, the radar and the records
 #: held current all follow it, and a task outside it ships registered, not scored.
 #:
-#: A task joins with the owner's pick by appending its name here, on a line of
+#: A task joins by appending its name here, on a line of
 #: its own, and one entry in each place that reads the set: the same name in
 #: ``tests/test_flagship.py``'s ``ORDER``; ``extra=None`` in the registry (and out
 #: of ``tests/test_charter.py``'s Extra list); its name in ``EXPERT_REFERENCE``
@@ -111,14 +110,13 @@ _RUN_KEYS = frozenset({"generated", "cpu", "seconds"})
 #: noise floor (``scripts/record_charter.py --noise-floor``), committed before
 #: anything of its v1 record runs, since the record's scoring part holds the tie
 #: tolerance the floor sets and a line stamped without it is started afresh; a
-#: ``TASK_LINE_SEEDS`` entry in ``scripts/record_v1.py`` if the owner picked more
-#: than 4 MPC seeds; and its v1 record and card (``scripts/record_v1.py``). Then
+#: ``TASK_LINE_SEEDS`` entry in ``scripts/record_v1.py`` if more
+#: than 4 MPC seeds are picked; and its v1 record and card (``scripts/record_v1.py``). Then
 #: the generated pages: ``scripts/generate_env_pages.py`` and
 #: ``generate_env_reference.py`` (the results page is built with the docs).
 #: ``first_order`` never joins and never gets a frozen reference: it is a
 #: fixture (``FIXTURES``) and the example of ``tests/test_reference.py``'s
-#: ``test_a_task_with_no_frozen_reference_is_refused_with_those_that_have_one``
-#: (owner, via the pilot, 2026-12-07).
+#: ``test_a_task_with_no_frozen_reference_is_refused_with_those_that_have_one``.
 FLAGSHIP = (
     "reactor",
     "hvac",

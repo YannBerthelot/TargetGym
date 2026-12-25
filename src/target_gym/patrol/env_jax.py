@@ -105,8 +105,7 @@ def _read_angles(state: PatrolState, params: PatrolParams) -> PatrolState:
 def spawn_point(slot, lead, noise, params):
     """A follower's spawn ``(x, y, z)`` near ``slot`` with the drawn offset
     ``noise``, kept one spawn sigma outside the separation from ``lead``
-    (``clear_spawn``): before, 2 resets in 4,096 started inside it and tripped
-    at step 0 (owner, 2026-12-05, "Fix now, test first")."""
+    (``clear_spawn``), so no reset starts inside it and trips at step 0."""
     clearance = params.min_separation + params.follower_spawn_noise
     return clear_spawn(slot, (lead.x, lead.y, lead.z), noise, clearance)
 
@@ -457,12 +456,11 @@ class PlanePatrolRangeBearing(_PlanePatrolBase):
     task_type: str = "patrol"
     registry_name: str = "patrol_range_bearing"
 
-    # PHYSICS.md section on readings. The wingman reads the lead as ADS-B In
-    # does (the owner, 2026-12-08): its position fix in 5.1 m steps, its baro
-    # altitude in 25 ft steps and its broadcast velocity in 1 kt and 64 ft/min.
-    # Range, azimuth and elevation are worked out from the fixes, so they
-    # inherit both; the tracked value is that same range, not a second
-    # instrument.
+    # PHYSICS.md section on readings. The wingman reads the lead as ADS-B In does:
+    # its position fix in 5.1 m steps, its baro altitude in 25 ft steps and its
+    # broadcast velocity in 1 kt and 64 ft/min. Range, azimuth and elevation are
+    # worked out from the fixes, so they inherit both; the tracked value is that
+    # same range, not a second instrument.
     readings: tuple = (
         *_FOLLOWER,
         *_LEAD_ADSB_FIX,
