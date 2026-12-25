@@ -144,10 +144,10 @@ class PlaneParams3D(EnvParams):
     #: The constant figure, kg/(kN s), of an aircraft with no fuel law of its
     #: own (the Hornet, ``fuel_static`` 0): ``plane.dynamics.fuel_flow``.
     specific_fuel_consumption: float = 17.5 / 1000
-    #: The A320's fuel law, as the 2D aircraft's (plane/env.py; owner,
-    #: 2026-11-24): fuel per newton of thrust, kg/(N s), is ``fuel_speed_slope``
-    #: times the true airspeed plus ``fuel_static`` times sqrt(T / T0)
-    #: [HAMMAMI eq. 2.2]. One aircraft across the 2D and the 3D tasks.
+    #: The A320's fuel law, as the 2D aircraft's (plane/env.py): fuel per newton of
+    #: thrust, kg/(N s), is ``fuel_speed_slope`` times the true airspeed plus
+    #: ``fuel_static`` times sqrt(T / T0) [HAMMAMI eq. 2.2]. One aircraft across
+    #: the 2D and the 3D tasks.
     fuel_static: float = 1.04e-5
     fuel_speed_slope: float = 3.38e-8
 
@@ -179,16 +179,9 @@ class PlaneParams3D(EnvParams):
     # so the shared aerodynamics needs its own copy; the value matches.
     aspect_ratio: float = 9.48
 
-    # Control-surface effectiveness (the flap parameter tau). A surface
-    # deflected by delta does not change the section's incidence by delta: only
-    # the hinged part of the chord turns, so the effective change is tau*delta.
-    # Thin-aerofoil theory gives tau ~ 0.4 for a control surface occupying a
-    # quarter of the chord, which is the usual aileron proportion.
-    #
-    # Without it the model applied the *wing's* lift-curve slope directly to the
-    # deflection, implying a section lift change of 2.20 at full aileron --
-    # larger than the whole wing's CL_max of 1.5, and giving a roll rate of
-    # 84 deg/s against an A320's 25-30.
+    # Control-surface effectiveness (flap parameter tau): a deflection delta changes
+    # the section's incidence by tau*delta. Thin-aerofoil theory gives tau ~ 0.4 for
+    # a surface of a quarter chord, the usual aileron proportion.
     aileron_effectiveness: float = 0.4
 
     # Aero coefficients and the longitudinal airframe: the 2D aircraft's, read
@@ -200,19 +193,14 @@ class PlaneParams3D(EnvParams):
     k: float = 0.045
     aoa_stall: float = 15.5
     CL_max: float = 1.5
-    # Negative-stall limit. A cambered wing stalls asymmetrically: the negative
-    # branch bottoms out near -10 deg AoA. Without this the corrected (steeper)
-    # lift slope lets CL run away negative -- it was previously masked by the
-    # too-shallow slope, not actually bounded.
+    # Negative-stall limit: a cambered wing bottoms out near -10 deg AoA.
     CL_min: float = -1.0
     # Degrees beyond `aoa_stall` at which the separation sigmoid is centred, so
     # that lift *peaks at* aoa_stall rather than being halved there.
     aoa_stall_width: float = 3.0
     M_crit: float = 0.8
-    # Shock stall above M_crit (PHYSICS.md D3): the attainable lift falls
-    # once shocks form, rather than rising with the Prandtl-Glauert factor.
-    # k = 4.0 puts CL_max back to its low-speed value by M 0.9 and at 40 %
-    # of it by M 0.95, which is the right order for lift divergence.
+    # Shock stall above M_crit (PHYSICS.md D3). k = 4.0 returns CL_max to its
+    # low-speed value by M 0.9 and to 40 % of it by M 0.95.
     k_shock_stall: float = 4.0
     shock_stall_floor: float = 0.25
     k_drag: float = 5.0
@@ -255,20 +243,14 @@ class PlaneParams3D(EnvParams):
     position_precision_floor: float = 3.0  # m, civil GPS horizontal accuracy
 
     # ---- Reward (docs/reward-shaping.md; version 2) ----
-    # One quadratic term per tracked output, summed, each normalised by its
-    # floor. The test configurations fly in the turbulence below. Each 3D
-    # task's registry entry sets its own floors: they
-    # are the instrument resolutions above (1 m altitude,
-    # 0.0087 rad heading, 3 m path), which the oracle holds below on every
-    # task (`scripts/measure_hold.py`; the holds are in PHYSICS.md). No
-    # tolerance and no running cost on these tasks. Leaving the envelope
-    # costs, per step, twice the altitude envelope's cost (on the figure-8,
-    # which scores no altitude, twice the path's).
-    #
-    # The class defaults below are plane3d_heading-v2's floors, set from an
-    # earlier oracle's holds. They stay because PatrolParams inherits them:
-    # patrol scores neither altitude nor path, but these values are in its
-    # fingerprint, so moving them would re-version patrol for nothing.
+    # One quadratic term per tracked output, summed, each normalised by its floor.
+    # Each 3D task's registry entry sets its own floors: the instrument resolutions
+    # (1 m altitude, 0.0087 rad heading, 3 m path), which the oracle holds below
+    # (`scripts/measure_hold.py`; PHYSICS.md). No tolerance, no running cost.
+    # Leaving the envelope costs twice the altitude envelope's cost per step (on the
+    # figure-8, twice the path's).
+    # The class defaults are plane3d_heading-v2's floors. PatrolParams inherits
+    # them, so changing them would change patrol's fingerprint.
     reward_version: int = 2
     e_floor_altitude: float = 1.44  # m, heading-v2's; the 3D tasks set 1.0
     e_tol_altitude: float = 0.0  # m; a +-30 m band made the altitude hold vacuous
@@ -279,29 +261,22 @@ class PlaneParams3D(EnvParams):
     #: Restart time priced into a trip (``reward.trip_cost``): a crash loses the
     #: sortie, 1 h of flight at 1 s steps (provisional).
     restart_steps: int = 3600
-    #: The oracle's best hold: the lowest per-seed hold cost the oracle
-    #: demonstrated, in the reward's units. These defaults are heading-v2's
-    #: (altitude at its floor, an earlier oracle's 1e-4 rad heading hold in
-    #: 0.5 deg units); each 3D task sets its own in the registry.
+    #: The oracle's best hold, in the reward's units. These defaults are heading-v2's
+    #: (altitude at its floor, a 1e-4 rad heading hold in 0.5 deg units); each 3D
+    #: task sets its own in the registry.
     rho_floor_tracking: float = 1.0 + (1.0e-4 / 0.0087) ** 2
     rho_floor: float = 1.0 + (1.0e-4 / 0.0087) ** 2
     #: True where e_floor is a resolution, not a measured or certified floor.
     floor_is_documented_minimum: bool = False
-    # Figure-8: half-amplitude of the altitude twist (meters).  The curve
-    # altitude is z_mean ± this value, so the two crossover passes differ
-    # by 2× this.  200 m ≈ 660 ft — gentle enough for an A320 but enough
-    # to require coordinated altitude+heading control.
+    # Figure-8: half-amplitude of the altitude twist, m. The curve altitude is
+    # z_mean ± this value; 200 m is 660 ft.
     figure8_altitude_amplitude: float = 200.0
     # Random orientation of the lemniscate (radians).  ±15° by default.
     figure8_angle_range: Tuple[float, float] = (-0.26, 0.26)
     initial_altitude_range: Tuple[float, float] = (3_000.0, 8_000.0)
-    #: How far from the commanded altitude the episode may start. The initial
-    #: altitude used to be drawn independently of the target over the same
-    #: 5 000 m band, so the median start was 1 590 m off its assigned level and
-    #: the episode opened with several minutes of climb before the pattern
-    #: could be flown at all. An aircraft handed a heading, a circle or a hold
-    #: is at or near the level it was given. ``initial_altitude_range`` still
-    #: bounds the result.
+    #: How far from the commanded altitude the episode may start: an aircraft handed
+    #: a heading, a circle or a hold is at or near its assigned level.
+    #: ``initial_altitude_range`` still bounds the result.
     initial_altitude_offset_range: Tuple[float, float] = (-600.0, 600.0)
     initial_z_dot: float = 0.0
     initial_x_dot: float = 200.0
@@ -320,10 +295,8 @@ class PlaneParams3D(EnvParams):
     wind_x: float = 0.0
     wind_y: float = 0.0
     wind_z: float = 0.0
-    # Ornstein-Uhlenbeck turbulence: sigma = gust std (m/s), theta = mean-
-    # reversion rate (1/s).  sigma = 0 (default) => steady wind, no turbulence.
-    # 1.2 m/s per 1 s step is a 2 m/s stationary gust std at theta = 0.2:
-    # light-to-moderate turbulence (provisional; see PHYSICS.md).
+    # Ornstein-Uhlenbeck turbulence: sigma = gust std (m/s), theta = mean-reversion
+    # rate (1/s). sigma = 0 means steady wind.
     turbulence_sigma: float = 1.2
     turbulence_theta: float = 0.2
     # MIL-F-8785C's scale length above 2000 ft, 1750 ft, which sizes the rolling
@@ -390,11 +363,11 @@ class PlaneParams3D(EnvParams):
     pattern_heading_range: Tuple[float, float] = (0.0, 2.0 * 3.14159265)
 
     # ---- The stream (docs/proposals/long-strata.md, S1 and S1b) ----
-    #: A continuing plant (``target_gym.stream``): the burn no longer lowers the
-    #: mass, held for a sortie and drawn afresh at the next (S1b); turbulence
-    #: zones and vectors start as the stream's events, each with its own size;
-    #: the steady wind moves to a new scenario's over ``wind_tau``. Only a
-    #: scenario's ``stream_overrides`` set it; a window leaves it off.
+    #: A continuing plant (``target_gym.stream``): the burn does not lower the mass,
+    #: which is held for a sortie and drawn afresh at the next (S1b). Turbulence
+    #: zones and vectors are the stream's events, each with its own size; the steady
+    #: wind moves to a new scenario's over ``wind_tau``. Only a scenario's
+    #: ``stream_overrides`` set it.
     stream_mode: bool = False
     #: Each kind's share of the stream's events: a new sortie, a turbulence
     #: zone, the task's own event (a vector) (``plane.stream_events``).
@@ -402,11 +375,10 @@ class PlaneParams3D(EnvParams):
     #: A sortie's all-up mass, kg, drawn uniform at its start in a stream: the
     #: A320's, as the 2D aircraft's (ours, 60 to 78 t, plane/PHYSICS.md).
     sortie_mass_range: Tuple[float, float] = (60_000.0, 78_000.0)
-    #: The steady wind's time constant after a switch, s: a first-order lag, as
-    #: the other plants' regime levels move. The largest switch, 67 kt, then
-    #: starts at 2 kt a minute: 40 kt per 150 NM crossed at 450 kt, the
-    #: horizontal shear that marks moderate turbulence near a jet [AC00-30C]
-    #: (plane/REALITY.md, the stream).
+    #: The steady wind's time constant after a switch, s: a first-order lag. The
+    #: largest switch, 67 kt, starts at 2 kt a minute, the horizontal shear that
+    #: marks moderate turbulence near a jet [AC00-30C] (plane/REALITY.md, the
+    #: stream).
     wind_tau: float = 2010.0
 
 
@@ -529,12 +501,8 @@ def compute_reward_heading_v1(state: PlaneState3D, params: PlaneParams3D, xp=jnp
     Plane 2D.
     """
     reward = altitude_reward(state, params, xp) * heading_reward(state, params, xp)
-    # No explicit crash penalty. Termination already costs the agent every
-    # step it would otherwise have earned, and since the reward is
-    # non-negative everywhere that is strictly worse than flying on. A
-    # large negative spike bought nothing the forgone reward did not, and
-    # left this family on a different contract from the twelve process
-    # plants, which have always relied on forgone reward alone.
+    # No explicit crash penalty: termination already costs every step the agent
+    # would otherwise earn.
     return reward
 
 
@@ -611,9 +579,8 @@ def racetrack_guidance(state: PlaneState3D):
     positive outside the pattern, so a controller steers to drive it to zero.
     ``curvature`` is signed, zero on the straight legs and 1/r through the
     turns: without it a controller can only chase the tangent, and chasing a
-    tangent lags a curved path by construction -- which is exactly how the
-    circle expert used to fail, and why it now carries a coordinated-turn
-    feedforward.
+    tangent lags a curved path by construction, so the circle expert adds a
+    coordinated-turn feedforward.
     """
     r = state.target_radius
     half_leg = _half_leg(state)
@@ -626,11 +593,10 @@ def racetrack_guidance(state: PlaneState3D):
     on_leg = jnp.abs(u) <= half_leg
     side = jnp.sign(v) + (v == 0.0)
 
-    # Nearest point on the pattern, and the tangent there. On a leg the pattern
-    # runs parallel to +u on the far side and -u on the near one, so a circuit
-    # goes up one and back down the other; on a cap it is a circle about the leg
-    # end, turning the same way at both ends -- that is what makes it a
-    # racetrack rather than a figure-8.
+    # Nearest point on the pattern, and the tangent there. On a leg the pattern runs
+    # parallel to +u on the far side and -u on the near one; on a cap it is a circle
+    # about the leg end, turning the same way at both ends (a racetrack, not a
+    # figure-8).
     leg_n = jnp.stack([u, side * r])
     leg_tan = state.target_heading + jnp.where(side > 0, 0.0, jnp.pi)
 
@@ -644,11 +610,8 @@ def racetrack_guidance(state: PlaneState3D):
     nearest = jnp.where(on_leg, leg_n, cap_n)
     tangent = jnp.where(on_leg, leg_tan, cap_tan)
 
-    # Signed in the tangent's own frame, so the sign means the same thing
-    # everywhere: positive when the path lies to the aircraft's right. Taking it
-    # from the geometry directly -- ``side * (|v| - r)`` -- reverses meaning
-    # between the two legs, and a controller using it steers away from the path
-    # on the return leg.
+    # Signed in the tangent's frame: positive when the path lies to the aircraft's
+    # right, on both legs.
     local = state.target_heading + tangent * 0.0  # keep shapes aligned
     del local
     offset = jnp.stack([u, v]) - nearest
@@ -684,12 +647,8 @@ def compute_reward_circle_v1(state: PlaneState3D, params: PlaneParams3D, xp=jnp)
     alt_r = altitude_reward(state, params, xp)
     d = xp.abs(distance_to_circle(state))
     circle_r = path_reward(d, state, params, xp)
-    # No explicit crash penalty. Termination already costs the agent every
-    # step it would otherwise have earned, and since the reward is
-    # non-negative everywhere that is strictly worse than flying on. A
-    # large negative spike bought nothing the forgone reward did not, and
-    # left this family on a different contract from the twelve process
-    # plants, which have always relied on forgone reward alone.
+    # No explicit crash penalty: termination already costs every step the agent
+    # would otherwise earn.
     return alt_r * circle_r
 
 
@@ -764,13 +723,9 @@ def nearest_point_on_twisted_lemniscate(state: PlaneState3D, params: PlaneParams
     dists_sq = dx**2 + dy**2 + dz**2
     idx = jnp.argmin(dists_sq)
 
-    # Sub-sample refinement.  The coarse argmin is quantised by the sample
-    # spacing (~230 m for a 35 km lemniscate at 800 samples), so an aircraft
-    # flying *exactly* along the commanded curve is reported up to half a
-    # spacing off it -- an order of magnitude more than the tracking error the
-    # reward is meant to resolve, which floors how precisely any controller can
-    # be scored.  Projecting onto the two adjacent chords instead leaves only
-    # the curve's sagitta over one segment, which is sub-metre here.
+    # Sub-sample refinement: the coarse argmin is quantised by the sample spacing
+    # (~230 m for a 35 km lemniscate at 800 samples). Projecting onto the two
+    # adjacent chords leaves only the sagitta, sub-metre here.
     pts = jnp.stack([curve_x, curve_y, curve_z], axis=-1)
     pos = jnp.array([state.x, state.y, state.z])
     anchor = pts[idx]
@@ -815,12 +770,8 @@ def compute_reward_figure8_v1(state: PlaneState3D, params: PlaneParams3D, xp=jnp
     """
     _, _, _, dist, _ = nearest_point_on_twisted_lemniscate(state, params)
     track_r = path_reward(dist, state, params, xp)
-    # No explicit crash penalty. Termination already costs the agent every
-    # step it would otherwise have earned, and since the reward is
-    # non-negative everywhere that is strictly worse than flying on. A
-    # large negative spike bought nothing the forgone reward did not, and
-    # left this family on a different contract from the twelve process
-    # plants, which have always relied on forgone reward alone.
+    # No explicit crash penalty: termination already costs every step the agent
+    # would otherwise earn.
     return track_r
 
 
@@ -921,13 +872,10 @@ def get_obs_racetrack(state: PlaneState3D, xp=jnp, params=None):
             state.power,
             state.stick,
             state.aileron,
-            # The guidance the pattern's geometry already determines, in closed
-            # form: signed cross-track error and the tangent heading at the
-            # nearest point. Provided rather than left to the controller because
-            # it is exact here -- the figure-8 has to search for its nearest
-            # point and pays a quantisation floor for it (check 11) -- and
-            # because a policy that had to rediscover the pattern's shape from
-            # position alone would be solving a different problem.
+            # The guidance the pattern's geometry determines in closed form: signed
+            # cross-track error and the tangent heading at the nearest point. Provided
+            # because it is exact here (the figure-8 searches for its nearest point and pays
+            # a quantisation floor, check 11).
             *racetrack_guidance(state),
             *extra,
         ]
@@ -1295,11 +1243,10 @@ def compute_reward_terms_heading(
     state: PlaneState3D, params: PlaneParams3D, xp=jnp, tripped=None
 ):
     """The reward's additive cost terms, each >= 0 (``target_gym.reward``)."""
-    # Amended: the heading band, +-10 deg [ACS], about a heading that turns
-    # toward the target at a holding turn's rate from the clearance [IFH ch.
-    # 10], so the band travels with that turn; ahead of it costs nothing. Unamended, the allowance
-    # is ``e_tol_heading`` (0) and this is plain tracking.
-    # The vector is a heading, so the error is the heading's, not the track's.
+    # Amended: the heading band, +-10 deg [ACS], about a heading that turns toward
+    # the target at a holding turn's rate from the clearance [IFH ch. 10], so the
+    # band travels with the turn; ahead of it costs nothing. Unamended, the
+    # allowance is ``e_tol_heading`` (0). The error is the heading's, not the track's.
     error = xp.abs(wrap_angle(heading_3d(state, params, xp) - state.target_heading))
     rate = holding_turn_rate(
         assigned_tas_3d(state.target_altitude, state.target_altitude, params, xp),

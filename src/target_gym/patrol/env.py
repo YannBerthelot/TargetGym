@@ -68,29 +68,18 @@ from target_gym.utils import log_scaled_reward
 # ─── State & parameters ─────────────────────────────────
 
 
-#: Legs in the lead's route, cycled. A patrol *is* a repeating circuit: fly a
-#: leg, turn onto the next, fly it, turn again. Eight of them at the default
-#: leg length gives a 200-step episode three turn onsets and a 1500-step one
-#: about twenty-five.
-#:
-#: The lead used to draw one turn rate at reset and hold it for the whole
-#: episode, which made the task unable to measure what it claimed. Tracking a
-#: reference that rotates at a *constant, exactly observable* rate is cancelled
-#: outright by feedforward -- with one added, the follower's settled error went
-#: from 77.8 m at the hardest turn to 2.4 m, against a 3 m reward precision
-#: floor -- and a planner has nothing to anticipate, because the future is a
-#: linear extrapolation of the present at every instant.
-#:
-#: A route puts the difficulty back where the task says it is. Feedforward is
-#: momentarily wrong at every turn onset, which is exactly the lag a follower
-#: should have to work for, and a planner rolling ``step_env`` forward sees the
-#: next turn coming because the schedule is in the state.
+#: Legs in the lead's route, cycled. A patrol is a repeating circuit: fly a leg,
+#: turn onto the next. Eight legs at the default leg length give a 200-step
+#: episode three turn onsets and a 1500-step one about twenty-five.
+#: A constant, exactly observable turn rate is cancelled by feedforward. A route
+#: keeps feedforward momentarily wrong at each turn onset, and a planner rolling
+#: ``step_env`` forward sees the next turn because the schedule is in the state.
 N_LEAD_LEGS = 8
 
-#: The scripted lead: the 3D heading expert on its 2026-11-06 values, the values
-#: ``plane3d.experts`` and ``plane.experts_tecs`` shipped when the lead moved onto
-#: it. The lead is part of the plant, so they are task constants: a retune of that
-#: expert does not reach this task, and moving them is a task change.
+#: The scripted lead: the 3D heading expert on fixed task constants, the values
+#: ``plane3d.experts`` and ``plane.experts_tecs`` held when the lead moved onto
+#: it. The lead is part of the plant, so a retune of that expert does not reach
+#: this task, and moving the constants is a task change.
 LEAD_AUTOPILOT = Plane3DGuidanceParams(
     max_bank_rad=45.0 * jnp.pi / 180.0,
     tau_hdg=10.0,
@@ -129,8 +118,8 @@ LEAD_AUTOPILOT = Plane3DGuidanceParams(
     ),
 )
 
-#: An airliner lead, for the wake-surfing task: the 3D heading expert on its
-#: 2026-11-06 values (the lead the patrol flew before it moved to the Hornet).
+#: An airliner lead, for the wake-surfing task: the 3D heading expert on the
+#: same kind of fixed constants.
 AIRLINER_LEAD = LEAD_AUTOPILOT.replace(
     cruise_cas=290.0 * 1852.0 / 3600.0,
     cruise_mach=0.78,
@@ -149,12 +138,11 @@ def lead_autopilot(params):
 
 def lead_autopilot_step(params, memory, obs):
     """One step of the scripted lead's autopilot: ``(action, memory)`` from its
-    3D heading observation. Its TECS is the 4.0.9 port it shipped with
+    3D heading observation. Its TECS is the 4.0.9 port
     (``experts_tecs.tecs_step_409``): the lead is part of the plant, so the
-    experts' move to master's pitch loop (2026-11-12) does not reach it. It
-    engages in the level trim the lead spawns in (owner, 2026-11-24): before,
-    it started on the airliner's trim constants and sank 18 to 22 m in its
-    first 5 s."""
+    experts' master pitch loop does not reach it. The autopilot engages in the
+    level trim the lead spawns in, not on the airliner's trim constants, which
+    would sink the lead 18 to 22 m in its first 5 s."""
     return plane3d_heading_step(
         lead_autopilot(params), memory, obs, tecs_fn=tecs_step_409, engage=True
     )
@@ -241,7 +229,7 @@ class PatrolParams(PlaneParams3D):
     """Physics params (inherited from :class:`PlaneParams3D`, with the F/A-18
     Hornet's airframe, ``plane3d.hornet``) + patrol config."""
 
-    # ---- The airframe: an F/A-18 Hornet (owner, 2026-11-10; hornet.py) ----
+    # ---- The airframe: an F/A-18 Hornet (hornet.py) ----
     initial_mass: float = hornet.MASS
     initial_fuel_quantity: float = hornet.FUEL
     wings_surface: float = hornet.WING_AREA
@@ -274,8 +262,8 @@ class PatrolParams(PlaneParams3D):
     moment_arm_aileron: float = hornet.AILERON_ARM
     thrust_output_at_sea_level: float = hornet.THRUST_SEA_LEVEL
     specific_fuel_consumption: float = hornet.SFC
-    #: The Hornet has no fuel law of its own and keeps its constant dry
-    #: figure (owner, 2026-11-24; ``plane.dynamics.fuel_flow``).
+    #: The Hornet has no fuel law of its own and keeps its constant dry figure
+    #: (``plane.dynamics.fuel_flow``).
     fuel_static: float = 0.0
     fuel_speed_slope: float = 0.0
     power_response_rate: float = hornet.POWER_RESPONSE_RATE
@@ -331,27 +319,18 @@ class PatrolParams(PlaneParams3D):
     #: length, 56 ft, the nose-to-tail limit AFF flew to [AFF].
     min_separation: float = 56.0 * 0.3048
     max_slot_error: float = 1500.0  # follower lost the formation (m) -> terminal
-    #: Slot error below which the reward stops paying, in metres. Relative
-    #: position between two aircraft comes from differencing GPS fixes, so a
-    #: few metres is the honest resolution; asking for better is measuring
-    #: noise.
+    #: Slot error below which the reward stops paying, in metres. Relative position
+    #: comes from differencing GPS fixes, so a few metres is the resolution.
     slot_precision_floor: float = 3.0
 
     # ---- Reward (docs/reward-shaping.md; version 2) ----
-    # Slot position, quadratic outside a tolerance of ``e_tol_slot`` (0
-    # provisionally: the formation's station-keeping radius is a procedural
-    # number to be supplied), normalised by the 3 m relative-GPS resolution
-    # above; heading alignment with the lead, quadratic, normalised by the
-    # inherited 0.0087 rad AHRS resolution. The oracle holds both below their
-    # instruments in the test turbulence (scripts/measure_hold.py), so the
-    # instruments set the scale. Losing the formation, a collision or a crash
-    # costs, per step, twice the 1500 m slot-loss bound plus the heading term.
-    #
-    # patrol-v3: the slot floor was 18.6 m, an earlier planner's lowest
-    # per-seed hold. The twin-autopilot
-    # oracle that replaced it held 0.41 m under that floor and holds 0.10 m
-    # under this one (lowest per-seed holds), so the floor is now the
-    # instrument rather than the next oracle's hold.
+    # Slot position, quadratic outside ``e_tol_slot`` (0 provisionally: the
+    # formation's station-keeping radius is a procedural number to be supplied),
+    # normalised by the 3 m relative-GPS resolution; heading alignment with the
+    # lead, quadratic, normalised by the 0.0087 rad AHRS resolution. The oracle
+    # holds both below their instruments (scripts/measure_hold.py). Losing the
+    # formation, a collision or a crash costs, per step, twice the 1500 m slot-loss
+    # bound plus the heading term.
     e_floor_slot: float = 3.0  # m, relative-GPS resolution (slot_precision_floor)
     e_tol_slot: float = 0.0  # provisional; station-keeping radius to be supplied
     # Overrides the inherited aircraft value: twice the slot-loss bound's cost.
@@ -421,8 +400,8 @@ _A320 = PlaneParams3D
 
 @struct.dataclass
 class WakeSurfParams(PatrolParams):
-    """``wake_surf``: an A320 follower surfing an A320 lead's wake (owner,
-    2026-11-10), wake-energy retrieval as Airbus's fello'fly flew it, two A350s
+    """``wake_surf``: an A320 follower surfing an A320 lead's wake:
+    wake-energy retrieval as Airbus's fello'fly flew it, two A350s
     3 km apart (patrol/REALITY.md).
 
     The airframe is the A320 of the transport tasks (``PlaneParams3D``), its
@@ -482,14 +461,11 @@ class WakeSurfParams(PatrolParams):
     #: Transatlantic cruise levels, FL330 to FL370 (ours, the A320's cruise).
     target_altitude_range: Tuple[float, float] = (33_000.0 * 0.3048, 37_000.0 * 0.3048)
     initial_altitude_range: Tuple[float, float] = (33_000.0 * 0.3048, 37_000.0 * 0.3048)
-    #: The station. In trail, 1.2 to 1.8 km: the trials' 4,000 ft at the near
-    #: end, the 50 spans NASA calls the larger end of the usable range at the
-    #: far one [REALITY.md, N1 III.D]; 5 to 8 s, inside its 0.5 to 2 nm [N3 I].
-    #: Across, 1.38 spans from the wake's centreline to a side drawn at random
-    #: (ours, inside the 0.94 to 1.8 spans the trials flew): the charter's
-    #: zone rule on the reference, 1.15 spans, the closest it holds a known,
-    #: still wake inside the protected bank, and two standard deviations of
-    #: the wake's own drift, 4.1 m (PHYSICS.md). In height, on the vortex
+    #: The station. In trail, 1.2 to 1.8 km: the trials' 4,000 ft at the near end,
+    #: the 50 spans NASA calls the larger end of the usable range at the far one
+    #: [REALITY.md, N1 III.D]; 5 to 8 s, inside 0.5 to 2 nm [N3 I]. Across, 1.38
+    #: spans from the wake's centreline to a side drawn at random (ours, inside the
+    #: 0.94 to 1.8 spans the trials flew; PHYSICS.md). In height, on the vortex
     #: plane: ``-wake_sink``, 8 to 12 m down, so ``slot_up_range`` is not read.
     slot_back_range: Tuple[float, float] = (1_200.0, 1_800.0)
     slot_right_range: Tuple[float, float] = (
@@ -505,14 +481,14 @@ class WakeSurfParams(PatrolParams):
     #: how far the station the follower is given lies from the true one.
     wind_estimate_sigma: float = 1.0
     #: The band across the wake about the station, m (ours, a span: no public
-    #: tolerance for a station was found). It is reported, as the share of
-    #: time on station, and the reward does not read it (owner, 2026-11-23).
+    #: tolerance for a station was found). It is reported, as the share of time on
+    #: station, and the reward does not read it.
     e_floor_slot: float = 30.0
     slot_tolerance: float = 30.0
-    #: The height about the station's, +-65 ft, the tolerance an aircraft
-    #: holds about an assigned level [14 CFR 91 App. G, RVSM], as the other
-    #: airliner tasks price it; read on the altimeter, ``precision_floor``
-    #: (owner, 2026-11-24). Without it a glide at a window's end bought fuel.
+    #: The height about the station's, +-65 ft, the tolerance an aircraft holds
+    #: about an assigned level [14 CFR 91 App. G, RVSM], as the other airliner tasks
+    #: price it; read on the altimeter, ``precision_floor``. Without it a glide at a
+    #: window's end would buy fuel.
     e_floor_altitude: float = 65.0 * 0.3048
     e_tol_altitude: float = 65.0 * 0.3048
     #: The along-track tolerance, m: the +-250 ft the Gulfstream's pilot held
@@ -522,10 +498,10 @@ class WakeSurfParams(PatrolParams):
     #: Established on the station (charter B5), not capturing it: within the
     #: reference's own hold, 1.5 m RMS across and in height (ours).
     follower_spawn_noise: float = 2.0
-    #: Straight and level, as fello'fly's oceanic track (ours): the station is
-    #: held in the lead's frame, and in a turn the wake stays on the lead's
-    #: past track, 3.7 deg of turn and 100 m off that frame at 0.3 deg/s
-    #: (plane3d/PHYSICS.md, known deviations).
+    #: Straight and level, as fello'fly's oceanic track (ours): the station is held
+    #: in the lead's frame, and in a turn the wake stays on the lead's past track,
+    #: 3.7 deg of turn and 100 m off that frame at 0.3 deg/s (plane3d/PHYSICS.md,
+    #: known deviations).
     lead_turn_rate_range: Tuple[float, float] = (0.0, 0.0)
     lead_leg_seconds: float = 300.0
     upset_bank: float = 60.0 * 3.14159265 / 180.0
@@ -909,7 +885,7 @@ def get_obs_range_bearing(state: PatrolState, xp=jnp):
 
     The lead's ADS-B reports, with the wingman's own fix, yield the range and
     the azimuth/elevation *bearing* to the lead, and the lead's broadcast ground
-    velocity (the owner, 2026-12-08): no lead attitude and no decomposed slot
+    velocity: no lead attitude and no decomposed slot
     error, so the follower places the slot from its own estimate of the lead's
     frame. The tracked scalar is measured range against the commanded slot range.
 
