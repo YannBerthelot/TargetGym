@@ -872,7 +872,7 @@ def tables(data):
     tasks = data["tasks"]
     out = {}
     out["value-time"] = _table(
-        ["Task", "Method", "64 episodes", "1 024 episodes", "of it compiling",
+        ["Task", "Method", "64 episodes", "1 024 episodes", "Compiling",
          "CPU", "Again", "Episodes"],
         [r for t, d in tasks.items() if (r := _value_row(t, d))],
     )  # fmt: skip
@@ -900,11 +900,11 @@ def tables(data):
         row = [task, t["auto"]]
         for m in ("mc", "rqmc", "rqmc+anti", "rqmc+kl"):
             cells = [t["precision"].get(p, {}).get(m) for p in POLICIES]
-            row.append(
-                ", ".join(_f(c["honesty"]["ratio"]) if c else "n/a" for c in cells)
-                if any(cells)
-                else ""
-            )
+            row.append(", ".join(
+                _f(c["honesty"]["ratio"]) if c else
+                "not run" if f"precision:{p}:{m}" in t["missing"] else "n/a"
+                for c, p in zip(cells, POLICIES)
+            ) if m in t["methods"] else "")  # fmt: skip
         zs = [abs(r["bias_z"]) for ms in t["precision"].values() for r in ms.values()
               if r.get("bias_z") is not None]  # fmt: skip
         row.append(_f(max(zs)) if zs else "n/a")
@@ -916,8 +916,9 @@ def tables(data):
     for task, t in tasks.items():
         ref = t["precision"].get("reference", {})
         tr = t["truth"].get("reference")
-        cells = [_f(ref[m].get("cpu_to_1pct")) if m in ref else "" for m in
-                 ("mc", "rqmc", "rqmc+anti", "rqmc+kl")]  # fmt: skip
+        cells = [_f(ref[m].get("cpu_to_1pct")) if m in ref else
+                 "not run" if m in t["methods"] else ""
+                 for m in ("mc", "rqmc", "rqmc+anti", "rqmc+kl")]  # fmt: skip
         m = "mc" if t["auto"] == "seed_set" else t["auto"]
         sl = t["scaling"].get(m, {}).get("slope")
         rows.append([task, _f(tr["mean"], 4) if tr else "n/a", *cells, _f(sl)])
