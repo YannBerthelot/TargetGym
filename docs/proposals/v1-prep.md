@@ -402,3 +402,32 @@ Given by picker on 2026-11-30.
 
 So the v1 design-model set is distillation and glass_furnace, with hvac-v1 and cstr-v1
 frozen as they are and reactor-v1 landing; wind_turbine stays optional and on hold.
+
+## 7. Outcome, checked on 2026-12-26
+
+Sections 2 to 5 describe int on 2026-11-30. Other sessions carried out the handover's
+step 1 between 2026-12-01 and 0.9.0 (main 672ff46c, 2026-12-22), in a different form
+from the one planned here.
+
+- **Frozen v1 tasks on main:** cement_kiln, cstr, distillation, glass_furnace, hvac,
+  overhead_crane, plane, plane3d_racetrack, reactor, unstable_cstr and wind_turbine.
+  The reactor (PR 348), wind_turbine (PR 363) and distillation froze as section 6
+  decided. glass_furnace froze on a gas-quality reading (v7).
+- **Hidden plants.** `docs/transfer-track.md` and `src/target_gym/transfer/hidden/`
+  hold a hidden-plant catalogue per task, with a page each in `docs/transfer/`. Those
+  catalogues replace the planned "Reserved for hidden plants" heading in each
+  `PHYSICS.md`, and the pages' known deviations now point to them. pH, boiler_drum and
+  other unscored or Extra tasks have catalogues too.
+- **Glass crown.** Crown wear is priced by the crown's day variance (2026-12-08), a
+  square law whose doubling point is sourced [TR5]. That answers the "Price wear,
+  search sources" decision.
+- **Still open from the handover:**
+  - The README's environment tables are still written by hand. The README's count is
+    tested, but `scripts/check_doc_drift.py` does not read the README.
+  - The dead code. `reward_version` now has 130 occurrences in `src`. The post-tag
+    clean-up session (started 2026-12-25) owns refactors, with a proof that re-stamps
+    a task in place when its computation is shown to be unchanged.
+  - pH's electrode noise still has no source.
+
+No item on this page needs a session of its own any more: the open items belong to
+the post-tag clean-up and the tasks stream.
