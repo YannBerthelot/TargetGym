@@ -14,6 +14,12 @@ refactor in place"):
 - a task is proven when every stamp of it that moved was moved only by
   covered files, and every part covering them is identical at both trees; it
   is refused otherwise, with the reason;
+- a plant's or a scored stream's traced program that changed is still
+  proven when its rollouts are bit-identical: full episodes through the
+  auto-reset, random actions, the scoring seeds and drawn keys, every
+  scenario, params traced and constant (owner, by picker, 2026-12-26: "Accept
+  bit-identical"). Rollouts never prove a changed episode or a changed
+  controller program;
 - the re-stamp replaces each moved stamp, as a whole JSON string, in the
   records, and its note names the proof and keeps the earlier note;
 - every re-stamp in the repository names a proof that exists and proves that
@@ -199,6 +205,76 @@ def test_a_new_digest_beside_a_change_no_part_runs_is_refused():
     charter = "src/target_gym/charter.py"
     out = PI.verdict(base, head, [HASHER, charter])["t"]
     assert not out["proven"] and charter in out["reason"]
+
+
+# A changed plant program, proven by its rollouts.
+
+ROLL = "plant-rollout/test/traced/fixed"
+
+
+def test_a_changed_plant_program_is_proven_by_bit_identical_rollouts():
+    base = _dump({"env": "a"}, {"env": [ENV]}, {"step/test/traced": "s", ROLL: "r"})
+    head = _dump({"env": "b"}, {"env": [ENV]}, {"step/test/traced": "z", ROLL: "r"})
+    out = PI.verdict(base, head, [ENV])["t"]
+    assert out["proven"] and out["by_rollouts"] == ["step/test/traced"]
+
+
+def test_a_changed_plant_program_whose_rollout_differs_is_refused():
+    base = _dump({"env": "a"}, {"env": [ENV]}, {"step/test/traced": "s", ROLL: "r"})
+    head = _dump({"env": "b"}, {"env": [ENV]}, {"step/test/traced": "z", ROLL: "x"})
+    out = PI.verdict(base, head, [ENV])["t"]
+    assert not out["proven"] and ROLL in out["differs"]
+
+
+@pytest.mark.parametrize(
+    "changed, moved",
+    [
+        ("src/target_gym/pc_gym/cstr/experts.py", {"expert/1/traced": "d"}),
+        ("src/target_gym/scoring_runs.py", {"runs/host": "d"}),
+    ],
+)
+def test_rollouts_never_prove_a_changed_controller_or_episode(changed, moved):
+    kind = "expert" if "experts" in changed else "runs"
+    same = {"expert/1/traced": "c", "runs/host": "h", ROLL: "r"}
+    same |= {"runs-rollout/normal/traced/fixed": "q"}
+    base = _dump({kind: "a"}, {kind: [changed]}, same)
+    head = _dump({kind: "b"}, {kind: [changed]}, {**same, **moved})
+    out = PI.verdict(base, head, [changed])["t"]
+    assert not out["proven"] and out["differs"] == list(moved)
+
+
+def test_a_changed_plant_or_stream_program_asks_for_its_rollouts():
+    first = {
+        "a": {"parts": ["expert", "plant"], "differs": ["step/test/traced"]},
+        "b": {"parts": ["plant"], "differs": []},
+        "c": {"parts": ["runs"], "differs": ["runs/normal/step/run/constant"]},
+    }
+    assert PI.second_round(first) == {
+        "a": ["expert", "plant-rollout"],
+        "c": ["runs", "runs-rollout"],
+    }
+
+
+def test_a_rollout_runs_whole_episodes_through_the_auto_reset():
+    """Every rollout ends at least one episode, so the auto-reset runs, and a
+    parameter that moves the plant moves the rollout in both param modes."""
+    spec = REGISTRY["first_order"]
+    env, params = spec.make_env(), spec.make_test_params()
+    keys = PI.rollout_keys()[:2]
+    for traced in (True, False):
+        out = PI.rollout_outputs(env, params, keys, traced)
+        assert out["done"].shape == (2, PI.rollout_steps(params))
+        assert out["done"].any(axis=1).all()
+    same = PI.rollout_digest(env, params, keys, True)
+    assert PI.rollout_digest(env, params, keys, True) == same
+    slower = params.replace(K=params.K * 1.5)
+    for traced in (True, False):
+        assert PI.rollout_digest(env, slower, keys, traced) != same
+
+
+def test_a_note_for_a_proof_by_rollouts_says_so():
+    note = PI.restamp_note("p", "672ff46c", "abcdef12", "", rollouts=True)
+    assert "rollouts" in note and "bit-identical" in note
 
 
 def test_a_substitution_replaces_whole_stamps_only(tmp_path):

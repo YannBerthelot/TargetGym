@@ -19,7 +19,15 @@ interpreter (so on one JAX and one XLA):
   program, so equal digests mean bit-identical results;
 - bit-identical episodes, from the reset, for what runs outside one traced
   program: the expert's host loop, the oracle and the observation-only MPC
-  (a cold solve, then warm ones), and the scored runs' two runners.
+  (a cold solve, then warm ones), and the scored runs' two runners;
+- where a plant's or a scored stream's traced program changed, its rollouts
+  (owner, by picker, 2026-12-26: "Accept bit-identical"): whole episodes
+  through gymnax's ``step`` and its auto-reset, half an episode past the end,
+  random actions, from each scoring seed and from drawn keys, on every
+  configuration, params traced and constant. Bit-identical rollouts prove the
+  changed program; they never prove a changed episode or controller program.
+  The rollouts run with XLA's default flags, as the records did, so a change
+  that only fuses the step differently can fail on fused multiply-adds.
 
 A task is proven when each of its stamps that moved was moved only by changed
 files that a compared part runs (``cover``), and those parts are identical.
@@ -67,7 +75,11 @@ PRIMARY |= {"mpc_line": "mpc_line"}
 #: The part each program or episode belongs to, by its name's first word.
 PART_OF = {"reset": "plant", "step": "plant", "expert": "expert"}
 PART_OF |= {"reference": "reference", "oracle": "oracle", "mpc_line": "mpc_line"}
-PART_OF |= {"runs": "runs"}
+PART_OF |= {"runs": "runs", "plant-rollout": "plant", "runs-rollout": "runs"}
+#: The rollouts that can prove a part's changed traced programs.
+ROLLED = {"plant": "plant-rollout", "runs": "runs-rollout"}
+#: Drawn rollout keys beside the scoring seeds, and the salt they come from.
+RANDOM_KEYS, KEY_SALT = 4, 20261226
 #: Parts compared on episodes, compiled and run, so only where needed.
 EPISODES = ("expert", "oracle", "mpc_line", "runs")
 _SHARED = {
@@ -249,6 +261,75 @@ def _episode(env, params, act, steps: int, seed: int = 0) -> str:
     return h.hexdigest()[:16]
 
 
+def rollout_keys():
+    """Each scoring seed's key, then ``RANDOM_KEYS`` keys drawn from a fixed
+    salt, so both trees roll out from the same keys."""
+    import jax
+    import jax.numpy as jnp
+
+    from target_gym import charter
+
+    fixed = [jax.random.PRNGKey(seed) for seed in charter.ANCHOR_SEEDS]
+    drawn = jax.random.split(jax.random.PRNGKey(KEY_SALT), RANDOM_KEYS)
+    return jnp.concatenate([jnp.stack(fixed), drawn])
+
+
+def rollout_steps(params) -> int:
+    """An episode and a half: every rollout passes an episode's end."""
+    return int(params.max_steps_in_episode) * 3 // 2
+
+
+def rollout_outputs(env, params, keys, traced: bool) -> dict:
+    """Rollouts from each of ``keys`` through ``env.step``, with its
+    auto-reset and random actions: each step's observation, reward, end flags
+    (``done`` when the auto-reset ran) and info, and the last state; params as
+    an input or closed over."""
+    import jax
+    import jax.numpy as jnp
+
+    space, steps = env.action_space(params), rollout_steps(params)
+
+    def run(key, p):
+        k_reset, k_act, k_step = jax.random.split(key, 3)
+        obs, state = env.reset(k_reset, p)
+
+        def body(carry, t):
+            a = space.sample(jax.random.fold_in(k_act, t))
+            k = jax.random.fold_in(k_step, t)
+            obs, state, r, term, trunc, info = env.step(k, carry, a, p)
+            out = {"obs": obs, "reward": r, "terminated": term, "truncated": trunc}
+            return state, {**out, "done": term | trunc, "info": info}
+
+        state, out = jax.lax.scan(body, state, jnp.arange(steps))
+        return {**out, "state": state}
+
+    if traced:
+        return jax.jit(jax.vmap(run, in_axes=(0, None)))(keys, params)
+    return jax.jit(jax.vmap(lambda k: run(k, params)))(keys)
+
+
+def rollout_digest(env, params, keys, traced: bool) -> str:
+    """The rollouts' bytes, then how many steps tripped and how many ran the
+    auto-reset, so a proof shows what its rollouts went through."""
+    import jax
+
+    out, h = rollout_outputs(env, params, keys, traced), hashlib.sha256()
+    for leaf in jax.tree_util.tree_leaves(out):
+        h.update(_bytes(leaf))
+    trips, resets = int(out["terminated"].sum()), int(out["done"].sum())
+    return f"{h.hexdigest()[:16]} trips={trips} resets={resets}"
+
+
+def _rollouts(out: dict, prefix: str, configs: dict, env) -> None:
+    keys = rollout_keys()
+    n = len(keys) - RANDOM_KEYS
+    for name, p in configs.items():
+        for mode in ("traced", "constant"):
+            for keyset, ks in (("fixed", keys[:n]), ("random", keys[n:])):
+                _guarded(out, f"{prefix}/{name}/{mode}/{keyset}",
+                         lambda: rollout_digest(env, p, ks, mode == "traced"))  # fmt: skip
+
+
 def _builder(spec):
     """``observation_only_mpc``, where ``scripts/record_v1.py`` finds it."""
     import importlib
@@ -288,6 +369,12 @@ def episodes(spec, parts) -> dict:
             line.reset()
         act = line if reads_state(line) else (lambda o, s: line(o))
         _guarded(out, "mpc_line/episode", lambda: _episode(env, p, act, PLANNER_STEPS))
+    if "plant-rollout" in parts:
+        _rollouts(out, "plant-rollout", _params_by_name(spec), env)
+    if "runs-rollout" in parts and spec.name in scoring_runs.PROTOCOLS:
+        for scenario in scoring_runs.weights(spec.name):
+            s, p = scoring_runs.stream(spec.name, scenario)
+            _rollouts(out, "runs-rollout", {scenario: p}, s)
     if "runs" in parts and spec.name in scoring_runs.PROTOCOLS:
         scenario = next(iter(scoring_runs.weights(spec.name)))
         ctrl = spec.make_pid_controller()
@@ -450,6 +537,9 @@ def verdict(base: dict, head: dict, changed) -> dict:
                 n for n in names if b["programs"].get(n) != h["programs"].get(n)
             ]
             compared |= {n: h["programs"].get(n) for n in names}
+        differs, by_rollouts = _proven_by_rollouts(
+            b["programs"], h["programs"], differs
+        )
         if differs:
             reasons.append(f"{len(differs)} programs or episodes differ")
         out[task] = {
@@ -457,10 +547,45 @@ def verdict(base: dict, head: dict, changed) -> dict:
             "moved": moved,
             "parts": sorted(parts),
             "differs": differs,
+            "by_rollouts": by_rollouts,
             "compared": compared,
             "proven": not reasons,
             "reason": "; ".join(reasons) or None,
         }
+    return out
+
+
+def _is_program(name: str) -> bool:
+    return name.endswith(("/traced", "/constant"))
+
+
+def _proven_by_rollouts(b: dict, h: dict, differs: list) -> tuple[list, list]:
+    """``differs`` less each part's changed traced programs that the part's rollouts
+    prove, and those programs: a part with rollouts whose only differences are
+    traced programs. A rollout that differs stays in ``differs``, since a rollout is
+    no traced program, and one missing or failed at either tree refuses the
+    part in ``verdict``."""
+    kept, proven = list(differs), []
+    for part, prefix in ROLLED.items():
+        mine = [n for n in differs if PART_OF.get(n.split("/")[0]) == part]
+        rolled = any(n.split("/")[0] == prefix for n in set(b) | set(h))
+        if mine and rolled and all(_is_program(n) for n in mine):
+            kept = [n for n in kept if n not in mine]
+            proven += mine
+    return kept, sorted(proven)
+
+
+def second_round(first: dict) -> dict:
+    """``{task: parts}`` the second round runs: the episodes of each part the
+    first verdict asks for, and the rollouts of a plant or a stream whose
+    traced programs differ."""
+    out = {}
+    for task, r in first.items():
+        need = [p for p in r["parts"] if p in EPISODES]
+        roots = {PART_OF.get(n.split("/")[0]) for n in r["differs"] if _is_program(n)}
+        need += [ROLLED[p] for p in sorted(ROLLED) if p in r["parts"] and p in roots]
+        if need:
+            out[task] = need
     return out
 
 
@@ -482,13 +607,22 @@ def substitute(root: pathlib.Path, mapping: dict) -> list[pathlib.Path]:
     return changed
 
 
-def restamp_note(label: str, base: str, head: str, earlier: str) -> str:
+def restamp_note(
+    label: str, base: str, head: str, earlier: str, rollouts: bool = False
+) -> str:
     note = (
         f"Re-stamped in place on {_dt.date.today().isoformat()} by proof {label} "
         f"(scripts/prove_identity.py, {base[:8]} to {head[:8]}): the traced "
         "programs and host episodes its stamps cover are identical, params "
         "traced and constant."
     )
+    if rollouts:
+        note += (
+            " The plant's traced programs changed, and its rollouts are "
+            "bit-identical: whole episodes through the auto-reset, every "
+            "scenario, the scoring seeds and drawn keys, params traced and "
+            "constant."
+        )
     return f"{note} Earlier note: {earlier}" if earlier else note
 
 
@@ -532,7 +666,11 @@ def restamp(label: str) -> list[str]:
         entry = records.load("env_versions")[spec.versioned_name]
         if "env" in r["moved"]:
             entry["note"] = restamp_note(
-                label, proof["base"], proof["head"], entry.get("note", "")
+                label,
+                proof["base"],
+                proof["head"],
+                entry.get("note", ""),
+                rollouts=bool(r.get("by_rollouts")),
             )
             entry["stamped"] = _dt.datetime.now(_dt.timezone.utc).isoformat(
                 timespec="seconds"
@@ -595,9 +733,7 @@ def prove(base: str, label: str, tasks) -> dict:
         n = len(tasks)
         b = _run_dump(tmp / "base" / "src", tmp / "b.json", tasks, {}, (0, 2 * n))
         h = _run_dump(ROOT / "src", tmp / "h.json", tasks, {}, (n, 2 * n))
-        first = verdict(b, h, changed)
-        need = {t: [p for p in r["parts"] if p in EPISODES] for t, r in first.items()}
-        need = {t: p for t, p in need.items() if p}
+        need = second_round(verdict(b, h, changed))
         if need:
             more, m = list(need), len(need)
             for row, src, name, offset in (

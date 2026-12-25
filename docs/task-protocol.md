@@ -128,10 +128,24 @@ with the working tree, on one interpreter and so on one JAX:
   single traced program: the expert's host loop, the oracle and the
   observation-only MPC (a cold solve, then warm ones), and both runners of the
   scored runs.
+- **Rollouts, which can prove a changed plant program** (owner, by picker,
+  2026-12-26: "Accept bit-identical"). When the plant's or the scored
+  stream's traced program changed, the proof also runs rollouts at both
+  trees. A rollout is an episode and a half through gymnax's `step`, so the
+  auto-reset runs, with random actions. The rollouts start from each scoring
+  seed and from four drawn keys, on every configuration above, with the
+  params traced and constant. When every rollout is bit-identical, the
+  changed programs count as proven, and the re-stamp note says so. Rollouts
+  never prove a changed episode or a changed controller program. The
+  rollouts run with XLA's default flags, as the records did, so a change that
+  only fuses the step differently can still fail on fused multiply-adds. The
+  proof lists how many steps of each rollout set tripped and how many reset.
 
 A task is proven when two things hold. First, every stamp of it that moved
 was moved only by changed files that a compared part runs. Second, those parts
-are identical at both trees. A stamp moved by a file that no part runs (a
+are identical at both trees, except that a plant's or a stream's changed
+traced programs pass when the plant's or the stream's rollouts are
+bit-identical. A stamp moved by a file that no part runs (a
 recorder script, a record) refuses the task, and so does a change to any
 record. Such a task is bumped as before. A change to the hasher itself
 (`src/target_gym/provenance.py`) moves every stamp with no code edit, so each
