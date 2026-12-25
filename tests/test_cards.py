@@ -561,3 +561,41 @@ def test_a_card_says_how_an_unstamped_learned_line_was_trained(recorded, tmp_pat
     assert "agent seeds 0 to 29" in text
     assert "PPO normalised observations and rewards" in text
     assert "SAC normalised neither" in text
+
+
+#: A learned run's recipe as ``learned.train`` stamps it from the next record
+#: (rl-stream, 2026-12-26): the training environment in three strings, gamma in
+#: the settings with where it came from, and the agent seeds.
+RECIPE = {
+    "environment": {
+        "scenarios": "the score's weights, one draw per episode",
+        "reward": "measured",
+        "window": "scored, with its edge charge",
+    },
+    "gamma_basis": "fallback",
+    "agent_seeds": list(range(10, 40)),
+}
+
+
+def test_a_card_says_the_recipe_a_learned_line_stamps(recorded, tmp_path):
+    """Contract (rl-stream, 2026-12-26): a run that stamps its recipe has its
+    environment, its gamma and where that gamma came from, and its agent seeds
+    on the card, and is not called a preliminary slice. A fallback gamma says
+    it is a fallback, so the card does not present it as a measured rule."""
+    both = {"normalize_observations": True, "normalize_rewards": True}
+    _with_learned_lines(
+        recorded, {"PPO": both | {"gamma": 0.99}, "SAC": both | {"gamma": 0.99}}
+    )
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    for key in ("ppo", "sac"):
+        rec["lines"][key]["training"] |= RECIPE
+    path.write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "preliminary slice" not in text
+    assert "the score's weights, one draw per episode" in text
+    assert "reward: measured" in text
+    assert "window: scored, with its edge charge" in text
+    assert "gamma is 0.99, a fallback" in text
+    assert "agent seeds 10 to 39" in text
+    assert "SAC normalised observations and rewards" in text

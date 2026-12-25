@@ -258,18 +258,42 @@ def _normalised(run: dict) -> str:
     return f"{run['algorithm']} normalised {said[(obs, rew)]}"
 
 
+#: Where a stamped gamma came from (``training["gamma_basis"]``).
+GAMMA_BASIS = {
+    "rule": "by section 6's rule of the RL protocol",
+    "preview": "from the task's preview",
+    "fallback": "a fallback, since section 6 gives the task no time constant",
+}
+
+
+def _stamped_text(run: dict) -> str:
+    """A learned run's recipe as the run stamps it: its environment, its gamma
+    and where that gamma came from, and its agent seeds."""
+    name = run["algorithm"]
+    env = run["environment"]
+    how = "; ".join(f"{k}: {v}" for k, v in env.items())
+    gamma = (run.get("settings") or {}).get("gamma")
+    basis = run.get("gamma_basis")
+    said = "not recorded" if gamma is None else f"{gamma:.6g}"
+    if gamma is not None and basis:
+        said += f", {GAMMA_BASIS.get(basis, basis)}"
+    seeds = run.get("agent_seeds")
+    if not seeds:
+        on = "agent seeds not recorded"
+    elif list(seeds) == list(range(seeds[0], seeds[-1] + 1)):
+        on = f"agent seeds {seeds[0]} to {seeds[-1]}"
+    else:
+        on = "agent seeds " + ", ".join(map(str, seeds))
+    return f"{name} trained with {how}. {name}'s gamma is {said}, and {name} ran {on}."
+
+
 def _recipe_text(trained: list[dict]) -> str:
     """How the learned lines trained, beyond their runs and steps: the 0.9.0
     recipe for a record that stamps none, and each run's normalisation."""
     names = _join([run["algorithm"] for run in trained])
     stamped = [run for run in trained if "environment" in run]
     if stamped:
-        how = "; ".join(
-            f"{run['algorithm']} trained on {run['environment']}, at gamma "
-            f"{run.get('settings', {}).get('gamma', 'not recorded')}"
-            for run in stamped
-        )
-        head = f"The {names} lines: {how}."
+        head = " ".join(_stamped_text(run) for run in stamped)
     else:
         head = (
             f"The {names} lines are a preliminary slice, not a protocol result: "

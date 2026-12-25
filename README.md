@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="videos/mosaic_flagship.webp" width="100%"/><br/>
+  <img alt="One example task from each family, under PID control" src="https://yannberthelot.github.io/TargetGym/latest/videos/mosaic_flagship.webp" width="100%"/><br/>
   <sub>One example task from each family, under PID control.</sub>
 </p>
 
