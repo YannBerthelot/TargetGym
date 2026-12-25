@@ -24,6 +24,7 @@ script flag and ``python -m`` module they name must exist.
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import json
 import pathlib
@@ -608,6 +609,63 @@ def test_the_api_page_states_the_citation_rule():
     assert "`TargetGym/<task>-v1`" in rule
     assert "package version" in rule
     assert "`<task>-dev<N>`" in rule
+
+
+#: The modules whose API-page row lists public names that the page renders.
+_RENDERED_MODULES = ("certified", "transfer", "v1", "scaled")
+
+
+def _rendered_names(text: str) -> set[str]:
+    """The objects the page's ``:::`` blocks render, by dotted path: a module
+    block's listed members, or the block's own object."""
+    names = set()
+    for path, options in re.findall(r"^::: ([\w.]+)\n((?:    .*\n|\n)*)", text, re.M):
+        members = re.findall(r"^\s+- (\w+)$", options, re.M)
+        names |= {f"{path}.{m}" for m in members} if members else {path}
+    return names
+
+
+def _row_names(row: str, module) -> set[str]:
+    """The names a table row calls public in ``module``: a backticked name the
+    module defines, or a backticked dotted path into the package."""
+    out = set()
+    for span in re.findall(r"`([^`]+)`", row):
+        ident = re.match(r"[\w.]+", span)
+        ident = ident and ident.group(0)
+        if not ident:
+            continue
+        if ident.startswith("target_gym."):
+            if ident != module.__name__:
+                out.add(ident)
+            continue
+        if "." in ident or not hasattr(module, ident):
+            continue
+        obj = getattr(module, ident)
+        if ident in getattr(module, "__all__", ()) or (
+            getattr(obj, "__module__", None) == module.__name__
+        ):
+            out.add(f"{module.__name__}.{ident}")
+    return out
+
+
+def test_the_api_page_renders_every_name_it_calls_public():
+    """Every function in the front door's table, and every name a rendered
+    module's row lists, has its docstring on the page (docs stream item 4)."""
+    text = (DOCS / "api.md").read_text()
+    rendered = _rendered_names(text)
+    front = text.split("### The front door")[1].split("\n### ")[0]
+    wanted = set()
+    for name in re.findall(r"^\| `(\w+)\(", front, re.M):
+        wanted.add(f"{getattr(tg, name).__module__}.{name}")
+    assert len(wanted) >= 10, wanted
+    for short in _RENDERED_MODULES:
+        module = importlib.import_module(f"target_gym.{short}")
+        row = re.search(rf"^\| `target_gym\.{short}` \|.*$", text, re.M)
+        assert row, f"docs/api.md has no row for target_gym.{short}"
+        names = _row_names(row.group(0), module)
+        assert len(names) >= 3, (short, names)
+        wanted |= names
+    assert not wanted - rendered, sorted(wanted - rendered)
 
 
 #: The keys CFF 1.2.0's schema allows at the root (additionalProperties false),
