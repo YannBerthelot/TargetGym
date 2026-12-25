@@ -419,6 +419,10 @@ class ScoredReward(environment.Environment):
     def _value(self, state, params):
         return jnp.float32(0.0) if self._store is None else self._store(state, params)
 
+    # gymnax's Environment defines get_obs, so __getattr__ would never serve it.
+    def get_obs(self, state, params=None, key=None):
+        return self._env.get_obs(state.env_state, params)
+
     def reset_env(self, key, params):
         obs, state = self._env.reset_env(key, params)
         start = jnp.asarray(self._value(state, params), jnp.float32)
@@ -512,8 +516,10 @@ class ScenarioMix(environment.Environment):
     scenario, and ``info["scenario"]`` is its index. Build it with
     :func:`make_mix`. It does not render."""
 
-    #: The environment's methods that read a state, served on the episode's.
-    _STATE_METHODS = ("stored_value", "reward_terms", "get_obs")
+    #: The environment's methods that read a state, served on the episode's
+    #: (``get_obs`` is defined below: gymnax's Environment has one, so
+    #: ``__getattr__`` never sees it).
+    _STATE_METHODS = ("stored_value", "reward_terms")
 
     def __init__(self, env, params: MixParams):
         self._env, self._params = env, params
@@ -545,6 +551,9 @@ class ScenarioMix(environment.Environment):
 
     def observation_space(self, params=None):
         return self._env.observation_space(self._first(params))
+
+    def get_obs(self, state, params=None, key=None):
+        return self._env.get_obs(state.env_state, state.params)
 
     def reset_env(self, key, params):
         draw, key = jax.random.split(key)

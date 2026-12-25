@@ -384,6 +384,15 @@ def test_a_training_episode_gives_nothing_before_the_scored_window():
     assert np.all(raw != 0.0)
 
 
+@pytest.mark.parametrize("task", ["hvac", "plane"])
+def test_the_training_environment_observes_a_state_as_its_reset_does(task):
+    # gymnax's contract: get_obs(state, params) is the state's observation,
+    # which a learner reads (Ajax's experts and observers do).
+    env, params = make_training(task)
+    obs, state = env.reset(jax.random.PRNGKey(4), params)
+    np.testing.assert_array_equal(env.get_obs(state, params), obs)
+
+
 def test_the_training_environment_runs_behind_the_gymnasium_api():
     env = GymnasiumEnv(*make_training("overhead_crane"))
     obs, _ = env.reset(seed=0)
