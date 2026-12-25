@@ -280,12 +280,14 @@ def rollout_steps(params) -> int:
 
 
 def rollout_outputs(env, params, keys, traced: bool) -> dict:
-    """Rollouts from each of ``keys`` through ``env.step``, with its
-    auto-reset and random actions: each step's observation, reward, end flags
+    """Rollouts from each of ``keys`` through gymnax's own ``step``, with its
+    auto-reset and random actions (gymnax's, so a faster ``step`` on the env
+    changes no rollout and the rollouts test the plant alone): each step's observation, reward, end flags
     (``done`` when the auto-reset ran) and info, and the last state; params as
     an input or closed over."""
     import jax
     import jax.numpy as jnp
+    from gymnax.environments.environment import Environment
 
     space, steps = env.action_space(params), rollout_steps(params)
 
@@ -296,7 +298,7 @@ def rollout_outputs(env, params, keys, traced: bool) -> dict:
         def body(carry, t):
             a = space.sample(jax.random.fold_in(k_act, t))
             k = jax.random.fold_in(k_step, t)
-            obs, state, r, term, trunc, info = env.step(k, carry, a, p)
+            obs, state, r, term, trunc, info = Environment.step(env, k, carry, a, p)
             out = {"obs": obs, "reward": r, "terminated": term, "truncated": trunc}
             return state, {**out, "done": term | trunc, "info": info}
 

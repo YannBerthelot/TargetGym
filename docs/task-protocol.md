@@ -131,7 +131,7 @@ with the working tree, on one interpreter and so on one JAX:
 - **Rollouts, which can prove a changed plant program** (owner, by picker,
   2026-12-26: "Accept bit-identical"). When the plant's or the scored
   stream's traced program changed, the proof also runs rollouts at both
-  trees. A rollout is an episode and a half through gymnax's `step`, so the
+  trees. A rollout is an episode and a half through gymnax's own `step`, so the
   auto-reset runs, with random actions. The rollouts start from each scoring
   seed and from four drawn keys, on every configuration above, with the
   params traced and constant. When every rollout is bit-identical, the
