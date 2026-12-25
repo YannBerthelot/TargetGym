@@ -149,7 +149,10 @@ faster estimators, and checking a policy during training without recompiling.
 
 `certified.values_at` gives the true value of a batch of states: the expected
 remaining cost from each state, under a given policy. Compare a learned critic
-with these values in units of the standard error:
+with these values, in units of the standard error where the standard error is
+not zero. In the example every standard error is 0: from a given state, the
+`normal` scenario of `cstr` runs the same episode every time, so the example
+prints the critic's error itself.
 
 ```python
 # doc: records -- builds a frozen reference
