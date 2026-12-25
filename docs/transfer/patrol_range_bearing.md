@@ -53,6 +53,8 @@ Dev plants carry instrument, actuator and dynamics errors; test plants carry the
 | test | 2 | +2 719 680 % | +17 677 660 % | 5.1 % on plant 1 in `normal` | 5 of 8, in 0.39 to 5.1 % of episodes |
 | test | 3 | +31 956 091 % | +137 345 588 % | 34 % on plant 7 in `normal` | 8 of 8, in 2.3 to 34 % of episodes |
 
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
+
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.

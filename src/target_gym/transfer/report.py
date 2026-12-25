@@ -492,6 +492,12 @@ def section(task: str, record: dict | None = None) -> str:
                 f"| {share(ref['gap_worst'] / base)} "
                 f"| {_worst_trips(worst_trips(ref))} | {_tripping(ref['plants'])} |"
             )
+    out += [
+        "",
+        "Test-split figures are exploratory until the confirmation on a fresh "
+        "test seed ([the track page](../transfer-track.md#the-test-results-are-"
+        "exploratory-for-now)).",
+    ]
     gates = record.get("gates")
     if gates:
         beaten = ", ".join(f"`{n}`" for n in gates["nulls_beating_reference_at_median"])
