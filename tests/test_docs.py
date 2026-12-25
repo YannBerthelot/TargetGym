@@ -567,14 +567,16 @@ def test_a_card_list_names_every_scored_task(page):
 
 
 def test_a_results_page_with_no_scored_row_is_not_in_the_nav():
+    """The results page is in the navigation exactly when it holds the scored
+    suite's rows (audit docs-ux-3)."""
     path = ROOT / "scripts" / "generate_baseline_table.py"
     spec = importlib.util.spec_from_file_location("_baseline_table", path)
     generator = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(generator)
     page = generator.outputs()[generator.PAGE]
-    if "No scored task has a current record here yet" not in page:
-        pytest.skip("the results page has scored rows")
-    assert generator.PAGE not in _nav()
+    suite = page.split("\n## The scored suite\n")[1:]
+    rows = suite and re.findall(r"^\| \[`\w+`\]\(cards/", suite[0], re.M)
+    assert (generator.PAGE in _nav()) == bool(rows)
 
 
 # --- citation (docs-ux-4, docs-ux-7) ----------------------------------------
