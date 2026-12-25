@@ -190,6 +190,17 @@ def test_a_new_digest_with_any_part_moved_is_refused():
     assert not out["proven"] and out["differs"] == ["oracle/episode"]
 
 
+def test_a_new_digest_beside_a_change_no_part_runs_is_refused():
+    """With every stamp moving, which file moved a stamp cannot be told, so
+    every other changed module must be one a compared part runs."""
+    programs = {"step/test/traced": "s"}
+    base = _dump({"charter.mpc": "a"}, {}, programs)
+    head = _dump({"charter.mpc": "b"}, {}, programs)
+    charter = "src/target_gym/charter.py"
+    out = PI.verdict(base, head, [HASHER, charter])["t"]
+    assert not out["proven"] and charter in out["reason"]
+
+
 def test_a_substitution_replaces_whole_stamps_only(tmp_path):
     (tmp_path / "a").mkdir()
     rec = tmp_path / "a" / "t.json"

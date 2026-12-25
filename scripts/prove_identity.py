@@ -25,7 +25,8 @@ A task is proven when each of its stamps that moved was moved only by changed
 files that a compared part runs (``cover``), and those parts are identical.
 A stamp moved by a file no part runs (a recorder script, data) is refused. A
 change to the hasher (``provenance.py``) moves every stamp with no code edit;
-the task is then compared on every part it has.
+the task is then compared on every part it has, and any other changed module
+must be one a compared part runs.
 
     python scripts/prove_identity.py prove --base int/amendment3 --label NAME
     python scripts/prove_identity.py restamp NAME
@@ -392,6 +393,17 @@ def verdict(base: dict, head: dict, changed) -> dict:
     """``{task: result}``: which stamps moved, the parts they need, whether
     those parts are identical, and why a task is refused."""
     out, hasher = {}, HASHER in changed
+    # With every stamp moved, a stamp moved for another reason cannot be told
+    # apart, so each other changed module must be one a compared part runs.
+    loose = [
+        f
+        for f in changed
+        if hasher
+        and f != HASHER
+        and f.startswith("src/")
+        and f.endswith(".py")
+        and cover(f) is None
+    ]
     for task, b in base["tasks"].items():
         h = head["tasks"].get(task, {"stamps": {}, "feeds": {}, "programs": {}})
         kinds = sorted(set(b["stamps"]) | set(h["stamps"]))
@@ -414,6 +426,10 @@ def verdict(base: dict, head: dict, changed) -> dict:
                     reasons.append(f"{kind} is fed by {f}, which no part runs")
                 else:
                     parts.add(cover(f))
+        if moved:
+            reasons += [
+                f"{f} changed beside the hasher, and no part runs it" for f in loose
+            ]
         if hasher and moved:
             names = set(b["programs"]) | set(h["programs"])
             parts |= {

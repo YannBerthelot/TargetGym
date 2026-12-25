@@ -333,7 +333,7 @@ def _fingerprint(spec, part: str, sources, gains_of, extra=()) -> str:
     h = hashlib.sha256()
     h.update(f"{part}-v1".encode())
     h.update(_digest_paths(sources).encode())
-    h.update(json.dumps(param_values(params), sort_keys=True).encode())
+    h.update(json.dumps(_values(params), sort_keys=True).encode())
     h.update(json.dumps(gains, sort_keys=True).encode())
     h.update(json.dumps(list(extra)).encode())
     h.update(json.dumps(scored_burn_in(spec.name, params)).encode())
@@ -445,7 +445,7 @@ def fingerprints(spec) -> dict[str, str]:
     return out
 
 
-def param_values(params, prefix: str = "") -> dict[str, str]:
+def _values(params, prefix: str = "") -> dict[str, str]:
     """``{name: repr}`` of every value of dataclass ``params``, a nested group's
     under ``group.name``, and an array's as its dtype, shape and entries. A
     value of any other type raises TypeError: a fingerprint that skipped it
@@ -456,7 +456,7 @@ def param_values(params, prefix: str = "") -> dict[str, str]:
         if v is None or isinstance(v, (int, float, bool, str, tuple)):
             out[name] = repr(v)
         elif dataclasses.is_dataclass(v):
-            out |= param_values(v, f"{name}.")
+            out |= _values(v, f"{name}.")
         elif hasattr(v, "dtype") and hasattr(v, "shape"):
             import numpy as np  # here, so importing this module stays stdlib only
 
@@ -477,7 +477,7 @@ def environment_fingerprint(spec) -> str:
     h.update(b"env-v2")
     h.update(_digest_paths(_env_sources(spec, controllers=False)).encode())
     h.update(_digest_paths(_PHYSICS_SOURCES).encode())
-    h.update(json.dumps(param_values(spec.make_test_params()), sort_keys=True).encode())
+    h.update(json.dumps(_values(spec.make_test_params()), sort_keys=True).encode())
     return h.hexdigest()[:16]
 
 

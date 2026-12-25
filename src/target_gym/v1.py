@@ -130,7 +130,7 @@ def scenario_names(task: str) -> dict[str, float]:
 def _scoring(task: str) -> dict:
     """The scoring definition of ``task``, as data."""
     from target_gym import charter, evaluation, registry, scenarios, scoring_runs
-    from target_gym.provenance import param_values
+    from target_gym.provenance import _values
 
     spec = registry.get(task)
     weights = scenario_names(task)
@@ -141,7 +141,7 @@ def _scoring(task: str) -> dict:
         "scenarios": {
             name: {
                 "weight": weights[name],
-                "params": param_values(scenarios.params_for(spec, suite[name])),
+                "params": _values(scenarios.params_for(spec, suite[name])),
                 "stream": {
                     "dwell_h": suite[name].dwell_h,
                     "events_per_h": suite[name].events_per_h,

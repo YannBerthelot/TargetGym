@@ -6,7 +6,7 @@ comments, docstrings and formatting, and every other edit moves it, including
 an edit that changes behaviour only through a name: a keyword argument, an
 import's source, alias or level, an exception's bound name, a global
 declaration or an f-string conversion. A fingerprint also covers every
-parameter value, nested parameter groups included (``param_values``), and
+parameter value, nested parameter groups included (``provenance._values``), and
 refuses a value it cannot read rather than skip it.
 """
 
@@ -76,12 +76,12 @@ class _Params:
 
 def test_a_nested_parameter_moves_the_values():
     moved = _Params(loop=_Loop(gain=1.5))
-    assert provenance.param_values(moved) != provenance.param_values(_Params())
+    assert provenance._values(moved) != provenance._values(_Params())
 
 
 def test_a_top_level_parameter_moves_the_values():
     moved = _Params(mass=2.5)
-    assert provenance.param_values(moved) != provenance.param_values(_Params())
+    assert provenance._values(moved) != provenance._values(_Params())
 
 
 def test_a_value_the_fingerprint_cannot_read_is_refused():
@@ -90,4 +90,4 @@ def test_a_value_the_fingerprint_cannot_read_is_refused():
         thing: object = dataclasses.field(default_factory=object)
 
     with pytest.raises(TypeError, match="thing"):
-        provenance.param_values(Odd())
+        provenance._values(Odd())
