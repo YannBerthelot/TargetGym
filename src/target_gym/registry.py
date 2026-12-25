@@ -615,11 +615,17 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_scenarios("suite", module="target_gym.plane.scenarios"),
         version=8,
     ),
-    # The same aircraft on ATC's level and speed clearances (plane_energy, Extra
-    # under rule 18: thrust never runs out, plane/EXTRA.md), and on a sinusoid
-    # (plane_sine, Extra: no real duty, plane/EXTRA.md).
+    # The same aircraft on ATC's level and speed clearances, and on a sinusoid:
+    # both Extra (plane/EXTRA.md).
     EnvSpec(
         name="plane_energy",
+        extra=(
+            "solved as scored: once the reference levels off as AIM 4-4-10 "
+            "asks, it costs 0.0024 to 0.0039 a step, and an observation-only "
+            "MPC saves 46 % [-2 %, +70 %] of that; the speed-for-height trade "
+            "is real only near the ceiling, which plane carries "
+            "(plane/EXTRA.md)"
+        ),
         group="aircraft",
         env_factory=_plane_energy,
         params_cls=_LazyParams("target_gym.plane.env", "PlaneParams"),
@@ -648,6 +654,11 @@ _SPECS: tuple[EnvSpec, ...] = (
     ),
     EnvSpec(
         name="plane_sine",
+        extra=(
+            "no real duty: no ATC, RVSM or autopilot source has an aircraft "
+            "follow a periodic altitude; altitude is assigned and held, and "
+            "changes in discrete level changes (plane/EXTRA.md)"
+        ),
         group="aircraft",
         env_factory=_plane_sine,
         params_cls=_LazyParams("target_gym.plane.env", "PlaneParams"),
