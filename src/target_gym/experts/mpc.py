@@ -94,7 +94,7 @@ class GradientMPC:
     objective_fn : callable or None
         ``f(state, params) -> scalar`` summed over the rollout in place of the
         environment's reward. It must share the reward's minimiser and be
-        smooth where the reward is flat or clipped (``_v2_objective``).
+        smooth where the reward is flat or clipped.
     """
 
     def __init__(
@@ -622,40 +622,6 @@ def _done_value(params, squared: bool = False) -> float:
     if _is_v1(params):
         return 0.0
     return -_failure_units(params, squared)
-
-
-def _v2_objective(reward_fn, barrier_fn=None, terms_fn=None, shaping_fn=None):
-    """A planner objective on the version-2 reward: the reward in floor units
-    (tracking at the floor costs 1 per step) minus a differentiable barrier
-    weighted like the failure charge.
-
-    ``terms_fn`` (the environment's ``compute_reward_terms``) is passed for
-    the plants whose tracking cost is linear in |error| (p = 1): the tracking
-    term is squared in floor units instead (same minimiser, a gradient that
-    vanishes at it) and the other terms are kept. A trip has no derivative
-    pointing away from it, so the barrier is weighted at the failure charge in
-    the same units.
-    """
-
-    def f(state, params):
-        floor = _floor_units(params)
-        if terms_fn is None:
-            obj = reward_fn(state, params) / floor
-        else:
-            t = terms_fn(state, params)
-            track = t["tracking"] / floor
-            rest = sum(v for k, v in t.items() if k != "tracking") / floor
-            obj = -(track**2 + rest)
-        if barrier_fn is not None:
-            obj = obj - _failure_units(params, terms_fn is not None) * barrier_fn(
-                state, params
-            )
-        if shaping_fn is not None:
-            # Planner-side shaping already in floor units (not a trip).
-            obj = obj - shaping_fn(state, params)
-        return obj
-
-    return f
 
 
 class SamplingMPC:

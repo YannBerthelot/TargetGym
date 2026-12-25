@@ -33,21 +33,26 @@ _gains_cache: dict | None = None
 
 def load_gains() -> dict:
     """The tuned gains, ``{task: {gain: value}}``, from
-    src/target_gym/data/pid_gains.json, running tuning first if the file is
-    absent. A task's experts read it at call time, so a tuner's update shows."""
+    src/target_gym/data/pid_gains.json. A task's experts read it at call time,
+    so a tuner's update shows. A missing file raises FileNotFoundError: the
+    file ships with the package, and the experts' scores are measured on it."""
     global _gains_cache
     if _gains_cache is None:
         if not _GAINS_FILE.exists():
-            print(
-                f"[target_gym] No PID gains file found at {_GAINS_FILE}. "
-                "Running gradient-based tuning — this may take a few minutes..."
+            raise FileNotFoundError(
+                f"no PID gains at {_GAINS_FILE}: the file ships with target_gym, "
+                "so reinstall the package or restore it from the repository"
             )
-            from target_gym.experts.pid_tuning import tune_all_and_save
-
-            tune_all_and_save(verbose=True)
         with open(_GAINS_FILE) as f:
             _gains_cache = json.load(f)
     return _gains_cache
+
+
+def reload_gains() -> dict:
+    """Read the gains file again, after a tuner has written it."""
+    global _gains_cache
+    _gains_cache = None
+    return load_gains()
 
 
 def gain(env: str, key: str) -> float:
@@ -430,80 +435,6 @@ def plane3d_heading_pid_step(
     return jnp.array([power, stick, aileron]), new_state
 
 
-# Close-patrol (station-keeping) pursuit-guidance PID
-
-
-@struct.dataclass
-class PatrolPIDParams:
-    """Static params for the close-patrol follower PID (full-obs layout).
-
-    Pursuit guidance drives the follower into the slot:
-      - vertical   : slot up-error -> stick (pitch)
-      - along-track: slot back-error -> power (throttle, on a cruise bias)
-      - horizontal : slot in-plane error -> desired heading -> bank -> aileron
-
-    The horizontal loop is a pursuit controller: position error steers a
-    desired heading, not the bank directly. Far from the slot the follower
-    points at it; within ``blend_dist`` it blends onto the lead heading so the
-    two fly parallel.
-
-    Reads the full-obs vector from
-    :func:`target_gym.patrol.env.get_obs_full` (indices documented there).
-    """
-
-    Kp_alt: float
-    Ki_alt: float
-    Kd_alt: float
-    Kp_power: float
-    Ki_power: float
-    Kd_power: float
-    cruise: float  # throttle bias (raw [-1, 1])
-    Kp_hdg: float
-    Ki_hdg: float
-    Kd_hdg: float
-    Kp_bank: float
-    Kd_bank: float  # roll-rate (phi_dot) damping, kills the bank wobble
-    max_bank_rad: float
-    blend_dist: float  # in-plane distance (m) over which to blend to lead heading
-    #: Fraction of the lead's estimated turn rate fed forward; 1.0 matches the
-    #: lead's rate in a steady turn.
-    Kff_lead: float
-    #: Clamp on the estimated lead turn rate (rad/s). The estimate is a one-step
-    #: difference of the lead heading, so the first call is bounded by this.
-    lead_rate_max: float
-    dt: float
-
-
-def make_patrol_pid() -> tuple[PatrolPIDParams, Plane3DPIDState]:
-    """JAX-functional close-patrol follower PID (pursuit guidance).
-
-    Gains default to hand-set values that hold a trailing slot; the ``patrol``
-    key of ``src/target_gym/data/pid_gains.json`` overrides them.
-    """
-    _p = load_gains().get("patrol", {})
-    params = PatrolPIDParams(
-        Kp_alt=float(_p.get("Kp_alt", 0.02)),
-        Ki_alt=float(_p.get("Ki_alt", 1e-4)),
-        Kd_alt=float(_p.get("Kd_alt", 0.05)),
-        Kp_power=float(_p.get("Kp_power", 0.003)),
-        Ki_power=float(_p.get("Ki_power", 3e-5)),
-        Kd_power=float(_p.get("Kd_power", 0.15)),
-        cruise=float(_p.get("cruise", 0.6)),
-        # Chosen for survival of the encounter, not for settled slot error.
-        Kp_hdg=float(_p.get("Kp_hdg", 0.284)),
-        Ki_hdg=float(_p.get("Ki_hdg", 0.0)),
-        Kd_hdg=float(_p.get("Kd_hdg", 1.808)),
-        Kp_bank=float(_p.get("Kp_bank", -4.287)),
-        Kd_bank=float(_p.get("Kd_bank", 3.124)),
-        max_bank_rad=float(np.deg2rad(30.0)),
-        blend_dist=float(_p.get("blend_dist", 500.0)),
-        Kff_lead=float(_p.get("Kff_lead", 1.0)),
-        lead_rate_max=float(_p.get("lead_rate_max", 0.005)),
-        dt=1.0,
-    )
-    return params, plane3d_pid_reset(params)
-
-
 # FunctionalExpertPolicy: JAX-compatible, stateless expert wrapper
 
 
@@ -635,19 +566,19 @@ def make_plane3d_heading_pid() -> tuple[Plane3DHeadingPIDParams, Plane3DPIDState
     (throttle, added on top of a cruise bias).
     """
     params = Plane3DHeadingPIDParams(
-        Kp_alt=_g3d("heading", "alt", "Kp", 0.0005),
-        Ki_alt=_g3d("heading", "alt", "Ki", 1e-5),
-        Kd_alt=_g3d("heading", "alt", "Kd", 0.001),
-        Kp_hdg=_g3d("heading", "hdg", "Kp", 0.5),
-        Ki_hdg=_g3d("heading", "hdg", "Ki", 0.0),
-        Kd_hdg=_g3d("heading", "hdg", "Kd", 0.0),
-        Kp_bank=_g3d("heading", "bank", "Kp", -2.0),
-        power=float(load_gains().get("plane3d_heading", {}).get("power", 0.6)),
+        Kp_alt=_g3d("heading", "alt", "Kp"),
+        Ki_alt=_g3d("heading", "alt", "Ki"),
+        Kd_alt=_g3d("heading", "alt", "Kd"),
+        Kp_hdg=_g3d("heading", "hdg", "Kp"),
+        Ki_hdg=_g3d("heading", "hdg", "Ki"),
+        Kd_hdg=_g3d("heading", "hdg", "Kd"),
+        Kp_bank=_g3d("heading", "bank", "Kp"),
+        power=float(load_gains()["plane3d_heading"]["power"]),
         max_bank_rad=float(np.deg2rad(25.0)),
         dt=1.0,
-        Kp_power=_g3d("heading", "power_pid", "Kp", 2e-4),
-        Ki_power=_g3d("heading", "power_pid", "Ki", 5e-6),
-        Kd_power=_g3d("heading", "power_pid", "Kd", 0.0),
+        Kp_power=_g3d("heading", "power_pid", "Kp"),
+        Ki_power=_g3d("heading", "power_pid", "Ki"),
+        Kd_power=_g3d("heading", "power_pid", "Kd"),
     )
     return params, plane3d_pid_reset(params)
 
@@ -666,8 +597,12 @@ def _wrap_angle(a, xp=jnp):
     return xp.arctan2(xp.sin(a), xp.cos(a))
 
 
-def _g3d(task: str, group: str, key: str, default: float) -> float:
-    """Read a plane3d gain: gains["plane3d_<task>"][group][key]."""
-    return float(
-        load_gains().get(f"plane3d_{task}", {}).get(group, {}).get(key, default)
-    )
+def _g3d(task: str, group: str, key: str) -> float:
+    """Read a plane3d gain: gains["plane3d_<task>"][group][key]. A missing key
+    raises KeyError, as ``gain`` does."""
+    try:
+        return float(load_gains()[f"plane3d_{task}"][group][key])
+    except KeyError as missing:
+        raise KeyError(
+            f"no gain plane3d_{task}.{group}.{key} in the gains store"
+        ) from missing
