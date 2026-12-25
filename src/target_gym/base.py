@@ -78,21 +78,6 @@ class EnvParams:
     actuator_lag: float = 0.0
 
 
-#: Unit of each numeric params field, read by the generated environment pages.
-#: Every module that defines a params class keeps one of these for the fields
-#: it adds; "-" marks a dimensionless value.
-PARAM_UNITS = {
-    "delta_t": "s",
-    "max_steps_in_episode": "steps",
-    "sensor_noise_scale": "-",
-    "actuator_dead_band": "fraction of span",
-    "actuator_stiction": "fraction of span",
-    "action_noise": "fraction of span",
-    "actuator_rate": "fraction of span per delta_t unit",
-    "actuator_lag": "delta_t units",
-}
-
-
 @struct.dataclass
 class EnvState:
     time: int
@@ -436,7 +421,12 @@ def _select(cond, a, b):
     return jax.tree_util.tree_map(lambda x, y: jnp.where(cond, x, y), a, b)
 
 
-#: Salt for the restart draw's key (``failure_kernel``).
+#: Salt for the restart draw's key (``failure_kernel``). Plants draw a step's
+#: noise from ``fold_in(key, state.time)``, so a restart keyed on the step alone
+#: would reuse the next step's noise key; folding in this salt keeps the two
+#: draws apart. It is a tag, not a seed: ASCII "RSTR", like ``_SENSORS`` and
+#: ``_ACTUATOR``, and far above any step index. The restart stays a pure
+#: function of the episode key and the step, so every run reproduces.
 _RESTART = 0x52535452
 
 

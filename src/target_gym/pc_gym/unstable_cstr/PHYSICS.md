@@ -6,10 +6,9 @@ its cold feed, its temperature held by the initiator fed into it, at an
 operating point that is open-loop unstable. `REALITY.md` here is the record;
 its "Amendment 3" section lists the family's sources [L1] to [L4].
 
-## Status: scored, in kg of polymer (2026-12-06)
+## Status: scored, in kg of polymer
 
-The owner's decision of 2026-12-06 ("One more search, else kg"): the task is
-scored on the operator's job, polymer on grade, in kg (section 6), and joins the
+The task is scored on the operator's job, polymer on grade, in kg (section 6), and joins the
 scored suite (`charter.FLAGSHIP`). The reason it was Extra does not hold on that
 score: the observation-only MPC, which reads only what a policy reads, beats the
 frozen reference by +83.0 % [+76.6, +89.1] on 4 seeds a scenario with no trip,
@@ -18,15 +17,8 @@ perfect state reading. No open price for off-grade LDPE was found, so the score
 counts kilograms, not money; the 1 K band is the project's own, bracketed by a
 patent (section 6).
 
-The earlier statuses, kept for the record.
-
-**Extra (charter rule 5), 2026-11-15.** The owner's decision: the task leaves
-the core pool for 0.8.0. It is out of the
-headline (J4) and the capability claims; its plant, expert, oracle and tests
-stay, and its step 5 records (docs/proposals/re-record-pass.md) stand as its
-Extra record. In code it is `EnvSpec.extra` on the registry entry, so
-`registry.benchmark_specs()` leaves it out, and its capability tags are empty
-(`suite.CAPABILITIES`), so it moves no spoke. The reasons:
+A state-reading score would have kept the task Extra (charter rule 5): the
+room there measures state knowledge, not control. The reasons:
 
 - **J2 passed.** No null beat the reference (the ladder's feedforward rung) on
   any of the 30 hash seeds, the reference never tripped and the family sweep
@@ -40,13 +32,9 @@ Extra record. In code it is `EnvSpec.extra` on the registry entry, so
 - So a policy's score on this task would rank how well it estimates the hidden
   state against a perfect reading, which the benchmark does not claim to test.
 
-The earlier status, kept for the record: back from Extra by the owner's
-decision (Amendment 3, 2026-11-08), as the LDPE family's member.
-
-**Status (2026-11-08).** Back from Extra by the owner's decision (Amendment 3, 2026-11-08).
-The earlier Extra said no production reactor runs at an unstable point; the
-LDPE family does: "the industrial reactor normally operates at an unstable
-steady state" [L1]. The task is rebuilt as that family's member, with
+**Family member (Amendment 3).** No production reactor runs at an unstable
+point in most families, but the LDPE family does: "the industrial reactor normally operates at an unstable
+steady state" [L1]. The task is that family's member, with
 initiator flow as the action.
 
 **Named property: an open-loop unstable operating point.** Measured on the
@@ -157,8 +145,7 @@ would hold. `scenarios.py`, each event once at a second drawn in 120 to 900:
 The grade change's weight is the share of time spent in a transition, from the
 sources: about 2 transitions a month on a specialty line ([ST5]), each 50 min to
 3 h 5 min ([ST4]), 2 h taken (ours, the middle). That is 2 / 730.5 h x 2 h =
-0.0055 (0.0023 to 0.0084 over [ST4]'s range). The share it gave up (0.0945,
-from the 0.1 it had before 2026-11-11) went to `normal`: that time runs on a
+0.0055 (0.0023 to 0.0084 over [ST4]'s range). The share it gave up (0.0945) went to `normal`: that time runs on a
 held grade. The other weights are ours: no source says how often each upset
 occurs. Family range for the normal day's share: 0.5 to 0.9, the rest split
 between the upsets.
@@ -173,9 +160,9 @@ reads a step count wrapped on whole periods, so it keeps its period however long
 the plant runs. The normal day is sourced: abnormal situations arise almost daily in large
 process plants (`REALITY.md` [ST1]). That an upset regime lasts a shift is
 ours; shifts run 8 to 12 h ([ST2], [ST3]). The events per visit and the holds
-are ours, searched again on 2026-11-11 without a source (`REALITY.md`).
+are ours, with no source found (`REALITY.md`).
 
-A grade is a held level (owner, 2026-11-11). The plant runs on one of two
+A grade is a held level. The plant runs on one of two
 grades, 513 and 537 K (`grades`), in every regime, and the grade belongs to the
 outside world: a trip keeps it, and the plant restarts in established
 operation at it. A stream starts on either grade with chance 1/2, the grades'
@@ -188,7 +175,7 @@ about 15 days, as [ST4] and [ST5] give. A step, not a ramp: the 1 to 3 h a real
 transition takes is the polymer's off-spec time while its quality moves, which
 the model does not carry (D2); the zone temperature itself settles within a few
 residence times [L1], and the shipped PID brings it within 2 K of either new
-grade in 50 to 65 s (measured, 2026-11-11). In a window nothing changes: there
+grade in 50 to 65 s (measured). In a window nothing changes: there
 is one grade, `event_hold` is never reached, the wrap covers the window, and
 every scored window is bit-identical to v6's (checked against a866234 with
 params traced and constant).
@@ -201,8 +188,7 @@ The job [L1, p. 3]: make polymer on grade. The grade rides on each zone's
 temperature, so a second with the zone more than `T_band` off its setpoint
 loses that second's design production, made off grade or, the reactor gone
 cold, not made at all. A trip loses a day of it. The unit is kg of polymer
-throughout, so no price is needed: the owner's pick of 2026-12-06 ("One more
-search, else kg"), after no open off-grade discount was found.
+throughout, so no price is needed: no open off-grade discount was found.
 
 ```
 cost = 0.959 kg a second off the band,   and 86 400 x 0.959 kg = 82.9 t on a trip
@@ -256,7 +242,7 @@ initiator's cost, and the vent's ethylene.
 | Starts at rest on its setpoint | rule 17 | pass |
 
 The old task's tests (the textbook jacketed reactor) are removed: their
-subject is gone (owner's approval, Amendment 3).
+subject is gone .
 
 ---
 

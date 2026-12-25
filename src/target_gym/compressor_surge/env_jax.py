@@ -35,7 +35,7 @@ from target_gym.video import SavesVideo
 
 #: Salt for the machine's draw at the reset, apart from the schedule's.
 MACHINE = 0x4D414348
-#: The tenths ``machine_stratum`` picks from (owner, 2026-11-24).
+#: The tenths ``machine_stratum`` picks from.
 MACHINE_STRATA = 10
 
 
@@ -129,12 +129,8 @@ class CompressorSurge(
             action, state, params, key, integration_method=self.integration_method
         )
 
-        # A trip is part of the kernel: the step is charged the trip cost and
-        # the plant restarts at once (``restart_plant``), or is lost
-        # (``terminated``) with ``params.continuing = False``
-        # (``base.finish_step``). Scored on the proposal, against the live
-        # setpoint of the advanced clock: the step that enters a block is
-        # scored against its level, which the returned observation also shows.
+        # A trip is charged the trip cost and the plant restarts at once
+        # (``restart_plant``), or is lost with ``params.continuing = False``.
         new_state, reward, terminated, info = finish_step(
             self, key, state, proposal, params
         )

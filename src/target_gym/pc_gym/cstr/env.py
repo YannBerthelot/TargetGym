@@ -86,8 +86,7 @@ class CSTRParams(EnvParams):
     #: The normal day's reactor temperature, 58 C [S1, Tables 3, 4].
     T_setpoint: float = 331.15  # K
     #: Product made more than this from the setpoint is off-spec. Ours: no
-    #: tolerance was found (REALITY.md, third and fourth searches); flat inside
-    #: (owner, 2026-11-24).
+    #: tolerance was found (REALITY.md, third and fourth searches); flat inside.
     T_band: float = 1.0  # K
     #: Minutes a setpoint move takes. Derived: S1's closed loop took about an
     #: hour to carry its 2 C move to its peak [S1, Fig. 2]. A band that jumped
@@ -138,48 +137,6 @@ class CSTRParams(EnvParams):
     floor_is_documented_minimum: bool = True
     #: Version 1 only.
     precision_floor: float = 0.1  # K
-
-
-#: Units of the CSTRParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "k0": "1/min",
-    "EA_over_R": "K",
-    "deltaHr": "J/mol",
-    "Caf": "mol/L",
-    "q": "L/min",
-    "q_min": "L/min",
-    "q_max": "L/min",
-    "V": "L",
-    "rho": "g/L",
-    "C": "J/(g*K)",
-    "UA": "J/(min*K)",
-    "Fw_min": "g/min",
-    "Fw_max": "g/min",
-    "Tw_in": "K",
-    "M_j": "g",
-    "feed_T_range": "K",
-    "feed_T_period": "min",
-    "T_setpoint": "K",
-    "T_band": "K",
-    "setpoint_ramp": "min",
-    "valve_rest": "fraction of span",
-    "T_trip": "K",
-    "delta_t": "min",
-    "time_unit_seconds": "s",
-    "event_window": "min",
-    "setpoint_step": "K",
-    "k0_drop": "-",
-    "k0_decay": "min",
-    "feed_rise": "-",
-    "cooling_loss": "min",
-    "event_hold": "min",
-    "reward_version": "-",
-    "e_floor": "K",
-    "failure_cost": "reward",
-    "restart_steps": "steps",
-    "rho_floor": "reward",
-    "precision_floor": "K",
-}
 
 
 @struct.dataclass
@@ -397,7 +354,7 @@ def made(state: CSTRState, params: CSTRParams):
 def compute_reward_terms(state: CSTRState, params: CSTRParams, xp=jnp, tripped=None):
     """The reward's additive cost terms, each >= 0 (``target_gym.reward``), in
     fractions of the nameplate's production per step: what was not made, what
-    was made outside the band [S13; owner, 2026-11-24], and the interlock trip.
+    was made outside the band [S13], and the interlock trip.
 
     ``tripped`` overrides the trip check on ``state``, for a measured copy,
     whose noise must not fire or hide a trip (``base.measured_reward``).

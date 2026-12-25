@@ -8,7 +8,7 @@ Weights (charter J4) are shares of operating time. No source says how often
 each window occurs, so each is ours: the normal day in the family range 0.5 to
 0.9, the rest split among the upsets.
 
-The evaluation cut (owner, 2026-11-24): a scenario stays only if removing it would
+The evaluation cut: a scenario stays only if removing it would
 hide a named behaviour or change which controller looks better. Acid-only and
 flow-only windows repeat the bad day and are folded into it, each keeping its
 share of time: normal 0.80, bad day 0.15, buffer loss 0.05.
@@ -24,12 +24,7 @@ def _row(name, overrides, **kw):
 _QUIET = {"acid_upset_size": 0.0, "flow_swing": 0.0}
 
 #: The stream's numbers (docs/proposals/long-strata.md, S1; REALITY.md, "How often
-#: each window occurs"). A normal day lasts a day: a large process plant meets an
-#: abnormal situation almost daily [ST1]. The rest is ours, set once without tuning
-#: (no source gives how long an influent upset lasts): an upset regime lasts a
-#: shift, 8 h (shifts run 8 to 12 h [ST2, ST3]), and brings one upset per visit on
-#: average (the buffer loss is the regime itself and brings none). An influent
-#: upset holds 2 h, until the producing unit's batch ends, then ramps back.
+#: each window occurs"): a normal day lasts 24 h, an upset regime a shift of 8 h.
 _DAY_H, _SHIFT_H, _UPSET_HOLD_H = 24.0, 8.0, 2.0
 #: A stream starts none of its window's upsets: only the stream starts them.
 _NO_WINDOW_UPSETS = {"window_upsets": 0.0}
@@ -77,8 +72,8 @@ def ph_neutralization_scenarios() -> tuple[dict, ...]:
 
 
 def ph_neutralization_evaluation() -> dict:
-    """What an evaluation reads (``target_gym.evaluation.Evaluation``; owner,
-    2026-11-28, v1 task pages, item 2): every step but the first, which marks the
+    """What an evaluation reads (``target_gym.evaluation.Evaluation``; v1 task
+    pages, item 2): every step but the first, which marks the
     capacity the tanks start with, and the change in that capacity across the
     window, charged once at the reagent's price and credited at it when the tanks
     end fuller (``env.stored_value``). Without the charge the tanks' capacity is

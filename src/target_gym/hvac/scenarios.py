@@ -6,7 +6,7 @@ still come from the seed and the ranges in ``env.HVACParams``.
 
 Normal shows the night's charge of the slab, the cold snap the heat source at
 its size (it alone places the reference's set point), and the shoulder season the
-work near the heating limit (the evaluation cut, owner 2026-11-24; PHYSICS.md
+work near the heating limit (the evaluation cut; PHYSICS.md
 section 5). The low-gains and sunny-spell weights (0.5 and 1.5 fortnights a
 season) fold into normal and the shoulder season.
 
@@ -69,8 +69,7 @@ _DAY = 96
 
 
 def hvac_evaluation() -> dict:
-    """What an evaluation reads (``target_gym.evaluation.Evaluation``; owner,
-    2026-11-24). Days 1 to 3 burn the slab in: the cost gap between the reference
+    """What an evaluation reads (``target_gym.evaluation.Evaluation``). Days 1 to 3 burn the slab in: the cost gap between the reference
     and the ceiling is gone after day 3. Days 4 to 10 are scored, seven of the two
     weeks a heating curve is judged over [11, p. 1]. Days 11 and 12 are the
     ceiling's tail: charged in its plan, read by no line, so it cannot spend the
@@ -78,7 +77,7 @@ def hvac_evaluation() -> dict:
     where the saving interval touches 0. The heat the slab and the mass are short
     at the end of the scored days against their start is charged once, at the
     env's ``stored_value``, the dearest price heat can cost. A fuller store earns
-    nothing (owner, 2026-11-27)."""
+    nothing."""
     return dict(
         unscored_steps=3 * _DAY,
         scored_steps=7 * _DAY,

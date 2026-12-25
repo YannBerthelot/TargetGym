@@ -124,8 +124,9 @@ def nrel_baseline_step(params, state, obs, xp=jnp):
         0.0,
         xp.where(speed_f < p.region15_hi, ramp, xp.maximum(curve, line)),
     )
-    # S1 switches to region 3 once the pitch is 1 deg up. Ours: measured from the
-    # shaved minimum, or shaving would hold rated power below rated wind.
+    # S1 switches to region 3 once the pitch is 1 deg up. Ours: the pitch is
+    # counted from the shaved minimum, or shaving would hold rated power below
+    # rated wind.
     in_region3 = (pitch_prev >= pitch_min + np.radians(p.region3_pitch_deg)) | (
         speed_f >= p.region3_speed
     )
@@ -136,8 +137,8 @@ def nrel_baseline_step(params, state, obs, xp=jnp):
 
     # Pitch: PI on the filtered speed error, scheduled on the last command, the
     # integral saturated at the pitch limits and started bumpless from the
-    # measured pitch. It adds the scheduled rate, in pitch units, so the poles
-    # sit where they were placed at every pitch.
+    # measured pitch. The integrator adds the scheduled rate, in pitch units, so
+    # the closed-loop poles stay put at every pitch.
     pitch_max = np.radians(p.pitch_max_deg)
     error = speed_f - p.rated_speed
     read = xp.clip(xp.degrees(pitch_prev), p.schedule_lo_deg, p.schedule_hi_deg)

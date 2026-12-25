@@ -108,8 +108,7 @@ achieve, as flexibility can be limited by the core control system" [S2, section 
   the tighter of the figures seen: a 1982 demonstration at Tihange gained 230 MWe
   on a 9 K drop, and units count the return on colder water as a design
   transient, 2,000 over a unit's life [S23, search summaries]. The plant carries
-  the stop at 10 F under the program (PHYSICS.md section 1 and D14; owner,
-  2026-11-16).
+  the stop at 10 F under the program (PHYSICS.md section 1 and D14).
 
 - **The steam side bounds a hot primary.** The steam generators' safety valves
   protect the secondary side from overpressure and are the heat sink when the
@@ -125,7 +124,7 @@ achieve, as flexibility can be limited by the core control system" [S2, section 
   7.7.1.1]. The lowest valve's set pressure is 1176 psig at North Anna 1 and V.C.
   Summer [S24, search summaries], units whose no-load Tavg is this plant's 557 F;
   Indian Point 2's is 1065 psig, an older design's. The plant carries one bank at
-  1176 psig (PHYSICS.md section 1 and D10; owner, 2026-11-17).
+  1176 psig (PHYSICS.md section 1 and D10).
 
 ## 5. Costs
 
@@ -138,7 +137,7 @@ achieve, as flexibility can be limited by the core control system" [S2, section 
 - Rod wear: no price per rod step found, only the mechanisms' design lives
   (AP1000's 9 million steps, from a search summary; the U.S. EPR's prototype tests
   ran 3 million steps and 6 million more, FSAR Tier 2 section 3.9.4.4). The task
-  prices a step at $0 (owner, 2026-11-28).
+  prices a step at $0.
 - Lost output's price: PJM's 2022 real-time load-weighted average, $80.14/MWh,
   against $75.35 to $75.44 day-ahead (IMM report to the Members Committee, January
   2023, slides 12 and 13); Germany's day-ahead averaged EUR 78.51/MWh in 2024 and
@@ -236,6 +235,70 @@ rest.
 - [ST4] Lee et al. (KEPCO Nuclear Fuel), *FALCON code simulation for verification of
   fuel preconditioning guideline*, KNS Autumn 2015, 15A-200, Table 3 and section 2.6.
   <http://www.kns.org/files/pre_paper/34/15A-200%ec%9d%b4%ed%9d%ac%ed%9b%88.pdf>
+
+## Parameter notes (env.py)
+
+Longer reasons behind the values in `ReactorParams`, moved out of the code.
+
+- **Boron meter delay.** Areva's patent US 8,489,338 gives the reading "after a
+  significant delay, of the order of some twenty minutes". Framatome's COMBO meter
+  claims under a minute. The French family's 20 min is used. The queue holds one
+  extra slot so the oldest entry is exactly 40 steps old.
+- **Cycle end values.** The moderator coefficient runs from 0 to -80 pcm/K over the
+  family, and -80 is a typical specification limit. BEAVRS measures 10.8 to 10.9
+  pcm/ppm at lower boron. Boron, coefficient and boron worth move together along
+  straight lines (PHYSICS.md section 3).
+- **Valve limit.** 105 % of rated flow at the full-load program's steam (Wolf
+  Creek's heat balance), scaled by pressure over the square root of temperature
+  (Stodola's cone law). Saturated steam follows `ln p = a - steam_slope / T`
+  through 5.503 MPa at 270 C and 8.588 MPa at 300 C. The fit is ours.
+- **Loading stop.** Interlock C-16 stops loading while Tavg is 10 F under its
+  program. The stop covers a return to power on the moderator alone, faster than
+  the dilution follows (Vogtle UFSAR 7.7.1.4.3 and 7.7.2.4). It stops loading only.
+  The 10 F comes from a training card, not a plant document.
+- **Steam relief.** The lowest safety valve opens at 1176 psig (8.21 MPa, 570.0 K
+  on the steam curve), so the valves bound how hot the primary can sit at part
+  load (NUREG-1431 Bases B 3.7.1). The set pressure comes from search summaries.
+  The 3 % accumulation is the code's, not read from a source.
+- **Reward prices.** `imbalance_multiple` is spot x 0.23 %/K, the Carnot slope at
+  547 K steam and 305 K condenser. $80/MWh on 0.23 % of 1 GWe per K is $184/h per K,
+  or $1.533 per K over a 30 s step, linear. Spot prices this as every other lost
+  output (PJM's real-time prices ran 1.01 to 1.06 of day-ahead in 2022). Rod wear
+  has no published price, so `rod_step_price` is $0 and the card reports rod
+  travel. A trip is charged its dead time, `restart_steps` or `standby_steps`, at
+  `failure_cost` a step.
+- **Offset limits.** Constant axial offset control (NUREG-1431 Rev. 3.0, Bases
+  B 3.2.3A and its figure): the target is `ao_ref` times the power (0 here, by
+  construction), with a band of 5 % of rated delta I (EDF and Krsko). Penalty time
+  runs 1 s/s at or above `ao_half_power`, 0.5 s/s down to `ao_free_power`, and 0
+  below. `ao_allowed` per 24 h is free, and the clock looks back 24 h in whole
+  control hours (`roll_offset_clock`). Past it the unit derates to `derate_to`,
+  priced as lost output at spot. At `ao_strict_power` and above, 15 min to restore
+  the band plus 15 min to drop below that power (Required Actions A.1, B.1) gives
+  `ao_strict_allowed`. Between the two powers delta I must also stay inside a line
+  from `ao_limit_high` at `ao_strict_power` to `ao_limit_low` at `ao_half_power`
+  (the figure's (11, 90) and (31, 50)), for at most `ao_limit_allowed` (Required
+  Action C.1).
+- **Rod insertion limit.** A line from 22 % of the stroke in at full power to 78 %
+  at half (KAIST's lead). STS LCO 3.1.6 gives 2 h to restore (Condition B), then
+  MODE 2 with keff < 1.0 within 6 h (Condition D; NUREG-1431 Rev. 5.0,
+  ML21259A155). The turbine unloads along a straight line to no load, then the
+  unit goes to hot standby at `ril_allowed`.
+- **Tavg upper limit.** The DNB parameter of STS LCO 3.4.1 (NUREG-1431 Rev. 5.0,
+  page 3.4.1-1): 2 h to restore (Condition A), else MODE 2 within 6 h (Condition
+  B). Restoring it earlier ends the action (LCO 3.0.2). Past `dnb_restore` the
+  turbine unloads along a straight line to `mode_2_load` (Table 1.1-1) at
+  `dnb_allowed`, then hot standby. The margin is Braidwood's COLR, 588.0 F nominal
+  against a 593.1 F limit (a search summary), the only plant found with both
+  numbers.
+- **Effluent price.** Boiling off a kg is 2.26 MJ, 0.628 kWh, at $100/MWh: $0.0628.
+  US plants paid $0.15 a gallon to $0.60 for a filter and demineralizer system to
+  process liquid radwaste in 2005, typically under $0.25 all included (EPRI
+  1011728, pp. 3-4 and 3-15): $0.040 to $0.159 per kg.
+- **Restart reload.** After a restart the turbine reloads from `restart_load`.
+  Doel-3 held its return at 15 % after a 6 h scram (INIS 1ypr9-dk595). KEPCO NF's
+  conditioning guideline ramps at 3 %/h above 50 % (KNS 15A-200). Below 50 %,
+  Exelon's practice is about 15 %/h ([ST3]).
 
 ## Sources
 

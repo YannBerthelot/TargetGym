@@ -275,7 +275,7 @@ class BoilerDrum(
     def restart_plant(
         self, key: chex.PRNGKey, state: BoilerDrumState, params: BoilerDrumParams
     ) -> BoilerDrumState:
-        """A trip's restart (long-strata R8; owner, 2026-11-11): the unit is
+        """A trip's restart (long-strata R8): the unit is
         purged and relit hot, at nominal pressure and normal water level, firing
         for ``restart_load`` of nominal steam whatever its plan calls for. The
         plan carries on (``OUTSIDE_WORLD``), so the policy takes the unit back
