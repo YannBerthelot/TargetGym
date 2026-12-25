@@ -180,6 +180,29 @@ def test_a_frozen_tasks_record_names_its_manifests_parts(task):
 
 
 @pytest.mark.records
+def test_unstable_cstrs_page_names_the_rows_where_the_worst_figure_saturates():
+    # The ceiling is the constant 0 demand's cost: the reactor goes cold and
+    # every second is off grade. A worst plant within 0.1 % of that cost has
+    # nothing left to lose, so its gap cannot rank (audit s2r-14).
+    record = report.load("unstable_cstr")
+    ceiling = record["design"]["null: constant 0.0"]["mean"]
+    worst = {
+        (split, level): record["splits"][split][level]["reference"]["worst"] / ceiling
+        for split in ("dev", "test")
+        for level in ("1", "2", "3")
+    }
+    saturated = sorted(cell for cell, share in worst.items() if share > 0.999)
+    text = re.sub(r"\s+", " ", (PAGES / "unstable_cstr.md").read_text())
+    assert saturated == [("dev", "3"), ("test", "2"), ("test", "3")]
+    shares = {f"{100 * worst[cell]:.1f}" for cell in saturated}
+    assert shares == {"99.9"}
+    assert (
+        "At dev level 3 and test levels 2 and 3 the worst plant is off grade "
+        "99.9 % of the time"
+    ) in text
+
+
+@pytest.mark.records
 def test_unstable_cstrs_off_grade_figures_are_its_records():
     # Off grade is a share of the design production: the constant 0 demand
     # lets the reactor go cold, so it loses that production every step.

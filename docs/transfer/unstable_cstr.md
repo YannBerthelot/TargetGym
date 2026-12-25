@@ -62,6 +62,8 @@ The record (`data/transfer/unstable_cstr.json`, rqmc as AUTO picks it, 256 episo
 | test | 2 | 47.0 % |
 | test | 3 | 94.6 % |
 
+**The worst figure saturates.** At dev level 3 and test levels 2 and 3 the worst plant is off grade 99.9 % of the time, at the cost of the constant 0 demand, a cold reactor. The +12 145 % on those rows is that ceiling, not a measure of how far the plant moves the reference, so the worst column cannot rank plants or policies there: read the median, and the count of plants off grade more than 90 % of the time (below).
+
 No plant trips. The gaps are large as shares because the design loses so little: there the reference keeps the zone off its band 0.8 % of the time, so the median level 1 dev plant, off grade 7.1 % of the time, is a gap of +764 %. Two entries drive them.
 
 **The thermocouple's bias.** The reference holds the reading at the setpoint, so the zone sits the bias away from it, and the reading's noise and the loop's swings carry it past the band's edge more often. On dev plant 0 at level 1, a bias of 0.63 K keeps the zone off grade 13.7 % of the time in the normal scenario, and 4.7 % with the bias zeroed (4 seeds, 2026-12-08). A bias past 1 K, the band itself, keeps it off grade all the time (below).
