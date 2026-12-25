@@ -80,8 +80,7 @@ class BoilerDrumParams(EnvParams):
     #: Table 1, p. 47; REALITY.md [S17]), at 2 s steps.
     restart_steps: int = 4500
     #: The load a trip's hot restart fires for once relit, as a fraction of
-    #: nominal steam: minimum fire (ours, the family's low-load floor; owner,
-    #: 2026-11-11). The policy takes the unit back to its plan from there.
+    #: nominal steam: minimum fire (ours, the family's low-load floor). The policy takes the unit back to its plan from there.
     restart_load: float = 0.25
     #: The generation a restart step does not make, in GBP: nominal steam for
     #: one step, over the steam rate, at the imbalance price.
@@ -183,58 +182,6 @@ class BoilerDrumParams(EnvParams):
     level_trip_delay: float = 10.0  # s
 
 
-#: Units of the BoilerDrumParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "reward_version": "-",
-    "restart_steps": "steps",
-    "restart_load": "fraction of nominal steam",
-    "failure_cost": "GBP per step",
-    "steam_rate": "kg/kWh",
-    "imbalance_price": "GBP/MWh",
-    "steam_resolution": "kg/s",
-    "event_kind": "-",
-    "event_time_range": "s",
-    "runback_load": "fraction of nominal steam",
-    "runback_rate_range": "% of nominal per minute",
-    "feed_trip_capacity": "fraction of nominal steam",
-    "standby_delay_range": "s",
-    "event_hold": "s",
-    "window_ramp": "-",
-    "e_floor_level": "m",
-    "e_floor_pressure": "bar",
-    "level_precision_floor": "m",
-    "pressure_precision_floor": "bar",
-    "level_band": "m",
-    "pressure_band": "bar",
-    "V_t": "m^3",
-    "V_d": "m^3",
-    "V_r": "m^3",
-    "V_dc": "m^3",
-    "A_d": "m^2",
-    "m_metal": "kg",
-    "m_riser": "kg",
-    "m_drum": "kg",
-    "C_metal": "J/(kg K)",
-    "k_e": "kg/s^2 per kg/m^3 per m^3",
-    "V_sd0": "m^3",
-    "beta": "-",
-    "T_d_flow": "kg",
-    "normal_level_height": "m",
-    "h_feedwater": "J/kg",
-    "Q_max": "W",
-    "q_feed_max": "kg/s",
-    "Q_nominal": "W",
-    "q_steam_nominal": "kg/s",
-    "p_nominal": "bar",
-    "load_range": "fraction of nominal steam",
-    "ramp_rate_range": "% of nominal per minute",
-    "ramp_start_range": "s",
-    "level_trip_low": "m",
-    "level_trip_high": "m",
-    "level_trip_delay": "s",
-}
-
-
 @struct.dataclass
 class BoilerDrumState(EnvState):
     pressure: jnp.ndarray  # bar
@@ -269,7 +216,7 @@ class BoilerDrumState(EnvState):
     plan_t0: jnp.ndarray = struct.field(default=0, kw_only=True)
     # After a trip's restart the turbine reloads: the most the valve passes at
     # p_nominal, kg/s, rising at the plan's rate until it meets the plan. 1e9
-    # when not reloading, as in every window (owner, 2026-11-11).
+    # when not reloading, as in every window.
     pickup: jnp.ndarray = struct.field(default=1.0e9, kw_only=True)
     # How long the level has stayed past each trip, s (``level_trip_delay``).
     time_high: jnp.ndarray

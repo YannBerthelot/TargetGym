@@ -1,7 +1,6 @@
 """The observation-only MPC of ``plane3d_racetrack`` (v1 item 5).
 
-It plans two set points of the expert's own loops (owner, 2026-12-05: "Counts,
-documented as such"), so its saving is a lower bound on what full control of
+It plans two set points of the expert's own loops so its saving is a lower bound on what full control of
 the thrust, pitch and bank demands could reach:
 
 - the speed the expert holds, up to ``SPEED_SPAN`` of CAS under the assigned
@@ -17,12 +16,10 @@ the thrust, pitch and bank demands could reach:
   L-BFGS-B in their box and re-planned every 16 s;
 - it plans from the shared estimator's belief (:func:`observing_filter`).
 
-Two planners on full control were tried first, on the room probe of
-2026-12-05 (notes folder, ``racetrack-probe-2026-12-05.md``; commits 2e3d961e
-and aebdbd22 hold them): the shared interior-point solver, whose exact
-Hessians through the 3D plant did not compile in 24 min and 36 GB, and single
-shooting on the thrust, pitch and bank demands, whose plans swung from idle to
-full power and across the altitude band and, lightly damped, left the pattern.
+Full-control planners do not fit this plant: the shared interior-point
+solver's exact Hessians through the 3D plant do not compile in reasonable time
+and memory, and single shooting on the thrust, pitch and bank demands swings
+from idle to full power and leaves the pattern.
 """
 
 from __future__ import annotations
@@ -206,7 +203,7 @@ def observing_filter(env, params, plan):
     """The shared estimator on the hold, its belief started from the first
     observation. The reset draws the pattern's heading uniformly, so the
     reset's mean has a near-zero velocity, where the filter's linearisation of
-    the track angle breaks (NaN, 2026-12-05). The first observation reads every
+    the track angle breaks (NaN). The first observation reads every
     flight field; the gust and the roll integral start at the reset's 0, the
     pitch integral at the trim the stick shows, as the reset sets it."""
     from target_gym.base import FieldReading
@@ -225,10 +222,9 @@ def observing_filter(env, params, plan):
                 gust_y=jnp.zeros_like(mean.gust_y),
                 gust_z=jnp.zeros_like(mean.gust_z),
             )
-            # No correction: the mean is the readings already, and correcting
-            # it was ill-conditioned (NaN when compiled on JAX 0.11.2, seed 200
-            # of the high hold). Each read field starts at its reading's
-            # variance, the others at the prior's spread.
+            # No correction: the mean is the readings already, and correcting it is
+            # ill-conditioned. Each read field starts at its reading's variance, the others
+            # at the prior's spread.
             read = {
                 r.field: v for r, v in self._readings if isinstance(r, FieldReading)
             }
