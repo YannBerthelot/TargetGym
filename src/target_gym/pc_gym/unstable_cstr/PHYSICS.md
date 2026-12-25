@@ -202,6 +202,7 @@ cost = 0.959 kg a second off the band,   and 86 400 x 0.959 kg = 82.9 t on a tri
 | `failure_cost` | 0.959 kg | a step's design production |
 | `e_floor` | 1.0 K | ours: a zone thermocouple's useful resolution, the planner's unit |
 | `precision_floor` | 1.0 K | version 1 only |
+| `rho_floor`, `rho_floor_tracking` | 0 | not measured on this plant |
 
 Why not off-grade polymer alone: a reactor lost to the cold feed makes almost no
 polymer, so it would make almost no off-grade polymer either, and doing nothing
