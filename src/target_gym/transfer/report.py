@@ -44,6 +44,52 @@ def load(task: str) -> dict | None:
     return json.loads(path.read_text()) if path.is_file() else None
 
 
+#: The most blocks a record keeps per scenario value: past it, MC's episodes
+#: are kept as the means of equal runs of consecutive episodes.
+RECORD_BLOCKS = 16
+
+
+def _kept(blocks) -> list[float]:
+    """``blocks`` grouped into the most equal runs of consecutive blocks, at
+    most ``RECORD_BLOCKS``, each mean to ten significant digits."""
+    b = [float(x) for x in blocks]
+    n = max(d for d in range(1, min(len(b), RECORD_BLOCKS) + 1) if len(b) % d == 0)
+    k = len(b) // n
+    return [float(f"{sum(b[i * k : (i + 1) * k]) / k:.10g}") for i in range(n)]
+
+
+def row(v, blocks: bool = False) -> dict:
+    """A ``certified.Value`` as a record stores it, each scenario's beside
+    it; with ``blocks`` each scenario's blocks too (:func:`_kept`), so a
+    value read back pairs with a fresh run on the same seed."""
+    out = {"mean": v.mean, "se": v.se, "trip_rate": v.trip_rate}
+    out["episodes"], out["method"] = v.episodes, v.method
+    if v.sample_se is not None:  # seed_set: se 0 on its seeds, this as an estimate
+        out["sample_se"] = v.sample_se
+    if v.df is not None:
+        out["df"] = int(v.df)
+    if v.scenarios:
+        out["scenarios"] = {s: row(x, blocks) for s, x in v.scenarios.items()}
+    elif blocks and v.blocks is not None:
+        out["blocks"] = _kept(v.blocks)
+    return out
+
+
+def value(r: dict, method: str | None = None):
+    """A record's row (:func:`row`) as a ``certified.Value``; ``method`` where
+    a row written before rows kept their method has none."""
+    from target_gym import certified
+
+    scenarios = r.get("scenarios")
+    return certified.Value(
+        r["mean"], r["se"], r["episodes"], r.get("method", method),
+        scenarios=None if scenarios is None
+        else {s: value(x, method) for s, x in scenarios.items()},
+        trip_rate=r.get("trip_rate"), sample_se=r.get("sample_se"), df=r.get("df"),
+        blocks=None if "blocks" not in r else tuple(r["blocks"]),
+    )  # fmt: skip
+
+
 def _digest(obj) -> str:
     text = json.dumps(obj, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode()).hexdigest()[:16]
@@ -317,6 +363,70 @@ def _tripping(plants: list[dict]) -> str:
     return f"{len(rates)} of {len(plants)}, in {span} % of episodes"
 
 
+def worst_trips(line: dict) -> dict:
+    """A recorded line's worst trip rate by plant and scenario
+    (``stats.worst_trips``), the plant by its index."""
+    from target_gym.transfer import stats
+
+    rows = [p["value"].get("scenarios") or {None: p["value"]} for p in line["plants"]]
+    rates = [{s: x.get("trip_rate") for s, x in r.items()} for r in rows]
+    worst = stats.worst_trips(rates)
+    if worst["plant"] is not None:
+        worst["plant"] = line["plants"][worst["plant"]]["index"]
+    return worst
+
+
+def _worst_trips(t: dict) -> str:
+    if not t["worst"]:
+        return "none"
+    return f"{_rate(t['worst'])} % on plant {t['plant']} in `{t['scenario']}`"
+
+
+def _interval(e: dict) -> str:
+    return f"[{share(e['low'])}, {share(e['high'])}]"
+
+
+def _savings(record: dict) -> list[str]:
+    """The table of each line's saving over the reference, per split and
+    level, from a record merged with them (transfer v2); none before."""
+    rows, last = [], None
+    for split in ("dev", "test"):
+        for level in sorted(record["splits"].get(split, {}), key=int):
+            for name, line in sorted(record["splits"][split][level].items()):
+                if not isinstance(line.get("saving"), dict):
+                    continue
+                last = line
+                f, m = line["saving"], line["saving_median"]
+                w, c = line["saving_worst"], line["saving_conditional"]
+                rows.append(
+                    f"| {split} | {level} | `{name}` | {share(f['mean'])} "
+                    f"{_interval(f)} | {_interval(c)} | {share(m['median'])} "
+                    f"{_interval(m)} | {share(w['saving'])} on plant {w['plant']} |"
+                )
+    if not rows:
+        return []
+    m, w = last["saving_median"], last["saving_worst"]
+    return [
+        "",
+        "### The lines against the reference",
+        "",
+        "A line's saving on a plant is one less its cost over the reference's "
+        "on that plant, on the same random numbers. The mean over the plants "
+        "has a 95 % Student t interval over the plants, for the family the "
+        "plants are drawn from; the conditional interval carries the Monte "
+        "Carlo error alone, for these plants. The median plant's interval runs "
+        "between order statistics and covers the family's median with "
+        f"probability {100 * m['coverage']:.0f} %. The worst plant's saving lies "
+        f"at or below the family's {100 * w['quantile']:.0f} % quantile with "
+        f"probability {100 * w['confidence']:.0f} %.",
+        "",
+        "| Split | Level | Line | Mean saving | Conditional on these plants "
+        "| Median plant | Worst plant |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+        *rows,
+    ]
+
+
 def _methods(record: dict) -> str:
     methods = record.get("methods")
     if not methods:
@@ -370,7 +480,7 @@ def section(task: str, record: dict | None = None) -> str:
         "",
         "### The reference on the plants",
         "",
-        "| Split | Level | Median gap | Worst plant's gap | Mean trip rate "
+        "| Split | Level | Median gap | Worst plant's gap | Worst trip rate "
         "| Plants that trip |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
@@ -379,22 +489,35 @@ def section(task: str, record: dict | None = None) -> str:
             ref = record["splits"][split][level]["reference"]
             out.append(
                 f"| {split} | {level} | {share(ref['gap_median'] / base)} "
-                f"| {share(ref['gap_worst'] / base)} | {_rate(ref['trip_rate'])} % "
-                f"| {_tripping(ref['plants'])} |"
+                f"| {share(ref['gap_worst'] / base)} "
+                f"| {_worst_trips(worst_trips(ref))} | {_tripping(ref['plants'])} |"
             )
     gates = record.get("gates")
     if gates:
         beaten = ", ".join(f"`{n}`" for n in gates["nulls_beating_reference_at_median"])
+        verdict = "passes" if gates["trips_pass"] else "fails"
+        if "reference_trips" in gates:  # transfer v2: the worst scenario
+            t = gates["reference_trips"]
+            trips = (
+                "trips on no episode"
+                if not t["worst"]
+                else f"trips on {_rate(t['worst'])} % of `{t['scenario']}`'s "
+                f"episodes on plant {t['plant']}"
+            )
+            trips += ", its worst plant in its worst scenario"
+        else:
+            trips = (
+                f"trips on {_rate(gates['reference_trip_rate_worst_plant'])} % of "
+                "episodes on its worst plant"
+            )
         out += [
             "",
             "The gates, on the level 1 dev plants, reported and never tuned: the "
-            "reference trips on "
-            f"{_rate(gates['reference_trip_rate_worst_plant'])} % of episodes on "
-            f"its worst plant, against 1 in 30 allowed "
-            f"({'passes' if gates['trips_pass'] else 'fails'}); null policies that "
-            f"beat it at the median plant: {beaten or 'none'} "
+            f"reference {trips}, against 1 in 30 allowed ({verdict}); null "
+            f"policies that beat it at the median plant: {beaten or 'none'} "
             f"({'passes' if gates['nulls_pass'] else 'fails'}).",
         ]
+    out += _savings(record)
     named = sorted(record["splits"]["dev"]["1"])
     elsewhere = {
         n

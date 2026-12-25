@@ -93,6 +93,41 @@ def independent_saving(p: float, p_se: float, r: float, r_se: float) -> Saving:
     return Saving(float(1.0 - ratio), se, None, None)
 
 
+def grouped(blocks, n: int) -> np.ndarray:
+    """``blocks`` as the means of ``n`` equal runs of consecutive blocks: MC's
+    episodes as batches, which pair with another value's batches."""
+    b = np.asarray(blocks, float)
+    if n < 1 or b.size % n:
+        raise ValueError(f"{b.size} blocks do not split into {n} equal runs")
+    return b.reshape(n, -1).mean(axis=1)
+
+
+def _methods(v) -> dict:
+    return {s: x.method for s, x in (v.scenarios or {None: v}).items()}
+
+
+def _error(v) -> float:
+    """A value's error as an estimate of the expectation: on a seed set its
+    ``se`` is 0 and the spread over the seeds is ``sample_se``."""
+    return v.sample_se if not v.se and v.sample_se is not None else v.se
+
+
+def saving_of(policy, reference) -> Saving:
+    """The saving of ``policy`` over ``reference``, two ``certified.Value``s on
+    one plant. When both carry blocks and ran on the same method in every
+    scenario (on one seed, block ``r`` of each is drawn on the same points),
+    from their blocks grouped to a common count (:func:`plant_saving`);
+    otherwise by the delta method with independent errors."""
+    pb, rb = policy.blocks, reference.blocks
+    if pb is not None and rb is not None and _methods(policy) == _methods(reference):
+        n = min(len(pb), len(rb))
+        if n >= 2 and len(pb) % n == 0 and len(rb) % n == 0:
+            return plant_saving(grouped(pb, n), grouped(rb, n))
+    return independent_saving(
+        policy.mean, _error(policy), reference.mean, _error(reference)
+    )
+
+
 def family(savings, level: float = 0.95) -> Estimate:
     """The mean of the plants' savings and its Student t interval over the
     ``n`` plants, ``n - 1`` degrees of freedom: the family's mean saving."""
@@ -143,18 +178,47 @@ def worst_bounds_quantile(n: int, q: float) -> float:
     return 1.0 - (1.0 - q) ** n
 
 
-def trip_gate(rates: list[dict], allowed: float) -> dict:
-    """The trip gate on the worst plant in its worst scenario: ``rates`` holds
-    each plant's trip rate by scenario. Returns the worst rate, where it is,
-    and whether it is within ``allowed``."""
-    worst, where = -1.0, (None, None)
+def worst_quantile(n: int, confidence: float = 0.9) -> float:
+    """The family quantile ``q`` the lowest of ``n`` plants lies at or below
+    with probability ``confidence``: ``1 - (1 - confidence)^(1 / n)``, the
+    inverse of :func:`worst_bounds_quantile`."""
+    return 1.0 - (1.0 - confidence) ** (1.0 / n)
+
+
+def over_plants(plants: list[Saving], confidence: float = 0.9) -> dict:
+    """The figures over a split's plants of their savings: ``saving``
+    (:func:`family`, the headline), ``saving_conditional``
+    (:func:`conditional`), ``saving_median`` (:func:`median`, at 0.9) and
+    ``saving_worst``, the lowest plant's saving, its position, and the family
+    quantile it lies at or below with probability ``confidence``
+    (:func:`worst_quantile`)."""
+    x = [p.saving for p in plants]
+    lowest = int(np.argmin(x))
+    return {
+        "saving": family(x),
+        "saving_conditional": conditional(plants),
+        "saving_median": median(x),
+        "saving_worst": {
+            "saving": x[lowest], "plant": lowest, "confidence": confidence,
+            "quantile": worst_quantile(len(x), confidence),
+        },
+    }  # fmt: skip
+
+
+def worst_trips(rates: list[dict]) -> dict:
+    """The worst plant in its worst scenario: ``rates`` holds each plant's
+    trip rate by scenario (None where nothing reports trips). Returns the
+    rate, the plant's position and the scenario; all None with no rate."""
+    worst = {"worst": None, "plant": None, "scenario": None}
     for i, by_scenario in enumerate(rates):
         for s, r in by_scenario.items():
-            if r > worst:
-                worst, where = float(r), (i, s)
-    return {
-        "worst": worst,
-        "plant": where[0],
-        "scenario": where[1],
-        "passes": worst <= allowed,
-    }
+            if r is not None and (worst["worst"] is None or r > worst["worst"]):
+                worst = {"worst": float(r), "plant": i, "scenario": s}
+    return worst
+
+
+def trip_gate(rates: list[dict], allowed: float) -> dict:
+    """The trip gate on the worst plant in its worst scenario
+    (:func:`worst_trips`), and whether that rate is within ``allowed``."""
+    worst = worst_trips(rates)
+    return {**worst, "passes": worst["worst"] is None or worst["worst"] <= allowed}

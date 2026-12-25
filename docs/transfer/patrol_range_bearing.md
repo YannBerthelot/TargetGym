@@ -44,14 +44,14 @@ Dev plants carry instrument, actuator and dynamics errors; test plants carry the
 
 ### The reference on the plants
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +10.7 % | +19.4 % | 0.00 % | none |
-| dev | 2 | +4 079 615 % | +50 312 461 % | 3.5 % | 7 of 8, in 0.78 to 13 % of episodes |
-| dev | 3 | +18 358 084 % | +142 781 111 % | 13 % | 8 of 8, in 0.39 to 36 % of episodes |
-| test | 1 | +10.7 % | +36.8 % | 0.00 % | none |
-| test | 2 | +2 719 680 % | +17 677 660 % | 1.3 % | 5 of 8, in 0.39 to 5.1 % of episodes |
-| test | 3 | +31 956 091 % | +137 345 588 % | 11 % | 8 of 8, in 2.3 to 34 % of episodes |
+| dev | 1 | +10.7 % | +19.4 % | none | none |
+| dev | 2 | +4 079 615 % | +50 312 461 % | 13 % on plant 6 in `normal` | 7 of 8, in 0.78 to 13 % of episodes |
+| dev | 3 | +18 358 084 % | +142 781 111 % | 36 % on plant 3 in `normal` | 8 of 8, in 0.39 to 36 % of episodes |
+| test | 1 | +10.7 % | +36.8 % | none | none |
+| test | 2 | +2 719 680 % | +17 677 660 % | 5.1 % on plant 1 in `normal` | 5 of 8, in 0.39 to 5.1 % of episodes |
+| test | 3 | +31 956 091 % | +137 345 588 % | 34 % on plant 7 in `normal` | 8 of 8, in 2.3 to 34 % of episodes |
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
@@ -68,4 +68,4 @@ The lead's attitude (the observation does not carry it); the slot and the route 
 
 The shipped expert passes both gates on the level 1 dev plants: no plant trips, and no null policy beats it at the median plant (`data/transfer/patrol_range_bearing.json`). At levels 2 and 3 it trips, mostly where two errors meet: a datalink age that rounds to one step (0.5 s or more) and a slow engine (a throttle lag of 1.5 to 2 s at level 3). The three plants that trip most pair both. In an ablation on them (128 episodes a plant) they trip on 28 to 38 % of episodes; taking out the datalink delays alone brings them to 2 to 6 %, and taking out the actuator lags (throttle and bank demand) to 0 to 1 %; the range, bearing, attitude and altimeter biases and the carried wake change little. In the record, a plant with only one of the two trips on at most 6 % of episodes, and one with a step's age and a throttle lag past 1 s together on 9 to 35 %. The expert holds its slot on reports a second old, or on a slower engine, but not on both.
 
-The record was run again on 2026-12-15, after the attitude loop's pitch integral gain was re-tuned to 0.0318 and the reference re-frozen with the same law (patrol_range_bearing-v7 re-stamped in place). The design value moves from 3.949 to 3.934 a step, within a tenth of its standard error; the level 1 median gaps move by 0.04 at most and the worst test decile from 1.645 to 1.447. A plant's trip rate moves by 1.2 points at most, both gates still pass, and the figures above hold on the new record.
+The record was run again on 2026-12-15, after the attitude loop's pitch integral gain was re-tuned to 0.0318 and the reference re-frozen with the same law (patrol_range_bearing-v7 re-stamped in place). The design value moves from 3.949 to 3.934 a step, within a tenth of its standard error; the level 1 median gaps move by 0.04 at most and the worst test plant's from 1.645 to 1.447. A plant's trip rate moves by 1.2 points at most, both gates still pass, and the figures above hold on the new record.

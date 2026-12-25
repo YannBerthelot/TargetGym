@@ -37,14 +37,14 @@ Dev plants carry instrument and dynamics errors; test plants add actuator errors
 
 ### The reference on the plants
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +2.11 % | +34.9 % | 0.00 % | none |
-| dev | 2 | +30.5 % | +43.3 % | 0.00 % | none |
-| dev | 3 | +44.1 % | +61.5 % | 0.00 % | none |
-| test | 1 | -0.00 % | +41.9 % | 0.00 % | none |
-| test | 2 | +32.6 % | +52.6 % | 0.00 % | none |
-| test | 3 | +44.6 % | +90.6 % | 0.00 % | none |
+| dev | 1 | +2.11 % | +34.9 % | none | none |
+| dev | 2 | +30.5 % | +43.3 % | none | none |
+| dev | 3 | +44.1 % | +61.5 % | none | none |
+| test | 1 | -0.00 % | +41.9 % | none | none |
+| test | 2 | +32.6 % | +52.6 % | none | none |
+| test | 3 | +44.6 % | +90.6 % | none | none |
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
@@ -69,6 +69,6 @@ Each gap is measured to within 0.8 % of the design value.
 
 The record was run again on 2026-12-08, after the fix that lets the scripted reset read its plant's state. Over its 176 plant values and gaps, the largest move was 2.4 standard errors (the reference's gap on dev plant 0 at level 2), as chance gives over that many, and no gate changed.
 
-The record was run again on 2026-12-15, after the attitude loop's pitch integral gain was re-tuned to 0.0318 on the A320-233 airframe with its fuel law (plane_energy-v11 re-stamped in place). It now runs AUTO, whose antithetic pairs cut the design value's standard error from 2.8e-5 to 9.4e-6. The design value moves from 0.002684 to 0.002948, the gaps by 2.7 points at most except the worst decile of the level 3 test plants (+102.3 % to +90.6 %), and both gates still pass.
+The record was run again on 2026-12-15, after the attitude loop's pitch integral gain was re-tuned to 0.0318 on the A320-233 airframe with its fuel law (plane_energy-v11 re-stamped in place). It now runs AUTO, whose antithetic pairs cut the design value's standard error from 2.8e-5 to 9.4e-6. The design value moves from 0.002684 to 0.002948, the gaps by 2.7 points at most except the worst of the level 3 test plants (+102.3 % to +90.6 %), and both gates still pass.
 
 The gaps are far larger than plane's (+0.3 % at level 3), and the altimeter's static-port delay sets them. It is drawn up to 2 s and rounded to whole steps, so each plant's altimeter is 0, 1 or 2 steps late. Over all 48 plants, the median gap is +1.7 % with no delay, +41 % with 1 s and +80 % with 2 s. plane's cruise holds one altitude, where a late altimeter costs little; plane_energy's reference climbs, descends and levels off to its clearances, so every capture is late by the lag. These gaps are upper estimates: the lag's only figure is a lag can's, and a modern airliner's air data modules sit beside their probes on short lines, so its lag is likely shorter (owner, 2026-12-08). They are the shipped expert's response to that error, not a hidden-env defect: no plant starts past a trip, and none trips.

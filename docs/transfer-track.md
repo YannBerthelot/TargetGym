@@ -40,8 +40,8 @@ def my_policy(obs):  # your controller: observation in, action out
 
 report = transfer.evaluate("cstr", my_policy, scenario="normal", method="mc", episodes=4)
 print(f"median plant: {report['median']:.4f} a step, gap {report['gap_median']:+.4f}")
-saving, low, high = report["saving"]
-print(f"saving over the reference: {saving:+.1%} [{low:+.1%}, {high:+.1%}]")
+s = report["saving"]  # over the family of dev plants, with a 95 % t interval
+print(f"saving over the reference: {s.mean:+.1%} [{s.low:+.1%}, {s.high:+.1%}]")
 ```
 
 `my_policy` can be anything `certified.value` takes: `policy(obs) ->
@@ -91,14 +91,35 @@ print(f"cost on the plant less on the model: {gap.mean:+.4f} +- {gap.se:.4f}")
 
 `certified.gap` runs each episode on the plant and on the design model with the
 same random numbers, so the difference is measured far more precisely than
-either value alone. A positive gap is cost the model error added.
+either value alone. A gap mixes what the plant costs any controller with what
+the policy loses on the plant. On wind_turbine's dev plants the tower is stiffer and
+better damped than the model's, so every gap there is negative, whatever the
+policy. Read a gap as the plant's difficulty, and compare controllers by each
+controller's saving on the same plant.
 
 `transfer.evaluate`'s report gives, per plant (`report["plants"]`), your
-policy's value, its gap to the design model and its saving over the reference
-controller on the same plant. Over the plants, it gives the median, the worst
-plant (`report["worst"]`, the worst decile of eight), the same two for the
-gap, the mean trip rate, and the saving on the summed values with its
-interval. Use `dev` plants to develop, and report `test` plants.
+policy's value, your policy's gap to the design model, the reference's value
+and gap, and your saving over the reference on that plant (`row["saving"]`):
+one less your cost over the reference's, paired on the same random numbers,
+with the saving's standard error and degrees of freedom. Over the plants the
+report gives the saving four ways:
+
+- `report["saving"]`, the headline: the mean over the plants with a 95 %
+  Student t interval over the plants, for the family of plants the split
+  draws at that level (`mean`, `se`, `df`, `low`, `high`);
+- `report["saving_conditional"]`: the same mean with the Monte Carlo error
+  alone, for these eight plants;
+- `report["saving_median"]`: the median plant's saving, with an interval
+  between the second and seventh plants' savings that covers the family's
+  median with probability 0.93;
+- `report["saving_worst"]`: the lowest saving and the plant holding the
+  lowest saving. The lowest of eight lies at or below the family's lower quartile with
+  probability 0.9.
+
+The report also gives your value at the median plant and on the worst of the
+eight (`report["median"]`, `report["worst"]`), the same two for the gap, the
+mean trip rate, and the worst trip rate with the plant and scenario where the
+worst rate occurs (`report["trips"]`). Use `dev` plants to develop, and report `test` plants.
 
 ## The plants
 
@@ -111,10 +132,13 @@ interval. Use `dev` plants to develop, and report `test` plants.
 - **Splits.** Each split holds eight plants per level, drawn from its seed:
   `dev` from 20261202, `test` from 1485577074. `test` also holds at least one
   kind of error `dev` lacks, so tuning to the `dev` plants does not carry over
-  for free. On the reactor that class is the boration valve's dead band (1, 5
-  and 8 % of span, sourced), so its test plants cost much more than its dev
-  plants: the reference's median gap is +212 % at level 3, and +356 % on the
-  worst plant. That is by design, an error class held out from `dev`.
+  for free. On the reactor that class is the dead band of the dilution and
+  boration valves (1, 5 and 8 % of each valve's stroke, sourced). In the
+  current record, run before transfer v2 gave each valve a band of the valve's
+  own, the
+  reference's median gap is +212 % at level 3, and +356 % on the worst plant.
+  Part of that gap came from a standing dilution the single band left at a
+  zero command, so the figures wait for the v2 re-record.
 - **The test plants are public, and held out by convention.** Both seeds are
   in the package, so anyone can rebuild every plant: that is what makes a
   result reproducible. They are not a secret. Tune and choose on `dev` only,
@@ -174,5 +198,7 @@ interval. Use `dev` plants to develop, and report `test` plants.
   also tunes on the plant, from logged data or a few hours of tests. Those
   tracks come in a later version.
 - **These errors, not every error.** A catalogue holds the errors its sources
-  support. A policy that survives them may still fail on an error no catalogue
-  lists.
+  support, and a few it rests on weaker grounds: each page's record section
+  counts the entries resting on a published figure for the case, on a weaker
+  figure, and on our own estimate. A policy that survives the listed errors
+  may still fail on an error no catalogue lists.

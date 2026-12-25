@@ -19,6 +19,13 @@ answer "Rebuild as transfer v2", 2026-12-25):
 - The median plant's interval is distribution-free: the order statistics
   ``[x_(k), x_(n+1-k)]`` with their exact binomial coverage (s2r-8).
 - The trip gate reads the worst plant in its worst scenario (s2r-17).
+- Two certified values on one plant pair block for block when both carry
+  blocks and ran on the same method: MC's episodes then group into batches
+  of consecutive episodes, as a record stores them. Otherwise the saving
+  takes the delta method with independent errors, reading a seed set's
+  ``sample_se`` where its ``se`` is 0 (s2r-5).
+- The worst of ``n`` plants lies below the family's ``q`` quantile with
+  probability ``1 - (1 - q)^n``; at 0.9 on eight plants, ``q`` is 0.2501.
 
 Expected values are worked out by hand in the comments.
 """
@@ -26,6 +33,7 @@ Expected values are worked out by hand in the comments.
 import numpy as np
 import pytest
 
+from target_gym import certified
 from target_gym.transfer import stats
 
 
@@ -114,3 +122,61 @@ def test_the_trip_gate_reads_the_worst_plant_in_its_worst_scenario():
     assert gate == {"worst": 1.0, "plant": 0, "scenario": "rare", "passes": False}
     ok = stats.trip_gate([{"normal": 0.02}], allowed=1 / 30)
     assert ok["passes"] and ok["worst"] == 0.02
+
+
+def _value(blocks, method="rqmc"):
+    """A certified value with ``blocks`` as its independent draws."""
+    b = np.asarray(blocks, float)
+    se = float(b.std(ddof=1) / np.sqrt(b.size))
+    return certified.Value(float(b.mean()), se, b.size, method, df=b.size - 1,
+                           blocks=tuple(b))  # fmt: skip
+
+
+def test_two_values_on_the_same_points_pair_block_for_block():
+    # The blocks of the first test: saving 1/3, se sqrt(10 / 243) / 2, df 3.
+    s = stats.saving_of(_value([1, 2, 3, 2]), _value([2, 4, 4, 2]))
+    assert s.saving == pytest.approx(1 / 3)
+    assert s.se == pytest.approx(np.sqrt(10 / 243) / 2)
+    assert s.df == 3
+
+
+def test_episodes_group_into_batches_that_line_up_with_a_records():
+    # 16 MC episodes in batches of four consecutive ones have means
+    # [1, 2, 3, 2]; the record kept its 16 episodes as the four batch means
+    # [2, 4, 4, 2]. Paired batch for batch: the saving of the first test.
+    episodes = [0, 2, 1, 1, 1, 3, 2, 2, 2, 4, 3, 3, 1, 3, 2, 2]
+    s = stats.saving_of(_value(episodes, "mc"), _value([2, 4, 4, 2], "mc"))
+    assert s.saving == pytest.approx(1 / 3)
+    assert s.se == pytest.approx(np.sqrt(10 / 243) / 2)
+    assert s.df == 3
+
+
+def test_values_on_other_methods_take_the_delta_method():
+    # An MC policy beside an RQMC reference: block r of each is not drawn on
+    # the same points. P = 2, R = 3: se = (2 / 3) hypot(se_P / 2, se_R / 3).
+    p, r = _value([1, 2, 3, 2], "mc"), _value([2, 4, 4, 2], "rqmc")
+    s = stats.saving_of(p, r)
+    assert s.saving == pytest.approx(1 / 3)
+    assert s.df is None and s.z is None
+    assert s.se == pytest.approx(2 / 3 * np.hypot(p.se / 2, r.se / 3))
+
+
+def test_a_seed_set_value_without_blocks_reads_its_seeds_spread():
+    # se 0 on its seeds (s2r-5): P = 2, sample_se 0.1; R = 4, sample_se 0.2,
+    # so se = 0.5 hypot(0.05, 0.05), not 0.
+    p = certified.Value(2.0, 0.0, 10, "seed_set", sample_se=0.1)
+    r = certified.Value(4.0, 0.0, 10, "seed_set", sample_se=0.2)
+    assert stats.saving_of(p, r).se == pytest.approx(0.5 * np.hypot(0.05, 0.05))
+
+
+def test_the_worst_of_eight_bounds_the_lower_quartile_at_ninety_percent():
+    # 1 - (1 - q)^8 = 0.9: q = 1 - 0.1^(1/8) = 1 - 0.749894 = 0.250106.
+    q = stats.worst_quantile(8, 0.9)
+    assert q == pytest.approx(0.250106, abs=1e-6)
+    assert stats.worst_bounds_quantile(8, q) == pytest.approx(0.9)
+
+
+def test_the_worst_trips_name_their_plant_and_scenario():
+    # A scenario that reports no trips (None) is passed over.
+    rates = [{"normal": 0.0, "rare": None}, {"normal": 0.05}]
+    assert stats.worst_trips(rates) == {"worst": 0.05, "plant": 1, "scenario": "normal"}

@@ -1,12 +1,22 @@
 """``transfer.evaluate`` (docs/proposals/sim-to-real-0.8.0.md, section 2) and
 its figures. At level 0 every plant is the design model: each gap is 0 and
-the figures over plants are the design model's."""
+the figures over plants are the design model's.
+
+Transfer v2 (audit items s2r-7, s2r-8 and s2r-9, 2026-12-25): each plant's
+saving pairs the policy's blocks with the reference's on that plant
+(``stats.saving_of``); over the plants, ``saving`` is the family's mean with a
+t interval over the plants, ``saving_conditional`` the same mean with the
+Monte Carlo error alone, ``saving_median`` the median plant's order-statistic
+interval and ``saving_worst`` the lowest plant's saving. At level 0 every
+plant's saving is the design model's, so the family interval has no width and
+the conditional one is one plant's."""
 
 import jax.numpy as jnp
 import pytest
 
 import target_gym as tg
 from target_gym import certified, transfer
+from target_gym.transfer import stats
 from target_gym.transfer.protocol import saving, worst
 
 from .conftest import CSTR
@@ -50,3 +60,15 @@ def test_at_level_zero_every_plant_scores_as_the_design_model(catalogue):
     assert report["median"] == report["worst"] == design.mean
     assert report["trip_rate"] == design.trip_rate
     assert report["saving"][0] == pytest.approx(1 - design.mean / reference.mean)
+    # v2: each plant pairs the design's blocks with the reference's.
+    one = stats.plant_saving(design.blocks, reference.blocks)
+    for row in report["plants"]:
+        assert row["saving"].saving == pytest.approx(one.saving)
+        assert (row["saving"].se, row["saving"].df) == (pytest.approx(one.se), one.df)
+    family = report["saving"]
+    assert (family.se, family.df) == (pytest.approx(0.0, abs=1e-12), 7)
+    assert family.low == pytest.approx(family.high)
+    conditional = report["saving_conditional"]
+    assert (conditional.se, conditional.df) == (pytest.approx(one.se), one.df)
+    assert report["saving_median"].low == pytest.approx(report["saving_median"].high)
+    assert report["saving_worst"]["saving"] == pytest.approx(one.saving)
