@@ -91,7 +91,7 @@ product, orders of magnitude apart between tasks. For training, the optional
 `ScaledEnv` maps each observation's documented range to [-1, 1] and divides
 the reward by one fixed constant per task: one step of the task's main loss
 at its own price. It is a gymnax wrapper, so it jits and vmaps like the env.
-It covers the scored tasks and the two parked ones, `compressor_surge`
+It covers the scored tasks and two tasks under review, `compressor_surge`
 and `ph_neutralization`; `scaled.SCALES` gives each range and constant, with
 its source.
 
@@ -161,7 +161,11 @@ actions, memories = jax.vmap(expert.step)(expert.reset(2), batch)
 ```
 
 `tg.make_oracle(name)` returns the full-state MPC, which reads the true state
-and so shows what a perfect model could do. `tg.list_envs()` gives every name;
+and so shows what a perfect model could do. Six tasks ship none, and
+`make_oracle` raises `NotImplementedError` on them with the reason: `plane`,
+`plane3d_racetrack` and `cstr`, which are scored, and `plane_energy`,
+`plane3d_heading` and `wake_surf`. A scored task's card still records an MPC
+that reads only the observation. `tg.list_envs()` gives every name;
 the [environment reference](environments.md) describes each task,
 [Choosing an environment](complexity.md) says which to start with, and
 [Using the PIDs](using-the-pids.md) covers evaluating against and training on
@@ -215,7 +219,12 @@ obs, state, rewards, dones, info = env.step(key, state, actions, params)
 Every plane-based env (`Plane`, `Plane3D`, `PlanePatrol`, `Formation`)
 inherits a wind model applied to the air-relative aerodynamics. It is an
 **unobservable** disturbance by default; pass `observe_wind=True` for a
-fully-observable baseline. A follower meets the lead's gust a slot distance later, and what its offset
+fully-observable baseline. The scored aircraft meet turbulence as a Dryden gust
+inside one turbulence zone, with calm air outside it: `turbulence_sigma` sets
+the gust's strength in the zone, `gust_scale_length` its correlation, and
+`zone_onset_range` and `zone_duration_range` when the zone starts and how long
+it lasts. `turbulence_theta` belongs to the older Ornstein-Uhlenbeck gust,
+which only the aircraft tasks that were not amended still fly. A follower meets the lead's gust a slot distance later, and what its offset
 leaves unshared is its own. It also flies in the lead's wake, which `wake_strength=0`
 turns off.
 
@@ -226,7 +235,9 @@ params = PlaneParams(
     wind_x=-15.0,          # steady mean wind (m/s), world frame
     wind_shear_x=0.02,     # + linear altitude shear: +0.02 m/s per metre above...
     shear_ref_alt=5000.0,  # ...this reference altitude
-    turbulence_sigma=3.0,  # + Ornstein-Uhlenbeck gusts (0 = off); theta = turbulence_theta
+    turbulence_sigma=3.0,  # + a Dryden gust of this std (m/s) inside the zone (0 = off)
+    gust_scale_length=533.4,        # the gust's scale length (m): 1 750 ft
+    zone_onset_range=(0.0, 600.0),  # the zone starts in the first 10 min (s)
 )
 
 hidden = Plane()                     # wind is a hidden disturbance (POMDP)

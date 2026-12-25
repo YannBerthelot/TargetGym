@@ -27,7 +27,8 @@ say what only the task's session knows, and the session writes them:
 A price is a parameter that trades one goal against another; its ``source`` is
 where it is published, or null where the price is the project's own. A task
 waits until every price has a source, unless the owner lets the rest stay
-unsourced: ``unsourced_accepted`` then says who decided and when. An optional
+unsourced: ``unsourced_accepted`` then says who decided and when. A frozen task
+lists its unsourced prices under the owner's reading of 2026-12-25. An optional
 ``history`` follows the status line: where a version no release shipped changed
 in place and kept its number, the card says so there. An optional ``mpc``
 follows the baselines: how the MPC runs, where the task's differs (its re-plan
@@ -67,7 +68,7 @@ NAMES = {
     "sac": "SAC, 30 runs",
 }
 ROOM = (
-    "The room, the best line's saving over the expert, is an upper bound on what "
+    "The room, the best line's saving over the reference, is an upper bound on what "
     "a deployed controller would gain: the MPC plans on the task's own model, "
     "estimating only the state, and no plant's controller has its model exact."
 )
@@ -103,13 +104,50 @@ def _scoring_text(scoring: dict, unit: str) -> str:
     seeds = scoring["seeds"]
     return (
         f"The cost is in {unit}, averaged over {span}{charge}. The score is the "
-        f"saving over the expert, 1 - J / J_expert, where J weights each "
+        f"saving over the reference, 1 - J / J_reference, where J weights each "
         f"scenario's mean cost by its share of operating time, on the scoring "
         f"seeds {seeds[0]} to {seeds[-1]} (`tg.score`)."
     )
 
 
-def _baselines(task: str, rec: dict | None, unit: str, names: list) -> list[str]:
+def _join(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+def _trips_text(rec: dict, names: list, seeds: list) -> str:
+    """What the Trips column counts: the episodes with at least one trip, of
+    every scenario and seed a line ran, times its runs for a learned line."""
+    base = len(names) * len(seeds)
+    groups: dict[tuple, list[str]] = {}
+    for line in v1.LINES:
+        got = rec["lines"].get(line)
+        if got is None:
+            continue
+        k = len(got.get("seeds") or seeds)
+        runs = got.get("training", {}).get("runs", 1)
+        if k * runs == len(seeds):
+            continue
+        if runs == 1:
+            groups.setdefault((k, 1, f"its {k} seeds"), []).append(NAMES[line])
+        else:
+            on = "every seed" if k == len(seeds) else f"{k} seeds"
+            why = f"{runs} runs on {on}"
+            groups.setdefault((k, runs, why), []).append(line.upper())
+    said = [
+        f"of {len(names) * k * runs} for {_join(who)} ({why})"
+        for (k, runs, why), who in groups.items()
+    ]
+    head = (
+        "The Trips column counts the episodes in which a line tripped at least once, "
+        f"of {base} for a line on every seed ({len(names)} scenarios of "
+        f"{len(seeds)} seeds)"
+    )
+    return _join([head, *said]) + "."
+
+
+def _baselines(
+    task: str, rec: dict | None, unit: str, names: list, seeds: list
+) -> list[str]:
     if rec is None:
         return [
             "Not recorded yet: `scripts/record_v1.py` records them.",
@@ -129,8 +167,8 @@ def _baselines(task: str, rec: dict | None, unit: str, names: list) -> list[str]
             f"{task}: the record holds no saving for {said}: record it again (--again)"
         )
     heads = "".join(f" `{s}` |" for s in names)
-    seeds = rec.get("seeds")
-    where = f", {seeds[0]} to {seeds[-1]} of each scenario," if seeds else ""
+    recorded = rec.get("seeds")
+    where = f", {recorded[0]} to {recorded[-1]} of each scenario," if recorded else ""
     out = [
         f"Recorded on the scoring seeds{where} "
         f"at commit `{(rec.get('commit') or '?')[:10]}` "
@@ -140,9 +178,16 @@ def _baselines(task: str, rec: dict | None, unit: str, names: list) -> list[str]
         + "".join(
             f" {NAMES[x]} ran on seeds {got['seeds'][0]} to {got['seeds'][-1]} of "
             "each scenario alone, against the expert on the same windows."
+            + (
+                f" There the expert's J is {got['J_reference']:.4g}."
+                if "J_reference" in got
+                else ""
+            )
             for x, got in rec["lines"].items()
             if "seeds" in got
-        ),
+        )
+        + " "
+        + _trips_text(rec, names, recorded or seeds),
         "",
         f"| Baseline | J ({unit} a step) | Saving | Interval |{heads} Trips |",
         "|---|---|---|---|" + "---|" * (len(names) + 1),
@@ -155,8 +200,11 @@ def _baselines(task: str, rec: dict | None, unit: str, names: list) -> list[str]
         lo, hi = got["saving_ci"]
         trips = sum(_total(row["policy_trips"]) for row in got["scenarios"])
         cells = "".join(f" {_pct(per[line][s])} |" for s in names)
+        # A line on fewer seeds than the others: its J is not on the same windows.
+        on = got.get("seeds")
+        cost = f"{got['J']:.4g}" + (f" (seeds {on[0]} to {on[-1]})" if on else "")
         out.append(
-            f"| {NAMES[line]} | {got['J']:.4g} | {_pct(got['saving'])} | "
+            f"| {NAMES[line]} | {cost} | {_pct(got['saving'])} | "
             f"[{_pct(lo)}, {_pct(hi)}] |{cells} {trips} |"
         )
     trained = [rec["lines"][x]["training"] for x in ("ppo", "sac") if x in rec["lines"]]
@@ -190,16 +238,19 @@ def _stack_text(lines: dict) -> str:
         return f"Python {s['python']} and JAX {s['jax']}"
 
     stacks = {x: lines[x]["stack"] for x in NAMES if "stack" in lines.get(x, {})}
+    missing = [NAMES[x] for x in NAMES if x in lines and x not in stacks]
     if not stacks:
-        return ""
+        return "The record does not name the Python and the JAX its lines ran on."
     said = [words(s) for s in stacks.values()]
     common = max(said, key=said.count)
+    gap = f" The record does not name them for {_join(missing)}." if missing else ""
     if said.count(common) == len(said):
-        return f"Every line was recorded on {common}."
+        who = "Every line" if not missing else "Every line that names them"
+        return f"{who} was recorded on {common}.{gap}"
     others = [
         f"{NAMES[x]}: {words(s)}" for x, s in stacks.items() if words(s) != common
     ]
-    return f"The lines were recorded on {common} ({'; '.join(others)})."
+    return f"The lines were recorded on {common} ({'; '.join(others)}).{gap}"
 
 
 #: How far a breakdown's column may sum from its line's recorded J. The terms are
@@ -262,15 +313,31 @@ def _breakdown(task: str, breakdown: dict, rec: dict | None, unit: str) -> list[
 
 
 def _expert(task: str) -> str:
-    """Which controller the expert is (item 3, as read on 2026-11-28)."""
+    """Which controller the reference is (item 3, as read on 2026-11-28): the
+    shipped expert, a published ladder rung, which is the shipped expert too
+    (``reference/frozen.py`` builds it from the registry entry), or a recipe
+    rung that differs from it."""
     from target_gym import reference
 
     frozen = reference.load(task)
     if frozen is None or frozen["kind"] == "expert":
-        return "The expert is the task's shipped controller, frozen as its reference."
+        return (
+            "The reference is the task's shipped expert, `tg.make_expert`, frozen "
+            "as data."
+        )
+    kept = (
+        f"The reference is the reference ladder's `{frozen['rung']}` rung, frozen as "
+        "data: the ladder keeps the cheapest rung on its seeds, so its cost picked "
+        "it."
+    )
+    if frozen["law"].get("published"):
+        return (
+            f"{kept} That rung is the task's published controller, which is also "
+            "the shipped expert, `tg.make_expert`."
+        )
     return (
-        f"The expert is the reference ladder's `{frozen['rung']}` rung, frozen as "
-        "data: the ladder keeps the cheapest rung on its seeds, so its cost picked it."
+        f"{kept} It differs from the shipped expert, `tg.make_expert`; on this "
+        'card, "expert" names the reference.'
     )
 
 
@@ -278,7 +345,7 @@ def _total(trips) -> int:
     return int(sum(trips)) if isinstance(trips, list) else int(trips)
 
 
-def _prices(inputs: dict, task: str) -> list[str]:
+def _prices(inputs: dict, task: str, frozen: bool = False) -> list[str]:
     params = tg.make(task)[1]
     prices = inputs.get("prices", [])
     out = ["| Price | Value | Unit | Trades | Source |", "|---|---|---|---|---|"]
@@ -294,6 +361,11 @@ def _prices(inputs: dict, task: str) -> list[str]:
     out += ["", f"{sourced} of {len(prices)} prices have a published source."]
     if sourced < len(prices) and inputs.get("unsourced_accepted"):
         out.append(f"The rest stay unsourced ({inputs['unsourced_accepted']}).")
+    elif sourced < len(prices) and frozen:
+        out.append(
+            "The rest stay unsourced and are listed here, as the owner's reading of "
+            "2026-12-25 accepts for a frozen task (task protocol, items 2 and 3)."
+        )
     elif sourced < len(prices):
         out.append(
             "A task waits until every one does (items 2 and 3, the owner's reading "
@@ -327,13 +399,15 @@ def card(task: str, inputs: dict, records=v1.RECORDS, manifests=v1.MANIFESTS) ->
         lines.append(f"| `{name}` | {part['weight']:.3f} | {suite[name].description} |")
     lines += ["", "## Baselines", "", _expert(task), ""]
     rec = v1.record(task, records)
-    lines += _baselines(task, rec, inputs["unit"], list(scoring["scenarios"]))
+    lines += _baselines(
+        task, rec, inputs["unit"], list(scoring["scenarios"]), scoring["seeds"]
+    )
     if inputs.get("mpc"):
         lines += ["", inputs["mpc"]]
     if "breakdown" in inputs:
         lines += ["", *_breakdown(task, inputs["breakdown"], rec, inputs["unit"])]
     lines += ["", ROOM, "", "## Prices", ""]
-    lines += _prices(inputs, task)
+    lines += _prices(inputs, task, frozen=entry is not None)
     lines += ["", "## What it does not model", ""]
     lines += [f"- {item}" for item in inputs["not_modelled"]]
     if entry is not None:
