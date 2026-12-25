@@ -24,6 +24,10 @@ Contract, from the owner's decisions of 2026-11-24 and not from the code:
   one with no charter record matching the tree has its row from its v1 record,
   when that record matches the tree, and the row says which record it came from
   (the pilot, 2026-12-07, once cement_kiln froze with only its v1 record);
+- the results page opens on the scored suite's v1 results, one row per scored
+  task linking its card: the room and each line's saving with its interval as
+  the task's v1 record holds them, and the episodes each line tripped in
+  (audit docs-ux-3, approved 2026-12-25);
 - ``tg.list_envs()`` still gives every registered name;
 - the old-format rows of the tasks outside the suite stay in the repository,
   and no page prints a number from them;
@@ -356,13 +360,58 @@ def test_the_results_page_has_a_row_for_scored_tasks_only(results, as_if_current
     assert set(_names(unscored)) == OTHERS
 
 
+_PERCENT = re.compile(r"([-+][\d,]+\.\d) %")
+
+
+def _suite_section(page: str) -> tuple[dict, dict]:
+    """The results page's suite tables, savings and trips, by task: each row's
+    cells after the task."""
+    section = page.split("\n## The scored suite\n")[1].split("\n## ")[0]
+    savings, trips = section.split("\nThe episodes in which")
+    row = re.compile(r"^\| \[`(\w+)`\]\(cards/(\w+)\.md\) \| (.*) \|$", re.M)
+
+    def cells(text):
+        out = {}
+        for task, card, rest in row.findall(text):
+            assert card == task and (DOCS / "cards" / f"{card}.md").is_file()
+            out[task] = [c.strip() for c in rest.split(" | ")]
+        return out
+
+    return cells(savings), cells(trips)
+
+
+def test_the_results_page_opens_on_each_scored_tasks_v1_savings(results):
+    from target_gym import scorecard
+
+    savings, trips = _suite_section(results.outputs()[results.PAGE])
+    assert set(savings) == set(trips) == SCORED
+    for task, (room, *lines) in savings.items():
+        rec = v1.record(task)
+        printed = [float(x.replace(",", "")) for x in _PERCENT.findall(room)]
+        assert printed == pytest.approx([100 * scorecard.lines(task)["room"]], abs=0.05)
+        for key, cell in zip(("nothing", "mpc", "ppo", "sac"), lines, strict=True):
+            line = rec["lines"][key]
+            want = [100 * line["saving"], *(100 * x for x in line["saving_ci"])]
+            got = [float(x.replace(",", "")) for x in _PERCENT.findall(cell)]
+            assert got == pytest.approx(want, abs=0.05), (task, key, cell)
+    # Hand-counted: plane's PPO tripped in 415 of 30 runs x 10 seeds x 9
+    # scenarios (known-limits.md); cstr's PPO in 15 of 30 x 10 x 5 (its card);
+    # the reactor's PPO in 1,198 of 30 x 10 x 4.
+    assert trips["plane"][2] == "415 of 2,700"
+    assert trips["cstr"][2] == "15 of 1,500"
+    assert trips["reactor"][2] == "1,198 of 1,200"
+
+
 def _v1_line(J: float, trips: tuple[int, int], seeds=None) -> dict:
-    """A v1 line of cost ``J`` a step whose two scenarios trip ``trips`` times."""
+    """A v1 line of cost ``J`` a step whose two scenarios trip ``trips`` times,
+    with its saving over a reference of 0.25 a step, as a v1 record holds it."""
+    saving = 1 - J / 0.25
     rows = [
-        {"scenario": s, "J_policy": J, "policy_trips": n}
+        {"scenario": s, "J_policy": J, "policy_trips": n, "saving": saving}
         for s, n in zip(("normal", "upset"), trips)
     ]
-    return {"J": J, "scenarios": rows, **({"seeds": seeds} if seeds else {})}
+    line = {"J": J, "saving": saving, "saving_ci": [saving, saving], "scenarios": rows}
+    return {**line, **({"seeds": seeds} if seeds else {})}
 
 
 @pytest.fixture
