@@ -40,7 +40,7 @@ The planner problem:
 - the tail: a window is a cut in a plant that runs on, so the plan runs
   ``TAIL_HOURS`` past its look-ahead under the same costs, as the glass furnace's
   does, and never shrinks toward the cut: the scored run charges the boron the
-  core owes there (``scoring_runs``; owner, 2026-11-28), and a plan that shrank to
+  core owes there (``scoring_runs``), and a plan that shrank to
   the cut stopped diluting before it.
 
 The horizon protocol's T_c and P (``data/oracle_horizons/reactor.json``) describe
@@ -123,7 +123,7 @@ WIDTH = 0.1
 DISCOVERY_ROOM = 6.0
 #: What a rod step costs in a cold solve's second start, $: enough that the plan
 #: it finds leaves them parked (``_attempt``), whatever the task's own price, which
-#: is 0 (owner, 2026-11-28).
+#: is 0.
 DEAR_ROD_STEP = 100.0
 #: In percent of rated delta I, so the offset's rows are of order one.
 PERCENT = 100.0
@@ -684,14 +684,14 @@ def _known(params):
     return known
 
 
-#: The iteration cap of a solve's segment on the MPC's recorded line (owner,
-#: 2026-11-26). At ``SEGMENT``'s 150, capped solves left a load-follow run's plan
-#: in a basin that cost 43 $ a step against 3.1 $ when the same run converged.
+#: The iteration cap of a solve's segment on the MPC's recorded line. The
+#: lower cap ``SEGMENT`` (150) can stop a solve in a poor basin (43 $ a step
+#: against 3.1 $ converged).
 LINE_SEGMENT = 600
 
 
 def observation_only_mpc(env, params, plan, segment=LINE_SEGMENT, **kwargs):
-    """The MPC on the observation (v1 item 5; owner, 2026-11-28): the day planner
+    """The MPC on the observation (v1 item 5): the day planner
     on ``plan``, the planner's params, fed the shared estimator's belief in place
     of the true state (``estimation.ObservationOnly``).
     ``params`` is the run's own configuration, noise included, which the filter

@@ -35,7 +35,7 @@ from target_gym.video import SavesVideo
 
 #: Salt for the machine's draw at the reset, apart from the schedule's.
 MACHINE = 0x4D414348
-#: The tenths ``machine_stratum`` picks from (owner, 2026-11-24).
+#: The tenths ``machine_stratum`` picks from.
 MACHINE_STRATA = 10
 
 

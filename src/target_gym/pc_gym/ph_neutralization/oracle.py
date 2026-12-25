@@ -17,7 +17,7 @@ charter Amendment 3, the job score), run by
   a slope (T2), on the steps the evaluation scores (all but the first), and the
   evaluation's charge for the tanks' capacity (``env.stored_value``): its change
   over each scored step at the reagent's price, which sums to what the window
-  lost, charged, or gained, credited (owner, 2026-11-28, v1 task pages, item 2).
+  lost, charged, or gained, credited (v1 task pages, item 2).
   The charge is the evaluation's, not the reward's, so K8's replay adds it to the
   reward's cost (``replay_cost``);
 - limit: the discharge inside the permit on every visited state, elastic at the
@@ -36,7 +36,7 @@ charter Amendment 3, the job score), run by
 Its horizon is the protocol's on the two-stage plant
 (``data/oracle_horizons/ph_neutralization.json``).
 
-The task's ceiling is not a solve (owner, 2026-11-23): it is ``perfect_hold``, the
+The task's ceiling is not a solve: it is ``perfect_hold``, the
 discharge held exactly on the permit's low edge against the episode's own influent
 and buffer, in closed form.
 """
@@ -278,7 +278,7 @@ def start_inventory(state, params):
 
 
 def perfect_hold(env, params, reset_key, step_keys) -> dict:
-    """The task's ceiling (owner, 2026-11-23 and 2026-11-24): the discharge held
+    """The task's ceiling: the discharge held
     exactly on the permit's low edge, the cheap one, through one episode, less the
     base the tanks hold above that edge at its start.
 
@@ -298,8 +298,7 @@ def perfect_hold(env, params, reset_key, step_keys) -> dict:
     adds, plus what the tanks hold at the start, less what they hold at the end, is
     what the outflow carries; outflow inside the permit carries at least its water's
     need on the edge, and tanks inside the permit hold none below it. So no policy
-    that never leaves the permit costs less than the hold less that inventory (owner,
-    2026-11-24: counted in the ceiling).
+    that never leaves the permit costs less than the hold less that inventory (counted in the ceiling).
 
     Returns ``flow``, the hold's base flow per step (mL/s); ``hold``, its mean cost
     per step (the ``reagent`` term; the hold is charged no other); ``inventory``,

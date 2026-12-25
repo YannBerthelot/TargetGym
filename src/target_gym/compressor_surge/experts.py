@@ -608,7 +608,7 @@ def closed_loop_decay(
     own ``compute_next_state`` with the deviation off) in
     ``(m_c, dp, N, N_ramp, x, I_N, I_x)`` and the valve's commands in flight
     behind its dead time (``valve_cmds``, without which this step's command
-    never reaches the valve; owner, 2026-11-25), at ``settled_point``, where
+    never reaches the valve), at ``settled_point``, where
     the rate limits, the override and
     the reset band are inactive. Computed in float64, so the verdict does not
     depend on the caller's precision. ``slowest_decay`` is the same rate for

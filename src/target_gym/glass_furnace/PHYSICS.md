@@ -6,13 +6,10 @@ natural gas, its melter, waist and working end in one long section. Registered a
 a time-temperature integral; v6, first released in 0.8.0, also charges the defects a
 temperature move makes, section 10 of `REALITY.md`).
 
-**Status.** Redesigned in place on the owner's picks of 2026-12-08
-(`docs/proposals/glass-furnace-levers.md`): four levers where the valve stood alone (the
-valve, electric boost, the firing's tilt along the ports, the cullet share from a silo
-held by supply), the crown's wear priced by its cycling under a 1630 C limit, and the
-gas's CO2 at the ETS's price. The v1 record of 2026-12-08 (MPC 0.38 % under the cascade,
-interval -1.66 to 2.42 %) ran on the valve-only plant and is superseded; the reference,
-the record and the lenses are re-run on this one.
+**Status.** The agent has four levers (`docs/proposals/glass-furnace-levers.md`):
+the valve, electric boost, the firing's tilt along the ports, and the cullet share
+from a silo held by supply. The crown's wear is priced by its cycling under a
+1630 C limit. The gas's CO2 is priced at the ETS's price.
 
 This document is the task's contract. The plant record it rests on is `REALITY.md`
 (sources S1 to S44); the cold review is `COLD_REVIEW.md`; the design, the measurements and
@@ -151,12 +148,11 @@ runs to its return through a switch of regime, and the events' clock is rebased 
 each event, so it stays exact however long the furnace runs. One change of each
 kind runs at a time: one drawn while its kind is under way, from its announcement
 until its return has ramped, is absorbed (ours). So the stream draws faster than
-these rates, at the rate that delivers them (owner, 2026-11-11;
-`physical_scenarios.draws_per_h`): gas swings at 9.3 a day, each keeping its kind
+these rates, at the rate that delivers them (`physical_scenarios.draws_per_h`): gas swings at 9.3 a day, each keeping its kind
 busy 14 h, and pull changes at 0.0097 an hour, each busy 82 h. Drawn at the rates
 themselves they came 0.82 a day and 0.72 a visit. A scoring run pinned to a regime
 is one long visit and draws at its own rate, 0.500 swings and 0.0116 pull changes an
-hour, which deliver the same rates there (`pinned_events_per_h`; owner, 2026-11-12). A
+hour, which deliver the same rates there (`pinned_events_per_h`). A
 stream starts with no change of its own window, the walks already at their
 stationary spread. The dwells, the pull rate and the pull hold are ours, set once
 without tuning (REALITY.md section 9).
@@ -182,7 +178,7 @@ the fuel drop toward the defect limit, worth 2 to 4 % of fuel in the family [S1;
 
 **Limits by kind (rule 14).** Fining: a zone, priced as lost glass. Defects: priced by the
 plates they reject, with no mark. Canal: a zone, held by
-the refiner's cooling loop. Crown: its wear priced by its cycling (owner, 2026-12-08), the
+the refiner's cooling loop. Crown: its wear priced by its cycling, the
 one dependence a source gives (swings of 25 to 30 K doubled one crown's corrosion [TR5]),
 and its hot side a limit at silica's theoretical 1630 C [S13], held 5 K under by the
 plant's override. No source prices a kelvin of steady crown, and the sourced mechanism,
@@ -208,7 +204,7 @@ low side is not modelled: it never binds, since the hottest face sits far above 
 | 12 | A constant valve with a margin may do nearly as well as a controller | Measured on v5 (2026-11-09): the fining PI costs 232,043 EUR a 7-day episode against 242,995 for the best constant valve (the conformance test's two seeds), and the ladder's kept rung costs 1.14 % more than the oracle's best paths, weighted (0.8 to 2.0 % per scenario, `data/oracle_ceilings/glass_furnace.json`, 2026-11-10). No solve converged, so the room is a lower bound; on every scenario-seed the oracle's kept plan costs less than the rung. The oracle holds its last knot 24 h past the episode under the limits and pays that tail's fuel, because the furnace runs on. Without the tail the room was 3.05 %, half of it in the last 24 h; with the tail's fuel free, 1.69 %. Paying for the fining it leaves, the oracle now spends 0.26 point more than the cascade over the last day, as the cascade leaves its furnace as it is. 0.8 point is the first knot, which coasts on the design state's fining margin (0.603 against a 0.5 pass), and 0.6 the middle five days | Small room, as the family's 2 to 4 % saving says |
 | 13 | Crown wear | Fixed: priced by its day variance (2026-12-08) | A policy that swings the crown pays for it |
 | 14 | Cooling air power and scanner rejects are not charged; the agent sees the valve after the override; the batch's own price and its process CO2 cancel, since the silo's supply fixes the cullet used over time | Known deviation; the third is by design | Small |
-| 19 | Boost: one zone of bottom electrodes, 2.4 MW, efficiency fixed; no electrode wear or redox effect | Known deviation; 2.4 MW unsourced, accepted (owner, 2026-12-08) | Boost acts on the bottom glass alone |
+| 19 | Boost: one zone of bottom electrodes, 2.4 MW, efficiency fixed; no electrode wear or redox effect | Known deviation; 2.4 MW unsourced, accepted | Boost acts on the bottom glass alone |
 | 20 | Per-port firing as one tilt of the design shares; no per-port valves | Known deviation; no float split was found | The fuel's shape along the tank has one degree of freedom |
 | 15 | The defect rates have no source: no figure was found for defects per kelvin of block rise or per share of reboil (REALITY.md, section 10) | Known deviation; `ours`, for a practitioner to replace | The lost glass scales with them. Measured on the plant (2026-11-15, `scripts/glass_room/plant_runs.py`): held on its tables the furnace loses 1.0 % of its glass on the normal day; a loop on the bath's true mean temperature, which no instrument reads, loses 0.48 % |
 | 16 | Every block at or above 1450 C releases alike and colder blocks never do; the source's tests ran at 1450 to 1550 C. Nothing clears defects, though bubbles given off ahead of the fining zone would fine out | Known deviation | An upper bound on what reaches the canal from the hot blocks; nothing from the floor |
@@ -317,7 +313,7 @@ choices. They are ours, set on traces of single episodes, and the v1 record's ro
   bill.
 - **Records:** the recorded rows under `src/target_gym/data/` for `glass_furnace`
   (baselines, null policies, hold measurements, credibility, oracle horizons and widths)
-  describe the old plant and are stale until a re-record, which this branch does not do.
+  describe the valve-only plant and are stale until a re-record.
 
 ## 3. Reward (version 2)
 
@@ -362,8 +358,7 @@ for a step lost.
 ## 5. Readings
 
 The observation is the table in section 2. The blanket's thickness and the sulfate stay
-hidden; the gas's heating value is read by the plant's process chromatograph (owner,
-2026-12-11), not split into its wander and its swing. `sensor_noise_scale = 0` gives the noise-free task.
+hidden; the gas's heating value is read by the plant's process chromatograph, not split into its wander and its swing. `sensor_noise_scale = 0` gives the noise-free task.
 
 | reading | sigma | timing | status | source |
 | --- | --- | --- | --- | --- |

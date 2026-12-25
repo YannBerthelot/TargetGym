@@ -121,8 +121,7 @@ class PHParams(EnvParams):
     # production units [P3, p. 4]: two an episode, within +-acid_upset_size of
     # nominal, ramped over 10 min. The bad day sets them to +-20 % (ours, the
     # "calm to rocking and reeling during one lunch break" of [P3, p. 8]); the
-    # default is the normal day, the heaviest scenario, with none (owner,
-    # 2026-11-27).
+    # default is the normal day, the heaviest scenario, with none.
     acid_upset_size: float = 0.0  # fraction of Wa1
     acid_upset_ramp: float = 600.0  # s
     # Influent flow swings (Amendment 3), metered [P3, Figure 2]: two an
@@ -139,8 +138,7 @@ class PHParams(EnvParams):
 
     # ---- Limits (REALITY.md, "Limits"; charter rule 14) ----
     # Zone: the permit range, which the applicable guideline sets [P8]. Cited:
-    # secondary treatment's "within the limits of 6.0 to 9.0" [P11] (owner,
-    # 2026-11-25).
+    # secondary treatment's "within the limits of 6.0 to 9.0" [P11].
     permit_low: float = 6.0  # pH
     permit_high: float = 9.0  # pH
     # Timed: no single excursion outside the range over 60 min [P8], diverted
@@ -168,7 +166,7 @@ class PHParams(EnvParams):
     # the discharge stays comfortably above it [P3, pp. 4-5]. Ours: 6.45, where
     # the reference's rule places it, the lowest step of the permit's grid (6.0
     # to the centre 7.5 in tenths of the way) at which the reference leaves the
-    # permit on none of its seeds (charter J1; owner, 2026-11-23 and 2026-11-25;
+    # permit on none of its seeds (charter J1;
     # reference/rows/ph_neutralization.py, PHYSICS.md section 10). An agent and
     # the reference start the same episodes.
     # 2 h at 5 s: longer than the 60 min excursion the permit counts [P8], with
@@ -190,7 +188,7 @@ class PHParams(EnvParams):
     # - a violation is charged as another hour at 13 L a step, 9360 L, above
     #   the worst episode the plant survives (8879 L on its normal day under
     #   random actions, tests/test_failure_cost_bound.py), so tripping on
-    #   purpose never pays (owner, 2026-11-27).
+    #   purpose never pays.
     reward_version: int = 4
     reagent_price: float = 1.0  # per L of reagent
     excursion_price: float = 100.0 / 60.0  # L per s outside the permit
@@ -214,7 +212,7 @@ class PHState(EnvState):
     q3: float  # stage-1 reagent valve, mL/s
     # The permit's centre, which the observation shows as the target. The
     # operator's set point (``setpoint_pH``) is the expert's own and never scored,
-    # so the observation does not carry it (owner, 2026-11-25).
+    # so the observation does not carry it.
     target_pH: float
 
     # Influent acid strength and flow, as multiples of nominal (acid HIDDEN,

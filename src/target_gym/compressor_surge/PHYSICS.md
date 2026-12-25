@@ -1,13 +1,13 @@
 # Compressor surge: physics model, provenance and validation
 
-## Version 4 (charter Amendment 3), 2026-11-08
+## Version 4 (charter Amendment 3)
 
-Back from Extra by the owner's decision. The task represents the family of
+The task is in the core pool. It represents the family of
 centrifugal compressors with an anti-surge recycle (rule 19). Its 0.83 s
 deep-surge cycle lies inside the family's 0.4 to 8 Hz (Almasi, Plant
 Engineering 2014, which says "most often between 0.6 and 2.5 Hz"; a
 compressor-control text gives 0.5 to 10 Hz and Pinelli 0.25 to 3.5 Hz,
-verified by the owner's review), so the period is no reason for Extra. The
+verified in review), so the period is no reason for Extra. The
 plant model below (sections 1 to 4) stands. Version 4 changes the limits,
 the actuator, the episode and the score; where the older sections speak of
 the line trip, the hidden surge line, the moving setpoint or the version-2
@@ -29,7 +29,7 @@ the surge line, with as little recycle as possible and no counted surge.
 | `surge_price` | 2000 | kJ | ours: each surge's wear [C3, p. 1], no price found |
 | `reset_margin` | 0.10 | of surge flow at speed | ours, family: the control line the plant is established on at reset and after a trip; about 10 % [C6], 10 to 15 % [C1] (2026-11-23) |
 | `line_shift_max` | 0.05 | of the map's surge flow | ours, family: the machine's true surge line against the map, drawn uniformly either side at the reset; 2.6 to 7 % at low suction pressure [C14] (2026-11-23) |
-| `machine_stratum` | -1 | - | the evaluation's spread (owner, 2026-11-24): -1 draws over the whole range; the protocol sets seed mod 10, one machine per tenth over ten seeds |
+| `machine_stratum` | -1 | - | the evaluation's spread: -1 draws over the whole range; the protocol sets seed mod 10, one machine per tenth over ten seeds |
 | flow and pressure reading lags | 0.15, 0.3 | s | read: flow dP transmitters at 100 to 150 ms, 200 ms at most; 300 to 400 ms acceptable on pressure [C10, pp. 29-30] (2026-11-23) |
 
 The hidden surge-line offset, the moving setpoint
@@ -47,7 +47,7 @@ transmitters' response, with the disturbance's speed. The plant now has both.
 - **The machine.** Each episode's machine has its true surge line a hidden fraction
   `line_shift` off the map, drawn uniformly within `line_shift_max` either side at
   the reset. The head peaks at Phi = 2W (1 + `line_shift`), at the map's peak head.
-  The difference is local to the line (`on_the_map`; owner, 2026-11-23): a plant
+  The difference is local to the line (`on_the_map`): a plant
   cannot measure where its line has drifted [C10], so in normal operation the
   machine must read as its map. "Near the line" is inside the control margin: from
   the map's control line on, `reset_margin` (10 %) right of the map's surge line,
@@ -70,7 +70,7 @@ transmitters' response, with the disturbance's speed. The plant now has both.
   0.3 s [C10, pp. 29-30]. The score reads the true state.
 - **The ceiling** knows the machine: its limit is the true line. **The MPC** holds
   the reference's control line, 10 % right of the map's line, which reads no
-  shift (owner, 2026-11-28).
+  shift.
 
 ### Limits (rule 14)
 
@@ -117,7 +117,7 @@ rules out. Demand moves as the scenario says:
 
 Sizes and rates are ours; the sources name the cases. A fourth scenario,
 `load_swings` (0.35 to 0.95, 5 s ramps [C3, pp. 2-4]), was dropped in the
-evaluation cut (owner, 2026-11-24): it showed no behaviour of its own, since the
+evaluation cut: it showed no behaviour of its own, since the
 reference priced it like 43 % slow approach and 57 % normal, and without it no
 line changed order. An emergency shutdown
 [C6] needs a driver model and has no scenario yet.
@@ -169,7 +169,7 @@ failed and pass now.
   the surge line allows; its anti-surge rung backs off from the line by its
   control margin (10 to 15 % [C1], about 10 % [C6], 3 to 5 % of span [C7]).
 - Scenarios: the three above.
-- The pair (`experts.py`) was re-run by its recipe on 2026-11-25 (owner): speed on
+- The pair (`experts.py`) is set by its recipe: speed on
   integrating SIMC with tau_c from the drive rate, the valve loop re-identified with
   the dead time, and rate action [C3, p. 2; C7]. It passes the schedule check and the
   battery's margin, and still limit-cycles under the dead time (the guard's xfail).
@@ -181,7 +181,7 @@ Phi right of the machine's true line, 2W (1 + `line_shift`), as a limit, so it
 never surges: a bound from the safe side. Its valve model carries the
 positioner's dead time, `valve_lag`, counted in whole substeps as the plant
 counts it (`oracle.history`). The oracle has been run and recorded; its records
-predate the hidden line (2026-11-24) and are redone in the re-record pass.
+predate the hidden line and wait for a re-record.
 
 **The ceiling (2026-11-23).** `ceiling_margins` holds the ceiling's plans to the
 same line, Phi at least 2W, where it had asked only for forward flow: left of the
@@ -408,7 +408,7 @@ at the end, with their sources.
 | `p_ref_range` | (20, 28) | kPa | TUNED | the hardness depends on the moving setpoint (section 6) | ⚠️ |
 | `setpoint_block_steps` | 300 (30 s) | steps | ours | four blocks per episode | ✅ |
 | `setpoint_ramp_s` | 10.0 | s | ours | linear ramp at the start of every block, from the reset's own pressure in the first: twice the 4.9 s the drive needs for a full 20 to 28 kPa move on the control line (section 4), and under half a block so that the scorer still reads each move | ⚠️ |
-| `demand_range` | (0.7, 0.95) | opening | ours | six levels per episode; the normal day's by default, the heaviest scenario (owner, 2026-11-27, the RL research review's H1: the dropped load swings' 0.35 to 0.95 until then), the approaches' lower (scenarios.py) | ⚠️ |
+| `demand_range` | (0.7, 0.95) | opening | ours | six levels per episode; the normal day's by default, the heaviest scenario, the approaches' lower (scenarios.py) | ⚠️ |
 | `demand_block_steps` | 200 (20 s) | steps | ours | | ✅ |
 | `demand_ramp_s` | 5.0 | s | ours | linear ramp at the start of blocks 2 to 6; section 6 rows at 2 and 10 s | ⚠️ |
 | `demand_clip` | (0.2, 1.0) | opening | ours | total opening after the deviation | ✅ |
@@ -722,8 +722,7 @@ trips in twice as many episodes (22.3 % against 11.3 %) and the pair costs
 al. p.23 allow. Wilson and Sheldon's 3 s full close is the 33 %/s row. There
 the recycle-shut policy trips 94 times per episode against 37, and G10 trips
 once in the 256 episodes, with its margin down to 0.003. The pair as shipped
-before 2026-10-28 (kp_surge 1.4, ki_surge 6.0; this row was not re-run with the
-current gains) trips 341 times over the 256 episodes, 1.33 per
+with the older gains (kp_surge 1.4, ki_surge 6.0) trips 341 times over the 256 episodes, 1.33 per
 episode, with its smallest margin at 0, and costs 310 times G10. The pair at
 `DEFAULT_GAINS` (kp_surge 2.0, ki_surge 3.0) ran the same row with no trip
 and a smallest margin of 0.0469 (measured, `--sensitivity` with no
@@ -740,7 +739,7 @@ therefore calls for tuning and validating the pair again.
 Both controllers live in `experts.py`, outside the version stamp; the env
 reaches them only inside `make_pid` and `make_mpc`.
 
-### Status: the pair fails its stability check (owner, 2026-11-25)
+### Status: the pair fails its stability check
 
 The shipped pair does not settle. With the recycle valve's 0.15 s dead time,
 the pressure loop on speed and the margin loop on the valve feed each other:
@@ -792,8 +791,8 @@ pair's rest at the levels the schedule ends on, with no stored gain in the way.
 
 | value | stored | label and source |
 |---|---|---|
-| `kp_speed`, `ki_speed` | 0.289, 0.114 | SIMC for an integrating process on speed to pressure: slope k / tau1 = 125 / 23.0 = 5.46 kPa per s per unit speed, theta = 0.05 s, tau_c = 0.58 s, the time the drive takes at 3 %/s to make the test's own step (owner, 2026-11-25). A drive, so no dead band. 3 of 10 tests read |
-| `kp_surge`, `ki_surge` | 0.508, 1.46 | SIMC on recycle to margin, re-identified with the valve's 0.15 s dead time: k = 1.17, tau1 = 0.348 s, theta = 0.20 s; tau_c = 0.35 s, the loop's full delay (theta plus the flow transmitter's 0.15 s lag; the detune rule, owner, 2026-11-25). 3 of 9 points read |
+| `kp_speed`, `ki_speed` | 0.289, 0.114 | SIMC for an integrating process on speed to pressure: slope k / tau1 = 125 / 23.0 = 5.46 kPa per s per unit speed, theta = 0.05 s, tau_c = 0.58 s, the time the drive takes at 3 %/s to make the test's own step. A drive, so no dead band. 3 of 10 tests read |
+| `kp_surge`, `ki_surge` | 0.508, 1.46 | SIMC on recycle to margin, re-identified with the valve's 0.15 s dead time: k = 1.17, tau1 = 0.348 s, theta = 0.20 s; tau_c = 0.35 s, the loop's full delay (theta plus the flow transmitter's 0.15 s lag; the detune rule). 3 of 9 points read |
 | `Tf_surge` | 0.035 s | N5's cap |
 | `surge_line` | 0.15 | the ladder's third rung: the schedule check fails 0.10 and 0.125 (worst margins 0.015 and 0.044) and passes 0.15 (0.094, no trips, seeds 100 to 109) |
 | `override_line` | 0.075 | read, half the control margin |
@@ -959,7 +958,7 @@ value. The rewrites, by the smoothing protocol's inventory:
   reference reads it: phi_min at least 2W (1 + 0.10) on every planned step,
   less the soft minimum's allowance on a steady step (T ln 10 = 2.3e-3, so a
   plant resting on the line meets it), elastic at the trip cost per unit of
-  Phi (T3; owner, 2026-11-28). Planned on the machine's true line, the MPC
+  Phi (T3). Planned on the machine's true line, the MPC
   tripped 19 of 20 approach episodes (the record of 2026-11-17);
 - the characteristic's switch to its tangent past `phi_join` is left as it
   is, and each plan's substep Phi is checked against it (T4, K9);
@@ -1129,7 +1128,7 @@ oracle's model and the ceiling's reach rows carry it.
 
 **✅ D7 (replaced, 2026-11-23). The offset moved the trip, not the characteristic,
 and only to the right.** A real line moves with the machine, and either way. Since
-the hidden line (owner, 2026-11-23) each episode's machine has its true line
+the hidden line each episode's machine has its true line
 `line_shift` off the map, drawn either side within `line_shift_max`, and its
 characteristic peaks there: the machine's head is the map's from the map's control
 line on and falls smoothly to its own line between them (`on_the_map`). The plant

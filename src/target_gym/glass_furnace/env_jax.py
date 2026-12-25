@@ -4,8 +4,8 @@ walks that move it with the valve held, and a reward in money.
 The score is the operator's job (REALITY.md, section 6): fuel at its price; glass charged
 while the canal is under its target, or not fined, is lost to cullet at its price, on the
 pull actually charged, and so are the plates the cold end rejects for the defects the
-tank blocks give off when their temperature rises and for reboil (REALITY.md, section 10). The silica crown's 1620 C is the plant's own override (owner,
-2026-11-08; a known deviation, since no source shows such a protection): a limit control
+tank blocks give off when their temperature rises and for reboil (REALITY.md, section 10). The silica crown's 1620 C is the plant's own override (a known deviation, since
+no source shows such a protection): a limit control
 trims the valve so the hottest face stays under it, and the agent sees the valve it got.
 The refiner's cooling loop holds the canal just above its target, as a plant's local loop
 does, and the agent sees how hard it works.
@@ -73,7 +73,7 @@ DESIGN_STATE = pathlib.Path(__file__).with_name("design_state.npz")
 DESIGN_STATE_SHA256 = "82416411bf5367ff9916d76a2e823eb81f302eea1407248523f00d4e4093e7a1"
 #: The fining share's reading scatter (ours), and the tolerance a controller is told.
 FINING_SCATTER = 0.005
-#: The plant's process gas chromatograph (owner, 2026-12-11; REALITY.md section 1): one
+#: The plant's process gas chromatograph (REALITY.md section 1): one
 #: result a cycle, its sample taken at the cycle's start, s. Cycles of 3 to 5 min are
 #: read (Emerson 770XA, 3 min; ABB NGC8206, about 5 min): two control steps here. Its
 #: scatter, MJ/kg: the ABB's repeatability over its temperature range, 0.025 % of the
@@ -100,7 +100,7 @@ class GlassFurnaceParams(EnvParams):
     plant: P.PhysicalParams = P.PhysicalParams()
     grid: P.Grid = struct.field(pytree_node=False, default=P.Grid())
     gas_price: float = 60.5  # EUR/MWh, Eurostat, EU non-household, H2 2025
-    lost_glass_price: float = 600.0  # EUR/t, ours (owner's pick); no source found
+    lost_glass_price: float = 600.0  # EUR/t, ours; no source found
     pull: float = 5.79  # kg/s, 500 t/d, W2000b
     cullet: float = 0.25
     thickness: float = 0.2  # m, blanket as laid
@@ -112,8 +112,8 @@ class GlassFurnaceParams(EnvParams):
     fining_pass: float = 0.5
     e_floor: float = FINING_SCATTER  # the tolerance on the fining share (benchmark)
     # K, 1630 C: silica's theoretical limit, visible degradation from 1620 C (SEFPRO).
-    # The override protects it; the crown's wear is priced by its cycling (owner,
-    # 2026-12-08), so the limit no longer shapes normal running.
+    # The override protects it; the crown's wear is priced by its cycling, so the
+    # limit does not shape normal running.
     crown_high: float = 1903.15
     fuel_min: float = 0.25  # kg/s, the valve's range
     fuel_max: float = 0.75
@@ -128,7 +128,7 @@ class GlassFurnaceParams(EnvParams):
     cooling_gain: float = 2.619e5  # W/K, SIMC on a 5 % cooling step (scripts)
     cooling_ti: float = 7680.0  # s, same recipe
     # gas: ENTSOG's 4 to 6 MJ/m3 swings on about 50, read as four spreads, daily;
-    # pull: +-2 % wander (US11261117B2) as two spreads; cullet, blanket: the owner's
+    # pull: +-2 % wander (US11261117B2) as two spreads; cullet, blanket: ours,
     # +-10 points and +-20 % as two spreads; sulfate: ours.
     walk_sd: tuple = (0.02, 0.01, 0.05, 0.10, 0.17)
     walk_hours: tuple = (24.0, 12.0, 12.0, 12.0, 12.0)
@@ -148,7 +148,7 @@ class GlassFurnaceParams(EnvParams):
     #: over its own ramp. Only a stream sets it (``physical_scenarios``); in a
     #: window the event holds to the end.
     event_hold_h: float = 1.0e9
-    # The levers the owner added on 2026-12-08 (docs/proposals/glass-furnace-levers.md).
+    # The extra levers: boost, tilt and silo (docs/proposals/glass-furnace-levers.md).
     # Electricity for the boost, EUR/MWh: Eurostat, EU non-household, H2 2025, the gas
     # price's own release and band (read in its coverage).
     electricity_price: float = 183.7
@@ -156,8 +156,7 @@ class GlassFurnaceParams(EnvParams):
     # gas at 56.1 t per TJ (IPCC 2006 default for natural gas), t per MWh.
     co2_price: float = 74.0
     gas_co2: float = 0.20196
-    # Boost power, W: a tenth of the design firing (owner, 2026-12-08: unsourced,
-    # accepted), inside the 25 % container furnaces boost (Barroso). Off at design: a
+    # Boost power, W: a tenth of the design firing (unsourced), inside the 25 % container furnaces boost (Barroso). Off at design: a
     # MWh into the glass costs 216 EUR by boost against about 134 by gas.
     boost_max: float = 2.4e6
     # The firing's tilt along the ports (``physical.port_shares``), ours; its design
@@ -177,7 +176,7 @@ class GlassFurnaceParams(EnvParams):
     # The crown's wear: one campaign, 35 MEUR over 18 years (a float rebuild, 2008
     # [S37]), times the square of its day deviation over ``crown_sd_ref``, the
     # deviation of a 27.5 K peak-to-peak sine, where one crown's corrosion doubled
-    # [TR5]. The square is ours (owner, 2026-12-08: unsourced, accepted).
+    # [TR5]. The square is ours.
     crown_campaign_cost: float = 35.0e6
     crown_campaign_years: float = 18.0
     crown_sd_ref: float = 9.722718241315029
@@ -200,7 +199,7 @@ class GlassFurnaceState(EnvState):
     cullet: jax.Array  # cullet ratio charged, last step: measured
     events: jax.Array  # h: when the pull change and the gas swing start
     actuator_held: jax.Array = actuator_field(4)
-    #: The levers of 2026-12-08, as the last step applied them: the boost (W), the
+    #: The extra levers, as the last step applied them: the boost (W), the
     #: tilt, the silo (kg), what it supplied and gave (kg/s), and the hottest face's
     #: day moments (``crown_moments``).
     boost: jax.Array = struct.field(default_factory=lambda: jnp.zeros(()), kw_only=True)
@@ -388,7 +387,7 @@ def costs(fuel, canal, fining, pull, params, defects=0.0):
 
 
 def operating(state, fired, params):
-    """EUR of the step's running beyond the gas bill (owner, 2026-12-08): the gas's CO2,
+    """EUR of the step's running beyond the gas bill: the gas's CO2,
     the boost's electricity, the cullet drawn beyond the supply (credited under it) at
     ``cullet_worth``, and the crown's wear by its day variance."""
     p, dt = params, params.delta_t

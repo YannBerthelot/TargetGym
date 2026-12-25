@@ -7,23 +7,18 @@ Contract for `target_gym.cement_kiln`. Method: `docs/PHYSICS_METHODOLOGY.md`.
 
 Status: ✅ validated · ⚠️ defensible but approximate · ❌ known deviation
 
-## Status: scored, in euros, frozen as `TargetGym/cement_kiln-v1` (2026-12-07)
+## Status: scored, in euros, `TargetGym/cement_kiln-v1`
 
-The owner un-paused the kiln for v1 on 2026-12-05 and picked its score: the
-coal and its CO2 against clinker made over the day's free-lime limit, in EUR a
-step (section Score, docs/proposals/v1-cement-kiln.md). It joins the scored
+The score is the coal and its CO2 against clinker made over the day's free-lime
+limit, in EUR a step (section Score, docs/proposals/v1-cement-kiln.md). It joins the scored
 suite (`charter.FLAGSHIP`) because the observation-only MPC, which reads only
 what a policy reads, beats the frozen expert with an interval above zero at
 both ends of the off-spec price bracket, with no trip: +12.3 % [+6.2, +17.5]
 at the whole value (the v1 record) and +3.4 % [+2.8, +3.9] at the low end, on
 seeds 200 to 209, re-planning every step.
-Two prices stay unsourced by the owner's leave: off-spec clinker at its whole
-value and the 24 h restart.
-Its v1 record (docs/cards/cement_kiln.md) holds the room, PPO at +10.1 %
+Two prices are unsourced: off-spec clinker at its whole value and the 24 h
+restart. The v1 record (docs/cards/cement_kiln.md) holds the room, PPO at +10.1 %
 [+4.8, +16.0] with no trip, and SAC far worse than the expert, with 59 trips.
-
-The earlier status, kept for the record: the kiln row was paused by the owner
-on 2026-11-06, after the exact calcination landed (#160).
 
 ---
 
@@ -302,13 +297,13 @@ which is what the recorded baselines use.
 
 <!-- END GENERATED FACTS -->
 
-**⚠️ Hot meal temperature (v6 note, owner 2026-12-05).** The hot meal enters at
+**⚠️ Hot meal temperature (v6 note).** The hot meal enters at
 800 °C (`T_feed`); the lowest cyclone of a preheater runs at 850 to 900 °C, held
 to ±10 °C (Hegde, Indian Cement Review, 13 Dec 2022). The design model keeps 800
 °C; the hidden plants of the transfer track carry the sourced range
 (`transfer.hidden.cement_kiln`, `hot_meal_rise`).
 
-## Score (v6, the v1 build; owner 2026-12-05)
+## Score (v6, the v1 build)
 
 `compute_reward = -(fuel + carbon + off_spec + failure)`, in EUR a 30 s step;
 `reward_version = 2` reads these terms (`compute_reward_terms`). Prices are
@@ -332,8 +327,7 @@ to ±10 °C (Hegde, Indian Cement Review, 13 Dec 2022). The design model keeps 8
   whatever the day's limit. The heat the solids and the lining hold above
   ambient (`stored_value`, at the coal's fuel and carbon cost per joule) is
   charged once for what the window ends without against its start, and a
-  fuller kiln credited at the same value (owner, 2026-12-07, "Charge both
-  ways"). A fuel cut in the last minutes keeps only the coal whose heat the
+  fuller kiln credited at the same value. A fuel cut in the last minutes keeps only the coal whose heat the
   kiln would not have stored: EUR 0.3 to 6.4 a window, under 0.1 %.
 - **Not charged.** Process CO2 (the feed fixes it), kiln speed, and actuator
   wear: no published rate limit for the coal feeder or the kiln drive in

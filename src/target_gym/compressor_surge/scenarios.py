@@ -25,7 +25,7 @@ def _row(name, overrides, **kw):
 #: renews (``env.renew_schedule``).
 _DAY_H, _SHIFT_H = 24.0, 8.0
 
-#: The evaluation cut (owner, 2026-11-24): a scenario stays only if removing it
+#: The evaluation cut: a scenario stays only if removing it
 #: would hide a named behaviour or change which controller looks better. Load
 #: swings (demand 0.35 to 0.95, 5 s ramps, weight 0.15) showed no behaviour of
 #: their own: the reference priced them like 43 % slow approach and 57 % normal,

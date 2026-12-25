@@ -53,8 +53,7 @@ PULL_BUSY_H = 8.0 + PULL_HOLD_H + 2.0
 
 def draws_per_h(per_visit, dwell_h, busy_h):
     """The draw rate that delivers ``per_visit`` changes a visit on average, when a
-    draw is absorbed for ``busy_h`` after each change it starts (owner, 2026-11-11).
-
+    draw is absorbed for ``busy_h`` after each change it starts.
     A visit lasts a memoryless time of mean ``dwell_h`` and starts with nothing of its
     kind under way. A draw comes before it ends with chance p = lam / (lam + 1/dwell),
     and the visit outlasts a change's busy time with chance q = exp(-busy/dwell), so
@@ -73,7 +72,7 @@ def draws_per_h(per_visit, dwell_h, busy_h):
 def long_visit_draws_per_h(rate, busy_h):
     """The draw rate that delivers ``rate`` changes an hour in a scoring run pinned
     to the regime (R2), one endless visit: a draw rate lam then delivers
-    lam / (1 + lam busy) an hour (owner, 2026-11-12)."""
+    lam / (1 + lam busy) an hour."""
     if rate * busy_h >= 1.0:
         raise ValueError(f"{rate} an hour cannot be delivered with {busy_h} h busy")
     return rate / (1.0 - rate * busy_h)

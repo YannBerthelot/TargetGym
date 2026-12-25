@@ -8,7 +8,7 @@ Weights (charter J4) are shares of operating time. No source says how often
 each window occurs, so each is ours: the normal day in the family range 0.5 to
 0.9, the rest split among the upsets.
 
-The evaluation cut (owner, 2026-11-24): a scenario stays only if removing it would
+The evaluation cut: a scenario stays only if removing it would
 hide a named behaviour or change which controller looks better. Acid-only and
 flow-only windows repeat the bad day and are folded into it, each keeping its
 share of time: normal 0.80, bad day 0.15, buffer loss 0.05.
@@ -77,8 +77,8 @@ def ph_neutralization_scenarios() -> tuple[dict, ...]:
 
 
 def ph_neutralization_evaluation() -> dict:
-    """What an evaluation reads (``target_gym.evaluation.Evaluation``; owner,
-    2026-11-28, v1 task pages, item 2): every step but the first, which marks the
+    """What an evaluation reads (``target_gym.evaluation.Evaluation``; v1 task
+    pages, item 2): every step but the first, which marks the
     capacity the tanks start with, and the change in that capacity across the
     window, charged once at the reagent's price and credited at it when the tanks
     end fuller (``env.stored_value``). Without the charge the tanks' capacity is

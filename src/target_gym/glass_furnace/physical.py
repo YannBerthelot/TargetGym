@@ -565,8 +565,7 @@ DESIGN_REVERSAL = 1500.0
 def regenerator_effectiveness(p):
     """A checker node's effectiveness at the reversal ``p.reversal_period``: the plant's
     ``eps_regen_node`` at 25 minutes, scaled by the source's efficiency at the period
-    over its efficiency at 25 minutes (``REVERSAL_EFFICIENCY``). The reversal is fixed
-    (owner, 2026-12-08), so the task runs at the plant's own."""
+    over its efficiency at 25 minutes (``REVERSAL_EFFICIENCY``). The reversal is fixed, so the task runs at the plant's own."""
     table = jnp.asarray(REVERSAL_EFFICIENCY)
     at = lambda s: jnp.interp(s / 60.0, jnp.asarray(REVERSAL_MIN), table)  # noqa: E731
     return p.eps_regen_node * at(p.reversal_period) / at(DESIGN_REVERSAL)

@@ -144,7 +144,7 @@ class CompressorSurgeParams(EnvParams):
     #: reads each move (``benchmark.target_changes``).
     setpoint_ramp_s: float = 10.0  # s
     #: The consumers' openings the demand blocks are drawn in: the normal day's,
-    #: the heaviest scenario (owner, 2026-11-27). The approaches move it down
+    #: the heaviest scenario. The approaches move it down
     #: (``scenarios.py``).
     demand_range: Tuple[float, float] = (0.7, 0.95)  # opening
     demand_block_steps: int = 200  # 20 s
@@ -184,7 +184,7 @@ class CompressorSurgeParams(EnvParams):
     #: inside tenth k, from -max up. The evaluation protocol sets it from the
     #: seed (``CompressorSurge.params_for_seed``), so any ten consecutive seeds
     #: hold one machine per tenth and every evaluation has machines on both
-    #: sides of the map (owner, 2026-11-24).
+    #: sides of the map.
     machine_stratum: int = -1
     #: A reset point (rated speed, recycle 0.35) the reset does not read: kept
     #: for PHYSICS.md section 2's check of the equilibrium solver and for the

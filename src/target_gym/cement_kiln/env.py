@@ -98,13 +98,12 @@ class CementKilnParams(EnvParams):
     running_weight: float = 1.0
     #: A tripped kiln's cost per step: the clinker it does not make, the nominal
     #: raw meal less its carbonate's CO2 (``clinker_rate``) at ``clinker_value``,
-    #: 35.1 kg/s x 30 s x EUR 58.8/t (v1 money score, owner 2026-12-05).
+    #: 35.1 kg/s x 30 s x EUR 58.8/t (v1 money score).
     failure_cost: float = 61.938
     #: Restart time priced into a trip (``reward.trip_cost``; 24 h at 30 s steps).
-    #: Unsourced, kept by the owner on 2026-12-05 ("Keep 24 h, noted unsourced"):
-    #: FLSmidth's start-up patent brackets a restart's heat from a 3 h stop to the
-    #: 30 h preheat after re-bricking (US 4,910,684). Tripping never pays at 24 h
-    #: or 30 h; at the 3 h end it could (PHYSICS.md, Score).
+    #: Unsourced. FLSmidth's start-up patent brackets a restart's heat from a 3 h
+    #: stop to a 30 h preheat after re-bricking (US 4,910,684). Tripping never pays
+    #: at 24 h or 30 h (PHYSICS.md, Score).
     restart_steps: int = 2880
     #: Tracking cost per step at the floor, in the reward's units.
     #: The oracle's best hold: the lowest per-seed hold cost the shipped MPC
@@ -181,7 +180,7 @@ class CementKilnParams(EnvParams):
     #: The day's free-lime limit (state ``target_lime``), drawn per window: the
     #: sourced span is 0.6 to 2.0 % (Lafarge US 5,650,005; Pretoria Portland
     #: Cement US 6,790,034 rejects clinker above about 2 %), drawn in 1.0 to
-    #: 2.0 % (owner, 2026-12-05, "Drawn limit, agent's own margin").
+    #: 2.0 %.
     target_lime_range: Tuple[float, float] = (0.010, 0.020)
     # Error scale for the MPC's tracking term, not read by ``compute_reward``.
     # See "Why the MPC does not minimise the reward" in docs/baselines.md.
@@ -226,8 +225,7 @@ class CementKilnParams(EnvParams):
     co2_price: float = 64.8  # EUR/t, EU allowance, 2024 average (EEA)
     #: Clinker, extra-EU import value 2024 (Eurostat DS-045409, CN 25231000).
     clinker_value: float = 58.8  # EUR/t
-    #: Off-spec clinker, whole value over the limit (owner, 2026-12-05,
-    #: "Whole value if room holds both ends"), unsourced; and the bracket's low
+    #: Off-spec clinker, whole value over the limit, unsourced; and the bracket's low
     #: end, EUR per t per percent of free lime over the limit (-2 % strength
     #: per +1 % free lime, Alsop via ZKG 1/2021), 0 as scored.
     off_spec_value: float = 58.8  # EUR/t

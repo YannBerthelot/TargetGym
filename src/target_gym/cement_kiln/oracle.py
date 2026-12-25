@@ -51,7 +51,7 @@ def soft_max(values, width):
 
 
 def kiln_model(env, p) -> TaskModel:
-    """The planner's problem on the money score (v1, owner 2026-12-05): each
+    """The planner's problem on the money score (v1): each
     step's coal and its CO2 in EUR, which is what the score charges a step that
     stays under the day's free-lime limit; the limit itself (free lime less
     ``target_lime``, read from the solve's start) as a limit elastic at the
@@ -117,7 +117,7 @@ def make_cement_kiln_mpc(env, params) -> Oracle:
 
 class Replanned:
     """``oracle`` solved every ``every`` steps, its plan's moves applied one a
-    step in between (the record's coarsest re-plan, v1 owner 2026-12-05): the
+    step in between (the record's coarsest re-plan): the
     kiln's solid takes about 25 min to cross the kiln and the assay comes
     hourly, so a 5 min re-plan (10 steps) stays well inside both. ``solves``
     counts the solves. ``step(obs, state)`` as the oracle's. The record
@@ -165,11 +165,10 @@ def _filter_env(env):
 
 
 def observation_only_mpc(env, params, plan, every: int = 1):
-    """The MPC on the observation (v1 item 5, the owner's reading of
-    2026-11-28), the line ``scripts/record_v1.py`` records: the registry's
+    """The MPC on the observation (v1 item 5), the line ``scripts/record_v1.py`` records: the registry's
     planner (``kiln_model``) on ``plan``, re-planning every ``every`` steps
-    (``Replanned``; every step as recorded, owner 2026-12-05: every 10 steps
-    lost about 3 points of room on seeds 200 to 203), fed the shared estimator's belief in place of the true
+    (``Replanned``; every step as recorded, since re-planning every 10 steps
+    loses about 3 points of room), fed the shared estimator's belief in place of the true
     state (``estimation.ObservationOnly``). The filter estimates the 16-zone
     solid, lining, calcination and free-lime profiles, the exhaust and the
     feed from the hourly assay, both pyrometers, the exhaust couple and the

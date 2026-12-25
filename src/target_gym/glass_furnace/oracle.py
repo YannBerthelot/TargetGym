@@ -29,9 +29,9 @@ reports, which is the episode's. Without a tail the plan closes the valve on its
 knot, whose fuel first moves the canal's fining 5.4 h later, and spends the fining the
 furnace needs after the cut. With a tail whose fuel is free, the plan drops the knot
 before the last and buys its fining back with that fuel (about 0.6 point of the room,
-measured 2026-11-09). Charged for it, the plan pays for the fining it leaves: over the
+measured). Charged for it, the plan pays for the fining it leaves: over the
 episode's last day it spends 0.26 point of the room more than the cascade, which leaves
-its furnace as it is (measured 2026-11-10).
+its furnace as it is (measured).
 
 The planner runs in the env's float32: under x64, ``jax.random.normal`` draws other walk
 innovations from the same keys, so a float64 plan would be planned on another episode.
@@ -43,7 +43,7 @@ differentiation through the episode. Convergence is shown by a certificate the
 solver does not grade itself: the KKT stationarity of the plan, from non-negative
 multipliers on its active limits and bounds (``kkt``), and its worst violation.
 
-On the registered plant it does not converge by that certificate (measured 2026-11-15 on
+On the registered plant it does not converge by that certificate (measured on
 the plant with its defects, the five scenarios on seeds 100 to 104,
 ``data/oracle_ceilings/glass_furnace.json``): none of 51 solves did, a start from the
 design valve and a restart from its plan on each seed, and a third start on one. On 24
@@ -63,7 +63,7 @@ iterate that lost none. Four last iterates lost glass and were raised alike, by 
 two found 0.5 and 1.9. The plan is replayed and its replayed cost reported, an upper
 bound on the ceiling, so the room from it is a lower bound. On every scenario and seed
 it costs less than the reference ladder's kept rung, by 3.8 to 7.1 %, and it holds the
-valve between 0.40 and 0.54 kg/s. On the plant without defects (measured 2026-11-10) the
+valve between 0.40 and 0.54 kg/s. On the plant without defects (measured) the
 iterates dropped the valve for a knot every 12 to 20 h, since a temperature move cost
 nothing, and the last one mostly lost glass.
 
@@ -75,7 +75,7 @@ the true state (the innovations unseen, the events known, since the state holds 
 times), a new plan each knot, started from the rest of the plan in force. On that
 forecast a limit on the fining is met in the plan and lost on the plant: with a plan a
 day resting ``FINING_BACKOFF`` over the mark, the fining came out up to 0.023 under its
-forecast and a tenth of the steps were lost (measured 2026-11-16,
+forecast and a tenth of the steps were lost (measured,
 docs/proposals/glass-furnace-room.md). So this planner prices the mark as the reward
 does, in expectation: each planned step is charged, over its fuel and plates, the bill
 of a lost step times the chance that the fining comes out under the mark, the
@@ -87,10 +87,9 @@ the fining's dead time and a knot and held past them (ours): what comes out late
 later plan can still answer. The canal and the override's cap stay limits. Each new
 plan is weighed against the rest of the plan in force, scored on the same state by the
 same bill and the same rows: the new plan stands unless the plan in force loses no glass
-and costs no more, and when the new plan loses glass, the plan in force goes on (the
-owner's ruling of 2026-12-08: on pull_up seed 202 a rule that kept the plan in force
-whenever a new plan missed any row, by about 1e-3, played one plan for the last 52 h
-while its replay showed the fining under the mark).
+and costs no more, and when the new plan loses glass, the plan in force goes on. (A rule
+that kept the plan in force whenever a new plan missed any row, by about 1e-3, played
+one plan for 52 h on pull_up seed 202 while the fining sat under the mark.)
 """
 
 from __future__ import annotations
@@ -110,7 +109,7 @@ from target_gym.glass_furnace import physical as P
 KNOT_HOURS = 4.0
 #: Inside the pass mark (fining share) and the canal target (K): the planner's scan and
 #: the runner's step-by-step replay round apart in float32, by up to 7e-5 of share and
-#: 0.028 K of canal over an episode (measured 2026-11-10 on four kept plans, where a
+#: 0.028 K of canal over an episode (measured four kept plans, where a
 #: 1e-3 K backoff let the runner lose 1 to 4 steps), so about three and two times that
 #: (ours).
 FINING_BACKOFF, CANAL_BACKOFF = 2e-4, 0.05
@@ -122,7 +121,7 @@ FINING_SCALE, CANAL_SCALE, HEADROOM_SCALE = 10.0, 0.1, 100.0
 #: more than this, kg/s (ours). On the fuel alone the gradient is 2.4 EUR per step per
 #: kg/s on its largest knot and the scale comes to the hundredth the first ceilings ran
 #: with. With the rejected plates it is 88 on a knot whose blocks are rising (normal,
-#: seed 100, measured 2026-11-15, scripts/glass_room/oracle_scale.py): at a hundredth
+#: seed 100, measured, scripts/glass_room/oracle_scale.py): at a hundredth
 #: the first steps threw the knots between the valve's minimum and 0.54 kg/s, and the
 #: solve took three times the iterations to come back to the same plan.
 FIRST_STEP = 0.025
@@ -136,7 +135,7 @@ MAX_ITER, FTOL = 400, 1e-6
 KKT_TOL = 1e-3
 #: The first-order repair of a last iterate that loses glass: at most this many rounds,
 #: each aiming a lost row this far (scaled) past its limit, past the linearisation's
-#: error (ours: one round sufficed on gas_lean 104, measured 2026-11-10).
+#: error (ours: one round sufficed on gas_lean 104, measured).
 REPAIR_ROUNDS, REPAIR_INSIDE = 5, 1e-3
 #: Each lever's knot, in valve knots, in ``Plan.levers``'s order: the boost on the
 #: valve's, the tilt and the cullet share on two (ours: they act on the batch and the
@@ -145,8 +144,8 @@ REPAIR_ROUNDS, REPAIR_INSIDE = 5, 1e-3
 LEVER_KNOTS = (1, 2, 2)
 #: Hours the last knot is held past the episode, under the limits, its fuel charged: the
 #: fining's dead time (11.8 h, src/target_gym/reference/rows/glass_furnace.py) plus a knot, with a
-#: margin (ours). Without a tail, the plans' end effect spans the last 24 h (measured
-#: 2026-11-09). Industrial MPC predicts past its last move until the moves' effects have
+#: margin (ours). Without a tail, the plans' end effect spans the last 24 h
+#: (measured). Industrial MPC predicts past its last move until the moves' effects have
 #: settled (Qin and Badgwell 2003, p. 747); decision D4 lines out at the horizon's end.
 TAIL_HOURS = 24.0
 #: The fining's dead time, h (src/target_gym/reference/rows/glass_furnace.py, its step test).
@@ -637,7 +636,7 @@ def make_glass_furnace_mpc(env, params, seed=None, **kwargs):
 #   their weighted onset (``planned_gas_onset``).
 #
 # Ours, all of it tuning: the particle counts, the couples' weights, the 0.5 rule on the
-# gas onset. Measured 2026-12-05 to 12-07 on seeds 200 to 209 (4 h knots, 512
+# gas onset. Measured on seeds 200 to 209 (4 h knots, 512
 # particles): 1.18 % under the frozen cascade, 95 % interval 0.76 to 1.60 %, 4.3 to 7.3
 # h an episode on one smithers lane.
 
@@ -646,7 +645,7 @@ NEVER = 1.0e9
 #: The filter's own key: no episode runs on it.
 OWN = jax.random.fold_in(jax.random.PRNGKey(0), 2)
 #: The chromatograph's heating value is weighed at the gas walk's spread over one of
-#: its cycles, MJ/kg (ours, 2026-12-11): the copies' gas moves about that much between
+#: its cycles, MJ/kg (ours): the copies' gas moves about that much between
 #: two results, and weighed at its own 0.025 % the weights fell on one copy.
 _GAS = E.GlassFurnaceParams()
 _GAS_SD = _GAS.walk_sd[E.WALKS.index("gas")]  # of the heating value, per unit
@@ -663,11 +662,10 @@ PARTICLES, PRICED = 512, 64
 #: Roughening after a resample (Gordon, Salmond and Smith, IEE Proc. F 140, 1993,
 #: section 4.2): each copy's gas onset jittered by a normal of sd ``ROUGHEN_K`` * (its
 #: range over the copies) * N^(-1/``ROUGHEN_DIMS``), their K and d the five walks and the
-#: onset; since 2026-12-12 each walk by one step of its own wander instead
-#: (``roughened``). Without it the copies collapsed onto one history:
-#: on pull_up seed 202 the fining estimate sat up to 0.0043 off with a spread of 1e-4;
-#: replayed on the same readings, roughened, its daily rms error was 0.0004 to 0.0012
-#: (the pilot's ruling, 2026-12-08; notes glass-seed202-trace-2026-12-08.md).
+#: onset; each walk is jittered by one step of its own wander instead
+#: (``roughened``). Without roughening the copies collapse onto one history: on
+#: pull_up seed 202 the fining estimate sat up to 0.0043 off with a spread of 1e-4;
+#: roughened, its daily rms error was 0.0004 to 0.0012.
 ROUGHEN_K, ROUGHEN_DIMS = 0.2, 6
 
 
@@ -711,11 +709,11 @@ def roughened(states, key, n, window, before, wander):
     Ours, on three traces. Sized on the copies' range, a walk the readings barely tell
     widened at each resample once the chromatograph made them come nearly every step:
     on gas_rich seed 200 the blanket's walk reached 40 of its spreads and one copy's
-    plant went NaN, and every weight with it (2026-12-12). Sized on the range after the
+    plant went NaN, and every weight with it. Sized on the range after the
     resample, a resample onto one heavy copy left no range, and its duplicates stayed
-    alike (2026-12-11). No reading tells a future onset, so an onset's jitter sized on
+    alike. No reading tells a future onset, so an onset's jitter sized on
     the copies' range alone widened that range at each resample until the window held
-    it (the gas-swing trace, 2026-12-10)."""
+    it (the gas-swing trace)."""
     k_walk, k_onset = jax.random.split(key)
     shrink = ROUGHEN_K * n ** (-1.0 / ROUGHEN_DIMS)
     walk = states.walk
