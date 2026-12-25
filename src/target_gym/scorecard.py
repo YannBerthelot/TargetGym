@@ -515,7 +515,10 @@ def score(
     ``tg.score`` refuses one.
 
     Returns the headline's keys, then ``scenarios``, one row per scenario
-    (its weight, both ``J``, the saving, the trips and the room), ``lines``
+    (its weight, both ``J``, the saving, the trips and the room), ``episodes``
+    (every episode read, per scenario: ``policy`` and ``reference`` costs,
+    ``policy_trips`` and ``reference_trips``, and, where measured, travel and
+    reversals, per seed, per run and seed for a list of policies), ``lines``
     (:func:`lines`: on a frozen task, its v1 record's baselines and room, as its
     card shows them), ``reference`` (its rung,
     and its exits out of sample, on J2's hash seeds), ``read_state`` and, on the
@@ -588,6 +591,13 @@ def score(
         "seeds": list(seeds),
         **head,
         "scenarios": table,
+        # Every episode read, per scenario: costs, trips and, where measured,
+        # travel and reversals, per seed (per run and seed for a list), so a
+        # record can recompute the interval and check for chatter.
+        "episodes": {
+            s: {k: np.asarray(v).tolist() for k, v in row.items()}
+            for s, row in costs.items()
+        },
         "lines": recorded,
         "reference": {"rung": ref.rung, "exits": frozen.get("exits")},
         "read_state": any(

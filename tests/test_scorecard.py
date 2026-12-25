@@ -138,6 +138,27 @@ def test_the_scenario_table_adds_up_to_the_headline(expert_on_hvac):
         assert r["room"] == out["lines"]["room_by_scenario"][r["scenario"]]
 
 
+# rl-api-8 (audit of 2026-12-25; owner: "store per-run, per-seed costs, trips,
+# travel and reversals ... from the next record"): the result keeps every
+# episode it read, so an interval can be recomputed and chatter checked, in a
+# form a record writes as JSON.
+@pytest.mark.medium
+@pytest.mark.records
+def test_the_result_keeps_every_episode_it_read(expert_on_hvac):
+    import json
+
+    out = expert_on_hvac
+    for row in out["scenarios"]:
+        ep = out["episodes"][row["scenario"]]
+        assert len(ep["policy"]) == len(ep["reference"]) == len(SEEDS)
+        assert np.mean(ep["policy"]) == pytest.approx(row["J_policy"], rel=1e-12)
+        assert np.mean(ep["reference"]) == pytest.approx(row["J_reference"], rel=1e-12)
+        assert sum(ep["policy_trips"]) == row["policy_trips"]
+        assert len(ep["policy_travel"]) == len(ep["policy_reversals"]) == len(SEEDS)
+    json.dumps(out["episodes"])
+    assert set(out["trip_split"]) >= {"policy_trip_share", "saving_trip_free"}
+
+
 @pytest.mark.medium
 @pytest.mark.records
 def test_a_pure_policy_costs_the_same_compiled_and_on_the_host():
