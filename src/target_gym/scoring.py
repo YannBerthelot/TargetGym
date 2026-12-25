@@ -731,7 +731,10 @@ def score_policy(name: str, policy, seeds: int = 10, params=None) -> dict:
 
     Elsewhere, or with ``params``, the older protocol: ``policy`` and the expert
     on seeds ``0 .. seeds - 1`` of the test configuration, ``compare``d, with the
-    ``best_known`` moves added.
+    ``best_known`` moves added. ``s_max`` and the oracle's transient and settling
+    ratios come from the task's recorded protocol row (:func:`recorded`) and
+    read NaN while that row was recorded on other code. Every row is, until the
+    protocol rows are recorded again.
 
     ``policy(obs) -> action``, or a ``target_gym.FullState`` given the true
     state. One with a ``reset()`` method is reset before each episode.
