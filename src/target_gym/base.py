@@ -1,10 +1,12 @@
 import dataclasses
 import functools
 import operator
+import typing
 
 import jax
 import jax.numpy as jnp
 from flax import struct
+from gymnax.environments import environment, spaces
 
 from target_gym.reward import select, total, trip_cost
 
@@ -345,6 +347,57 @@ def measured_reward(env, scored, tripped, reward, params):
         measured_state(env, scored, params), params, tripped=tripped
     )
     return select(params.reward_version, reward, total(terms))
+
+
+class TaskEnv:
+    """The gymnax methods most tasks share. A task lists its plant module as
+    ``physics`` (``get_obs``, ``compute_reward``, ``compute_reward_terms`` and
+    ``check_is_terminal``) and its action width as ``action_dim``; a method
+    the task defines itself wins."""
+
+    physics = None
+    action_dim: int = 1
+
+    def compute_reward(self, state, params):
+        return self.physics.compute_reward(state, params)
+
+    def reward_terms(self, state, params, tripped=None):
+        return self.physics.compute_reward_terms(state, params, tripped=tripped)
+
+    @measured_obs
+    def get_obs(self, state, params=None):
+        return self.physics.get_obs(state, params=params)
+
+    def is_terminated(self, state, params):
+        """Natural termination only; the time limit is gymnax's ``is_truncated``."""
+        terminated, _ = self.physics.check_is_terminal(state, params)
+        return terminated
+
+    def action_space(self, params=None):
+        """Raw actions in [-1, 1], one per actuator."""
+        ones = jnp.ones(self.action_dim)
+        return spaces.Box(
+            low=-ones, high=ones, shape=(self.action_dim,), dtype=jnp.float32
+        )
+
+    def observation_space(self, params):
+        inf = jnp.finfo(jnp.float32).max
+        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
+
+    def state_space(self, params):
+        """One unbounded entry per field of the state the task declares in
+        ``environment.Environment[State, Params]``."""
+        inf = jnp.finfo(jnp.float32).max
+        fields = _state_type(self).__dataclass_fields__
+        return spaces.Box(-inf, inf, len(fields), dtype=jnp.float32)
+
+
+def _state_type(env):
+    for klass in type(env).__mro__:
+        for base in getattr(klass, "__orig_bases__", ()):
+            if typing.get_origin(base) is environment.Environment:
+                return typing.get_args(base)[0]
+    raise TypeError(f"{type(env).__name__} declares no Environment[State, Params]")
 
 
 # ---------------------------------------------------------------------------

@@ -14,6 +14,7 @@ import jax.numpy as jnp
 from gymnax.environments import environment, spaces
 
 from target_gym.base import (
+    TaskEnv,
     actuate,
     canonical_dtypes,
     canonical_reset,
@@ -21,15 +22,14 @@ from target_gym.base import (
     measured_obs,
 )
 from target_gym.expert_access import RegistryExperts
+from target_gym.formation import env
 from target_gym.formation.env import (
     LEAD_OBS_BASE,
     MAX_WINGMEN,
     WINGMAN_OBS,
     FormationParams,
     FormationState,
-    check_is_terminal,
     compute_next_state_formation,
-    compute_reward,
     compute_reward_terms,
     formation_slots,
     get_obs_formation,
@@ -66,6 +66,7 @@ def _read_angles(state: FormationState, params: FormationParams):
 
 
 class Formation(
+    TaskEnv,
     RegistryExperts,
     SavesVideo,
     environment.Environment[FormationState, FormationParams],
@@ -86,6 +87,8 @@ class Formation(
     are the scored formation's; for another size build them with
     ``target_gym.formation.experts``, passing ``num_wingmen``.
     """
+
+    physics = env
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -155,9 +158,6 @@ class Formation(
     def get_obs(self, state: FormationState, params=None) -> jnp.ndarray:
         return get_obs_formation(_read_angles(state, params))
 
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
     def reward_terms(self, state, params, tripped=None):
         # ``tripped`` marks a measured copy, whose psi are the measured tracks.
         if tripped is not None:
@@ -185,11 +185,6 @@ class Formation(
             self, key, state, new_state, params, metrics=metrics
         )
         return self.get_obs(new_state, params), new_state, reward, terminated, info
-
-    def is_terminated(self, state: FormationState, params: FormationParams):
-        """Natural termination only; the time limit is gymnax's ``is_truncated``."""
-        terminated, _ = check_is_terminal(state, params)
-        return terminated
 
     @canonical_reset
     def reset_env(self, key: chex.PRNGKey, params: FormationParams = None):
@@ -374,9 +369,3 @@ class Formation(
     def observation_space(self, params: FormationParams | None = None) -> spaces.Box:
         inf = jnp.finfo(jnp.float32).max
         return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: FormationParams | None = None) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(FormationState.__dataclass_fields__), dtype=jnp.float32
-        )

@@ -3,28 +3,25 @@ from typing import Tuple
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym.base import (
     FieldReading,
+    TaskEnv,
     actuate,
     canonical_reset,
     finish_step,
-    measured_obs,
     restart_key,
 )
+from target_gym.energy.wind_turbine import env
 from target_gym.energy.wind_turbine.env import (
     RAINFLOW_DEPTH,
     WindTurbineParams,
     WindTurbineState,
     balance_pitch,
-    check_is_terminal,
     compute_next_state,
-    compute_reward,
-    compute_reward_terms,
     electrical_power,
     established_lags,
-    get_obs,
     gust_magnitude,
     induction,
     omega_rated,
@@ -41,6 +38,7 @@ from target_gym.video import SavesVideo
 
 
 class WindTurbine(
+    TaskEnv,
     RegistryExperts,
     SavesVideo,
     environment.Environment[WindTurbineState, WindTurbineParams],
@@ -51,6 +49,9 @@ class WindTurbine(
     a_fa_m_s2, v_nacelle_m_s, supervisor]
     Action      (2,): [pitch_raw, torque_raw] in [-1, 1]
     """
+
+    physics = env
+    action_dim = 2
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -112,12 +113,6 @@ class WindTurbine(
     def default_params(self) -> WindTurbineParams:
         return WindTurbineParams()
 
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
-    def reward_terms(self, state, params, tripped=None):
-        return compute_reward_terms(state, params, tripped=tripped)
-
     def step_env(
         self,
         key: chex.PRNGKey,
@@ -176,17 +171,6 @@ class WindTurbine(
                 2.0 * state.torque / params.torque_max - 1.0,
             ]
         )
-
-    @measured_obs
-    def get_obs(self, state, params: WindTurbineParams = None):
-        if params is None:
-            params = self.default_params
-        return get_obs(state, params=params)
-
-    def is_terminated(self, state, params) -> jnp.ndarray:
-        """Natural termination only; the time limit is gymnax's ``is_truncated``."""
-        terminated, _ = check_is_terminal(state, params)
-        return terminated
 
     @canonical_reset
     def reset_env(
@@ -322,24 +306,6 @@ class WindTurbine(
             gusted,
             curtailed,
             state,
-        )
-
-    def action_space(self, params: WindTurbineParams | None = None) -> spaces.Box:
-        return spaces.Box(
-            low=jnp.array([-1.0, -1.0]),
-            high=jnp.array([1.0, 1.0]),
-            shape=(2,),
-            dtype=jnp.float32,
-        )
-
-    def observation_space(self, params: WindTurbineParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: WindTurbineParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(WindTurbineState.__dataclass_fields__), dtype=jnp.float32
         )
 
     def render(self, screen, state, params, frames, clock):

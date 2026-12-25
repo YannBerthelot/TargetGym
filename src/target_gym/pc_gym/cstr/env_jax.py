@@ -3,34 +3,33 @@ from typing import Tuple
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym.base import (
     FieldReading,
+    TaskEnv,
     actuate,
     canonical_reset,
     finish_step,
-    measured_obs,
 )
 from target_gym.expert_access import RegistryExperts
+from target_gym.pc_gym.cstr import env
 from target_gym.pc_gym.cstr.env import (
     CSTRParams,
     CSTRState,
-    check_is_terminal,
     compute_next_state,
-    compute_reward,
-    compute_reward_terms,
     event_sizes,
     feed_at_rest,
     feed_temperature,
-    get_obs,
     steady_state,
 )
 from target_gym.pc_gym.cstr.rendering import _render
 from target_gym.video import SavesVideo
 
 
-class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRParams]):
+class CSTR(
+    TaskEnv, RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRParams]
+):
     """Jacketed exothermic CSTR run for what it makes: the temperature held in
     its band by the cooling water, the feed carried as far as the cooling allows.
 
@@ -38,6 +37,9 @@ class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRP
     Action      (2,): cooling water, raw in [-1, 1] -> [Fw_min, Fw_max];
                       feed, raw in [-1, 1] -> [q_min, q_max]
     """
+
+    physics = env
+    action_dim = 2
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -81,12 +83,6 @@ class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRP
     def default_params(self) -> CSTRParams:
         return CSTRParams()
 
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
-    def reward_terms(self, state, params, tripped=None):
-        return compute_reward_terms(state, params, tripped=tripped)
-
     def step_env(
         self,
         key: chex.PRNGKey,
@@ -116,22 +112,6 @@ class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRP
             self, key, state, new_state, params
         )
         return self.get_obs(new_state, params), new_state, reward, terminated, info
-
-    @measured_obs
-    def get_obs(self, state: CSTRState, params: CSTRParams = None):
-        """
-        Observation vector
-        """
-        if params is None:
-            params = (
-                self.default_params
-            )  # gymnax's get_obs takes no params: fall back to the defaults.
-        return get_obs(state, params=params)
-
-    def is_terminated(self, state: CSTRState, params: CSTRParams) -> jnp.ndarray:
-        """Natural termination only; the time limit is gymnax's ``is_truncated``."""
-        terminated, _ = check_is_terminal(state, params)
-        return terminated
 
     @canonical_reset
     def reset_env(
@@ -193,27 +173,6 @@ class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRP
         water = 2.0 * (state.F_w - p.Fw_min) / (p.Fw_max - p.Fw_min) - 1.0
         feed = 2.0 * (state.q - p.q_min) / (p.q_max - p.q_min) - 1.0
         return jnp.stack([water, feed])
-
-    def action_space(self, params: CSTRParams | None = None) -> spaces.Discrete:
-        """Action space of the environment."""
-        return spaces.Box(
-            low=-jnp.ones(2),
-            high=jnp.ones(2),
-            shape=(2,),
-            dtype=jnp.float32,
-        )
-
-    def observation_space(self, params: CSTRParams) -> spaces.Box:
-        """Observation space of the environment."""
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: CSTRParams) -> spaces.Box:
-        """State space of the environment."""
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(CSTRState.__dataclass_fields__), dtype=jnp.float32
-        )
 
     def render(self, screen, state: CSTRState, params: CSTRParams, frames, clock):
         """

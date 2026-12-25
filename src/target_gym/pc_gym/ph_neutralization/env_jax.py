@@ -3,24 +3,21 @@ from typing import Tuple
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym.base import (
     FieldReading,
+    TaskEnv,
     actuate,
     canonical_reset,
     finish_step,
-    measured_obs,
 )
 from target_gym.expert_access import RegistryExperts
+from target_gym.pc_gym.ph_neutralization import env
 from target_gym.pc_gym.ph_neutralization.env import (
     PHParams,
     PHState,
-    check_is_terminal,
     compute_next_state,
-    compute_reward,
-    compute_reward_terms,
-    get_obs,
     solve_pH,
     start_upset,
     steady_base_flow,
@@ -32,7 +29,7 @@ from target_gym.video import SavesVideo
 
 
 class PHNeutralization(
-    RegistryExperts, SavesVideo, environment.Environment[PHState, PHParams]
+    TaskEnv, RegistryExperts, SavesVideo, environment.Environment[PHState, PHParams]
 ):
     """pH neutralisation CSTR (reaction-invariant formulation).
 
@@ -40,6 +37,9 @@ class PHNeutralization(
                        q1, basin_pct]
     Action      (2,): stage-1 base flow and stage-2 trim, raw in [-1, 1]
     """
+
+    physics = env
+    action_dim = 2
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -87,12 +87,6 @@ class PHNeutralization(
     def default_params(self) -> PHParams:
         return PHParams()
 
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
-    def reward_terms(self, state, params, tripped=None):
-        return compute_reward_terms(state, params, tripped=tripped)
-
     def stored_value(self, state, params):
         return stored_value(state, params)
 
@@ -121,17 +115,6 @@ class PHNeutralization(
             self, key, state, new_state, params
         )
         return self.get_obs(new_state, params), new_state, reward, terminated, info
-
-    @measured_obs
-    def get_obs(self, state: PHState, params: PHParams = None):
-        if params is None:
-            params = self.default_params
-        return get_obs(state, params=params)
-
-    def is_terminated(self, state: PHState, params: PHParams) -> jnp.ndarray:
-        """Natural termination only; the time limit is gymnax's ``is_truncated``."""
-        terminated, _ = check_is_terminal(state, params)
-        return terminated
 
     @canonical_reset
     def reset_env(
@@ -232,21 +215,6 @@ class PHNeutralization(
         u = 2.0 * (state.q3 - params.q3_min) / (params.q3_max - params.q3_min) - 1.0
         trim = 2.0 * state.q3_trim / params.q3_trim_max - 1.0
         return jnp.stack([u, trim])
-
-    def action_space(self, params: PHParams | None = None) -> spaces.Box:
-        return spaces.Box(
-            low=-jnp.ones(2), high=jnp.ones(2), shape=(2,), dtype=jnp.float32
-        )
-
-    def observation_space(self, params: PHParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: PHParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(PHState.__dataclass_fields__), dtype=jnp.float32
-        )
 
     def render(self, screen, state: PHState, params: PHParams, frames, clock):
         frames, screen, clock = self.render_ph(screen, state, params, frames, clock)

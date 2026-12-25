@@ -3,24 +3,21 @@ from typing import Tuple
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym.base import (
     FieldReading,
+    TaskEnv,
     actuate,
     canonical_reset,
     finish_step,
-    measured_obs,
 )
+from target_gym.boiler_drum import env
 from target_gym.boiler_drum.env import (
     BoilerDrumParams,
     BoilerDrumState,
     _base_plan,
-    check_is_terminal,
     compute_next_state,
-    compute_reward,
-    compute_reward_terms,
-    get_obs,
     load_plan,
     plan_seconds,
     steady_state,
@@ -31,6 +28,7 @@ from target_gym.video import SavesVideo
 
 
 class BoilerDrum(
+    TaskEnv,
     RegistryExperts,
     SavesVideo,
     environment.Environment[BoilerDrumState, BoilerDrumParams],
@@ -42,6 +40,9 @@ class BoilerDrum(
                        s_to_ramp, fuel_cap_pct, feed_cap_pct]
     Action      (2): [fuel, feedwater], raw in [-1, 1]
     """
+
+    physics = env
+    action_dim = 2
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -91,12 +92,6 @@ class BoilerDrum(
     def default_params(self) -> BoilerDrumParams:
         return BoilerDrumParams()
 
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
-    def reward_terms(self, state, params, tripped=None):
-        return compute_reward_terms(state, params, tripped=tripped)
-
     def step_env(
         self,
         key: chex.PRNGKey,
@@ -119,19 +114,6 @@ class BoilerDrum(
             self, key, state, new_state, params
         )
         return self.get_obs(new_state, params), new_state, reward, terminated, info
-
-    @measured_obs
-    def get_obs(self, state: BoilerDrumState, params: BoilerDrumParams = None):
-        if params is None:
-            params = self.default_params
-        return get_obs(state, params=params)
-
-    def is_terminated(
-        self, state: BoilerDrumState, params: BoilerDrumParams
-    ) -> jnp.ndarray:
-        """Natural termination only; the time limit is gymnax's ``is_truncated``."""
-        terminated, _ = check_is_terminal(state, params)
-        return terminated
 
     @canonical_reset
     def reset_env(
@@ -314,24 +296,6 @@ class BoilerDrum(
                 2.0 * state.Q_fuel / params.Q_max - 1.0,
                 2.0 * state.q_feed / params.q_feed_max - 1.0,
             ]
-        )
-
-    def action_space(self, params: BoilerDrumParams | None = None) -> spaces.Box:
-        return spaces.Box(
-            low=jnp.array([-1.0, -1.0]),
-            high=jnp.array([1.0, 1.0]),
-            shape=(2,),
-            dtype=jnp.float32,
-        )
-
-    def observation_space(self, params: BoilerDrumParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: BoilerDrumParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(BoilerDrumState.__dataclass_fields__), dtype=jnp.float32
         )
 
     def render(

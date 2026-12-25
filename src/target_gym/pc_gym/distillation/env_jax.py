@@ -3,26 +3,23 @@ from typing import Tuple
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym.base import (
     FieldReading,
+    TaskEnv,
     actuate,
     canonical_reset,
     finish_step,
-    measured_obs,
 )
 from target_gym.expert_access import RegistryExperts
+from target_gym.pc_gym.distillation import env
 from target_gym.pc_gym.distillation.env import (
     N_STAGES,
     TEMPERATURE_STAGE,
     DistillationParams,
     DistillationState,
-    check_is_terminal,
     compute_next_state,
-    compute_reward,
-    compute_reward_terms,
-    get_obs,
     hold_steps,
     start_step,
     steady_liquid,
@@ -34,6 +31,7 @@ _CHROMATOGRAPH = dict(interval=5.0, dead_time=5.0, sampled=True)
 
 
 class DistillationColumn(
+    TaskEnv,
     RegistryExperts,
     SavesVideo,
     environment.Environment[DistillationState, DistillationParams],
@@ -43,6 +41,9 @@ class DistillationColumn(
     Observation (8,): [yD, xB, L_pct, V_pct, spec_yD, spec_xB, T_15, F]
     Action      (2,): [L_raw, V_raw] in [-1, 1] -> reflux and boilup
     """
+
+    physics = env
+    action_dim = 2
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -91,12 +92,6 @@ class DistillationColumn(
     def default_params(self) -> DistillationParams:
         return DistillationParams()
 
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
-    def reward_terms(self, state, params, tripped=None):
-        return compute_reward_terms(state, params, tripped=tripped)
-
     def step_env(
         self,
         key: chex.PRNGKey,
@@ -128,17 +123,6 @@ class DistillationColumn(
                 2.0 * (state.V - params.V_min) / (params.V_max - params.V_min) - 1.0,
             ]
         )
-
-    @measured_obs
-    def get_obs(self, state: DistillationState, params: DistillationParams = None):
-        if params is None:
-            params = self.default_params
-        return get_obs(state, params=params)
-
-    def is_terminated(self, state, params) -> jnp.ndarray:
-        """Natural termination only; the time limit is gymnax's ``is_truncated``."""
-        terminated, _ = check_is_terminal(state, params)
-        return terminated
 
     @canonical_reset
     def reset_env(
@@ -212,24 +196,6 @@ class DistillationColumn(
             zF_sign=zF[1],
             zF_size=zF[2],
             zF_until=zF[3],
-        )
-
-    def action_space(self, params: DistillationParams | None = None) -> spaces.Box:
-        return spaces.Box(
-            low=jnp.array([-1.0, -1.0]),
-            high=jnp.array([1.0, 1.0]),
-            shape=(2,),
-            dtype=jnp.float32,
-        )
-
-    def observation_space(self, params: DistillationParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: DistillationParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(DistillationState.__dataclass_fields__), dtype=jnp.float32
         )
 
     def render(self, screen, state, params, frames, clock):

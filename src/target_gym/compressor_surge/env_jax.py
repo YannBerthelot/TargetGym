@@ -3,29 +3,26 @@ from typing import Tuple
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym.base import (
     FieldReading,
+    TaskEnv,
     actuate,
     canonical_dtypes,
     canonical_reset,
     finish_step,
-    measured_obs,
 )
+from target_gym.compressor_surge import env
 from target_gym.compressor_surge.env import (
     VALVE_HISTORY,
     CompressorSurgeParams,
     CompressorSurgeState,
     _substeps,
-    check_is_terminal,
     compute_next_state,
-    compute_reward,
-    compute_reward_terms,
     demand_opening,
     draw_schedule,
     established_point,
-    get_obs,
     renew_schedule,
     schedule_ramp,
 )
@@ -40,6 +37,7 @@ MACHINE_STRATA = 10
 
 
 class CompressorSurge(
+    TaskEnv,
     RegistryExperts,
     SavesVideo,
     environment.Environment[CompressorSurgeState, CompressorSurgeParams],
@@ -49,6 +47,9 @@ class CompressorSurge(
     Action (2,): [speed command, recycle command], raw in [-1, 1] ->
     [N_min, N_max] of rated and [0, 1] opening.
     """
+
+    physics = env
+    action_dim = 2
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world, which depends on the seed and the time only, never the plant
@@ -106,12 +107,6 @@ class CompressorSurge(
     def default_params(self) -> CompressorSurgeParams:
         return CompressorSurgeParams()
 
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
-    def reward_terms(self, state, params, tripped=None):
-        return compute_reward_terms(state, params, tripped=tripped)
-
     def step_env(
         self,
         key: chex.PRNGKey,
@@ -152,26 +147,6 @@ class CompressorSurge(
                 2.0 * state.x - 1.0,
             ]
         )
-
-    @measured_obs
-    def get_obs(
-        self, state: CompressorSurgeState, params: CompressorSurgeParams = None
-    ):
-        """Observation vector (``env.get_obs``)."""
-        if params is None:
-            params = (
-                self.default_params
-            )  # NOTE: gymnax's get_obs takes no params; this environment's
-            # observation needs them, so the signature accepts them and falls
-            # back to the defaults when a caller follows the gymnax shape.
-        return get_obs(state, params=params)
-
-    def is_terminated(
-        self, state: CompressorSurgeState, params: CompressorSurgeParams
-    ) -> jnp.ndarray:
-        """Natural termination only; the time limit is gymnax's ``is_truncated``."""
-        terminated, _ = check_is_terminal(state, params)
-        return terminated
 
     @canonical_reset
     def reset_env(
@@ -265,30 +240,6 @@ class CompressorSurge(
         consumers' demand moves now, from the opening it holds, onto a fresh
         schedule drawn from ``key`` in the scenario's range."""
         return renew_schedule(state, params, key)
-
-    def action_space(self, params: CompressorSurgeParams | None = None) -> spaces.Box:
-        """Action space of the environment."""
-        return spaces.Box(
-            low=jnp.array([-1.0, -1.0]),
-            high=jnp.array([1.0, 1.0]),
-            shape=(2,),
-            dtype=jnp.float32,
-        )
-
-    def observation_space(self, params: CompressorSurgeParams) -> spaces.Box:
-        """Observation space of the environment."""
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: CompressorSurgeParams) -> spaces.Box:
-        """State space of the environment."""
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf,
-            inf,
-            len(CompressorSurgeState.__dataclass_fields__),
-            dtype=jnp.float32,
-        )
 
     def render(
         self,

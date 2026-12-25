@@ -35,6 +35,7 @@ from target_gym.base import (
     ChannelReading,
     EnvParams,
     EnvState,
+    TaskEnv,
     actuate,
     actuator_field,
     canonical_reset,
@@ -479,6 +480,7 @@ def compute_reward(state, params):
 
 
 class GlassFurnace(
+    TaskEnv,
     RegistryExperts,
     SavesVideo,
     environment.Environment[GlassFurnaceState, GlassFurnaceParams],
@@ -733,12 +735,3 @@ class GlassFurnace(
         return spaces.Box(
             low=-jnp.ones(4), high=jnp.ones(4), shape=(4,), dtype=jnp.float32
         )
-
-    def observation_space(self, params: GlassFurnaceParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: GlassFurnaceParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        n = len(GlassFurnaceState.__dataclass_fields__)
-        return spaces.Box(-inf, inf, n, dtype=jnp.float32)

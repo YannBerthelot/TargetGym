@@ -3,24 +3,21 @@ from typing import Tuple
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym.base import (
     FieldReading,
+    TaskEnv,
     actuate,
     canonical_reset,
     finish_step,
-    measured_obs,
 )
 from target_gym.expert_access import RegistryExperts
+from target_gym.pc_gym.four_tank import env
 from target_gym.pc_gym.four_tank.env import (
     FourTankParams,
     FourTankState,
-    check_is_terminal,
     compute_next_state,
-    compute_reward,
-    compute_reward_terms,
-    get_obs,
     start_event,
     steady_levels,
 )
@@ -29,12 +26,18 @@ from target_gym.video import SavesVideo
 
 
 class FourTank(
-    RegistryExperts, SavesVideo, environment.Environment[FourTankState, FourTankParams]
+    TaskEnv,
+    RegistryExperts,
+    SavesVideo,
+    environment.Environment[FourTankState, FourTankParams],
 ):
     """Quadruple-tank rig; the obvious loop pairing is non-minimum phase.
 
     Action (2,): [pump 1 voltage, pump 2 voltage], raw in [-1, 1] -> [v_min, v_max]
     """
+
+    physics = env
+    action_dim = 2
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -78,12 +81,6 @@ class FourTank(
     def default_params(self) -> FourTankParams:
         return FourTankParams()
 
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
-    def reward_terms(self, state, params, tripped=None):
-        return compute_reward_terms(state, params, tripped=tripped)
-
     def step_env(
         self,
         key: chex.PRNGKey,
@@ -107,19 +104,6 @@ class FourTank(
             self, key, state, new_state, params
         )
         return self.get_obs(new_state, params), new_state, reward, terminated, info
-
-    @measured_obs
-    def get_obs(self, state: FourTankState, params: FourTankParams = None):
-        if params is None:
-            params = self.default_params
-        return get_obs(state, params=params)
-
-    def is_terminated(
-        self, state: FourTankState, params: FourTankParams
-    ) -> jnp.ndarray:
-        """Natural termination only; the time limit is gymnax's ``is_truncated``."""
-        terminated, _ = check_is_terminal(state, params)
-        return terminated
 
     def initial_action(self, state, params):
         """The raw action that holds the reset pumps where they run."""
@@ -175,24 +159,6 @@ class FourTank(
         """The stream's event hook (docs/proposals/long-strata.md, S1):
         ``env.start_event``, a setpoint move, an extra outlet or a cup."""
         return start_event(state, key, params)
-
-    def action_space(self, params: FourTankParams | None = None) -> spaces.Box:
-        return spaces.Box(
-            low=jnp.array([-1.0, -1.0]),
-            high=jnp.array([1.0, 1.0]),
-            shape=(2,),
-            dtype=jnp.float32,
-        )
-
-    def observation_space(self, params: FourTankParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: FourTankParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(FourTankState.__dataclass_fields__), dtype=jnp.float32
-        )
 
     def render(
         self, screen, state: FourTankState, params: FourTankParams, frames, clock

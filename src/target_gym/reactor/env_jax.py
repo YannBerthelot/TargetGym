@@ -8,17 +8,18 @@ from gymnax.environments import environment, spaces
 from target_gym import reward as R
 from target_gym.base import (
     FieldReading,
+    TaskEnv,
     actuate,
     applied_action,
     canonical_dtypes,
     canonical_reset,
     charged_trip_cost,
     failure_kernel,
-    measured_obs,
     measured_state,
     remember,
 )
 from target_gym.expert_access import RegistryExperts
+from target_gym.reactor import env
 from target_gym.reactor.env import (
     BORON_METER_STEPS,
     BORON_QUEUE,
@@ -26,14 +27,12 @@ from target_gym.reactor.env import (
     ReactorParams,
     ReactorState,
     balance_power,
-    check_is_terminal,
     compute_next_state,
     compute_reward,
     compute_reward_terms,
     core_at,
     cycle_point,
     flux_tilt,
-    get_obs,
     moderator_tilt,
     plan_seconds,
     planned_load,
@@ -64,7 +63,10 @@ CONTROL_PERIOD: int = 6
 
 
 class Reactor(
-    RegistryExperts, SavesVideo, environment.Environment[ReactorState, ReactorParams]
+    TaskEnv,
+    RegistryExperts,
+    SavesVideo,
+    environment.Environment[ReactorState, ReactorParams],
 ):
     """
     Nuclear reactor: a two-point core with rods and boron.
@@ -75,6 +77,8 @@ class Reactor(
     load now, the offset's penalty time (h)]
     Action      (3,): [rod demand, boron flow, turbine loading rate] in [-1, 1]
     """
+
+    physics = env
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -129,14 +133,6 @@ class Reactor(
         # physics sub-steps each) over the 24 h of a baseload day, the
         # heaviest scenario (owner, 2026-11-27, the RL research review's H1).
         return ReactorParams()
-
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
-    def reward_terms(self, state, params, tripped=None):
-        """Cost terms at one physics sub-step. ``step_env`` returns their exact
-        sum over the control period in ``info["reward_terms"]``."""
-        return compute_reward_terms(state, params, tripped=tripped)
 
     def stored_value(self, state, params):
         """The core's stock in dollars (``env.stored_value``), which a scored run
@@ -262,17 +258,6 @@ class Reactor(
                 "applied_action": applied_action(self, state, params),
             },
         )
-
-    @measured_obs
-    def get_obs(self, state: ReactorState, params: ReactorParams = None):
-        if params is None:
-            params = self.default_params
-        return get_obs(state, params=params)
-
-    def is_terminated(self, state: ReactorState, params: ReactorParams) -> jnp.ndarray:
-        """Natural termination only; the time limit is gymnax's ``is_truncated``."""
-        terminated, _ = check_is_terminal(state, params)
-        return terminated
 
     @canonical_reset
     def reset_env(
@@ -553,16 +538,6 @@ class Reactor(
             high=jnp.ones(3),
             shape=(3,),
             dtype=jnp.float32,
-        )
-
-    def observation_space(self, params: ReactorParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: ReactorParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(ReactorState.__dataclass_fields__), dtype=jnp.float32
         )
 
     def render(self, screen, state: ReactorState, params: ReactorParams, frames, clock):

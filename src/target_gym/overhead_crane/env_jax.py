@@ -2,30 +2,32 @@ from typing import Tuple
 
 import chex
 import jax.numpy as jnp
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym.base import (
     FieldReading,
+    TaskEnv,
     actuate,
     canonical_reset,
     finish_step,
     measured_obs,
 )
 from target_gym.expert_access import RegistryExperts
+from target_gym.overhead_crane import env
 from target_gym.overhead_crane.env import (
     SUBSTEPS,
     CraneParams,
     CraneState,
     check_is_terminal,
     compute_next_state,
-    compute_reward,
-    compute_reward_terms,
     draw_move,
     get_obs,
 )
 
 
-class OverheadCrane(RegistryExperts, environment.Environment[CraneState, CraneParams]):
+class OverheadCrane(
+    TaskEnv, RegistryExperts, environment.Environment[CraneState, CraneParams]
+):
     """A bridge crane's trolley moving a load to its set-down spot and holding it.
 
     Observation (5,): [trolley x (m), drive speed (m/s), rope L (m), rope angle
@@ -33,6 +35,9 @@ class OverheadCrane(RegistryExperts, environment.Environment[CraneState, CranePa
     Action      (1,): the drive's speed reference, raw in [-1, 1] -> +-v_max,
     through the drive's ramp (``actuator_rate``)
     """
+
+    physics = env
+    action_dim = 1
 
     registry_name: str = "overhead_crane"
     #: What a trip's restart carries over (``base.failure_kernel``): the move,
@@ -73,12 +78,6 @@ class OverheadCrane(RegistryExperts, environment.Environment[CraneState, CranePa
     @property
     def default_params(self) -> CraneParams:
         return CraneParams()
-
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
-    def reward_terms(self, state, params, tripped=None):
-        return compute_reward_terms(state, params, tripped=tripped)
 
     def step_env(self, key: chex.PRNGKey, state: CraneState, action, params=None):
         if params is None:
@@ -126,18 +125,3 @@ class OverheadCrane(RegistryExperts, environment.Environment[CraneState, CranePa
             target=params.x_start + D,
         )
         return self.get_obs(state, params), state
-
-    def action_space(self, params=None) -> spaces.Box:
-        return spaces.Box(
-            low=jnp.array([-1.0]), high=jnp.array([1.0]), shape=(1,), dtype=jnp.float32
-        )
-
-    def observation_space(self, params) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(CraneState.__dataclass_fields__), dtype=jnp.float32
-        )

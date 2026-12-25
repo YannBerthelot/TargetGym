@@ -1,9 +1,10 @@
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym.base import (
+    TaskEnv,
     actuate,
     canonical_dtypes,
     canonical_reset,
@@ -11,6 +12,7 @@ from target_gym.base import (
     measured_obs,
 )
 from target_gym.expert_access import RegistryExperts
+from target_gym.plane import env
 from target_gym.plane.dynamics import (
     LONGITUDINAL,
     PITCH_DEMAND_MAX,
@@ -30,8 +32,6 @@ from target_gym.plane.env import (
     check_is_terminal,
     commanded_altitude,
     compute_next_state,
-    compute_reward,
-    compute_reward_terms,
     get_obs,
     stored_value,
     target_airspeed,
@@ -76,7 +76,10 @@ def _draw_wave(key, onset_low, onset_high, air_speed, params):
 
 
 class Airplane2D(
-    RegistryExperts, SavesVideo, environment.Environment[PlaneState, PlaneParams]
+    TaskEnv,
+    RegistryExperts,
+    SavesVideo,
+    environment.Environment[PlaneState, PlaneParams],
 ):
     """
     JAX-compatible 2D airplane environment.
@@ -85,6 +88,9 @@ class Airplane2D(
     fixed inner loop in the plant flies the elevator to the demand (+-15 deg at
     full action); a policy does not touch the surfaces.
     """
+
+    physics = env
+    action_dim = 2
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -239,12 +245,6 @@ class Airplane2D(
         """The flight energy on the score's scale, which plane's evaluation
         charges across the window (``plane.env.stored_value``)."""
         return stored_value(state, params)
-
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
-    def reward_terms(self, state, params, tripped=None):
-        return compute_reward_terms(state, params, tripped=tripped)
 
     def step_env(
         self,
@@ -477,27 +477,6 @@ class Airplane2D(
         """
         frames, screen, clock = self.render_plane(screen, state, params, frames, clock)
         return frames, screen, clock
-
-    def action_space(self, params: PlaneParams | None = None) -> spaces.Discrete:
-        """Action space of the environment."""
-        return spaces.Box(
-            low=jnp.array([-1.0, -1.0]),
-            high=jnp.array([1.0, 1.0]),
-            shape=(2,),
-            dtype=jnp.float32,
-        )
-
-    def observation_space(self, params: PlaneParams) -> spaces.Box:
-        """Observation space of the environment."""
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: PlaneParams) -> spaces.Box:
-        """State space of the environment."""
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(PlaneState.__dataclass_fields__), dtype=jnp.float32
-        )
 
 
 class PlaneEnergy(Airplane2D):

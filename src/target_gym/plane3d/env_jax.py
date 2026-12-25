@@ -14,10 +14,11 @@ import chex
 import jax
 import jax.numpy as jnp
 import numpy as np
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym import reward as R
 from target_gym.base import (
+    TaskEnv,
     actuate,
     canonical_dtypes,
     canonical_reset,
@@ -78,7 +79,10 @@ from target_gym.video import SavesVideo
 
 
 class _Airplane3DBase(
-    RegistryExperts, SavesVideo, environment.Environment[PlaneState3D, PlaneParams3D]
+    TaskEnv,
+    RegistryExperts,
+    SavesVideo,
+    environment.Environment[PlaneState3D, PlaneParams3D],
 ):
     """
     Base class for all 3D airplane environments.
@@ -92,6 +96,8 @@ class _Airplane3DBase(
       - _observe(state, params)
       - _reset_targets(key, params) -> dict of target fields
     """
+
+    action_dim = 3
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -430,24 +436,6 @@ class _Airplane3DBase(
     def render(self, screen, state: PlaneState3D, params: PlaneParams3D, frames, clock):
         frames, screen, clock = self.render_plane(screen, state, params, frames, clock)
         return frames, screen, clock
-
-    def action_space(self, params: PlaneParams3D | None = None) -> spaces.Box:
-        return spaces.Box(
-            low=jnp.array([-1.0, -1.0, -1.0]),
-            high=jnp.array([1.0, 1.0, 1.0]),
-            shape=(3,),
-            dtype=jnp.float32,
-        )
-
-    def observation_space(self, params: PlaneParams3D) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: PlaneParams3D) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(PlaneState3D.__dataclass_fields__), dtype=jnp.float32
-        )
 
 
 #: Folded into a step's key for its heading clearance, apart from its gusts.

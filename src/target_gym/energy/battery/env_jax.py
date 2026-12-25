@@ -3,25 +3,22 @@ from typing import Tuple
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym.base import (
     ChannelReading,
     FieldReading,
+    TaskEnv,
     actuate,
     canonical_reset,
     finish_step,
-    measured_obs,
 )
+from target_gym.energy.battery import env
 from target_gym.energy.battery.env import (
     N_PERIODS,
     BatteryParams,
     BatteryState,
-    check_is_terminal,
     compute_next_state,
-    compute_reward,
-    compute_reward_terms,
-    get_obs,
     initial_state,
     period_of,
 )
@@ -31,7 +28,10 @@ from target_gym.video import SavesVideo
 
 
 class GridBattery(
-    RegistryExperts, SavesVideo, environment.Environment[BatteryState, BatteryParams]
+    TaskEnv,
+    RegistryExperts,
+    SavesVideo,
+    environment.Environment[BatteryState, BatteryParams],
 ):
     """Grid battery selling Dynamic Regulation, steered by its baseline.
 
@@ -43,6 +43,9 @@ class GridBattery(
     contracted power (positive = export), for the first period past gate
     closure
     """
+
+    physics = env
+    action_dim = 1
 
     #: What a trip's restart carries over (``base.failure_kernel``), never the
     #: plant (docs/proposals/long-strata.md, S2): the outside world, which depends
@@ -105,12 +108,6 @@ class GridBattery(
     def default_params(self) -> BatteryParams:
         return BatteryParams()
 
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
-    def reward_terms(self, state, params, tripped=None):
-        return compute_reward_terms(state, params, tripped=tripped)
-
     def step_env(
         self,
         key: chex.PRNGKey,
@@ -136,17 +133,6 @@ class GridBattery(
             self, key, state, new_state, params
         )
         return self.get_obs(new_state, params), new_state, reward, terminated, info
-
-    @measured_obs
-    def get_obs(self, state, params: BatteryParams = None):
-        if params is None:
-            params = self.default_params
-        return get_obs(state, params=params)
-
-    def is_terminated(self, state, params) -> jnp.ndarray:
-        """Natural termination only; the time limit is gymnax's ``is_truncated``."""
-        terminated, _ = check_is_terminal(state, params)
-        return terminated
 
     @canonical_reset
     def reset_env(
@@ -191,21 +177,6 @@ class GridBattery(
             bias_c0=jnp.where(
                 is_bias, jnp.asarray(state.time, jnp.int32), state.bias_c0
             ),
-        )
-
-    def action_space(self, params: BatteryParams | None = None) -> spaces.Box:
-        return spaces.Box(
-            low=jnp.array([-1.0]), high=jnp.array([1.0]), shape=(1,), dtype=jnp.float32
-        )
-
-    def observation_space(self, params: BatteryParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: BatteryParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(BatteryState.__dataclass_fields__), dtype=jnp.float32
         )
 
     def render(self, screen, state, params, frames, clock):

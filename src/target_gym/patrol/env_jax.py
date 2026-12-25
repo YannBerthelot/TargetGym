@@ -16,11 +16,12 @@ transition, slot geometry, reward and observation functions.
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym.base import (
     ChannelReading,
     FieldReading,
+    TaskEnv,
     actuate,
     canonical_dtypes,
     canonical_reset,
@@ -125,13 +126,18 @@ def trim_action(aircraft):
 
 
 class _PlanePatrolBase(
-    RegistryExperts, SavesVideo, environment.Environment[PatrolState, PatrolParams]
+    TaskEnv,
+    RegistryExperts,
+    SavesVideo,
+    environment.Environment[PatrolState, PatrolParams],
 ):
     """Shared machinery for the close-patrol tasks.
 
     Subclasses set ``obs_shape``, ``obs_value_index``, ``obs_target_index`` and
     implement :meth:`get_obs`.
     """
+
+    action_dim = 3
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -395,23 +401,6 @@ class _PlanePatrolBase(
     # -- expert ------------------------------------------------------------
 
     # -- spaces ------------------------------------------------------------
-    def action_space(self, params: PatrolParams | None = None) -> spaces.Box:
-        return spaces.Box(
-            low=jnp.array([-1.0, -1.0, -1.0]),
-            high=jnp.array([1.0, 1.0, 1.0]),
-            shape=(3,),
-            dtype=jnp.float32,
-        )
-
-    def observation_space(self, params: PatrolParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: PatrolParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(PatrolState.__dataclass_fields__), dtype=jnp.float32
-        )
 
 
 class PlanePatrol(_PlanePatrolBase):

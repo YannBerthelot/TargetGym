@@ -3,30 +3,28 @@ from typing import Tuple
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym.base import (
     FieldReading,
+    TaskEnv,
     actuate,
     canonical_reset,
     finish_step,
-    measured_obs,
 )
 from target_gym.expert_access import RegistryExperts
+from target_gym.pc_gym.first_order import env
 from target_gym.pc_gym.first_order.env import (
     FirstOrderParams,
     FirstOrderState,
-    check_is_terminal,
     compute_next_state,
-    compute_reward,
-    compute_reward_terms,
-    get_obs,
 )
 from target_gym.pc_gym.first_order.rendering import _render
 from target_gym.video import SavesVideo
 
 
 class FirstOrderSystem(
+    TaskEnv,
     RegistryExperts,
     SavesVideo,
     environment.Environment[FirstOrderState, FirstOrderParams],
@@ -35,6 +33,9 @@ class FirstOrderSystem(
 
     Action (1,): [input], raw in [-1, 1] -> [u_min, u_max]
     """
+
+    physics = env
+    action_dim = 1
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -66,12 +67,6 @@ class FirstOrderSystem(
     def default_params(self) -> FirstOrderParams:
         return FirstOrderParams()
 
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
-    def reward_terms(self, state, params, tripped=None):
-        return compute_reward_terms(state, params, tripped=tripped)
-
     def step_env(
         self,
         key: chex.PRNGKey,
@@ -98,19 +93,6 @@ class FirstOrderSystem(
             self, key, state, new_state, params
         )
         return self.get_obs(new_state, params), new_state, reward, terminated, info
-
-    @measured_obs
-    def get_obs(self, state: FirstOrderState, params: FirstOrderParams = None):
-        if params is None:
-            params = self.default_params
-        return get_obs(state, params=params)
-
-    def is_terminated(
-        self, state: FirstOrderState, params: FirstOrderParams
-    ) -> jnp.ndarray:
-        """Natural termination only; the time limit is gymnax's ``is_truncated``."""
-        terminated, _ = check_is_terminal(state, params)
-        return terminated
 
     @canonical_reset
     def reset_env(
@@ -151,24 +133,6 @@ class FirstOrderSystem(
         reset draws it."""
         lo, hi = params.target_x_range
         return state.replace(target_x=jax.random.uniform(key, minval=lo, maxval=hi))
-
-    def action_space(self, params: FirstOrderParams | None = None) -> spaces.Box:
-        return spaces.Box(
-            low=jnp.array([-1.0]),
-            high=jnp.array([1.0]),
-            shape=(1,),
-            dtype=jnp.float32,
-        )
-
-    def observation_space(self, params: FirstOrderParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: FirstOrderParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(FirstOrderState.__dataclass_fields__), dtype=jnp.float32
-        )
 
     def render(
         self, screen, state: FirstOrderState, params: FirstOrderParams, frames, clock

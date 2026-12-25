@@ -3,27 +3,24 @@ from typing import Tuple
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment, spaces
+from gymnax.environments import environment
 
 from target_gym.base import (
     FieldReading,
+    TaskEnv,
     actuate,
     canonical_reset,
     finish_step,
-    measured_obs,
 )
 from target_gym.expert_access import RegistryExperts
+from target_gym.pc_gym.unstable_cstr import env
 from target_gym.pc_gym.unstable_cstr.env import (
     UnstableCSTRParams,
     UnstableCSTRState,
-    check_is_terminal,
     compute_next_state,
-    compute_reward,
-    compute_reward_terms,
     draw_grade,
     event_sizes,
     feed_temperature,
-    get_obs,
     steady_state,
 )
 from target_gym.pc_gym.unstable_cstr.rendering import _render
@@ -31,6 +28,7 @@ from target_gym.video import SavesVideo
 
 
 class UnstableCSTR(
+    TaskEnv,
     RegistryExperts,
     SavesVideo,
     environment.Environment[UnstableCSTRState, UnstableCSTRParams],
@@ -40,6 +38,9 @@ class UnstableCSTR(
     Observation (3,): [T, I_f_pct, T_setpoint]
     Action      (1,): initiator in the feed, raw in [-1, 1] -> [I_f_min, I_f_max]
     """
+
+    physics = env
+    action_dim = 1
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -79,12 +80,6 @@ class UnstableCSTR(
     def default_params(self) -> UnstableCSTRParams:
         return UnstableCSTRParams()
 
-    def compute_reward(self, state, params):
-        return compute_reward(state, params)
-
-    def reward_terms(self, state, params, tripped=None):
-        return compute_reward_terms(state, params, tripped=tripped)
-
     def step_env(
         self,
         key: chex.PRNGKey,
@@ -105,17 +100,6 @@ class UnstableCSTR(
             self, key, state, new_state, params
         )
         return self.get_obs(new_state, params), new_state, reward, terminated, info
-
-    @measured_obs
-    def get_obs(self, state: UnstableCSTRState, params: UnstableCSTRParams = None):
-        if params is None:
-            params = self.default_params
-        return get_obs(state, params=params)
-
-    def is_terminated(self, state, params) -> jnp.ndarray:
-        """Natural termination only; the time limit is gymnax's ``is_truncated``."""
-        terminated, _ = check_is_terminal(state, params)
-        return terminated
 
     def initial_action(self, state, params):
         """The raw action that holds the reset's initiator feed."""
@@ -183,21 +167,6 @@ class UnstableCSTR(
         moved = state.replace(grade=draw_grade(key, params, state.grade))
         return jax.tree_util.tree_map(
             lambda a, b: jnp.where(params.setpoint_step != 0.0, a, b), moved, upset
-        )
-
-    def action_space(self, params: UnstableCSTRParams | None = None) -> spaces.Box:
-        return spaces.Box(
-            low=jnp.array([-1.0]), high=jnp.array([1.0]), shape=(1,), dtype=jnp.float32
-        )
-
-    def observation_space(self, params: UnstableCSTRParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(-inf, inf, self.obs_shape, dtype=jnp.float32)
-
-    def state_space(self, params: UnstableCSTRParams) -> spaces.Box:
-        inf = jnp.finfo(jnp.float32).max
-        return spaces.Box(
-            -inf, inf, len(UnstableCSTRState.__dataclass_fields__), dtype=jnp.float32
         )
 
     def render(self, screen, state, params, frames, clock):
