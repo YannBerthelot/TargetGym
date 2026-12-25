@@ -615,9 +615,13 @@ def compute_reward_terms(
 
 def stored_heat(state: CementKilnState, params: CementKilnParams):
     """The heat the solids and the lining hold above ambient, J: each zone's
-    holdup (``solid_flow``) and lining (``compute_velocity``'s ``C_wall``)."""
+    holdup at the kiln's design speed and feed (``solid_flow``) and lining
+    (``compute_velocity``'s ``C_wall``). The holdup is the design one, not the
+    last step's: the model's holdup follows a speed or feed command at once, so
+    valuing it there would credit a speed drop on a window's last step with
+    heat the kiln never took in (audit tasks-energy-1)."""
     p = params
-    m_zone, _ = solid_flow(state.rpm, state.raw_meal, p)
+    m_zone, _ = solid_flow(p.rpm_nominal, p.raw_meal_nominal, p)
     dz = zone_length(p)
     c_wall = jnp.pi * p.diameter * dz * p.refractory_thickness * p.rho_refractory
     c_wall = c_wall * p.cp_refractory

@@ -1061,7 +1061,7 @@ _SPECS: tuple[EnvSpec, ...] = (
     EnvSpec(
         name="cement_kiln",
         group="industrial",
-        version=6,
+        version=7,
         env_factory=_cement_kiln,
         params_cls=_LazyParams("target_gym.cement_kiln.env", "CementKilnParams"),
         make_pid=_pid(

@@ -328,7 +328,15 @@ to ±10 °C (Hegde, Indian Cement Review, 13 Dec 2022). The design model keeps 8
   ambient (`stored_value`, at the coal's fuel and carbon cost per joule) is
   charged once for what the window ends without against its start, and a
   fuller kiln credited at the same value. A fuel cut in the last minutes keeps only the coal whose heat the
-  kiln would not have stored: EUR 0.3 to 6.4 a window, under 0.1 %.
+  kiln would not have stored: EUR 0.3 to 6.4 a window, under 0.1 %. The solids
+  are valued at the kiln's design holdup (3 rpm, the nominal raw meal), so the
+  value reads the kiln's temperatures, and a speed or feed move on the last step
+  earns nothing. Before cement_kiln env version 7 the holdup followed the speed
+  command at once: a 3 to 2 rpm drop on the last step earned about EUR 314, 3.4 %
+  of the expert's window, and 4.5 rpm at the window's start with 2 rpm at the window's end
+  about EUR 523, 5.6 % (audit tasks-energy-1, 2026-12-25). The shipped MPC left
+  the stored value out of the MPC's objective, so the recorded room is probably
+  not inflated by the holdup.
 - **Not charged.** Process CO2 (the feed fixes it), kiln speed, and actuator
   wear: no published rate limit for the coal feeder or the kiln drive in
   operation was found.
