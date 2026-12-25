@@ -57,7 +57,12 @@ under the same conditions:
   the reward `step` returns, which the score reads (the owner's decision of
   2026-11-05, "learners train on measured reward, and scoring uses the true
   cost"). Training on the true reward would feed the agent readings no plant
-  has. No auxiliary shaping; how rewards are scaled is section 6's;
+  has. Two exceptions remain. cstr's measured reward still reads the reactant
+  concentration and the feed strength, which the plant does not measure (cstr
+  has no online analyser), until a lab reading reaches cstr's next version;
+  the parked pH task's measured reward reads the task's hidden buffer flow.
+  And `ScoredReward`'s edge charge, below, is valued on the true state. No
+  auxiliary shaping; how rewards are scaled is section 6's;
 - the scored configuration: every scenario of the task's suite at its weight
   (charter J4), each episode read over the task's scored window with its edge
   charge (`evaluation.episode_cost`);
@@ -74,10 +79,10 @@ rejects the ones that can be checked mechanically.
 ### Training on what the score reads
 
 Three wrappers in `target_gym.wrapper` give a learner the reward, the episodes
-and the objective the score uses. Each keeps the true reward of every step as
-`info["raw_reward"]`, and they nest in any order with `ScaledEnv`
-(`target_gym.scaled`), which divides the reward and `info["measured_reward"]`
-by one fixed constant per task.
+and the objective the score uses (on the reactor, stand-in episodes, below).
+Each keeps the true reward of every step as `info["raw_reward"]`, and they
+nest in any order with `ScaledEnv` (`target_gym.scaled`), which divides the
+reward and `info["measured_reward"]` by one fixed constant per task.
 
 - `MeasuredReward(env)` returns `info["measured_reward"]` as the reward, on
   `tg.make`'s gymnax environment or on `tg.make_gymnasium`'s.
@@ -86,13 +91,28 @@ by one fixed constant per task.
   reactor its four folded scenarios, where `tg.list_scenarios` still lists six).
   It covers every scored task, overhead_crane included, which
   `tg.make_stream` refuses. `GymnasiumEnv(*make_mix(name))` gives the same
-  draw behind the Gymnasium API.
+  draw behind the Gymnasium API. On every scored task but the reactor, an
+  episode is one `tg.score` reads in the drawn scenario. The reactor is scored
+  on runs (`target_gym.scoring_runs`): seven days (20,160 steps of 30 s) of its
+  stream pinned to each scenario, with the stream's events.
+  `make_mix("reactor")` gives `tg.make`'s one-day episodes (2,880 steps) on
+  `tg.make("reactor", scenario=s)`'s parameters instead, so on the reactor
+  these episodes stand in for the scored runs.
 - `ScoredReward(env, name)` makes the undiscounted return of an episode the
   scored objective: steps outside the scored window give 0, and the value the
   store lost across the window (hvac's slab, the kiln's and the aircraft's
-  stock) is charged at its last step, credited too where the task credits a
-  fuller store. Its return is minus the window's length times the cost
-  `tg.score` reads of the episode.
+  stock, the reactor's boron) is charged at its last step, credited too where
+  the task credits a fuller store. On every scored task but the reactor, the
+  wrapper's return is minus the window's length times the cost `tg.score`
+  reads of the episode. On the reactor the return is the same formula over the
+  stand-in episode above, not over a scored run. The charge is valued on the
+  true state, as in the score, and the same charge comes off
+  `info["measured_reward"]`. So the shaped measured reward is not computed
+  from readings alone on the five tasks with an edge charge (hvac,
+  cement_kiln, the reactor, plane and plane3d_racetrack). On hvac and the
+  kiln the charge reads temperatures no sensor reports (hvac's building mass,
+  most of the kiln's zones), so valuing the charge on the readings would not
+  remove the dependence.
 
 ```python
 import jax
@@ -135,13 +155,17 @@ states, the reactor 7 of 11, the kiln 64 behind 8 measurements), so on those
 the oracle solves a materially easier problem than the one the agent faces.
 
 Therefore: **the reference is the learned policy's peer, and the MPC is the best
-known plan, with a model.** The reference is the ladder's kept rung, a
-textbook recipe of PI loops built from bump tests (on the reactor, the published
-rod procedure the shipped expert follows), not the shipped expert of every task.
-Beating it is the result. Approaching the MPC is
-interesting. Beating the MPC would be a claim requiring explanation, not a
-victory lap, and the first hypothesis should be a simulator exploit rather than
-superior control.
+known plan, with a model.** The reference is the rung of the reference ladder
+the charter kept for the task (`tg.make_reference(task).rung`). On five scored
+tasks the kept rung is a textbook recipe of PI loops built from bump tests: a
+PI on cstr and hvac, a cascade on distillation and glass_furnace, feedforward
+on unstable_cstr. On the other six the kept rung is the shipped expert: rung
+`expert` on cement_kiln, overhead_crane, plane, plane3d_racetrack and the
+reactor (the published rod procedure), and rung `published` on wind_turbine,
+S1's published controller, which the shipped expert also runs. Beating the
+reference is the result. Approaching the MPC is interesting. Beating the MPC
+would be a claim requiring explanation, not a victory lap, and the first
+hypothesis should be a simulator exploit rather than superior control.
 
 ## 4. Metrics
 
@@ -168,9 +192,10 @@ seed's cost may be negative (an edge credit) and still counts. Means are used,
 not trimmed or interquartile means: a bad seed costs real money, and on the
 outside review's short PPO runs the interquartile mean of per-seed ratios and
 the ratio of means gave opposite signs on pH's bad day. The reference is the
-ladder's kept rung on the scoring seeds, run by `tg.score` beside the policy,
-not the shipped expert, which costs 2 to 47 % more on four of the five tasks
-the review measured.
+kept rung of section 3, run by `tg.score` beside the policy on the scoring
+seeds: the shipped expert on six scored tasks and a ladder rung on the other
+five, where `tg.make_expert(task)` is another controller and a saving over the
+expert is another claim.
 
 **An agent is its training runs.** Train 30 runs, agent seeds 10 to 39 (section
 9). Choose each run's checkpoint on the validation seeds, then score every run

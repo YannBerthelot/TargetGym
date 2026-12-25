@@ -28,10 +28,13 @@ shipped baselines.
 each episode's scenario by the score's weights, `MeasuredReward` hands over
 the reward a plant can compute from its sensors, and `ScoredReward` makes the
 return the scored objective (unscored steps give nothing; the store lost
-across the window is charged at its end). `ScaledEnv` brings observations and
-rewards to unit scale. A few hundred steps of random search on a linear
-policy, then `tg.score`, show the path end to end; it is a smoke test, not a
-learner:
+across the window is charged at its end). On cstr, the task below, the
+measured reward is an exception: it still reads the reactant concentration
+and the feed strength, which the plant does not measure
+([the protocol](rl-protocol.md#2-what-every-comparison-holds-fixed) lists the
+exceptions). `ScaledEnv` brings observations and rewards to unit scale. 800
+steps of random search on a linear policy, then `tg.score`, show the path end
+to end; it is a smoke test, not a learner:
 
 ```python
 # doc: records -- builds a frozen reference
@@ -66,7 +69,8 @@ def episode_return(theta, key, steps=50):
     return total
 
 
-# Random search: four directions a round, two rounds, 400 steps in all.
+# Random search: four directions a round, each run up and down for one
+# 50-step episode, so 400 steps a round, two rounds, 800 steps in all.
 theta, key = jnp.zeros((n_act, n_obs + 1)), jax.random.PRNGKey(0)
 for _ in range(2):
     key, k_dir, k_ep = jax.random.split(key, 3)

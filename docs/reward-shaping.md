@@ -100,9 +100,10 @@ The long-run cost then decomposes as
 with `lambda` the trip rate, which the protocol reports separately. The trip is
 reported as `info["tripped"]` and the charge as `info["trip_cost"]`. The pH
 loop never trips: it cannot reach its limits, which are documentation only. The
-CSTR can: its interlock cuts the feed at 75 C, and on its scoring seeds the
-published PPO runs tripped it 15 times and the SAC runs 31 times (its v1
-record).
+CSTR can: its interlock cuts the feed at 75 C, and on its scoring seeds 15 of
+the published PPO runs' scoring episodes and 31 of the SAC runs' tripped it
+(its v1 record counts the scoring episodes with a trip, not the trips; each
+algorithm has 1,500, from 30 runs on ten seeds in five scenarios).
 
 **Episodic use (optional).** With `continuing = False` a trip ends the episode
 instead: `terminated` is raised on that step, and the reward and `info` are the

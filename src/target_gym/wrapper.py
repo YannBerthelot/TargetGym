@@ -284,7 +284,9 @@ def MeasuredReward(env):
     """``env`` with ``info["measured_reward"]`` as its reward: the cost a plant
     computes from its own sensors, which a learner trains on (docs/rl-protocol.md,
     section 2). ``tg.score`` reads the true reward, kept as
-    ``info["raw_reward"]``.
+    ``info["raw_reward"]``. cstr's measured reward is an exception: it still
+    reads the reactant concentration and the feed strength, which the plant
+    does not measure.
 
     ``env`` is ``tg.make``'s gymnax environment (``reset``/``step`` with a key
     and params, jittable) or a Gymnasium one (``tg.make_gymnasium``)::
@@ -320,7 +322,11 @@ class Window(NamedTuple):
 def scored_window(name: str) -> Window:
     """Task ``name``'s :class:`Window` as ``tg.score`` reads it: its declared
     evaluation, or, for a task scored on runs (the reactor), the whole episode
-    with the run's edge charge valued from the reset."""
+    with the run's edge charge valued from the reset. The reactor's score reads
+    seven-day runs of its stream pinned to each scenario
+    (``scoring_runs.stream``), while ``tg.make`` and :func:`make_mix` give
+    one-day episodes, so this window over those episodes stands in for a
+    scored run and is not one."""
     from target_gym import evaluation, registry, scoring_runs
 
     if name in scoring_runs.PROTOCOLS:
@@ -347,7 +353,9 @@ class ScoredState:
 class ScoredReward(environment.Environment):
     """``env`` with a reward whose undiscounted return over an episode is minus
     the scored objective in total form: the scored window's length times the
-    cost ``tg.score`` reads of the episode (``evaluation.episode_cost``).
+    cost ``tg.score`` reads of the episode (``evaluation.episode_cost``). On
+    the reactor, scored on seven-day runs of its stream, the episode is a
+    stand-in for a run (:func:`scored_window`).
 
     - Steps outside the scored window (a burn-in, a tail after it) give 0;
       ``mask_unscored=False`` keeps their reward.
@@ -361,7 +369,10 @@ class ScoredReward(environment.Environment):
     (an ``evaluation.Evaluation`` or a :class:`Window`). The same shaping is
     applied to ``info["measured_reward"]``, so ``MeasuredReward`` and
     ``ScaledEnv`` may sit on either side; the charge is divided by the reward
-    scale of a ``ScaledEnv`` inside. ``info["edge_charge"]`` is the charge, and
+    scale of a ``ScaledEnv`` inside. The charge is valued on the true state,
+    as in the score, so the shaped measured reward is not computed from
+    readings alone: hvac's charge reads its building mass temperature, which
+    has no reading. ``info["edge_charge"]`` is the charge, and
     ``info["scored_step"]`` whether the step is in the window.
 
     The window counts steps from the reset, so an episode should be the task's
@@ -549,8 +560,13 @@ def make_mix(name: str, **overrides):
         obs, state = env.reset(key, params)          # gymnax, jittable
         gym_env = GymnasiumEnv(*make_mix("hvac"))    # Gymnasium
 
-    A task is scored on all its scenarios at their weights, so training on
-    this mix trains on the distribution the score reads, episode by episode.
+    A task is scored on all its scenarios at their weights, so on every
+    scored task but the reactor, training on this mix trains on the
+    distribution the score reads, episode by episode. The reactor is scored on
+    seven-day runs of its stream pinned to each scenario
+    (``scoring_runs.stream``), with the stream's events; this mix gives
+    ``tg.make``'s one-day episodes on ``tg.make(name, scenario=s)``'s
+    parameters, and those episodes stand in for the runs.
     """
     from target_gym import api, certified
 
