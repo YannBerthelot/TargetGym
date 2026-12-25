@@ -117,7 +117,10 @@ def main() -> None:
             "call_s": called,
             "scenarios": {
                 s: {
-                    "mean": v.mean, "se": v.se, "df": v.df, "episodes": v.episodes,
+                    "mean": v.mean,
+                    "se": v.se,
+                    "df": v.df,
+                    "episodes": v.episodes,
                     "rollouts": v.episodes * (2 if method.endswith("+anti") else 1),
                     "trip_rate": v.trip_rate,
                 }  # fmt: skip
@@ -150,7 +153,12 @@ def main() -> None:
             row["mc for 1 %"] = {"episodes": need, "minutes": need * per / 60.0}
         row["pick"] = pick(row, methods)
         out["scenarios"][s] = row
-        print(a.task, s, row["pick"], {k: v["estimate"] for k, v in row["factors"].items()})
+        print(
+            a.task,
+            s,
+            row["pick"],
+            {k: v["estimate"] for k, v in row["factors"].items()},
+        )
     _progress(len(methods), len(methods))
     path.write_text(json.dumps(out, indent=1))
 

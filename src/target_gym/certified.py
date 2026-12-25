@@ -1016,7 +1016,9 @@ def gap(
         plant, scenario = scenario, (legacy[0] if legacy else None)
         legacy = legacy[1:]
     if legacy:
-        raise TypeError("gap takes task, policy and scenario by position, the rest by name")
+        raise TypeError(
+            "gap takes task, policy and scenario by position, the rest by name"
+        )
     if plant is None:
         raise TypeError("gap needs the plant: gap(task, policy, scenario, plant=...)")
     method, plant = _seeds_method(method, seeds), _plant(plant)

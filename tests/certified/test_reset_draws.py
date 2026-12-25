@@ -27,7 +27,9 @@ from target_gym.registry import get
 
 
 def _state(env, params, u):
-    return certified.scripted_reset(env)(jnp.asarray(u), jax.random.PRNGKey(0), params)[1]
+    return certified.scripted_reset(env)(jnp.asarray(u), jax.random.PRNGKey(0), params)[
+        1
+    ]
 
 
 def _same(a, b) -> bool:
@@ -51,4 +53,6 @@ def test_a_reset_draw_is_live_exactly_when_it_moves_the_reset_state(task):
         hi[d["start"] : d["start"] + d["size"]] = 0.9
         moves.append(not _same(_state(env, params, lo), _state(env, params, hi)))
     live = [not d["inert"] for d in log]
-    assert live == moves, [(d["kind"], d["size"], d["inert"], m) for d, m in zip(log, moves)]
+    assert live == moves, [
+        (d["kind"], d["size"], d["inert"], m) for d, m in zip(log, moves)
+    ]
