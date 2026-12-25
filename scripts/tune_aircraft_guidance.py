@@ -20,10 +20,13 @@ were set:
 4. The held-out check on seeds 200-209, for all seven aircraft tasks.
 
 It prints what it finds; the shipped values are set by hand in the two
-modules, with the reasons beside them. The scored seeds 0-9 are never flown.
+modules, with the reasons beside them. The scoring seeds 200-209 are flown only
+by the held-out check of step 4, never by a search.
 
     uv run python scripts/tune_aircraft_guidance.py            # all, ~20 min
     uv run python scripts/tune_aircraft_guidance.py --check    # step 4 only
+    uv run python scripts/tune_aircraft_guidance.py --levels out.json
+        # the flight test at each task's own levels and masses (FLIGHT_LEVELS)
 """
 
 from __future__ import annotations
@@ -150,6 +153,95 @@ def flight_test():
         )
 
 
+#: The levels and masses each TECS set flies, for ``flight_test_levels``: plane's
+#: cruise, FL290 to FL350 at the scored 73.5 t and the heavy corner's 78 t
+#: (plane/PHYSICS.md, Amendment 5), at M 0.78; the racetrack's holds, 3 000 to
+#: 8 000 m at 73.5 t, at the hold speed; and the 290 KCAS schedule the other 3D
+#: tasks and the 2D plane_energy and plane_sine fly, at their levels.
+FLIGHT_LEVELS = {
+    "plane": (
+        (29_000 * 0.3048, 33_000 * 0.3048, 35_000 * 0.3048),
+        (73_500.0, 78_000.0),
+    ),
+    "plane3d_racetrack": ((3_000.0, 5_500.0, 8_000.0), (73_500.0,)),
+    "plane3d_heading": ((3_000.0, 5_500.0, 8_000.0), (73_500.0,)),
+    "plane_energy": ((3_400.0, 5_350.0, 7_300.0), (73_500.0,)),
+}
+THROTTLES = (-1.0, -0.5, 0.0, 0.5, 1.0)
+
+
+def flight_test_levels(name, levels, masses, seconds=240):
+    """ArduPilot's TECS flight test on ``name``'s own plant, at its own levels
+    and masses: from the task's established reset at each level (its assigned
+    speed, in trim, no turbulence), the throttle held at each of ``THROTTLES``
+    and pitch holding the reset's true airspeed, the climb rate averaged over
+    the last minute. Returns one row per level and mass: the climb at full
+    throttle, the sink at idle and the trim throttle (where the climb is 0)."""
+    spec = REGISTRY[name]
+    env = spec.make_env()
+    step = jax.jit(env.step_env)
+    key = jax.random.PRNGKey(0)
+    n_act = int(np.prod(env.action_space(spec.make_test_params()).shape))
+    rows = []
+    for mass in masses:
+        for alt in levels:
+            p = spec.make_test_params().replace(
+                turbulence_sigma=0.0,
+                target_altitude_range=(alt, alt),
+                initial_altitude_range=(alt, alt),
+                initial_mass=mass,
+            )
+            climbs = []
+            for thr in THROTTLES:
+                _, s = env.reset_env(key, p)
+                speed = float(
+                    jnp.sqrt(s.x_dot**2 + getattr(s, "y_dot", 0.0) ** 2 + s.z_dot**2)
+                )
+                integ, log = 0.0, []
+                for _ in range(seconds):
+                    v = float(
+                        jnp.sqrt(
+                            s.x_dot**2 + getattr(s, "y_dot", 0.0) ** 2 + s.z_dot**2
+                        )
+                    )
+                    integ += speed - v
+                    cmd = np.clip(0.03 - 0.01 * (speed - v) - 2e-4 * integ, -0.26, 0.26)
+                    demand = (
+                        jnp.zeros(n_act)
+                        .at[0]
+                        .set(thr)
+                        .at[1]
+                        .set(cmd / PITCH_DEMAND_MAX)
+                    )
+                    _, s, _, _, info = step(key, s, demand, p)
+                    if bool(info["tripped"]):
+                        raise TrippedDuringTest(
+                            f"{name} flight test at {alt:.0f} m, {mass:.0f} kg, "
+                            f"throttle {thr}: tripped"
+                        )
+                    log.append(float(s.z_dot))
+                climbs.append(float(np.mean(log[-60:])))
+            rows.append(
+                {
+                    "task": name,
+                    "altitude_m": alt,
+                    "mass_kg": mass,
+                    "speed_ms": speed,
+                    "climb_full_ms": climbs[-1],
+                    "sink_idle_ms": -climbs[0],
+                    "trim_throttle": float(np.interp(0.0, climbs, THROTTLES)),
+                }
+            )
+            r = rows[-1]
+            print(
+                f"{name} {alt:7.0f} m {mass / 1000:5.1f} t at {speed:5.1f} m/s: "
+                f"climb at full {r['climb_full_ms']:5.2f} m/s, sink at idle "
+                f"{r['sink_idle_ms']:5.2f} m/s, trim throttle {r['trim_throttle']:.2f}",
+                flush=True,
+            )
+    return rows
+
+
 def _with(params, fields):
     for field, value in fields.items():
         if field.startswith("tecs."):
@@ -252,8 +344,26 @@ def check():
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true", help="the held-out check only")
-    if ap.parse_args().check:
+    ap.add_argument(
+        "--levels",
+        metavar="OUT",
+        help="the flight test at each task's own levels and masses "
+        "(FLIGHT_LEVELS), written to OUT as JSON",
+    )
+    args = ap.parse_args()
+    if args.check:
         check()
+        return 0
+    if args.levels:
+        import json
+
+        rows = [
+            r
+            for n, (lv, ms) in FLIGHT_LEVELS.items()
+            for r in flight_test_levels(n, lv, ms)
+        ]
+        with open(args.levels, "w") as f:
+            json.dump(rows, f, indent=1)
         return 0
     flight_test()
     base = P3.Plane3DGuidanceParams()
