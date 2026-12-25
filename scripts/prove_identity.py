@@ -346,8 +346,20 @@ def stamps(task: str, tree: pathlib.Path) -> tuple[dict, dict]:
     return values, feeds
 
 
+def _progress(done: int) -> None:
+    """Tell labd how far the proof has come, when it runs there: ``PROVE_AT``
+    holds this dump's offset and the proof's total."""
+    path, at = os.environ.get("LAB_PROGRESS"), os.environ.get("PROVE_AT")
+    if path and at:
+        offset, total = map(int, at.split(","))
+        tmp = pathlib.Path(f"{path}.tmp")
+        tmp.write_text(json.dumps({"done": offset + done, "total": total}))
+        os.replace(tmp, path)
+
+
 def dump(tasks, parts: dict) -> dict:
-    """Stamps, programs and the episodes ``parts[task]`` asks for, by task."""
+    """Stamps and programs by task; with ``parts``, only the episodes
+    ``parts[task]`` asks for."""
     import jax
 
     import target_gym
@@ -356,12 +368,15 @@ def dump(tasks, parts: dict) -> dict:
     tree = pathlib.Path(target_gym.__file__).resolve().parents[2]
     out = {"meta": {"jax": jax.__version__, "python": sys.version.split()[0]}}
     out["tasks"] = {}
-    for task in tasks:
+    for done, task in enumerate(tasks):
         spec = registry.get(task)
-        values, feeds = stamps(task, tree)
-        row = {"stamps": values, "feeds": feeds, "programs": programs(spec)}
-        row["programs"] |= episodes(spec, set(parts.get(task, ())))
+        if parts:
+            row = {"programs": episodes(spec, set(parts.get(task, ())))}
+        else:
+            values, feeds = stamps(task, tree)
+            row = {"stamps": values, "feeds": feeds, "programs": programs(spec)}
         out["tasks"][task] = row
+        _progress(done + 1)
     return out
 
 
@@ -524,10 +539,10 @@ def _changed(base: str) -> list[str]:
     return sorted(set(files))
 
 
-def _run_dump(src: pathlib.Path, out: pathlib.Path, tasks, parts) -> dict:
+def _run_dump(src: pathlib.Path, out: pathlib.Path, tasks, parts, at) -> dict:
     cmd = [sys.executable, __file__, "dump", "--src", str(src), "--out", str(out)]
     cmd += ["--tasks", *tasks, "--parts", json.dumps(parts)]
-    env = {**os.environ, "JAX_PLATFORMS": "cpu"}
+    env = {**os.environ, "JAX_PLATFORMS": "cpu", "PROVE_AT": "%d,%d" % at}
     subprocess.run(cmd, check=True, env=env)
     return json.loads(out.read_text())
 
@@ -551,18 +566,20 @@ def prove(base: str, label: str, tasks) -> dict:
                              check=True, capture_output=True).stdout  # fmt: skip
         (tmp / "base").mkdir()
         subprocess.run(["tar", "-x", "-C", str(tmp / "base")], input=tar, check=True)
-        b = _run_dump(tmp / "base" / "src", tmp / "b.json", tasks, {})
-        h = _run_dump(ROOT / "src", tmp / "h.json", tasks, {})
+        n = len(tasks)
+        b = _run_dump(tmp / "base" / "src", tmp / "b.json", tasks, {}, (0, 2 * n))
+        h = _run_dump(ROOT / "src", tmp / "h.json", tasks, {}, (n, 2 * n))
         first = verdict(b, h, changed)
         need = {t: [p for p in r["parts"] if p in EPISODES] for t, r in first.items()}
         need = {t: p for t, p in need.items() if p}
         if need:
-            more = list(need)
-            for row, src, name in (
-                (b, tmp / "base" / "src", "b2"),
-                (h, ROOT / "src", "h2"),
+            more, m = list(need), len(need)
+            for row, src, name, offset in (
+                (b, tmp / "base" / "src", "b2", 2 * n),
+                (h, ROOT / "src", "h2", 2 * n + m),
             ):
-                extra = _run_dump(src, tmp / f"{name}.json", more, need)
+                at = (offset, 2 * n + 2 * m)
+                extra = _run_dump(src, tmp / f"{name}.json", more, need, at)
                 for t in more:
                     row["tasks"][t]["programs"] |= extra["tasks"][t]["programs"]
     dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", "src"], cwd=ROOT,
