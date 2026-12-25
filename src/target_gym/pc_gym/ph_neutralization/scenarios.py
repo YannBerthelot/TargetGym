@@ -62,7 +62,9 @@ def ph_neutralization_scenarios() -> tuple[dict, ...]:
         ),
         _row(
             "buffer_loss",
-            {**_QUIET, "q2_nominal": 0.0},
+            # No buffer, and no wander of one: the buffer flow's OU spread
+            # clipped at 0 kept about half the nominal (audit tasks-process-8).
+            {**_QUIET, "q2_nominal": 0.0, "q2_noise_std": 0.0},
             source="[P1]; [P2]",
             description="buffering falls away and the curve steepens",
             weight=0.05,

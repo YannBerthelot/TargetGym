@@ -963,7 +963,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         # The buffer flow's OU innovation, zeroed for the oracle, which rolls
         # the simulator and would otherwise plan on one seed's draws.
         noise_fields=("q2_noise_std",),
-        version=6,
+        version=7,
         # On the shared solver: declaring its data puts it in the oracle's fingerprint alone.
         oracle_data=_shared_oracle("ph_neutralization"),
         scenarios=_scenarios(
@@ -1211,7 +1211,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         noise_fields=("demand_sigma",),
         # No fingerprint_sources: the package imports only itself and the shared
         # plumbing.
-        version=5,
+        version=6,
         scenarios=_scenarios(
             "compressor_surge_scenarios", module="target_gym.compressor_surge.scenarios"
         ),
