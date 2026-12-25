@@ -478,6 +478,18 @@ class MixParams:
     max_steps_in_episode: jax.Array
     names: tuple = struct.field(pytree_node=False)
 
+    # By value, as ``tg.make``'s params hash, so a learner may pass a mix to
+    # ``jax.jit`` as static configuration (Ajax does).
+    def _key(self):
+        leaves = [np.asarray(x) for x in jax.tree.leaves(self)]
+        return self.names, tuple((x.dtype.str, x.shape, x.tobytes()) for x in leaves)
+
+    def __eq__(self, other):
+        return isinstance(other, MixParams) and self._key() == other._key()
+
+    def __hash__(self):
+        return hash(self._key())
+
 
 @struct.dataclass
 class MixState:

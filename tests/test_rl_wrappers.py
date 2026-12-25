@@ -321,6 +321,19 @@ def test_the_mix_states_its_episode_length_as_gymnax_params_do():
     assert int(params.max_steps_in_episode) == int(plain.max_steps_in_episode)
 
 
+def test_mix_params_are_a_static_argument_as_gymnax_params_are():
+    # tg.make's params hash by value, and learners such as Ajax hand them to
+    # jax.jit as static configuration: two equal mixes are one key, another
+    # mix is another.
+    _, a = make_mix("cstr")
+    _, b = make_mix("cstr")
+    _, other = make_mix("cstr", max_steps_in_episode=100)
+    assert (a == b) is True and hash(a) == hash(b)
+    assert (a == other) is False
+    weights = jax.jit(lambda p: jnp.sum(p.weights), static_argnums=0)
+    assert float(weights(a)) == pytest.approx(1.0)
+
+
 def test_the_mix_runs_behind_the_gymnasium_api():
     env = GymnasiumEnv(*make_mix("overhead_crane"))
     obs, _ = env.reset(seed=0)
