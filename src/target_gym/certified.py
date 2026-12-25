@@ -1088,11 +1088,35 @@ def _is_plant(x) -> bool:
     return isinstance(x, transfer.PlantId)
 
 
+def _plant_by_name(gap_fn):
+    """Calls before 0.10.0 passed the plant third, ``gap(task, policy, plant,
+    scenario)``, the scenario by position or by name: rewrite them as
+    ``gap(task, policy, scenario, plant=plant)``, with a DeprecationWarning,
+    before Python binds the arguments."""
+
+    @functools.wraps(gap_fn)
+    def wrapper(task, policy, *args, **kwargs):
+        if args and "plant" not in kwargs and _is_plant(args[0]):
+            import warnings
+
+            warnings.warn(
+                "gap(task, policy, plant, scenario) is deprecated: pass the plant "
+                "as plant=, gap(task, policy, scenario, plant=plant)",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            kwargs["plant"], args = args[0], args[1:]
+        return gap_fn(task, policy, *args, **kwargs)
+
+    return wrapper
+
+
+@_plant_by_name
 def gap(
     task: str,
     policy,
     scenario: str | None = None,
-    *legacy,
+    *,
     plant: Plant | None = None,
     method: str = "auto",
     episodes: int | Mapping[str, int] = 1024,
@@ -1111,21 +1135,6 @@ def gap(
     RQMC. ``episodes``, ``seeds`` and ``jit`` as in :func:`value`; a policy run
     on the host takes ``"mc"`` or ``"seed_set"``, one episode at a time on
     each."""
-    if plant is None and _is_plant(scenario):  # gap(task, policy, plant[, scenario])
-        import warnings
-
-        warnings.warn(
-            "gap(task, policy, plant, scenario) is deprecated: pass the plant as "
-            "plant=, gap(task, policy, scenario, plant=plant)",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        plant, scenario = scenario, (legacy[0] if legacy else None)
-        legacy = legacy[1:]
-    if legacy:
-        raise TypeError(
-            "gap takes task, policy and scenario by position, the rest by name"
-        )
     if plant is None:
         raise TypeError("gap needs the plant: gap(task, policy, scenario, plant=...)")
     method, plant = _seeds_method(method, seeds), _plant(plant)
