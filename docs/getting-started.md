@@ -125,34 +125,42 @@ every key of the result.
 
 ## 4. Get a value with its error
 
-<!-- oracle-stream: example pending (Value.interval, PR 415). -->
+<!-- oracle-stream: print v.interval() once PR 415 lands. -->
 
 `certified.value` gives a policy's expected cost per step, the `J` that
-`tg.score` reads, with its standard error. `certified.value` needs no seed
-list, since the precision you ask for sets how many episodes run.
+`tg.score` reads, with a standard error. `certified.value` needs no seed
+list: the number of episodes sets the precision, 1,024 episodes by default.
 
 ```python
 # doc: records -- builds a frozen reference
 import target_gym as tg
 from target_gym import certified
 
-v = certified.value("cstr", tg.make_reference("cstr"), "normal", episodes=64, method="mc")
-print(f"J = {v.mean:.4f} +- {v.se:.4f} over {v.episodes} episodes")
+v = certified.value("cstr", tg.make_reference("cstr"), "normal")
+print(f"J = {v.mean:.4f} +- {v.se:.4f}, {v.method} over {v.episodes} episodes")
 ```
+
+On `cstr` the default method is randomised quasi-Monte Carlo, and the standard
+error of that method rests on 8 replicates. A 95 % interval on such a value is the mean plus
+or minus about 2.36 standard errors (Student's t with 7 degrees of freedom),
+not 1.96.
 
 [Certified values](certified-evaluation.md) covers the suite value, the
 faster estimators, and checking a policy during training without recompiling.
 
 ## 5. Check a critic against `value_at`
 
-<!-- oracle-stream: example pending. -->
+<!-- oracle-measurements: link docs/value-oracle-costs.md#check-a-learned-critic-against-the-oracle once that page lands. -->
 
 `certified.values_at` gives the true value of a batch of states: the expected
 remaining cost from each state, under a given policy. Compare a learned critic
 with these values, in units of the standard error where the standard error is
 not zero. In the example every standard error is 0: from a given state, the
 `normal` scenario of `cstr` runs the same episode every time, so the example
-prints the critic's error itself.
+prints the critic's error itself. At the reset the policy's memory is the
+one `policy.reset()` gives, and `values_at` assumes that memory by default. Away from the
+reset, pass the policy's memory at each state as `memory=`: on some tasks the
+reset memory moves the value a long way.
 
 ```python
 # doc: records -- builds a frozen reference
@@ -205,17 +213,17 @@ the report.
 
 ## 7. Cite the result
 
-A result on a scored task names the task's frozen ID and the package version:
+A result on a scored task names the task's frozen ID and the package version.
+`tg.cite` prints both:
 
 ```python
 import target_gym as tg
-from target_gym import v1
 
-print(f"{v1.gym_id('cstr')}, target-gym {tg.__version__}")
+print(tg.cite("cstr"))  # TargetGym/cstr-v1, target-gym 0.9.0 on that release
 ```
 
-A task outside the scored suite has no frozen ID: cite its development stamp,
-written `<task>-dev<N>`, with the package version.
+A task outside the scored suite has no frozen ID, and `tg.cite` gives its
+development stamp instead, written `<task>-dev<N>`, with the package version.
 [Citing a result](api.md#citing-a-result) gives the rule, and the
 [README](https://github.com/YannBerthelot/TargetGym#citation) the BibTeX.
 

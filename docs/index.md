@@ -24,7 +24,9 @@ with its clip, which comes with that task's next version.
 `plane`, `cement_kiln` and `unstable_cstr`. Each ships a frozen reference
 controller to beat,
 the room an MPC reading only the observation found over it,
-[certified values](certified-evaluation.md) with their standard error and a
+[certified values](certified-evaluation.md) with their standard error (on
+`wind_turbine` the default reads the scoring seeds exactly, with no standard
+error; see [Known limits](known-limits.md#what-a-scored-number-is)) and a
 [transfer record](transfer-track.md) on hidden plants. The other fifteen run
 the same way with no published result: each is under review, kept as Extra
 with its reason, or a test fixture, and its page says which.

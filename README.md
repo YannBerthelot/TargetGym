@@ -37,8 +37,10 @@ with [Comparing an agent with the reference](docs/comparing.md), and read
   `distillation`, `glass_furnace`, `overhead_crane`, `plane3d_racetrack`,
   `plane`, `cement_kiln` and `unstable_cstr` are scored. Each ships a frozen
   reference controller to beat, the room an MPC reading only the observation
-  found over it, a [certified evaluator](docs/certified-evaluation.md) that
-  gives a policy's expected cost with its standard error, and a [transfer
+  found over the reference, a [certified evaluator](docs/certified-evaluation.md)
+  giving a policy's expected cost with a standard error (on `wind_turbine`
+  the default reads the scoring seeds exactly, with no standard error; see
+  [Known limits](docs/known-limits.md#what-a-scored-number-is)), and a [transfer
   record](docs/transfer-track.md) of the reference on hidden plants. The other
   fifteen run the same way with no published result: each is under review,
   kept as Extra with its reason, or a test fixture, and its page says which.
@@ -412,8 +414,9 @@ shared check, and writing a `PHYSICS.md` sourcing its numbers.
 To cite a result on a scored task, name the task's frozen ID and the package
 version, as in `TargetGym/hvac-v1` with target-gym 0.9.0. A task outside the
 scored suite has no frozen ID: cite its development stamp, written
-`<task>-dev<N>`, with the package version. [Public API](docs/api.md#citing-a-result)
-gives the rule. To cite the package:
+`<task>-dev<N>`, with the package version. `tg.cite(task)` prints the line for
+any task, and [Public API](docs/api.md#citing-a-result) gives the rule. To cite
+the package:
 
 ```bibtex
 @misc{targetgym,

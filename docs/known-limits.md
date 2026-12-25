@@ -15,6 +15,13 @@ its card, under "What it does not model".
   agent. A scenario with a small share, such as hvac's cold snap, moves the
   headline little and has a wide interval of its own. A seed within the task's
   noise floor is a tie.
+- **A certified value's standard error covers the episodes run.** A trip rarer
+  than one in as many episodes as were asked for can carry a cost that the
+  standard error does not show: `Value.trip_rate` gives the share of the
+  episodes run that tripped. On `wind_turbine` the default method reads the
+  scoring seeds, 200 to 209, exactly, so the value's standard error is 0 and says
+  nothing about other seeds; `method="mc"` gives an estimate of the expected
+  cost with a standard error.
 - **Five rooms on four seeds.** The MPC lines of `wind_turbine`,
   `overhead_crane`, `plane3d_racetrack`, `plane` and `unstable_cstr` ran on
   seeds 200 to 203 of each scenario alone, against the reference on the same
@@ -143,12 +150,13 @@ Every other environment renders.
 
 ## Stability
 
-A frozen task does not change: a change to its plant, its score or its
+A frozen task does not change: a change to the task's plant, score or
 reference gives the task a new frozen ID, `<task>-v2`. The release that ships
 `<task>-v2` retires `<task>-v1`. The v1 manifest stays in the package as a
-superseded record, and making `TargetGym/<task>-v1` raises an error that names
-`<task>-v2` and the last release that runs v1: target-gym 0.9.x for the tasks
-that move to v2 in 0.10.0. To reproduce a v1 result, install that release. The
+superseded record, and from that release on
+`gymnasium.make("TargetGym/<task>-v1")` raises an error that names `<task>-v2`
+and the release line that still runs v1: target-gym 0.9.x for the tasks that
+move to v2 in 0.10.0. To reproduce a v1 result, install that release. The
 Python API can still change
 between minor releases before 1.0. Calls that 0.8.0 replaced, such as the
 expert's `.host()` and `score_policy(name, make_policy)`, still work and warn,
