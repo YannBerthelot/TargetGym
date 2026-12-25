@@ -884,7 +884,9 @@ def test_each_step_is_one_example_the_docs_tests_run():
     [("README.md", "docs/getting-started.md"), ("docs/index.md", "getting-started.md")],
 )
 def test_the_readme_and_the_docs_home_link_every_step(page, target):
-    links = re.findall(rf"\]\({re.escape(target)}#([\w-]+)\)", (ROOT / page).read_text())
+    links = re.findall(
+        rf"\]\({re.escape(target)}#([\w-]+)\)", (ROOT / page).read_text()
+    )
     assert len(links) == 7 and links == [_slug(h) for h, _ in _step_sections()], links
 
 
@@ -978,7 +980,9 @@ def test_an_environment_page_cites_what_a_result_on_it_cites(name):
     development stamp written ``<task>-dev<N>``, each with the package
     version."""
     text = (DOCS / "environments" / f"{name}.md").read_text()
-    cell = re.search(r"^\| Cite as \| `([^`]+)`, with the package version \|", text, re.M)
+    cell = re.search(
+        r"^\| Cite as \| `([^`]+)`, with the package version \|", text, re.M
+    )
     entry = v1.frozen().get(name)
     want = entry["id"] if entry else f"{name}-dev{registry.get(name).version}"
     assert cell and cell.group(1) == want, (cell and cell.group(0), want)

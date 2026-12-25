@@ -56,9 +56,10 @@ warnings.filterwarnings("ignore")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from generate_env_reference import dev_stamp  # noqa: E402
+
 import target_gym as tg  # noqa: E402
 from target_gym import registry, scenarios, v1  # noqa: E402
-from generate_env_reference import dev_stamp  # noqa: E402
 
 CARDS = ROOT / "docs" / "cards"
 NAMES = {

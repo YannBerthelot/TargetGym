@@ -123,8 +123,8 @@ is still an open question:
   [-1,519 %, +2,924 %] on seeds 200 to 203 of each scenario, and one episode
   sets that number. On `long_zone` seed 202 it holds the throttle at 0 and the
   pitch at 0.53 from about step 375 of 600, and costs 598 a step against about
-  1.0 for the reference, with no trip. On the other four scenarios it is
-  within 0.6 % of the reference, or better. Why it breaks there is being
+  1.0 for the reference, with no trip. On the other four scenarios it costs at
+  most 0.55 % more than the reference, and it saves on two of the four. Why it breaks there is being
   diagnosed, so the task's room is not measured yet.
 - `plane_energy`: the MPC saves 15.9 % [-17.5 %, +45.9 %] over the reference on
   seeds 200 to 203, with no trip. The interval spans zero, so four seeds do not
