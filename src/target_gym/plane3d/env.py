@@ -799,15 +799,6 @@ def compute_reward_racetrack_v1(state: PlaneState3D, params: PlaneParams3D, xp=j
     return alt_r * track_r
 
 
-def compute_reward_racetrack(state: PlaneState3D, params: PlaneParams3D, xp=jnp):
-    return R.select(
-        params.reward_version,
-        compute_reward_racetrack_v1(state, params, xp),
-        R.total(compute_reward_terms_racetrack(state, params, xp), xp),
-        xp,
-    )
-
-
 def compute_reward_circle_v1(state: PlaneState3D, params: PlaneParams3D, xp=jnp):
     """Reward: altitude tracking * proximity to the circle path, both log-scaled."""
     alt_r = altitude_reward(state, params, xp)

@@ -428,11 +428,6 @@ def outdoor_forecast(time, weather_dev, params: HVACParams, level=None):
     )
 
 
-def scheduled_band(params: HVACParams):
-    """The comfort band, the same at every hour [9, p. 5]."""
-    return params.band_low, params.band_high
-
-
 def band_centre(params: HVACParams):
     return 0.5 * (params.band_low + params.band_high)
 
@@ -759,11 +754,6 @@ def compute_reward_terms(state: "HVACState", params: HVACParams, xp=jnp, tripped
 
 def compute_reward(state: "HVACState", params: HVACParams, xp=jnp):
     return R.total(compute_reward_terms(state, params, xp), xp)
-
-
-def energy_use_kwh(state: "HVACState", params: HVACParams):
-    """Heat into the slab in the last step, in kWh."""
-    return state.Q_slab * params.delta_t / 3.6e6
 
 
 def steady_state(params: HVACParams, T_out, T_air, phi_int=None, phi_sol=0.0):

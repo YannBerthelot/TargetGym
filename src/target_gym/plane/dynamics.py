@@ -199,10 +199,6 @@ def newton_second_law(
     return F_total[0], F_total[1]
 
 
-def check_power(power):
-    assert 0.0 <= power <= 1.0, f"Power should be between 0 and 1, got {power}"
-
-
 EPS = 1e-8
 
 

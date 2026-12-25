@@ -45,18 +45,6 @@ DEBUG = False
 
 
 @struct.dataclass
-class EnvMetrics:
-    drag: float
-    lift: float
-    S_x: float
-    S_z: float
-    C_x: float
-    C_z: float
-    F_x: float
-    F_z: float
-
-
-@struct.dataclass
 class PlaneState(EnvState):
     x: float
     x_dot: float
@@ -613,18 +601,6 @@ PARAM_UNITS = {
 }
 
 
-def check_mass_does_not_increase(old_mass, new_mass, xp=jnp):
-    """Check that mass does not increase. Safe for JIT if wrapped in callback."""
-    if jax is not None and xp is jnp:
-        jax.debug.callback(
-            lambda o, n: None if o >= n else AssertionError("Mass increased"),
-            old_mass,
-            new_mass,
-        )
-    else:
-        assert old_mass >= new_mass
-
-
 def check_is_terminal(state: PlaneState, params: PlaneParams, xp=jnp):
     """The aircraft trips only when it reaches the ground.
 
@@ -937,11 +913,6 @@ def get_obs(state: PlaneState, params: PlaneParams = None, xp=jnp):
             state.n_z,
         ]
     )
-
-
-@partial(jax.jit, static_argnames=["min", "max"])
-def clip_acceleration(a: jnp.ndarray, min: tuple, max: tuple):
-    return jnp.clip(a, min=jnp.array(min), max=jnp.array(max))
 
 
 #: The levels the ``steps`` pattern walks, as fractions of ``target_amplitude``.
