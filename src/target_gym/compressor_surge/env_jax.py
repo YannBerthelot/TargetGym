@@ -231,7 +231,8 @@ class CompressorSurge(
         with, which is ``state``'s, not a fresh draw's, and on ``state``'s
         machine: a trip does not move its surge line. A machine restarted on
         another demand's balance would meet its consumers off its header zone,
-        or left of its line."""
+        or left of its line. The trip protection is reset with it: the next
+        trip counts only surges after now (``trip_reset_time``)."""
         fresh = self.reset_env(key, params)[1]
         opening = demand_opening(
             state.demand_levels,
@@ -250,6 +251,9 @@ class CompressorSurge(
                 x=x0,
                 phi_min=phi,
                 valve_cmds=jnp.full((VALVE_HISTORY,), x0),
+                trip_reset_time=jnp.asarray(
+                    state.block_clock * params.delta_t, jnp.float32
+                ),
                 actuator_held=self.initial_action(
                     fresh.replace(N_ramp=N0, x=x0), params
                 ),
