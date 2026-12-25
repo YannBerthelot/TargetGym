@@ -134,14 +134,14 @@ class WindTurbineParams(EnvParams):
     #: Mean hub wind range, m/s: S2's above-rated load cases, 13 to 25 m/s.
     v_mean_range: Tuple[float, float] = (13.0, 25.0)
     #: Turbulence intensity reference (ours: class B, the NREL 5 MW's class is
-    #: not in REALITY.md; the owner picks the class).
+    #: not in REALITY.md).
     turbulence_iref: float = 0.14
     #: Turbulence scale parameter Lambda1, m, above 60 m hub height [S13].
     turbulence_lambda1: float = 42.0
     #: Kaimal longitudinal length scale over Lambda1 [S19].
     kaimal_factor: float = 8.1
-    #: The mean wind's correlation time in a stream, s (``mean_wind``; owner,
-    #: 2026-11-11). 0, as a window has it: the mean wind holds its draw.
+    #: The mean wind's correlation time in a stream, s (``mean_wind``). 0, as a
+    #: window has it: the mean wind holds its draw.
     v_mean_tau: float = 0.0
     #: Reference wind of the class, m/s (ours: class I, 50 m/s [S13]); only
     #: the gust's 1.35 (Ve1 - V) branch reads it, which never binds here.
@@ -164,7 +164,7 @@ class WindTurbineParams(EnvParams):
     #: nominal value", the control system takes the turbine out of operation
     #: before the safety system acts [S29]. Here it pitches toward feather, the
     #: generator loaded to the set point, blended into the controller's commands
-    #: by s = sigmoid(h / eps) (``supervisor_level``; owner, 2026-12-02).
+    #: by s = sigmoid(h / eps) (``supervisor_level``).
     supervisor: float = 1.0
     #: Its speed, as a multiple of rated [S29].
     supervisor_speed: float = 1.10
@@ -196,7 +196,7 @@ class WindTurbineParams(EnvParams):
     max_steps_in_episode: int = 2400
 
     # ---- Score (rule 15), in dollars: lost production, tower and pitch wear ----
-    # Every price is sourced except the callout (owner, 2026-11-29 and 2026-11-30).
+    # Every price is sourced except the callout.
     reward_version: int = 4
     #: Value of lost production, $/MWh: NREL's land-based LCOE for 2022 [S27
     #: slide 62], the review the costs below come from. Bracketed by wind's 2023
@@ -227,8 +227,7 @@ class WindTurbineParams(EnvParams):
     #: inside a fleet's 1.3 to 2.5 h mean downtime per event [S28 Table 1]. At
     #: 0.25 s steps.
     restart_steps: int = RESTART_STEPS
-    #: The manual reset's callout, $: ours, no figure found (owner, 2026-11-30,
-    #: accepted unsourced).
+    #: The manual reset's callout, $: ours, no figure found.
     reset_callout: float = RESET_CALLOUT
     #: Per step of a restart, $: rated production lost at ``energy_price``,
     #: plus the callout spread over the restart. Derived from the same constants
@@ -240,65 +239,6 @@ class WindTurbineParams(EnvParams):
     # oracle's resolution; the score does not read them.
     e_floor: float = 1680.0  # W
     precision_floor: float = 1.7e3  # W, a class 0.1S meter at 5 MW
-
-
-#: Units of the WindTurbineParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "R": "m",
-    "dynamic_inflow": "-",
-    "oye_k1": "-",
-    "oye_k2": "-",
-    "rotor_averaging": "-",
-    "rotor_decay": "-",
-    "rotor_filter_a": "-",
-    "rho": "kg/m^3",
-    "J_rotor": "kg m^2",
-    "J_gen": "kg m^2",
-    "N_gear": "-",
-    "eta_gen": "-",
-    "P_rated": "W",
-    "v_rated": "m/s",
-    "omega_rated_rpm": "rpm",
-    "v_cut_out": "m/s",
-    "tower_frequency_hz": "Hz",
-    "tower_modal_mass": "kg",
-    "tower_damping_ratio": "-",
-    "pitch_min": "deg",
-    "pitch_max": "deg",
-    "pitch_rate_max": "deg/s",
-    "torque_max": "N m",
-    "torque_rate_max": "N m/s",
-    "turbulence_iref": "-",
-    "turbulence_lambda1": "m",
-    "kaimal_factor": "-",
-    "v_mean_tau": "s",
-    "v_ref": "m/s",
-    "gust": "-",
-    "derate_to": "-",
-    "derate_hold": "s",
-    "energy_price": "$/MWh",
-    "capex_per_kw": "$/kW",
-    "turbine_share": "-",
-    "tower_share": "-",
-    "pitch_share": "-",
-    "design_life_years": "years",
-    "tower_height": "m",
-    "fatigue_exponent": "-",
-    "tower_damage_design": "(MN m)^m per step",
-    "reset_callout": "$",
-    "pitch_travel_design": "deg per step",
-    "overspeed_factor": "-",
-    "supervisor": "-",
-    "supervisor_speed": "-",
-    "supervisor_width": "-",
-    "supervisor_sensitivity": "W/rad",
-    "rating": "-",
-    "reward_version": "-",
-    "restart_steps": "steps",
-    "failure_cost": "$ per step",
-    "e_floor": "W",
-    "precision_floor": "W",
-}
 
 
 @struct.dataclass
@@ -877,7 +817,7 @@ def compute_next_state(
     tripped = state.feathered > 0.5
     pitch_cmd = jnp.where(tripped, p.pitch_max, pitch_cmd)
     # The converter holds electrical power at or under the set point this step
-    # ends on, the rating or a curtailment's level (owner, 2026-11-23; S1 holds
+    # ends on, the rating or a curtailment's level (S1 holds
     # constant power in Region 3 and gives only a torque margin): through the
     # step it loads the rotor with no more torque than that (``compute_velocity``),
     # and the torque the step ends on is the one it delivers.
@@ -910,7 +850,6 @@ def compute_next_state(
     # sees as it sees it, and the small-scale turbulence the disc averages away:
     # a point's turbulence less what the rotor's filter makes of it, from a draw
     # independent of the rotor's, so it neither leads nor trails the rotor's wind
-    # (owner, 2026-11-29).
     point_noise = jax.random.normal(
         jax.random.fold_in(jax.random.fold_in(key, _POINT), state.time)
     )

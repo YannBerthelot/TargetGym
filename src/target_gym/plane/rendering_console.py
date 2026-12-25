@@ -11,12 +11,8 @@ Two panels, both of them straight out of :mod:`target_gym.render_aircraft`:
     what the task actually is -- hold a level, follow a ramp, chase a sinusoid
     -- only shows over the whole episode.
 
-This module used to draw its own console in matplotlib, with its own palette,
-its own projection of the A320 mesh, its own parallax clouds and its own gauge
-layout. That was a second implementation of the same picture, and the two drifted:
-the 2D tasks kept a night-time sky and metres while the 3D ones moved to daylight
-and feet. Everything shared now lives in the kit, and what is left here is the
-composition.
+The palette, mesh projection, graticule and gauge layout live in the shared
+kit (``target_gym.render_aircraft``). This module holds only the composition.
 """
 
 import numpy as np

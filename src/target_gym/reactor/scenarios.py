@@ -27,8 +27,7 @@ DAY_H = 24.0
 LOAD_FOLLOW_DWELL_H = DAY_H  # ours
 BASELOAD_DWELL_H = DAY_H  # ours: each day is a load-follow day at its share
 #: A stream's core burns through its cycle and refuels at the end of its
-#: load-following range, renewed at the range's start (owner, 2026-11-11 and
-#: 2026-11-15; ``ReactorParams.refuels``). At 2.3 to 3.3 ppm a day the range's 90 %
+#: load-following range, renewed at the range's start (``ReactorParams.refuels``). At 2.3 to 3.3 ppm a day the range's 90 %
 #: of 1690 ppm lasts 460 to 660 days.
 #: A stream starts with no ramp of its own window, nothing ahead and full load:
 #: only the stream plans days.
@@ -57,8 +56,8 @@ DEFAULT_DAY = {
     "hold_range": (3.0 * HOUR, 8.0 * HOUR),
 }
 #: A load-follow window's ramp down starts 0.5 to 2 h after its reset, drawn at
-#: reset. ``ReactorParams`` holds the baseload day, the heaviest scenario (owner,
-#: 2026-11-27, the RL research review's H1), so each load-follow row sets it.
+#: reset. ``ReactorParams`` holds the baseload day, the heaviest scenario,
+#: so each load-follow row sets it.
 WINDOW_DAY = {"ramp_down_range": (1800.0, 7200.0)}
 
 
@@ -73,7 +72,7 @@ def _outlasts(lo, hi):
 
 def _one_day_a_visit(row):
     """``row`` drawing load-follow days at the rate that delivers one a visit on
-    average (owner, 2026-11-11), EDF's 39.5 days a year over the load-follow
+    average, EDF's 39.5 days a year over the load-follow
     share's 39.5 visits.
 
     A day drawn while one is under way, from its announcement until its return
@@ -87,7 +86,7 @@ def _one_day_a_visit(row):
     A scoring run pinned to the row (R2) is one endless visit, where a draw rate
     lam delivers lam / (1 + lam busy) days an hour, busy the program's mean
     length; it draws at r / (1 - r busy), r one a 24 h visit, to see the stream's
-    days per load-follow hour (owner, 2026-11-12)."""
+    days per load-follow hour."""
     day = {**DEFAULT_DAY, **row["overrides"]}
     ramp = (1.0 - day["load_min"]) / day["load_ramp_rate"]
     q = _outlasts(*NOTICE_RANGE) * _outlasts(2 * ramp, 2 * ramp)

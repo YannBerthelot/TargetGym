@@ -1,0 +1,9 @@
+{
+ "slot_lateral_range": "m",
+ "e_floor_altitude": "m",
+ "failure_cost": "reward",
+ "rho_floor_tracking": "reward",
+ "rho_floor": "reward",
+ "w_track": "-",
+ "w_lead": "-"
+}

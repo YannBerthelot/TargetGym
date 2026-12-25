@@ -553,44 +553,20 @@ jobs:
         uv run coverage report
 
   large-test:
-    # Closed-loop contracts that still roll the plant out here: PID beats the
-    # best constant action, states stay bounded and physical under extreme
-    # actions, the regimes join. Minutes of rollouts that exercise the baselines
-    # rather than the environments, so they run on merges to main rather than on
-    # every push.
+    # Closed-loop contracts that still roll the plants out: PID beats the best
+    # constant action, states stay bounded and physical under extreme actions,
+    # the regimes join. They exercise the baselines more than the environments,
+    # so they run after a merge rather than on every pull request, and on one
+    # interpreter: controller behaviour does not vary across Python versions.
     #
-    # The MPC-versus-PID contract used to live here and was most of the bill --
-    # profiled, [plane] alone took 836 s of a 19:47 job, and since xdist
-    # parallelises across tests rather than within one, that single test set
-    # roughly 70% of the wall-clock floor and came close to this job's
-    # 30-minute timeout on four slower cores. It is now asserted from
-    # src/target_gym/data/baseline_returns.json, recorded by hand with
-    # scripts/record_baselines.py and guarded by a fingerprint of the physics,
-    # controllers, gains and parameters it was taken against. That moved it into
-    # the fast job above, where it runs on every push and across the whole
-    # matrix instead of once per merge on one interpreter.
+    # The MPC contracts read recorded costs instead (data/baseline_returns.json
+    # and data/protocol_results.json, each guarded by a fingerprint), and run in
+    # the fast job.
     #
-    # One interpreter is enough: what these assert is controller behaviour,
-    # which does not vary across Python versions the way an import or a wheel
-    # does. The grid above is what covers those.
-    #
-    # The floor check (test_mpc_does_not_beat_a_measured_floor) briefly brought
-    # MPC rollouts back here, and the same thing happened: 52 of the suite's 65
-    # core-minutes, and a run killed by this timeout on a four-core runner. It
-    # now reads the MPC's cost from src/target_gym/data/protocol_results.json
-    # under the same fingerprint, and runs in the fast job; one slow test
-    # re-runs the protocol on the pH plant to keep the recording honest.
-    #
-    # 60 minutes: on 2026-10-28 the job reached 87% at 24 minutes and the old
-    # 30-minute limit cancelled it, which reports nothing at all. It runs after
-    # a merge, so the limit never holds up a pull request.
-    #
-    # In shards, as the medium tier runs: unsplit on four workers, with no
-    # compiled program freed, int's tier shut its runner down at 12 minutes and
-    # died again at 51 (run 46648063528, 2026-12-01). The plants compile about
-    # 3.4 GB per process, so each shard runs two workers, frees compiled
-    # programs and runs its solo tests alone. The job "large tests" below is
-    # the one check, the name release.yml's slow check looks for.
+    # Three shards, as the medium tier runs. The plants compile about 3.4 GB per
+    # process, so each shard runs two workers, frees compiled programs and runs
+    # its solo tests alone. "large tests" is the name release.yml's slow check
+    # looks for.
     name: large tests (${{ matrix.shard }}/3)
     needs: records
     if: ${{ !cancelled() && ((github.event_name == 'push' && needs.records.result == 'success') || github.head_ref == 'feat/sensor-noise') }}

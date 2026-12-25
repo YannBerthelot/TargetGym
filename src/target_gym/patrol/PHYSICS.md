@@ -752,3 +752,20 @@ As a continuing plant (`target_gym.stream`) `patrol`, `patrol_range_bearing` and
   stream it keeps the sortie's mass.
 
 In a window nothing changes (PR description: bit-identical, traced and constant).
+
+## The fighter's direct hold: gain placement
+
+The Hornet's hold (`law` 1, `_direct_hold`) places each axis from the plant's own
+response at the AFF point, a damping of 0.8 on every axis.
+
+- Along track, at 0.3 rad/s: a unit of power gives 36.9 kN / 15.1 t = 2.44 m/s^2,
+  so kp = 0.09 / 2.44 per m and kd = 0.48 / 2.44 per m/s.
+- Across track, at 0.4 rad/s, because the bank loop is faster than the engine: a
+  radian of bank gives g, so the lateral demand is 0.16 per m and 0.64 per m/s.
+- Vertically, a climb demand of 0.3 per m.
+- The integrals run at a tenth of the loop's rate.
+- The engine's 2.6 s and the bank loop's 1 s keep each loop's third-order Routh
+  condition (lag x kp < kd) with room.
+
+Checked on training seeds 100-103 [slot loops]: along track at 0.45 and across at
+0.5 each diverge on a seed, while 0.3 and 0.4 hold every one.
