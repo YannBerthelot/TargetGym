@@ -421,7 +421,12 @@ def _select(cond, a, b):
     return jax.tree_util.tree_map(lambda x, y: jnp.where(cond, x, y), a, b)
 
 
-#: Salt for the restart draw's key (``failure_kernel``).
+#: Salt for the restart draw's key (``failure_kernel``). Plants draw a step's
+#: noise from ``fold_in(key, state.time)``, so a restart keyed on the step alone
+#: would reuse the next step's noise key; folding in this salt keeps the two
+#: draws apart. It is a tag, not a seed: ASCII "RSTR", like ``_SENSORS`` and
+#: ``_ACTUATOR``, and far above any step index. The restart stays a pure
+#: function of the episode key and the step, so every run reproduces.
 _RESTART = 0x52535452
 
 
