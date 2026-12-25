@@ -33,7 +33,6 @@ Common API::
 """
 
 import dataclasses
-import inspect
 import itertools
 from functools import partial
 
@@ -596,23 +595,6 @@ def protocol_burn_in(name: str, params) -> int:
     return scored_burn_in(name, params)
 
 
-def window_weights(steps: int, window_start: int, pre_weight: float, horizon: int):
-    """``NewtonMPC`` weights for a plan over the rest of a ``steps``-step
-    episode that the protocol scores from ``window_start``.
-
-    Steps in the window weigh 1 and earlier ones ``pre_weight``: a small
-    weight keeps the approach from being free (a window-only objective is
-    degenerate) without letting it trade against the window. Steps past the
-    episode's end weigh 0, so a plan ``horizon`` long shrinks with the
-    episode. Indexed by the step of the action, which sets the state the
-    step's cost is charged on.
-    """
-    w = np.zeros(int(steps) + int(horizon), dtype=np.float32)
-    w[: int(steps)] = 1.0
-    w[: int(window_start)] = pre_weight
-    return w
-
-
 def _is_v1(params) -> bool:
     return int(getattr(params, "reward_version", 2)) == 1
 
@@ -640,66 +622,6 @@ def _done_value(params, squared: bool = False) -> float:
     if _is_v1(params):
         return 0.0
     return -_failure_units(params, squared)
-
-
-class _PIDRolloutPlan:
-    """``initial_plan_fn`` / ``guide_plan_fn`` that rolls the shipped PID out
-    from the current state over the horizon and hands its action sequence to
-    the planner.
-
-    Starting from, and comparing against, a stabilising controller's plan makes
-    the planner an upper bound over that controller under its own model.
-
-    The PID is cold-started for every rollout, as a controller switched on in
-    this state would be.
-    """
-
-    def __init__(self, env, make_pid, horizon: int, action_dim: int):
-        self.env, self.make_pid = env, make_pid
-        self.horizon, self.action_dim = horizon, action_dim
-        self.reset()
-
-    def reset(self):
-        self._pid = self.make_pid()
-        if hasattr(self._pid, "reset"):
-            self._pid.reset()
-        call = self._pid if callable(self._pid) else self._pid.step
-        self._wants_state = len(inspect.signature(call).parameters) >= 2
-
-    def _act(self, pid, obs, state):
-        call = pid if callable(pid) else pid.step
-        raw = (
-            call(np.asarray(obs), state) if self._wants_state else call(np.asarray(obs))
-        )
-        a = np.reshape(np.asarray(raw, dtype=np.float32), (-1,))
-        return (
-            a[: self.action_dim]
-            if a.shape[0] >= self.action_dim
-            else np.resize(a, self.action_dim)
-        )
-
-    def __call__(self, state, params):
-        env = self.env
-        obs = env.get_obs(state, params)
-        self.reset()
-        pid = self._pid
-        plan = []
-        s = state
-        for _ in range(self.horizon):
-            a = self._act(pid, obs, s)
-            plan.append(a)
-            obs, s, _, term, _ = env.step_env(
-                jax.random.PRNGKey(0), s, jnp.asarray(a), params
-            )
-            if bool(term):
-                break
-        while len(plan) < self.horizon:
-            plan.append(plan[-1])
-        return jnp.asarray(np.stack(plan), dtype=jnp.float32)
-
-
-def _pid_rollout_plan(env, make_pid, horizon: int, action_dim: int):
-    return _PIDRolloutPlan(env, make_pid, horizon, action_dim)
 
 
 def _v2_objective(reward_fn, barrier_fn=None, terms_fn=None, shaping_fn=None):
