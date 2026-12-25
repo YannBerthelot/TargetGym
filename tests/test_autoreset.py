@@ -1,7 +1,8 @@
 """``target_gym.autoreset.step``: gymnax's ``step``, its auto-reset run only
 when an episode ends.
 
-Contract, from gymnax's ``Environment.step`` (gymnax 0.0.9), which it replaces:
+Contract, from gymnax's ``Environment.step`` (gymnax 1.0, which the package requires),
+which it replaces:
 
 - it splits ``key`` into a step key and a reset key, steps with ``step_env``,
   and returns ``(obs, state, reward, terminated, truncated, info)``, with
