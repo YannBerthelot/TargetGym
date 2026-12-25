@@ -108,3 +108,19 @@ def test_a_family_mean_without_spread_keeps_the_shared_noise():
     v = certified.across([one] * 8)
     assert v.mean == pytest.approx(one.mean)
     assert v.se == pytest.approx(one.se, rel=1e-6)
+
+
+def test_a_constant_value_joins_the_alignment_whatever_its_method():
+    # A scenario that costs the same on every episode (boiler_drum's normal
+    # day costs exactly 0) has no error, so measured by MC it still adds only
+    # a constant to every aligned block of RQMC values. Here f_b = -f_a point
+    # by point on one seed's shared scrambles and noise, so a + b + 5 is 5 with
+    # no error: the aligned sum sees it, the bound se_a + se_b would not.
+    a = _value(3, 1.0, 1.0, method="rqmc")
+    b = _value(3, -1.0, -1.0, method="rqmc")
+    const = _value(3, 0.0, 0.0, c=5.0, method="mc")
+    v = certified.combine({"a": a, "b": b, "c": const}, {"a": 1.0, "b": 1.0, "c": 1.0})
+    assert a.se > 0
+    assert v.mean == pytest.approx(5.0)
+    assert v.se == pytest.approx(0.0, abs=1e-9)
+    assert v.df == 7

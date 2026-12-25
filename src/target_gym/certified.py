@@ -38,59 +38,64 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-#: The estimator measured best per task and scenario on tg.score's own cost
-#: (scripts/certified_compare.py, certified_anti_compare.py). wind_turbine's
-#: expected cost is set by rare trip cascades that RQMC's few replicates can
-#: miss, so it is reported on its record's seeds. glass_furnace stays on MC:
-#: RQMC's scripted reset breaks a held reading, and glass holds its batch line
-#: between 30 min samples and its gas chromatograph's heating value between
-#: 4 min results.
+#: The estimator measured best per task and scenario on tg.score's own cost,
+#: by the rule docs/certified-evaluation.md states ("How many episodes"), from
+#: the outputs of scripts/certified_compare.py in evidence/certified_compare
+#: (2026-12-25: each task's reference, 1 024 rollouts per method, 32
+#: replicates; 256 rollouts on the 3D aircraft). A scenario that costs the same
+#: on every episode stays on MC. tests/certified/test_compare_script.py holds
+#: AUTO to those outputs.
 AUTO = {
-    "wind_turbine": "seed_set",
+    # The owner's call ahead of the data (2026-12-25): MC, which reaches 1 %
+    # within a minute per scenario on the re-frozen plant, never tripped in
+    # 1 024 episodes per scenario. Before its re-freeze, rare trip cascades
+    # kept it on its record's seeds.
+    "wind_turbine": "mc",
     "cstr": "rqmc",
     "reactor": "rqmc",
     "hvac": "rqmc+kl",
     "distillation": {"normal": "rqmc+anti", "*": "rqmc"},
-    "glass_furnace": "mc",
+    # Since the scripted reset reads its own state (2026-12-07), RQMC keeps
+    # glass's held readings, but gains only on pull_down.
+    "glass_furnace": {"pull_down": "rqmc", "*": "mc"},
     "overhead_crane": "rqmc",
-    "plane3d_racetrack": "rqmc",
+    "plane3d_racetrack": {
+        "worst_zone": "rqmc+anti",
+        "low_hold_wind": "rqmc+anti",
+        "design_wind_low": "rqmc+anti",
+        "*": "rqmc",
+    },
     "plane3d_heading": "rqmc",
     "plane3d_circle": "rqmc",
     "plane3d_figure8": "rqmc",
     "plane": {
-        "calm": "rqmc",
-        "severe_zone": "rqmc",
-        "wave_headwind_loss": "rqmc",
-        "*": "rqmc+anti",
+        "worst_zone": "rqmc+anti",
+        "long_zone": "rqmc+anti",
+        "heavy_high": "rqmc+anti",
+        "light_low": "rqmc+anti",
+        "*": "rqmc",
     },
     "plane_energy": "rqmc+anti",
     "plane_sine": "rqmc",
     "patrol": "rqmc",
     "patrol_range_bearing": "rqmc",
-    # The reset holds a third of the variance at most (values_at on 128 reset
-    # states, 2026-12-07), so RQMC gains 1.3x at best; MC reaches 1 % in 50.
+    # Not measured: its reset lines the kiln out with a 4 000-step march that a
+    # scripted reset would unroll, and the reset holds a third of the variance
+    # at most (values_at on 128 reset states, 2026-12-07), so RQMC gains 1.3x
+    # at best; MC reaches 1 % in 50 episodes.
     "cement_kiln": "mc",
-    # unstable_cstr (bob, 2026-12-07): RQMC is worth 1.8 to 4.5 MC rollouts on
-    # its events; its normal day cost nothing in 1 024 episodes either way.
-    # Antithetic pairs 0.6 to 2.5x, inside 8 replicates' noise: not used.
-    "unstable_cstr": "rqmc",
-    # ph_neutralization (bob, 2026-12-07): RQMC is worth 1.2 to 2.9 MC rollouts;
-    # antithetic pairs over it 7.1x on normal days, 12.3x on bad days (the
-    # probes' noise cancels in a pair) and 1.8x on buffer loss.
-    "ph_neutralization": "rqmc+anti",
-    # compressor_surge (bob, 2026-12-07): RQMC is worth 9.7 to 90 MC rollouts;
-    # antithetic pairs over it 4.7x on normal days, 1.2x on slow approaches
-    # and 0.18x on fast ones.
+    "unstable_cstr": {"normal": "mc", "*": "rqmc"},
+    "ph_neutralization": {"bad_day": "rqmc", "*": "rqmc+anti"},
     "compressor_surge": {"normal": "rqmc+anti", "*": "rqmc"},
-    # An episode is fixed by its reset (the readings' noise is keyed there), and
-    # RQMC beats MC 1.7x; mirrored pairs lose (0.7x) (2026-12-07).
     "four_tank": "rqmc",
-    # No step noise: an episode is fixed by its reset. RQMC beats MC 12 to 210x
-    # on the costed scenarios; normal and low-load days cost exactly 0.
-    "boiler_drum": "rqmc",
-    # RQMC beats MC 2.7 to 38x; mirrored pairs gain 4.8 and 21x more on the
-    # price days and lose on the others (2026-12-07).
-    "battery": {"price spike": "rqmc+anti", "negative price": "rqmc+anti", "*": "rqmc"},
+    "boiler_drum": {"normal": "mc", "low_load": "mc", "*": "rqmc"},
+    "battery": {
+        "normal": "mc",
+        "wrong estimate": "mc",
+        "price spike": "rqmc+anti",
+        "negative price": "rqmc+anti",
+        "*": "rqmc",
+    },
 }
 __all__ = [
     "AUTO", "Episodes", "Evaluator", "Plant", "Policy", "SLOW_NOISE",
@@ -679,21 +684,27 @@ def _grouped(values: dict) -> dict | None:
     together, so the replicates are independent; under MC (and on a seed set),
     episode ``i`` of each meets the same seed, so with ``r`` the fewest
     episodes, block ``j`` gathers each value's episodes ``i = j mod r``, on
-    seeds no other block meets."""
+    seeds no other block meets. A value equal on every block (a scenario
+    that costs the same on every episode) adds only a constant, so it lines
+    up with any others, whatever its method."""
     if any(v.blocks is None for v in values.values()):
         return None
-    families = {_family(v.method) for v in values.values()}
+    blocks = {k: np.asarray(v.blocks, float) for k, v in values.items()}
+    varying = {k for k, b in blocks.items() if np.ptp(b) > 0}
+    if not varying:
+        varying = set(values)
+    families = {_family(values[k].method) for k in varying}
     if len(families) > 1:
         return None
-    sizes = [len(v.blocks) for v in values.values()]
+    sizes = [blocks[k].size for k in varying]
     r = min(sizes)
     if r < 2 or any(n % r for n in sizes):
         return None
     if families == {"rqmc"} and len(set(sizes)) > 1:
         return None
     return {
-        k: np.asarray(v.blocks, float).reshape(-1, r).mean(axis=0)
-        for k, v in values.items()
+        k: b.reshape(-1, r).mean(axis=0) if k in varying else np.full(r, b[0])
+        for k, b in blocks.items()
     }
 
 

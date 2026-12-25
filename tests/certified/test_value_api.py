@@ -9,8 +9,8 @@ Contract (docs/certified-evaluation.md):
 - ``jit=False`` runs a plain ``policy(obs)`` on the host, one episode at a
   time, as ``tg.score(jit=False)`` does, so NumPy code that cannot be traced
   works; on the same seeds it scores as the same law compiled.
-- ``Evaluator`` under ``"auto"`` builds on every scored task; a task
-  reported on its seed set (wind_turbine) runs ``"mc"`` there.
+- ``Evaluator`` under ``"auto"`` builds on every scored task; a task whose
+  ``auto`` is its seed set runs ``"mc"`` there.
 - A plant whose reset makes other draws than the design model's cannot be
   paired under RQMC: ``gap`` and ``Evaluator`` refuse it (ValueError) before
   anything runs.
@@ -84,13 +84,14 @@ def test_a_numpy_policy_runs_on_the_host_with_jit_false():
     assert host.mean == pytest.approx(compiled.mean, rel=5e-5)
 
 
+# No task's auto is its seed set since wind_turbine's moved to MC (2026-12-25),
+# so the test gives cstr one, as wind_turbine's was from 2026-12-06.
 @pytest.mark.medium
-def test_wind_turbines_auto_evaluator_builds_and_runs_mc():
-    scenario = next(iter(certified.weights("wind_turbine")))
+def test_an_auto_evaluator_on_a_seed_set_task_builds_and_runs_mc(monkeypatch):
+    monkeypatch.setitem(certified.AUTO, "cstr", "seed_set")
     ev = certified.Evaluator(
-        "wind_turbine", tg.make_reference("wind_turbine"), None,
-        scenarios=[scenario], episodes=4,
-    )  # fmt: skip
+        "cstr", tg.make_reference("cstr"), None, scenarios=["normal"], episodes=4
+    )
     out = ev(None, seed=0)["design"]
     assert out.method == "mc" and out.episodes == 4 and np.isfinite(out.mean)
 
