@@ -51,7 +51,7 @@ apart from the seconds spent running.
   `value(task, reference)`, at the defaults of `value`.
 - `Evaluator` over all scenarios at 64 and 256 episodes (the default): the
   build, then two calls.
-- `gap(task, reference, plant, scenario)` at its defaults, on the first plant of
+- `gap(task, reference, plant, scenario)` at the defaults of `gap`, on the first plant of
   the task's `dev` catalogue, and an `Evaluator` with that plant.
 - `values_at` on 64 reset states at 16 episodes each, and a `StateEvaluator` on
   32 states in the middle of the scored window at 64 episodes each: the build,
@@ -66,7 +66,7 @@ On the main scenario, for both policies:
 
 - **Estimators.** `mc`, `rqmc` and `rqmc+anti` on every task, and `rqmc+kl`
   on hvac. A task's `auto` is one of these estimators, except wind_turbine's `seed_set`,
-  which is exact on its seeds and has no interval to check.
+  which is exact on the task's seeds and has no interval to check.
 - **Is the error bar honest?** Sixteen independent replicates per estimator, of
   256 episodes each (seeds 1000 to 1015), through a compiled `Evaluator`. The
   statistic is the ratio of the observed standard deviation of the 16 means to
@@ -84,7 +84,7 @@ On the main scenario, for both policies:
 - **Bias.** The z-score of the pooled replicates' mean against the truth, both
   errors counted. A score beyond 3 in absolute value is flagged. Since the
   replicates run in the compiled `Evaluator` and the truth on `tg.score`'s
-  path, this also checks the one against the other. The values `value` returns
+  path, the bias test also checks the one path against the other. The values `value` returns
   in the timing runs (`auto`, 64 to 1 024 episodes) are checked against the
   truth the same way.
 - **Coverage.** The share of the 16 replicate intervals that hold the truth, at
@@ -157,7 +157,7 @@ unstable_cstr, so the reference's error is 0 there too.
   planned: the six high ratios fall on `rqmc` and `rqmc+anti`, on hvac,
   ph_neutralization, patrol's null policy and plane_sine. Fresh seeds on those
   tasks would tell whether the pattern is real.
-- **Coverage.** The stated intervals hold the truth at their nominal rate once
+- **Coverage.** The stated intervals hold the truth at the nominal rate once
   the multiplier is Student's t at the estimator's degrees of freedom. With
   1.96, an RQMC interval holds the truth about 91 % of the time, as Student's
   law with 7 degrees of freedom predicts. For a 95 % interval on an RQMC
@@ -167,25 +167,25 @@ unstable_cstr, so the reference's error is 0 there too.
   threshold of 3 suits a normal law, but an RQMC error has 7 degrees of
   freedom, and under Student's law 2 % of honest z-scores then lie beyond 3,
   about 2.4 of the 120 RQMC values checked. The two RQMC flags match that
-  count. The third flag is wind_turbine's null policy on its 10 fixed seeds,
+  count. The third flag is wind_turbine's null policy on the task's 10 fixed seeds,
   whose sample error has 9 degrees of freedom: a score beyond 3.3 then has a
   probability of about 1 %.
 - **H3 and H4.** `values_at` agrees with the runs on from each state, in the
-  middle of the window, and its mean over reset states agrees with `value`, on
+  middle of the window, and the mean of `values_at` over reset states agrees with `value`, on
   every task and both policies.
 
 ### Time
 
 `value` at method `auto`, in a fresh process: a first call at 64 episodes, a
 first call at 1 024 episodes (the default; 256 on the plane3d tasks, 10 seeds
-on wind_turbine), the seconds of that call spent compiling, its CPU seconds
+on wind_turbine), the seconds of the 1 024-episode call spent compiling, the call's CPU seconds
 over both threads, and a second identical call in the same process.
 
 <!-- table:value-time -->
 <!-- /table -->
 
 - **`value` compiles on every call.** A second identical call costs as much
-  as the first, because `value` builds and compiles its programs each time.
+  as the first, because `value` builds and compiles a call's programs each time.
   Compiling takes FILL_COMPILE of a call at 1 024 episodes. Episodes are cheap
   next to compiling: on most tasks, 1 024 episodes cost little more than 64.
 - **An `Evaluator` compiles once.** The build compiles every program, and each
@@ -193,10 +193,10 @@ over both threads, and a second identical call in the same process.
   (seeds, parameters, plants), build an `Evaluator` once and call the
   evaluator repeatedly.
 
-Below: the suite value, `value(task, reference)` at its defaults (every
+Below: the suite value, `value(task, reference)` at the defaults of `value` (every
 scenario, weighted); an `Evaluator` over every scenario at 256 episodes per
-scenario, its build and each later call; one `gap` call at its defaults; a
-`StateEvaluator` on 32 states at 64 episodes per state, its build and the
+scenario, the evaluator's build and each later call; one `gap` call at the defaults of `gap`; a
+`StateEvaluator` on 32 states at 64 episodes per state, the build and the
 wall milliseconds per state in a later call.
 
 <!-- table:evaluator-time -->
@@ -204,8 +204,8 @@ wall milliseconds per state in a later call.
 
 ### Is the error bar honest?
 
-The ratio of the observed spread of 16 replicate means to their root mean
-square reported error, for the reference and then the null policy, per
+The ratio of the observed spread of 16 replicate means to the root mean
+square of the 16 reported errors, for the reference and then the null policy, per
 estimator (95 % band: 0.64 to 1.40 for the RQMC estimators, 0.65 to 1.35 for
 MC). The last column is the largest bias z-score of the task's estimators
 against the truth. An empty cell is an estimator not measured on the task; n/a
@@ -213,6 +213,17 @@ is an error of 0.
 
 <!-- table:honesty -->
 <!-- /table -->
+
+Exploratory, not planned: the ratio judges the errors on average, but a single
+call's error scatters too. On most tasks the 16 reported errors of an
+estimator scatter as much as a sample standard deviation with the estimator's
+degrees of freedom (median ratio FILL_SPREAD, field `se_spread` in the data
+file). Where costs are heavy-tailed, the errors scatter 2 to 9 times more: MC
+on patrol's reference (9.2), RQMC on plane_sine's null policy (3.1) and on
+cstr's reference (2.3). On cstr, the 16 RQMC errors at 256 episodes run from
+4e-5 to 3e-4 around an honest average. On such a task one call's error can be
+several times too small or too large, so pool a few calls before trusting a
+small error, as the early-stopping example below does.
 
 ### Precision per CPU second
 
@@ -242,7 +253,7 @@ For the reference, then the null policy. Start: the z-score of the mean of
 deviation of the 32 per-state z-scores and the largest one, or "exact" with
 the largest relative difference where neither side has noise left. Reset
 memory: the median relative change of the value at the middle states when the
-policy's reset memory replaces its own.
+policy's reset memory replaces the policy's own memory.
 
 <!-- table:state -->
 <!-- /table -->
@@ -253,9 +264,9 @@ plant alone. Passing the reset memory, the default of `values_at` when
 For a policy whose memory steers the plant, that value differs: the median
 state's value moves by 7 times on plane3d_circle, 10 times on plane3d_figure8
 and 106 times on plane_sine, where the reference's integrators hold the
-aircraft on its track. For an integral that only trims a steady offset, the
+aircraft on the track. For an integral that only trims a steady offset, the
 move is under 1 % (cstr, hvac, ph_neutralization). The memoryless null policy
-shows no change, as it must. Pass the memory your policy carries at each state,
+shows no change, as a policy without memory must. Pass the memory your policy carries at each state,
 as the critic example below does.
 
 ### Hidden plants
@@ -276,15 +287,15 @@ plant as well), so the gap is exactly 0 and the pairing gain is undefined.
 
 ## Usage examples
 
-Each example runs on its own, on cstr, in under a minute on two cores. Swap in
+Each example runs alone, on cstr, in under a minute on two cores. Swap in
 your task, your policy and more episodes. A policy goes in as `tg.score` takes
-it: `policy(obs) -> action`, or an object with `reset()` and
+a policy: `policy(obs) -> action`, or an object with `reset()` and
 `step(memory, obs) -> (action, memory)` like `tg.make_reference(task)`.
 
 ### Check a learned critic against the oracle
 
 A critic predicts the cost still to come from a state. `values_at` gives the
-true value at a batch of states, with its standard error, so the critic's
+true value at a batch of states, with the value's standard error, so the critic's
 error can be read against the oracle's own noise. Draw the states from your
 policy's rollouts, and pass the policy's memory at each state: the value of a
 state depends on what the policy carries (an integral, a filter), not only on
@@ -364,7 +375,7 @@ window = scored_window(get(task), int(params.max_steps_in_episode))
 length = window.stop - window.start  # value's units: cost per step of the window
 
 obs, state = env.reset_env(jax.random.PRNGKey(0), params)
-action, after = policy.step(policy.reset(), obs)  # the policy's move, its memory after
+action, after = policy.step(policy.reset(), obs)  # the move, and the policy's memory after the move
 keys = jax.random.split(jax.random.PRNGKey(1), n)  # n draws of the step's noise
 step = jax.vmap(env.step_env, in_axes=(0, None, None, None))
 memory = jax.tree.map(lambda m: jnp.stack([m] * n), after)
@@ -388,14 +399,14 @@ print(f"A(s, 10 % smaller move) = {q(0.9 * action) - v:+.6f}")
 ```
 
 Step 0 lies inside cstr's scored window. Where a step falls outside the window,
-its cost counts for nothing. On a task with an edge charge that is not
-credited, pass the store at the window's start as `start_value`.
+the step's cost counts for nothing. On a task with an uncredited edge charge,
+pass the store at the window's start as `start_value`.
 
 ### Compare two policies, paired
 
-Two values estimated apart each carry their own noise. Run both policies on the
+Two values estimated apart carry separate noise. Run both policies on the
 same points and seeds instead, and the difference is measured episode by
-episode: `paired` gives the difference with its standard error.
+episode: `paired` gives the difference with the difference's standard error.
 
 ```python
 # doc: records -- builds a frozen reference
@@ -447,12 +458,12 @@ print(f"{mean:.5f} +- {se:.5f} after {len(means)} calls of 64 episodes")
 ```
 
 Stopping on an estimated error favours calls whose error came out small by
-chance. Asking for at least two calls, each with its own 8 replicates, keeps
-that effect small.
+chance. Asking for at least two calls of 8 replicates each keeps
+the selection effect small.
 
 ### Evaluate on hidden plants
 
-A [hidden plant](transfer-track.md) is the task with its physics perturbed
+A [hidden plant](transfer-track.md) is the task's plant with physics perturbed
 within a catalogue. `gap` measures what moving from the design model to the
 plant costs a policy, both runs on the same seeds, so the gap's error is far
 smaller than either value's. An `Evaluator` with several plants gives every

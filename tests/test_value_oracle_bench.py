@@ -18,9 +18,13 @@ Contract, from the analysis plan in docs/value-oracle-costs.md:
   charge is the store lost between the window's start and the end, a gain
   counted only where the task credits one, nothing once the window is over;
 - ``agreement`` compares state values with runs on from the states: per-state
-  z-scores where either side has an error, the relative difference otherwise.
+  z-scores where either side has an error, the relative difference otherwise;
+- ``se_spread`` is the coefficient of variation of reported errors over the
+  one a sample standard deviation with d degrees of freedom has under a normal
+  law, sqrt(1 - c4^2) / c4 (1 when the errors scatter as expected).
 
-Oracles: sums worked by hand, and scipy's F and t quantiles.
+Oracles: sums worked by hand, scipy's F and t quantiles, and the
+tabled c4 constant (0.9650 for 8 samples, 7 degrees of freedom).
 """
 
 import importlib
@@ -115,3 +119,20 @@ def test_an_error_at_float_rounding_counts_as_no_noise():
     assert math.isnan(a["z"][0])
     assert a["z_sd"] is None and a["max_abs_z"] is None
     assert a["max_rel"] == pytest.approx(1e-7 / 0.1576005, rel=1e-3)
+
+
+def test_equal_errors_have_no_spread():
+    assert bench.se_spread([0.2, 0.2, 0.2], 7) == pytest.approx(0.0)
+
+
+def test_error_spread_is_read_against_a_sample_sd_with_its_dof():
+    # [1, 2]: population sd 0.5 over mean 1.5, a CV of 1/3. A sample sd with
+    # 7 dof has CV sqrt(1 - 0.9650^2) / 0.9650 = 0.2718 (c4 tabled for n = 8).
+    assert bench.se_spread([1.0, 2.0], 7) == pytest.approx((1 / 3) / 0.2718, rel=1e-3)
+
+
+def test_zero_errors_are_left_out_of_the_spread():
+    assert bench.se_spread([0.0, 1.0, 2.0], 7) == pytest.approx(
+        bench.se_spread([1.0, 2.0], 7)
+    )
+    assert bench.se_spread([0.0, 1.0], 7) is None

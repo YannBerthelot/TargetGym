@@ -71,6 +71,20 @@ def honesty(means, ses, dof):
     return {"ratio": ratio, "lo": float(lo), "hi": float(hi), "replicates": r}
 
 
+def se_spread(ses, dof):
+    """The scatter of reported errors over the scatter a sample standard
+    deviation with ``dof`` degrees of freedom has under a normal law (CV
+    sqrt(1 - c4^2) / c4): 1 as expected, more where the costs are heavy-tailed.
+    Errors of 0 are left out; None with fewer than two left."""
+    s = np.asarray([x for x in ses if x > 0], float)
+    if len(s) < 2:
+        return None
+    c4 = math.sqrt(2 / dof) * math.exp(
+        math.lgamma((dof + 1) / 2) - math.lgamma(dof / 2)
+    )
+    return float(s.std() / s.mean() / (math.sqrt(1 - c4**2) / c4))
+
+
 def coverage(means, ses, truth, mult):
     """The share of intervals mean +- mult se that hold ``truth``."""
     m, s = np.asarray(means, float), np.asarray(ses, float)
@@ -628,6 +642,7 @@ def _replicates(rows, method, episodes, truth):
         "rms_se": rms,
         "episodes": episodes,
         "honesty": honesty(c["means"], c["ses"], dof),
+        "se_spread": se_spread(c["ses"], dof),
         "trip_rate": float(np.mean([r["trip_rate"] or 0.0 for r in rows])),
     }
     if truth is not None:
