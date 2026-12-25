@@ -236,19 +236,24 @@ whose error is below that noise cannot be told apart from the truth with these
 episodes. On cstr under the cstr reference a state fixes the whole episode, so
 the oracle's noise is 0 here (see what V(s) conditions on, below).
 
-**What V(s) conditions on.** It is the value given the whole simulator state,
+**What V(s) conditions on.** V(s) is the value given the whole simulator state,
 hidden parts included: filter and disturbance states, a hidden plant's
-perturbations, and on the reactor the run's whole future, which the stream
-draws at its reset. The state also fixes the instruments' future noise: every
+perturbations, and on the reactor the run's whole future, drawn by the
+reactor's stream at the reset. The state also fixes the instruments' future noise: every
 reading's noise (and any actuator scatter) is keyed by the state's
 `sensor_key`, drawn once at the reset, so the runs from one state meet the
 same measurement noise. On the reactor, and on cstr and distillation under
-their references, V(s) is a single deterministic run, and its `se` is 0: that
+the tasks' references, V(s) is a single deterministic run with `se` 0: that
 error leaves out the noise the state fixes. `resample_noise=True` draws a fresh
 `sensor_key` for each run instead, so V averages over the instruments' future
-noise (a reading held at `t` is drawn afresh too); the default is unchanged. A
-critic that sees only observations estimates the average of V over the states
-its observations allow, not V(s) itself. To compare fairly:
+noise (a reading held at `t` is drawn afresh too); the default is unchanged.
+The difference can matter: on distillation under the distillation reference,
+the instruments' future noise moves one run by about 0.11 % of V, nearly as
+much as V differs between reset states (0.13 %), and the default value sits a
+median 0.075 % from the noise-averaged one, 5 of the averaged value's standard
+errors (16 reset states, 64 runs each, 2026-12-26). A critic that sees only
+observations estimates the average of V over the states the critic's
+observations allow, not V(s) itself. To compare fairly:
 
 - draw the states from your own policy's rollouts at the same scenario
   parameters;
