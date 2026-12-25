@@ -9,6 +9,13 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### Fixed
+
+- `score_policy` reported `plane3d_racetrack`'s altitude band as RVSM's +-65 ft.
+  The hold flies below RVSM airspace and has scored the ACS holding band of
+  +-100 ft since `plane3d_racetrack-v8`, so the report now gives +-100 ft. The
+  band is a report and moves no score or record.
+
 ## [0.9.0] - 2026-12-22 (beta)
 
 0.9.0 is a beta, as 0.8.0 was. The scored suite grows from five tasks to eleven:

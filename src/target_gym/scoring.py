@@ -158,6 +158,11 @@ CONSUMPTION: dict = {}
 
 _RVSM = 65.0 * 0.3048  # m
 _RVSM_BAND = "+-65 ft about an acquired altitude, 14 CFR 91 App. G, 2(c)(2)(i)"
+_HOLD = 100.0 * 0.3048  # m
+_HOLD_BAND = (
+    "+-100 ft holding at altitude, ACS IR.III.B.S4: the hold flies below RVSM "
+    "airspace (owner, 2026-11-08, plane3d/PHYSICS.md)"
+)
 _ALTITUDE_BAND = "the autopilot's +-20 m altitude tolerance, plane/PHYSICS.md"
 _SLOT_BAND = "AFF's 10 ft one sigma on the Hornet, NASA/TM-2002-210729"
 
@@ -172,7 +177,7 @@ SPEC_BAND = {
     "plane_sine": ((_RVSM,), _RVSM_BAND),
     "plane3d_heading": ((_RVSM,), _RVSM_BAND),
     "plane3d_circle": ((_RVSM,), _RVSM_BAND),
-    "plane3d_racetrack": ((_RVSM,), _RVSM_BAND),
+    "plane3d_racetrack": ((_HOLD,), _HOLD_BAND),
     "patrol": ((3.048,), _SLOT_BAND),
     "patrol_range_bearing": ((3.048,), _SLOT_BAND),
     "wake_surf": ((30.0,), "ours: a span across the wake (patrol/PHYSICS.md)"),
