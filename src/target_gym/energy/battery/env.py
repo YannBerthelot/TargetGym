@@ -89,7 +89,7 @@ class BatteryParams(EnvParams):
     T_bms_curve: float = 25.0  # degC
     #: Where the BMS recalibrates on the OCV, true SoC: the LFP plateau runs from
     #: roughly 20 % to 80 % (ARX-LFP), and past either end the curve's knee lets
-    #: the BMS correct its estimate (owner, 2026-11-11). A stream sets them; a
+    #: the BMS correct its estimate. A stream sets them; a
     #: window's (-1, 2) are never reached, so its estimate drifts from the reset.
     knee_soc: Tuple[float, float] = (-1.0, 2.0)
 
@@ -427,7 +427,7 @@ def compute_next_state(
 
     # The BMS recalibrates on the OCV once the cells leave the plateau: the error
     # is drawn afresh from the family's spread as they enter a knee, and the
-    # drift counts from the last step there (owner, 2026-11-11).
+    # drift counts from the last step there.
     lo_knee, hi_knee = p.knee_soc
     in_knee = (soc <= lo_knee) | (soc >= hi_knee)
     entered = in_knee & (state.soc > lo_knee) & (state.soc < hi_knee)

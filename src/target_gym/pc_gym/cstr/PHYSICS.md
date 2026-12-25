@@ -5,7 +5,7 @@ A PARSEX-like member of the jacketed exothermic CSTR family (charter Amendment
 A to B, cooled through a jacket by fresh cooling water. `REALITY.md` here is the
 family's record, sources [S1] to [S12].
 
-**Status.** Version 8 (owner, 2026-11-24): the reactor is run for what it makes.
+**Status.** Version 8: the reactor is run for what it makes.
 With the feed as a second move, the cooling's limit and the interlock come into
 play, and what practice does when the cooling saturates, cut the feed [S13],
 becomes the job.
@@ -14,7 +14,7 @@ becomes the job.
 whose first answer to a feed cut is to heat.** The jacket has its own energy
 balance and holdup. The feed is colder than the reactor, so less of it cools
 less at once and reacts less only later. Fouling is not modelled: it acts over
-weeks and has no measured rate (owner's decision).
+weeks and has no measured rate.
 
 ---
 
@@ -148,7 +148,7 @@ made = q (C_Af - C_A),   nameplate = q_max C_Af
 ```
 
 One unit throughout, so no price is needed. Nothing pulls toward the setpoint
-inside the band (owner, 2026-11-24).
+inside the band.
 
 | parameter | value | source |
 | --- | --- | --- |
@@ -185,7 +185,7 @@ restated on the family (Amendment 3):
 | Runaway trips the interlock | [S3] | pass |
 | Starts at rest on its setpoint | rule 17 | pass |
 
-**T8, how it is read (owner, 2026-11-23).** Open loop the design point is an
+**T8, how it is read.** Open loop the design point is an
 underdamped oscillator: poles at -0.0197 +- 0.0465i per min (a period of
 135 min, damping 0.39) and the jacket's at -0.53 per min. A cooling step
 overshoots its final value by 25 %, peaks at 58.5 min and stays within 5 % of
@@ -216,7 +216,7 @@ would release [S1]; the model is that reaction.
 **D5. The catalyst loss is a decay, not S1's step.** S1's 40 % loss was
 instantaneous, which its authors say "is not likely to occur" in operation,
 where activity "is always expected to decay throughout the operation"
-[S1, p. 6]. The owner chose the decay (2026-11-09): the same 40 % falls
+[S1, p. 6]. The decay is linear: the same 40 % falls
 linearly over 90 min. No source gives a rate inside a 4 h window (real
 deactivation runs over a catalyst's life), so the rate is ours under the family
 ruling: the slowest that ends inside the episode from the window's latest
@@ -228,8 +228,7 @@ loss is 64 to 75 g/s, above the 40 g/s floor.
 (ours) needs 179 g/s of water against the valve's 136. Bayer's cooler held its
 temperature only while the feed stayed under a limit [S3, PDF pp. 36-37]. Past
 it, practice cuts the feed [S13, p. 436], which this version can, so the
-scenario is one a feed cut could hold. The reference does not (owner,
-2026-11-24: reported unheld). S13's high-temperature override on the feed (a
+scenario is one a feed cut could hold. The reference does not (reported unheld). S13's high-temperature override on the feed (a
 low select 0.1 K under the band's top, tuned by a bump test and SIMC) was tried
 and held none of the three upsets: all 30 upset episodes still left the band
 at every set point. It cost about 5 % less in this build-up and 43 % more in
@@ -264,7 +263,7 @@ past the throughput asked for. Both take the valves over where the reset left
 them.
 
 Its recipe is `tune_cstr` in `scripts/tune_process_experts.py`, run on version 8
-at the three noise levels (owner, 2026-11-24):
+at the three noise levels:
 
 1. The temperature loop. In manual with both valves held, the water at 80 % of
    its span so a bump has room and the feed's temperature at the middle of its
@@ -276,11 +275,11 @@ at the three noise levels (owner, 2026-11-24):
 3. The two set points, on the scored plant's normal day. On a grid fixed before
    any run (the valve at 99, 98, 95 and 90 %; the temperature in tenths of a
    kelvin under the band's top, down to its centre), the cheapest at which no
-   deciding training seed leaves the band or trips (owner's rule, 2026-11-23).
+   deciding training seed leaves the band or trips.
 4. Where no set point keeps the band, the valve position loop's closed-loop
    time doubles (60, then 120 dead times) and step 3 runs again. If none does,
    the last rung ships with the seeds it lost (C9). The project's own rule, a
-   fixed step at every level (owner, 2026-11-24). It matters at half the
+   fixed step at every level. It matters at half the
    noise, where the loop's dead time, read off the noise band, is 1.9 min
    against 2.6 at the scored level, and 30 of them make a loop that swings
    with the temperature loop.
@@ -305,7 +304,7 @@ feedforward, the cascade and a second temperature loop on the feed were each
 tried under the valve position loop and leave the band at every set point,
 the last because a feed cut first heats the reactor.
 
-**The reference does not hold the three upsets** (owner, 2026-11-24: report
+**The reference does not hold the three upsets** (report
 them as unheld). On the ladder's seeds every candidate set point leaves the
 band on all ten seeds of `catalyst_loss`, `feed_buildup` and `cooling_loss`, on
 both rungs, so they do not constrain the placement. The kept rung is the PI,
@@ -318,7 +317,7 @@ trips.
 
 ## 11. Oracle needs
 
-No oracle on the shared solver ships with version 8 (owner, 2026-11-24): the
+No oracle on the shared solver ships with version 8: the
 charter's MPC line reads "not measured", and room and saving do not use it.
 The foresight ceiling's pieces are in `oracle.py`: the smooth term (the
 production lost) and, as margins, the band's two edges and the interlock,
@@ -378,8 +377,7 @@ keeps the lag and the dead time.
 
 ## Written exception to check 2
 
-The credibility check on a sourced real figure has nothing to read here. The
-owner accepted a class exception on 2026-11-06: no published figure could be
+The credibility check on a sourced real figure has nothing to read here. A class exception applies: no published figure could be
 found or opened after two searches with a re-fetch check
 (docs/proposals/industrial-fixes.md).
 
@@ -423,7 +421,7 @@ behaviour test of its own.
 **Cold review (charter B8, 2026-11-23).** A fresh reader was given REALITY.md,
 then the task only, and made 13 findings. One was fixed from the record: the
 window started with the water valve at its top, with no cooling left at the
-first step; it now starts at 95 % [S13]. One stays open as the owner's: the
+first step; it now starts at 95 % [S13]. One stays open: the
 band is a cliff with no pull to the setpoint inside it, so the score invites
 riding its upper edge. The rest are deviations or numbers of ours stated above:
 the trip's 4 h and instant restart, where the record's runaways end in rupture;

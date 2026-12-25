@@ -110,7 +110,7 @@ class UnstableCSTRParams(EnvParams):
     #: one grade, its setpoint.
     grades: Tuple[float, ...] = (0.0,)
 
-    # ---- Score (the owner's pick, 2026-12-06: kg of polymer) ----
+    # ---- Score (kg of polymer) ----
     # The job is polymer on grade [L1, p. 3]: the grade rides on the zone's
     # temperature. A second with the zone more than ``T_band`` from its
     # setpoint loses the second's design production (``design_production``),

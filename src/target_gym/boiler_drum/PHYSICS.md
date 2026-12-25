@@ -1,20 +1,20 @@
 # Boiler drum: model, sources, limits and deviations
 
-Version 5, rebuilt on 2026-11-08 under charter Amendments 1 to 3. The plant
+Version 5, under charter Amendments 1 to 3. The plant
 record is `REALITY.md`, and its cold review `COLD_REVIEW.md`. Source tags
 [S1] to [S23] are REALITY.md's. Under Amendment 3 the task represents the drum
 boiler family, not one unit: its numbers come from P16-G16 where S1 gives
-them, and the rest are labelled "ours" with the family's range. Nothing here is compared with an earlier
-version of the task (rule 11).
+them, and the rest are labelled "ours" with the family's range. Nothing here is
+compared with an earlier version of the task (rule 11).
 
-## Status: Extra, as solved (charter J5), 2026-11-24
+## Status: Extra, as solved (charter J5)
 
-The owner's decision: boiler_drum leaves the core pool as a solved task. It is
+boiler_drum leaves the core pool as a solved task. It is
 out of the headline (J4) and of the capability claims; its plant, expert,
 oracle, scenarios and tests stay. In code it is `EnvSpec.extra` on the registry
 entry, so `registry.benchmark_specs()` leaves it out, and its capability tags
 are empty (`suite.CAPABILITIES`), as every Extra task's are. The reasons, all
-measured in the review of 2026-11-23 (sections 5 and 7):
+measured in the cold review (sections 5 and 7):
 
 - **The reference pays nothing on a normal day.** The ladder's cascade rung
   costs zero on 64 of 64 `normal` and `low_load` seeds and never trips in any
@@ -137,7 +137,7 @@ S1's own fits around 10 MPa, which the scan does not print legibly.
 | `level_trip_high` | +0.254 | m | [S20], "Drum Level HH (+254 mm)" |
 | `level_trip_delay` | 10 | s | [S9] items 23 and 24, "for more than ten seconds"; [S21] on why trips are delayed |
 | `restart_steps` | 4500 | steps | [S17] Table 1, hard coal hot start 2.5 to 3 h, low end, at 2 s steps; one plant's trips came back in 0.87 to 11.3 h (REALITY.md [ST1]) |
-| `restart_load` | 0.25 | of nominal steam | [S17] Table 1, hard coal minimum load 25 to 40 %, low end: the minimum fire a hot restart relights at (owner, 2026-11-11) |
+| `restart_load` | 0.25 | of nominal steam | [S17] Table 1, hard coal minimum load 25 to 40 %, low end: the minimum fire a hot restart relights at |
 | `failure_cost` | 4.267 | GBP per step | `q_steam_nominal` for one 2 s step, at `steam_rate` and `imbalance_price`: the generation a restart does not make |
 | `e_floor_level`, `e_floor_pressure` | 2.67e-3 m, 0.05 bar | - | Ours, read only by the time-in-band KPI tables, never by the score |
 | `delta_t` | 2 | s | Ours: S1 logged at 0.1 Hz and shows the swell within one or two samples, so 2 s resolves it |
@@ -165,7 +165,7 @@ off the plan, resting on plan costs a learner `0.047 sqrt(2 / pi) * 2e-3 =
 
 A trip charges `restart_steps * failure_cost = GBP 19,203`, the generation of
 840 t of nominal steam over a 2.5 h hot start. The unit restarts hot
-(`restart_plant`; long-strata R8, owner 2026-11-11): purged and relit at nominal
+(`restart_plant`; long-strata R8): purged and relit at nominal
 pressure and normal water level, on minimum fire (`restart_load`, 25 % of
 nominal steam), while the plan it tripped on carries on. The turbine then
 reloads at the plan's ramp rate: the valve passes the smaller of the plan and
@@ -221,8 +221,7 @@ the plan ramps once to another load, 5 to 15 minutes in. The suite
 **Weights (charter J4).** Each scenario's real operating time, in hours a year
 (`scenarios.py`): normal 5600, low load 1600, industrial swing 800, ID fan
 runback 1.4, feed pump trip 2.8. The normal, low-load and swing hours are ours,
-with the family ranges in `scenarios.py`. The bad days are sourced (owner,
-2026-11-11): one plant's event log shows 0.5 ID fan runbacks and about 1 feed
+with the family ranges in `scenarios.py`. The bad days are sourced: one plant's event log shows 0.5 ID fan runbacks and about 1 feed
 pump trip a unit-year, each holding 2.775 h (REALITY.md [ST1]; EPRI's 1978 survey
 gives 0.75 to 1.25 feed pump failures a unit-year, [ST2]). One plant is a thin
 base. The bad days weigh 0.06 % of the headline together, so it
@@ -246,8 +245,7 @@ window's events, and the scenario's event starts through `start_event`:
 - While a runback still holds the load down the unit master takes no new
   event (ours). An upset keeps it busy about 3 h, longer than a visit's mean,
   so a visit draws upsets at 1.06 an hour, the rate at which a visit that
-  starts with none under way delivers one on average (owner, 2026-11-11;
-  `scenarios.py`); one draw a visit delivered 0.6. A quarter of the visits
+  starts with none under way delivers one on average (`scenarios.py`); one draw a visit delivered 0.6. A quarter of the visits
   then bring no upset and a fifth bring two or more.
 - A scoring run pinned to an upset row keeps these draws and delivers 0.25
   upsets an hour, 0.71 of the stream's 0.36. A long upset regime hosts at most
@@ -400,8 +398,7 @@ same"). The test first stepped 10 % of the current load, which swells less at
 low load (20, 22, 24 mm at 50, 75, 100 %); with the same step at every load
 the plant passes unchanged.
 
-Test 5 is a known deviation (rule 13), kept as a strict-xfail finding (owner,
-2026-11-12). It rests on one source [S14]: the level drop on a load decrease
+Test 5 is a known deviation (rule 13), kept as a strict-xfail finding. It rests on one source [S14]: the level drop on a load decrease
 "is typically much smaller" and "of shorter duration" than swell, because
 shrink "does not disrupt the natural convection circulation of the boiler as
 completely". That circulation disruption on a pressure drop is not in S1's

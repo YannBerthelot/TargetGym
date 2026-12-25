@@ -327,7 +327,7 @@ polymerisation reactors held within a degree for molecular weight.
   through side reactions, with no figure in degrees (a Control Global batch
   reactor checklist, ethylene oxide and polyisobutylene patents).
 
-The band stays ours (owner, 2026-11-24 and 2026-11-25).
+The band stays ours.
 
 - [S13] A. Reyes-Lua, C. Zotica, S. Skogestad, "Optimal Operation with Changing
   Active Constraint Regions using Classical Advanced Control", Preprints, 10th

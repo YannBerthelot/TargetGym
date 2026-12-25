@@ -80,8 +80,7 @@ class BoilerDrumParams(EnvParams):
     #: Table 1, p. 47; REALITY.md [S17]), at 2 s steps.
     restart_steps: int = 4500
     #: The load a trip's hot restart fires for once relit, as a fraction of
-    #: nominal steam: minimum fire (ours, the family's low-load floor; owner,
-    #: 2026-11-11). The policy takes the unit back to its plan from there.
+    #: nominal steam: minimum fire (ours, the family's low-load floor). The policy takes the unit back to its plan from there.
     restart_load: float = 0.25
     #: The generation a restart step does not make, in GBP: nominal steam for
     #: one step, over the steam rate, at the imbalance price.
@@ -217,7 +216,7 @@ class BoilerDrumState(EnvState):
     plan_t0: jnp.ndarray = struct.field(default=0, kw_only=True)
     # After a trip's restart the turbine reloads: the most the valve passes at
     # p_nominal, kg/s, rising at the plan's rate until it meets the plan. 1e9
-    # when not reloading, as in every window (owner, 2026-11-11).
+    # when not reloading, as in every window.
     pickup: jnp.ndarray = struct.field(default=1.0e9, kw_only=True)
     # How long the level has stayed past each trip, s (``level_trip_delay``).
     time_high: jnp.ndarray

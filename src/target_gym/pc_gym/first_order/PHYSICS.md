@@ -133,13 +133,13 @@ deterministic given the sampled setpoint, and linear. It shares none of the
 properties — partial observability, irrecoverable states, non-minimum phase,
 transport delay — that the rest of the suite exists to pose.
 
-### Transfer track: parked, reason (a) (owner, 2026-12-07)
+### Transfer track: parked, reason (a)
 
 The lens program gives each task a hidden plant and a certified value, or parks
-it. The owner parked first_order under reason (a), "Park under (a)": the job is
+it. first_order is parked under reason (a): the job is
 synthetic, so no sourced error belongs to it as a plant.
 
-The probe that decided it (2026-12-07) stepped the shipped expert by hand, since
+The probe that decided it stepped the shipped expert by hand, since
 first_order has no frozen reference and never gets one. It ran 256 episodes on
 paired keys against 8 plants per split at levels 1 to 3, with the two generic
 classes that have a published spec:
@@ -259,7 +259,6 @@ A plant resting exactly on target pays 0.034 per step in measured reward,
 
 ## Written exception to check 2
 
-The credibility check on a sourced real figure has nothing to read here. The owner
-accepted a class exception on 2026-11-06: no published figure could be found or opened
+The credibility check on a sourced real figure has nothing to read here. A class exception applies: no published figure could be found or opened
 after two searches with a re-fetch check. The plan in docs/proposals/industrial-fixes.md
 says what was tried.

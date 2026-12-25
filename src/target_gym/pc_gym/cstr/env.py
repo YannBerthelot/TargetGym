@@ -86,8 +86,7 @@ class CSTRParams(EnvParams):
     #: The normal day's reactor temperature, 58 C [S1, Tables 3, 4].
     T_setpoint: float = 331.15  # K
     #: Product made more than this from the setpoint is off-spec. Ours: no
-    #: tolerance was found (REALITY.md, third and fourth searches); flat inside
-    #: (owner, 2026-11-24).
+    #: tolerance was found (REALITY.md, third and fourth searches); flat inside.
     T_band: float = 1.0  # K
     #: Minutes a setpoint move takes. Derived: S1's closed loop took about an
     #: hour to carry its 2 C move to its peak [S1, Fig. 2]. A band that jumped
@@ -355,7 +354,7 @@ def made(state: CSTRState, params: CSTRParams):
 def compute_reward_terms(state: CSTRState, params: CSTRParams, xp=jnp, tripped=None):
     """The reward's additive cost terms, each >= 0 (``target_gym.reward``), in
     fractions of the nameplate's production per step: what was not made, what
-    was made outside the band [S13; owner, 2026-11-24], and the interlock trip.
+    was made outside the band [S13], and the interlock trip.
 
     ``tripped`` overrides the trip check on ``state``, for a measured copy,
     whose noise must not fire or hide a trip (``base.measured_reward``).

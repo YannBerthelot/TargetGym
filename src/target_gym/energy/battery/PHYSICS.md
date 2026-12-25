@@ -1,8 +1,8 @@
 # Grid battery: model, sources, limits and deviations
 
-## Status: Extra (charter rule 5, D4), 2026-11-15
+## Status: Extra (charter rule 5, D4)
 
-The owner's decision: battery leaves the core pool for 0.8.0. It is out of the
+battery leaves the core pool for 0.8.0. It is out of the
 headline (J4) and the capability claims; its plant, expert, oracle and tests
 stay. In code it is `EnvSpec.extra` on the registry entry, so
 `registry.benchmark_specs()` leaves it out, and its capability tags are empty
@@ -35,7 +35,7 @@ v6 plant during the re-record pass (docs/proposals/re-record-pass.md, step 5):
 A future frequency-response task could start from this plant: a service whose
 cost charges the delivered response, not the energy traded around it.
 
-Version 5, 2026-11-08, under charter Amendments 1 to 3. The plant record is
+Version 5, under charter Amendments 1 to 3. The plant record is
 `REALITY.md`, its cold review `COLD_REVIEW.md`. Source tags (NESO-ST, ARX-LFP,
 EMAPS-GB, ...) are REALITY.md's. The task represents a family (rule 19): grid
 LFP units selling a frequency service under GB-style rules. Nothing here is
@@ -149,7 +149,7 @@ r  = clip(x, -1, 1),   dS/dt = r - m
 | `T_cell_start` | 25 | degC | TESLA-MP2XL rating temperature |
 | `soc_error_std` | 0.075 | - | MPS-ACCURE, +-15 % read as 2 sigma; ours within the family's 0 to 40 % |
 | `soc_drift_rate` | 8.27e-8 | 1/s | MPS-ACCURE, 10 % after 14 days; the random sign is ours |
-| `knee_soc` | -1, 2 (window); 0.20, 0.80 (stream) | - | The plateau's ends, ARX-LFP's "roughly SOC 20% to 80%"; that the BMS corrects right there is ours, family range 0.05 to 0.34 and 0.80 to 0.93 from gauge practice on LiFePO4 (REALITY.md [ST1], [ST2]) (owner, 2026-11-11: it recalibrates at a knee) |
+| `knee_soc` | -1, 2 (window); 0.20, 0.80 (stream) | - | The plateau's ends, ARX-LFP's "roughly SOC 20% to 80%"; that the BMS corrects right there is ours, family range 0.05 to 0.34 and 0.80 to 0.93 from gauge practice on LiFePO4 (REALITY.md [ST1], [ST2]) (it recalibrates at a knee) |
 | `soc_temp_coeff` | 0.0051 | 1/degC | ARX-LFP Fig. 5 |
 | `T_bms_curve` | 25 | degC | ARX-LFP, the 25 degC curve |
 | `reserve_fraction` | 0.4 | - | NESO-SOE sec. 3, DR |
@@ -286,7 +286,7 @@ did the true charge reach empty or full.
 | 8 | Exact follower returns less the losses | +-20 % | 0.01996 against 0.02001 | Pass |
 | 9 | Energy rule timed and priced, not a trip | exact | 48/50, then 50/50; 0.7 then 0.9 | Pass |
 | 10 | Step resolves the service | <= 1 s | 1 s | Pass |
-| 11 | Hornsdale contingency droop | dropped | - | Removed (owner, 2026-11-08) |
+| 11 | Hornsdale contingency droop | dropped | - | Removed |
 | 12 | Cycle life | <= 3.33e-5 per cycle | 0 | Pass, because fade is not modelled |
 | 13 | PJM score on a normal day | >= 0.75 | 0.885 | Pass |
 | 14 | Gate-closure delay, the named property | 3600 to 5400 s | 5399, 4800 and 3601 s, decided at 1, 600 and 1799 s into a period | Pass |

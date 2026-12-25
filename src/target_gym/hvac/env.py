@@ -53,8 +53,7 @@ class HVACParams(EnvParams):
     lambda_at: float = 4.5  # A_tot / A_floor (standard value)
     # The TABS slab is a node of its own (below), so the 5R1C mass is what is
     # left beside it: ISO 13790's "light" class, whose figure does not count
-    # massive floors, not the "medium" class (165 kJ), which does (owner,
-    # 2026-11-25).
+    # massive floors, not the "medium" class (165 kJ), which does.
     f_class: float = 2.5  # A_m / A_floor, "light" construction class
     cm_per_area: float = 110_000.0  # J/(K.m^2), "light" class
     h_is: float = 3.45  # W/(m^2.K) air <-> surface film
@@ -64,8 +63,7 @@ class HVACParams(EnvParams):
     A_wall: float = 120.0
     U_wall: float = 0.28  # W/(m^2.K), modern insulated wall
     # A top storey, with its roof: without it the plant fails the slab time
-    # constant [10] and setback recovery [15] tests at the light mass (owner,
-    # 2026-11-26).
+    # constant [10] and setback recovery [15] tests at the light mass.
     A_roof: float = 150.0
     U_roof: float = 0.18
     A_window: float = 25.0
@@ -125,8 +123,7 @@ class HVACParams(EnvParams):
     T_out_amplitude: float = 5.0  # C, half daily swing
     T_out_noise_std: float = 3.0  # C, OU deviation std
     #: How fast the outdoor mean moves to a new regime's at a stream's switch, s:
-    #: a first-order lag, as a weather front takes hours to pass (ours, 6 h; owner,
-    #: 2026-11-11). A window never switches, so its mean holds ``T_out_mean``.
+    #: a first-order lag, as a weather front takes hours to pass (ours, 6 h). A window never switches, so its mean holds ``T_out_mean``.
     T_out_mean_tau: float = 6.0 * 3600.0
     solar_peak: float = 175.0  # W/m^2 on the glazing at noon
 
@@ -151,7 +148,7 @@ class HVACParams(EnvParams):
 
     # ---- Time discretization ----
     delta_t: float = 900.0  # s (15 min)
-    #: Twelve days (owner, 2026-11-24): three burned in, seven scored of the two
+    #: Twelve days: three burned in, seven scored of the two
     #: weeks a heating curve is judged over [11, p. 1], and the ceiling's two-day
     #: tail (``scenarios.hvac_evaluation``).
     max_steps_in_episode: int = 1152
@@ -163,7 +160,7 @@ class HVACParams(EnvParams):
     # kelvin-hour outside the band or of floor above 29 C. The heat the mass and
     # the slab are short at the scored window's end against its start is charged
     # once by the evaluation, at the dearest price heat can cost
-    # (``stored_value``, ``evaluation.Evaluation.edge_charge``; owner, 2026-11-27).
+    # (``stored_value``, ``evaluation.Evaluation.edge_charge``).
     reward_version: int = 5
     #: Spanish 2.0TD energy prices, EUR/kWh, one retailer's offer (REALITY.md
     #: [19]): valle 00:00 to 08:00, llano 08:00 to 10:00, 14:00 to 18:00 and
@@ -174,8 +171,8 @@ class HVACParams(EnvParams):
     #: The floor surface's price, the share of an hour's work charged per
     #: kelvin-hour of floor above its limit: 2 %, as the room lost per K above
     #: 25 C (Seppanen and Fisk 2005, REALITY.md [20]). Ours for the floor, which
-    #: no controller comes near, so it only has to make crossing it never pay
-    #: (owner, 2026-11-28). The room is priced by the published curve
+    #: no controller comes near, so it only has to make crossing it never pay.
+    #: The room is priced by the published curve
     #: (``work_lost``).
     productivity_per_K: float = 0.02
     #: Office occupants per m^2: 10 m^2 a person, a single office's default in
@@ -200,7 +197,7 @@ class HVACParams(EnvParams):
     def comfort_price(self):
         """Euros per occupied kelvin-hour of floor above its limit:
         productivity_per_K of an hour's work (0.02 x 477 = 9.54 for the member),
-        the project's own price (owner, 2026-11-28)."""
+        the project's own price."""
         return self.productivity_per_K * self.work_price
 
 
@@ -381,8 +378,7 @@ def slab_conductances(params: HVACParams):
     ``H_slab``: core to room through the floor face (half the slab, the
     carpet, the floor's coefficient) and the ceiling face (half the slab, the
     ceiling's coefficient): both faces of a TABS slab heat the zone, as in
-    [9]'s simulated mid-floor room, kept on the top storey (owner,
-    2026-11-26).
+    [9]'s simulated mid-floor room, kept on the top storey.
     ``m_c``: the water flow's heat capacity rate.
     """
     p = params
@@ -655,7 +651,7 @@ def performance(T_air, xp=jnp):
 def work_lost(T_air, params: HVACParams, xp=jnp):
     """The share of an hour's work the room loses at ``T_air``: nothing inside
     the band, and outside it the curve's fall from the band's nearest edge,
-    ``P(edge) - P(T)`` (owner, 2026-11-28)."""
+    ``P(edge) - P(T)``."""
     p = params
     below = performance(p.band_low, xp) - performance(xp.minimum(T_air, p.band_low), xp)
     above = performance(p.band_high, xp) - performance(
@@ -755,8 +751,8 @@ def shortfall_price(params: HVACParams):
     tariff over the lowest COP its heat pump reaches in the valve's supply range.
     The COP rises with the supply up to 5 K over the brine and falls after, so
     its lowest is at an end of the range: at ``T_supply_max`` here. No heat the
-    plant buys costs more, so a store left short at this price never pays (owner,
-    2026-11-27; PHYSICS.md section 5)."""
+    plant buys costs more, so a store left short at this price never pays
+    (PHYSICS.md section 5)."""
     p = params
     dearest = jnp.maximum(jnp.maximum(p.price_valle, p.price_llano), p.price_punta)
     cop = jnp.minimum(
@@ -768,7 +764,7 @@ def shortfall_price(params: HVACParams):
 def stored_value(state, params: HVACParams):
     """The store's value in euros: its heat above 0 C at ``shortfall_price``. An
     evaluation charges what it is short at the scored window's end against the
-    window's start, and nothing for a fuller store (owner, 2026-11-27)."""
+    window's start, and nothing for a fuller store."""
     return shortfall_price(params) * stored_heat(state.T_mass, state.T_core, params)
 
 
