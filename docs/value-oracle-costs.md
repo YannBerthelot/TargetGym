@@ -76,10 +76,17 @@ On the main scenario, for both policies:
   RQMC's 8 replicates, 255 for MC's 256 episodes). The ratio then lies with
   95 % probability between 0.64 and 1.40 for the RQMC estimators, and between
   0.65 and 1.35 for MC.
-- **The truth.** Plain Monte Carlo, 32 calls of 256 episodes on other seeds
-  (2000 to 2031), pooled: 8 192 episodes.
+- **The truth.** Plain Monte Carlo through `value(..., method="mc")`, the path
+  `tg.score` runs a seed on: 8 calls of 1 024 episodes on other seeds (2000 to
+  2007), pooled, 8 192 episodes (on the plane3d tasks, 32 calls of 256). The 8
+  calls are also 8 replicates of `value`'s own Monte Carlo error, judged as
+  above (band 0.49 to 1.51).
 - **Bias.** The z-score of the pooled replicates' mean against the truth, both
-  errors counted. A score beyond 3 in absolute value is flagged.
+  errors counted. A score beyond 3 in absolute value is flagged. Since the
+  replicates run in the compiled `Evaluator` and the truth on `tg.score`'s
+  path, this also checks the one against the other. The values `value` returns
+  in the timing runs (`auto`, 64 to 1 024 episodes) are checked against the
+  truth the same way.
 - **Coverage.** The share of the 16 replicate intervals that hold the truth, at
   plus or minus 1.96 standard errors and at plus or minus t standard errors,
   with t from Student's law at the estimator's degrees of freedom: 7 for RQMC's
