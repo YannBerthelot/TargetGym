@@ -28,6 +28,12 @@ The design model gives the heat source one size whatever the water it makes (hva
 
 `data/transfer/hvac.json` (commit `d4e0670b`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `rqmc`, 256 episodes a scenario, 8 replicates under RQMC. On the design model the reference costs 0.006771 ± 3.9e-05 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
 
+### The catalogue
+
+Dev plants carry instrument and dynamics errors; test plants carry the same classes, with entries dev never shows. 9 of 10 entries rest on a published figure for this case; ours (a judgment, no figure found): `brine_temperature`.
+
+### The reference on the plants
+
 | Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
 | dev | 1 | -1.02 % | +4.00 % | 0.00 % | none |
@@ -41,7 +47,7 @@ The gates, on the level 1 dev plants, reported and never tuned: the reference tr
 
 Lines in the record: `nothing`, `null: I-only`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: I-only`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

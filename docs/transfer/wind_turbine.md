@@ -13,7 +13,7 @@ The design model's nacelle anemometer (observation 6) carries the error its tran
 | Entry | Kind | What it changes | Level 1 | Level 2 | Level 3 | Unit | Splits | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `accelerometer_offset` | generic | Bias on the nacelle fore-aft acceleration (obs 5) | ±0.2452 | ±0.4903 | ±0.7355 | m/s^2 | dev, test | zero-g offset ±25 mg typical, ±75 mg at most, level 2 between (Analog Devices ADXL355 rev. A, Table 2, p. 4: [zeuthen.desy.de](https://www.zeuthen.desy.de/~sulanke/Projects/ICECUBE/mDOM/mainboard/datasheets/sensor_inclino_accelero_adxl354_355.pdf)) |
-| `pitch_actuator_lag` | generic | Lag on the pitch command | 0.108 | 0.2058 | 0.9002 | s | test only | a second-order actuator's lag 2 zeta / omega_n: a 4.8 MW benchmark's 11.11 rad/s, its hydraulic fault's 5.83 (zeta 0.6; Mousavi, arXiv 2308.12550, Tables 4.2, 4.6), ROSCO's IEA 15 MW 1.5708 rad/s, zeta 0.707 (Examples/Tune_Cases/IEA15MW.yaml: [raw.githubusercontent.com](https://raw.githubusercontent.com/NREL/ROSCO/main/Examples/Tune_Cases/IEA15MW.yaml)); S1 models none |
+| `pitch_actuator_lag` | generic | Lag on the pitch command | 0.108 | 0.2058 | 0.9002 | s | test only | a second-order actuator's lag 2 zeta / omega_n: a 4.8 MW benchmark's 11.11 rad/s, its hydraulic fault's 5.83 (zeta 0.6; Mousavi, arXiv 2308.12550, Tables 4.2, 4.6), ROSCO's IEA 15 MW 1.5708 rad/s, zeta 0.707 (Examples/Tune_Cases/IEA15MW.yaml: [raw.githubusercontent.com](https://raw.githubusercontent.com/NREL/ROSCO/main/Examples/Tune_Cases/IEA15MW.yaml)); S1 models none. Level 3 is extrapolated: the IEA 15 MW's actuator on the NREL 5 MW, for want of a 5 MW figure |
 | `tower_frequency` | spread | `tower_frequency_hz` within 0.334 to 0.3812 | 1/3 of the way | 2/3 of the way | the range | Hz | dev, test | measured first tower frequencies above design: design 85 to 97 % of measured on 47 turbines (Nernheim et al., ISFOG 2025, p. 3: [issmge.org](https://www.issmge.org/uploads/publications/132/133/ISFOG2025-403.pdf)), 7 to 14 % above on 102 (Hucker et al., SECED 2019, p. 3: [seced.org.uk](https://www.seced.org.uk/images/newsletters/22.2.pdf)); offshore monopiles, taken for the family |
 | `tower_damping` | spread | `tower_damping_ratio` within 0.012 to 0.02 | 1/3 of the way | 2/3 of the way | the range | - | dev, test | fore-aft damping with the rotor idling, 1.2 to 2.0 % (Kjeld et al., DanTysk, PDF p. 19: [engrxiv.org](https://engrxiv.org/preprint/download/2527/4817/3719)); S1's 1 % is the structure's alone |
 | `air_density` | spread | `rho` within 1.15 to 1.33 | 1/3 of the way | 2/3 of the way | the range | kg/m^3 | dev, test | hourly air density at a North Sea site, 1.15 to 1.33 kg/m3 (Ulazia et al., Energies 12:2635, 2019, section 3.2, Table 1: [mdpi.com](https://www.mdpi.com/1996-1073/12/13/2635/htm)) |
@@ -23,6 +23,12 @@ The design model's nacelle anemometer (observation 6) carries the error its tran
 ## Record figures
 
 `data/transfer/wind_turbine.json` (commit `2528ee77`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `seed_set`, 10 episodes a scenario, on the task's seed set, exact for those episodes: a value's standard error is 0, and the ± below is the spread over the seeds. On the design model the reference costs 6.13e-05 ± 3.9e-06 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
+
+### The catalogue
+
+Dev plants carry instrument and dynamics errors; test plants add actuator errors, a class dev never shows. 5 of 6 entries rest on a published figure for this case; extrapolated (a figure carried past its case): `pitch_actuator_lag`.
+
+### The reference on the plants
 
 | Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
@@ -37,7 +43,7 @@ The gates, on the level 1 dev plants, reported and never tuned: the reference tr
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

@@ -4,9 +4,11 @@ recorded on, and its results as the docs print them.
 A record stores ``transfer_parts``, one fingerprint per thing its plants and
 lines are built from: the catalogue's entries (``catalogue``, every field but
 the source text), the hidden environment's source (``hidden``, the modules of
-``transfer/hidden`` the catalogue imports, comments and docstrings aside) and
-the frozen reference (``reference``, ``data/reference/<task>.json`` without
-its commit and date). A frozen task's record also stores its v1 manifest's
+``transfer/hidden`` the catalogue imports, comments and docstrings aside), the
+generic operators and the plant wrapper every task shares (``operators``,
+``transfer/perturbations.py`` and ``transfer/plants.py``, by the same rule)
+and the frozen reference (``reference``, ``data/reference/<task>.json``
+without its commit and date). A frozen task's record also stores its v1 manifest's
 parts (``v1_parts``). :func:`stale` names the parts the tree no longer
 matches: such a record describes other plants or another reference.
 
@@ -121,6 +123,16 @@ def hidden_digest(sources: dict[str, str]) -> str:
     return _digest({p: _stable_ast_digest(s) for p, s in sorted(sources.items())})
 
 
+#: The modules every plant is built from, whatever its task.
+OPERATORS = ("target_gym/transfer/perturbations.py", "target_gym/transfer/plants.py")
+
+
+def operators_digest(sources: dict[str, str]) -> str:
+    """The fingerprint of the shared operators' ``{path: source}``: each
+    module's structure, comments, docstrings and formatting aside."""
+    return hidden_digest(sources)
+
+
 def reference_digest(text: str | None) -> str | None:
     """The fingerprint of a frozen reference's file, None without one."""
     if text is None:
@@ -148,6 +160,7 @@ def parts(task: str) -> dict:
     return {
         "catalogue": catalogue_digest(entry_fields(catalogue(task))),
         "hidden": hidden,
+        "operators": operators_digest({path: _read(path) for path in OPERATORS}),
         "reference": reference_digest(_read(f"target_gym/data/reference/{task}.json")),
     }
 
@@ -174,6 +187,92 @@ def stale(task: str, record: dict | None = None) -> list[str]:
     manifest = _manifest_parts(task)
     if manifest is not None and record.get("v1_parts") != manifest:
         out.append("v1_parts")
+    return out
+
+
+# --- the catalogue as a page states it -----------------------------------------
+
+
+def catalogue_facts(task: str) -> dict:
+    """What ``task``'s catalogue carries: ``classes``, per split the classes
+    of error its plants carry (instrument: a reading's error; actuator: a
+    valve's or a demand's; dynamics: a parameter spread or a documented
+    deviation, which changes the plant itself); ``basis``, the count of
+    entries on each ``Entry.basis``; ``delays``, each ``delay`` entry's bound
+    at levels 1 to 3 in whole control steps, the delay a plant runs."""
+    from target_gym import registry
+    from target_gym.transfer import catalogue
+    from target_gym.transfer.perturbations import BASES, CLASSES, SPLITS
+
+    entries = catalogue(task)
+    classes = {
+        split: [c for c in CLASSES if any(
+            split in e.splits and e.acts_on == c for e in entries
+        )]
+        for split in SPLITS
+    }  # fmt: skip
+    basis = {b: n for b in BASES if (n := sum(e.basis == b for e in entries))}
+    spec = registry.get(task)
+    env, params = spec.make_env(), spec.make_test_params()
+    dt = getattr(env, "control_period", 1) * params.delta_t
+    delays = {
+        e.name: [round(m / dt) for m in e.magnitude[1:]]
+        for e in entries
+        if e.op == "delay"
+    }
+    return {"classes": classes, "basis": basis, "delays": delays}
+
+
+def _listed(words: list[str]) -> str:
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def facts_lines(task: str) -> list[str]:
+    """The catalogue paragraph of ``task``'s page (:func:`catalogue_facts`)."""
+    from target_gym.transfer import catalogue
+
+    facts = catalogue_facts(task)
+    dev, test = facts["classes"]["dev"], facts["classes"]["test"]
+    added = [c for c in test if c not in dev]
+    carried = f"Dev plants carry {_listed(dev)} errors"
+    carried += (
+        f"; test plants add {_listed(added)} errors, a class dev never shows."
+        if added
+        else "; test plants carry the same classes, with entries dev never shows."
+    )
+    if "dynamics" not in dev:
+        carried += " Dev plants change no dynamics: only what the instruments "
+        carried += "read or the actuators apply differs from the design model."
+    entries = catalogue(task)
+    graded = {
+        b: [f"`{e.name}`" for e in entries if e.basis == b]
+        for b in ("weak", "extrapolated", "ours")
+    }
+    named = "; ".join(
+        f"{label} {_listed(graded[b])}"
+        for b, label in (
+            ("weak", "weak (a figure for a nearby case):"),
+            ("extrapolated", "extrapolated (a figure carried past its case):"),
+            ("ours", "ours (a judgment, no figure found):"),
+        )
+        if graded[b]
+    )
+    sourced = facts["basis"].get("sourced", 0)
+    basis = (
+        f"{sourced} of {len(entries)} entries rest on a published figure for this case"
+    )
+    basis += f"; {named}." if named else "."
+    out = [carried, basis]
+    if facts["delays"]:
+        out.append(
+            "Delays run in whole control steps, rounded; their bounds at levels "
+            "1, 2 and 3: "
+            + "; ".join(
+                f"`{name}` {', '.join(str(k) for k in ks)} steps"
+                for name, ks in facts["delays"].items()
+            )
+            + "."
+        )
     return out
 
 
@@ -264,6 +363,12 @@ def section(task: str, record: dict | None = None) -> str:
         f"{base:.4g} ± {spread:.2g} a step. A gap is a plant's cost less the "
         "design model's on the same random numbers, as a share of that design "
         "value; the worst plant is the worst of the eight.",
+        "",
+        "### The catalogue",
+        "",
+        " ".join(facts_lines(task)),
+        "",
+        "### The reference on the plants",
         "",
         "| Split | Level | Median gap | Worst plant's gap | Mean trip rate "
         "| Plants that trip |",

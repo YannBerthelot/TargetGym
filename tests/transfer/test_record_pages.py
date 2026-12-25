@@ -27,15 +27,32 @@ from target_gym.transfer.report import share
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PAGES = ROOT / "docs" / "transfer"
-#: Records the tree no longer matches, each with the part that moved; they
+#: Records the tree no longer matches, each with the parts that moved; they
 #: wait for a re-record on bob.
-KNOWN_STALE: dict[str, list[str]] = {
+_STALE_BEFORE_V2: dict[str, list[str]] = {
     # 7d59cda1 and 5c1132ec: the hot-meal kiln's line-out march now runs as one
     # compiled executable. Meant to give the same plant; a re-record shows it.
     "cement_kiln": ["hidden"],
-    # The frozen reference now names unstable_cstr-v8 (same fingerprint); the
-    # record ran against the v7 file.
-    "unstable_cstr": ["reference"],
+}
+#: Transfer v2 (audit s2r-2, s2r-3, s2r-11 to s2r-13, s2r-18, s2r-20,
+#: 2026-12-25): the shared operators changed (actuators on the clipped
+#: command, the two-valve dead band, the sensor response, integer fields), so
+#: every record ran on the old ones, and these catalogues changed besides.
+_V2_CATALOGUES = (
+    "compressor_surge", "cstr", "glass_furnace", "overhead_crane", "plane",
+    "plane3d_circle", "plane3d_figure8", "plane3d_heading", "plane3d_racetrack",
+    "plane_energy", "plane_sine", "reactor", "unstable_cstr",
+)  # fmt: skip
+KNOWN_STALE: dict[str, list[str]] = {
+    task: sorted(
+        _STALE_BEFORE_V2.get(task, [])
+        + ["operators"]
+        + (["catalogue"] if task in _V2_CATALOGUES else [])
+        # The frozen reference now names unstable_cstr-v8 (same fingerprint);
+        # the record ran against the v7 file.
+        + (["reference"] if task == "unstable_cstr" else [])
+    )
+    for task in report.tasks()
 }
 
 
