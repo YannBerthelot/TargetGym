@@ -52,12 +52,13 @@ RECORD_BLOCKS = 16
 
 
 def _kept(blocks) -> list[float]:
-    """``blocks`` grouped into the most equal runs of consecutive blocks, at
-    most ``RECORD_BLOCKS``, each mean to ten significant digits."""
+    """``blocks`` in the most groups that divide them, at most
+    ``RECORD_BLOCKS``, group ``j`` the mean of blocks ``i = j mod n`` (the
+    stride ``certified`` aligns MC and seed-set values by, so a fresh run
+    pairs with the record's groups), each mean to ten significant digits."""
     b = [float(x) for x in blocks]
     n = max(d for d in range(1, min(len(b), RECORD_BLOCKS) + 1) if len(b) % d == 0)
-    k = len(b) // n
-    return [float(f"{sum(b[i * k : (i + 1) * k]) / k:.10g}") for i in range(n)]
+    return [float(f"{sum(b[j::n]) / len(b[j::n]):.10g}") for j in range(n)]
 
 
 def row(v, blocks: bool = False) -> dict:

@@ -43,7 +43,7 @@ def test_the_seed_set_value_is_the_records():
 def test_a_seed_set_gap_to_an_equal_plant_is_nothing():
     ref = tg.make_reference("distillation")
     same = certified.Plant(REGISTRY["distillation"].make_env(), lambda p: p)
-    g = certified.gap("distillation", ref, same, "normal", method="seed_set")
+    g = certified.gap("distillation", ref, "normal", plant=same, method="seed_set")
     assert g.mean == 0.0 and g.se == 0.0 and g.sample_se == 0.0
 
 

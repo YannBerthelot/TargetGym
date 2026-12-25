@@ -85,7 +85,7 @@ from target_gym import certified, transfer
 policy = tg.make_reference("cstr")          # your policy goes here
 plant_id = transfer.list_plants("cstr", split="dev", level=1)[0]
 hidden = transfer.plant(plant_id)
-gap = certified.gap("cstr", policy, hidden, "normal", episodes=16, method="mc")
+gap = certified.gap("cstr", policy, "normal", plant=hidden, episodes=16, method="mc")
 print(f"cost on the plant less on the model: {gap.mean:+.4f} +- {gap.se:.4f}")
 ```
 
@@ -105,10 +105,13 @@ with the saving's standard error and degrees of freedom. Over the plants the
 report gives the saving four ways:
 
 - `report["saving"]`, the headline: the mean over the plants with a 95 %
-  Student t interval over the plants, for the family of plants the split
-  draws at that level (`mean`, `se`, `df`, `low`, `high`);
+  Student t interval on 7 degrees of freedom, for the family of plants the
+  split draws at that level (`mean`, `se`, `df`, `low`, `high`). The
+  headline's error is the spread between the plants over the number of
+  plants plus the Monte Carlo noise the plants share, since every plant runs
+  the same seeds (`certified.across`);
 - `report["saving_conditional"]`: the same mean with the Monte Carlo error
-  alone, for these eight plants;
+  alone, for these eight plants (`certified.combine`);
 - `report["saving_median"]`: the median plant's saving, with an interval
   between the second and seventh plants' savings that covers the family's
   median with probability 0.93;

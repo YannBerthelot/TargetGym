@@ -8,15 +8,15 @@ saving pairs the policy's blocks with the reference's on that plant
 t interval over the plants, ``saving_conditional`` the same mean with the
 Monte Carlo error alone, ``saving_median`` the median plant's order-statistic
 interval and ``saving_worst`` the lowest plant's saving. At level 0 every
-plant's saving is the design model's, so the family interval has no width and
-the conditional one is one plant's."""
+plant's saving is the design model's: no spread between plants, and since the
+plants share all their Monte Carlo noise, both the family's error and the
+conditional one are one plant's."""
 
 import jax.numpy as jnp
 import pytest
 
 import target_gym as tg
 from target_gym import certified, transfer
-from target_gym.transfer import stats
 from target_gym.transfer.protocol import saving, worst
 
 from .conftest import CSTR
@@ -60,15 +60,17 @@ def test_at_level_zero_every_plant_scores_as_the_design_model(catalogue):
     assert report["median"] == report["worst"] == design.mean
     assert report["trip_rate"] == design.trip_rate
     assert report["saving"][0] == pytest.approx(1 - design.mean / reference.mean)
-    # v2: each plant pairs the design's blocks with the reference's.
-    one = stats.plant_saving(design.blocks, reference.blocks)
+    # v2: each plant pairs its blocks with the reference's, and at level 0
+    # every plant is the design model: the design's ratio to the reference.
+    one = certified.ratio(design, reference)
     for row in report["plants"]:
-        assert row["saving"].saving == pytest.approx(one.saving)
+        assert row["saving"].saving == pytest.approx(1 - one.mean)
         assert (row["saving"].se, row["saving"].df) == (pytest.approx(one.se), one.df)
+    # The plants agree, so no spread between them; they share all their Monte
+    # Carlo noise, so the family's error is one plant's, on 7 df.
     family = report["saving"]
-    assert (family.se, family.df) == (pytest.approx(0.0, abs=1e-12), 7)
-    assert family.low == pytest.approx(family.high)
+    assert (family.se, family.df) == (pytest.approx(one.se), 7)
     conditional = report["saving_conditional"]
     assert (conditional.se, conditional.df) == (pytest.approx(one.se), one.df)
     assert report["saving_median"].low == pytest.approx(report["saving_median"].high)
-    assert report["saving_worst"]["saving"] == pytest.approx(one.saving)
+    assert report["saving_worst"]["saving"] == pytest.approx(1 - one.mean)
