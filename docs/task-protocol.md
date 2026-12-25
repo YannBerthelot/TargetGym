@@ -87,3 +87,41 @@ A task outside the scored set records its lines the same way once its reference
 is frozen: `scripts/record_v1.py <task> --lines mpc` writes only the lines named
 into `src/target_gym/data/unscored_lines/<task>.json`, with no card and no
 freeze (added 2026-12-08).
+
+## Re-stamping a refactor in place
+
+This amends item 9 (owner, by picker, 2026-12-25: "Re-stamp if proven
+identical"). Stamps hash source code, so a refactor moves them even when no
+number changes. A task then keeps its version and its records if a proof shows
+that its computation is unchanged. Any other change is still a new version
+beside the old one, recorded again.
+
+The proof is `scripts/prove_identity.py prove --base <commit> --label <name>`.
+It runs on bob, since it compiles every planner. It compares the base commit
+with the working tree, on one interpreter and so on one JAX:
+
+- **Traced programs, which must be the same.** The jaxprs and their constants
+  of the plant's `reset_env` and `step_env` on the scored configuration and on
+  each scenario's, the expert's step at every gains level, the reference's
+  step, and the scored runs' stream for a task scored on runs. Each is traced
+  with the params as inputs and again with the params closed over as
+  constants, because XLA folds constants and the two modes can round
+  differently.
+- **Episodes, which must be bit-identical.** These cover what runs outside a
+  single traced program: the expert's host loop, the oracle and the
+  observation-only MPC (a cold solve, then warm ones), and both runners of the
+  scored runs.
+
+A task is proven when two things hold. First, every stamp of it that moved
+was moved only by changed files that a compared part runs. Second, those parts
+are identical at both trees. A stamp moved by a file that no part runs (a
+recorder script, a record) refuses the task, and so does a change to any
+record. Such a task is bumped as before.
+
+`scripts/prove_identity.py restamp <name>` then applies the proof
+(`src/target_gym/data/identity_proofs/<name>.json`). It replaces each moved
+stamp in the records. It prepends a note naming the proof to the version's
+entry in `data/env_versions`. It lists the proof under `restamps` in the v1
+manifest. A frozen task's manifest parts are updated in place, and
+`tests/test_prove_identity.py` checks that every re-stamp names a proof that
+proves it.

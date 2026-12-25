@@ -1,0 +1,220 @@
+"""``scripts/prove_identity.py``: the proof that lets a refactor keep a task's
+version and records (the freeze rule as amended on 2026-12-25).
+
+Contract, from the owner's decision and docs/task-protocol.md ("Re-stamping a
+refactor in place"):
+
+- a program's digest depends on what it computes, not on how the Python that
+  builds it is arranged: a helper extracted or inlined gives the same digest,
+  and a changed constant or closed-over array gives another;
+- each changed file is covered by the part whose programs or episodes run it
+  (the plant, the expert, the reference, the oracle, the observation-only MPC
+  or the scored runs), and a file no part runs (a recorder script, a data file)
+  covers nothing;
+- a task is proven when every stamp of it that moved was moved only by
+  covered files, and every part covering them is identical at both trees; it
+  is refused otherwise, with the reason;
+- the re-stamp replaces each moved stamp, as a whole JSON string, in the
+  records, and its note names the proof and keeps the earlier note;
+- every re-stamp in the repository names a proof that exists and proves that
+  task with that stamp.
+
+``first_order`` stands in for a task where a real one is needed: it is the
+cheapest, and nothing here touches the real records.
+"""
+
+import importlib.util
+import json
+import pathlib
+
+import jax.numpy as jnp
+import pytest
+
+from target_gym import records, v1
+from target_gym.registry import REGISTRY
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location(
+        "prove_identity_under_test", ROOT / "scripts" / "prove_identity.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+PI = _load()
+
+X = jnp.arange(4.0)
+
+
+def _inline(x):
+    return jnp.tanh(x * 0.25) + 1.0
+
+
+def _scaled(x):
+    return x * 0.25
+
+
+def _extracted(x):
+    return jnp.tanh(_scaled(x)) + 1.0
+
+
+def test_a_helper_inlined_or_extracted_gives_one_digest():
+    assert PI.program_digest(_inline, X) == PI.program_digest(_extracted, X)
+
+
+def test_a_changed_constant_gives_another_digest():
+    assert PI.program_digest(_inline, X) != PI.program_digest(
+        lambda x: jnp.tanh(x * 0.26) + 1.0, X
+    )
+
+
+def test_a_changed_closed_over_array_gives_another_digest():
+    one, other = jnp.ones(64), jnp.ones(64).at[63].set(2.0)
+    assert PI.program_digest(lambda x: x @ one, jnp.ones(64)) != PI.program_digest(
+        lambda x: x @ other, jnp.ones(64)
+    )
+
+
+def test_the_plant_programs_cover_both_param_modes_and_catch_a_value():
+    """The plant's reset and step, with params traced and closed over: a
+    parameter value that changes shows in the constant mode, where XLA would
+    fold it."""
+    spec = REGISTRY["first_order"]
+    params = spec.make_test_params()
+    same = PI.plant_programs(spec, {"test": params})
+    assert PI.plant_programs(spec, {"test": params}) == same
+    assert {"reset/test/traced", "step/test/constant"} <= set(same)
+    moved = PI.plant_programs(spec, {"test": params.replace(K=params.K * 1.5)})
+    assert moved["step/test/traced"] == same["step/test/traced"]
+    assert moved["step/test/constant"] != same["step/test/constant"]
+
+
+@pytest.mark.parametrize(
+    "path, part",
+    [
+        ("src/target_gym/pc_gym/cstr/env.py", "plant"),
+        ("src/target_gym/pc_gym/cstr/env_jax.py", "plant"),
+        ("src/target_gym/base.py", "plant"),
+        ("src/target_gym/pc_gym/cstr/experts.py", "expert"),
+        ("src/target_gym/experts/pid.py", "expert"),
+        ("src/target_gym/pc_gym/cstr/oracle.py", "oracle"),
+        ("src/target_gym/experts/mpc.py", "oracle"),
+        ("src/target_gym/oracles/shooting.py", "oracle"),
+        ("src/target_gym/observing/plane.py", "mpc_line"),
+        ("src/target_gym/reference/rows/cstr.py", "reference"),
+        ("src/target_gym/scoring_runs.py", "runs"),
+        ("scripts/reference_ladder.py", None),
+        ("src/target_gym/null_policies.py", None),
+        ("src/target_gym/data/null_policies/cstr.json", None),
+    ],
+)
+def test_each_changed_file_is_covered_by_the_part_that_runs_it(path, part):
+    assert PI.cover(path) == part
+
+
+def _dump(stamps, feeds, programs):
+    return {"tasks": {"t": {"stamps": stamps, "feeds": feeds, "programs": programs}}}
+
+
+ENV = "src/target_gym/pc_gym/cstr/env.py"
+LADDER = "scripts/reference_ladder.py"
+
+
+def test_a_task_whose_moved_stamps_have_identical_parts_is_proven():
+    base = _dump(
+        {"env": "a", "expert": "e"},
+        {"env": [ENV], "expert": [ENV]},
+        {"step/test/traced": "s"},
+    )
+    head = _dump(
+        {"env": "b", "expert": "e"},
+        {"env": [ENV], "expert": [ENV]},
+        {"step/test/traced": "s"},
+    )
+    out = PI.verdict(base, head, [ENV])["t"]
+    assert out["proven"] and out["moved"] == {"env": ["a", "b"]}
+    assert out["parts"] == ["plant"]
+
+
+def test_a_task_whose_program_moved_is_refused_and_names_it():
+    base = _dump({"env": "a"}, {"env": [ENV]}, {"step/test/traced": "s"})
+    head = _dump({"env": "b"}, {"env": [ENV]}, {"step/test/traced": "z"})
+    out = PI.verdict(base, head, [ENV])["t"]
+    assert not out["proven"] and out["differs"] == ["step/test/traced"]
+
+
+def test_a_stamp_moved_by_a_file_no_part_runs_is_refused():
+    base = _dump({"charter.reference": "a"}, {"charter.reference": [LADDER]}, {})
+    head = _dump({"charter.reference": "b"}, {"charter.reference": [LADDER]}, {})
+    out = PI.verdict(base, head, [LADDER])["t"]
+    assert not out["proven"] and LADDER in out["reason"]
+
+
+def test_a_stamp_moved_by_no_changed_file_is_refused():
+    base = _dump({"env": "a"}, {"env": [ENV]}, {})
+    head = _dump({"env": "b"}, {"env": [ENV]}, {})
+    assert not PI.verdict(base, head, [])["t"]["proven"]
+
+
+def test_a_part_with_no_programs_at_either_tree_proves_nothing():
+    base = _dump({"oracle": "a"}, {"oracle": ["src/target_gym/experts/mpc.py"]}, {})
+    head = _dump({"oracle": "b"}, {"oracle": ["src/target_gym/experts/mpc.py"]}, {})
+    out = PI.verdict(base, head, ["src/target_gym/experts/mpc.py"])["t"]
+    assert not out["proven"] and "oracle" in out["reason"]
+
+
+def test_a_substitution_replaces_whole_stamps_only(tmp_path):
+    (tmp_path / "a").mkdir()
+    rec = tmp_path / "a" / "t.json"
+    rec.write_text(
+        '{\n  "stamp": "0123456789abcdef",\n  "other": "0123456789abcdef00"\n}\n'
+    )
+    untouched = tmp_path / "a" / "u.json"
+    untouched.write_text('{"stamp": "fedcba9876543210"}\n')
+    changed = PI.substitute(tmp_path, {"0123456789abcdef": "1111111111111111"})
+    assert changed == [rec]
+    assert rec.read_text() == (
+        '{\n  "stamp": "1111111111111111",\n  "other": "0123456789abcdef00"\n}\n'
+    )
+    assert untouched.read_text() == '{"stamp": "fedcba9876543210"}\n'
+
+
+def test_a_restamp_note_names_the_proof_and_keeps_the_earlier_note():
+    note = PI.restamp_note("2026-12-26-defaults", "672ff46c", "abcdef12", "earlier")
+    assert "2026-12-26-defaults" in note and note.endswith("Earlier note: earlier")
+
+
+# The repository's own re-stamps.
+
+
+def _proof(label):
+    path = PI.PROOFS / f"{label}.json"
+    assert path.is_file(), f"no proof {label} in {PI.PROOFS}"
+    return json.loads(path.read_text())
+
+
+NAMED = sorted(
+    (name, label)
+    for name, entry in records.load("env_versions").items()
+    for label in PI.named_proofs(entry.get("note", ""))
+)
+RESTAMPED = sorted(
+    (task, entry["proof"])
+    for task, manifest in v1.frozen().items()
+    for entry in manifest.get("restamps", [])
+)
+
+
+@pytest.mark.parametrize("name, label", NAMED)
+def test_every_version_restamped_by_a_proof_is_proven_by_it(name, label):
+    task = PI.proven_task(_proof(label), name.rsplit("-v", 1)[0])
+    assert task["proven"], f"{name}: proof {label} refused it"
+
+
+@pytest.mark.parametrize("task, label", RESTAMPED)
+def test_every_frozen_task_restamped_by_a_proof_is_proven_by_it(task, label):
+    assert PI.proven_task(_proof(label), task)["proven"]
