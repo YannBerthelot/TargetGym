@@ -3,7 +3,7 @@ from typing import Tuple
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment
+from gymnax.environments import environment, spaces
 
 from target_gym.base import (
     FieldReading,
@@ -39,7 +39,6 @@ class CSTR(
     """
 
     physics = env
-    action_dim = 2
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -173,6 +172,16 @@ class CSTR(
         water = 2.0 * (state.F_w - p.Fw_min) / (p.Fw_max - p.Fw_min) - 1.0
         feed = 2.0 * (state.q - p.q_min) / (p.q_max - p.q_min) - 1.0
         return jnp.stack([water, feed])
+
+    def action_space(self, params: CSTRParams | None = None) -> spaces.Box:
+        """Raw actions in [-1, 1]. Built from ``jnp.ones``, as frozen: the
+        step traces these bounds (``base.actuate``)."""
+        return spaces.Box(
+            low=-jnp.ones(2),
+            high=jnp.ones(2),
+            shape=(2,),
+            dtype=jnp.float32,
+        )
 
     def render(self, screen, state: CSTRState, params: CSTRParams, frames, clock):
         """

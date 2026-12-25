@@ -3,7 +3,7 @@ from typing import Tuple
 import chex
 import jax
 import jax.numpy as jnp
-from gymnax.environments import environment
+from gymnax.environments import environment, spaces
 
 from target_gym.base import (
     FieldReading,
@@ -39,7 +39,6 @@ class PHNeutralization(
     """
 
     physics = env
-    action_dim = 2
 
     #: What a trip's restart carries over (``base.failure_kernel``): the outside
     #: world and the records, never the plant (docs/proposals/long-strata.md, S2).
@@ -215,6 +214,13 @@ class PHNeutralization(
         u = 2.0 * (state.q3 - params.q3_min) / (params.q3_max - params.q3_min) - 1.0
         trim = 2.0 * state.q3_trim / params.q3_trim_max - 1.0
         return jnp.stack([u, trim])
+
+    def action_space(self, params: PHParams | None = None) -> spaces.Box:
+        """Raw actions in [-1, 1]. Built from ``jnp.ones``, as frozen: the
+        step traces these bounds (``base.actuate``)."""
+        return spaces.Box(
+            low=-jnp.ones(2), high=jnp.ones(2), shape=(2,), dtype=jnp.float32
+        )
 
     def render(self, screen, state: PHState, params: PHParams, frames, clock):
         frames, screen, clock = self.render_ph(screen, state, params, frames, clock)

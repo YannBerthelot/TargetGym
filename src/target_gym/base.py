@@ -375,9 +375,12 @@ class TaskEnv:
 
     def action_space(self, params=None):
         """Raw actions in [-1, 1], one per actuator."""
-        ones = jnp.ones(self.action_dim)
+        n = self.action_dim
         return spaces.Box(
-            low=-ones, high=ones, shape=(self.action_dim,), dtype=jnp.float32
+            low=jnp.array([-1.0] * n),
+            high=jnp.array([1.0] * n),
+            shape=(n,),
+            dtype=jnp.float32,
         )
 
     def observation_space(self, params):
