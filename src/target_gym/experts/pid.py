@@ -50,9 +50,9 @@ def load_gains() -> dict:
     return _gains_cache
 
 
-def gain(env: str, key: str, default: float | None = None) -> float:
+def gain(env: str, key: str) -> float:
     """Gain ``key`` of task ``env`` from the tuned gains. A missing key raises
-    ``KeyError``; ``default`` is unused."""
+    ``KeyError``."""
     stored = load_gains().get(env, {})
     if key not in stored:
         raise KeyError(f"no gain {key!r} for {env!r} in the gains store")
@@ -472,12 +472,6 @@ class PatrolPIDParams:
     #: difference of the lead heading, so the first call is bounded by this.
     lead_rate_max: float
     dt: float
-
-
-_PATROL_NOMINAL_SPEED = 230.0  # m/s, the follower's cruise
-
-# Standard gravity, for the coordinated-turn relation tan(phi) = v^2 / (g R).
-_G = 9.81
 
 
 def make_patrol_pid() -> tuple[PatrolPIDParams, Plane3DPIDState]:
