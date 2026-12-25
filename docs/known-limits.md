@@ -142,8 +142,13 @@ Every other environment renders.
 
 ## Stability
 
-A frozen task does not change: a change becomes `<task>-v2` beside it, and
-`<task>-v1` stays scored for one more release. The Python API can still change
+A frozen task does not change: a change to its plant, its score or its
+reference gives the task a new frozen ID, `<task>-v2`. The release that ships
+`<task>-v2` retires `<task>-v1`. The v1 manifest stays in the package as a
+superseded record, and making `TargetGym/<task>-v1` raises an error that names
+`<task>-v2` and the last release that runs v1: target-gym 0.9.x for the tasks
+that move to v2 in 0.10.0. To reproduce a v1 result, install that release. The
+Python API can still change
 between minor releases before 1.0. Calls that 0.8.0 replaced, such as the
 expert's `.host()` and `score_policy(name, make_policy)`, still work and warn,
 and go in a later minor release. 1.0.0 comes after three months with no change

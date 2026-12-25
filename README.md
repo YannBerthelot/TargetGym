@@ -43,7 +43,14 @@ with [Comparing an agent with the reference](docs/comparing.md), and read
   fifteen run the same way with no published result: each is under review,
   kept as Extra with its reason, or a test fixture, and its page says which.
   See [Environments](#environments).
-- **Baselines included.** Every environment ships a tuned PID, and all but six
+- **Baselines included.** The expert and the reference read `obs` only, as a plant controller does. The
+oracle (`tg.make_oracle`) reads the full state, including quantities the
+observation withholds, so it shows what a model-based controller could do
+rather than competing with a policy. Its numbers on the scored tasks were
+recorded on earlier versions of those tasks, so this release does not show
+them.
+
+Every environment ships a tuned PID, and all but six
   an MPC with full state access, a line for context rather than a bound. Each
   scored task's card also records doing nothing, an MPC that reads only the
   observation, and PPO and SAC.
@@ -83,111 +90,37 @@ Videos and the aircraft dashboards need `pip install 'target-gym[render]'`.
 matplotlib, seaborn and pandas come with every install, as dependencies of
 gymnax, which the environments are built on.
 
-## Quickstart
+## First steps
 
-Also available as a [Colab notebook](https://colab.research.google.com/github/YannBerthelot/TargetGym/blob/main/notebooks/quickstart.ipynb).
+A first study takes seven steps. Each one is a short example in
+[Getting started](docs/getting-started.md), on `cstr`, and the docs tests run
+every example, so each works on the release you install. The
+[Colab notebook](https://colab.research.google.com/github/YannBerthelot/TargetGym/blob/main/notebooks/quickstart.ipynb)
+runs the first steps in the browser.
 
-```python
-import jax
-import target_gym as tg
-
-env, params = tg.make("hvac")           # the scored configuration
-expert = tg.make_expert("hvac")         # the shipped expert
-
-key, reset_key = jax.random.split(jax.random.PRNGKey(0))
-obs, state = env.reset(reset_key, params)
-memory = expert.reset()                 # carried like the env's state
-
-total = 0.0
-for _ in range(params.max_steps_in_episode):
-    key, step_key = jax.random.split(key)   # a fresh key every step
-    action, memory = expert.step(memory, obs)
-    obs, state, reward, terminated, truncated, _ = env.step(step_key, state, action, params)
-    total += float(reward)
-    if terminated or truncated:
-        break
-
-print("Expert return:", total)
-```
-
-`tg.make(name)` returns the environment and the configuration the published
-baselines are scored on, as `gymnax.make` does, and `reset` and `step` follow
-the [gymnax](https://github.com/RobertTLange/gymnax) API. Keyword arguments
-change single fields, as in `tg.make("hvac", max_steps_in_episode=500)`, and
-`tg.make("hvac", scenario="cold_snap")` gives one of the task's scenarios.
-`tg.list_envs()` gives the 26 names, and `tg.FLAGSHIP` the scored ones.
-
-The expert's memory is its PID's integral and last error. You carry it as
-you carry `state`, so the same `expert.step` also runs under `jit`, `vmap`
-and `lax.scan`. [Using the PIDs](docs/using-the-pids.md) shows batches,
-evaluation and training on the experts.
-
-<details>
-<summary>Non-JAX libraries, e.g. stable-baselines3</summary>
-
-End-to-end GPU requires a JAX-based library.
-
-```python
-# doc: agent -- needs stable-baselines3: pip install stable-baselines3
-import target_gym as tg
-from stable_baselines3 import SAC
-
-env = tg.make_gymnasium("plane")
-model = SAC("MlpPolicy", env, verbose=1)
-model.learn(total_timesteps=10_000, log_interval=4)
-
-obs, info = env.reset()
-while True:
-    action, _states = model.predict(obs, deterministic=True)
-    obs, reward, terminated, truncated, info = env.step(action)
-    if terminated or truncated:
-        break
-```
-
-</details>
-
-### Comparing an agent with the reference
-
-`tg.score` runs your policy and the task's reference on the same seeds of
-every scenario, and gives the saving over the reference, with its interval and
-one row per scenario:
-
-```python
-# doc: records -- builds a frozen reference
-import jax.numpy as jnp
-import target_gym as tg
-
-
-def policy(obs):  # your policy(obs) -> action; here both moves at mid-range
-    return jnp.zeros(2)
-
-
-m = tg.score("cstr", policy, seeds=(200,))  # all 10 seeds for a result
-print(f"saving {m['saving']:+.1%} over the reference, interval {m['saving_ci']}")
-```
-
-`tg.make_reference(name)` is that reference, stepped as the expert is. On
-`reactor`, `overhead_crane`, `plane3d_racetrack`, `plane` and `cement_kiln` it
-is the shipped expert, `tg.make_expert(name)`. On `wind_turbine` the kept rung
-of the task's reference ladder is the published NREL baseline controller,
-which is also the shipped expert. On `hvac`, `cstr`, `distillation`,
-`glass_furnace` and `unstable_cstr` the reference is a recipe rung of the
-task's reference ladder, frozen as data, which differs from the shipped
-expert; each card says which rung. A result is a saving over the reference,
-not over the expert. Outside the scored suite, `tg.score_policy` runs a task
-against its expert.
-[Comparing an agent with the reference](docs/comparing.md) says how to train
-on the scenarios, where to choose checkpoints and how to read the result.
-
-The expert and the reference read `obs` only, as a plant controller does. The
-oracle (`tg.make_oracle`) reads the full state, including quantities the
-observation withholds, so it shows what a model-based controller could do
-rather than competing with a policy. Its numbers on the scored tasks were
-recorded on earlier versions of those tasks, so this release does not show
-them.
-
-Vectorised rollouts, the registry, the patrol interface and the wind model
-are covered in [docs/getting-started.md](docs/getting-started.md).
+1. **[Pick a task](docs/getting-started.md#1-pick-a-task)**: `tg.make("cstr")`
+   gives the environment on its scored configuration and `tg.make_expert("cstr")`
+   the controller a plant would run, both under the [gymnax](https://github.com/RobertTLange/gymnax)
+   API, so they run under `jit`, `vmap` and `lax.scan`.
+2. **[Train an agent](docs/getting-started.md#2-train-an-agent)** on the
+   reward the plant can measure, with any JAX library or, through
+   `tg.make_gymnasium`, any Gymnasium one.
+3. **[Score the agent against the reference](docs/getting-started.md#3-score-the-agent-against-the-reference)**:
+   `tg.score("cstr", policy)` gives the saving over the task's frozen
+   reference controller, with its 95 % interval and one row per scenario.
+4. **[Get a value with its error](docs/getting-started.md#4-get-a-value-with-its-error)**:
+   `certified.value` gives a policy's expected cost with its standard error,
+   from as many episodes as the precision needs.
+5. **[Check a critic against `value_at`](docs/getting-started.md#5-check-a-critic-against-value_at)**:
+   `certified.values_at` gives the true value of a batch of states under a
+   policy, to test a learned value function on.
+6. **[Test on hidden plants](docs/getting-started.md#6-test-on-hidden-plants)**:
+   `transfer` holds copies of each scored plant whose parameters, sensors and
+   actuators differ from the design model, and `certified.gap` gives the cost
+   a plant adds.
+7. **[Cite the result](docs/getting-started.md#7-cite-the-result)** with the
+   task's frozen ID and the package version, as in `TargetGym/cstr-v1` with
+   target-gym 0.9.0.
 
 ---
 
@@ -200,10 +133,12 @@ review, kept as Extra or a test fixture, and its page says which.
 ### The scored suite
 
 A scored task is frozen as `TargetGym/<task>-v1`: its plant, its score and its
-reference controller are fixed in the package, and a change to any of them
-becomes `<task>-v2` beside it. Its card says what the job is, what each
-trade-off costs and how each baseline did. Results are published for these
-only.
+reference controller are fixed in the package. A change to any of them gives
+the task a new frozen ID, `<task>-v2`. The release that ships v2 retires v1,
+and the release before it still runs v1
+([Known limits](docs/known-limits.md#stability)). Each task's card says what
+the job is, what each trade-off costs and how each baseline did. Results are
+published for these only.
 
 | Task | Plant | Gymnasium ID | Card | Room |
 |---|---|---|---|---|
@@ -231,6 +166,19 @@ the task's own model, and a policy may beat it. PPO and SAC, 30 runs each of
 about 200,000 steps, lose to the reference on every frozen task but
 `cement_kiln`, where PPO saves 10.1 % [4.8 %, 16.0 %] with no trip and SAC
 loses.
+
+Each scored task's reference is `tg.make_reference(name)`, frozen in the
+package and stepped as the expert is. On `reactor`, `overhead_crane`,
+`plane3d_racetrack`, `plane` and `cement_kiln` it is the shipped expert,
+`tg.make_expert(name)`. On `wind_turbine` the kept rung of the task's
+reference ladder is the published NREL baseline controller, which is also the
+shipped expert. On `hvac`, `cstr`, `distillation`, `glass_furnace` and
+`unstable_cstr` the reference is a recipe rung of the task's reference ladder,
+frozen as data, which differs from the shipped expert; each card says which
+rung. A result is a saving over the reference. Outside the scored suite,
+`tg.score_policy` runs a task against its expert.
+[Comparing an agent with the reference](docs/comparing.md) says how to train
+on the scenarios, where to choose checkpoints and how to read the result.
 
 ```python
 import gymnasium

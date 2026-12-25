@@ -129,8 +129,11 @@ aspirational.
 Two names identify a task's version, and they mean different things.
 
 - **The frozen ID.** A scored task is frozen as `TargetGym/<task>-v1`, its
-  Gymnasium ID. Its plant, its score and its reference never change, and a
-  change becomes `TargetGym/<task>-v2` beside it.
+  Gymnasium ID. Its plant, its score and its reference never change. A
+  change gives the task a new frozen ID, `TargetGym/<task>-v2`, and the
+  release that ships v2 retires v1: making `TargetGym/<task>-v1` then raises
+  an error naming v2 and the last release that runs v1
+  ([Known limits](known-limits.md#stability)).
 - **The development stamp.** Every environment carries a stamp that moves when
   the environment does: its dynamics, its reward, the parameters it is measured
   at, or its observation layout. Re-tuning a controller is not such a change,
