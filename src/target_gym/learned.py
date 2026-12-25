@@ -1,23 +1,34 @@
 """PPO and SAC at one cheap budget: the learned baselines.
 
-Ajax's PPO with the learning check's settings (``tests/rl/test_learning.py``)
-and Ajax's SAC with its shipped ones, each trained on 30 seeds at once (agent
-seeds 0 to 29) for 204,800 steps on the measured reward (docs/rl-protocol.md,
-section 2). No setting is tuned and no checkpoint chosen: each run's last
-policy is scored as it ended, so no evaluation seed is spent. The numbers are
-not a pass mark.
+A run follows docs/rl-protocol.md wherever the protocol fixes a setting, with
+no flag to remember:
 
-What the published lines did, stated plainly (audit of 2026-12-25, rl-api-1
-and rl-api-3): they trained on ``tg.make(task)``'s single default
-configuration, not on the weighted scenario mix the score reads
-(``target_gym.wrapper.make_mix`` draws that mix); each episode was the whole
-``tg.make`` episode, with no scored window or edge charge
-(``target_gym.wrapper.ScoredReward`` gives those); SAC ran on Ajax's defaults,
-without observation or reward normalisation, and both algorithms at Ajax's
-default gamma of 0.99, not the rule of docs/rl-protocol.md section 6.
+- the environment is ``target_gym.wrapper.make_training``: every episode
+  draws its scenario by the score's weights, the reward is the measured one,
+  and an episode's return is the scored objective (section 2);
+- gamma comes from section 6's rule, ``1 - 1 / (10 T)`` (:func:`gamma`), and
+  the run records it with its basis;
+- both algorithms normalise observations and scale rewards by a running
+  estimate of the return's spread (sections 6 and 7); SAC keeps its replay in
+  host memory;
+- 30 runs train at once, on agent seeds 10 to 39 (section 9).
+
+PPO keeps the learning check's settings (``tests/rl/test_learning.py``) and SAC
+Ajax's own, apart from the above. No setting is searched (section 7 is not run)
+and no checkpoint is chosen: each run's last policy is scored as it ended,
+after 204,800 steps, with no learning curve (section 8). The numbers are not a
+pass mark.
 
     policies, run = train("cstr", "PPO")
     result = tg.score("cstr", policies)   # the interval covers runs
+
+The lines recorded in 0.9.0 and before predate this recipe (audit of
+2026-12-25, rl-api-1 and rl-api-3): they trained on ``tg.make(task)``'s single
+default configuration, over whole episodes with no scored window or edge
+charge, both at Ajax's default gamma of 0.99 on agent seeds 0 to 29, and SAC
+without normalisation. A record says which recipe it used:
+``training["environment"]`` is :data:`ENVIRONMENT` from this recipe on, and
+absent before it.
 
 Ajax is the opt-in ``learning`` group (Python 3.14), imported only when a run
 starts, so installing TargetGym never brings in an RL library.
@@ -47,20 +58,30 @@ from target_gym.wrapper import MeasuredReward
 
 __all__ = [
     "BUDGET",
+    "ENVIRONMENT",
+    "HORIZONS",
     "RUNS",
     "SETTINGS",
     "MeasuredReward",
     "Run",
     "TrainingCheckpoint",
+    "agent_seeds",
     "cpus",
+    "gamma",
+    "settings",
     "train",
 ]
 
 BUDGET = 204_800
 RUNS = 30
-#: Only the budget is ours; the rest is the learning check's for PPO and
-#: Ajax's own defaults for SAC (Ajax 0.5.0: no observation or reward
-#: normalisation, gamma 0.99, as for PPO).
+#: The first agent seed a reported run trains on: section 9 tunes on 0 to 2 and
+#: reports on 10 to 39.
+FIRST_AGENT_SEED = 10
+
+#: Each algorithm's settings apart from gamma (:func:`settings`): the learning
+#: check's for PPO, Ajax's own defaults for SAC with the protocol's
+#: normalisation (section 7) and its replay in host memory (the lab's rule for
+#: a replay agent on bob).
 SETTINGS = {
     "PPO": {
         "n_envs": 16,
@@ -70,8 +91,55 @@ SETTINGS = {
         "normalize_observations": True,
         "normalize_rewards": True,
     },
-    "SAC": {},
+    "SAC": {
+        "normalize_observations": True,
+        "normalize_rewards": True,
+        "replay_on_host": True,
+    },
 }
+
+#: What a run trains on, as its record states it: ``make_training``.
+ENVIRONMENT = {
+    "scenarios": "the score's weights, one draw per episode",
+    "reward": "measured",
+    "window": "scored, with its edge charge",
+}
+
+#: Section 6's ``T`` per scored task, in control steps, and where it comes
+#: from: ``"rule"`` where the slow mode is measured (``T = max(t_s, the
+#: longest preview)``), ``"preview"`` where only the longest preview is known,
+#: a lower bound on ``T``. A task absent here has no ``T`` in section 6's
+#: table, and :func:`gamma` falls back.
+HORIZONS = {
+    "hvac": (96, "rule"),  # t_s 69, the next-24 h outdoor mean previews 96
+    "reactor": (1250, "preview"),  # the dispatch's notice to a hold's end
+    "glass_furnace": (240, "preview"),  # the pull change announced 8 h ahead
+}
+
+#: gamma where section 6's table has no ``T``: Ajax's default, the one the
+#: 0.9.0 lines used, stated in the record with basis ``"fallback"``.
+FALLBACK_GAMMA = 0.99
+
+
+def gamma(task: str) -> tuple[float, str]:
+    """``(gamma, basis)`` for ``task`` by docs/rl-protocol.md section 6:
+    ``1 - 1 / (10 T)`` with :data:`HORIZONS`'s ``T`` and its basis, else
+    :data:`FALLBACK_GAMMA` with basis ``"fallback"``."""
+    if task not in HORIZONS:
+        return FALLBACK_GAMMA, "fallback"
+    horizon, basis = HORIZONS[task]
+    return 1.0 - 1.0 / (10 * horizon), basis
+
+
+def settings(task: str, algorithm: str) -> dict:
+    """The settings ``algorithm`` trains ``task`` with: :data:`SETTINGS` and
+    :func:`gamma`'s value."""
+    return {**SETTINGS[algorithm], "gamma": gamma(task)[0]}
+
+
+def agent_seeds(runs: int) -> list[int]:
+    """The agent seeds of ``runs`` reported runs: 10 onwards (section 9)."""
+    return list(range(FIRST_AGENT_SEED, FIRST_AGENT_SEED + runs))
 
 
 class Run:
@@ -176,14 +244,15 @@ def _trained(agent, task, algorithm, runs, steps, checkpoint):
     from target_gym.provenance import environment_fingerprint
     from target_gym.registry import REGISTRY
 
-    seeds = list(range(runs))
+    seeds = agent_seeds(runs)
     if checkpoint is None:
         start = time.perf_counter()
         state, _ = agent.train(seed=seeds, n_timesteps=steps)
         jax.block_until_ready(jax.tree.leaves(state))
         return state, time.perf_counter() - start, None
     stamp = {"task": task, "algorithm": algorithm, "runs": runs, "steps": steps}
-    stamp |= {"settings": SETTINGS[algorithm], "ajax": ajax.__version__}
+    stamp |= {"settings": settings(task, algorithm), "ajax": ajax.__version__}
+    stamp |= {"seeds": seeds, "environment": ENVIRONMENT}
     stamp["plant"] = environment_fingerprint(REGISTRY[task])
     got = checkpoint.load(lambda: agent.train(seed=seeds, n_timesteps=0)[0], stamp)
     state, done, seconds = (None, 0, 0.0) if got is None else got
@@ -226,11 +295,11 @@ def train(
     from (``resumed_from``, None for a run trained from the start)."""
     import ajax
 
-    import target_gym as tg
+    from target_gym.wrapper import make_training
 
-    env, params = tg.make(task)
-    settings = SETTINGS[algorithm]
-    agent = getattr(ajax, algorithm)(MeasuredReward(env), env_params=params, **settings)
+    env, params = make_training(task)
+    chosen = settings(task, algorithm)
+    agent = getattr(ajax, algorithm)(env, env_params=params, **chosen)
     state, seconds, resumed_from = _trained(
         agent, task, algorithm, runs, steps, checkpoint
     )
@@ -242,9 +311,11 @@ def train(
         "library": "ajax",
         "version": ajax.__version__,
         "runs": runs,
-        "agent_seeds": list(range(runs)),
+        "agent_seeds": agent_seeds(runs),
         "steps": steps,
-        "settings": settings,
+        "settings": chosen,
+        "gamma_basis": gamma(task)[1],
+        "environment": ENVIRONMENT,
         "training_seconds": round(seconds, 1),
         "machine": {
             "cpu": platform.processor() or platform.machine(),

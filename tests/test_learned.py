@@ -27,6 +27,49 @@ def test_a_learner_trains_on_the_measured_reward():
     assert wrapped.action_space(params).shape == env.action_space(params).shape
 
 
+# The recipe a learned line trains with (audit of 2026-12-25, rl-api-1 and
+# rl-api-3; owner, 2026-12-25: "Approve all"). Contract, from docs/rl-protocol.md:
+# section 6 sets gamma = 1 - 1 / (10 T), T = max(t_s, the longest preview), in
+# control steps, from its table, and a result states the gamma it used where
+# the table has no T; section 7 normalises observations always and scales
+# rewards by a running estimate of the return's spread, the same for every
+# agent; section 9 trains on agent seeds 10 to 39. The lab's rules keep a
+# replay agent's replay in host memory on bob.
+
+
+def test_gamma_follows_the_protocols_rule_where_t_is_known():
+    # hvac: t_s 69 steps, preview 96 steps, so T = 96 and gamma = 1 - 1/960.
+    assert learned.gamma("hvac") == (pytest.approx(1 - 1 / 960), "rule")
+
+
+@pytest.mark.parametrize("task, preview", [("reactor", 1250), ("glass_furnace", 240)])
+def test_a_preview_bounds_t_from_below_where_the_slow_mode_is_not_measured(
+    task, preview
+):
+    assert learned.gamma(task) == (pytest.approx(1 - 1 / (10 * preview)), "preview")
+
+
+def test_without_a_t_gamma_falls_back_and_says_so():
+    # cstr: the slow mode is not measurable and the observation previews nothing.
+    assert learned.gamma("cstr") == (0.99, "fallback")
+
+
+@pytest.mark.parametrize("algorithm", ["PPO", "SAC"])
+def test_both_learners_normalise_at_the_tasks_gamma(algorithm):
+    settings = learned.settings("hvac", algorithm)
+    assert settings["normalize_observations"] and settings["normalize_rewards"]
+    assert settings["gamma"] == learned.gamma("hvac")[0]
+
+
+def test_sac_keeps_its_replay_in_host_memory():
+    assert learned.settings("cstr", "SAC")["replay_on_host"] is True
+
+
+def test_runs_train_on_the_protocols_agent_seeds():
+    assert learned.agent_seeds(30) == list(range(10, 40))
+    assert learned.agent_seeds(2) == [10, 11]
+
+
 # Contract (pilot, 2026-12-07; labd's README, "What a job sees"): a training run
 # says the CPUs labd allotted its job, which labd hands the job as
 # OMP_NUM_THREADS, beside the CPUs the process may run on. labd's CPUs are a
@@ -127,3 +170,18 @@ def test_a_training_run_killed_after_a_save_resumes_as_the_run_never_interrupted
             x = np.asarray(a.step(a.reset(), o)[0])
             y = np.asarray(b.step(b.reset(), o)[0])
             assert x.tobytes() == y.tobytes()
+
+
+@pytest.mark.learning
+def test_sac_trains_on_the_training_environment_with_the_recipe():
+    """Two SAC runs on cstr through the recipe: the run says its seeds, its gamma
+    and what it trained on, and each policy scores."""
+    pytest.importorskip("ajax")
+
+    policies, run = learned.train("cstr", "SAC", runs=2, steps=512)
+    assert run["agent_seeds"] == [10, 11]
+    assert run["settings"]["gamma"] == learned.gamma("cstr")[0]
+    assert run["gamma_basis"] == "fallback"
+    assert run["environment"] == learned.ENVIRONMENT
+    result = tg.score("cstr", policies, seeds=(200,))
+    assert len(result["run_savings"]) == 2

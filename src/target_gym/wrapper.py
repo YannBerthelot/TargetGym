@@ -11,6 +11,8 @@ objective as a reward, and a per-episode draw over a task's scenarios.
   across the scored window is charged at its last step.
 - :func:`make_mix`: a task whose every episode draws its scenario by the
   score's weights, as gymnax environment and parameters.
+- :func:`make_training`: the three above in one call, what a learner trains
+  on by docs/rl-protocol.md section 2.
 - :class:`MultiAgentEpisodes`: the multi-agent formation's step with a
   truncation flag and each agent's final observation.
 
@@ -45,6 +47,7 @@ __all__ = [
     "ScoredState",
     "Window",
     "make_mix",
+    "make_training",
     "scored_window",
 ]
 
@@ -576,6 +579,25 @@ def make_mix(name: str, **overrides):
     w = jnp.asarray(list(weights.values()), jnp.float32)
     params = MixParams(rows=stacked, weights=w / w.sum(), names=tuple(weights))
     return ScenarioMix(api.make(name)[0], params), params
+
+
+def make_training(name: str, **overrides):
+    """``(env, params)``: what a learner trains on for task ``name``, by
+    docs/rl-protocol.md section 2. Every episode draws its scenario by the
+    score's weights (:func:`make_mix`), the reward is the measured one
+    (:func:`MeasuredReward`), and an episode's undiscounted return is the
+    scored objective, nothing before the scored window and the store's loss
+    charged at its end (:class:`ScoredReward`)::
+
+        env, params = make_training("hvac")                 # gymnax, jittable
+        gym_env = GymnasiumEnv(*make_training("hvac"))      # Gymnasium
+
+    ``info["raw_reward"]`` keeps each step's true reward. ``tg.score`` reads
+    the policy on the true cost; on the reactor these episodes stand in for
+    its scored runs (:func:`make_mix`).
+    """
+    env, params = make_mix(name, **overrides)
+    return ScoredReward(MeasuredReward(env), name), params
 
 
 # ---------------------------------------------------------------------------
