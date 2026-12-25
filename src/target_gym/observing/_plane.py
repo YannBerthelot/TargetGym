@@ -3,7 +3,7 @@ records (v1 item 5): the expert's set points planned over its closed loop within
 half the bands (``oracles.aircraft_setpoint``), fed the shared estimator's
 belief. It lives here, not in ``plane/oracle.py``: it runs the expert's loops,
 and a task's registered oracle module reads no expert code
-(``tests/oracles/test_process_oracles.py``).
+(``tests/oracles/test_process_oracles.py``; owner, 2026-12-14).
 """
 
 

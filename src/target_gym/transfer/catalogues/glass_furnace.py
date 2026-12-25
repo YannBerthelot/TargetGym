@@ -16,8 +16,9 @@ measured); the boost's and the cullet feeder's own lags (power electronics and d
 answer within the 120 s step); the silo's load cells (its supply is read off the level's
 change, which a constant bias leaves alone).
 
-Two magnitudes are unsourced and the ripple's shape is ours. The couples' excursions take the floor's sourced size; the
-crown's size and their pace are ours. All are
+Two magnitudes are unsourced and the ripple's shape is ours; the owner accepted
+all three (2026-12-07). The couples' excursions take the floor's sourced size; the
+crown's size and their pace are ours, accepted by the owner (2026-12-08). All are
 listed in ``UNSOURCED``.
 """
 
@@ -253,10 +254,10 @@ LOCAL = (
 )
 ENTRIES = ENTRIES + LOCAL
 
-#: Entries with an unsourced magnitude or shape.
+#: Entries the owner accepted with an unsourced magnitude or shape (2026-12-07).
 UNSOURCED = ("fining_reading_bias", "batch_line_bias", "crown_reversal_ripple")
-#: The couples' excursions: the crown's size and both entries' pace; the
-#: floor's size is sourced.
+#: The couples' excursions: the crown's size and both entries' pace, accepted by the
+#: owner (2026-12-08); the floor's size is sourced.
 UNSOURCED += ("floor_couple_excursions", "crown_couple_excursions")
 
 

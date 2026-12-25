@@ -1,5 +1,5 @@
 """``patrol_range_bearing``'s observation-only MPC, the line ``scripts/record_v1.py``
-records. The planner is the patrol tasks'
+records (the owner's "finished", 2026-12-08). The planner is the patrol tasks'
 own (``_patrol``); the lead is placed from range, azimuth and elevation, and the lead's broadcast velocity.
 """
 

@@ -46,7 +46,7 @@ LINE = 12
 TAIL_SUBSTEPS = 40
 #: Rounds of Aitken's extrapolation on the steady state's recycle at a reset:
 #: two hold an open-loop zone to its setpoint for 300 s at Caliani's mixing,
-#: where forty plain sweeps did. A reset is traced with jit off
+#: where forty plain sweeps did (2026-12-07). A reset is traced with jit off
 #: under RQMC (``certified.scripted_reset``), which unrolls every loop in it, and
 #: a trip's restart runs it in every step, so it stays short.
 AITKEN_ROUNDS = 2
@@ -160,7 +160,7 @@ def _next(raw, state, p, method):
     lag = jnp.clip(jnp.round(transit / p.delta_t), 0, LINE - 1).astype(jnp.int32)
     recycled = _batch(state.line[:, lag], transit, f, p)
     # A transit under half a step returns the zone's own fluid, which changes
-    # nothing; held over the step it would, so it carries none.
+    # nothing; held over the step it would (2026-12-07), so it carries none.
     r = jnp.where(lag > 0, _shares(p)[0], 0.0)
     x = jnp.stack([state.I, state.M, state.T])
     I, M, T = _zone(x, I_f, T_f, f, scale, recycled, r, p, method)

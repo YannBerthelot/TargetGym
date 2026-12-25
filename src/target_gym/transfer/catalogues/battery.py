@@ -1,6 +1,6 @@
 """battery's hidden-plant catalogue. Time in seconds, the task's ``delta_t``
 unit (1 s steps). Written before any controller ran on these plants (charter
-D1); each source was fetched twice.
+D1); each source was fetched twice (2026-12-07).
 
 The documented deviation is capacity fade, which the design leaves out
 (PHYSICS.md, section 8; ``hidden.battery``).

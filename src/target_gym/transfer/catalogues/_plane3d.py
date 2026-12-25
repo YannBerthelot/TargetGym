@@ -1,4 +1,5 @@
-"""The 3D airliner's errors, shared by its four tasks (lens program). They are the racetrack's catalogue entries, sourced there: the
+"""The 3D airliner's errors, shared by its four tasks (lens program, pilot
+2026-12-07). They are the racetrack's catalogue entries, sourced there: the
 same aircraft carries the same instruments and the same autopilot whatever
 pattern it flies. A task's observation reads each instrument at its own
 channel (``READS``), so a sensor entry is moved to that channel, and an

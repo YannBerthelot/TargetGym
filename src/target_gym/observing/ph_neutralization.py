@@ -2,8 +2,8 @@
 package so that no part hashes it (target_gym.observing).
 
 The registry's planner (oracle.ph_model) fed the shared estimator's belief,
-with a hedge, a warm-up and the filter's invariant
-walk (tests/pc_gym/ph_neutralization/test_ph_observing_mpc.py).
+with the 2026-12-05 room probe's hedge and warm-up and the filter's invariant
+walk of 2026-12-06 (tests/pc_gym/ph_neutralization/test_ph_observing_mpc.py).
 """
 
 import functools
@@ -65,7 +65,7 @@ _NEVER = 10**6
 #: leaves noise-free. Without it the filter trusted its model over the probes in
 #: transients (a pH error of 0.15 at a stated 0.004); with it and the cubature
 #: update the error stays within its stated spread (the shared estimator's
-#: ``test_on_ph_a_valve_step_keeps_the_error_within_the_stated_spread``).
+#: ``test_on_ph_a_valve_step_keeps_the_error_within_the_stated_spread``, 2026-11-28).
 #: The size is the design plant's (``PHParams()``); a scenario walks by the same
 #: allowance in pH (``invariant_walk``).
 INVARIANT_ALLOWANCE = 1e-5
@@ -85,8 +85,8 @@ def invariant_walk(params) -> float:
     design plant, and the same allowance in pH on any other, so in M it scales by
     the ratio of the titration's slopes. With the buffer gone the curve is about
     20 times steeper at the operating point, and 1e-5 M a step held the stated
-    spread at 0.13 to 0.57 pH where the error was 0.01 to 0.08 (buffer
-    loss): a hedge of two spreads then pushed the plan up 1 pH."""
+    spread at 0.13 to 0.57 pH where the error was 0.01 to 0.08 (2026-12-06 room
+    probe, buffer loss): a hedge of two spreads then pushed the plan up 1 pH."""
     return INVARIANT_ALLOWANCE * titration_slope(PHParams()) / titration_slope(params)
 
 
@@ -148,7 +148,8 @@ class hedged:
 #: filter's first corrections diverge on a buffer-loss day (the buffer's prior
 #: reaches below zero, where the titration is not the plant's) and it settled
 #: 0.2 pH high at a stated 0.01, while the planner shut both valves to spend the
-#: start's capacity and the discharge fell to pH 5.5 (validation seed 300). Held, the plant stays where its reset established it while the
+#: start's capacity and the discharge fell to pH 5.5 (validation seed 300,
+#: 2026-12-05). Held, the plant stays where its reset established it while the
 #: filter settles on steady readings: fifteen of the probes' 20 s of dead time
 #: and lag.
 WARM_UP_STEPS = 60
@@ -186,11 +187,11 @@ def observation_only_mpc(
     on which it plans and the estimator predicts. The update is the cubature
     one: the pH solve is a bisection, whose JAX derivative is zero, and secants
     along each axis leave the titration curve in transients.
-    The plan hedges on the belief it keeps the
+    The plan hedges on the belief (2026-12-05 room probe): it keeps the
     discharge ``z`` stated spreads of its pH further inside the permit's low
     edge (``Hedge``), on top of the noise's back-off (K11), which was sized for
     the full-state planner. Planned as if exact, the belief rode the edge it
-    was not at: 7 of 30 scored episodes left the permit. ``z`` 0
+    was not at: 7 of 30 scored episodes left the permit (2026-11-28). ``z`` 0
     is that planner. It first holds the valves for ``warm_up`` steps
     (``WarmUp``, ``WARM_UP_STEPS``). A host policy: ``policy.reset()``, then
     ``policy(obs)``."""

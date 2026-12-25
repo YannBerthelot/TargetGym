@@ -1,5 +1,6 @@
 """The 3D airliner's hidden plants: a task's limits read on indicated values
-(applied across the 3D family). The racetrack's own plant is
+(owner, 2026-12-06, "Bands on indicated values"; applied across the 3D family
+by the pilot's ruling of 2026-12-07). The racetrack's own plant is
 ``plane3d_racetrack.IndicatedHold``; heading, circle and figure-8 share this
 mixin, with the same params (``IndicatedParams``) and the same reading of
 the instruments (``_indicated``).

@@ -62,7 +62,7 @@ class ReversalGlassFurnace(GlassFurnace):
 ReversalGlassFurnace.get_obs.__wrapped__ = GlassFurnace.get_obs.__wrapped__
 
 
-# ---- Local excursions on the couples.
+# ---- Local excursions on the couples (owner, 2026-12-08, "Hidden plants only").
 #
 # A couple sits in one spot of the bath or the crown. A hot point, or a convection
 # plume passing by, moves its reading for a while without moving the bath, and a
