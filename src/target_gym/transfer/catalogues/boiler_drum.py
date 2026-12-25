@@ -1,6 +1,6 @@
 """boiler_drum's hidden-plant catalogue. Time in seconds, the task's ``delta_t``
 unit (2 s steps). Written before any controller ran on these plants (charter
-D1); each source was fetched twice (2026-12-07). Its readings are the design's
+D1); each source was fetched twice. Its readings are the design's
 own instruments (PHYSICS.md, section 3): a guided wave radar on the level, a
 pressure transmitter, a vortex meter on the steam.
 

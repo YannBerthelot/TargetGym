@@ -1,19 +1,16 @@
-"""plane3d_racetrack's hidden-plant catalogue (owner, 2026-12-05: the generic
-errors on all five next tasks, the mass and drag case beside them). Time in
-seconds, the task's ``delta_t`` unit.
+"""plane3d_racetrack's hidden-plant catalogue (the generic errors, the mass and
+drag case beside them). Time in seconds, the task's ``delta_t`` unit.
 
-Written before any controller ran on it (charter D1); the magnitudes of the
-first draft that had no source were replaced on 2026-12-05 by sourced ones
-where a search found any (each page fetched twice). What is still unsourced
-says so (``UNSOURCED``) and waits on the owner. Levels: a source's one figure
+Written before any controller ran on it (charter D1); magnitudes are sourced
+where a search found any (each page fetched twice). What is unsourced
+says so (``UNSOURCED``). Levels: a source's one figure
 sets level 3, levels 1 and 2 at a third and two thirds of it (``thirds``).
 
 ``ENTRIES`` holds the generic instrument and actuator errors; ``PARAMETERS``
 the mass and drag errors a hold meets, run apart (``transfer.register``). The
 altimeter's and the airspeed system's errors are fields of the hidden plant
 (``transfer.hidden.plane3d_racetrack``), not readings' biases, so the hold's
-level band and speed limit read them as the crew and ATC do (owner,
-2026-12-06, "Bands on indicated values").
+level band and speed limit read them as the crew and ATC do.
 Observation channels (``get_obs_racetrack``): 2 height, 4 pitch, 6 bank, 11
 and 12 position from the pattern's centre, 23 true airspeed. Actions: 0
 throttle, 1 pitch demand, 2 bank demand, each on [-1, 1].
@@ -29,7 +26,7 @@ from target_gym.transfer.catalogues import thirds
 from target_gym.transfer.perturbations import Entry
 
 _FT, _KT, _DEG = 0.3048, 1852.0 / 3600.0, 3.141592653589793 / 180.0
-#: The entries whose magnitude no search found a source for, for the owner.
+#: The entries whose magnitude no search found a source for.
 UNSOURCED = ("airspeed_drift", "pitch_demand_dead_band")
 
 _ASE = (

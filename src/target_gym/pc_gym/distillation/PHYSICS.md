@@ -344,7 +344,7 @@ scenario's step schedule, which is in the state. Not run.
 ## 13. Cold review of the restated ranges
 
 A reviewer with no context read REALITY.md, D1's text and the three tests,
-without their results (2026-11-08). Its fixes set the ranges of section 9:
+without their results. The fixes set the ranges of section 9:
 
 - Test 2: the lower end is the decay time of D4's G2, 2 / 0.01688 = 118.5 min,
   which matches D4's 118.6 min term and D3's 2 h, not its 100 min natural

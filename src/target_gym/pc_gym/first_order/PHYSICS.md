@@ -155,8 +155,7 @@ The figure is set by the span chosen, by about 7 times. The dead band moves it b
 valve, and D1 says the lag models none. No plant tripped.
 
 What would un-park it: a physical plant behind the lag, with units, an
-instrument range and an actuator, and a frozen reference. The owner has ruled out
-the reference: first_order is `tests/test_reference.py`'s example of a task
+instrument range and an actuator, and a frozen reference. The task has no reference: first_order is `tests/test_reference.py`'s example of a task
 with none.
 
 ---

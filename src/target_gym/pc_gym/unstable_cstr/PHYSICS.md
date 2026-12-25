@@ -34,7 +34,7 @@ room there measures state knowledge, not control. The reasons:
 
 **Family member (Amendment 3).** No production reactor runs at an unstable
 point in most families, but the LDPE family does: "the industrial reactor normally operates at an unstable
-steady state" [L1]. The task is rebuilt as that family's member, with
+steady state" [L1]. The task is that family's member, with
 initiator flow as the action.
 
 **Named property: an open-loop unstable operating point.** Measured on the
@@ -145,8 +145,7 @@ would hold. `scenarios.py`, each event once at a second drawn in 120 to 900:
 The grade change's weight is the share of time spent in a transition, from the
 sources: about 2 transitions a month on a specialty line ([ST5]), each 50 min to
 3 h 5 min ([ST4]), 2 h taken (ours, the middle). That is 2 / 730.5 h x 2 h =
-0.0055 (0.0023 to 0.0084 over [ST4]'s range). The share it gave up (0.0945,
-from the 0.1 it had before 2026-11-11) went to `normal`: that time runs on a
+0.0055 (0.0023 to 0.0084 over [ST4]'s range). The share it gave up (0.0945) went to `normal`: that time runs on a
 held grade. The other weights are ours: no source says how often each upset
 occurs. Family range for the normal day's share: 0.5 to 0.9, the rest split
 between the upsets.
@@ -161,7 +160,7 @@ reads a step count wrapped on whole periods, so it keeps its period however long
 the plant runs. The normal day is sourced: abnormal situations arise almost daily in large
 process plants (`REALITY.md` [ST1]). That an upset regime lasts a shift is
 ours; shifts run 8 to 12 h ([ST2], [ST3]). The events per visit and the holds
-are ours, searched again on 2026-11-11 without a source (`REALITY.md`).
+are ours, with no source found (`REALITY.md`).
 
 A grade is a held level. The plant runs on one of two
 grades, 513 and 537 K (`grades`), in every regime, and the grade belongs to the
@@ -176,7 +175,7 @@ about 15 days, as [ST4] and [ST5] give. A step, not a ramp: the 1 to 3 h a real
 transition takes is the polymer's off-spec time while its quality moves, which
 the model does not carry (D2); the zone temperature itself settles within a few
 residence times [L1], and the shipped PID brings it within 2 K of either new
-grade in 50 to 65 s (measured, 2026-11-11). In a window nothing changes: there
+grade in 50 to 65 s (measured). In a window nothing changes: there
 is one grade, `event_hold` is never reached, the wrap covers the window, and
 every scored window is bit-identical to v6's (checked against a866234 with
 params traced and constant).

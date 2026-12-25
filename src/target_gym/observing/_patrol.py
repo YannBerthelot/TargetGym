@@ -1,6 +1,5 @@
 """The patrol tasks' observation-only MPC, shared by ``observing/patrol.py`` and
-``observing/patrol_range_bearing.py`` (v1 item 4; the owner's "finished",
-2026-12-08): the slot oracle's residual planner over the shipped expert's law,
+``observing/patrol_range_bearing.py`` (v1 item 4): the slot oracle's residual planner over the shipped expert's law,
 on a belief rebuilt from each observation. Here, not in the patrol package,
 whose modules every part hashes (``observing/__init__.py``).
 """
@@ -12,7 +11,7 @@ import numpy as np
 from target_gym.patrol.env import wrap_angle
 
 # ---------------------------------------------------------------------------
-# The observation-only MPC (v1 item 4; the owner's "finished", 2026-12-08)
+# The observation-only MPC (v1 item 4)
 # ---------------------------------------------------------------------------
 
 #: The planner's own settings, the slot oracle's (``make_patrol_mpc``): 30 steps
@@ -135,7 +134,7 @@ def _observe(name, params, env):
     a reset, engaging on that trim. Carried from step to step, they cost the
     station: on seed 201 the planner held its slot to 79 m RMS past the join-up,
     5.9 m with the lead's true attitude and autopilot memory written in, and 1.7 m
-    with the lead trimmed (2026-12-09).
+    with the lead trimmed.
     What no channel carries (the lead's attitude and autopilot memory, the wake,
     the follower's inner loop) stays the prediction's, from a design reset; the
     lead's engine and pitch start as the follower's own (one type, both spawned

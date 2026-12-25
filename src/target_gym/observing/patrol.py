@@ -1,5 +1,5 @@
 """``patrol``'s observation-only MPC, the line ``scripts/record_v1.py``
-records (the owner's "finished", 2026-12-08). The planner is the patrol tasks'
+records. The planner is the patrol tasks'
 own (``_patrol``); the lead is placed from the relative position in the lead's frame.
 """
 

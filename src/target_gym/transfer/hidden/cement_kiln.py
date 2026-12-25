@@ -2,13 +2,11 @@
 
 The design's hot meal enters the kiln at 800 C (``T_feed``, 1073 K); the
 lowest cyclone of a preheater runs at 850 to 900 C, held to +-10 C (Hegde,
-Indian Cement Review, 13 Dec 2022), and the owner put that range into the
-hidden plants as a documented deviation (2026-12-05). The hidden kiln is the
+Indian Cement Review, 13 Dec 2022), and the hidden plants carry that range as a documented deviation. The hidden kiln is the
 design kiln with its hot meal ``hot_meal_rise`` kelvin hotter, from its reset,
 which lines the kiln out on that feed, through every step.
 
-Every hidden kiln is a kiln in operation, lined out where it can run (pilot,
-2026-12-07). The design's reset lines the kiln out at its nominal coal. A plant
+Every hidden kiln is a kiln in operation, lined out where it can run. The design's reset lines the kiln out at its nominal coal. A plant
 whose cooler is drawn near 800 C would start there with over 5 % free lime,
 past the cold trip, which no operator would run; so where the nominal coal's
 profile is past a trip, the reset lines the plant out at the coal whose profile

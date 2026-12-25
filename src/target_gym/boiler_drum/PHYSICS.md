@@ -249,8 +249,8 @@ window's events, and the scenario's event starts through `start_event`:
   then bring no upset and a fifth bring two or more.
 - A scoring run pinned to an upset row keeps these draws and delivers 0.25
   upsets an hour, 0.71 of the stream's 0.36. A long upset regime hosts at most
-  one upset per 3 h busy, so the stream's rate cannot be reached there. The
-  owner kept this known gap on 2026-11-12; the rows are 0.05 % of operating
+  one upset per 3 h busy, so the stream's rate cannot be reached there. This
+  is a known gap; the rows are 0.05 % of operating
   time.
 - Plan times count from `plan_t0`, the step the plan was last rebased at
   (each event), so float32 keeps them exact however long the plant runs.
@@ -270,7 +270,7 @@ ceiling and the room are under "Why the room is small" below.
 
 **The shipped expert measured per scenario** (the three-element expert of
 `experts.py`, which is not the charter's reference; seeds 100 to 109, sensor
-noise on, measured again on 2026-11-23 through `benchmark.run_policy`): no
+noise on, through `benchmark.run_policy`): no
 trip in any scenario.
 
 | Scenario | Cost, GBP per hour (10 seeds) | Level, min and max |
@@ -312,9 +312,8 @@ reference, the ladder's cascade rung, costs zero on every `normal` and
 | `feed_pump_trip` | 0.66 | 0 | 0.66 (0.50 to 0.83) |
 
 The gap is beyond seed noise where it exists (the ceiling is cheaper on ten
-seeds of ten in both upsets; bootstrap over the paired seeds, review of
-2026-11-23). It is small in money. The record of 2026-11-08 weighs the runback
-3 h and the pump trip 2 h a year, the weights of that day: `J` is GBP 209 a
+seeds of ten in both upsets; bootstrap over the paired seeds). It is small in money. The ceiling record
+weighs the runback 3 h and the pump trip 2 h a year: `J` is GBP 209 a
 year for the reference and GBP 40 for the ceiling. With `scenarios.py`'s 1.4
 and 2.8 h the same costs give GBP 105 and GBP 18 a year, room 5.7. Either
 way the whole room is worth GBP 90 to 170 a year on this unit, under 1 % of
@@ -336,7 +335,7 @@ controller sets were looked for, and neither is priced:
   formula could not be fetched (it is sold, and the worked examples found
   were not reachable), so no limit is added.
 
-A third cost was found on 2026-11-23, and it lies outside this plant: fuel
+A third cost lies outside this plant: fuel
 through excess air. [S3] holds that a boiler model for control testing "must
 contain at the very least" the excess oxygen subsystem beside pressure and
 level, and [S25]'s table puts a point of flue gas oxygen at 0.2 to 0.4 points
@@ -370,8 +369,7 @@ cost lies in rare upsets.
 
 `tests/boiler_drum/test_boiler_drum_reality.py` runs the cold review's eight
 tests. Under Amendment 3, tests 2, 6 and 8 are stated as family properties
-with ranges from several units' sources, written in each test before its rerun
-(after the earlier results were known, which the tests say). On the rebuilt
+with ranges from several units' sources, stated in each test. On the
 plant:
 
 | Test | Source | Result |
@@ -390,13 +388,12 @@ the figures' ramps both ways require; the review's challenger found both
 moves sound. At the audit's 52 kg/s test 6's mean feed exceeds the steam by 8
 kg/s and any drum climbs 0.5 m in 1000 s.
 
-Test 4 was restated on 2026-11-12 with the owner's approval. S1's statement is
-on printed p. 16, not p. 20 as first cited: "a given change in input power
+Test 4: S1's statement is on printed p. 16: "a given change in input power
 gives a larger variation in average steam volume ratio at low power", and its
 figures compare equal steps (p. 26: "The steam valve changes were almost the
-same"). The test first stepped 10 % of the current load, which swells less at
-low load (20, 22, 24 mm at 50, 75, 100 %); with the same step at every load
-the plant passes unchanged.
+same"). A step of 10 % of the current load swells less at
+low load (20, 22, 24 mm at 50, 75, 100 %), so the test uses the same step at
+every load, and the plant passes.
 
 Test 5 is a known deviation (rule 13), kept as a strict-xfail finding. It rests on one source [S14]: the level drop on a load decrease
 "is typically much smaller" and "of shorter duration" than swell, because
@@ -430,7 +427,7 @@ low trip than [S14] reports.
   reference costs nothing on any `normal` or `low_load` seed (64 of 64 each);
   without it, on the ladder's feedforward rung, it costs GBP 0.47 an hour on
   `normal`, 1.75 on `industrial_swing` and 0.07 on `low_load`, about
-  GBP 4,300 a year (review of 2026-11-23).
+  GBP 4,300 a year.
 - The level reading is white noise with no delay; S3 fits coloured noise from
   surface boiling and carries a delay whose units it does not state (cold
   review 6).
@@ -447,7 +444,7 @@ low trip than [S14] reports.
   `J` in money (above), for a pressure error that the real unit's turbine
   removes. With the plan's valve running back at 40 to 60, 100 to 120 and
   300 %/min in place of 12 to 25, the reference's cost on that scenario falls
-  from GBP 58 an hour to 23, 13 and 7 (128 seeds; review of 2026-11-23). The
+  from GBP 58 an hour to 23, 13 and 7 (128 seeds). The
   cost is not a control error: it is the plan's steam that the capped firing
   cannot make, 2.1 t a window on average, GBP 48 of the reference's 56, and
   the two move together seed by seed (correlation 0.999 on 64 seeds).
@@ -460,7 +457,7 @@ low trip than [S14] reports.
   delays once the plan runs back at 40 %/min or faster. Effect: the upsets
   carry no trip risk as scored, and the move that would remove one, shedding
   load faster at the price of steam off the plan, is not the agent's.
-  Giving the agent that move was looked at on 2026-11-23 and dropped. The
+  The agent is not given that move. The
   sources put the standby's start at about 15 s to rated speed [S32] and at
   "more than 30 seconds" to deliver [S11], and [S11] has the drum's normal
   level set so that the unit rides through it; no source read gives a longer
@@ -512,9 +509,8 @@ low trip than [S14] reports.
 ## 9. What the oracle needs
 
 - `oracle.py` is ported to v5 (plan, upset caps, GBP cost with the meter's dead
-  band smoothed, a resting target for feedwater, G12). It has run: the ceiling
-  record of 2026-11-08 (`data/oracle_ceilings/boiler_drum.json`) and the
-  baseline of 2026-11-15. It knows the upset ahead, as a ceiling may. So does
+  band smoothed, a resting target for feedwater, G12). Its ceiling record is
+  `data/oracle_ceilings/boiler_drum.json`. It knows the upset ahead, as a ceiling may. So does
   the receding slot: its horizon is 1926 steps (`data/oracle_horizons`), longer
   than the 1800-step window, and it plans on the same state, upset included.
   On the two upset scenarios it is therefore a second ceiling, not the

@@ -1,6 +1,6 @@
 """The aircraft family's observation-only MPC: it plans the expert's set points.
 
-A room probe for the v1 bar (aircraft family session, 2026-12-05) on plane,
+A room probe for the v1 bar on plane,
 plane_energy, plane_sine, plane3d_heading, plane3d_circle and plane3d_figure8.
 It is the racetrack session's ``SetpointMPC`` (probe/plane3d-racetrack,
 ``plane3d/hold_mpc.py``) made generic: a direct planner on the 3D plant swung
@@ -80,12 +80,11 @@ _READ_3D = {"x_dot": 0, "y_dot": 1, "z": 2, "z_dot": 3, "theta": 4, "theta_dot":
 #: [ACS]; the orbit and the figure-8 are scored on error alone, so their
 #: spans (ours) only bound the plan.
 _LEVEL, _SPEED, _HEADING, _PATH = 65.0 * _FT, 10.0 * _KT, 10.0 * _DEG, 500.0
-#: The share of a band the record's levers may use (owner, 2026-12-06).
+#: The share of a band the record's levers may use.
 BACK_OFF = 0.5
 
 _2D = Task(
-    # Backed off to half the bands (owner, 2026-12-06: "Yes, MPC backs off to
-    # half band"): at the full band the plan rides the edge on a model without
+    # Backed off to half the bands: at the full band the plan rides the edge on a model without
     # turbulence, and a gust then pays the band (plane's worst zone, -0.3 %).
     levers=(Lever(6, BACK_OFF * _LEVEL), Lever(9, BACK_OFF * _SPEED)),
     filtered=_FLIGHT_2D,

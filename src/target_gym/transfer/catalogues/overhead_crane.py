@@ -9,7 +9,7 @@ Left out, with the reason:
   threshold shrinks, so it has no magnitude that is 0 at the design model and
   grows by level;
 - the camera's angle noise, the drive's speed reading and the hoist encoder:
-  their design figures are ours (owner, 2026-12-08), with no source to grade;
+  their design figures are ours, with no source to grade;
 - a spread of the drive's speed loop or the swing's damping: S08 identifies
   one crane, one figure each;
 - rope stretch, which matters while hoisting, and no scenario hoists.

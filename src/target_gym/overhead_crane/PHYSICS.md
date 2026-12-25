@@ -66,7 +66,7 @@ leaves the load behind, within `2 a_max / g`.
 | `restart_steps` | the window plus 5 min (1200 + 6000) | ours |
 
 The drive's figures come from a 30-ton crane, larger than the 250 to 5 000 kg
-Konecranes C-series class the spec first named; the owner accepted them as the
+Konecranes C-series class the spec first named; they are taken as the
 crane's.
 
 ## 3. Task design

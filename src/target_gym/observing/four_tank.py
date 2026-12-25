@@ -1,5 +1,5 @@
 """four_tank's observation-only MPC (the line ``scripts/record_v1.py``
-records; owner, 2026-12-08): the registry's shared-solver planner on the
+records): the registry's shared-solver planner on the
 shared filter's belief. Kept here, not in the task's ``oracle`` module, which
 the charter record's oracle part hashes (``target_gym.observing``)."""
 

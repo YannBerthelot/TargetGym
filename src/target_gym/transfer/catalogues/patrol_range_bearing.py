@@ -1,7 +1,7 @@
 """patrol_range_bearing's hidden-plant catalogue. Time in seconds, the task's
 ``delta_t``.
 
-The wingman reads the lead as ADS-B In does (the owner, 2026-12-08): range
+The wingman reads the lead as ADS-B In does: range
 (obs 10, and again as the tracked value, obs 19), azimuth (obs 11) and
 elevation (obs 12), worked out from the lead's position reports and its own
 fix, and the lead's broadcast velocity (obs 21-23). So the family's

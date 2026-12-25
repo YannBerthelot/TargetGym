@@ -1,15 +1,13 @@
 """cement_kiln's hidden-plant catalogue. Time in seconds, the task's ``delta_t``
 unit (30 s steps). Written before any controller ran on these plants (charter
 D1); the sources were each read by one agent and re-read by a second
-(docs/proposals/v1-cement-kiln.md, 2026-12-05).
+(docs/proposals/v1-cement-kiln.md).
 
 Two of the design model's documented deviations are here: the fuel's transport
 and burner dynamics, which the model omits (PHYSICS.md, "Fuel transport lag and
 burner dynamics": heat release follows the fuel command directly), as a lag on
 the fuel; and the hot meal's temperature, 800 C in the design against the 850
-to 900 C the sources give after the lowest cyclone (owner, 2026-12-05: "put the
-sourced 850 to 900 C into the hidden-plant catalogue as a documented
-deviation"), as the hidden kiln's ``hot_meal_rise`` (``hidden.cement_kiln``).
+to 900 C the sources give after the lowest cyclone (a documented deviation), as the hidden kiln's ``hot_meal_rise`` (``hidden.cement_kiln``).
 
 Left out, with the reason: the kiln drive's rate (no published limit in
 operation: its 60 s is a start-up ramp, Blaiklock, World Cement, May 2011); a

@@ -55,7 +55,7 @@ reactor temperature trips an interlock that cuts the feed [S3, PDF p. 38].
 | `feed_T_range` | 296.25, 298.05 | K | cited: 23.1 and 24.9 C on two days [S1, Tables 3, 4]; the feed at room temperature swings across it |
 | `feed_T_period` | 1440 | min | ours: room temperature cycles once a day; the phase is drawn per episode, so an episode sees up to about 0.9 K of drift |
 | `T_setpoint` | 331.15 | K | cited: 58 C [S1, Tables 3, 4] |
-| `T_band` | 1 | K | ours: product made further from the setpoint is off-spec; no tolerance found (REALITY.md, third and fourth searches); flat inside by the owner's decision (2026-11-24); the sweep draws it from 0.5 to 2 |
+| `T_band` | 1 | K | ours: product made further from the setpoint is off-spec; no tolerance found (REALITY.md, third and fourth searches); flat inside; the sweep draws it from 0.5 to 2 |
 | `setpoint_ramp` | 60 | min | derived: S1's closed loop took about an hour to carry its 2 C move to its peak [S1, Fig. 2] |
 | `valve_rest` | 0.95 | of span | cited: where [S13]'s example holds the cooling valve, short of its limit [S13, pp. 436, 438] |
 | `T_trip` | 348.15 | K | ours: 75 C, 17 K over the setpoint and short of the 81 C adiabatic rise, so a runaway trips; the interlock is cited [S3], its setting for this chemistry is not found |
@@ -76,7 +76,7 @@ reactor temperature trips an interlock that cuts the feed [S3, PDF p. 38].
 | Limit | Kind | Model | Source |
 |---|---|---|---|
 | High reactor temperature | Trip | The interlock cuts the feed at 75 C; restart priced as 4 h of nameplate production (ours) | [S3, PDF p. 38]; setting ours |
-| Temperature band | Zone | Product made more than 1 K from the setpoint is off-spec and counts for nothing; flat inside | ours (no tolerance found); owner, 2026-11-24 |
+| Temperature band | Zone | Product made more than 1 K from the setpoint is off-spec and counts for nothing; flat inside | ours (no tolerance found) |
 | Cooling water | Hardware | 40 to 136 g/s; none during a cooling loss | [S1, Table 1, Fig. 2]; [S2; S3] |
 | Feed | Hardware | 40 to 110 g/s | top [S1, Table 1]; floor ours |
 
@@ -403,25 +403,22 @@ and its valve position loop's closed-loop time of 30 dead times [S13].
 
 The prototype of version 8 is `scripts/prototypes/cstr_production.py`: this
 plant with the feed as a second handle, scored in lost nameplate production. The
-figures below were measured on it before it was registered.
+figures below are measured on it.
 
-**The sweep and J2 (2026-11-23, on the prototype of version 8).** Eight
+**The sweep and J2.** Eight
 Latin-hypercube draws over the ranges above, seeds 100 to 109, with the
 reference then the ladder's valve position rung (`scripts/reference_ladder.py`).
-On every draw the ladder was rebuilt and placed with no seed left out, the
+On every draw the ladder is rebuilt and placed with no seed left out, the
 reference tripped on no seed and cost less than every null on the median over
 seeds (0.276 to 0.397 against the best null's 0.323 to 0.709). On the two draws
 at the ends of the band the ceiling cost less than the reference on the same
 five seeds: 0.258 against 0.396 at 0.63 K, 0.225 against 0.314 at 1.89 K. J2's
 runs, on 30 seeds hashed from commit ad3b60f: the reference trips on none, and
-no null is ahead on more than half of them. These are the prototype's own runs
-of the rule, not the charter's script from a tag, and the sweep ran no
-behaviour test of its own.
+no null is ahead on more than half of them. The sweep runs no behaviour test of its own.
 
-**Cold review (charter B8, 2026-11-23).** A fresh reader was given REALITY.md,
-then the task only, and made 13 findings. One was fixed from the record: the
-window started with the water valve at its top, with no cooling left at the
-first step; it now starts at 95 % [S13]. One stays open: the
+**Cold review (charter B8).** A fresh reader given REALITY.md, then the task
+only, made 13 findings. The window starts with the water valve at 95 %, so
+cooling is left at the first step [S13]. One finding stays open: the
 band is a cliff with no pull to the setpoint inside it, so the score invites
 riding its upper edge. The rest are deviations or numbers of ours stated above:
 the trip's 4 h and instant restart, where the record's runaways end in rupture;

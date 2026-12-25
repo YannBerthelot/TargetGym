@@ -1,18 +1,17 @@
-"""plane's hidden-plant catalogue (v1 build, 2026-12-06). Time in seconds, the
+"""plane's hidden-plant catalogue Time in seconds, the
 task's ``delta_t`` unit.
 
 Written before any controller ran on these magnitudes (charter D1). The
 instrument figures and their sources are the racetrack session's, checked twice
 there (4b321f35, ``plane3d_racetrack``), carried to plane's channels and its
 cruise: 3 % of the true airspeed is of the 231 m/s a cruise at M 0.78 and
-FL350 flies (plane/PHYSICS.md). What is unsourced says so (``UNSOURCED``) and
-waits on the owner. Levels: a source's one figure sets level 3, levels 1 and 2
+FL350 flies (plane/PHYSICS.md). What is unsourced says so (``UNSOURCED``). Levels: a source's one figure sets level 3, levels 1 and 2
 at a third and two thirds of it (``thirds``).
 
 Observation channels (``Airplane2D.obs_index``): 1 height, 3 pitch, 10 true
 airspeed. Actions: 0 throttle, 1 pitch demand, each on [-1, 1].
 
-The bands read the instruments (``hidden_env``, owner 2026-12-06), so the
+The bands read the instruments (``hidden_env``), so the
 altimeter's and the airspeed indicator's systematic errors cost through the
 control and the fuel they move, not as a band no policy can see.
 
@@ -28,7 +27,7 @@ Left out, with the reason:
 
 plane's documented deviation is the drag rise above FL330 the plant's polar
 lacks: above 33 000 ft it meets neither Airbus's ECON curve nor its zero-climb
-curve (Safety First #21, p. 6; plane/PHYSICS.md, D5; owner, 2026-12-07). The
+curve (Safety First #21, p. 6; plane/PHYSICS.md, D5). The
 card names it; the hidden plants do not carry it.
 """
 
@@ -38,7 +37,7 @@ from target_gym.transfer.perturbations import Entry
 _FT, _KT, _DEG = 0.3048, 1852.0 / 3600.0, 3.141592653589793 / 180.0
 #: plane's cruise true airspeed (M 0.78 at FL350) and window, s.
 CRUISE_TAS, WINDOW = 231.0, 1800.0
-#: The entries whose magnitude no search found a source for, for the owner.
+#: The entries whose magnitude no search found a source for.
 UNSOURCED = ("airspeed_drift", "pitch_demand_dead_band")
 
 _ASE = (

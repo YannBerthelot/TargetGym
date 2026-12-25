@@ -272,7 +272,7 @@ rung. Rule 23: every seed costs more than zero.
 
 `tests/hvac/test_hvac_reality.py` runs the cold review's eleven tests. Tests 2
 and 6 are restated as family properties. The results were measured with the
-tests' own helpers on 2026-12-09:
+tests' own helpers:
 
 | Test | Source | Result |
 |---|---|---|

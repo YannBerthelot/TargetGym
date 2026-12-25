@@ -1,5 +1,5 @@
 """What the 3D tasks' observation-only MPCs share (``observing/plane3d_*.py``;
-a finished task's item 4, pilot, 2026-12-08). The racetrack's is its own
+a finished task's item 4). The racetrack's is its own
 (``plane3d.oracle``, the set-point planner).
 
 Each is the 3D planner on full control (``plane3d.oracle.make_plane3d_mpc``,
@@ -19,7 +19,7 @@ sources drive them than there are channels.
 The planner engages from the trim the reset leaves (``trim_action``), held over
 its horizon and refined by a first solve ``first_iter`` iterations long, ten
 steps' worth by default, as a deployed MPC takes over from the autopilot before
-sending its first demand (pilot, 2026-12-08: from all-zero demands and a step's
+sending its first demand (from all-zero demands and a step's
 budget, circle's turn entry cost 72 a step against the reference's 19).
 """
 

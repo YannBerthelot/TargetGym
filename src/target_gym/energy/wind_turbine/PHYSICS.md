@@ -97,7 +97,7 @@ the rotor the hub's wind. On this plant, filter and supervisor included, S1's
 controller holds speed to a sigma of 1.8 to 2.5 % of rated and peaks at +5.4 to +6.7 %
 (+7.2 to +9.8 % in the extreme gust; 1.0 to 4.3 % and +2.8 to +3.5 % in `near_rated`,
 which crosses into the region below rated), with no trip: seeds 200 to 203, over the
-scored window (2026-12-09). The published figures are 1.7 to 3.7 % and maxima of +7 to
+scored window. The published figures are 1.7 to 3.7 % and maxima of +7 to
 +16 % [S25, S26]. On the hub's point wind, before the filter and the supervisor, it
 held 2.8 to 4.8 % and reached the trip in every above-rated scenario.
 
@@ -421,7 +421,7 @@ hold, and the supervisor's margin h on the model's own acceleration
 term alone: the plant's level s is the smooth maximum of it and the gust look-ahead
 (`env.run_on`), which the row leaves out. The model leaves the supervisor's blend out,
 which moves a command s of the way to feather, so the model is the plant's only while
-s is small. In closed loop on the plant (2026-12-08), normal turbulence kept s under
+s is small. In closed loop on the plant, normal turbulence kept s under
 4e-4 at 19 and 25 m/s. In the extreme operating gust the row held the margin term
 under the level while the look-ahead took s to 1.6e-3 at 19 m/s and 0.015 at 25 m/s
 (Iref 0.14), 3.5e-3 and 0.11 at Iref 0.16. The hold is the trip's alone: applied to

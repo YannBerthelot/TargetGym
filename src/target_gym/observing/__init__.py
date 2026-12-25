@@ -1,6 +1,6 @@
 """Observation-only MPCs built outside their task's package.
 
-A finished task has an observation-only MPC line (owner, 2026-12-08), which
+A finished task has an observation-only MPC line, which
 ``scripts/record_v1.py`` builds with ``observation_only_mpc(env, params, plan)``
 from ``observing/<task>.py`` here, else from the task's package's ``oracle``
 module, which may serve several tasks: a task's own builder wins. Every module in a task's package is hashed (``provenance._env_sources``):

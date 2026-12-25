@@ -6,7 +6,7 @@ found, 0.002 pH a day under lab conditions, moves a reading 2e-4 pH in a 2 h
 window; McMillan, Control Global, 5 Nov 2025); valve lag and rate (valves
 answer in 1 to 2 s, McMillan 2012, under the 5 s step; their slow answer to
 small steps is the dead band's); every spread (no source gives a family range
-for any of the task's numbers: ours.json, owner 2026-11-12); a second buffer
+for any of the task's numbers: ours.json); a second buffer
 species (D2: no source sizes one); the upsets and the permit (the scenarios'
 and the job's).
 """

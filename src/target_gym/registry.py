@@ -600,7 +600,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         name="plane",
         group="aircraft",
         env_factory=_plane,
-        # The end energy charged both ways (owner, 2026-12-06, relayed).
+        # The end energy charged both ways.
         evaluation=_plane_evaluation,
         params_cls=_LazyParams("target_gym.plane.env", "PlaneParams"),
         make_pid=_pid("make_plane_pid_controller", module="target_gym.plane.experts"),
@@ -632,7 +632,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         group="aircraft",
         env_factory=_plane_energy,
         params_cls=_LazyParams("target_gym.plane.env", "PlaneParams"),
-        # TECS with AIM 4-4-10's level-off on each clearance (owner, 2026-12-06).
+        # TECS with AIM 4-4-10's level-off on each clearance.
         make_pid=_pid(
             "make_plane_energy_pid_controller", module="target_gym.plane.experts"
         ),

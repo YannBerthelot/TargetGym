@@ -1,6 +1,6 @@
 """four_tank's hidden-plant catalogue. Time in seconds, the task's ``delta_t``
 unit (1 s steps). Written before any controller ran on these plants (charter
-D1); each source was fetched twice (2026-12-07). The levels read through the
+D1); each source was fetched twice. The levels read through the
 design's stand-in instrument, a guided wave radar (PHYSICS.md, Readings).
 
 The documented deviation is D2, the pumps' gains moving with the operating

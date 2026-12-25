@@ -1,7 +1,7 @@
 """The 2D airliner on a hidden plant: the bands read on what the instruments
-show (owner, 2026-12-06, "Bands on indicated values"), on plane and on
+show, on plane and on
 plane_energy and plane_sine, which fly the same airframe and score the same
-bands (lens program, 2026-12-07).
+bands.
 
 RVSM's altitude band is the autopilot's "about the acquired altitude" [RVSM
 A.4.1.4, plane/REALITY.md]: the altitude the altimeter shows, which the
@@ -76,10 +76,9 @@ class IndicatedBands:
     bit for bit, and the reward is the design's to float32 rounding, not to
     the bit: reading the terms a second time changes how XLA compiles the 2D
     economy term's transcendentals (fuel flow, air density), by up to 2
-    float32 steps at the economy's scale of 1.0 (2.4e-7; owner, 2026-12-07,
-    "Bound these two at 2 ulp"). The 3D
+    float32 steps at the economy's scale of 1.0 (2.4e-7). The 3D
     hold, in the same shape, is exact; a branch or an optimization barrier
-    did not help here (tried, 2026-12-06)."""
+    did not help here."""
 
     def _limits(self, state, params, tripped=None):
         design = compute_reward_terms(state, params, tripped=tripped)

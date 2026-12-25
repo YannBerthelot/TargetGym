@@ -237,11 +237,11 @@ p.34 (30)].
   "Guidelines for Safe Automation of Chemical Processes"; IEC 61511. Paid.
   Check: high-temperature trip practice and response times.
 
-## How often each window occurs (2026-11-08)
+## How often each window occurs
 
 How often a normal day and each bad day occur: not found in the sources read.
 
-### Stream numbers, second search (2026-11-11)
+### Stream numbers
 
 Searched plant records, operator surveys and standards for how long a plant
 runs between upsets and how long each upset lasts. Every figure below was
@@ -273,7 +273,7 @@ confirmed on a second fetch.
 - [ST3] Circadian, "8-Hour vs. 12-Hour Shift Schedules" (survey year not
   given). https://circadian.com/managing-247-article-1-0712
 
-### Production and the feed, third search (2026-11-23)
+### Production and the feed
 
 Searched for what an operator of such a reactor is paid for beyond holding its
 temperature, and for how closely the temperature must be held. Every source
@@ -309,7 +309,7 @@ below was fetched twice and the two fetches agree.
 - G. McMillan's article on maximising a liquid reactor's production rate
   (automation.com) refused both fetches (HTTP 403) and is not used.
 
-### The temperature band, fourth search (2026-11-25)
+### The temperature band
 
 Four queries for how closely such a reactor's temperature must be held: CSTR
 temperature tolerances for product quality, tolerances of 0.5 C or 1 C with
