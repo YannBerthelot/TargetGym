@@ -58,6 +58,13 @@ serious confound found.
 
 ## 3. Findings in detail
 
+> **Superseded (2026-12-25).** Sections 3.1 to 3.3 describe the code and the
+> data files at commit `3175225f` (2026-09-10), when this page was written.
+> The planners have changed since (see the header), and the files under
+> `src/target_gym/data/baseline_returns/` have been re-recorded: they now give
+> other episode lengths and timings than the table in 3.3. Read the figures
+> below as that commit's, not as current ones.
+
 ### 3.1 Stochasticity is present, and follows a house convention
 
 Every priority plant draws per-step noise the same way:
@@ -68,10 +75,13 @@ noise = jax.random.normal(jax.random.fold_in(key, state.time))
 
 This convention exists for a reason that matters to this study, and it is
 enforced by `test_disturbance_magnitude_is_independent_of_key_splitting` in the
-conformance suite. Every rollout helper in the repository drives `step_env`
-with the *same* key at every step. An environment drawing noise directly from
-that key would redraw one identical innovation forever, collapsing a zero-mean
-process into a deterministic ramp. Folding in `state.time` fixes that.
+conformance suite. Some rollout helpers in the repository drove `step_env`
+with the *same* key at every step (the planners' internal rollouts, section
+3.2), while the evaluation harness gives each step its own key (section 3.3,
+`benchmark.episode_keys`). An environment drawing noise directly from a key
+held fixed would redraw one identical innovation forever, collapsing a
+zero-mean process into a deterministic ramp. Folding in `state.time` fixes
+that under either use.
 
 The side effect is the thing to exploit: **the disturbance realisation is a
 pure function of `(key, t)`, independent of the actions taken.** That is
@@ -207,7 +217,8 @@ parametric-uncertainty rather than the scenario MPC described in the brief; and
 the NLP grows as `k^n_robust`.
 
 **Cost estimates.** From the recorded per-environment timings in
-`src/target_gym/data/baseline_returns/` (ten seeds, full episodes):
+`src/target_gym/data/baseline_returns/` at commit `3175225f` (ten seeds, full
+episodes; the current files hold other lengths and timings):
 
 | env | steps/episode | 10 seeds, MPC + PID | implied per MPC solve |
 |---|---|---|---|

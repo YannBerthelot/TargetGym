@@ -154,3 +154,89 @@ def test_the_reactors_last_step_is_worth_its_cost_and_stock_change():
     stock = scoring_runs._value("reactor", s)
     by_hand = (-float(reward) + float(stock(state, p)) - float(stock(last, p))) / T
     assert v.mean == pytest.approx(by_hand, rel=1e-5, abs=1e-9)
+
+
+# --- audit 2026-12-25: mixed steps (tests-5), start (oracle-14), noise (oracle-8)
+
+
+@pytest.mark.medium
+def test_states_at_different_steps_in_one_batch_are_each_worth_their_remaining_cost():
+    # cstr under its reference: no step draw reaches its episode (above), so a
+    # state's remaining cost is one path: the costs one episode met from that
+    # step on, summed by hand, over N = 960 (cstr scores every step).
+    env, params, ref = _design("cstr", "normal")
+    T = int(params.max_steps_in_episode)
+    obs, state = env.reset_env(jax.random.PRNGKey(21), params)
+
+    def body(c, k):
+        obs, state, memory = c
+        action, memory_n = ref.step(memory, obs)
+        obs_n, state_n, r, _, _ = env.step_env(k, state, action, params)
+        return (obs_n, state_n, memory_n), (obs, state, memory, -r)
+
+    keys = jax.random.split(jax.random.PRNGKey(22), T)
+    (obs_T, state_T, mem_T), (obs_k, state_k, mem_k, cost) = jax.lax.scan(
+        body, (obs, state, ref.reset()), keys
+    )
+    picks = [0, 300, T - 1]
+
+    def at(seq, last):  # the picks' entries, then the state after the last step
+        return jax.tree.map(
+            lambda x, y: jnp.concatenate([x[jnp.array(picks)], y[None]]), seq, last
+        )
+
+    rows = certified.values_at(
+        "cstr", ref, at(state_k, state_T), at(obs_k, obs_T), jnp.array(picks + [T]),
+        "normal", memory=at(mem_k, mem_T), episodes=2,
+    )  # fmt: skip
+    cost = np.asarray(cost, float)
+    for row, t in zip(rows, picks):
+        assert row.mean == pytest.approx(cost[t:].sum() / T, rel=1e-5), t
+    assert rows[-1].mean == 0.0 and rows[-1].se == 0.0
+
+
+class _StartsHigh:
+    """Holds its memory as its action: low after a reset, high once it has read
+    the state at the start (as a policy reading the actuators there would)."""
+
+    def reset(self, n=None):
+        return -jnp.ones(2) if n is None else -jnp.ones((n, 2))
+
+    def start(self, memory, state):
+        return jnp.ones_like(memory) + 0.0 * jnp.asarray(state.time, jnp.float32)
+
+    def step(self, memory, obs):
+        return memory, memory
+
+
+@pytest.mark.medium
+def test_without_memory_a_policy_starts_at_the_state_as_value_starts_it():
+    env, params, _ = _design("cstr", "normal")
+    T = int(params.max_steps_in_episode)
+    obs, state = env.reset_env(jax.random.PRNGKey(6), params)
+    pol = _StartsHigh()
+    v = certified.value_at("cstr", pol, state, obs, T - 1, "normal", episodes=16)
+    keys = jax.random.split(jax.random.PRNGKey(12), 64)
+    action = pol.start(pol.reset(), state)  # the action value's episodes take
+    step = jax.vmap(env.step_env, in_axes=(0, None, None, None))
+    reward = np.asarray(step(keys, state, action, params)[2], float)
+    want = -reward / T
+    se = np.hypot(v.se, want.std(ddof=1) / np.sqrt(want.size))
+    assert abs(v.mean - want.mean()) < 4 * se + 1e-6 * abs(want.mean())
+
+
+@pytest.mark.medium
+def test_a_states_value_holds_its_noise_path_unless_asked_to_resample_it():
+    # distillation: its steps draw nothing the reference feels but the readings'
+    # noise, keyed by the state's sensor_key, so the runs from a state agree
+    # exactly; drawn afresh per run, the readings differ and so do the runs.
+    env, params, ref = _design("distillation", "normal")
+    keys = jax.random.split(jax.random.PRNGKey(5), 4)
+    obs, states = jax.vmap(env.reset_env, in_axes=(0, None))(keys, params)
+    kw = dict(episodes=4, seed=1)
+    held = certified.values_at("distillation", ref, states, obs, 0, "normal", **kw)
+    fresh = certified.values_at(
+        "distillation", ref, states, obs, 0, "normal", resample_noise=True, **kw
+    )
+    assert all(r.se == 0.0 for r in held)
+    assert all(r.se > 0.0 for r in fresh)
