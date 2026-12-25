@@ -23,6 +23,7 @@ Every task by its registry name, from the package root:
 | `make_stream(name, length=None)` | The task as a [continuing plant](continuing-tasks.md): it never ends, and the reset key fixes its world |
 | `list_envs(group=None)` | Registry names, of every task or of one group |
 | `score(name, policy, seeds=None, jit=True)` | The comparison on a scored task: the saving over the reference with its interval, one row per scenario, and the record's lines and room |
+| `cite(name)` | What a result on the task cites, with the package version beside it: its frozen Gymnasium ID, or its development stamp `<task>-dev<N>` ([Citing a result](#citing-a-result)) |
 | `score_policy(name, policy, seeds=10, params=None)` | On a scored task, `score`'s comparison; elsewhere, or with `params`, `policy(obs) -> action` against the expert and the ceiling (`target_gym.scoring`) |
 
 ```python
@@ -159,18 +160,20 @@ name that has already been published against without CI saying so.
 
 ### Citing a result
 
-One rule, the same in the README and in `CITATION.cff`:
+One rule, the same in the README and in `CITATION.cff`. `tg.cite(task)`
+prints the line for any task:
 
 - **A scored task**: its frozen ID, `TargetGym/<task>-v1`, and the package
   version the result was measured with, as in "`TargetGym/hvac-v1`, target-gym
   0.9.0". The ID fixes the task, and the package version fixes the code that
   ran the policy and the reference.
-- **A task outside the scored suite**: its development stamp, written
+- **A task outside the scored suite**: the task's development stamp, written
   `<task>-dev<N>`, and the package version, as in "`plane3d_heading-dev10`,
   target-gym 0.9.0". The `dev` form keeps a stamp from being read as a frozen
   ID, since `TargetGym/plane-v1` and `plane-dev1` are different plants. The
-  number is the one `spec.versioned_name` prints.
-- **The package itself**: `CITATION.cff`, which GitHub's "Cite this
+  number is the one in `spec.versioned_name`; `spec.versioned_name` writes the
+  stamp as `<task>-v<N>`.
+- **The package itself**: `CITATION.cff`, the file GitHub's "Cite this
   repository" button reads, or the BibTeX in the README. Both carry the
   package version.
 
@@ -196,6 +199,7 @@ The code's own docstrings for the front door, the registry's `EnvSpec`,
         - make_stream
         - list_envs
         - score
+        - cite
 
 ::: target_gym.scoring.score_policy
 

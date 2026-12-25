@@ -81,11 +81,11 @@ def dev_stamp(stamp: str) -> str:
 
 
 def cite_as(name: str) -> str:
-    """What a result on ``name`` cites beside the package version: a frozen
-    task's ID, else the task's development stamp."""
-    entry = v1.frozen().get(name)
-    if entry is not None:
-        return f"`{entry['id']}`"
+    """What a result on ``name`` cites beside the package version, as
+    ``tg.cite`` gives it: a frozen task's Gymnasium ID, which follows its
+    current frozen version, else the task's development stamp."""
+    if name in v1.frozen():
+        return f"`{v1.gym_id(name)}`"
     return f"`{dev_stamp(REGISTRY[name].versioned_name)}`"
 
 
