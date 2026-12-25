@@ -9,6 +9,17 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### Added
+
+- A frozen task whose tree moved is frozen as the task's next version with
+  `scripts/freeze_v1.py <task> --next-version`, in
+  `src/target_gym/data/v1/<task>-v<n>.json`. The new version retires the old
+  one: `gymnasium.make` on the retired ID raises `target_gym.v1.TaskRetired`.
+  The error names the new ID and the release line (for example target-gym 0.9.x)
+  that still runs the old one. The retired manifest stays as the record of what
+  the retired ID ran. `v1.frozen()` lists the current version of each task, and
+  `v1.superseded()` lists the retired manifests.
+
 ## [0.9.0] - 2026-12-22 (beta)
 
 0.9.0 is a beta, as 0.8.0 was. The scored suite grows from five tasks to eleven:
