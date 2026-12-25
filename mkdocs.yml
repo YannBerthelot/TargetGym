@@ -142,7 +142,12 @@ nav:
           - cards/cstr.md
           - cards/wind_turbine.md
           - cards/distillation.md
+          - cards/glass_furnace.md
           - cards/overhead_crane.md
+          - cards/plane3d_racetrack.md
+          - cards/plane.md
+          - cards/cement_kiln.md
+          - cards/unstable_cstr.md
       # Environment pages take their nav title from their heading, which
       # scripts/generate_env_pages.py writes from registry.display_name.
       - Aircraft:
@@ -176,8 +181,10 @@ nav:
       - Energy:
           - environments/wind_turbine.md
           - environments/battery.md
+  # The results page of the protocol before v1 (scripts/generate_baseline_table.py)
+  # is still built, for the README's chart and old links, but it is out of the
+  # nav while it holds no scored row: each card gives the v1 results.
   - Results:
-      - Baseline results: baseline-results.md
       - RL protocol: rl-protocol.md
       - RL results: rl-baselines.md
   - Background:
