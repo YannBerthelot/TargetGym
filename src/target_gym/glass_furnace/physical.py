@@ -1,4 +1,4 @@
-"""The glass furnace's plant from its equations (attempt 3, registered as v4).
+"""The glass furnace's plant from its equations.
 
 Every term is a conservation law or a sourced relation. Citations are in ``PHYSICS.md``
 under "Model". Temperatures are in K here unless a name says otherwise.
@@ -441,7 +441,7 @@ def _electrode_share(g, dz, dx, wc, nm):
 
 @struct.dataclass
 class PhysicalParams:
-    # Combustion and regenerators, as the first plant had them (v1 to v3).
+    # Combustion and regenerators.
     LHV: float = 50.0e6  # J/kg, natural gas lower heating value
     AFR: float = 17.0  # stoichiometric air/fuel mass ratio
     excess_air: float = 0.10  # typical; sets flue O2
@@ -486,13 +486,8 @@ class PhysicalParams:
     sigma_glass: float = 0.3  # N/m, Table 1 of JCIS2001
     bubble_radius: float = 8.3e-3  # m, top of the lab range in Ch16
     foam_half_life: float = 50.0  # s at 1200 C, soda-lime, Kappel Table 3
-    # What a temperature move costs the glass (REALITY.md section 10). A tank block
-    # follows the glass it touches over ``block_lag`` (ours: the 2 h dwell of Dunkl's
-    # cycles). At or above ``block_release_T`` (1450 C, the coolest his blocks gave off
-    # at) it gives off ``block_release`` defects per plate for each K it rises, per m^2
-    # of block per kg of glass in its cell (ours, PHYSICS.md). Past the last port the
-    # fining still running is reboil: ``reboil_plate`` defects per plate per unit of
-    # the fining share done there (ours).
+    # What a temperature move costs the glass (REALITY.md section 10): a tank block
+    # follows the glass over ``block_lag`` and gives off defects on a rise (ours).
     block_lag: float = 7200.0
     block_release_T: float = 1723.15
     block_release: float = 270.0
@@ -505,7 +500,7 @@ class PhysicalParams:
     # least taper of 1.0, 0.8, 0.6, 0.4, 0.2 that puts the crown's peak in that bay.
     port_shares: tuple = (1.0, 1.0, 1.0, 1.0, 0.7, 0.4)
     # Electric boost's share of its power that reaches the glass: suppliers expect 80 to
-    # 90 %, one measured system ran 63 to 69 % (Barroso, FEUP thesis, read once);
+    # 90 %, one measured system ran 63 to 69 % (Barroso, FEUP thesis);
     # the suppliers' middle. Its electrodes heat the bottom half of the melt under ports
     # 2 to 4 (ours: the electrode zone, ``ELECTRODE_BAYS``).
     boost_efficiency: float = 0.85
@@ -891,11 +886,8 @@ def plant_step(
     return new, books
 
 
-#: The along-tank Courant number a step may reach: ``carried``'s flux limiter is
-#: total-variation-diminishing up to 1 (Sweby). A step whose current passes it is split
-#: into equal pieces (``guarded_step``). Issue 310: a valve held full open on seed 209
-#: ran the surface current from 27 to 85 m/h, past 1 from step 2054, and the plant to
-#: NaN at step 2153.
+#: The along-tank Courant number a step may reach (1, where ``carried``'s limiter
+#: stays total-variation-diminishing); a faster step is split (``guarded_step``).
 COURANT_LIMIT = 1.0
 #: The most pieces a step is split into: half a cell a piece up to a current eight
 #: times the limit's.

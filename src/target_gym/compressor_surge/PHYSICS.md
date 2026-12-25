@@ -1334,3 +1334,90 @@ The credibility check on a sourced real figure has nothing to read here. The own
 accepted a class exception on 2026-11-06: no published figure could be found or opened
 after two searches with a re-fetch check. The plan in docs/proposals/industrial-fixes.md
 says what was tried.
+
+## Code comment notes
+
+Longer reasons behind values and steps in the code, moved out of comments.
+
+- **scenarios.py: evaluation cut.** The evaluation cut: a scenario stays only if removing it
+  would hide a named behaviour or change which controller looks better. Load
+  swings (demand 0.35 to 0.95, 5 s ramps, weight 0.15) showed no behaviour of
+  their own: the reference priced them like 43 % slow approach and 57 % normal,
+  so their weight goes to those two in that split.
+- **scenarios.py: stream dwells.** The stream's mean dwells (docs/proposals/long-strata.md, S1; REALITY.md "Stream
+  numbers"). A normal day lasts a day: a large process plant meets an abnormal
+  situation almost daily [ST1]. An upset regime lasts a shift, 8 h (ours, set once
+  without tuning; shifts run 8 to 12 h [ST2, ST3]). No regime brings events of its
+  own: its demand moves are its 20 s blocks, which keep coming as the schedule
+  renews (``env.renew_schedule``).
+
+- **experts.py: stress battery.** The stress battery (ours): (setpoint before, setpoint after, opening
+  before, opening after). Demand drops from 0.95 put the anti-surge loop to
+  work from a shut valve; two setpoint-only moves at low demand; and the
+  corner of the demand clip, 0.20, below the drawable levels on purpose. For
+  ``DEFAULT_GAINS`` the clip corner comes closest to the surge line, the
+  drops next and the setpoint-only moves least (measured, --section guard).
+- **experts.py: guard travel.** Largest valve-command travel, in openings, a battery run may show over its
+  last ``GUARD_TRAVEL_STEPS`` steps, 30 to 40 s after the move (ours: the
+  level --section guard uses to say the valve has stopped ringing). A loop
+  that passes the decay check can still ring once the valve's rate limits
+  act, which the linearisation leaves out: the valve then ratchets open at
+  up to 0.05 and shut at up to 0.01 per step in a limit cycle. There
+  ``DEFAULT_GAINS`` travel under 1e-4 and the anti-surge set (3, 3) up to
+  2.52 (measured, --section guard).
+- **experts.py: guard minimum margin.** Smallest margin over the surge line the stress battery may reach (derived:
+  the battery minimum of ``DEFAULT_GAINS``, 0.1133, less 0.015 (ours) and
+  rounded down to 0.001, never below the override line 0.075;
+  scripts/compressor_surge_numbers.py --section guard). The 0.015 leaves the
+  tuner room to trade margin for tracking. Frozen with the physics: moving it
+  re-opens the tuning.
+- **experts.py: rate_lead.** Rate action's lead, in s: the control line moves right by this times the
+  margin's rate of fall [C3, p. 2; C7]. No source gives a size; the recipe
+  sets it to the anti-surge loop's own dead time, the time the valve takes
+  to answer, so it opens as early as the loop is late (ours). Off here, so
+  the fallback is the PI pair with its backup line: the term divides a
+  margin change by the step, which amplifies rounding tenfold.
+- **experts.py: kp_surge.** Recycle opening per unit of flow-coefficient margin (ours). Above the
+  nominal gain below 1 that Mirsky et al. (2015) p.13 call typical, which
+  relies on open-loop steps that are modelled here only as the override.
+  At 3.0, after the battery's demand drops, the command swings faster
+  than the valve closes and the valve ratchets against its closing limit
+  in a limit cycle, which the guard's travel check refuses
+  (``GUARD_MAX_TRAVEL``; measured, scripts/compressor_surge_numbers.py
+  --section guard).
+
+- **env_jax.py: trip handling.** A trip is part of the kernel: the step is charged the trip cost and
+  the plant restarts at once (``restart_plant``), or is lost
+  (``terminated``) with ``params.continuing = False``
+  (``base.finish_step``). Scored on the proposal, against the live
+  setpoint of the advanced clock: the step that enters a block is
+  scored against its level, which the returned observation also shows.
+
+- **env.py: score prices.** Meet the header pressure, right of the surge line, with as little
+  recycle as possible and no counted surge [C3, pp. 1-2; C5]. In kJ of
+  recycle energy, the cost the margin trades against [C3, p. 1; C1]. No
+  price was found for the rest, so each is in kJ, ours:
+  - zone_price: a second outside the header zone costs 1,000 kJ, about 16 s
+    of the hold's recycle power, so failing the consumers never pays;
+  - surge_price: each surge costs service life and efficiency [C3, p. 1],
+    priced at 2,000 kJ;
+  - the trip (the counted surges) is 15 min of lost service at the worst
+    surviving step's cost per step.
+- **env.py: machine stratum.** Which tenth of the line-shift range the machine comes from: -1 draws it over the
+  whole range, as a user's or a training run's reset does; 0 to 9 draws it
+  inside tenth k, from -max up. The evaluation protocol sets it from the
+  seed (``CompressorSurge.params_for_seed``), so any ten consecutive seeds
+  hold one machine per tenth and every evaluation has machines on both
+  sides of the map.
+- **env.py: line shift.** The machine's true surge line against the map the controller reads
+  (``surge_flow_per_speed``): each episode's machine has its line a hidden
+  fraction left or right of the map's, drawn uniformly within `line_shift_max` at the
+  reset. Field and shop curves differ, the line drifts with the machine's
+  condition [C1; C10], and invariant coordinates leave 2.6 to 7 % at low
+  suction pressure [C14]. Ours, inside the 2.6 to 7 % range. The machine differs
+  from its map only between its true line and the map's control line
+  (``on_the_map``), so it must stay under ``reset_margin``.
+- **env.py: reset margin.** Established operation (charter B5): the plant starts, and restarts
+  after a trip, on a control line this far right of the surge line, in
+  flow at speed, at the header setpoint (``established_point``). Ours, the
+  family's low end: about 10 % [C6], 10 to 15 % [C1].

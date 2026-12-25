@@ -78,11 +78,8 @@ def kiln_model(env, p) -> TaskModel:
         meal = p.raw_meal_nominal + deviation * decay ** (t + 1)
         x1 = advance(x, (fuel, rpm), meal, p, env.integration_method)
         lime, T_solid = x1[-1], x1[:n]
-        # The score's off-spec clinker (``compute_reward_terms``): the clinker
-        # made on a step that ends over the day's limit, at off_spec_value a
-        # tonne, and off_spec_per_percent for each percent over. Charged as the
-        # env charges it, so a plan from a window that starts over the limit
-        # replays (K8). It has no gradient: the limit below steers the plan.
+        # The score's off-spec clinker (``compute_reward_terms``), charged as the
+        # env charges it so a plan from a window over the limit replays (K8).
         over = lime - limit
         clinker = clinker_rate(meal, p) * p.delta_t / 1000.0
         per_t = jnp.where(over > 0.0, p.off_spec_value, 0.0) + (

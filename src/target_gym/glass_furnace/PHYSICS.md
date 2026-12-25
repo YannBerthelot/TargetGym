@@ -393,3 +393,132 @@ see. Episode lengths are the scored configuration's (`env.default_params`),
 which is what the recorded baselines use.
 
 <!-- END GENERATED FACTS -->
+
+## Code comment notes
+
+Longer reasons behind values and steps in the code, moved out of comments.
+
+- **oracle.py: convergence of the planner.** On the registered plant it does not converge by that certificate (measured on
+  the plant with its defects, the five scenarios on seeds 100 to 104,
+  ``data/oracle_ceilings/glass_furnace.json``): none of 51 solves did, a start from the
+  design valve and a restart from its plan on each seed, and a third start on one. On 24
+  of the 25 kept plans it reads 1 for want of an active limit: ``ACTIVE`` is under one
+  float32 step of the canal and headroom rows. Read with a band of 1e-4, the normal plans'
+  stationarity is 0.003 to 0.04 (``scripts/glass_room/plan_certificate.py``), still over
+  ``KKT_TOL``. The plant is not smooth in the valve: the fining band has two ends
+  (``physical.fining_done``), the refiner's cooling loop clamps at zero and the blocks
+  release on a rise only, so the Jacobians jump. SLSQP stops on its own tolerance (46
+  solves, after 1 to 233 iterations) or at its cap of 300 (5). Past its best plan its
+  iterates wander, up to 8 EUR per step dearer and outside the limits, and what it returns
+  is, on every solve, no dearer than the cheapest iterate its log shows inside the limits.
+  A last iterate that loses glass is repaired: the knots cheapest to first order raised,
+  or every knot alike, whichever costs less, and the cheaper stands against the best
+  iterate that lost none. Four last iterates lost glass and were raised alike, by under
+  1e-6 kg/s. Of 25 restarts, 23 moved the replayed cost by 0.003 EUR per step or less and
+  two found 0.5 and 1.9. The plan is replayed and its replayed cost reported, an upper
+  bound on the ceiling, so the room from it is a lower bound. On every scenario and seed
+  it costs less than the reference ladder's kept rung, by 3.8 to 7.1 %, and it holds the
+  valve between 0.40 and 0.54 kg/s. On the plant without defects (measured) the
+  iterates dropped the valve for a knot every 12 to 20 h, since a temperature move cost
+  nothing, and the last one mostly lost glass.
+
+- **oracle.py: roughening.** Roughening after a resample (Gordon, Salmond and Smith, IEE Proc. F 140, 1993,
+  section 4.2): each copy's gas onset jittered by a normal of sd ``ROUGHEN_K`` * (its
+  range over the copies) * N^(-1/``ROUGHEN_DIMS``), their K and d the five walks and the
+  onset; each walk is jittered by one step of its own wander instead
+  (``roughened``). Without roughening the copies collapse onto one history: on
+  pull_up seed 202 the fining estimate sat up to 0.0043 off with a spread of 1e-4;
+  roughened, its daily rms error was 0.0004 to 0.0012.
+- **oracle.py: observation-only MPC.** The observation-only MPC (v1 item 5): the line ``scripts/record_v1.py`` records as
+  ``mpc``. It is the planner above without foresight, handed a particle filter's
+  estimate in place of the true state, and run on the host.
+  
+  - The filter is 512 copies of the plant on paths of the walks of their own, started
+    from the task's reset law on a key no episode runs on, weighed on the crown, floor
+    and canal couples (1 K), the fining share and the defects, the batch line (0.5 m)
+    and the chromatograph's heating value (at its own scatter), and resampled under
+    half the effective count. It is told what the
+    controller knows exactly: the pull and cullet charged (observations 8 and 10), and a
+    planned pull change once the pull planned ahead (observation 9) announces it, its
+    start read off the ramp (``PullAnnouncement``). Before that no copy expects one. A
+    gas swing is never announced: each copy keeps the onset its reset drew, and the
+    readings weigh them, the chromatograph's most of all.
+  - The planner gets the filter's weighted mean, a new plan each knot, the fining mark
+    priced at the spread of the filter's own copies on sampled paths of the walks (64
+    of them). It plans a gas swing only once most of the weight says it has started, at
+    their weighted onset (``planned_gas_onset``).
+  
+  Ours, all of it tuning: the particle counts, the couples' weights, the 0.5 rule on the
+  gas onset. Measured on seeds 200 to 209 (4 h knots, 512
+  particles): 1.18 % under the frozen cascade, 95 % interval 0.76 to 1.60 %, 4.3 to 7.3
+  h an episode on one smithers lane.
+- **oracle.py: repairs.** The last iterate loses glass. Two repairs, and the cheaper kept: the raise of the
+  knots cheapest to first order that lifts every limit row a little past its
+  limit, from the Jacobians, repeated from there; and the least raise of every
+  knot alike, by bisection. The cheaper stands against the best iterate that
+  lost none.
+- **oracle.py: tail hours.** Hours the last knot is held past the episode, under the limits, its fuel charged: the
+  fining's dead time (11.8 h, src/target_gym/reference/rows/glass_furnace.py) plus a knot, with a
+  margin (ours). Without a tail, the plans' end effect spans the last 24 h
+  (measured). Industrial MPC predicts past its last move until the moves' effects have
+  settled (Qin and Badgwell 2003, p. 747); decision D4 lines out at the horizon's end.
+- **oracle.py: objective scale.** The objective's scale for the solver: SLSQP's first quasi-Newton step is the scaled
+  gradient itself, so the objective is scaled at each solve's start to move no knot by
+  more than this, kg/s (ours). On the fuel alone the gradient is 2.4 EUR per step per
+  kg/s on its largest knot and the scale comes to the hundredth the first ceilings ran
+  with. With the rejected plates it is 88 on a knot whose blocks are rising (normal,
+  seed 100, measured, scripts/glass_room/oracle_scale.py): at a hundredth
+  the first steps threw the knots between the valve's minimum and 0.54 kg/s, and the
+  solve took three times the iterations to come back to the same plan.
+- **oracle.py: back-offs.** Inside the pass mark (fining share) and the canal target (K): the planner's scan and
+  the runner's step-by-step replay round apart in float32, by up to 7e-5 of share and
+  0.028 K of canal over an episode (measured four kept plans, where a
+  1e-3 K backoff let the runner lose 1 to 4 steps), so about three and two times that
+  (ours).
+
+- **physical_scenarios.py: busy hours.** How long a change keeps its kind busy, h: a draw from its announcement until its
+  return has ramped is absorbed (``env_jax.start_event``). A gas swing starts at once
+  and holds 8 h, then ramps back over ``gas_swing_h`` (6 h); a pull change is
+  announced ``pull_notice_h`` (8 h) ahead, holds 72 h, then ramps back over
+  ``pull_ramp_h`` (2 h).
+- **physical_scenarios.py: stream numbers.** The stream's numbers (docs/proposals/long-strata.md, S1): how long each
+  regime lasts (``dwell_h``), how often its event comes (``events_per_h``) and how
+  long a change holds before it goes back (``event_hold_h``). REALITY.md section 9
+  gives the sources and the searches; a number marked ours was set once, without
+  tuning.
+- **physical_scenarios.py: scenario shares.** Shares of operating time (charter J4), ours inside the family's ranges, which the
+  family sweep draws from. No source says how often a float line changes pull or meets a
+  gas swing of this size:
+  - gas swings: none at entry points that stay within 4 MJ/m3 over two years [S20], up to
+    weekly where LNG and biomethane blend in [S19; S20]: each direction 0 to 0.3;
+  - planned pull changes: none on a float line holding its pull within 2 % [S5], up to
+    about 20 job changes a month on a container line [S9]: each direction 0 to 0.3;
+  - the normal day: the rest, 0.4 to 1.
+
+- **physical.py: Courant limit.** The along-tank Courant number a step may reach: ``carried``'s flux limiter is
+  total-variation-diminishing up to 1 (Sweby). A step whose current passes it is split
+  into equal pieces (``guarded_step``). Issue 310: a valve held full open on seed 209
+  ran the surface current from 27 to 85 m/h, past 1 from step 2054, and the plant to
+  NaN at step 2153.
+- **physical.py: block release.** What a temperature move costs the glass (REALITY.md section 10). A tank block
+  follows the glass it touches over ``block_lag`` (ours: the 2 h dwell of Dunkl's
+  cycles). At or above ``block_release_T`` (1450 C, the coolest his blocks gave off
+  at) it gives off ``block_release`` defects per plate for each K it rises, per m^2
+  of block per kg of glass in its cell (ours, PHYSICS.md). Past the last port the
+  fining still running is reboil: ``reboil_plate`` defects per plate per unit of
+  the fining share done there (ours).
+
+- **env_jax.py: readings.** Crown and bottom couples and the canal pyrometer at the shipped couple's 0.36 K
+  (ours for the three without a figure); the fining share at the cold end 0.3 h
+  late (ours, family range 14 to 20 min: a 50 m bath and a 100 m lehr at 7.5 to
+  10.4 m/min), its noise ours; the batch line every 30 min (Klemiato 2021); the
+  defects per plate from the same scanners, as late, at the fining reading's
+  scatter for want of their own (ours); the gas's heating value from the plant's
+  chromatograph, a result each ``GAS_CYCLE`` reporting the sample taken at the
+  cycle's start, so one cycle old (the sample line's own delay, given by no source,
+  taken as none: ours).
+- **env_jax.py: gas cycle.** The plant's process gas chromatograph (REALITY.md section 1): one
+  result a cycle, its sample taken at the cycle's start, s. Cycles of 3 to 5 min are
+  read (Emerson 770XA, 3 min; ABB NGC8206, about 5 min): two control steps here. Its
+  scatter, MJ/kg: the ABB's repeatability over its temperature range, 0.025 % of the
+  value, at the fuel's 50 MJ/kg.

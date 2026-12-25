@@ -522,3 +522,67 @@ The credibility check on a sourced real figure has nothing to read here. The own
 accepted a class exception on 2026-11-06: no published figure could be found or opened
 after two searches with a re-fetch check. The plan in docs/proposals/industrial-fixes.md
 says what was tried.
+
+## Code comment notes
+
+Longer reasons behind values and steps in the code, moved out of comments.
+
+- **scenarios.py: stream numbers.** The stream's numbers (docs/proposals/long-strata.md, S1; REALITY.md, "How often
+  each window occurs"). A normal day lasts a day: a large process plant meets an
+  abnormal situation almost daily [ST1]. The rest is ours, set once without tuning
+  (no source gives how long an influent upset lasts): an upset regime lasts a
+  shift, 8 h (shifts run 8 to 12 h [ST2, ST3]), and brings one upset per visit on
+  average (the buffer loss is the regime itself and brings none). An influent
+  upset holds 2 h, until the producing unit's batch ends, then ramps back.
+
+- **env.py: score prices.** Keep the effluent inside the permit without overdosing reagent [P5, p. 2].
+  In litres of reagent, the quantity the field plant tracks per shift
+  [P3, p. 9]. No price was found, so each charge is in reagent litres, ours:
+  - excursion_price: a minute outside the permit costs 100 minutes of the
+    reagent a hold uses (about 1 L/min), so leaving the zone never pays;
+  - diversion_price: a diverted litre is pumped back and treated again,
+    priced above reagent (Amendment 3): 2 L per L, the reagent it takes
+    again (about 1 L per L with this dilute base) and the pumping;
+  - a violation is charged as another hour at 13 L a step, 9360 L, above
+    the worst episode the plant survives (8879 L on its normal day under
+    random actions, tests/test_failure_cost_bound.py), so tripping on
+    purpose never pays.
+- **env.py: episode and set point.** Established operation: both tanks on the steady state at the operator's
+  set point. The set point is the operator's choice [P3, p. 4] and is not
+  scored; reagent is saved by holding it nearer the permit's low limit while
+  the discharge stays comfortably above it [P3, pp. 4-5]. Ours: 6.45, where
+  the reference's rule places it, the lowest step of the permit's grid (6.0
+  to the centre 7.5 in tenths of the way) at which the reference leaves the
+  permit on none of its seeds (charter J1;
+  reference/rows/ph_neutralization.py, PHYSICS.md section 10). An agent and
+  the reference start the same episodes.
+  2 h at 5 s: longer than the 60 min excursion the permit counts [P8], with
+  room for the upsets. Ours. The scenario suite (scenarios.py) sets which
+  upsets run.
+- **env.py: sewer floor.** Protected: no discharge below pH 5.0 to a public sewer [P9]; the field
+  plant diverts effluent when the tank is too low [P3, pp. 4-5], into a
+  finite basin (Amendment 3) that is pumped back to stage 1 for treatment.
+  Overrunning the basin is a violation. Ours, family range "hours of
+  flow": 2 h of nominal discharge; pump-back at a quarter of the influent.
+- **env.py: acid upsets.** Large unknown changes in the influent's strong acid concentration from
+  production units [P3, p. 4]: two an episode, within +-acid_upset_size of
+  nominal, ramped over 10 min. The bad day sets them to +-20 % (ours, the
+  "calm to rocking and reeling during one lunch break" of [P3, p. 8]); the
+  default is the normal day, the heaviest scenario, with none.
+- **env.py: reagent valves.** One valve per stage [P3, pp. 4-5]. No source gives a floor on reagent
+  flow: a dosing pump or valve can stop. The stage-1 top is ours (the rig's
+  valve size was not found). The stage-2 trim valve is a tenth of it, as
+  the two final elements of [P4, p. 2] (1 and 0.1 GPM).
+- **env.py: stages.** Two stirred tanks in series, as strong acid neutralization is staged
+  [P3; P5, p. 2; P7, p. 1], each holding more than 10 min of flow at the
+  nominal steady state (about 32.8 mL/s), the retention [P4, p. 2] asks of
+  a continuous tank. Ours, family member: 20 L each, about 10.2 min.
+- **env.py: bisection.** Bisection steps for the pH root-find. The bracket is [0, 14], so 20 halvings
+  resolve to ~1.3e-5 pH units, three orders of magnitude finer than a pH
+  electrode, which reads to about 0.01. Bisection rather than Newton: the
+  residual is near-vertical at the equivalence point, where Newton overshoots
+  out of the bracket.
+  
+  The count is the whole cost of the environment: the scan is sequential, and
+  throughput is exactly linear in it (44 halvings give 2.03 M steps/s, 20 give
+  4.05, 8 give 8.09). More halvings resolve digits nothing downstream can see.

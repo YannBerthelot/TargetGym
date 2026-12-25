@@ -1,4 +1,4 @@
-"""The glass furnace task (attempt 3): a float melter, its refiner's own cooling loop, the
+"""The glass furnace task: a float melter, its refiner's own cooling loop, the
 walks that move it with the valve held, and a reward in money.
 
 The score is the operator's job (REALITY.md, section 6): fuel at its price; glass charged
@@ -73,11 +73,8 @@ DESIGN_STATE = pathlib.Path(__file__).with_name("design_state.npz")
 DESIGN_STATE_SHA256 = "82416411bf5367ff9916d76a2e823eb81f302eea1407248523f00d4e4093e7a1"
 #: The fining share's reading scatter (ours), and the tolerance a controller is told.
 FINING_SCATTER = 0.005
-#: The plant's process gas chromatograph (REALITY.md section 1): one
-#: result a cycle, its sample taken at the cycle's start, s. Cycles of 3 to 5 min are
-#: read (Emerson 770XA, 3 min; ABB NGC8206, about 5 min): two control steps here. Its
-#: scatter, MJ/kg: the ABB's repeatability over its temperature range, 0.025 % of the
-#: value, at the fuel's 50 MJ/kg.
+#: The plant's process gas chromatograph (REALITY.md section 1): one result a cycle,
+#: 240 s (two control steps), sample taken at the cycle's start.
 GAS_CYCLE = 240.0
 GAS_SCATTER = 0.0125
 
@@ -467,15 +464,9 @@ class GlassFurnace(
     obs_target_index: int = 5  # its pass mark
     tracked_names: tuple = ("fining share read at the cold end",)
 
-    # Crown and bottom couples and the canal pyrometer at the shipped couple's 0.36 K
-    # (ours for the three without a figure); the fining share at the cold end 0.3 h
-    # late (ours, family range 14 to 20 min: a 50 m bath and a 100 m lehr at 7.5 to
-    # 10.4 m/min), its noise ours; the batch line every 30 min (Klemiato 2021); the
-    # defects per plate from the same scanners, as late, at the fining reading's
-    # scatter for want of their own (ours); the gas's heating value from the plant's
-    # chromatograph, a result each ``GAS_CYCLE`` reporting the sample taken at the
-    # cycle's start, so one cycle old (the sample line's own delay, given by no source,
-    # taken as none: ours).
+    # Readings: couples and pyrometer at 0.36 K, the fining share and defects 0.3 h
+    # late, the batch line every 30 min, the gas heating value one chromatograph
+    # cycle old (REALITY.md section 1; PHYSICS.md, Code comment notes).
     readings: tuple = (
         ChannelReading(channel=0, sigma=0.36),
         ChannelReading(channel=1, sigma=0.36),

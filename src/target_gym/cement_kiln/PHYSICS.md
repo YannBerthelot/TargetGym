@@ -389,3 +389,16 @@ on the true state, so it stays a full-state bound. `reward`, trips and the score
 read the true state. `info["measured_reward"]` is the same cost on the readings,
 with any trip taken from the true state, so resting on target costs a learner
 `(1.8e-4 / 5e-4)^2 = 0.13` per step, plus about 0.003 for the 1e-4 rounding.
+
+## Code comment notes
+
+Longer reasons behind values and steps in the code, moved out of comments.
+
+- **env.py: get_obs is not jitted.** Decorating it with `jax.jit(static_argnames=["params"])` keys the compilation cache on the params object. A fresh `Params(...)`, which every sweep, tuner and MPC builds, then misses the cache and recompiles, at about 1600 times the cost of a cached call. Callers that want it fused already jit `step_env`, which traces it inline.
+- **env.py: wall trip and fuel weight.** There is no `T_wall_max` trip. Clinker coating is not modelled, so the modelled wall runs several hundred degrees hotter than the contract says (deviation D1: the wall temperature "should not be read as a prediction"). A live trip cannot rest on a disclaimed quantity. `T_bz_max` already catches ring formation on the solid, which is validated.
+  `fuel_weight` is 0 for the 0.6 line, which scores setpoint tracking alone. A running cost is a real part of every such plant, but its weight against tracking accuracy is a design decision, and an arbitrary weight turns a tracking benchmark into a multi-objective problem. The glass furnace showed the risk: a 0.1 fuel weight against a quadratic tracking term made a 6 K cold furnace with minimum fuel the optimum of the stated objective. The field and the term stay, so a weight can be set once there is a defensible way to do it (docs/roadmap.md).
+- **env.py: lime_max.** Going cold is not only that: at minimum fuel the burning zone holds just above `T_bz_min` while free lime climbs past 30 %. Without a free-lime limit a cold kiln would be charged its tracking cost for as long as it ran, and `failure_cost` (sized on the 5 % limit) would be worth only about 400 such steps.
+- **env.py: free-lime limit.** The day's free-lime limit (state `target_lime`) is drawn per window. The sourced span is 0.6 to 2.0 % (Lafarge US 5,650,005; Pretoria Portland Cement US 6,790,034 rejects clinker above about 2 %). The draw is 1.0 to 2.0 %.
+- **env.py: reward floor.** The floor is the shipped MPC's long-run mean free-lime error under the shipped raw-meal disturbance: 4.9e-5 as a fraction (lowest of three seeds, 4.9, 6.5 and 8.4e-5; PID 7.0 to 10.1e-4) over 1560 hold steps after a 180-step burn-in (`scripts/measure_hold.py`). It is an upper bound on the achievable floor. `e_tol` is 0 provisionally, because the free-lime specification band comes from the plant's quality system and is still to be supplied. Fuel above the hold-phase rate (1.824 kg/s for the PID, 1.790 for the MPC) is charged at weight 1.
+
+- **oracle.py: off-spec term.** The score's off-spec clinker (`compute_reward_terms`) is the clinker made on a step that ends over the day's limit, at `off_spec_value` a tonne, and `off_spec_per_percent` for each percent over. The planner charges it as the env does, so a plan from a window that starts over the limit replays (K8). The term has no gradient, so the limit below steers the plan.

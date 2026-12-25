@@ -24,12 +24,7 @@ def _row(name, overrides, **kw):
 _QUIET = {"acid_upset_size": 0.0, "flow_swing": 0.0}
 
 #: The stream's numbers (docs/proposals/long-strata.md, S1; REALITY.md, "How often
-#: each window occurs"). A normal day lasts a day: a large process plant meets an
-#: abnormal situation almost daily [ST1]. The rest is ours, set once without tuning
-#: (no source gives how long an influent upset lasts): an upset regime lasts a
-#: shift, 8 h (shifts run 8 to 12 h [ST2, ST3]), and brings one upset per visit on
-#: average (the buffer loss is the regime itself and brings none). An influent
-#: upset holds 2 h, until the producing unit's batch ends, then ramps back.
+#: each window occurs"): a normal day lasts 24 h, an upset regime a shift of 8 h.
 _DAY_H, _SHIFT_H, _UPSET_HOLD_H = 24.0, 8.0, 2.0
 #: A stream starts none of its window's upsets: only the stream starts them.
 _NO_WINDOW_UPSETS = {"window_upsets": 0.0}
