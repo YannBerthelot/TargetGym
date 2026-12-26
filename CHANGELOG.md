@@ -34,7 +34,6 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 - `certified.combine`, `certified.ratio` and `certified.across`: sums,
   ratios (a saving is `1 - ratio`) and family means over sampled plants, with
   aligned standard errors and degrees of freedom.
-
 - A frozen task whose tree moved is frozen as the task's next version with
   `scripts/freeze_v1.py <task> --next-version`, in
   `src/target_gym/data/v1/<task>-v<n>.json`. The new version retires the old

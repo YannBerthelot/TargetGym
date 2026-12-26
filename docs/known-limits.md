@@ -18,17 +18,15 @@ its card, under "What it does not model".
 - **A certified value's standard error covers the episodes run.** A trip rarer
   than one in as many episodes as were asked for can carry a cost that the
   standard error does not show: `Value.trip_rate` gives the share of the
-  episodes run that tripped. On `wind_turbine` the default method reads the
-  scoring seeds, 200 to 209, exactly, so the value's standard error is 0 and says
-  nothing about other seeds; `method="mc"` gives an estimate of the expected
-  cost with a standard error.
+  episodes run that tripped.
 - **A state's value fixes the state's future instrument noise.**
   `certified.values_at` runs every episode from a state with the same future
   measurement noise, keyed by the state's `sensor_key`; `resample_noise=True`
   averages over that noise instead. Where the reference reads noisy sensors the
-  two values can differ well beyond the two values' standard errors, so a critic compared
-  with the default values meets one draw of the noise
-  ([The value of a state](certified-evaluation.md#the-value-of-a-state)).
+  two values can differ well beyond the two values' standard errors: on
+  `distillation` the default value sits a median of 5 standard errors from the
+  noise-averaged one. A critic compared with the default values meets one draw
+  of the noise ([The value of a state](certified-evaluation.md#the-value-of-a-state)).
 - **Five rooms on four seeds.** The MPC lines of `wind_turbine`,
   `overhead_crane`, `plane3d_racetrack`, `plane` and `unstable_cstr` ran on
   seeds 200 to 203 of each scenario alone, against the reference on the same

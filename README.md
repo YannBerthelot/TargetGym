@@ -38,9 +38,7 @@ with [Comparing an agent with the reference](docs/comparing.md), and read
   `plane`, `cement_kiln` and `unstable_cstr` are scored. Each ships a frozen
   reference controller to beat, the room an MPC reading only the observation
   found over the reference, a [certified evaluator](docs/certified-evaluation.md)
-  giving a policy's expected cost with a standard error (on `wind_turbine`
-  the default reads the scoring seeds exactly, with no standard error; see
-  [Known limits](docs/known-limits.md#what-a-scored-number-is)), and a [transfer
+  giving a policy's expected cost with a standard error, and a [transfer
   record](docs/transfer-track.md) of the reference on hidden plants. The other
   fifteen run the same way with no published result: each is under review,
   kept as Extra with its reason, or a test fixture, and its page says which.
