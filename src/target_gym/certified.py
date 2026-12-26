@@ -42,8 +42,10 @@ import numpy as np
 #: by the rule docs/certified-evaluation.md states ("How many episodes"), from
 #: the outputs of scripts/certified_compare.py in evidence/certified_compare
 #: (2026-12-25: each task's reference, 1 024 rollouts per method, 32
-#: replicates; 256 rollouts on the 3D aircraft). A scenario that costs the same
-#: on every episode stays on MC. tests/certified/test_compare_script.py holds
+#: replicates, so nets of 32 points against value's default of 128; 256
+#: rollouts on the 3D aircraft). The gains' intervals take the F law, which
+#: assumes normal costs; the docs state the limits of that assumption. A
+#: scenario that costs the same on every episode stays on MC. tests/certified/test_compare_script.py holds
 #: AUTO to those outputs.
 AUTO = {
     # The owner's call ahead of the data (2026-12-25): MC, which reaches 1 %

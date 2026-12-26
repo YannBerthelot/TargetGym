@@ -50,6 +50,29 @@ def test_a_factor_carries_its_f_interval():
     assert hi == pytest.approx(4.0 * 2.074, rel=2e-3)
 
 
+def test_identical_blocks_give_a_bootstrap_factor_of_one_inside_its_interval():
+    blocks = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    f = compare.boot_factor(blocks, blocks)
+    assert f["estimate"] == pytest.approx(1.0)
+    lo, hi = f["interval"]
+    assert lo < 1.0 < hi
+
+
+def test_a_rare_large_cost_widens_the_bootstrap_interval_past_the_f_law():
+    # 31 equal-spaced costs and one 100 times larger: the F law, which takes
+    # the costs as normal, holds the slow error's variance far tighter than
+    # resampling the blocks, which often leaves the large one out.
+    import numpy as np
+
+    slow = list(np.linspace(-1.0, 1.0, 31)) + [100.0]
+    fast = list(np.linspace(-1.0, 1.0, 32))
+    se = lambda b: float(np.std(b, ddof=1) / np.sqrt(len(b)))  # noqa: E731
+    f = compare.factor(se(slow), 31, se(fast), 31)
+    boot = compare.boot_factor(slow, fast)
+    assert boot["estimate"] == pytest.approx(f["estimate"])
+    assert boot["interval"][0] < f["interval"][0] / 10
+
+
 def _row(rqmc, anti_mc, anti_rqmc):
     """Factors of a hand-built scenario: each a 95 % interval (the estimate,
     which only orders qualifying methods, is the interval's midpoint)."""

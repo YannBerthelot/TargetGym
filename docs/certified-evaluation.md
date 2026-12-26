@@ -103,7 +103,7 @@ step is stored. Three ways to keep a probe small:
 then also gives each plant's value and its gap to the design model. A fixed
 controller such as `tg.make_reference(task)` goes in as is, with `theta=None`,
 and a mapping gives each scenario its own policy. The evaluator draws fresh
-episodes, so it runs `"seed_set"` only when asked for by name.
+episodes, so the evaluator runs `"seed_set"` only when asked for by name.
 
 [Value oracle costs](value-oracle-costs.md) gives, on every task, the time to
 build an evaluator, the time of each call, and the episodes each method needs
@@ -313,7 +313,15 @@ Where an interval straddles 1, the simpler method stays, since the simpler
 method is no worse within what was measured. Each gain is a ratio of two
 variances at equal rollouts, so the gain's interval comes from the F law on
 the two errors' degrees of freedom, and a gain holds at the episode count
-measured. (The rule first looked at refinements only once RQMC had beaten MC.
+measured. The F law takes the costs as normal. A cost with heavy tails, such as
+a rare trip, makes the true interval wider than the F interval, so a gain whose
+F interval only just clears 1 may have a true interval that does not clear 1. Runs from 2026-12-26 on keep
+each run's blocks, and the script then takes the interval from a bootstrap over the
+blocks instead. The table's gains were measured on nets of 32 points (1 024
+rollouts in 32 replicates), while `value` defaults to 8 replicates of 128
+points. An RQMC error often falls faster than one over the square root of the
+points on a smooth cost, so a gain at 128 points is then at least the gain at
+32 points, but a cost with jumps (a trip) need not follow that. (The rule first looked at refinements only once RQMC had beaten MC.
 On the first measurement of 2026-12-25 the first rule would have dropped
 hvac's KL weather and distillation's pairs, gains of 20 and 4 000 times over
 MC, so the rule was amended before any pick was taken from those numbers.)
