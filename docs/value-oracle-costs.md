@@ -664,5 +664,5 @@ for i, p in zip(ids, out["plants"]):
     print(f"plant {i.index}: {p['value'].mean:.4f}, gap {g.mean:+.5f} +- {g.se:.5f}")
 ```
 
-For a single plant and scenario, `certified.gap(task, policy, plant, scenario)`
-gives the same gap without building an evaluator.
+For a single plant and scenario, `certified.gap(task, policy, scenario,
+plant=plant)` gives the same gap without building an evaluator.

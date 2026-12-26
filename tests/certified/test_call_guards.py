@@ -17,9 +17,21 @@ Contract (docstrings of ``value``, ``Evaluator`` and ``value_at``; docs
 - the state-value and compiled paths run every step of the episode, so a plant
   whose episodes end at a trip (``continuing=False``) is refused (ValueError)
   rather than run past its end.
+
+Re-audit 2 (2026-12-26), items 4 and 6:
+
+- ``start_value`` feeds the edge charge alone, so with ``charge=False`` it has
+  no place on any task and is refused (ValueError), on fresh runs and on a
+  replayed seed alike (hvac, uncredited);
+- ``differential`` converts ``value_at`` before step ``t``, which counts the
+  scored steps alone. Before the window's start ``a`` a critic trained on the
+  reward also counts the unscored steps ``t .. a - 1``, which ``value_at``
+  leaves out, so ``differential`` warns there (hvac's ``a`` is 288).
 """
 
 from __future__ import annotations
+
+import warnings
 
 import pytest
 
@@ -94,3 +106,19 @@ def test_a_ratio_over_a_reference_that_costs_nothing_is_refused():
     num = certified.Value(1.0, 0.1, 8, "mc")
     with pytest.raises(ValueError, match="0"):
         certified.ratio(num, certified.Value(0.0, 0.0, 8, "mc"))
+
+
+@pytest.mark.parametrize("replay", [None, 3])
+def test_start_value_is_refused_without_the_edge_charge(replay):
+    state, obs = _reset("hvac", "normal")
+    with pytest.raises(ValueError, match="start_value"):
+        certified.value_at("hvac", _ref("hvac"), state, obs, 400, "normal", episodes=2,
+                           start_value=1.0, charge=False, replay_seed=replay)  # fmt: skip
+
+
+def test_the_differential_value_warns_before_the_window_starts():
+    with pytest.warns(UserWarning, match="unscored"):
+        certified.differential("hvac", "normal", 0.5, 287, 0.4)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        certified.differential("hvac", "normal", 0.5, 288, 0.4)
