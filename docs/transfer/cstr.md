@@ -14,7 +14,7 @@ PARSEX cools through an external recirculating cooler [S1, p. 3, Fig. 1]; the de
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `reactor_thermometer_bias` | generic | Bias on the reactor temperature (obs 0) | ±0.1986 | ±0.266 | ±0.59 | K | dev, test | Pt100 at the 58 C setpoint [S1]; IEC 60751:2008 classes AA, A, B: ±(0.1 + 0.0017 t), ±(0.15 + 0.002 t), ±(0.3 + 0.005 t) C at t C ([fi.lappgroup.com](https://fi.lappgroup.com/products/temperature-measurement-and-instrumentation/faq/what-are-the-pt100-accuracy-classes.html)) |
 | `jacket_thermometer_bias` | generic | Bias on the jacket temperature (obs 1) | ±0.1799 | ±0.244 | ±0.535 | K | dev, test | Pt100 at the cooler's 47 C [S1, Tables 3, 4]; IEC 60751:2008 classes AA, A, B: ±(0.1 + 0.0017 t), ±(0.15 + 0.002 t), ±(0.3 + 0.005 t) C at t C ([fi.lappgroup.com](https://fi.lappgroup.com/products/temperature-measurement-and-instrumentation/faq/what-are-the-pt100-accuracy-classes.html)) |
-| `thick_thermowell` | generic | Extra delay on the reactor temperature (obs 0) | 0.1778 | 0.3556 | 0.5333 | min | dev, test | a thick-walled well's 45 s against the shipped thin well's 13 s, 63 % in flowing water [S10, WIKA WP007, Fig. 2, PDF p. 4]; the extra 32 s taken as dead time, rounded to whole 15 s steps |
+| `thick_thermowell` | generic | First-order response on the reactor temperature (obs 0), in series with the design's | 0.1778 | 0.3556 | 0.5333 | min (time constant) | dev, test | a thick-walled well's 45 s against the shipped thin well's 13 s, 63 % in flowing water [S10, WIKA WP007, Fig. 2, PDF p. 4]; the extra 32 s taken as a first-order response in series with the design's |
 | `water_valve_dead_band` | generic | Dead band on the cooling water valve | 0.01 | 0.05 | 0.08 | of span | test only | levels 1 % (spec), 5 % (new valves), 8 % (found); spec ≤1.0 % and new valves '5% and higher' (Nelson and Davey, EnTech, Pulp & Paper Canada, 1 Dec 1999, 'Dynamic performance': [pulpandpapercanada.com](https://www.pulpandpapercanada.com/control-valve-se-lection-how-big-an-issue-1000107186/)); 'the actual dead band was 8%' (McMillan, Control Global, 6 Nov 2012: [controlglobal.com](https://www.controlglobal.com/control/distributed-control/article/11380510/is-your-control-valve-an-imposter)) |
 | `feed_valve_dead_band` | generic | Dead band on the feed valve | 0.01 | 0.05 | 0.08 | of span | test only | levels 1 % (spec), 5 % (new valves), 8 % (found); spec ≤1.0 % and new valves '5% and higher' (Nelson and Davey, EnTech, Pulp & Paper Canada, 1 Dec 1999, 'Dynamic performance': [pulpandpapercanada.com](https://www.pulpandpapercanada.com/control-valve-se-lection-how-big-an-issue-1000107186/)); 'the actual dead band was 8%' (McMillan, Control Global, 6 Nov 2012: [controlglobal.com](https://www.controlglobal.com/control/distributed-control/article/11380510/is-your-control-valve-an-imposter)) |
 | `jacket_fouling` | spread | `UA` within 30634 to 46717 | 1/3 of the way | 2/3 of the way | the range | J/(min K) | dev, test | fouling only lowers UA, taken clean at S1's day: down to one TEMA allowance, cooling-tower water 0.18 to 0.35 m2K/kW (Panchal and Rabas, Argonne, Table 2, p. 5: [rosap.ntl.bts.gov](https://rosap.ntl.bts.gov/view/dot/42036/dot_42036_DS1.pdf)) on a clean U of 800 to 1500 W/m2K ([energiazero.org](https://www.energiazero.org/cartelle/macchine/Typical-Heat-Transfer-Coefficients-1.pdf), p. 1), 34 % of UA at most |
@@ -25,6 +25,12 @@ PARSEX cools through an external recirculating cooler [S1, p. 3, Fig. 1]; the de
 ## Record figures
 
 `data/transfer/cstr.json` (commit `d4e0670b`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `rqmc`, 256 episodes a scenario, 8 replicates under RQMC. On the design model the reference costs 0.3461 ± 0.00014 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
+
+### The catalogue
+
+Dev plants carry instrument, actuator and dynamics errors; test plants carry the same classes, with entries dev never shows. 7 of 8 entries rest on a published figure for this case; weak (a figure for a nearby case): `feed_turndown`.
+
+### The reference on the plants
 
 | Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
@@ -39,7 +45,7 @@ The gates, on the level 1 dev plants, reported and never tuned: the reference tr
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `catalogue`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

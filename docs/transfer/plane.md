@@ -17,7 +17,7 @@ plane's documented deviation is the drag rise high in the envelope: the plant's 
 | Entry | Kind | What it changes | Level 1 | Level 2 | Level 3 | Unit | Splits | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `altimeter_bias` | generic | Bias on the height (obs 1) | ±8.128 | ±16.26 | ±24.38 | m | dev, test | FAA AC 91-85B, App. A, A.5.2.1: a group's mean altimetry system error 'should not exceed 80 ft' ([faa.gov](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_91-85B.pdf)); 14 CFR 91 App. G: 'may not exceed 80 feet' |
-| `static_port_delay` | generic | Extra delay on the height (obs 1) | 0.6667 | 1.333 | 2 | s | dev, test | US 5,349,347 (AlliedSignal, 1994): 'a one to two second delay in the static pressure measurement' from a lag can ([patents.google.com](https://patents.google.com/patent/US5349347A/en)); NASA TN D-7819: 'several seconds at high altitudes' (YF-12A); weak: no airliner figure; rounded to whole 1 s steps |
+| `static_port_delay` | generic | First-order response on the height (obs 1) | 0.6667 | 1.333 | 2 | s (time constant) | dev, test | US 5,349,347 (AlliedSignal, 1994): 'a one to two second delay in the static pressure measurement' from a lag can ([patents.google.com](https://patents.google.com/patent/US5349347A/en)); NASA TN D-7819: 'several seconds at high altitudes' (YF-12A); weak: no airliner figure; taken as a first-order response of up to 2 s, the lag can's |
 | `airspeed_bias` | generic | Bias on the true airspeed (obs 10) | ±2.31 | ±4.62 | ±6.93 | m/s | dev, test | 14 CFR 25.1323(c): airspeed system error 'may not exceed three percent or five knots, whichever is greater' ([ecfr.gov](https://www.ecfr.gov/current/title-14/section-25.1323)); 3 % of the cruise's 231 m/s TAS |
 | `airspeed_drift` | generic | Drift on the true airspeed (obs 10) | ±9.527e-05 | ±0.0001905 | ±0.0002858 | m/s per s | dev, test | UNSOURCED, ours: a pitot or total-temperature probe drifting a knot over the 30 min window (water in a line, a probe heater's cycling) |
 | `pitch_attitude_bias` | generic | Bias on the pitch (obs 3) | ±0.0002909 | ±0.0005818 | ±0.0008727 | rad | dev, test | Honeywell Laseref VI (special missions): 'Attitude 0.05 degree 2 sigma' ([honeywellaerospace.com](https://www.honeywellaerospace.com/us/en/learn/products/sensors/laseref-vi-micro-inertial-reference-system-special-missions)); weak: a flight-inspection unit, no figure found for the A320's own IRS |
@@ -28,6 +28,12 @@ plane's documented deviation is the drag rise high in the envelope: the plant's 
 ## Record figures
 
 `data/transfer/plane.json` (commit `de5c5499`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `auto` (`certified.AUTO`'s pick for each scenario), 256 episodes a scenario, 8 replicates where the pick is RQMC. On the design model the reference costs 1.003 ± 1.2e-05 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
+
+### The catalogue
+
+Dev plants carry instrument and dynamics errors; test plants add actuator errors, a class dev never shows. 3 of 7 entries rest on a published figure for this case; weak (a figure for a nearby case): `static_port_delay` and `pitch_attitude_bias`; ours (a judgment, no figure found): `airspeed_drift` and `pitch_demand_dead_band`.
+
+### The reference on the plants
 
 | Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
@@ -42,7 +48,7 @@ The gates, on the level 1 dev plants, reported and never tuned: the reference tr
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `catalogue`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

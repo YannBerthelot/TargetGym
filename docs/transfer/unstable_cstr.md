@@ -15,9 +15,8 @@ The design model is one perfectly mixed zone, [L4]'s perfectly mixed member (uns
 | Entry | Kind | What it changes | Level 1 | Level 2 | Level 3 | Unit | Splits | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `zone_thermocouple_bias` | generic | Bias on the zone temperature (obs 0) | ±1.1 | ±1.5 | ±2.5 | K | dev, test | the zone at 240 C, the larger of each class's two terms: ASTM E230 special limits '±1.1 or ±0.4%' (Endress+Hauser TI00111R, PDF p. 9, [bdih-download.endress.com](https://bdih-download.endress.com/files/DLA/005056A500261EDFBFB741D8560379DB/TI00111REN_1725-00.pdf)), IEC 60584 class 1 '±1.5 °C (-40 to 375 °C)' and class 2 '±2.5 °C (-40 to 333 °C)' (Endress+Hauser TI00251T, PDF p. 8, [bdih-download.endress.com](https://bdih-download.endress.com/file/27de9692e42dffca83d7947e32ca98af/TI00251TEN_1625-00.pdf)) |
-| `slow_zone_probe` | generic | Extra delay on the zone temperature (obs 0) | 1.9 | 3.8 | 5.7 | s | test only | a known high-pressure polyethylene probe's time constant 'reached after 7.7 seconds' (BASF, US 6,543,934 B1, FIG. 2 and 5, for plants at 500 to 5000 bar: [patents.google.com](https://patents.google.com/patent/US6543934B1/en)) against the design's 2 s lag; the extra 5.7 s taken as dead time, rounded to whole 1 s steps |
+| `slow_zone_probe` | generic | First-order response on the zone temperature (obs 0), in series with the design's | 1.9 | 3.8 | 5.7 | s (time constant) | test only | a known high-pressure polyethylene probe's time constant 'reached after 7.7 seconds' (BASF, US 6,543,934 B1, FIG. 2 and 5, for plants at 500 to 5000 bar: [patents.google.com](https://patents.google.com/patent/US6543934B1/en)) against the design's 2 s lag; the extra 5.7 s taken as a first-order response in series with it |
 | `initiator_pump_calibration` | generic | Scale of `I_f_max`: the pump delivers its command times 1 + v | ±0.01 | ±0.02 | ±0.03 | of rate | dev, test | the pump delivers its command times 1 + v: API 675's steady-state accuracy ±1 % at level 1 and linearity ±3 % of rated capacity at level 3, as Wanner's metering glossary states them (pp. 4-5, [wannerpumps.com](https://wannerpumps.com/wp-content/uploads/partner-portal/us-documents/technical-misc/hcms-glossary-03-10.pdf)) |
-| `operating_pressure` | spread | `P` within 125101325 to 195101325 | 1/3 of the way | 2/3 of the way | the range | Pa | dev, test | the Repsol Sines autoclave's grades run at 1250 to 1950 barg [L2, Table 1, PDF p. 37], 1251 to 1951 bar absolute; the design's 1600 atm is inside |
 | `plug_flow_tail` | deviation | Shift of `tail_share` | 0.1 | 0.2 | 0.3 | of the vessel | dev, test | PHYSICS.md D1: Caliani et al. fit Chan et al.'s mixing model to the Politeno autoclave [L1, p. 5, [skoge.folk.ntnu.no](https://skoge.folk.ntnu.no/prost/proceedings/icheap8-pres07/icheap8webpapers/191%20Caliani.pdf]), the mixed segment 'of 0.70 for all sections', so up to 0.30 of the vessel in plug flow |
 | `zone_recycle` | deviation | Shift of `recycle` | 0.1 | 0.2 | 0.3 | Q_rec / (Q + Q_rec) | dev, test | PHYSICS.md D1: Caliani et al. fit Chan et al.'s mixing model to the Politeno autoclave [L1, p. 5, [skoge.folk.ntnu.no](https://skoge.folk.ntnu.no/prost/proceedings/icheap8-pres07/icheap8webpapers/191%20Caliani.pdf]), recycle ratios '0.15, 0.30, 0.15, 0.15 and 0.05', 0.15 and 0.30 in the sections held at 513 K; level 3 the largest |
 
@@ -25,6 +24,12 @@ The design model is one perfectly mixed zone, [L4]'s perfectly mixed member (uns
 ## Record figures
 
 `data/transfer/unstable_cstr.json` (commit `0fbd8058`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `auto` (`certified.AUTO`'s pick for each scenario), 256 episodes a scenario, 8 replicates where the pick is RQMC. On the design model the reference costs 0.007827 ± 1.8e-05 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
+
+### The catalogue
+
+Dev plants carry instrument, actuator and dynamics errors; test plants carry the same classes, with entries dev never shows. 5 of 5 entries rest on a published figure for this case.
+
+### The reference on the plants
 
 | Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
@@ -39,7 +44,7 @@ The gates, on the level 1 dev plants, reported and never tuned: the reference tr
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record is stale: `reference` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
+The record is stale: `catalogue`, `operators`, `reference` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## The reference on these plants
@@ -65,6 +70,6 @@ At level 3 the two leave five of the eight plants off grade more than 90 % of th
 
 ## Left out, and why
 
-The thermocouple's drift (no in-service rate found); extra reading noise (no figure beyond the design's 0.5 K); the six literature kinetic sets of [L2, Table 4] as a spread (their propagation constant at 513 K spans fifty times, and the thesis gives their units three ways, so they need the original papers first); the initiator's efficiency and the mixture's heat capacity (ours, no family range: ours.json); the events and the 1 K band (the scenarios' and the job's).
+The thermocouple's drift (no in-service rate found); the operating pressure (the Repsol Sines autoclave's grades run at 1250 to 1950 barg [L2, Table 1, PDF p. 37], but an operator sets and reads a grade's pressure, so it is no hidden error: records before transfer v2 drew it as a spread, audit s2r-20); extra reading noise (no figure beyond the design's 0.5 K); the six literature kinetic sets of [L2, Table 4] as a spread (their propagation constant at 513 K spans fifty times, and the thesis gives their units three ways, so they need the original papers first); the initiator's efficiency and the mixture's heat capacity (ours, no family range: ours.json); the events and the 1 K band (the scenarios' and the job's).
 
 A thermocouple at standard tolerance can read the zone more than the score's 1 K band off. On such a plant a controller holding the reading at its setpoint makes polymer off grade all the time: at level 1 on about one plant in eleven, at level 3 on three in five. That is the band the job defines, not a defect of the plant.

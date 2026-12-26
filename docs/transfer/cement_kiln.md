@@ -32,6 +32,12 @@ Observations: 0 free lime (%), 1 burning-zone pyrometer (K), 2 exhaust thermocou
 
 `data/transfer/cement_kiln.json` (commit `1efaaeec`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `mc`, 256 episodes a scenario, plain Monte Carlo. On the design model the reference costs 15.54 ± 0.073 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
 
+### The catalogue
+
+Dev plants carry instrument, actuator and dynamics errors; test plants carry the same classes, with entries dev never shows. 4 of 11 entries rest on a published figure for this case; ours (a judgment, no figure found): `burning_zone_pyrometer_bias`, `back_end_pyrometer_bias`, `exhaust_thermocouple_bias`, `free_lime_assay_bias`, `free_lime_lab_delay`, `fuel_feed_lag` and `fuel_feed_dead_band`. Delays run in whole control steps, rounded; their bounds at levels 1, 2 and 3: `free_lime_lab_delay` 20, 40, 60 steps.
+
+### The reference on the plants
+
 | Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
 | dev | 1 | +24.7 % | +47.9 % | 0.00 % | none |
@@ -45,7 +51,7 @@ The gates, on the level 1 dev plants, reported and never tuned: the reference tr
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record is stale: `hidden` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
+The record is stale: `hidden`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

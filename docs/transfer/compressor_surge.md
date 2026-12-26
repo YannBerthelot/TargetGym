@@ -13,7 +13,7 @@ The design model takes the plenum's speed of sound at suction temperature (compr
 | Entry | Kind | What it changes | Level 1 | Level 2 | Level 3 | Unit | Splits | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `header_pressure_bias` | generic | Bias on the header pressure (obs 0) | ±0.02 | ±0.07 | ±0.1 | kPa | dev, test | levels the 3051C's reference accuracy (0.04 %), total performance (0.14 %) and 10-year stability (0.2 %, of the upper range limit, taken on the span) on the 0 to 50 kPa span; Rosemount 3051 PDS 00813-0100-4001 Rev. WI: 3051C reference accuracy '± 0.04% of span' (PDF p. 76), total performance 0.14 % of span and stability '±0.2% of URL for 10 years' (p. 78), [emerson.com](https://www.emerson.com/documents/automation/product-data-sheet-rosemount-3051-pressure-transmitter-en-73134.pdf) |
-| `header_pressure_delay` | generic | Extra delay on the header pressure (obs 0) | 0.03333 | 0.06667 | 0.1 | s | dev, test | C10, pp. 29-30: 300 to 400 ms acceptable on pressure, against the design's 0.3 s lag; the extra 100 ms taken as dead time |
+| `header_pressure_delay` | generic | First-order response on the header pressure (obs 0), in series with the design's | 0.03333 | 0.06667 | 0.1 | s (time constant) | dev, test | C10, pp. 29-30: 300 to 400 ms acceptable on pressure, against the design's 0.3 s lag; the extra 100 ms taken as a first-order response in series with it |
 | `suction_flow_bias` | generic | Bias on the suction flow (obs 1) | ±0.1226 | ±0.2146 | ±0.2452 | kg/s | dev, test | percent of the 12.26 kg/s established flow: a newly calibrated orifice '1% or so' (Liptak, Control Global, 12 Apr 2021, [controlglobal.com](https://www.controlglobal.com/articles/2021/orifice-flowmeter-inaccuracies)), a compact conditioning orifice '±1.75% of flow rate' and option P ±2.00 % (Rosemount 3051 PDS, PDF p. 77, as above) |
 | `recycle_valve_dead_band` | generic | Dead band on the recycle valve | 0.002 | 0.02 | 0.1 | of span | test only | anti-surge valves: dead band and resolution 'must be minimized to less than 0.2%', and on-off valves posing as throttling valves show '2 to 10% deadband and resolution' (McMillan, Compressor Surge Modeling and Control, AIChE Spring Meeting 2019, PDF p. 5, [emersonautomationexperts.com](https://www.emersonautomationexperts.com/wp-content/uploads/2019/04/2019-AIChE-Spring-Mtg-Compressor-Surge-Modeling-and-Control.pdf)) |
 | `slow_recycle_valve` | spread | `valve_lag` within 0.15 to 0.3 | 1/3 of the way | 2/3 of the way | the range | s | dev, test | ours.json valve_lag: the dead time before the valve moves, inside C7's 150 to 300 ms; the design's 0.15 s is the lower end |
@@ -24,6 +24,12 @@ The design model takes the plenum's speed of sound at suction temperature (compr
 ## Record figures
 
 `data/transfer/compressor_surge.json` (commit `488efa28`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `auto` (`certified.AUTO`'s pick for each scenario), 256 episodes a scenario, 8 replicates where the pick is RQMC. On the design model the reference costs 3.116 ± 0.0018 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
+
+### The catalogue
+
+Dev plants carry instrument, actuator and dynamics errors; test plants carry the same classes, with entries dev never shows. 7 of 7 entries rest on a published figure for this case.
+
+### The reference on the plants
 
 | Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
@@ -38,7 +44,7 @@ The gates, on the level 1 dev plants, reported and never tuned: the reference tr
 
 Lines in the record: `expert`, `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `catalogue`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## The reference on these plants
