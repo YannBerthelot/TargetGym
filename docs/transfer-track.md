@@ -124,6 +124,32 @@ eight (`report["median"]`, `report["worst"]`), the same two for the gap, the
 mean trip rate, and the worst trip rate with the plant and scenario where the
 worst rate occurs (`report["trips"]`). Use `dev` plants to develop, and report `test` plants.
 
+## Training on randomised plants
+
+The eight dev plants are a fixed set to develop and choose on. To train a
+policy across the errors a plant family carries, draw as many plants as you
+like from the dev split's catalogue: `transfer.randomized` gives a plant
+environment and a sampler that runs inside `jax.jit` and `jax.vmap`.
+
+```python
+import jax
+
+from target_gym import transfer
+
+env, sample, _ = transfer.randomized("cstr", level=1)
+keys = jax.random.split(jax.random.PRNGKey(0), 64)
+params = jax.vmap(sample)(keys)  # 64 fresh plants, spread as the dev plants
+obs, state = jax.vmap(env.reset)(keys, params)
+print(obs.shape)  # (64, observation size): one environment per plant
+```
+
+Each sample draws every dev entry at the level you name, by the law the dev
+plants follow, so a sampled plant can land anywhere a dev plant could. An
+error class only the test split carries is never drawn: a policy trained on
+samples has seen none of the test plants' held-out errors, and the test
+plants stay a fair report. `randomized(task, level, params=...)` perturbs a
+scenario's params in place of the scored ones, as `make_plant` does.
+
 ## The plants
 
 - **Levels.** Level `L`, 0 to 3, scales every error. Level 0 is the design
@@ -192,8 +218,67 @@ worst rate occurs (`report["trips"]`). Use `dev` plants to develop, and report `
 - **Each page prints its record.** A catalogue page's "Record figures" section
   is generated from its record (`python scripts/record_transfer.py pages`) and
   says whether the record is stale: a record stores a fingerprint of the
-  catalogue, the hidden plants' code and the frozen reference it was run on
+  catalogue, the hidden plants' code, the operators every plant shares and the
+  frozen reference it was run on, and the task's environment version
   (`transfer.report`), and a test fails when the tree no longer matches one.
+
+## Open question: does the room survive on hidden plants?
+
+On the design model, each scored task's observation-only MPC finds room over
+the reference (the task's v1 record). The MPC plans on the design model, so a
+hidden plant's errors reach the MPC unseen, and the study the track takes up
+next asks how much of that room is left on the plants. One labd job runs one
+MPC episode on one plant, scenario and seed:
+
+```bash
+python scripts/record_transfer.py episode glass_furnace --line mpc --split dev --level 1 --plant 0 --scenario normal --seed 200 --out DIR
+python scripts/record_transfer.py study glass_furnace --line mpc --episodes DIR
+```
+
+`study` pairs each plant's MPC episodes with the reference's on the same
+seeds (`--line reference` runs the reference's episodes) and writes
+`data/transfer/studies/mpc/<task>.json`, labelled exploratory: each plant's
+saving and the figures over the plants, as `transfer.evaluate` reports the
+figures.
+The first runs are glass_furnace's and the reactor's, on the level 1 dev
+plants, once the v2 plants of both tasks are frozen.
+
+## The test results are exploratory, for now
+
+The plant definitions were revised after the first records were run, while
+the test split was public and recorded:
+
+- 2026-12-08 (`7b5e57ed`): each 3D aircraft plant starts on the level the plant's
+  altimeter shows, after the climb or descent back to the true level cost the
+  racetrack's reference 61 %;
+- 2026-12-08 (`5500cd33`): plane3d_figure8's static-port lag delays all three
+  height readings together, after a lag on the height alone cost about
+  +27 000 %;
+- 2026-12-25, transfer v2: actuator errors act on the clipped command, the
+  reactor's dilution and boration valves each have a dead band, a sensor lag
+  is a first-order response, an integer field rounds to whole steps, the
+  crane's dev plants carry the rigging, and unstable_cstr's pressure entry is
+  left out.
+
+The first two revisions each lowered the reference's gap. So every test-split
+figure recorded so far is exploratory. The confirmation is fixed here, before
+the confirmation's data exist:
+
+1. Freeze the v2 plant definitions: the catalogue, hidden-plant and operator
+   fingerprints the v2 records store (`transfer_parts`). A later change to any
+   of the three fingerprints starts the confirmation again.
+2. Record v2 on the dev plants and on the current test seed. These figures
+   stay exploratory.
+3. From those records, commit the predictions before any new seed exists. For
+   each task and level 1 to 3: the reference's median gap on the new test
+   plants lies within the current test plants' order-statistic interval (the
+   second to seventh plant), and where a line's family saving interval
+   excludes zero on the current test plants, the line's family saving on the
+   new test plants has the same sign.
+4. The new seed is the first 32 bits of the SHA-256 of that commit's hash, so
+   no one can know the seed before the predictions are fixed. Record once on
+   the new seed.
+5. Report each prediction as held or failed, beside the exploratory figures.
 
 ## What it cannot tell you
 

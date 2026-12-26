@@ -17,6 +17,8 @@ owner's answers of 2026-12-25; ``Entry`` and ``make_plant``'s docstrings):
   fingerprint reads stale.
 """
 
+import dataclasses
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -141,3 +143,21 @@ def test_a_record_without_the_operators_fingerprint_reads_stale():
     record = {"transfer_parts": {k: v for k, v in parts.items() if k != "operators"}}
     assert "operators" in report.stale("cstr", record)
     assert "operators" not in report.stale("cstr", {"transfer_parts": parts})
+
+
+def test_a_record_run_on_another_environment_version_reads_stale(monkeypatch):
+    # A task with no v1 freeze has no manifest to tell its environment moved:
+    # its record names the environment version it ran on (EnvSpec.version,
+    # which tests/test_env_versions.py makes a behaviour change bump).
+    from target_gym import registry
+
+    parts = report.parts("four_tank")
+    assert parts["env"] == f"four_tank-v{registry.get('four_tank').version}"
+    fresh = {"transfer_parts": parts}
+    assert report.stale("four_tank", fresh) == []
+    get, spec = registry.get, registry.get("four_tank")
+    bumped = dataclasses.replace(spec, version=spec.version + 1)
+    monkeypatch.setattr(
+        registry, "get", lambda n: bumped if n == "four_tank" else get(n)
+    )
+    assert report.stale("four_tank", fresh) == ["env"]

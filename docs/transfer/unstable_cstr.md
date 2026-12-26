@@ -40,11 +40,13 @@ Dev plants carry instrument, actuator and dynamics errors; test plants carry the
 | test | 2 | +5 661 % | +12 145 % | none | none |
 | test | 3 | +11 493 % | +12 145 % | none | none |
 
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
+
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record is stale: `catalogue`, `operators`, `reference` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
+The record is stale: `catalogue`, `env`, `operators`, `reference` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## The reference on these plants
@@ -59,6 +61,8 @@ The record (`data/transfer/unstable_cstr.json`, rqmc as AUTO picks it, 256 episo
 | test | 1 | 10.6 % |
 | test | 2 | 47.0 % |
 | test | 3 | 94.6 % |
+
+**The worst figure saturates.** At dev level 3 and test levels 2 and 3 the worst plant is off grade 99.9 % of the time, at the cost of the constant 0 demand, a cold reactor. The +12 145 % on those rows is that ceiling, not a measure of how far the plant moves the reference, so the worst column cannot rank plants or policies there: read the median, and the count of plants off grade more than 90 % of the time (below).
 
 No plant trips. The gaps are large as shares because the design loses so little: there the reference keeps the zone off its band 0.8 % of the time, so the median level 1 dev plant, off grade 7.1 % of the time, is a gap of +764 %. Two entries drive them.
 
