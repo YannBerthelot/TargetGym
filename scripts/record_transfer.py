@@ -47,6 +47,14 @@ reference's on the same seeds into
 and scenario, each plant's saving and the figures over the plants
 (``transfer.stats.over_plants``), labelled exploratory (audit item s2r-15).
 
+``claims``, ``beacon`` and ``confirm`` run the confirmation of the test
+split's figures (``transfer.confirmation``, docs/transfer-track.md):
+``claims`` fixes the claims from the current records and the drand round a
+day ahead into ``src/target_gym/data/transfer/confirmation/claims.json``;
+``beacon`` reads that round from two relays and stores the new test seed;
+``confirm``, once ``TEST_SEED`` is that seed and test is re-recorded, judges
+the claims under Holm's procedure into ``confirmation/results.json``.
+
 ``pages`` writes each record's results into its catalogue page,
 ``docs/transfer/<task>.md``, between the record markers
 (``transfer.report.section``); ``--check`` fails where a page differs.
@@ -491,6 +499,99 @@ def study(a) -> None:
     print(path)
 
 
+def _claims_path() -> pathlib.Path:
+    from target_gym.transfer import report
+
+    return report.DATA / "transfer" / "confirmation" / "claims.json"
+
+
+def _current_figures() -> dict:
+    """The test split's figures from every record and study, refused if any
+    record is stale: claims and their judgement come from current records."""
+    from target_gym.transfer import confirmation, report
+
+    records = {t: report.load(t) for t in report.tasks()}
+    stale = {t: report.stale(t, r) for t, r in records.items() if report.stale(t, r)}
+    if stale:
+        raise SystemExit(f"stale records, re-record them first: {stale}")
+    studies = {
+        (p.parent.name, p.stem): json.loads(p.read_text())
+        for p in sorted((report.DATA / "transfer" / "studies").glob("*/*.json"))
+    }
+    return confirmation.test_figures(records, studies), records
+
+
+def claims(a) -> None:
+    """Fix the claims from the current test figures, with the drand round that
+    will draw the new test seed: the first one a day from now."""
+    import time
+
+    from target_gym.transfer import confirmation
+    from target_gym.transfer.plants import TEST_SEED
+
+    figures, records = _current_figures()
+    now = time.time()
+    out = {
+        "made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
+        "alpha": confirmation.ALPHA,
+        "procedure": "Holm, one-sided Student t on each claim's df",
+        "test_seed": TEST_SEED,
+        "beacon": {
+            "chain": confirmation.QUICKNET,
+            "round": confirmation.beacon_round(now),
+            "relays": list(confirmation.RELAYS),
+        },
+        "parts": {t: r["transfer_parts"] for t, r in records.items()},
+        "claims": confirmation.claims(figures),
+    }
+    path = _claims_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(dumps(out))
+    print(f"{len(out['claims'])} claims, beacon round {out['beacon']['round']}: {path}")
+
+
+def beacon(a) -> None:
+    """The new test seed from the claims' drand round, read from two relays."""
+    import urllib.request
+
+    from target_gym.transfer import confirmation
+
+    path = _claims_path()
+    fixed = json.loads(path.read_text())
+    b = fixed["beacon"]
+    served = []
+    for relay in b["relays"]:
+        url = f"{relay}/{b['chain']}/public/{b['round']}"
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:  # noqa: S310
+                served.append(json.loads(r.read()))
+        except OSError as e:
+            raise SystemExit(f"{url}: {e} (is round {b['round']} out yet?)") from e
+    b["seed"] = confirmation.seed(served, b["round"])
+    b["served"] = served
+    path.write_text(dumps(fixed))
+    print(
+        f"new test seed {b['seed']}: set transfer.plants.TEST_SEED, then re-record test"
+    )
+
+
+def confirm(a) -> None:
+    """Judge the claims on the records made on the new test seed."""
+    from target_gym.transfer import confirmation
+    from target_gym.transfer.plants import TEST_SEED
+
+    fixed = json.loads(_claims_path().read_text())
+    want = fixed["beacon"].get("seed")
+    if want is None or TEST_SEED != want:
+        raise SystemExit(f"TEST_SEED is {TEST_SEED}, the beacon's seed is {want}")
+    figures, _ = _current_figures()
+    results = confirmation.judge(fixed["claims"], figures, fixed["alpha"])
+    out = _claims_path().with_name("results.json")
+    out.write_text(dumps({"test_seed": TEST_SEED, "results": results}))
+    held = sum(r["holds"] for r in results)
+    print(f"{held} of {len(results)} claims hold under Holm at {fixed['alpha']}: {out}")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -526,8 +627,11 @@ def main() -> None:
     st.add_argument("task")
     st.add_argument("--line", required=True)
     st.add_argument("--episodes", required=True)
+    for name in ("claims", "beacon", "confirm"):
+        sub.add_parser(name)
     a = p.parse_args()
     commands = {"run": run, "merge": merge, "stamp": stamp, "pages": pages}
+    commands |= {"claims": claims, "beacon": beacon, "confirm": confirm}
     commands |= {"episode": episode, "study": study}
     commands[a.cmd](a)
 

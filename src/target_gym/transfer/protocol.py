@@ -112,21 +112,17 @@ def _sampled_scenario(task, policy, s, hidden, method, *, episodes, replicates, 
     """One scenario on ``method`` (mc, rqmc or seed_set): the design run once,
     each plant once, each paired with the design. Under RQMC every run lays
     its points on the draws the design and all the plants share
-    (``certified._joint_draws``): a plant whose memory keeps the reset's
+    (``certified.joint_draws``): a plant whose memory keeps the reset's
     reading makes a draw live that the design ignores, and the runs pair only
     on one draw log (re-audit item reaudit-s2r-1)."""
-    pol = certified._compiled(policy)
-    n = dict(episodes=certified._count(episodes, s), replicates=replicates, seed=seed)
-    log = None
+    n = episodes[s] if isinstance(episodes, dict) else episodes  # a count a scenario
+    kw = dict(method=method, episodes=n, replicates=replicates, seed=seed)
     if method.startswith("rqmc"):
-        log = certified._joint_draws(
-            certified._episodes(task, s, pol, None)[1](),
-            [certified._episodes(task, s, pol, h)[1]() for h in hidden],
-        )
-    d = certified._sample(task, pol, s, None, method, log, **n)
+        kw["draws"] = certified.joint_draws(task, policy, s, hidden)
+    d = certified.sample(task, policy, s, **kw)
     values, gaps = [], []
     for h in hidden:
-        e = certified._sample(task, pol, s, h, method, log, **n)
+        e = certified.sample(task, policy, s, plant=h, **kw)
         values.append(certified.estimate(e))
         gaps.append(certified.paired(e, d))
     return certified.estimate(d), values, gaps
@@ -270,7 +266,9 @@ def evaluate(
     its order-statistic interval (``stats.Median``); ``saving_worst``, the
     lowest plant's saving, the plant, and the family quantile it lies at or
     below with probability ``confidence`` (on eight plants at 0.9, the lower
-    quartile). All four are None without a reference, and when the reference
+    quartile). Beside them, ``shared`` (the noise the plants share against
+    their spread, ``stats.shared``) and ``saturated`` (``stats.saturated``).
+    All six are None without a reference, and when the reference
     costs exactly 0 on a plant, where no saving is defined: ``saving_note``
     then says so, and that plant's ``saving`` is None (else ``saving_note``
     is None).
@@ -334,8 +332,9 @@ def evaluate(
     if trips["plant"] is not None:
         trips["plant"] = plant_ids[trips["plant"]]
     figures = dict.fromkeys(
-        ("saving", "saving_conditional", "saving_median", "saving_worst")
-    )
+        ("saving", "saving_conditional", "saving_median", "saving_worst", "shared",
+         "saturated")
+    )  # fmt: skip
     zero = [row for row in rows if "saving" in row and row["saving"] is None]
     figures["saving_note"] = None
     if zero:
