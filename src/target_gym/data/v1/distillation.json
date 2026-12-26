@@ -3,10 +3,20 @@
   "frozen": "2026-12-02",
   "id": "TargetGym/distillation-v1",
   "parts": {
-    "plant": "0935dc33ecb27577",
-    "reference": "85469af8ea1386b5",
+    "plant": "07c8176fb792bbb1",
+    "reference": "4055079960ccf608",
     "scoring": "8b7f5625b2a6c75d"
   },
+  "restamps": [
+    {
+      "on": "2026-12-26",
+      "parts": {
+        "plant": "0935dc33ecb27577",
+        "reference": "85469af8ea1386b5"
+      },
+      "proof": "digest-v2"
+    }
+  ],
   "scoring": {
     "evaluation": {
       "edge_charge": null,

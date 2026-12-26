@@ -2,14 +2,14 @@
  "task": "wind_turbine",
  "commit": "2528ee77cf8c0c0061f18e91e59f99ab412b2d67",
  "v1_parts": {
-  "plant": "d7ed0fd6f183aa34",
-  "reference": "c73b147c5a8b97b3",
+  "plant": "21492b1f88aaa8b5",
+  "reference": "b1ce4f7cee9ca3f3",
   "scoring": "17aec201deaa5a68"
  },
  "transfer_parts": {
   "catalogue": "52968e8d30ead726",
-  "hidden": "b1bc7e7018fa4090",
-  "reference": "9cce6c86c02e6a87"
+  "hidden": "edaef01c7b311c7c",
+  "reference": "a68a53cafa2f73a0"
  },
  "design": {
   "reference": {

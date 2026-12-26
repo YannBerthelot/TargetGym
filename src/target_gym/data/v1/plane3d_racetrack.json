@@ -3,10 +3,21 @@
   "frozen": "2026-12-15",
   "id": "TargetGym/plane3d_racetrack-v1",
   "parts": {
-    "plant": "c22fdb13874beee7",
-    "reference": "30cb1f1d59b8cfaf",
-    "scoring": "65398b8a55d4d0f7"
+    "plant": "6d8dce24b2164a4c",
+    "reference": "e433331ef3be4991",
+    "scoring": "0c4a762479eed67d"
   },
+  "restamps": [
+    {
+      "on": "2026-12-26",
+      "parts": {
+        "plant": "c22fdb13874beee7",
+        "reference": "30cb1f1d59b8cfaf",
+        "scoring": "65398b8a55d4d0f7"
+      },
+      "proof": "digest-v2"
+    }
+  ],
   "scoring": {
     "evaluation": {
       "edge_charge": "stored_value",

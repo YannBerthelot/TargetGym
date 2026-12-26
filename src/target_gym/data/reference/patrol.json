@@ -2,7 +2,7 @@
  "commit": "82da9111b516a724acced6eb63644ab55df18346",
  "dirty": false,
  "env": "patrol-v7",
- "expert": "7f9202eb0447f239",
+ "expert": "349bbe4716696929",
  "fingerprint": "d0cf639921e5e0d1",
  "format": 1,
  "generated": "2026-12-15T10:21:26+00:00",
@@ -11,6 +11,6 @@
   "sensor_noise_scale": 1.0
  },
  "rung": "expert",
- "stamp": "3c72a5273ef50cb8",
+ "stamp": "05e01b121a547eb6",
  "task": "patrol"
 }

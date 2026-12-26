@@ -2,14 +2,14 @@
  "task": "reactor",
  "commit": "d4e0670b519a92566d67c8cfe2fb90c6f021e5ee",
  "v1_parts": {
-  "plant": "a3c690f04c8a7e7d",
-  "reference": "b24488fb1d209233",
+  "plant": "ccf73587c357cc81",
+  "reference": "bb5469da0affc0f7",
   "scoring": "bd02d3bbdb83b58e"
  },
  "transfer_parts": {
   "catalogue": "d971cb948c3b1cf0",
-  "hidden": "3328dcb6ad4542a5",
-  "reference": "ae32ee20e9a11561"
+  "hidden": "7ef772619ccc34d9",
+  "reference": "60e37d43efd4b8b7"
  },
  "design": {
   "reference": {

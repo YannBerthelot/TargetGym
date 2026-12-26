@@ -127,15 +127,12 @@ def train_cost(name, settings):
     spec = REGISTRY[name]
     p = spec.make_test_params(sensor_noise_scale=LEVEL)
     stored = dict(pid_mod.load_gains())
-    pid_mod._gains_cache = {**stored, name: {**stored.get(name, {}), **settings}}
-    try:
+    with pid_mod.gains_from({**stored, name: {**stored.get(name, {}), **settings}}):
         episodes = [
             E.run_episode(spec, p, spec.make_pid_controller().host(), seed=s)
             for s in TRAIN
         ]
         return float(np.mean([ep.cost.mean() for ep in episodes]))
-    finally:
-        pid_mod._gains_cache = stored
 
 
 # ---------------------------------------------------------------------------
@@ -464,7 +461,7 @@ def write(name: str, settings: dict) -> None:
     stored = json.loads(path.read_text()) if path.exists() else {}
     stored[name] = {"tuning_rule": SOURCE, **settings}
     path.write_text(json.dumps(stored, indent=2) + "\n")
-    pid_mod._gains_cache = None
+    pid_mod.reload_gains()
     print(f"wrote {name} to {path.relative_to(ROOT)}")
 
 

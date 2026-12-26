@@ -1,5 +1,5 @@
 {
-  "fingerprint": "29226e0ea2a7a828",
-  "note": "v6 is unreleased; the normal scenario's description says the day's free-lime limit, not a target; the plant's dynamics are unchanged",
-  "stamped": "2026-12-07T11:02:23+00:00"
+  "fingerprint": "4a606524d6cde3a0",
+  "note": "Re-stamped in place on 2026-12-26 by proof digest-v2 (scripts/prove_identity.py, 63bbaeaf to 33e2dfc3): the traced programs and host episodes its stamps cover are identical, params traced and constant. Earlier note: v6 is unreleased; the normal scenario's description says the day's free-lime limit, not a target; the plant's dynamics are unchanged",
+  "stamped": "2026-12-26T18:40:02+00:00"
 }

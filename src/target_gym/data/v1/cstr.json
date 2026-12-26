@@ -3,10 +3,20 @@
   "frozen": "2026-11-29",
   "id": "TargetGym/cstr-v1",
   "parts": {
-    "plant": "e1b946737d48bea8",
-    "reference": "52f33364ff3f2a16",
+    "plant": "d7ddd93a0397d3bc",
+    "reference": "30d76281d891dbee",
     "scoring": "9fbc725671103699"
   },
+  "restamps": [
+    {
+      "on": "2026-12-26",
+      "parts": {
+        "plant": "e1b946737d48bea8",
+        "reference": "52f33364ff3f2a16"
+      },
+      "proof": "digest-v2"
+    }
+  ],
   "scoring": {
     "evaluation": {
       "edge_charge": null,

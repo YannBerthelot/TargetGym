@@ -2,14 +2,14 @@
  "task": "cstr",
  "commit": "d4e0670b519a92566d67c8cfe2fb90c6f021e5ee",
  "v1_parts": {
-  "plant": "e1b946737d48bea8",
-  "reference": "52f33364ff3f2a16",
+  "plant": "d7ddd93a0397d3bc",
+  "reference": "30d76281d891dbee",
   "scoring": "9fbc725671103699"
  },
  "transfer_parts": {
   "catalogue": "20fb1482f969ae58",
-  "hidden": "1b25df90257eb3a7",
-  "reference": "0c3945b23ffa55c7"
+  "hidden": "8a48da7e96462b11",
+  "reference": "6c1d86d25be103ea"
  },
  "design": {
   "reference": {
