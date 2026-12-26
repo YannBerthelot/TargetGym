@@ -101,7 +101,7 @@ AUTO = {
 }
 __all__ = [
     "AUTO", "Episodes", "Evaluator", "Plant", "Policy", "SLOW_NOISE",
-    "StateEvaluator", "StateValues", "Value", "across", "combine", "differential",
+    "StateEvaluator", "StateValues", "Value", "across", "across_parts", "combine", "differential",
     "episode_key", "estimate", "gap", "ratio",
     "integrate", "joint_draws", "mirrored", "paired", "reset_draws", "sample",
     "scripted_draws",
@@ -900,16 +900,13 @@ def ratio(num: Value, den: Value) -> Value:
     )  # fmt: skip
 
 
-def across(values) -> Value:
-    """The mean of values measured on a random sample of plants (or members),
-    as an estimate of the mean over the family they were drawn from, with its
-    error: the spread between the plants over their count, plus the noise
-    the plants share (they run on the same seeds), ``se^2 = s^2 / P + c``.
-    ``c``, the mean covariance of two plants' errors, comes from their aligned
-    blocks, and without blocks is bounded by the mean ``se^2``. ``df`` is
-    ``P - 1``: the plants, not the episodes, set it. The plants are taken to
-    be drawn independently from the family; an interval on these plants alone
-    is :func:`combine`'s."""
+def across_parts(values) -> tuple[float, float]:
+    """``(s2, c)``, the two parts of :func:`across`'s error ``se^2 = s2 / P +
+    c`` over ``P`` plants: ``s2`` the variance of the plants' means (``ddof=1``),
+    the spread between the plants, and ``c`` the mean covariance of two plants'
+    errors, the noise the plants share (they run on the same seeds). ``c``
+    comes from their aligned blocks, clipped at 0, and without blocks is
+    bounded by the mean ``se^2``."""
     values = list(values)
     P = len(values)
     if P < 2:
@@ -927,13 +924,30 @@ def across(values) -> Value:
         c = max((P * bar - v_hat) / (P - 1), 0.0)
     else:
         c = v_hat
-    spread = float(np.sqrt(m.var(ddof=1) / P + c))
+    return float(m.var(ddof=1)), float(c)
+
+
+def across(values) -> Value:
+    """The mean of values measured on a random sample of plants (or members),
+    as an estimate of the mean over the family they were drawn from, with its
+    error: the spread between the plants over their count, plus the noise
+    the plants share (they run on the same seeds), ``se^2 = s^2 / P + c``
+    (:func:`across_parts` gives the two). ``c``, the mean covariance of two
+    plants' errors, comes from their aligned blocks, and without blocks is
+    bounded by the mean ``se^2``. ``df`` is ``P - 1``: the plants, not the
+    episodes, set it. The plants are taken to be drawn independently from the
+    family; an interval on these plants alone is :func:`combine`'s."""
+    values = list(values)
+    s2, c = across_parts(values)
+    P = len(values)
+    seeds_only = all(v.method == "seed_set" for v in values)
+    spread = float(np.sqrt(s2 / P + c))
     rates = [v.trip_rate for v in values]
     rate = None if None in rates else float(np.mean(rates))
     se, sample = (0.0, spread) if seeds_only else (spread, None)
     return Value(
-        float(m.mean()), se, sum(v.episodes for v in values), _label(values),
-        None, rate, sample, P - 1,
+        float(np.mean([v.mean for v in values])), se, sum(v.episodes for v in values),
+        _label(values), None, rate, sample, P - 1,
     )  # fmt: skip
 
 

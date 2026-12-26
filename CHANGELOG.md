@@ -43,6 +43,8 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 - `charge=False` in `certified.value_at`, `values_at` and `StateEvaluator`:
   the remaining scored cost without the edge charge, which a critic trained
   on the reward sees.
+- `certified.across_parts(values)`: a family mean's error split into the
+  spread between plants and the noise they share.
 - `certified.episode_key(state)`: a key of the episode's own for a policy
   that draws action noise, read in the policy's `start`.
 - `Value.weights`: the weights a suite gave its scenarios. Two suites that
