@@ -11,6 +11,25 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Changed
 
+- **Breaking.** `transfer.evaluate`'s `saving` is now an estimate over the
+  plant family, with a Student t interval on the plants' degrees of freedom
+  (`mean`, `se`, `df`, `low`, `high`), where the saving was a `(saving,
+  low, high)` tuple. Each plant's row gains `saving`, paired with the reference on that
+  plant, and the report gains `saving_conditional`, `saving_median`,
+  `saving_worst` and `trips` (the worst plant in that plant's worst
+  scenario). Upgrade
+  note: `saving, low, high = report["saving"]` becomes `s =
+  report["saving"]` with `s.mean`, `s.low` and `s.high` (#439).
+- **Breaking (recorded results).** Transfer v2 plants: an actuator error acts
+  on the clipped command, the reactor's dilution and boration valves each
+  have a dead band, a sensor lag is a first-order response, an integer field
+  rounds to whole steps, the crane's dev plants carry the rigging, and
+  unstable_cstr's pressure entry is left out. Every transfer record made
+  before v2 reads stale, by name, until the v2 re-record, and a record now
+  names the environment version the record ran on (#435, #440). Upgrade
+  note: a hidden-plant number quoted from 0.9 does not carry over; run the
+  number again on this version.
+
 - `certified.gap(task, policy, scenario, plant=plant)` takes the plant by
   name, as `certified.value` does. The 0.9 form `gap(task, policy, plant,
   scenario)` still runs, with a DeprecationWarning.
@@ -32,6 +51,16 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   over a denominator of 0.
 
 ### Added
+
+- `transfer.randomized(task, level=1)` draws dev-split plants inside
+  `jax.jit` and `jax.vmap`, for training on randomised plants while the test
+  plants stay held out; the test split's figures are labelled exploratory
+  until a fixed confirmation (#440).
+- `transfer.evaluate` reports `shared`, the noise the plants share against
+  the spread between them, and `saturated`, where three or more plants share
+  one saving; `scripts/record_transfer.py claims`, `beacon` and `confirm`
+  run the confirmation of the test split by claims judged with Holm's
+  procedure on a seed from a public drand round (#444, #446).
 
 - `episodes={scenario: n}` in `certified.value`, `gap` and `Evaluator`.
 - `certified.combine`, `certified.ratio` and `certified.across`: sums,
@@ -62,6 +91,13 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   `v1.superseded()` lists the retired manifests.
 
 ### Fixed
+
+- `transfer.evaluate` and `scripts/record_transfer.py` pair each hidden
+  plant with the design model under RQMC when a plant's memory keeps the
+  reset reading (every level-1 plant of cstr and overhead_crane failed);
+  a policy run on the host runs the design and each plant once; and
+  `transfer.evaluate` reports `saving_note` instead of failing when the
+  reference costs exactly 0 on a plant (#441).
 
 - An antithetic pair mirrors its first reading too, so a reading held across
   steps keeps one draw in both rollouts.
