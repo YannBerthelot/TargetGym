@@ -819,7 +819,10 @@ def ratio(num: Value, den: Value) -> Value:
     ``df`` one less than the blocks. A saving over a reference is ``1 -
     ratio(policy, reference)``, both run on the same ``seed``. Without aligned
     blocks the error is the bound ``(se_n + |q| se_d) / |mean(d)|``. The result
-    keeps the linearised blocks ``q + z_r``, so it combines further."""
+    keeps the linearised blocks ``q + z_r``, so it combines further. A
+    ``den`` whose mean is 0 is refused (ValueError)."""
+    if den.mean == 0:
+        raise ValueError("the ratio's denominator costs 0: no ratio to take")
     q = num.mean / den.mean
     seeds_only = num.method == den.method == "seed_set"
     g = _grouped({"n": num, "d": den})

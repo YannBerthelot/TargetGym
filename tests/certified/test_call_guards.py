@@ -86,3 +86,11 @@ def test_evaluator_refuses_a_plant_whose_episodes_end_at_a_trip():
     with pytest.raises(ValueError, match="continuing"):
         certified.Evaluator("cstr", _ref("cstr"), None, scenarios=["normal"],
                             plants=[_ending_plant("cstr")], method="mc", episodes=4)  # fmt: skip
+
+
+def test_a_ratio_over_a_reference_that_costs_nothing_is_refused():
+    # A saving over a reference of cost 0 has no meaning: refused by name,
+    # not by a ZeroDivisionError (boiler_drum low_load on a dev plant).
+    num = certified.Value(1.0, 0.1, 8, "mc")
+    with pytest.raises(ValueError, match="0"):
+        certified.ratio(num, certified.Value(0.0, 0.0, 8, "mc"))

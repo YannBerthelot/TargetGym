@@ -479,7 +479,11 @@ scenario's episodes and keeps each one's cost (`Episodes`);
 `certified.estimate` turns the episodes into a `Value`, `certified.paired(hidden,
 design)` into a paired gap when both ran on the same points, and
 `certified.suite(task, values)` combines one value per scenario. One design
-run then serves every plant: the transfer records are built that way.
+run serves every plant when every run lays its points on the same reset draws:
+under RQMC, pass `draws=certified.joint_draws(task, policy, scenario, plants)`
+to the design's `sample` and to each plant's. Without that log, a plant that
+keeps the reset's reading in memory uses a draw the design holds fixed, and `paired`
+refuses the pair. The transfer records are built that way.
 
 `gap` takes the same arguments as `value`: `gap(task, policy, scenario,
 plant=plant)`. The form before 0.10.0, with the plant third, still runs and
