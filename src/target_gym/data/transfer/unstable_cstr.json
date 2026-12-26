@@ -2,8 +2,8 @@
  "task": "unstable_cstr",
  "commit": "0fbd80589b8dd5c6b7244a2d40219b9aba3ba07e",
  "v1_parts": {
-  "plant": "2ec71efb032daadf",
-  "reference": "916ff4212078f39a",
+  "plant": "efd4940366205b3c",
+  "reference": "9beb378ce462b520",
   "scoring": "6629ca7b50803374"
  },
  "transfer_parts": {

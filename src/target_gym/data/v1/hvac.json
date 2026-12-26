@@ -3,10 +3,20 @@
   "frozen": "2026-11-28",
   "id": "TargetGym/hvac-v1",
   "parts": {
-    "plant": "11a06e2a9edb9a58",
-    "reference": "0078f313bc09bf7d",
+    "plant": "809692d729e0bd85",
+    "reference": "dd61f1498f8fcfc3",
     "scoring": "297e272e745565e2"
   },
+  "restamps": [
+    {
+      "on": "2026-12-26",
+      "parts": {
+        "plant": "11a06e2a9edb9a58",
+        "reference": "0078f313bc09bf7d"
+      },
+      "proof": "digest-v2"
+    }
+  ],
   "scoring": {
     "evaluation": {
       "edge_charge": "stored_value",

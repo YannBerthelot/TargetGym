@@ -1,0 +1,2644 @@
+{
+ "base": "63bbaeaf7f513e12f5bb66c0a95fbe49dbf27bc7",
+ "changed": [
+  "docs/task-protocol.md",
+  "scripts/prove_identity.py",
+  "scripts/tune_industrial_experts.py",
+  "scripts/tune_pid.py",
+  "src/target_gym/experts/mpc.py",
+  "src/target_gym/experts/pid.py",
+  "src/target_gym/provenance.py",
+  "src/target_gym/scoring_runs.py",
+  "tests/experts/test_pid_tuning.py",
+  "tests/test_prove_identity.py",
+  "tests/test_provenance_digest.py"
+ ],
+ "date": "2026-12-26",
+ "dirty": false,
+ "head": "33e2dfc3c52dbfaa0cf638e8e082896176c99840",
+ "jax": "0.6.2",
+ "label": "digest-v2",
+ "python": "3.13.18",
+ "tasks": {
+  "battery": {
+   "compared": {
+    "expert/0.5/constant": "18d898a244412803",
+    "expert/0.5/traced": "becaf1234d54824c",
+    "expert/1/constant": "18d898a244412803",
+    "expert/1/traced": "becaf1234d54824c",
+    "expert/2/constant": "18d898a244412803",
+    "expert/2/traced": "becaf1234d54824c",
+    "expert/host": "c93ec8744852232f",
+    "mpc_line/episode": "28d39605ec48bc85",
+    "oracle/episode": "05065dd812bb2e0a",
+    "reference/constant": "2282aeb6e679533d",
+    "reference/traced": "03d608058c4d591a",
+    "reset/long deviation, wrong estimate/constant": "d764a025bfa1f5d6",
+    "reset/long deviation, wrong estimate/traced": "d0009ecf111b8b46",
+    "reset/long deviation/constant": "887eb5c2eff89632",
+    "reset/long deviation/traced": "d0009ecf111b8b46",
+    "reset/negative price/constant": "396d5ceb84d4f32f",
+    "reset/negative price/traced": "d0009ecf111b8b46",
+    "reset/normal/constant": "5e71ff680f6fa0b9",
+    "reset/normal/traced": "d0009ecf111b8b46",
+    "reset/price spike/constant": "a97c035e8f5573ae",
+    "reset/price spike/traced": "d0009ecf111b8b46",
+    "reset/test/constant": "5e71ff680f6fa0b9",
+    "reset/test/traced": "d0009ecf111b8b46",
+    "reset/wrong estimate/constant": "f3472cc828f3f43d",
+    "reset/wrong estimate/traced": "d0009ecf111b8b46",
+    "step/long deviation, wrong estimate/constant": "37f4cb9fef0f7a56",
+    "step/long deviation, wrong estimate/traced": "ee5612ce05f60658",
+    "step/long deviation/constant": "e1b4f4206ab5e181",
+    "step/long deviation/traced": "ee5612ce05f60658",
+    "step/negative price/constant": "c12a271a838a7b1e",
+    "step/negative price/traced": "ee5612ce05f60658",
+    "step/normal/constant": "2b4a7e875d2dba2c",
+    "step/normal/traced": "ee5612ce05f60658",
+    "step/price spike/constant": "b3346edce49bf914",
+    "step/price spike/traced": "ee5612ce05f60658",
+    "step/test/constant": "2b4a7e875d2dba2c",
+    "step/test/traced": "ee5612ce05f60658",
+    "step/wrong estimate/constant": "9cb69026297ca27f",
+    "step/wrong estimate/traced": "ee5612ce05f60658"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "3339541910dbdba2",
+     "3339541910dbdba2"
+    ],
+    "charter.ceiling": [
+     "2ff1cb4470929062",
+     "2ff1cb4470929062"
+    ],
+    "charter.j2": [
+     "ae524a54157d4d07",
+     "ae524a54157d4d07"
+    ],
+    "charter.mpc": [
+     "23b854bb1bbe8024",
+     "23b854bb1bbe8024"
+    ],
+    "charter.nulls": [
+     "167f9d92b5ba4def",
+     "167f9d92b5ba4def"
+    ],
+    "charter.reference": [
+     "a67b611b950a973e",
+     "a67b611b950a973e"
+    ],
+    "env": [
+     "cb8081c14c55a7a1",
+     "cb8081c14c55a7a1"
+    ],
+    "expert": [
+     "9f2f8d59437d8da2",
+     "9f2f8d59437d8da2"
+    ],
+    "expert@0.5": [
+     "35dfbf0902492ad8",
+     "35dfbf0902492ad8"
+    ],
+    "expert@2": [
+     "cc34076bd4fac3a0",
+     "cc34076bd4fac3a0"
+    ],
+    "mpc_line": [
+     "fa8b7d593c1d74c8",
+     "fa8b7d593c1d74c8"
+    ],
+    "oracle": [
+     "9502bc7944f93fce",
+     "9502bc7944f93fce"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "3339541910dbdba2",
+    "charter.ceiling": "2ff1cb4470929062",
+    "charter.j2": "ae524a54157d4d07",
+    "charter.mpc": "23b854bb1bbe8024",
+    "charter.nulls": "167f9d92b5ba4def",
+    "charter.reference": "a67b611b950a973e",
+    "env": "cb8081c14c55a7a1",
+    "expert": "9f2f8d59437d8da2",
+    "expert@0.5": "35dfbf0902492ad8",
+    "expert@2": "cc34076bd4fac3a0",
+    "mpc_line": "fa8b7d593c1d74c8",
+    "oracle": "9502bc7944f93fce"
+   }
+  },
+  "boiler_drum": {
+   "compared": {
+    "expert/0.5/constant": "545f2c6f0c1dcb34",
+    "expert/0.5/traced": "019939d4afe5c16f",
+    "expert/1/constant": "e002481c561f4a83",
+    "expert/1/traced": "019939d4afe5c16f",
+    "expert/2/constant": "1fd831b988baf677",
+    "expert/2/traced": "019939d4afe5c16f",
+    "expert/host": "795cfa863c2ffb16",
+    "mpc_line/episode": "43f26651e144a098",
+    "oracle/episode": "913b93378eec35c4",
+    "reference/constant": "e3ef3e37aaadf19c",
+    "reference/traced": "422594aab06a68f8",
+    "reset/feed_pump_trip/constant": "fb1481a6bc5eaa5d",
+    "reset/feed_pump_trip/traced": "ff16d0df66e292d4",
+    "reset/id_fan_runback/constant": "52c0cb58783ac37d",
+    "reset/id_fan_runback/traced": "ff16d0df66e292d4",
+    "reset/industrial_swing/constant": "1dfddc2594341915",
+    "reset/industrial_swing/traced": "ff16d0df66e292d4",
+    "reset/low_load/constant": "dffe4237d5ad14dd",
+    "reset/low_load/traced": "ff16d0df66e292d4",
+    "reset/normal/constant": "06b5580916d54ce6",
+    "reset/normal/traced": "ff16d0df66e292d4",
+    "reset/test/constant": "06b5580916d54ce6",
+    "reset/test/traced": "ff16d0df66e292d4",
+    "step/feed_pump_trip/constant": "1f1a13ee5c6e61af",
+    "step/feed_pump_trip/traced": "8ebb992e70f69c85",
+    "step/id_fan_runback/constant": "1f1a13ee5c6e61af",
+    "step/id_fan_runback/traced": "8ebb992e70f69c85",
+    "step/industrial_swing/constant": "1f1a13ee5c6e61af",
+    "step/industrial_swing/traced": "8ebb992e70f69c85",
+    "step/low_load/constant": "1f1a13ee5c6e61af",
+    "step/low_load/traced": "8ebb992e70f69c85",
+    "step/normal/constant": "1f1a13ee5c6e61af",
+    "step/normal/traced": "8ebb992e70f69c85",
+    "step/test/constant": "1f1a13ee5c6e61af",
+    "step/test/traced": "8ebb992e70f69c85"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "b6b866a9945145a9",
+     "b6b866a9945145a9"
+    ],
+    "charter.ceiling": [
+     "ef780d3d54a5f8f6",
+     "ef780d3d54a5f8f6"
+    ],
+    "charter.j2": [
+     "b7b97c0477713234",
+     "b7b97c0477713234"
+    ],
+    "charter.mpc": [
+     "e395314596a03e04",
+     "e395314596a03e04"
+    ],
+    "charter.nulls": [
+     "ffba0a498ad84435",
+     "ffba0a498ad84435"
+    ],
+    "charter.reference": [
+     "336d260361606087",
+     "336d260361606087"
+    ],
+    "env": [
+     "eb595be8622ff76f",
+     "eb595be8622ff76f"
+    ],
+    "expert": [
+     "cba855b810739fed",
+     "cba855b810739fed"
+    ],
+    "expert@0.5": [
+     "68b02189cf155788",
+     "68b02189cf155788"
+    ],
+    "expert@2": [
+     "9dc7a8066d922ea1",
+     "9dc7a8066d922ea1"
+    ],
+    "mpc_line": [
+     "6a5f8b7d40a1b57c",
+     "6a5f8b7d40a1b57c"
+    ],
+    "oracle": [
+     "e1863b313f5141c5",
+     "e1863b313f5141c5"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "b6b866a9945145a9",
+    "charter.ceiling": "ef780d3d54a5f8f6",
+    "charter.j2": "b7b97c0477713234",
+    "charter.mpc": "e395314596a03e04",
+    "charter.nulls": "ffba0a498ad84435",
+    "charter.reference": "336d260361606087",
+    "env": "eb595be8622ff76f",
+    "expert": "cba855b810739fed",
+    "expert@0.5": "68b02189cf155788",
+    "expert@2": "9dc7a8066d922ea1",
+    "mpc_line": "6a5f8b7d40a1b57c",
+    "oracle": "e1863b313f5141c5"
+   }
+  },
+  "cement_kiln": {
+   "compared": {
+    "expert/1/constant": "b3273d323894f74c",
+    "expert/1/traced": "0049d5e82dc14e31",
+    "expert/host": "88d1059369bfd522",
+    "mpc_line/episode": "0a7853f5767047a3",
+    "oracle/episode": "53df18c3ff9514b7",
+    "reference/constant": "b3273d323894f74c",
+    "reference/traced": "0049d5e82dc14e31",
+    "reset/normal/constant": "a5ba6f4c80c6f852",
+    "reset/normal/traced": "ba11099aaf5242ca",
+    "reset/test/constant": "a5ba6f4c80c6f852",
+    "reset/test/traced": "ba11099aaf5242ca",
+    "step/normal/constant": "21813ac99eb0d2b9",
+    "step/normal/traced": "127e1ff0f3b1da86",
+    "step/test/constant": "21813ac99eb0d2b9",
+    "step/test/traced": "127e1ff0f3b1da86"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "a20900f642a8fcec",
+     "a20900f642a8fcec"
+    ],
+    "charter.ceiling": [
+     "760559ef08d04558",
+     "760559ef08d04558"
+    ],
+    "charter.j2": [
+     "9edd7e5325a34e25",
+     "9edd7e5325a34e25"
+    ],
+    "charter.mpc": [
+     "d190cfe2b130352b",
+     "d190cfe2b130352b"
+    ],
+    "charter.nulls": [
+     "50fb33c5a4218424",
+     "50fb33c5a4218424"
+    ],
+    "charter.reference": [
+     "2059adcd9f4b3463",
+     "2059adcd9f4b3463"
+    ],
+    "env": [
+     "4a606524d6cde3a0",
+     "4a606524d6cde3a0"
+    ],
+    "expert": [
+     "662ea9bb80d13662",
+     "662ea9bb80d13662"
+    ],
+    "mpc_line": [
+     "746f5d44e741cb01",
+     "746f5d44e741cb01"
+    ],
+    "oracle": [
+     "746f5d44e741cb01",
+     "746f5d44e741cb01"
+    ],
+    "v1.plant": [
+     "4a606524d6cde3a0",
+     "4a606524d6cde3a0"
+    ],
+    "v1.reference": [
+     "7bb2fb7ff209ee29",
+     "7bb2fb7ff209ee29"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "a20900f642a8fcec",
+    "charter.ceiling": "760559ef08d04558",
+    "charter.j2": "9edd7e5325a34e25",
+    "charter.mpc": "d190cfe2b130352b",
+    "charter.nulls": "50fb33c5a4218424",
+    "charter.reference": "2059adcd9f4b3463",
+    "env": "4a606524d6cde3a0",
+    "expert": "662ea9bb80d13662",
+    "mpc_line": "746f5d44e741cb01",
+    "oracle": "746f5d44e741cb01",
+    "v1.plant": "4a606524d6cde3a0",
+    "v1.reference": "7bb2fb7ff209ee29",
+    "v1.scoring": "d083bc7e8bb17bba"
+   }
+  },
+  "compressor_surge": {
+   "compared": {
+    "expert/0.5/constant": "21c60b1ecb6aefa7",
+    "expert/0.5/traced": "2a133b032702508b",
+    "expert/1/constant": "e698d3cb3b10a816",
+    "expert/1/traced": "2a133b032702508b",
+    "expert/2/constant": "46326d532162a88c",
+    "expert/2/traced": "2a133b032702508b",
+    "expert/host": "6672bdbefbec75ca",
+    "mpc_line/episode": "8c2131f3f5eb8958",
+    "oracle/episode": "da7f680e23554d01",
+    "reference/constant": "4e6cd1ecf0e5e143",
+    "reference/traced": "4fca1b2b317d9663",
+    "reset/fast_approach/constant": "5141deb9fbeca7e8",
+    "reset/fast_approach/traced": "5224ce6d99b44d37",
+    "reset/normal/constant": "e08fd195078f9243",
+    "reset/normal/traced": "5224ce6d99b44d37",
+    "reset/slow_approach/constant": "c1b24397c9f831ce",
+    "reset/slow_approach/traced": "5224ce6d99b44d37",
+    "reset/test/constant": "e08fd195078f9243",
+    "reset/test/traced": "5224ce6d99b44d37",
+    "step/fast_approach/constant": "da0633e1f5fca187",
+    "step/fast_approach/traced": "a6039872d7b3839c",
+    "step/normal/constant": "c175864173e28005",
+    "step/normal/traced": "a6039872d7b3839c",
+    "step/slow_approach/constant": "d35f006632409a09",
+    "step/slow_approach/traced": "a6039872d7b3839c",
+    "step/test/constant": "c175864173e28005",
+    "step/test/traced": "a6039872d7b3839c"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "49b4e10b82747243",
+     "49b4e10b82747243"
+    ],
+    "charter.ceiling": [
+     "383d172fe5a51a86",
+     "383d172fe5a51a86"
+    ],
+    "charter.j2": [
+     "d6182f4e23666357",
+     "d6182f4e23666357"
+    ],
+    "charter.mpc": [
+     "6168638a23401c09",
+     "6168638a23401c09"
+    ],
+    "charter.nulls": [
+     "65b9b46b89d46f59",
+     "65b9b46b89d46f59"
+    ],
+    "charter.reference": [
+     "985580ad8fd0d8d1",
+     "985580ad8fd0d8d1"
+    ],
+    "env": [
+     "f031fd21c43061ae",
+     "f031fd21c43061ae"
+    ],
+    "expert": [
+     "3f18770ec8470de8",
+     "3f18770ec8470de8"
+    ],
+    "expert@0.5": [
+     "df55eec7ee24519c",
+     "df55eec7ee24519c"
+    ],
+    "expert@2": [
+     "4a00b018b9c9b26e",
+     "4a00b018b9c9b26e"
+    ],
+    "mpc_line": [
+     "cee24f423cccc458",
+     "cee24f423cccc458"
+    ],
+    "oracle": [
+     "2a15f8ac1c7ee768",
+     "2a15f8ac1c7ee768"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "49b4e10b82747243",
+    "charter.ceiling": "383d172fe5a51a86",
+    "charter.j2": "d6182f4e23666357",
+    "charter.mpc": "6168638a23401c09",
+    "charter.nulls": "65b9b46b89d46f59",
+    "charter.reference": "985580ad8fd0d8d1",
+    "env": "f031fd21c43061ae",
+    "expert": "3f18770ec8470de8",
+    "expert@0.5": "df55eec7ee24519c",
+    "expert@2": "4a00b018b9c9b26e",
+    "mpc_line": "cee24f423cccc458",
+    "oracle": "2a15f8ac1c7ee768"
+   }
+  },
+  "cstr": {
+   "compared": {
+    "expert/0.5/constant": "fbe783dc99bf0dee",
+    "expert/0.5/traced": "4639cea64747a959",
+    "expert/1/constant": "7e0ccca48dc2c2a9",
+    "expert/1/traced": "4639cea64747a959",
+    "expert/2/constant": "42d90278e1654bd9",
+    "expert/2/traced": "4639cea64747a959",
+    "expert/host": "68f0c1b4f2f74866",
+    "reference/constant": "2fa328841da4e902",
+    "reference/traced": "0ce4bb625247184c",
+    "reset/catalyst_loss/constant": "352e87246a57c205",
+    "reset/catalyst_loss/traced": "c18a44c9970ed038",
+    "reset/cooling_loss/constant": "6777ec0b10b884a0",
+    "reset/cooling_loss/traced": "c18a44c9970ed038",
+    "reset/feed_buildup/constant": "636e28b8d7782c50",
+    "reset/feed_buildup/traced": "c18a44c9970ed038",
+    "reset/normal/constant": "50e264bc3b95c83f",
+    "reset/normal/traced": "c18a44c9970ed038",
+    "reset/setpoint_move/constant": "dbc09b4ef18b4899",
+    "reset/setpoint_move/traced": "c18a44c9970ed038",
+    "reset/test/constant": "50e264bc3b95c83f",
+    "reset/test/traced": "c18a44c9970ed038",
+    "step/catalyst_loss/constant": "f7c7b32ada78ebc3",
+    "step/catalyst_loss/traced": "73fc3cf30545d78f",
+    "step/cooling_loss/constant": "1eeaf98a25a0859c",
+    "step/cooling_loss/traced": "73fc3cf30545d78f",
+    "step/feed_buildup/constant": "97e0571cb0ff33e9",
+    "step/feed_buildup/traced": "73fc3cf30545d78f",
+    "step/normal/constant": "7a6429533171e41c",
+    "step/normal/traced": "73fc3cf30545d78f",
+    "step/setpoint_move/constant": "e8ce24918ac70109",
+    "step/setpoint_move/traced": "73fc3cf30545d78f",
+    "step/test/constant": "7a6429533171e41c",
+    "step/test/traced": "73fc3cf30545d78f"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "4e1a014574b66753",
+     "4e1a014574b66753"
+    ],
+    "charter.ceiling": [
+     "8a4c148a86990f63",
+     "8a4c148a86990f63"
+    ],
+    "charter.j2": [
+     "6ca10df371d24890",
+     "6ca10df371d24890"
+    ],
+    "charter.mpc": [
+     "e77f5091d7bfa5e5",
+     "e77f5091d7bfa5e5"
+    ],
+    "charter.nulls": [
+     "f319cd6de11108e9",
+     "f319cd6de11108e9"
+    ],
+    "charter.reference": [
+     "6dced019cf1412d7",
+     "6dced019cf1412d7"
+    ],
+    "env": [
+     "d7ddd93a0397d3bc",
+     "d7ddd93a0397d3bc"
+    ],
+    "expert": [
+     "2305d88980973487",
+     "2305d88980973487"
+    ],
+    "expert@0.5": [
+     "6787ffd2efdf45f3",
+     "6787ffd2efdf45f3"
+    ],
+    "expert@2": [
+     "238918b379e85599",
+     "238918b379e85599"
+    ],
+    "v1.plant": [
+     "d7ddd93a0397d3bc",
+     "d7ddd93a0397d3bc"
+    ],
+    "v1.reference": [
+     "30d76281d891dbee",
+     "30d76281d891dbee"
+    ]
+   },
+   "parts": [
+    "expert",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "4e1a014574b66753",
+    "charter.ceiling": "8a4c148a86990f63",
+    "charter.j2": "6ca10df371d24890",
+    "charter.mpc": "e77f5091d7bfa5e5",
+    "charter.nulls": "f319cd6de11108e9",
+    "charter.reference": "6dced019cf1412d7",
+    "env": "d7ddd93a0397d3bc",
+    "expert": "2305d88980973487",
+    "expert@0.5": "6787ffd2efdf45f3",
+    "expert@2": "238918b379e85599",
+    "v1.plant": "d7ddd93a0397d3bc",
+    "v1.reference": "30d76281d891dbee",
+    "v1.scoring": "9fbc725671103699"
+   }
+  },
+  "distillation": {
+   "compared": {
+    "expert/0.5/constant": "159b1a2f4ebf1280",
+    "expert/0.5/traced": "efaa0e56906a342d",
+    "expert/1/constant": "0b1a0bfdd5a7dd2b",
+    "expert/1/traced": "efaa0e56906a342d",
+    "expert/2/constant": "dae84ba9fa0c9f23",
+    "expert/2/traced": "efaa0e56906a342d",
+    "expert/host": "6c9103507abacf73",
+    "mpc_line/episode": "1876266554ac5daa",
+    "oracle/episode": "572384d6a4e073eb",
+    "reference/constant": "7791b1da0fd12eae",
+    "reference/traced": "d33c2dce38d793a6",
+    "reset/both_steps/constant": "db2c69c106e6a40c",
+    "reset/both_steps/traced": "f9ecbc66cec694e8",
+    "reset/feed_composition_step/constant": "2bc6a96bd34ab9cf",
+    "reset/feed_composition_step/traced": "f9ecbc66cec694e8",
+    "reset/feed_rate_step/constant": "7c15fc2a5003bc87",
+    "reset/feed_rate_step/traced": "f9ecbc66cec694e8",
+    "reset/normal/constant": "955ad741610013af",
+    "reset/normal/traced": "f9ecbc66cec694e8",
+    "reset/test/constant": "db2c69c106e6a40c",
+    "reset/test/traced": "f9ecbc66cec694e8",
+    "step/both_steps/constant": "4fbb262fdc0d9248",
+    "step/both_steps/traced": "34e32eb6d252e8b0",
+    "step/feed_composition_step/constant": "9d0f98b74061c7c7",
+    "step/feed_composition_step/traced": "34e32eb6d252e8b0",
+    "step/feed_rate_step/constant": "1477f9de8ed59462",
+    "step/feed_rate_step/traced": "34e32eb6d252e8b0",
+    "step/normal/constant": "a1a1398d8e8aba25",
+    "step/normal/traced": "34e32eb6d252e8b0",
+    "step/test/constant": "4fbb262fdc0d9248",
+    "step/test/traced": "34e32eb6d252e8b0"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "d3d7ce9635c1011c",
+     "d3d7ce9635c1011c"
+    ],
+    "charter.ceiling": [
+     "3bc09471fdb8ea4f",
+     "3bc09471fdb8ea4f"
+    ],
+    "charter.j2": [
+     "e521402aa8713a9d",
+     "e521402aa8713a9d"
+    ],
+    "charter.mpc": [
+     "00139308745d1241",
+     "00139308745d1241"
+    ],
+    "charter.nulls": [
+     "71a3d6ddbcbc37e4",
+     "71a3d6ddbcbc37e4"
+    ],
+    "charter.reference": [
+     "8238e9ed0c917d5b",
+     "8238e9ed0c917d5b"
+    ],
+    "env": [
+     "07c8176fb792bbb1",
+     "07c8176fb792bbb1"
+    ],
+    "expert": [
+     "3c5d4c99205385ba",
+     "3c5d4c99205385ba"
+    ],
+    "expert@0.5": [
+     "a68b39a45d10b128",
+     "a68b39a45d10b128"
+    ],
+    "expert@2": [
+     "dc700fa920f25f36",
+     "dc700fa920f25f36"
+    ],
+    "mpc_line": [
+     "ddfd298f9cbba7cf",
+     "ddfd298f9cbba7cf"
+    ],
+    "oracle": [
+     "ddfd298f9cbba7cf",
+     "ddfd298f9cbba7cf"
+    ],
+    "v1.plant": [
+     "07c8176fb792bbb1",
+     "07c8176fb792bbb1"
+    ],
+    "v1.reference": [
+     "4055079960ccf608",
+     "4055079960ccf608"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "d3d7ce9635c1011c",
+    "charter.ceiling": "3bc09471fdb8ea4f",
+    "charter.j2": "e521402aa8713a9d",
+    "charter.mpc": "00139308745d1241",
+    "charter.nulls": "71a3d6ddbcbc37e4",
+    "charter.reference": "8238e9ed0c917d5b",
+    "env": "07c8176fb792bbb1",
+    "expert": "3c5d4c99205385ba",
+    "expert@0.5": "a68b39a45d10b128",
+    "expert@2": "dc700fa920f25f36",
+    "mpc_line": "ddfd298f9cbba7cf",
+    "oracle": "ddfd298f9cbba7cf",
+    "v1.plant": "07c8176fb792bbb1",
+    "v1.reference": "4055079960ccf608",
+    "v1.scoring": "8b7f5625b2a6c75d"
+   }
+  },
+  "first_order": {
+   "compared": {
+    "expert/0.5/constant": "b0c5886f2ccc976c",
+    "expert/0.5/traced": "39afb5e5026cc094",
+    "expert/1/constant": "746b8a702a4c2b89",
+    "expert/1/traced": "39afb5e5026cc094",
+    "expert/2/constant": "8c6dce55a10132cd",
+    "expert/2/traced": "39afb5e5026cc094",
+    "expert/host": "e4d5a07a42dc7803",
+    "oracle/episode": "a2bb42eac85d82b0",
+    "reference/constant": "746b8a702a4c2b89",
+    "reference/traced": "39afb5e5026cc094",
+    "reset/normal/constant": "1f3c8f633811aad3",
+    "reset/normal/traced": "cdff40fb61759f51",
+    "reset/test/constant": "1f3c8f633811aad3",
+    "reset/test/traced": "cdff40fb61759f51",
+    "step/normal/constant": "e4f4b40bf2000c1f",
+    "step/normal/traced": "4e06af4011a37260",
+    "step/test/constant": "e4f4b40bf2000c1f",
+    "step/test/traced": "4e06af4011a37260"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "2c54da1dd25575f4",
+     "2c54da1dd25575f4"
+    ],
+    "charter.ceiling": [
+     "5328034fdc171041",
+     "5328034fdc171041"
+    ],
+    "charter.j2": [
+     "59047956f6645036",
+     "59047956f6645036"
+    ],
+    "charter.mpc": [
+     "061f238e17f2b24b",
+     "061f238e17f2b24b"
+    ],
+    "charter.nulls": [
+     "a34171caa70a2f0b",
+     "a34171caa70a2f0b"
+    ],
+    "charter.reference": [
+     "68a2f66516afd2f0",
+     "68a2f66516afd2f0"
+    ],
+    "env": [
+     "5c77d40879bbbacf",
+     "5c77d40879bbbacf"
+    ],
+    "expert": [
+     "e4822d76f864b975",
+     "e4822d76f864b975"
+    ],
+    "expert@0.5": [
+     "53472811766c552c",
+     "53472811766c552c"
+    ],
+    "expert@2": [
+     "20467b06d003295c",
+     "20467b06d003295c"
+    ],
+    "oracle": [
+     "5334212347c9f690",
+     "5334212347c9f690"
+    ]
+   },
+   "parts": [
+    "expert",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "2c54da1dd25575f4",
+    "charter.ceiling": "5328034fdc171041",
+    "charter.j2": "59047956f6645036",
+    "charter.mpc": "061f238e17f2b24b",
+    "charter.nulls": "a34171caa70a2f0b",
+    "charter.reference": "68a2f66516afd2f0",
+    "env": "5c77d40879bbbacf",
+    "expert": "e4822d76f864b975",
+    "expert@0.5": "53472811766c552c",
+    "expert@2": "20467b06d003295c",
+    "oracle": "5334212347c9f690"
+   }
+  },
+  "formation": {
+   "compared": {
+    "expert/1/constant": "8a5de5301e94059a",
+    "expert/1/traced": "ada8851209467021",
+    "expert/host": "3de8894febf1dff6",
+    "oracle/episode": "741f073092ab7a5f",
+    "reference/constant": "8a5de5301e94059a",
+    "reference/traced": "ada8851209467021",
+    "reset/normal/constant": "8c7cea0ad46e6898",
+    "reset/normal/traced": "d85f3f308b64eb1a",
+    "reset/test/constant": "8c7cea0ad46e6898",
+    "reset/test/traced": "d85f3f308b64eb1a",
+    "step/normal/constant": "d3cefedec6f475f8",
+    "step/normal/traced": "32a00104f895fd97",
+    "step/test/constant": "d3cefedec6f475f8",
+    "step/test/traced": "32a00104f895fd97"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "f88436eaefa6882c",
+     "f88436eaefa6882c"
+    ],
+    "charter.ceiling": [
+     "d6c889bae2d2456d",
+     "d6c889bae2d2456d"
+    ],
+    "charter.j2": [
+     "8c14dca578c2b9bb",
+     "8c14dca578c2b9bb"
+    ],
+    "charter.mpc": [
+     "aa0fb9ac5571853b",
+     "aa0fb9ac5571853b"
+    ],
+    "charter.nulls": [
+     "b431423c26b48fd9",
+     "b431423c26b48fd9"
+    ],
+    "charter.reference": [
+     "055a2d464ae18ff8",
+     "055a2d464ae18ff8"
+    ],
+    "env": [
+     "356e1c3853885cd7",
+     "356e1c3853885cd7"
+    ],
+    "expert": [
+     "e8f0bf9c6e4303de",
+     "e8f0bf9c6e4303de"
+    ],
+    "oracle": [
+     "c2986eb4b51376b8",
+     "c2986eb4b51376b8"
+    ]
+   },
+   "parts": [
+    "expert",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "f88436eaefa6882c",
+    "charter.ceiling": "d6c889bae2d2456d",
+    "charter.j2": "8c14dca578c2b9bb",
+    "charter.mpc": "aa0fb9ac5571853b",
+    "charter.nulls": "b431423c26b48fd9",
+    "charter.reference": "055a2d464ae18ff8",
+    "env": "356e1c3853885cd7",
+    "expert": "e8f0bf9c6e4303de",
+    "oracle": "c2986eb4b51376b8"
+   }
+  },
+  "four_tank": {
+   "compared": {
+    "expert/0.5/constant": "3209964669b32e27",
+    "expert/0.5/traced": "5e15a23eb6cd4219",
+    "expert/1/constant": "b5b48b84fb82742e",
+    "expert/1/traced": "5e15a23eb6cd4219",
+    "expert/2/constant": "59e60b7d73e9c6ec",
+    "expert/2/traced": "5e15a23eb6cd4219",
+    "expert/host": "d00db40a05a1c93e",
+    "mpc_line/episode": "f709f877252b59c5",
+    "oracle/episode": "171b4b77e8a2c7a7",
+    "reference/constant": "93f3cb64ef3291b5",
+    "reference/traced": "d4be669469b82a1e",
+    "reset/normal/constant": "7bcdeb225411ea07",
+    "reset/normal/traced": "b9fdd6007aa9a8fb",
+    "reset/test/constant": "7bcdeb225411ea07",
+    "reset/test/traced": "b9fdd6007aa9a8fb",
+    "step/normal/constant": "ae9e0ed1a68af14f",
+    "step/normal/traced": "4b128899fd7c8e58",
+    "step/test/constant": "ae9e0ed1a68af14f",
+    "step/test/traced": "4b128899fd7c8e58"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "0783426bdf38fc05",
+     "0783426bdf38fc05"
+    ],
+    "charter.ceiling": [
+     "5b6f9bde6abe59fe",
+     "5b6f9bde6abe59fe"
+    ],
+    "charter.j2": [
+     "0d0f116cdbbad08a",
+     "0d0f116cdbbad08a"
+    ],
+    "charter.mpc": [
+     "1583a6fde0d64922",
+     "1583a6fde0d64922"
+    ],
+    "charter.nulls": [
+     "f0f81ed217f915f8",
+     "f0f81ed217f915f8"
+    ],
+    "charter.reference": [
+     "0ea1cdc11e161513",
+     "0ea1cdc11e161513"
+    ],
+    "env": [
+     "7ce948e98edfe1ac",
+     "7ce948e98edfe1ac"
+    ],
+    "expert": [
+     "f385d548babbfc1a",
+     "f385d548babbfc1a"
+    ],
+    "expert@0.5": [
+     "00dc7f1ece7eb5e6",
+     "00dc7f1ece7eb5e6"
+    ],
+    "expert@2": [
+     "2b65840d40fee548",
+     "2b65840d40fee548"
+    ],
+    "mpc_line": [
+     "acdc0df3edf1522c",
+     "acdc0df3edf1522c"
+    ],
+    "oracle": [
+     "06410a5a8e73a2ce",
+     "06410a5a8e73a2ce"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "0783426bdf38fc05",
+    "charter.ceiling": "5b6f9bde6abe59fe",
+    "charter.j2": "0d0f116cdbbad08a",
+    "charter.mpc": "1583a6fde0d64922",
+    "charter.nulls": "f0f81ed217f915f8",
+    "charter.reference": "0ea1cdc11e161513",
+    "env": "7ce948e98edfe1ac",
+    "expert": "f385d548babbfc1a",
+    "expert@0.5": "00dc7f1ece7eb5e6",
+    "expert@2": "2b65840d40fee548",
+    "mpc_line": "acdc0df3edf1522c",
+    "oracle": "06410a5a8e73a2ce"
+   }
+  },
+  "glass_furnace": {
+   "compared": {
+    "expert/1/constant": "80c282a7b9e09097",
+    "expert/1/traced": "b379b35da44eab3e",
+    "expert/host": "730cc24e57763ab6",
+    "mpc_line/episode": "e44265b74ead4ce2",
+    "oracle/episode": "f973099f0a6555ab",
+    "reference/constant": "1c0185684f5f5378",
+    "reference/traced": "9c0b02b3841f484e",
+    "reset/gas_lean/constant": "ac878c09d20ae41e",
+    "reset/gas_lean/traced": "e9b5de8b81398967",
+    "reset/gas_rich/constant": "2d56b264192cf2fe",
+    "reset/gas_rich/traced": "e9b5de8b81398967",
+    "reset/normal/constant": "69f91c9a0d95cc25",
+    "reset/normal/traced": "e9b5de8b81398967",
+    "reset/pull_down/constant": "32e16f6de65c7d5a",
+    "reset/pull_down/traced": "e9b5de8b81398967",
+    "reset/pull_up/constant": "717a3a5c8a4672e7",
+    "reset/pull_up/traced": "e9b5de8b81398967",
+    "reset/test/constant": "69f91c9a0d95cc25",
+    "reset/test/traced": "e9b5de8b81398967",
+    "step/gas_lean/constant": "2e7687e56a6c2e2e",
+    "step/gas_lean/traced": "fe118d00c42fbc34",
+    "step/gas_rich/constant": "47c15cdb1dc55a58",
+    "step/gas_rich/traced": "fe118d00c42fbc34",
+    "step/normal/constant": "752d14895fbe365c",
+    "step/normal/traced": "fe118d00c42fbc34",
+    "step/pull_down/constant": "d1a15277eccf8974",
+    "step/pull_down/traced": "fe118d00c42fbc34",
+    "step/pull_up/constant": "f9f4822fb464d835",
+    "step/pull_up/traced": "fe118d00c42fbc34",
+    "step/test/constant": "752d14895fbe365c",
+    "step/test/traced": "fe118d00c42fbc34"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "0066333ae8d3ee00",
+     "0066333ae8d3ee00"
+    ],
+    "charter.ceiling": [
+     "be27ed103e5e1f37",
+     "be27ed103e5e1f37"
+    ],
+    "charter.j2": [
+     "6273894f1155a700",
+     "6273894f1155a700"
+    ],
+    "charter.mpc": [
+     "d34bc1f32f418b7d",
+     "d34bc1f32f418b7d"
+    ],
+    "charter.nulls": [
+     "e2097649ae5c1884",
+     "e2097649ae5c1884"
+    ],
+    "charter.reference": [
+     "bbc252b808f91efd",
+     "bbc252b808f91efd"
+    ],
+    "env": [
+     "1ce0b12af0dd7f6b",
+     "1ce0b12af0dd7f6b"
+    ],
+    "expert": [
+     "5385c1ef84ba39fa",
+     "5385c1ef84ba39fa"
+    ],
+    "mpc_line": [
+     "d8c58ec311f2811c",
+     "d8c58ec311f2811c"
+    ],
+    "oracle": [
+     "d8c58ec311f2811c",
+     "d8c58ec311f2811c"
+    ],
+    "v1.plant": [
+     "1ce0b12af0dd7f6b",
+     "1ce0b12af0dd7f6b"
+    ],
+    "v1.reference": [
+     "bb0d6b0f2ae0b718",
+     "bb0d6b0f2ae0b718"
+    ],
+    "v1.scoring": [
+     "31c12bf246a2bdb3",
+     "31c12bf246a2bdb3"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "0066333ae8d3ee00",
+    "charter.ceiling": "be27ed103e5e1f37",
+    "charter.j2": "6273894f1155a700",
+    "charter.mpc": "d34bc1f32f418b7d",
+    "charter.nulls": "e2097649ae5c1884",
+    "charter.reference": "bbc252b808f91efd",
+    "env": "1ce0b12af0dd7f6b",
+    "expert": "5385c1ef84ba39fa",
+    "mpc_line": "d8c58ec311f2811c",
+    "oracle": "d8c58ec311f2811c",
+    "v1.plant": "1ce0b12af0dd7f6b",
+    "v1.reference": "bb0d6b0f2ae0b718",
+    "v1.scoring": "31c12bf246a2bdb3"
+   }
+  },
+  "hvac": {
+   "compared": {
+    "expert/0.5/constant": "eff9f78a01b7d1d6",
+    "expert/0.5/traced": "771d999a3754d86f",
+    "expert/1/constant": "eff9f78a01b7d1d6",
+    "expert/1/traced": "771d999a3754d86f",
+    "expert/2/constant": "eff9f78a01b7d1d6",
+    "expert/2/traced": "771d999a3754d86f",
+    "expert/host": "2a77da71a49b4c32",
+    "mpc_line/episode": "c80b691b380d0243",
+    "oracle/episode": "c7eccb6d46e412c1",
+    "reference/constant": "13cb5792415f31fd",
+    "reference/traced": "f00358c7081d8594",
+    "reset/cold_snap/constant": "1c90439652a71cd0",
+    "reset/cold_snap/traced": "c8ba6eb3ea13b3f0",
+    "reset/normal/constant": "dde1c949234ebb84",
+    "reset/normal/traced": "c8ba6eb3ea13b3f0",
+    "reset/shoulder_season/constant": "b160b1d3b1a180ed",
+    "reset/shoulder_season/traced": "c8ba6eb3ea13b3f0",
+    "reset/test/constant": "dde1c949234ebb84",
+    "reset/test/traced": "c8ba6eb3ea13b3f0",
+    "step/cold_snap/constant": "c072e289c2db97c1",
+    "step/cold_snap/traced": "136831dd93768ab8",
+    "step/normal/constant": "0334e221ce1051f7",
+    "step/normal/traced": "136831dd93768ab8",
+    "step/shoulder_season/constant": "afb69b4b3c32afb6",
+    "step/shoulder_season/traced": "136831dd93768ab8",
+    "step/test/constant": "0334e221ce1051f7",
+    "step/test/traced": "136831dd93768ab8"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "70461bc5b0d011f3",
+     "70461bc5b0d011f3"
+    ],
+    "charter.ceiling": [
+     "94b402d7061b5a2f",
+     "94b402d7061b5a2f"
+    ],
+    "charter.j2": [
+     "308fcde73ea2fa38",
+     "308fcde73ea2fa38"
+    ],
+    "charter.mpc": [
+     "c61e08433c1a0c3c",
+     "c61e08433c1a0c3c"
+    ],
+    "charter.nulls": [
+     "f49806739fdf1817",
+     "f49806739fdf1817"
+    ],
+    "charter.reference": [
+     "33c6676a61801e76",
+     "33c6676a61801e76"
+    ],
+    "env": [
+     "809692d729e0bd85",
+     "809692d729e0bd85"
+    ],
+    "expert": [
+     "94faac36d40f30fa",
+     "94faac36d40f30fa"
+    ],
+    "expert@0.5": [
+     "bab0be8533247f95",
+     "bab0be8533247f95"
+    ],
+    "expert@2": [
+     "33561f658c09872c",
+     "33561f658c09872c"
+    ],
+    "mpc_line": [
+     "c03a3c97bbb83ce7",
+     "c03a3c97bbb83ce7"
+    ],
+    "oracle": [
+     "c03a3c97bbb83ce7",
+     "c03a3c97bbb83ce7"
+    ],
+    "v1.plant": [
+     "809692d729e0bd85",
+     "809692d729e0bd85"
+    ],
+    "v1.reference": [
+     "dd61f1498f8fcfc3",
+     "dd61f1498f8fcfc3"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "70461bc5b0d011f3",
+    "charter.ceiling": "94b402d7061b5a2f",
+    "charter.j2": "308fcde73ea2fa38",
+    "charter.mpc": "c61e08433c1a0c3c",
+    "charter.nulls": "f49806739fdf1817",
+    "charter.reference": "33c6676a61801e76",
+    "env": "809692d729e0bd85",
+    "expert": "94faac36d40f30fa",
+    "expert@0.5": "bab0be8533247f95",
+    "expert@2": "33561f658c09872c",
+    "mpc_line": "c03a3c97bbb83ce7",
+    "oracle": "c03a3c97bbb83ce7",
+    "v1.plant": "809692d729e0bd85",
+    "v1.reference": "dd61f1498f8fcfc3",
+    "v1.scoring": "297e272e745565e2"
+   }
+  },
+  "overhead_crane": {
+   "compared": {
+    "expert/1/constant": "cdc21309109e6bdd",
+    "expert/1/traced": "7d790e2fe7a75bcf",
+    "expert/host": "5771faa3c99cf7af",
+    "mpc_line/episode": "f909ec5a09ec763c",
+    "oracle/episode": "42a57832d375d4e2",
+    "reference/constant": "cdc21309109e6bdd",
+    "reference/traced": "7d790e2fe7a75bcf",
+    "reset/long_move/constant": "0399842e461fcd7a",
+    "reset/long_move/traced": "ee87cfb858df7f2d",
+    "reset/off_centre/constant": "23f0a237bc67fab9",
+    "reset/off_centre/traced": "ee87cfb858df7f2d",
+    "reset/short_move/constant": "ba4b173f174e7984",
+    "reset/short_move/traced": "ee87cfb858df7f2d",
+    "reset/test/constant": "7508ae3869ae0345",
+    "reset/test/traced": "ee87cfb858df7f2d",
+    "step/long_move/constant": "43f2e9f78b6eb5b2",
+    "step/long_move/traced": "5cb6c72e1bff9d2b",
+    "step/off_centre/constant": "d66ff2d39b3c9666",
+    "step/off_centre/traced": "5cb6c72e1bff9d2b",
+    "step/short_move/constant": "25c9dd2ad9e83050",
+    "step/short_move/traced": "5cb6c72e1bff9d2b",
+    "step/test/constant": "37aaa12780de218c",
+    "step/test/traced": "5cb6c72e1bff9d2b"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "78dd8c7be96b9925",
+     "78dd8c7be96b9925"
+    ],
+    "charter.ceiling": [
+     "25009d23c29519f4",
+     "25009d23c29519f4"
+    ],
+    "charter.j2": [
+     "d4f5f2ebde93d428",
+     "d4f5f2ebde93d428"
+    ],
+    "charter.mpc": [
+     "b669e854531d9577",
+     "b669e854531d9577"
+    ],
+    "charter.nulls": [
+     "c0fdd9ba8369c762",
+     "c0fdd9ba8369c762"
+    ],
+    "charter.reference": [
+     "b8eb2c6f73515d99",
+     "b8eb2c6f73515d99"
+    ],
+    "env": [
+     "7b41af95b90dce3b",
+     "7b41af95b90dce3b"
+    ],
+    "expert": [
+     "4c912865054c0eae",
+     "4c912865054c0eae"
+    ],
+    "mpc_line": [
+     "02b3ee89ee1f1ad7",
+     "02b3ee89ee1f1ad7"
+    ],
+    "oracle": [
+     "02b3ee89ee1f1ad7",
+     "02b3ee89ee1f1ad7"
+    ],
+    "v1.plant": [
+     "7b41af95b90dce3b",
+     "7b41af95b90dce3b"
+    ],
+    "v1.reference": [
+     "142a9fdb98125270",
+     "142a9fdb98125270"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "78dd8c7be96b9925",
+    "charter.ceiling": "25009d23c29519f4",
+    "charter.j2": "d4f5f2ebde93d428",
+    "charter.mpc": "b669e854531d9577",
+    "charter.nulls": "c0fdd9ba8369c762",
+    "charter.reference": "b8eb2c6f73515d99",
+    "env": "7b41af95b90dce3b",
+    "expert": "4c912865054c0eae",
+    "mpc_line": "02b3ee89ee1f1ad7",
+    "oracle": "02b3ee89ee1f1ad7",
+    "v1.plant": "7b41af95b90dce3b",
+    "v1.reference": "142a9fdb98125270",
+    "v1.scoring": "77df9b679e6c550c"
+   }
+  },
+  "patrol": {
+   "compared": {
+    "expert/1/constant": "c6cf66d5def41f15",
+    "expert/1/traced": "dd2d3829a3774976",
+    "expert/host": "ecf8457671f657e4",
+    "mpc_line/episode": "6ddd59d3942c2b4c",
+    "oracle/episode": "79b5a0205e0b02aa",
+    "reference/constant": "c6cf66d5def41f15",
+    "reference/traced": "dd2d3829a3774976",
+    "reset/normal/constant": "875d956ff6a73048",
+    "reset/normal/traced": "f2de6757ddf36e3a",
+    "reset/test/constant": "875d956ff6a73048",
+    "reset/test/traced": "f2de6757ddf36e3a",
+    "step/normal/constant": "5355fadecf9f20be",
+    "step/normal/traced": "1e4cbbb0357987f2",
+    "step/test/constant": "5355fadecf9f20be",
+    "step/test/traced": "1e4cbbb0357987f2"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "4b57d42bd5c81f69",
+     "4b57d42bd5c81f69"
+    ],
+    "charter.ceiling": [
+     "2b7e023f25da272f",
+     "2b7e023f25da272f"
+    ],
+    "charter.j2": [
+     "cbcfa40eeb304a45",
+     "cbcfa40eeb304a45"
+    ],
+    "charter.mpc": [
+     "ef8aea8ae4f49cef",
+     "ef8aea8ae4f49cef"
+    ],
+    "charter.nulls": [
+     "c3f3732eb267f2b8",
+     "c3f3732eb267f2b8"
+    ],
+    "charter.reference": [
+     "847377d468d0d79d",
+     "847377d468d0d79d"
+    ],
+    "env": [
+     "05e01b121a547eb6",
+     "05e01b121a547eb6"
+    ],
+    "expert": [
+     "349bbe4716696929",
+     "349bbe4716696929"
+    ],
+    "mpc_line": [
+     "1e62f3fdb54b9e1a",
+     "1e62f3fdb54b9e1a"
+    ],
+    "oracle": [
+     "825fd78135fc76c2",
+     "825fd78135fc76c2"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "4b57d42bd5c81f69",
+    "charter.ceiling": "2b7e023f25da272f",
+    "charter.j2": "cbcfa40eeb304a45",
+    "charter.mpc": "ef8aea8ae4f49cef",
+    "charter.nulls": "c3f3732eb267f2b8",
+    "charter.reference": "847377d468d0d79d",
+    "env": "05e01b121a547eb6",
+    "expert": "349bbe4716696929",
+    "mpc_line": "1e62f3fdb54b9e1a",
+    "oracle": "825fd78135fc76c2"
+   }
+  },
+  "patrol_range_bearing": {
+   "compared": {
+    "expert/1/constant": "087c4f16a130efe1",
+    "expert/1/traced": "328735da67456b67",
+    "expert/host": "def7f42967d68c76",
+    "mpc_line/episode": "3c57f8ffabb85419",
+    "oracle/episode": "44511c11949de1b9",
+    "reference/constant": "087c4f16a130efe1",
+    "reference/traced": "328735da67456b67",
+    "reset/normal/constant": "2f9a8ae0f3a277d4",
+    "reset/normal/traced": "50f5d86422edbcdb",
+    "reset/test/constant": "2f9a8ae0f3a277d4",
+    "reset/test/traced": "50f5d86422edbcdb",
+    "step/normal/constant": "02eab403b5dcabfd",
+    "step/normal/traced": "936258dc161c53b0",
+    "step/test/constant": "02eab403b5dcabfd",
+    "step/test/traced": "936258dc161c53b0"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "4b57d42bd5c81f69",
+     "4b57d42bd5c81f69"
+    ],
+    "charter.ceiling": [
+     "2b7e023f25da272f",
+     "2b7e023f25da272f"
+    ],
+    "charter.j2": [
+     "efd50f02d5db1f77",
+     "efd50f02d5db1f77"
+    ],
+    "charter.mpc": [
+     "ef8aea8ae4f49cef",
+     "ef8aea8ae4f49cef"
+    ],
+    "charter.nulls": [
+     "d67df275eb225bf9",
+     "d67df275eb225bf9"
+    ],
+    "charter.reference": [
+     "847377d468d0d79d",
+     "847377d468d0d79d"
+    ],
+    "env": [
+     "05e01b121a547eb6",
+     "05e01b121a547eb6"
+    ],
+    "expert": [
+     "349bbe4716696929",
+     "349bbe4716696929"
+    ],
+    "mpc_line": [
+     "b771686b793a4a1b",
+     "b771686b793a4a1b"
+    ],
+    "oracle": [
+     "825fd78135fc76c2",
+     "825fd78135fc76c2"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "4b57d42bd5c81f69",
+    "charter.ceiling": "2b7e023f25da272f",
+    "charter.j2": "efd50f02d5db1f77",
+    "charter.mpc": "ef8aea8ae4f49cef",
+    "charter.nulls": "d67df275eb225bf9",
+    "charter.reference": "847377d468d0d79d",
+    "env": "05e01b121a547eb6",
+    "expert": "349bbe4716696929",
+    "mpc_line": "b771686b793a4a1b",
+    "oracle": "825fd78135fc76c2"
+   }
+  },
+  "ph_neutralization": {
+   "compared": {
+    "expert/0.5/constant": "3a71eda1bad4c006",
+    "expert/0.5/traced": "3e790ef30e799e0e",
+    "expert/1/constant": "630c4ca4c50105c6",
+    "expert/1/traced": "3e790ef30e799e0e",
+    "expert/2/constant": "0b8c201186f3ef83",
+    "expert/2/traced": "3e790ef30e799e0e",
+    "expert/host": "6cfde6484b355465",
+    "mpc_line/episode": "506292bbdd38b7e8",
+    "oracle/episode": "1cd16e34e5dbaed1",
+    "reference/constant": "9f907a27806fa136",
+    "reference/traced": "0bdb0e81e13bb94e",
+    "reset/bad_day/constant": "b2dd91c8ee2ae723",
+    "reset/bad_day/traced": "6b74e641528e6470",
+    "reset/buffer_loss/constant": "2e8729cd9882be41",
+    "reset/buffer_loss/traced": "6b74e641528e6470",
+    "reset/normal/constant": "f9d59321c89b50ed",
+    "reset/normal/traced": "6b74e641528e6470",
+    "reset/test/constant": "f9d59321c89b50ed",
+    "reset/test/traced": "6b74e641528e6470",
+    "step/bad_day/constant": "ee2403739668f840",
+    "step/bad_day/traced": "90177e95585a2c15",
+    "step/buffer_loss/constant": "5a417f5e22c7894b",
+    "step/buffer_loss/traced": "90177e95585a2c15",
+    "step/normal/constant": "ca8877c4a899d778",
+    "step/normal/traced": "90177e95585a2c15",
+    "step/test/constant": "ca8877c4a899d778",
+    "step/test/traced": "90177e95585a2c15"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "f511aefbe0dae8fc",
+     "f511aefbe0dae8fc"
+    ],
+    "charter.ceiling": [
+     "870de4030db4dda3",
+     "870de4030db4dda3"
+    ],
+    "charter.j2": [
+     "084b40997b55cb06",
+     "084b40997b55cb06"
+    ],
+    "charter.mpc": [
+     "c133c86be7135776",
+     "c133c86be7135776"
+    ],
+    "charter.nulls": [
+     "738fd7ab0347d5fa",
+     "738fd7ab0347d5fa"
+    ],
+    "charter.reference": [
+     "c13aab0ee32c98f8",
+     "c13aab0ee32c98f8"
+    ],
+    "env": [
+     "0e551838aa01f1c1",
+     "0e551838aa01f1c1"
+    ],
+    "expert": [
+     "b3799611a49fdced",
+     "b3799611a49fdced"
+    ],
+    "expert@0.5": [
+     "4144ebd40283f4e1",
+     "4144ebd40283f4e1"
+    ],
+    "expert@2": [
+     "d39578ac8048a497",
+     "d39578ac8048a497"
+    ],
+    "mpc_line": [
+     "fdebefdb7842df39",
+     "fdebefdb7842df39"
+    ],
+    "oracle": [
+     "f31f0eeddb6ee5d7",
+     "f31f0eeddb6ee5d7"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "f511aefbe0dae8fc",
+    "charter.ceiling": "870de4030db4dda3",
+    "charter.j2": "084b40997b55cb06",
+    "charter.mpc": "c133c86be7135776",
+    "charter.nulls": "738fd7ab0347d5fa",
+    "charter.reference": "c13aab0ee32c98f8",
+    "env": "0e551838aa01f1c1",
+    "expert": "b3799611a49fdced",
+    "expert@0.5": "4144ebd40283f4e1",
+    "expert@2": "d39578ac8048a497",
+    "mpc_line": "fdebefdb7842df39",
+    "oracle": "f31f0eeddb6ee5d7"
+   }
+  },
+  "plane": {
+   "compared": {
+    "expert/1/constant": "273fc52f1bc2bfb0",
+    "expert/1/traced": "c4f5b87ffb8c003c",
+    "expert/host": "8cf5cecf69df93f2",
+    "reference/constant": "273fc52f1bc2bfb0",
+    "reference/traced": "c4f5b87ffb8c003c",
+    "reset/calm/constant": "5c6273fb49668338",
+    "reset/calm/traced": "df2bb84044f02ef9",
+    "reset/heavy_high/constant": "a6fb94653475fe13",
+    "reset/heavy_high/traced": "df2bb84044f02ef9",
+    "reset/light_low/constant": "5e32ed494ad6713a",
+    "reset/light_low/traced": "df2bb84044f02ef9",
+    "reset/long_zone/constant": "ca2e718cdcc0234b",
+    "reset/long_zone/traced": "df2bb84044f02ef9",
+    "reset/normal/constant": "30ef2400052829cb",
+    "reset/normal/traced": "df2bb84044f02ef9",
+    "reset/severe_zone/constant": "db387593b9b8a367",
+    "reset/severe_zone/traced": "df2bb84044f02ef9",
+    "reset/test/constant": "30ef2400052829cb",
+    "reset/test/traced": "df2bb84044f02ef9",
+    "reset/wave_downdraft/constant": "3087761540b4fabb",
+    "reset/wave_downdraft/traced": "df2bb84044f02ef9",
+    "reset/wave_headwind_loss/constant": "36cb83d8587f4b9a",
+    "reset/wave_headwind_loss/traced": "df2bb84044f02ef9",
+    "reset/worst_zone/constant": "6091a66fc125369b",
+    "reset/worst_zone/traced": "df2bb84044f02ef9",
+    "step/calm/constant": "d4f32e4142548a4e",
+    "step/calm/traced": "7c3f18d671209d0d",
+    "step/heavy_high/constant": "77bbd8628faaf9b7",
+    "step/heavy_high/traced": "7c3f18d671209d0d",
+    "step/light_low/constant": "289f7fcee07229ca",
+    "step/light_low/traced": "7c3f18d671209d0d",
+    "step/long_zone/constant": "948212da925ec3c1",
+    "step/long_zone/traced": "7c3f18d671209d0d",
+    "step/normal/constant": "7d2cb425137fdb56",
+    "step/normal/traced": "7c3f18d671209d0d",
+    "step/severe_zone/constant": "138a5bdc9566a79d",
+    "step/severe_zone/traced": "7c3f18d671209d0d",
+    "step/test/constant": "7d2cb425137fdb56",
+    "step/test/traced": "7c3f18d671209d0d",
+    "step/wave_downdraft/constant": "cdc81f157e8b6de8",
+    "step/wave_downdraft/traced": "7c3f18d671209d0d",
+    "step/wave_headwind_loss/constant": "e4cfa5599300f303",
+    "step/wave_headwind_loss/traced": "7c3f18d671209d0d",
+    "step/worst_zone/constant": "8b0f71ec8c2bc7d2",
+    "step/worst_zone/traced": "7c3f18d671209d0d"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "c768aded3a717acc",
+     "c768aded3a717acc"
+    ],
+    "charter.ceiling": [
+     "852be770f0904b0a",
+     "852be770f0904b0a"
+    ],
+    "charter.j2": [
+     "faea1fa5f0bc49a0",
+     "faea1fa5f0bc49a0"
+    ],
+    "charter.mpc": [
+     "1931bb13088e78c1",
+     "1931bb13088e78c1"
+    ],
+    "charter.nulls": [
+     "245458a1b877d559",
+     "245458a1b877d559"
+    ],
+    "charter.reference": [
+     "78e492429866e8a5",
+     "78e492429866e8a5"
+    ],
+    "env": [
+     "8d04be5d217343df",
+     "8d04be5d217343df"
+    ],
+    "expert": [
+     "975c0cdc818b3799",
+     "975c0cdc818b3799"
+    ],
+    "v1.plant": [
+     "8d04be5d217343df",
+     "8d04be5d217343df"
+    ],
+    "v1.reference": [
+     "e38388f8a8f903b0",
+     "e38388f8a8f903b0"
+    ],
+    "v1.scoring": [
+     "36d159e88fe96fba",
+     "36d159e88fe96fba"
+    ]
+   },
+   "parts": [
+    "expert",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "c768aded3a717acc",
+    "charter.ceiling": "852be770f0904b0a",
+    "charter.j2": "faea1fa5f0bc49a0",
+    "charter.mpc": "1931bb13088e78c1",
+    "charter.nulls": "245458a1b877d559",
+    "charter.reference": "78e492429866e8a5",
+    "env": "8d04be5d217343df",
+    "expert": "975c0cdc818b3799",
+    "v1.plant": "8d04be5d217343df",
+    "v1.reference": "e38388f8a8f903b0",
+    "v1.scoring": "36d159e88fe96fba"
+   }
+  },
+  "plane3d_circle": {
+   "compared": {
+    "expert/1/constant": "573bd0c4c05c50bb",
+    "expert/1/traced": "9ee6a133617e4acf",
+    "expert/host": "b8bd8feafded0591",
+    "mpc_line/episode": "786803b813f9f6a9",
+    "oracle/episode": "f1b5389d66adcc1c",
+    "reference/constant": "573bd0c4c05c50bb",
+    "reference/traced": "9ee6a133617e4acf",
+    "reset/normal/constant": "0df83e247dec49e8",
+    "reset/normal/traced": "40b42bbb315e6adc",
+    "reset/test/constant": "0df83e247dec49e8",
+    "reset/test/traced": "40b42bbb315e6adc",
+    "step/normal/constant": "65f1942a2b2c341f",
+    "step/normal/traced": "929a781e5a043b17",
+    "step/test/constant": "65f1942a2b2c341f",
+    "step/test/traced": "929a781e5a043b17"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "36939f79afa10237",
+     "36939f79afa10237"
+    ],
+    "charter.ceiling": [
+     "5c55f857d6c96634",
+     "5c55f857d6c96634"
+    ],
+    "charter.j2": [
+     "a6d797e22345fcd3",
+     "a6d797e22345fcd3"
+    ],
+    "charter.mpc": [
+     "9ecab25a0e24e86d",
+     "9ecab25a0e24e86d"
+    ],
+    "charter.nulls": [
+     "443c7d0fa527f39f",
+     "443c7d0fa527f39f"
+    ],
+    "charter.reference": [
+     "9ef0d90f77646866",
+     "9ef0d90f77646866"
+    ],
+    "env": [
+     "09d180f5df3cd811",
+     "09d180f5df3cd811"
+    ],
+    "expert": [
+     "3b104a7c5b718646",
+     "3b104a7c5b718646"
+    ],
+    "mpc_line": [
+     "8f0bd9460763f692",
+     "8f0bd9460763f692"
+    ],
+    "oracle": [
+     "14a29b8464cdca29",
+     "14a29b8464cdca29"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "36939f79afa10237",
+    "charter.ceiling": "5c55f857d6c96634",
+    "charter.j2": "a6d797e22345fcd3",
+    "charter.mpc": "9ecab25a0e24e86d",
+    "charter.nulls": "443c7d0fa527f39f",
+    "charter.reference": "9ef0d90f77646866",
+    "env": "09d180f5df3cd811",
+    "expert": "3b104a7c5b718646",
+    "mpc_line": "8f0bd9460763f692",
+    "oracle": "14a29b8464cdca29"
+   }
+  },
+  "plane3d_figure8": {
+   "compared": {
+    "expert/1/constant": "3dc59616b1b634a8",
+    "expert/1/traced": "06e1b2fa4f39491f",
+    "expert/host": "c20efaab7c9403ae",
+    "mpc_line/episode": "caa72f1ff447f356",
+    "oracle/episode": "0cda4dac5e65b877",
+    "reference/constant": "3dc59616b1b634a8",
+    "reference/traced": "06e1b2fa4f39491f",
+    "reset/normal/constant": "dfd710386b16479c",
+    "reset/normal/traced": "1f352f740d307103",
+    "reset/test/constant": "dfd710386b16479c",
+    "reset/test/traced": "1f352f740d307103",
+    "step/normal/constant": "9f95b0fc01b0f200",
+    "step/normal/traced": "1a187528a9192727",
+    "step/test/constant": "9f95b0fc01b0f200",
+    "step/test/traced": "1a187528a9192727"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "5dafe60f9e6a8b66",
+     "5dafe60f9e6a8b66"
+    ],
+    "charter.ceiling": [
+     "b7df60443943b48d",
+     "b7df60443943b48d"
+    ],
+    "charter.j2": [
+     "7d06959e1c11a68b",
+     "7d06959e1c11a68b"
+    ],
+    "charter.mpc": [
+     "6bacd32c166e22ed",
+     "6bacd32c166e22ed"
+    ],
+    "charter.nulls": [
+     "0ec3f7fe27fea0fe",
+     "0ec3f7fe27fea0fe"
+    ],
+    "charter.reference": [
+     "2432d24135af3763",
+     "2432d24135af3763"
+    ],
+    "env": [
+     "5716f3fd2e5a9f48",
+     "5716f3fd2e5a9f48"
+    ],
+    "expert": [
+     "2b9f79f2d68e8536",
+     "2b9f79f2d68e8536"
+    ],
+    "mpc_line": [
+     "637d015804452cca",
+     "637d015804452cca"
+    ],
+    "oracle": [
+     "df85688d084f809d",
+     "df85688d084f809d"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "5dafe60f9e6a8b66",
+    "charter.ceiling": "b7df60443943b48d",
+    "charter.j2": "7d06959e1c11a68b",
+    "charter.mpc": "6bacd32c166e22ed",
+    "charter.nulls": "0ec3f7fe27fea0fe",
+    "charter.reference": "2432d24135af3763",
+    "env": "5716f3fd2e5a9f48",
+    "expert": "2b9f79f2d68e8536",
+    "mpc_line": "637d015804452cca",
+    "oracle": "df85688d084f809d"
+   }
+  },
+  "plane3d_heading": {
+   "compared": {
+    "expert/1/constant": "32871053504b6fbe",
+    "expert/1/traced": "5c683bf84fd4e24f",
+    "expert/host": "789fe13f41520c25",
+    "reference/constant": "32871053504b6fbe",
+    "reference/traced": "5c683bf84fd4e24f",
+    "reset/calm/constant": "29ab4f76b2112064",
+    "reset/calm/traced": "db98939c5606882f",
+    "reset/long_zone/constant": "ba945171e193466f",
+    "reset/long_zone/traced": "db98939c5606882f",
+    "reset/normal/constant": "94d9f7803c368df3",
+    "reset/normal/traced": "db98939c5606882f",
+    "reset/severe_zone/constant": "273d23a7b22b8c5e",
+    "reset/severe_zone/traced": "db98939c5606882f",
+    "reset/test/constant": "94d9f7803c368df3",
+    "reset/test/traced": "db98939c5606882f",
+    "reset/worst_zone/constant": "3d02b7c67ff1f8b3",
+    "reset/worst_zone/traced": "db98939c5606882f",
+    "step/calm/constant": "8406d5a36985b016",
+    "step/calm/traced": "0920c1cccad5f14a",
+    "step/long_zone/constant": "5f6502b7a3671077",
+    "step/long_zone/traced": "0920c1cccad5f14a",
+    "step/normal/constant": "aab82e7f9871f041",
+    "step/normal/traced": "0920c1cccad5f14a",
+    "step/severe_zone/constant": "827528a53d76a1ca",
+    "step/severe_zone/traced": "0920c1cccad5f14a",
+    "step/test/constant": "aab82e7f9871f041",
+    "step/test/traced": "0920c1cccad5f14a",
+    "step/worst_zone/constant": "1caa93a42122af25",
+    "step/worst_zone/traced": "0920c1cccad5f14a"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "7e66262a00f016d1",
+     "7e66262a00f016d1"
+    ],
+    "charter.ceiling": [
+     "422635afb14754b1",
+     "422635afb14754b1"
+    ],
+    "charter.j2": [
+     "b93823b1eeb3d825",
+     "b93823b1eeb3d825"
+    ],
+    "charter.mpc": [
+     "047f8d7bf620972a",
+     "047f8d7bf620972a"
+    ],
+    "charter.nulls": [
+     "1fe8dcd802a3ff52",
+     "1fe8dcd802a3ff52"
+    ],
+    "charter.reference": [
+     "c448c7059c4d3862",
+     "c448c7059c4d3862"
+    ],
+    "env": [
+     "64d0574d1f545b3a",
+     "64d0574d1f545b3a"
+    ],
+    "expert": [
+     "d34bc98d90f35fb3",
+     "d34bc98d90f35fb3"
+    ]
+   },
+   "parts": [
+    "expert",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "7e66262a00f016d1",
+    "charter.ceiling": "422635afb14754b1",
+    "charter.j2": "b93823b1eeb3d825",
+    "charter.mpc": "047f8d7bf620972a",
+    "charter.nulls": "1fe8dcd802a3ff52",
+    "charter.reference": "c448c7059c4d3862",
+    "env": "64d0574d1f545b3a",
+    "expert": "d34bc98d90f35fb3"
+   }
+  },
+  "plane3d_racetrack": {
+   "compared": {
+    "expert/1/constant": "1ed5a35b8b96f6cc",
+    "expert/1/traced": "cd3440208340a130",
+    "expert/host": "41c06257dcf91b70",
+    "reference/constant": "1ed5a35b8b96f6cc",
+    "reference/traced": "cd3440208340a130",
+    "reset/calm/constant": "eb9825e56dbc1bc6",
+    "reset/calm/traced": "7c0a76380ab0e5b9",
+    "reset/design_wind_low/constant": "b4842e89480f0281",
+    "reset/design_wind_low/traced": "7c0a76380ab0e5b9",
+    "reset/high_hold_wind/constant": "304b7187f58b8b79",
+    "reset/high_hold_wind/traced": "7c0a76380ab0e5b9",
+    "reset/low_hold_wind/constant": "f5818df4db01b9bf",
+    "reset/low_hold_wind/traced": "7c0a76380ab0e5b9",
+    "reset/moderate_wind/constant": "e57788cb6f9de0c3",
+    "reset/moderate_wind/traced": "7c0a76380ab0e5b9",
+    "reset/normal/constant": "0918d46d1429d563",
+    "reset/normal/traced": "7c0a76380ab0e5b9",
+    "reset/test/constant": "0918d46d1429d563",
+    "reset/test/traced": "7c0a76380ab0e5b9",
+    "reset/worst_zone/constant": "c1027eed6b4d766e",
+    "reset/worst_zone/traced": "7c0a76380ab0e5b9",
+    "step/calm/constant": "b442a26f272601cc",
+    "step/calm/traced": "6f9ac8a7917738b7",
+    "step/design_wind_low/constant": "a17b2c22572eaa7e",
+    "step/design_wind_low/traced": "6f9ac8a7917738b7",
+    "step/high_hold_wind/constant": "55cedc798bda7114",
+    "step/high_hold_wind/traced": "6f9ac8a7917738b7",
+    "step/low_hold_wind/constant": "7401e378d53d791a",
+    "step/low_hold_wind/traced": "6f9ac8a7917738b7",
+    "step/moderate_wind/constant": "dbca06a4bee2ed95",
+    "step/moderate_wind/traced": "6f9ac8a7917738b7",
+    "step/normal/constant": "94f777297f704421",
+    "step/normal/traced": "6f9ac8a7917738b7",
+    "step/test/constant": "94f777297f704421",
+    "step/test/traced": "6f9ac8a7917738b7",
+    "step/worst_zone/constant": "6f6bc38fb61ebe2c",
+    "step/worst_zone/traced": "6f9ac8a7917738b7"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "9ba7676907fbaaf6",
+     "9ba7676907fbaaf6"
+    ],
+    "charter.ceiling": [
+     "07d794dad286bf0c",
+     "07d794dad286bf0c"
+    ],
+    "charter.j2": [
+     "df857c26666434f9",
+     "df857c26666434f9"
+    ],
+    "charter.mpc": [
+     "09591801a74b577f",
+     "09591801a74b577f"
+    ],
+    "charter.nulls": [
+     "22697691574be3e3",
+     "22697691574be3e3"
+    ],
+    "charter.reference": [
+     "6e633773aec1bb4a",
+     "6e633773aec1bb4a"
+    ],
+    "env": [
+     "6d8dce24b2164a4c",
+     "6d8dce24b2164a4c"
+    ],
+    "expert": [
+     "726c295b83793960",
+     "726c295b83793960"
+    ],
+    "v1.plant": [
+     "6d8dce24b2164a4c",
+     "6d8dce24b2164a4c"
+    ],
+    "v1.reference": [
+     "e433331ef3be4991",
+     "e433331ef3be4991"
+    ],
+    "v1.scoring": [
+     "0c4a762479eed67d",
+     "0c4a762479eed67d"
+    ]
+   },
+   "parts": [
+    "expert",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "9ba7676907fbaaf6",
+    "charter.ceiling": "07d794dad286bf0c",
+    "charter.j2": "df857c26666434f9",
+    "charter.mpc": "09591801a74b577f",
+    "charter.nulls": "22697691574be3e3",
+    "charter.reference": "6e633773aec1bb4a",
+    "env": "6d8dce24b2164a4c",
+    "expert": "726c295b83793960",
+    "v1.plant": "6d8dce24b2164a4c",
+    "v1.reference": "e433331ef3be4991",
+    "v1.scoring": "0c4a762479eed67d"
+   }
+  },
+  "plane_energy": {
+   "compared": {
+    "expert/1/constant": "3ec746e6c7b900c4",
+    "expert/1/traced": "4fad6a9f62d22cb9",
+    "expert/host": "757e737986983124",
+    "reference/constant": "3ec746e6c7b900c4",
+    "reference/traced": "4fad6a9f62d22cb9",
+    "reset/normal/constant": "a102818669786b4a",
+    "reset/normal/traced": "df2bb84044f02ef9",
+    "reset/test/constant": "a102818669786b4a",
+    "reset/test/traced": "df2bb84044f02ef9",
+    "step/normal/constant": "4258207c3e80f46b",
+    "step/normal/traced": "7c3f18d671209d0d",
+    "step/test/constant": "4258207c3e80f46b",
+    "step/test/traced": "7c3f18d671209d0d"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "8ebc4d1c9deda656",
+     "8ebc4d1c9deda656"
+    ],
+    "charter.ceiling": [
+     "bc4c8918e409518b",
+     "bc4c8918e409518b"
+    ],
+    "charter.j2": [
+     "f3d9259c944ff040",
+     "f3d9259c944ff040"
+    ],
+    "charter.mpc": [
+     "c4146dabfab15904",
+     "c4146dabfab15904"
+    ],
+    "charter.nulls": [
+     "6f38e2cec8647cd6",
+     "6f38e2cec8647cd6"
+    ],
+    "charter.reference": [
+     "13338dd6419089da",
+     "13338dd6419089da"
+    ],
+    "env": [
+     "a1b603062ccd0bba",
+     "a1b603062ccd0bba"
+    ],
+    "expert": [
+     "869ef2165e99fc16",
+     "869ef2165e99fc16"
+    ]
+   },
+   "parts": [
+    "expert",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "8ebc4d1c9deda656",
+    "charter.ceiling": "bc4c8918e409518b",
+    "charter.j2": "f3d9259c944ff040",
+    "charter.mpc": "c4146dabfab15904",
+    "charter.nulls": "6f38e2cec8647cd6",
+    "charter.reference": "13338dd6419089da",
+    "env": "a1b603062ccd0bba",
+    "expert": "869ef2165e99fc16"
+   }
+  },
+  "plane_sine": {
+   "compared": {
+    "expert/1/constant": "273fc52f1bc2bfb0",
+    "expert/1/traced": "c4f5b87ffb8c003c",
+    "expert/host": "fb9ccfb99deaf013",
+    "mpc_line/episode": "db133016688f8eb2",
+    "oracle/episode": "dad312e3d0b19933",
+    "reference/constant": "273fc52f1bc2bfb0",
+    "reference/traced": "c4f5b87ffb8c003c",
+    "reset/normal/constant": "0f9f97639260d112",
+    "reset/normal/traced": "df2bb84044f02ef9",
+    "reset/test/constant": "0f9f97639260d112",
+    "reset/test/traced": "df2bb84044f02ef9",
+    "step/normal/constant": "8be8759fceaced71",
+    "step/normal/traced": "7c3f18d671209d0d",
+    "step/test/constant": "8be8759fceaced71",
+    "step/test/traced": "7c3f18d671209d0d"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "374ddf2df3a18e39",
+     "374ddf2df3a18e39"
+    ],
+    "charter.ceiling": [
+     "08fa7a187445b9bb",
+     "08fa7a187445b9bb"
+    ],
+    "charter.j2": [
+     "4be3b8982d3d4d0e",
+     "4be3b8982d3d4d0e"
+    ],
+    "charter.mpc": [
+     "f1b6bd193485bd4c",
+     "f1b6bd193485bd4c"
+    ],
+    "charter.nulls": [
+     "4532ec9e7a25227e",
+     "4532ec9e7a25227e"
+    ],
+    "charter.reference": [
+     "b1effc39dcc275b1",
+     "b1effc39dcc275b1"
+    ],
+    "env": [
+     "8da79c442c6225b3",
+     "8da79c442c6225b3"
+    ],
+    "expert": [
+     "414de72dbb5c3347",
+     "414de72dbb5c3347"
+    ],
+    "mpc_line": [
+     "7fa185718de00025",
+     "7fa185718de00025"
+    ],
+    "oracle": [
+     "8cb1f2aaac7b2739",
+     "8cb1f2aaac7b2739"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "374ddf2df3a18e39",
+    "charter.ceiling": "08fa7a187445b9bb",
+    "charter.j2": "4be3b8982d3d4d0e",
+    "charter.mpc": "f1b6bd193485bd4c",
+    "charter.nulls": "4532ec9e7a25227e",
+    "charter.reference": "b1effc39dcc275b1",
+    "env": "8da79c442c6225b3",
+    "expert": "414de72dbb5c3347",
+    "mpc_line": "7fa185718de00025",
+    "oracle": "8cb1f2aaac7b2739"
+   }
+  },
+  "reactor": {
+   "compared": {
+    "expert/0.5/constant": "145a1b455058ec6d",
+    "expert/0.5/traced": "be0ce93b28c25404",
+    "expert/1/constant": "145a1b455058ec6d",
+    "expert/1/traced": "be0ce93b28c25404",
+    "expert/2/constant": "145a1b455058ec6d",
+    "expert/2/traced": "be0ce93b28c25404",
+    "expert/host": "9cf2919663d9cdb7",
+    "mpc_line/episode": "00e4dad2e6a49bd1",
+    "oracle/episode": "5ef4b9e9fccd1bc2",
+    "reference/constant": "145a1b455058ec6d",
+    "reference/traced": "be0ce93b28c25404",
+    "reset/baseload/constant": "031d9408c76a2ed0",
+    "reset/baseload/traced": "76c133a6518c278b",
+    "reset/edf_daily/constant": "34843f0732b7a693",
+    "reset/edf_daily/traced": "76c133a6518c278b",
+    "reset/edf_short_hold/constant": "5c6128338a2d7baf",
+    "reset/edf_short_hold/traced": "76c133a6518c278b",
+    "reset/fast_return/constant": "9a3911b86ba48ee1",
+    "reset/fast_return/traced": "76c133a6518c278b",
+    "reset/krsko_shallow/constant": "24438af9b46db8b1",
+    "reset/krsko_shallow/traced": "76c133a6518c278b",
+    "reset/krsko_slow/constant": "82d8d2dae8e7e8f3",
+    "reset/krsko_slow/traced": "76c133a6518c278b",
+    "reset/test/constant": "031d9408c76a2ed0",
+    "reset/test/traced": "76c133a6518c278b",
+    "runs/baseload/reset/run/constant": "69b8ad5bf3393d89",
+    "runs/baseload/reset/run/traced": "e7c8668367c05d7c",
+    "runs/baseload/step/run/constant": "6067d158d1ad4017",
+    "runs/baseload/step/run/traced": "efc328a0be4dfdad",
+    "runs/edf_daily/reset/run/constant": "fccb0c0be1b1e188",
+    "runs/edf_daily/reset/run/traced": "a6b0b255b131bcd5",
+    "runs/edf_daily/step/run/constant": "64950dd72f9181e1",
+    "runs/edf_daily/step/run/traced": "45394bd9e2af633e",
+    "runs/fast_return/reset/run/constant": "0b4fdee365ebaecc",
+    "runs/fast_return/reset/run/traced": "90fdc4440122a0e2",
+    "runs/fast_return/step/run/constant": "000e0eab62e53805",
+    "runs/fast_return/step/run/traced": "ac570fd3b62796fc",
+    "runs/functional": "87a73226b947506e",
+    "runs/host": "09bc396687fb5db1",
+    "runs/krsko_slow/reset/run/constant": "fc5c33936a3a0a15",
+    "runs/krsko_slow/reset/run/traced": "17f03f8f4a9c623f",
+    "runs/krsko_slow/step/run/constant": "eaa749ecbac6cabe",
+    "runs/krsko_slow/step/run/traced": "c15a4a5c9ca2473b",
+    "step/baseload/constant": "db4becd58669a1a6",
+    "step/baseload/traced": "944ed1f9925a25da",
+    "step/edf_daily/constant": "80b94e843f593b40",
+    "step/edf_daily/traced": "944ed1f9925a25da",
+    "step/edf_short_hold/constant": "d058504983f2222a",
+    "step/edf_short_hold/traced": "944ed1f9925a25da",
+    "step/fast_return/constant": "6f09efc38c1b2f56",
+    "step/fast_return/traced": "944ed1f9925a25da",
+    "step/krsko_shallow/constant": "adcdb6210cf22feb",
+    "step/krsko_shallow/traced": "944ed1f9925a25da",
+    "step/krsko_slow/constant": "6f676fa5d192f1d8",
+    "step/krsko_slow/traced": "944ed1f9925a25da",
+    "step/test/constant": "db4becd58669a1a6",
+    "step/test/traced": "944ed1f9925a25da"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "8321baf9a70fa3a9",
+     "8321baf9a70fa3a9"
+    ],
+    "charter.ceiling": [
+     "104a284ab8218974",
+     "104a284ab8218974"
+    ],
+    "charter.j2": [
+     "56d52c01cac4d1f9",
+     "56d52c01cac4d1f9"
+    ],
+    "charter.mpc": [
+     "2d22d065fbd2631b",
+     "2d22d065fbd2631b"
+    ],
+    "charter.nulls": [
+     "d72ba93ddf6bc6fb",
+     "d72ba93ddf6bc6fb"
+    ],
+    "charter.reference": [
+     "3191f669a338bd3d",
+     "3191f669a338bd3d"
+    ],
+    "env": [
+     "ccf73587c357cc81",
+     "ccf73587c357cc81"
+    ],
+    "expert": [
+     "4635eba94df94fcc",
+     "4635eba94df94fcc"
+    ],
+    "expert@0.5": [
+     "53b0e3a2dc885d73",
+     "53b0e3a2dc885d73"
+    ],
+    "expert@2": [
+     "89c6929821c26829",
+     "89c6929821c26829"
+    ],
+    "mpc_line": [
+     "4770987cdb35e29a",
+     "4770987cdb35e29a"
+    ],
+    "oracle": [
+     "4770987cdb35e29a",
+     "4770987cdb35e29a"
+    ],
+    "v1.plant": [
+     "ccf73587c357cc81",
+     "ccf73587c357cc81"
+    ],
+    "v1.reference": [
+     "bb5469da0affc0f7",
+     "bb5469da0affc0f7"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference",
+    "runs"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "8321baf9a70fa3a9",
+    "charter.ceiling": "104a284ab8218974",
+    "charter.j2": "56d52c01cac4d1f9",
+    "charter.mpc": "2d22d065fbd2631b",
+    "charter.nulls": "d72ba93ddf6bc6fb",
+    "charter.reference": "3191f669a338bd3d",
+    "env": "ccf73587c357cc81",
+    "expert": "4635eba94df94fcc",
+    "expert@0.5": "53b0e3a2dc885d73",
+    "expert@2": "89c6929821c26829",
+    "mpc_line": "4770987cdb35e29a",
+    "oracle": "4770987cdb35e29a",
+    "v1.plant": "ccf73587c357cc81",
+    "v1.reference": "bb5469da0affc0f7",
+    "v1.scoring": "bd02d3bbdb83b58e"
+   }
+  },
+  "unstable_cstr": {
+   "compared": {
+    "expert/0.5/constant": "213eb40045ea3d16",
+    "expert/0.5/traced": "4f5a8d01dd9ebff9",
+    "expert/1/constant": "2e856d4cf8429540",
+    "expert/1/traced": "4f5a8d01dd9ebff9",
+    "expert/2/constant": "94d4f66f9dfd2ffd",
+    "expert/2/traced": "4f5a8d01dd9ebff9",
+    "expert/host": "59ca1328fb200788",
+    "mpc_line/episode": "29431c615f1318cd",
+    "oracle/episode": "e9f1c3c611546a90",
+    "reference/constant": "370c10a96b9a8f9d",
+    "reference/traced": "1a2e38a37ca4e423",
+    "reset/feed_temperature/constant": "a9008a38bfe9f9e2",
+    "reset/feed_temperature/traced": "5ec24188ea3c835b",
+    "reset/grade_change/constant": "f02f9e5694416da9",
+    "reset/grade_change/traced": "5ec24188ea3c835b",
+    "reset/initiator_efficiency/constant": "71b92f882525557c",
+    "reset/initiator_efficiency/traced": "5ec24188ea3c835b",
+    "reset/normal/constant": "27e87b08f21ad4ce",
+    "reset/normal/traced": "5ec24188ea3c835b",
+    "reset/test/constant": "27e87b08f21ad4ce",
+    "reset/test/traced": "5ec24188ea3c835b",
+    "reset/throughput_step/constant": "2bb448c5645987e3",
+    "reset/throughput_step/traced": "5ec24188ea3c835b",
+    "step/feed_temperature/constant": "d775666474826cd6",
+    "step/feed_temperature/traced": "37584178c2b7cde1",
+    "step/grade_change/constant": "7cafc85909e29696",
+    "step/grade_change/traced": "37584178c2b7cde1",
+    "step/initiator_efficiency/constant": "b5b83e7b2f5d4059",
+    "step/initiator_efficiency/traced": "37584178c2b7cde1",
+    "step/normal/constant": "ee6e755a65656eba",
+    "step/normal/traced": "37584178c2b7cde1",
+    "step/test/constant": "ee6e755a65656eba",
+    "step/test/traced": "37584178c2b7cde1",
+    "step/throughput_step/constant": "0f1acc8f433ea036",
+    "step/throughput_step/traced": "37584178c2b7cde1"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "f3ffb904819e1391",
+     "f3ffb904819e1391"
+    ],
+    "charter.ceiling": [
+     "6c69c8949f6a68cc",
+     "6c69c8949f6a68cc"
+    ],
+    "charter.j2": [
+     "8b854822e7c5a3ac",
+     "8b854822e7c5a3ac"
+    ],
+    "charter.mpc": [
+     "f057ba92a8902be3",
+     "f057ba92a8902be3"
+    ],
+    "charter.nulls": [
+     "985c4f5247e8bdf0",
+     "985c4f5247e8bdf0"
+    ],
+    "charter.reference": [
+     "edacaf49b775b161",
+     "edacaf49b775b161"
+    ],
+    "env": [
+     "efd4940366205b3c",
+     "efd4940366205b3c"
+    ],
+    "expert": [
+     "5afabf0ccbbffb4d",
+     "5afabf0ccbbffb4d"
+    ],
+    "expert@0.5": [
+     "668950ef776a5db5",
+     "668950ef776a5db5"
+    ],
+    "expert@2": [
+     "ae19a55d6d9d49d2",
+     "ae19a55d6d9d49d2"
+    ],
+    "mpc_line": [
+     "c6b6a9ac7647580b",
+     "c6b6a9ac7647580b"
+    ],
+    "oracle": [
+     "c6b6a9ac7647580b",
+     "c6b6a9ac7647580b"
+    ],
+    "v1.plant": [
+     "efd4940366205b3c",
+     "efd4940366205b3c"
+    ],
+    "v1.reference": [
+     "9beb378ce462b520",
+     "9beb378ce462b520"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "f3ffb904819e1391",
+    "charter.ceiling": "6c69c8949f6a68cc",
+    "charter.j2": "8b854822e7c5a3ac",
+    "charter.mpc": "f057ba92a8902be3",
+    "charter.nulls": "985c4f5247e8bdf0",
+    "charter.reference": "edacaf49b775b161",
+    "env": "efd4940366205b3c",
+    "expert": "5afabf0ccbbffb4d",
+    "expert@0.5": "668950ef776a5db5",
+    "expert@2": "ae19a55d6d9d49d2",
+    "mpc_line": "c6b6a9ac7647580b",
+    "oracle": "c6b6a9ac7647580b",
+    "v1.plant": "efd4940366205b3c",
+    "v1.reference": "9beb378ce462b520",
+    "v1.scoring": "6629ca7b50803374"
+   }
+  },
+  "wake_surf": {
+   "compared": {
+    "expert/1/constant": "34bf38fdd9f885f3",
+    "expert/1/traced": "fbe01e4f20cee67e",
+    "expert/host": "9482ef9809f95f2a",
+    "reference/constant": "34bf38fdd9f885f3",
+    "reference/traced": "fbe01e4f20cee67e",
+    "reset/normal/constant": "8f543cee1f8700d6",
+    "reset/normal/traced": "ab710f41589a7568",
+    "reset/test/constant": "8f543cee1f8700d6",
+    "reset/test/traced": "ab710f41589a7568",
+    "step/normal/constant": "53e49c7ba3ed3677",
+    "step/normal/traced": "5b6ed0a7370ac57b",
+    "step/test/constant": "53e49c7ba3ed3677",
+    "step/test/traced": "5b6ed0a7370ac57b"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "d33beaf1ffbd5ae8",
+     "d33beaf1ffbd5ae8"
+    ],
+    "charter.ceiling": [
+     "03e8f0877bbf1fd4",
+     "03e8f0877bbf1fd4"
+    ],
+    "charter.j2": [
+     "015693f55840389d",
+     "015693f55840389d"
+    ],
+    "charter.mpc": [
+     "d0d8b1378f333c01",
+     "d0d8b1378f333c01"
+    ],
+    "charter.nulls": [
+     "b7ee263c7253ab10",
+     "b7ee263c7253ab10"
+    ],
+    "charter.reference": [
+     "8ac642a5f56f153b",
+     "8ac642a5f56f153b"
+    ],
+    "env": [
+     "57e0a2e2ebb29b67",
+     "57e0a2e2ebb29b67"
+    ],
+    "expert": [
+     "d8bd264f87b7f11a",
+     "d8bd264f87b7f11a"
+    ]
+   },
+   "parts": [
+    "expert",
+    "plant",
+    "reference"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "d33beaf1ffbd5ae8",
+    "charter.ceiling": "03e8f0877bbf1fd4",
+    "charter.j2": "015693f55840389d",
+    "charter.mpc": "d0d8b1378f333c01",
+    "charter.nulls": "b7ee263c7253ab10",
+    "charter.reference": "8ac642a5f56f153b",
+    "env": "57e0a2e2ebb29b67",
+    "expert": "d8bd264f87b7f11a"
+   }
+  },
+  "wind_turbine": {
+   "compared": {
+    "expert/0.5/constant": "1b55115ed1338a2e",
+    "expert/0.5/traced": "error: TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]\nThe error occurred while tracing the function <lambda> at /home/",
+    "expert/1/constant": "1b55115ed1338a2e",
+    "expert/1/traced": "error: TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]\nThe error occurred while tracing the function <lambda> at /home/",
+    "expert/2/constant": "1b55115ed1338a2e",
+    "expert/2/traced": "error: TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]\nThe error occurred while tracing the function <lambda> at /home/",
+    "expert/host": "49af38b3206ade64",
+    "mpc_line/episode": "26b1728a6b3f8fe0",
+    "oracle/episode": "9ba4dc2a9aa854a9",
+    "reference/constant": "1b55115ed1338a2e",
+    "reference/traced": "error: TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]\nThe error occurred while tracing the function <lambda> at /home/",
+    "reset/curtailment/constant": "83fd5f9f673dd6b6",
+    "reset/curtailment/traced": "4fbc7afb368cb24c",
+    "reset/extreme_gust/constant": "58d913145e855778",
+    "reset/extreme_gust/traced": "4fbc7afb368cb24c",
+    "reset/gusty_class_a/constant": "93eb3826d06d91cd",
+    "reset/gusty_class_a/traced": "4fbc7afb368cb24c",
+    "reset/near_cut_out/constant": "3f0a9e666cf39127",
+    "reset/near_cut_out/traced": "4fbc7afb368cb24c",
+    "reset/near_rated/constant": "35d7a575c72484cc",
+    "reset/near_rated/traced": "4fbc7afb368cb24c",
+    "reset/normal/constant": "4fa52a1ff2da6f83",
+    "reset/normal/traced": "4fbc7afb368cb24c",
+    "reset/test/constant": "4fa52a1ff2da6f83",
+    "reset/test/traced": "4fbc7afb368cb24c",
+    "step/curtailment/constant": "eed72a13b7a8aa6c",
+    "step/curtailment/traced": "8154d708d07e00f8",
+    "step/extreme_gust/constant": "0e987f9fc20fcdc1",
+    "step/extreme_gust/traced": "8154d708d07e00f8",
+    "step/gusty_class_a/constant": "2d2be6e9b66bf010",
+    "step/gusty_class_a/traced": "8154d708d07e00f8",
+    "step/near_cut_out/constant": "b13993765d0edb0c",
+    "step/near_cut_out/traced": "8154d708d07e00f8",
+    "step/near_rated/constant": "961cf9e83372daa3",
+    "step/near_rated/traced": "8154d708d07e00f8",
+    "step/normal/constant": "c76e2bc3f7946955",
+    "step/normal/traced": "8154d708d07e00f8",
+    "step/test/constant": "c76e2bc3f7946955",
+    "step/test/traced": "8154d708d07e00f8"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "c2e493996bd83b04",
+     "918be5eef879c397"
+    ],
+    "charter.ceiling": [
+     "25c708065e3ef999",
+     "169e214b09753e8a"
+    ],
+    "charter.j2": [
+     "6b44e55fcbe9ffd8",
+     "623d3426ebbf023f"
+    ],
+    "charter.mpc": [
+     "d7592d902f0c0d91",
+     "36cdfbe5750bd6a1"
+    ],
+    "charter.nulls": [
+     "3e000b991d367be8",
+     "81914c437af3c01e"
+    ],
+    "charter.reference": [
+     "dfae004d010aea77",
+     "744a2e6bc929c4ba"
+    ],
+    "env": [
+     "d7ed0fd6f183aa34",
+     "21492b1f88aaa8b5"
+    ],
+    "expert": [
+     "5050b0378c667534",
+     "cdd3756cd2b9c9c2"
+    ],
+    "expert@0.5": [
+     "02e310e0674eac97",
+     "e9f782acce10e35c"
+    ],
+    "expert@2": [
+     "c96b06e082d8f470",
+     "552dd6ce32c21128"
+    ],
+    "mpc_line": [
+     "01d83fc167645f74",
+     "ca9cc81a6b8eabc9"
+    ],
+    "oracle": [
+     "01d83fc167645f74",
+     "ca9cc81a6b8eabc9"
+    ],
+    "v1.plant": [
+     "d7ed0fd6f183aa34",
+     "21492b1f88aaa8b5"
+    ],
+    "v1.reference": [
+     "c73b147c5a8b97b3",
+     "996e999804b3468e"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant",
+    "reference"
+   ],
+   "proven": false,
+   "reason": "no clean expert programs or episodes to compare; no clean reference programs or episodes to compare",
+   "stamps": {
+    "charter.anchor": "c2e493996bd83b04",
+    "charter.ceiling": "25c708065e3ef999",
+    "charter.j2": "6b44e55fcbe9ffd8",
+    "charter.mpc": "d7592d902f0c0d91",
+    "charter.nulls": "3e000b991d367be8",
+    "charter.reference": "dfae004d010aea77",
+    "env": "d7ed0fd6f183aa34",
+    "expert": "5050b0378c667534",
+    "expert@0.5": "02e310e0674eac97",
+    "expert@2": "c96b06e082d8f470",
+    "mpc_line": "01d83fc167645f74",
+    "oracle": "01d83fc167645f74",
+    "v1.plant": "d7ed0fd6f183aa34",
+    "v1.reference": "c73b147c5a8b97b3",
+    "v1.scoring": "17aec201deaa5a68"
+   }
+  }
+ }
+}

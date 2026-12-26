@@ -3,10 +3,21 @@
   "frozen": "2026-12-15",
   "id": "TargetGym/plane-v1",
   "parts": {
-    "plant": "7c3a41851870056e",
-    "reference": "db96e5fd003a19ed",
-    "scoring": "1c1e28b8aa609539"
+    "plant": "8d04be5d217343df",
+    "reference": "e38388f8a8f903b0",
+    "scoring": "36d159e88fe96fba"
   },
+  "restamps": [
+    {
+      "on": "2026-12-26",
+      "parts": {
+        "plant": "7c3a41851870056e",
+        "reference": "db96e5fd003a19ed",
+        "scoring": "1c1e28b8aa609539"
+      },
+      "proof": "digest-v2"
+    }
+  ],
   "scoring": {
     "evaluation": {
       "edge_charge": "stored_value",

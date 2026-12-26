@@ -2,8 +2,8 @@
  "commit": "195f71a54aa3a834c2bc0f149a1de8cc85756f1f",
  "dirty": false,
  "env": "overhead_crane-v2",
- "expert": "d6c5d1584e599fb2",
- "fingerprint": "a9cea69dd3c689dd",
+ "expert": "4c912865054c0eae",
+ "fingerprint": "b8eb2c6f73515d99",
  "format": 1,
  "generated": "2026-12-15T09:48:02+00:00",
  "kind": "expert",
@@ -11,6 +11,6 @@
   "sensor_noise_scale": 1.0
  },
  "rung": "expert",
- "stamp": "43a554834eb11fd0",
+ "stamp": "7b41af95b90dce3b",
  "task": "overhead_crane"
 }

@@ -2,8 +2,8 @@
  "task": "distillation",
  "commit": "d4e0670b519a92566d67c8cfe2fb90c6f021e5ee",
  "v1_parts": {
-  "plant": "0935dc33ecb27577",
-  "reference": "85469af8ea1386b5",
+  "plant": "07c8176fb792bbb1",
+  "reference": "4055079960ccf608",
   "scoring": "8b7f5625b2a6c75d"
  },
  "transfer_parts": {

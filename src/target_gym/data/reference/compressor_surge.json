@@ -93,6 +93,6 @@
   "sensor_noise_scale": 1.0
  },
  "rung": "feedforward",
- "stamp": "245b88d68b068113",
+ "stamp": "f031fd21c43061ae",
  "task": "compressor_surge"
 }
