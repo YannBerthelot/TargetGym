@@ -15,6 +15,7 @@ from target_gym.base import (
 )
 from target_gym.expert_access import RegistryExperts
 from target_gym.pc_gym.cstr.env import (
+    LAB_INTERVAL,
     CSTRParams,
     CSTRState,
     check_is_terminal,
@@ -26,6 +27,7 @@ from target_gym.pc_gym.cstr.env import (
     feed_at_rest,
     feed_temperature,
     get_obs,
+    lab_sample,
     steady_state,
 )
 from target_gym.pc_gym.cstr.rendering import _render
@@ -36,7 +38,7 @@ class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRP
     """Jacketed exothermic CSTR run for what it makes: the temperature held in
     its band by the cooling water, the feed carried as far as the cooling allows.
 
-    Observation (5,): [T, T_j, F_w_pct, q_pct, T_setpoint]
+    Observation (7,): [T, T_j, F_w_pct, q_pct, T_setpoint, lab_C_a, lab_Caf]
     Action      (2,): cooling water, raw in [-1, 1] -> [Fw_min, Fw_max];
                       feed, raw in [-1, 1] -> [q_min, q_max]
     """
@@ -61,7 +63,7 @@ class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRP
     screen_width = 600
     screen_height = 400
 
-    # obs = [T, T_j, F_w_pct, q_pct, T_setpoint]
+    # obs = [T, T_j, F_w_pct, q_pct, T_setpoint, lab_C_a, lab_Caf]
     obs_value_index: int = 0  # T
     tracked_names: tuple = ("T (K)",)
     obs_target_index: int = 4  # the setpoint
@@ -72,10 +74,14 @@ class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRP
     readings: tuple = (
         FieldReading("T", sigma=0.04, lag=13.0 / 60.0),
         FieldReading("T_j", sigma=0.04, dead_time=2.0),
+        # The lab's sample, its noise held with it: 0.015 mol/L, 1 % of the
+        # nominal feed strength, ours (PHYSICS.md, Readings).
+        FieldReading("lab_C_a", sigma=0.015, interval=LAB_INTERVAL),
+        FieldReading("lab_Caf", sigma=0.015, interval=LAB_INTERVAL),
     )
 
     def __init__(self, integration_method: str = "rk4_1"):
-        self.obs_shape = (5,)
+        self.obs_shape = (7,)
         self.positions_history = []
         self.integration_method = integration_method
 
@@ -87,7 +93,11 @@ class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRP
         return compute_reward(state, params)
 
     def reward_terms(self, state, params, tripped=None):
-        return compute_reward_terms(state, params, tripped=tripped)
+        # ``base.measured_reward`` alone passes ``tripped``, with the measured
+        # copy: that copy reads production from the lab (audit tasks-process-3).
+        return compute_reward_terms(
+            state, params, tripped=tripped, lab=tripped is not None
+        )
 
     def step_env(
         self,
@@ -174,6 +184,7 @@ class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRP
             event_until=event_at + params.event_hold,
             event_size=event_sizes(params),
         )
+        state = lab_sample(state, params)
 
         obs = self.get_obs(state)
         return obs, state
@@ -201,6 +212,8 @@ class CSTR(RegistryExperts, SavesVideo, environment.Environment[CSTRState, CSTRP
             T_j=T_j,
             F_w=jnp.clip(F_w, params.Fw_min, params.Fw_max),
             q=q,
+            lab_C_a=C_a,  # the lab samples the restarted plant
+            lab_Caf=Caf,
         )
         return canonical_dtypes(
             restarted.replace(actuator_held=self.initial_action(restarted, params))

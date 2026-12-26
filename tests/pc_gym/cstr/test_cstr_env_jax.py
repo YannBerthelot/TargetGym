@@ -48,7 +48,7 @@ def test_a_window_starts_in_established_production():
     for k in range(8):
         obs, s = env.reset_env(jax.random.PRNGKey(k), p.replace(sensor_noise_scale=0.0))
         water, feed = float(obs[2]), float(obs[3])
-        assert obs.shape == (5,)
+        assert obs.shape == (7,)  # the lab's two channels since cstr-v2
         assert abs(float(obs[4]) - p.T_setpoint) < 1e-3
         assert abs(float(s.T) - p.T_setpoint) < 1e-3
         at_rest = abs(water - 95.0) < 0.01 and feed < 100.0

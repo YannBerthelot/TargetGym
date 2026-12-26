@@ -897,7 +897,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "that reads only the observation instead."
         ),
         tuned_gains_key="cstr",
-        version=9,
+        version=10,
         scenarios=_scenarios(
             "cstr_scenarios", module="target_gym.pc_gym.cstr.scenarios"
         ),

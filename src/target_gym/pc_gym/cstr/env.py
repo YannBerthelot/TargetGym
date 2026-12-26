@@ -162,7 +162,25 @@ class CSTRState(EnvState):
         default_factory=lambda: jnp.zeros(5), kw_only=True
     )
 
+    #: The lab's last sample (cstr env version 10; owner, 2026-12-26, "Once a
+    #: shift, held"): the reactor's C_a and the feed's strength, mol/L, taken at
+    #: the reset, at a restart and every ``LAB_INTERVAL`` of plant time, and held
+    #: until the next. Read with the lab's noise (``CSTR.readings``).
+    lab_C_a: float = struct.field(default=0.0, kw_only=True)
+    lab_Caf: float = struct.field(default=1.5, kw_only=True)
+
     actuator_held: jax.Array = actuator_field(2)
+
+
+#: The lab's sampling interval, min: once a shift of 8 h. Ours, unsourced: no
+#: sampling interval for a CSTR's conversion was found (PHYSICS.md, Readings).
+LAB_INTERVAL = 480.0
+
+
+def lab_sample(state: "CSTRState", params: "CSTRParams") -> "CSTRState":
+    """``state`` with a lab sample taken now: its C_a and the feed's strength."""
+    _, Caf, _, _ = events(state, params, state.time * params.delta_t)
+    return state.replace(lab_C_a=state.C_a, lab_Caf=Caf)
 
 
 def rate(T, C_a, params: CSTRParams, k0=None):
@@ -276,19 +294,25 @@ def compute_next_state(
         ),
         method=integration_method,
     )
-    return (
-        state.replace(
-            C_a=C_a,
-            T=T,
-            T_j=T_j,
-            F_w=F_w,
-            q=q,
-            target_T=target_at(state, p, minute + p.delta_t),
-            T_feed=feed_temperature(state.feed_phase, p, day_minute(state, p)),
-            time=state.time + 1,
-        ),
-        metrics,
+    new = state.replace(
+        C_a=C_a,
+        T=T,
+        T_j=T_j,
+        F_w=F_w,
+        q=q,
+        target_T=target_at(state, p, minute + p.delta_t),
+        T_feed=feed_temperature(state.feed_phase, p, day_minute(state, p)),
+        time=state.time + 1,
     )
+    # A lab sample every LAB_INTERVAL of plant time, held between.
+    shift = jnp.maximum(jnp.round(LAB_INTERVAL / p.delta_t), 1.0).astype(jnp.int32)
+    due = (new.time % shift) == 0
+    sample = lab_sample(new, p)
+    new = new.replace(
+        lab_C_a=jnp.where(due, sample.lab_C_a, state.lab_C_a),
+        lab_Caf=jnp.where(due, sample.lab_Caf, state.lab_Caf),
+    )
+    return new, metrics
 
 
 def steady_state(T, T_f, params: CSTRParams, q=None):
@@ -325,9 +349,11 @@ def feed_at_rest(T, T_f, F_w, params: CSTRParams):
 
 # Deliberately not jitted (see the other process tasks).
 def get_obs(state: CSTRState, params: CSTRParams):
-    """``[T, T_j, F_w_pct, q_pct, T_setpoint]``: the reactor's temperature
-    probe, the jacket outlet temperature, the water and feed flows in percent
-    of their ranges, and the setpoint. No composition (PHYSICS.md, section 4).
+    """``[T, T_j, F_w_pct, q_pct, T_setpoint, lab_C_a, lab_Caf]``: the
+    reactor's temperature probe, the jacket outlet temperature, the water and
+    feed flows in percent of their ranges, the setpoint, and the lab's last
+    sample of the reactor's C_a and the feed's strength (mol/L), once a shift.
+    No on-line composition (PHYSICS.md, section 4).
 
     This reads whatever ``state`` it is given. ``CSTR.get_obs`` hands it the
     measured copy (``CSTR.readings``), with the thermowell's lag on ``T`` and
@@ -335,7 +361,9 @@ def get_obs(state: CSTRState, params: CSTRParams):
     p = params
     water = 100.0 * (state.F_w - p.Fw_min) / (p.Fw_max - p.Fw_min)
     feed = 100.0 * (state.q - p.q_min) / (p.q_max - p.q_min)
-    return jnp.array([state.T, state.T_j, water, feed, state.target_T])
+    return jnp.array(
+        [state.T, state.T_j, water, feed, state.target_T, state.lab_C_a, state.lab_Caf]
+    )
 
 
 def check_is_terminal(state: CSTRState, params: CSTRParams, xp=jnp):
@@ -345,24 +373,31 @@ def check_is_terminal(state: CSTRState, params: CSTRParams, xp=jnp):
     return terminated, truncated
 
 
-def made(state: CSTRState, params: CSTRParams):
-    """Product made now, mol/min: the feed times what it has converted."""
+def made(state: CSTRState, params: CSTRParams, lab: bool = False):
+    """Product made now, mol/min: the feed times what it has converted. With
+    ``lab``, as the plant can know it: from the lab's last sample."""
+    if lab:
+        return state.q * (state.lab_Caf - state.lab_C_a)
     _, Caf, _, _ = events(state, params, state.time * params.delta_t)
     return state.q * (Caf - state.C_a)
 
 
-def compute_reward_terms(state: CSTRState, params: CSTRParams, xp=jnp, tripped=None):
+def compute_reward_terms(
+    state: CSTRState, params: CSTRParams, xp=jnp, tripped=None, lab=False
+):
     """The reward's additive cost terms, each >= 0 (``target_gym.reward``), in
     fractions of the nameplate's production per step: what was not made, what
     was made outside the band [S13], and the interlock trip.
 
     ``tripped`` overrides the trip check on ``state``, for a measured copy,
     whose noise must not fire or hide a trip (``base.measured_reward``).
+    ``lab`` reads the production from the lab's sample, as the plant knows it
+    (``made``), for that copy.
     """
     p = params
     if tripped is None:
         tripped, _ = check_is_terminal(state, p, xp)
-    product = made(state, p) / (p.q_max * p.Caf)
+    product = made(state, p, lab) / (p.q_max * p.Caf)
     on_spec = xp.abs(state.T - state.target_T) <= p.T_band
     terms = {
         "lost_production": 1.0 - product,
