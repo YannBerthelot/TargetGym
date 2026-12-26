@@ -125,7 +125,7 @@ def _as_tuple(index) -> tuple[int, ...]:
 
 #: Per task, the params field holding each observed output's tolerance, in
 #: ``obs_value_index`` order, and the factor from that field's units
-#: (``PARAM_UNITS``) to the observation's. The last field also covers any
+#: (the package's ``param_units.json``) to the observation's. The last field also covers any
 #: further outputs (formation: one slot per wingman). A task not listed holds
 #: every output to its ``e_floor``, already in the observation's units.
 _OUTPUT_FLOORS: dict[str, tuple[tuple[str, float], ...]] = {

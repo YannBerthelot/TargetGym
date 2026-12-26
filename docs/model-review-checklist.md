@@ -199,9 +199,8 @@ it (`base.failure_kernel`) and the unforced run becomes a runaway-and-restart
 sawtooth whose ratio depends on where the restarts fall. So each entry records
 the measured growth rate and names the test in the plant's own suite that
 asserts it. The one entry today is `unstable_cstr`, held on a saddle at every
-target with lambda+ 1.39 to 3.16 /min (derived by
-`scripts/unstable_cstr_numbers.py --section targets`). The rate is asserted
-from the Jacobian by `test_every_target_is_a_saddle` and by stepping the env by
+target with lambda+ 1.39 to 3.16 /min. The rate is derived and asserted from
+the Jacobian by `test_every_target_is_a_saddle`, and by stepping the env by
 `test_unforced_error_grows_at_the_saddle_rate`.
 
 ## 8. Is actuator authority validated, or merely plausible?
@@ -249,8 +248,9 @@ reading a poor score as a tuning problem. The three plants that cannot be
 tripped at all are the three simplest, as expected.
 
 The unstable CSTR's row is full heating from each of its 135 reset corners
-(five targets, nine corners, three feed drifts; derived by
-`scripts/unstable_cstr_numbers.py --section reach`). A fast trip under full
+(five targets, nine corners, three feed drifts). It was measured with a
+script removed in PR 410 because it no longer ran against the plant, and has not
+been re-measured since: re-measuring it is open. A fast trip under full
 heating is intended, since the plant is held a few kelvin below a point of no
 return. Full cooling from the same corners never trips it.
 

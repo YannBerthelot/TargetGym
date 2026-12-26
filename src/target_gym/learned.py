@@ -1,11 +1,20 @@
 """PPO and SAC at one cheap budget: the learned baselines.
 
 Ajax's PPO with the learning check's settings (``tests/rl/test_learning.py``)
-and Ajax's SAC with its shipped ones, each trained on 30 seeds at once for
-204,800 steps on the task's scored configuration (``tg.make``), on the measured
-reward (docs/rl-protocol.md, section 2). No setting is tuned and no checkpoint
-chosen: each run's last policy is scored as it ended, so no evaluation seed is
-spent. The numbers are not a pass mark.
+and Ajax's SAC with its shipped ones, each trained on 30 seeds at once (agent
+seeds 0 to 29) for 204,800 steps on the measured reward (docs/rl-protocol.md,
+section 2). No setting is tuned and no checkpoint chosen: each run's last
+policy is scored as it ended, so no evaluation seed is spent. The numbers are
+not a pass mark.
+
+What the published lines did, stated plainly (audit of 2026-12-25, rl-api-1
+and rl-api-3): they trained on ``tg.make(task)``'s single default
+configuration, not on the weighted scenario mix the score reads
+(``target_gym.wrapper.make_mix`` draws that mix); each episode was the whole
+``tg.make`` episode, with no scored window or edge charge
+(``target_gym.wrapper.ScoredReward`` gives those); SAC ran on Ajax's defaults,
+without observation or reward normalisation, and both algorithms at Ajax's
+default gamma of 0.99, not the rule of docs/rl-protocol.md section 6.
 
     policies, run = train("cstr", "PPO")
     result = tg.score("cstr", policies)   # the interval covers runs
@@ -33,6 +42,9 @@ import time
 import jax
 import jax.numpy as jnp
 
+# Public in ``target_gym.wrapper``; kept importable here, where it first lived.
+from target_gym.wrapper import MeasuredReward
+
 __all__ = [
     "BUDGET",
     "RUNS",
@@ -47,7 +59,8 @@ __all__ = [
 BUDGET = 204_800
 RUNS = 30
 #: Only the budget is ours; the rest is the learning check's for PPO and
-#: Ajax's own defaults for SAC.
+#: Ajax's own defaults for SAC (Ajax 0.5.0: no observation or reward
+#: normalisation, gamma 0.99, as for PPO).
 SETTINGS = {
     "PPO": {
         "n_envs": 16,
@@ -59,34 +72,6 @@ SETTINGS = {
     },
     "SAC": {},
 }
-
-
-def _measured(out):
-    *head, info = out
-    head[2] = info["measured_reward"]
-    return (*head, info)
-
-
-def MeasuredReward(env):
-    """``env`` with ``info["measured_reward"]`` as its reward, the one a
-    learner trains on; the score reads the true one."""
-    from gymnax.wrappers.purerl import GymnaxWrapper
-
-    class Measured(GymnaxWrapper):
-        def __getattr__(self, name):
-            # Ajax slides its auto-reset under this layer, and copies it
-            # before ``_env`` is set.
-            if name == "_env" or name.startswith("__"):
-                raise AttributeError(name)
-            return getattr(self._env, name)
-
-        def step_env(self, key, state, action, params):
-            return _measured(self._env.step_env(key, state, action, params))
-
-        def step(self, key, state, action, params=None):
-            return _measured(self._env.step(key, state, action, params))
-
-    return Measured(env)
 
 
 class Run:
@@ -257,6 +242,7 @@ def train(
         "library": "ajax",
         "version": ajax.__version__,
         "runs": runs,
+        "agent_seeds": list(range(runs)),
         "steps": steps,
         "settings": settings,
         "training_seconds": round(seconds, 1),

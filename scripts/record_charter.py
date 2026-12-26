@@ -131,7 +131,7 @@ class Task:
                 runs[null.name] = self.L.run_suite(
                     self.name, self.row, null, seeds=seeds
                 )
-            except Exception as err:  # a stale table's shape, as check_nulls says
+            except self.L.STALE_NULL_ERRORS as err:
                 broken[null.name] = f"{type(err).__name__}: {err}"
         return runs, broken
 

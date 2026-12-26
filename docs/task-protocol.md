@@ -46,13 +46,19 @@ Given by picker on 2026-11-27:
 ## The owner's readings
 
 Given by picker on 2026-11-28, on the v1 task pages. They say how four items
-are read.
+are read. A later reading, of 2026-12-25, follows the table.
 
 | Item | Answer | Reading |
 |---|---|---|
 | 5, room | "Observation-only MPC" | The room comes from an MPC on the true model that estimates the hidden state from the observations. An MPC that reads the hidden state does not count; its numbers are context, like the ceiling. |
 | 7, speed | "Per episode in a batch" | The time is one episode's share of a vmapped batch, not one episode run alone. |
 | 2 and 3, score and expert | "Source every price first" | A task waits until every price that trades one goal against another has a published source. The unit a task is scored in is not such a price. Its expert is frozen only after that, since the cost picks the expert's rung. |
+
+Given by picker on 2026-12-25, on the docs audit's recommended answer.
+
+| Item | Answer | Reading |
+|---|---|---|
+| 2 and 3, score and expert | "Approve all" | The reading of 2026-11-28 was not applied as a gate to the frozen tasks: nine of the eleven froze with some trade-off prices unsourced. Eight of those cards note the owner's acceptance at freeze time, with who accepted the unsourced prices and when. The card of `unstable_cstr` notes no acceptance, and the unsourced band of `unstable_cstr` stands under this reading. All those unsourced prices stand. Each card lists every price with its source, or "ours, not sourced". |
 
 ## How a task becomes v1
 
@@ -87,3 +93,41 @@ A task outside the scored set records its lines the same way once its reference
 is frozen: `scripts/record_v1.py <task> --lines mpc` writes only the lines named
 into `src/target_gym/data/unscored_lines/<task>.json`, with no card and no
 freeze (added 2026-12-08).
+
+## Re-stamping a refactor in place
+
+This amends item 9 (owner, by picker, 2026-12-25: "Re-stamp if proven
+identical"). Stamps hash source code, so a refactor moves them even when no
+number changes. A task then keeps its version and its records if a proof shows
+that its computation is unchanged. Any other change is still a new version
+beside the old one, recorded again.
+
+The proof is `scripts/prove_identity.py prove --base <commit> --label <name>`.
+It runs on bob, since it compiles every planner. It compares the base commit
+with the working tree, on one interpreter and so on one JAX:
+
+- **Traced programs, which must be the same.** The jaxprs and their constants
+  of the plant's `reset_env` and `step_env` on the scored configuration and on
+  each scenario's, the expert's step at every gains level, the reference's
+  step, and the scored runs' stream for a task scored on runs. Each is traced
+  with the params as inputs and again with the params closed over as
+  constants, because XLA folds constants and the two modes can round
+  differently.
+- **Episodes, which must be bit-identical.** These cover what runs outside a
+  single traced program: the expert's host loop, the oracle and the
+  observation-only MPC (a cold solve, then warm ones), and both runners of the
+  scored runs.
+
+A task is proven when two things hold. First, every stamp of it that moved
+was moved only by changed files that a compared part runs. Second, those parts
+are identical at both trees. A stamp moved by a file that no part runs (a
+recorder script, a record) refuses the task, and so does a change to any
+record. Such a task is bumped as before.
+
+`scripts/prove_identity.py restamp <name>` then applies the proof
+(`src/target_gym/data/identity_proofs/<name>.json`). It replaces each moved
+stamp in the records. It prepends a note naming the proof to the version's
+entry in `data/env_versions`. It lists the proof under `restamps` in the v1
+manifest. A frozen task's manifest parts are updated in place, and
+`tests/test_prove_identity.py` checks that every re-stamp names a proof that
+proves it.

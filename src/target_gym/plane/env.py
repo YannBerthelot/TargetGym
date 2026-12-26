@@ -149,11 +149,9 @@ class PlaneParams(EnvParams):
     fuel_static: float = 1.04e-5
     fuel_speed_slope: float = 3.38e-8
 
-    # The swept wing's lift-curve slope at Mach 0, derived (PHYSICS.md 4):
-    # DATCOM's 2 pi A / (2 + sqrt(A^2 (1 + tan^2 L) + 4)) with A = 34.1^2/122.6
-    # = 9.48 and the half-chord sweep L below, 4.80 /rad = 0.0838 /deg. It grows
-    # with Mach by ``compressibility``. The unswept Prandtl slope it replaced,
-    # 0.0879 /deg grown by 1/beta, overstated the slope at M 0.78 by 26 %.
+    # The swept wing's lift-curve slope at Mach 0, 4.80 /rad = 0.0838 /deg: DATCOM's
+    # formula with A = 9.48 and the half-chord sweep L below (PHYSICS.md 4). It
+    # grows with Mach by ``compressibility``.
     cl_alpha: float = 0.08378  # per deg
     #: The wing's half-chord sweep, rad: 21.9 deg, from 25 deg at the quarter
     #: chord and a taper of 0.24 [Jenkinson, A320-200].
@@ -165,44 +163,24 @@ class PlaneParams(EnvParams):
     # CL_max, so the four lift constants describe one wing.
     aoa_stall: float = 15.5  # deg
     CL_max: float = 1.5
-    # Negative-stall limit. A cambered wing stalls asymmetrically: the negative
-    # branch bottoms out near -10 deg AoA. Without this the corrected (steeper)
-    # lift slope lets CL run away negative -- it was previously masked by the
-    # too-shallow slope, not actually bounded.
+    # Negative-stall limit: a cambered wing bottoms out near -10 deg AoA.
     CL_min: float = -1.0
     # Degrees beyond `aoa_stall` at which the separation sigmoid is centred, so
     # that lift *peaks at* aoa_stall rather than being halved there.
     aoa_stall_width: float = 3.0
-    # Wing aspect ratio, span^2 / S = 34.1^2 / 122.6 for the A320. Sourced
-    # geometry (PHYSICS.md section 3), and it sets how much force a *finite*
-    # wing develops once separated: a 2D flat plate reaches a normal-force
-    # coefficient of 2, a finite one less, because the flow relieves around the
-    # tips.
+    # Wing aspect ratio, span^2 / S = 34.1^2 / 122.6 (PHYSICS.md section 3). It
+    # sets the normal force of the separated finite wing.
     aspect_ratio: float = 9.48
-    # Drag-divergence Mach number. NOTE: this field was previously declared
-    # twice (0.78 above the aero block, 0.80 here). Python keeps the last
-    # definition, so 0.80 was always the effective value and the 0.78 was
-    # dead -- it is the A320 *cruise* Mach, not the drag-divergence Mach,
-    # which is where the confusion came from. Kept at 0.80 so behaviour is
-    # unchanged; see PHYSICS.md for sourcing.
+    # Drag-divergence Mach number (PHYSICS.md 4). The A320's cruise Mach is 0.78.
     M_crit: float = 0.80
-    # Shock stall above M_crit (PHYSICS.md D3): the attainable lift falls
-    # once shocks form, rather than rising with the Prandtl-Glauert factor.
-    # k = 4.0 puts CL_max back to its low-speed value by M 0.9 and at 40 %
-    # of it by M 0.95, which is the right order for lift divergence.
+    # Shock stall above M_crit (PHYSICS.md D3). k = 4.0 returns CL_max to its
+    # low-speed value by M 0.9 and to 40 % of it by M 0.95.
     k_shock_stall: float = 4.0
     shock_stall_floor: float = 0.25
 
-    # The altitude error below which "more precise" stops being meaningful, in
-    # metres. It is a *resolution*, not a tolerance: the reward keeps paying for
-    # every halving of the error down to this point, and only flattens beneath
-    # it. 1 m is the order of a barometric altimeter's resolution, so tracking
-    # tighter than this would be rewarding the controller for chasing noise.
-    #
-    # This is the parameter that decides how precise the benchmark asks a policy
-    # to be, so it is deliberately a physical limit rather than a comfort band:
-    # a band rewards reaching a tolerance and then stops caring, which cannot
-    # show whether a learned policy holds altitude better than a PID.
+    # Altitude resolution, m: the error below which more precision stops being
+    # meaningful. The reward pays for every halving of the error down to it. 1 m is
+    # the order of a barometric altimeter's resolution (PHYSICS.md, Reward).
     precision_floor: float = 1.0
     # A 1.7 s engine above 5% idle. 14 CFR 33.73(b) gives idle to 95% in 5 s, and
     # a first-order lag takes ln 19 of its time constant to do that (5.006 s).
@@ -277,22 +255,16 @@ class PlaneParams(EnvParams):
     max_steps_in_episode: int = 10_000
 
     # ---- Reward (docs/reward-shaping.md; version 2) ----
-    # Altitude: quadratic outside a +-``e_tol`` tolerance about the commanded
-    # altitude, normalised by the altitude floor ``e_floor``. Airspeed: the
-    # deviation from ``target_speed`` above the hold-phase deviation of the
-    # better shipped controller (``c_hold``, m/s; 5.06 for the altitude hold,
-    # 8.15 on the sinusoid, 5.23 on the ladder, all PID) charged at weight 1,
-    # a stand-in for fuel. Flying out of the altitude envelope costs, per
-    # step, twice the envelope.
+    # Altitude: quadratic outside +-``e_tol`` about the commanded altitude,
+    # normalised by ``e_floor``. Airspeed: the deviation from ``target_speed`` above
+    # ``c_hold`` (m/s), at weight 1, a stand-in for fuel. Leaving the altitude
+    # envelope costs twice the envelope per step.
     reward_version: int = 2
-    # The 1 m barometric resolution. The oracle holds finer than that in the
-    # test turbulence, 0.46 m on its best seed (`scripts/measure_hold.py`), so
-    # the instrument sets the scale. ``plane_sine``
-    # and ``plane_energy`` set their own floors in the registry.
+    # The 1 m barometric resolution; the oracle holds 0.46 m in the test turbulence
+    # (``scripts/measure_hold.py``). ``plane_sine`` and ``plane_energy`` set their
+    # own floors in the registry.
     e_floor: float = 1.0  # m
-    e_tol: float = (
-        0.0  # m; a +-30 m band made the hold vacuous (both controllers held 0.1 m)
-    )
+    e_tol: float = 0.0  # m
     tracking_exponent: float = 2.0
     c_hold: float = (
         5.06  # m/s airspeed deviation while holding (PID; 8.15 sine, 5.23 ladder)
@@ -303,13 +275,9 @@ class PlaneParams(EnvParams):
     #: Restart time priced into a trip (``reward.trip_cost``): a crash loses the
     #: sortie, 1 h of flight at 1 s steps (provisional).
     restart_steps: int = 3600
-    #: The oracle's best hold: the lowest per-seed hold cost the shipped MPC
-    #: demonstrated, in the reward's units (its 0.4581 m hold in 1 m units,
-    #: `scripts/measure_hold.py`; per task in the registry). ``rho_floor``
-    #: leaves out the airspeed term, as on the other plants whose running
-    #: term is charged above the hold-phase consumption; the oracle still
-    #: pays some of it while holding (``hold_running`` in
-    #: protocol_results.json). The oracle's planner does not read it
+    #: The oracle's best hold, in the reward's units: 0.4581 m in 1 m units
+    #: (``scripts/measure_hold.py``; per task in the registry). ``rho_floor`` leaves
+    #: out the airspeed term. The oracle's planner does not read it
     #: (``objective_scale`` in plane/experts.py).
     rho_floor_tracking: float = (0.4581 / 1.0) ** 2
     rho_floor: float = (0.4581 / 1.0) ** 2
@@ -319,41 +287,25 @@ class PlaneParams(EnvParams):
     # The A320's maximum operating altitude, 39 100 ft [TCDS item 11]. An
     # operating limit, not a trip: no source has the aircraft trip there.
     max_alt: float = 39_100.0 * 0.3048
-    # Look-ahead wind: apply the gust ALREADY stored in the state this step, so
-    # the sensor that reads it reveals the disturbance *before* it acts. That
-    # makes it genuine feedforward an agent can pre-cancel -- and a disturbance a
-    # PID structurally cannot, which is the kind of gap this benchmark exists to
-    # measure. With False (the default) the gust is advanced then applied, so an
-    # ``observe_wind`` sensor only ever reports what has already hit the
-    # aircraft, whose effect is in the velocities anyway.
+    # Look-ahead wind: with True the gust already stored in the state acts this
+    # step, so the wind sensor reveals it before it acts (feedforward a PID cannot
+    # use). With False the gust is advanced, then applied.
     wind_lookahead: bool = False
     target_altitude_range: Tuple[float, float] = (3_000.0, 8_000.0)
-    # Commanded-altitude pattern. 0 = hold one altitude, which is what the
-    # shipped baselines are measured against and therefore the default; the rest
-    # make the setpoint move, which is a different and harder task -- a P
-    # controller cannot hold a ramp with zero error at all, and a sinusoid
-    # exposes the closed loop's bandwidth directly, since the amplitude ratio
-    # and phase lag against frequency *are* its frequency response.
-    #
+    # Commanded-altitude pattern. 0 holds one altitude (the default); the others
+    # move the setpoint.
     #   0  hold      a single altitude, sampled at reset
     #   1  steps     a staircase: discrete changes at fixed intervals
     #   2  ramp      a constant climb or descent rate
     #   3  sinusoid  a continuous oscillation about the sampled altitude
     #   4  chirp     a sinusoid whose frequency rises through the episode
     #   5  clearances  ATC's level and speed clearances (``plane_energy``)
-    # Weight on an airspeed target, alongside the altitude one. Zero -- the
-    # default -- leaves the task exactly as it was, tracking altitude alone.
-    #
-    # Above zero it becomes the energy-management problem the aircraft has
-    # always physically had and never been scored on. It carries two actuators,
-    # thrust and elevator, against one objective, so a controller has a spare
-    # degree of freedom and can trade airspeed for altitude freely. Scoring both
-    # removes it: thrust is finite, so climbing and accelerating compete, and
-    # the exchange between them is precisely the phugoid.
+    # Weight on an airspeed target, alongside the altitude one. 0 tracks altitude
+    # alone. Above 0, thrust and elevator trade airspeed against altitude (the
+    # phugoid), so both are scored.
     speed_weight: float = 0.0
-    # The airspeed channel's schedule (``plane.dynamics.scheduled_airspeed``):
-    # 290 kt CAS, then M 0.78, EUROCONTROL's A320 climb. A fixed 230 m/s was
-    # 385 KEAS at 3000 m, past VMO.
+    # The airspeed channel's schedule (``plane.dynamics.scheduled_airspeed``): 290 kt
+    # CAS, then M 0.78, EUROCONTROL's A320 climb.
     target_cas: float = 290.0 * 1852.0 / 3600.0  # m/s
     target_mach: float = 0.78
     speed_precision_floor: float = 0.5  # m/s, air-data resolution
@@ -364,13 +316,8 @@ class PlaneParams(EnvParams):
     target_steps: int = 4  # how many treads in the staircase
     target_chirp_octaves: float = 2.0  # frequency multiple across a chirp
     initial_altitude_range: Tuple[float, float] = (3_000.0, 8_000.0)
-    #: How far from the commanded altitude the episode may start. The initial
-    #: altitude used to be drawn independently of the target over the same
-    #: 5 000 m band, so the expected gap was 1 667 m and could reach 5 000 m --
-    #: minutes of open-loop climb at the aircraft's climb rate before any
-    #: tracking began, and on a short clip that was the entire episode. Drawing
-    #: it around the target instead keeps the sampling varied while making the
-    #: episode about holding the altitude, which is what the reward scores.
+    #: How far from the commanded altitude the episode may start. Drawn around the
+    #: target, so the episode is about holding the altitude.
     #: ``initial_altitude_range`` still bounds the result.
     #: Zero on the scored tasks: the hold starts established at its level
     #: [BEA447, ALT CRZ; REALITY.md]. Extra tasks may still widen it.
@@ -386,19 +333,13 @@ class PlaneParams(EnvParams):
     # velocity V_ground - (wind + gust).
     wind_x: float = 0.0
     wind_z: float = 0.0
-    # Ornstein-Uhlenbeck turbulence on top of the mean wind: sigma is the gust
-    # std (m/s), theta the mean-reversion rate (1/s; correlation time ~ 1/theta).
-    # sigma = 0 (default) => no turbulence, wind is exactly the steady mean.
-    # 1.2 m/s per 1 s step is a 2 m/s stationary gust std at theta = 0.2:
-    # light-to-moderate turbulence (provisional; see PHYSICS.md).
-    #
-    # Now (Amendment 2): ``turbulence_sigma`` is the gust's stationary standard
-    # deviation inside a zone, on every axis (isotropic above 2 000 ft
-    # [MADDEN]), 0.55 m/s: the intensity whose sharp-edged gust load at the
-    # schedule's speed at 5 500 m spans the 0.2 g peak to peak per minute that
-    # BEA447 Figure 24 records most (PHYSICS.md, turbulence: derived).
-    # ``turbulence_theta`` is not read by the Dryden gust, whose correlation is
-    # set by ``gust_scale_length`` and the airspeed.
+    # Ornstein-Uhlenbeck turbulence on top of the mean wind: sigma is the gust std
+    # (m/s), theta the mean-reversion rate (1/s). sigma = 0 means none.
+    # ``turbulence_sigma`` is the stationary gust std inside a zone, on every axis
+    # (isotropic above 2 000 ft [MADDEN]), 0.55 m/s: the intensity whose gust load
+    # spans the 0.2 g peak to peak per minute that BEA447 Figure 24 records most
+    # (PHYSICS.md, turbulence: derived). ``turbulence_theta`` is not read by the
+    # Dryden gust, whose correlation follows ``gust_scale_length`` and the airspeed.
     turbulence_sigma: float = 0.55
     turbulence_theta: float = 0.2
     #: 1 750 ft above 2 000 ft AGL [MADDEN, MIL-F-8785C].
@@ -432,7 +373,7 @@ class PlaneParams(EnvParams):
     #: [AIM 4-4-12].
     speed_band: float = 10.0 * 1852.0 / 3600.0
     mach_band: float = 0.02
-    # ---- What the operator pays inside the bands (owner, 2026-11-10) ----
+    # ---- What the operator pays inside the bands ----
     #: Cost index, kg of fuel a minute of time is worth: ours, family range
     #: 6 (an operator's) to 40 (the A320 QRH's long-range cruise equivalent),
     #: both secondary (pprune, plane/REALITY.md).
@@ -457,11 +398,10 @@ class PlaneParams(EnvParams):
     #: 1 500 fpm range (ours: the band's half-width, as the other bands).
     level_off_rate_band: float = 500.0 * 0.3048 / 60.0
     # ---- The stream (docs/proposals/long-strata.md, S1 and S1b) ----
-    #: A continuing plant (``target_gym.stream``): the burn no longer lowers the
-    #: mass, held for a sortie and drawn afresh at the next (S1b); turbulence
-    #: zones start as the stream's events, each with its own intensity; the
-    #: clearances of ``plane_energy`` are events, each with its own size. Only a
-    #: scenario's ``stream_overrides`` set it; a window leaves it off.
+    #: A continuing plant (``target_gym.stream``): the burn does not lower the mass,
+    #: which is held for a sortie and drawn afresh at the next (S1b). Turbulence
+    #: zones and clearances are the stream's events, each with its own size. Only a
+    #: scenario's ``stream_overrides`` set it.
     stream_mode: bool = False
     #: Each kind's share of the stream's events: a new sortie, a turbulence
     #: zone, the task's own event (a clearance). Thinning one Poisson clock by
@@ -482,12 +422,10 @@ class PlaneParams(EnvParams):
     #: change: three of ``plane_energy``'s five clearances move the level; its
     #: stream sets the share ATC's recorded instructions give (plane/scenarios.py).
     clearance_level_share: float = 0.6
-    # Impulse gust mode. impulse_prob = 0 (default) => the OU turbulence above. When
-    # impulse_prob > 0 the gust is instead a rare, memoryless "kick": each step a kick
-    # arrives with per-step probability impulse_prob and jumps the gust by ~sigma*N,
-    # then it decays at rate theta between kicks. Arrivals are white (no autocorrelation),
-    # but the kick has temporal extent, so a lookahead sensor can anticipate it while
-    # memory can only track its decay -- the impulsive-disturbance analog of a robot shove.
+    # Impulse gust mode. impulse_prob = 0 gives the OU turbulence above. Above 0, a
+    # kick of size ~sigma*N arrives each step with that probability and decays at
+    # rate theta. A lookahead sensor can anticipate a kick; memory can only track
+    # its decay.
     impulse_prob: float = 0.0
     # Linear wind shear: the horizontal wind gains ``wind_shear_x`` m/s per metre
     # of altitude above ``shear_ref_alt`` (0 => no shear).  Makes the wind
@@ -496,121 +434,6 @@ class PlaneParams(EnvParams):
     shear_ref_alt: float = 0.0
 
     delta_t: float = 1.0
-
-
-#: Units of the PlaneParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "gravity": "m/s^2",
-    "initial_mass": "kg",
-    "thrust_output_at_sea_level": "N",
-    "air_density_at_sea_level": "kg/m^3",
-    "frontal_surface": "m^2",
-    "wings_surface": "m^2",
-    "C_x0": "-",
-    "C_z0": "-",
-    "initial_fuel_quantity": "kg",
-    "fuel_static": "kg/(N.s)",
-    "fuel_speed_slope": "kg/(N.m)",
-    "cl_alpha": "1/deg",
-    "cl0": "-",
-    "cd0": "-",
-    "k": "-",
-    "aoa_stall": "deg",
-    "CL_max": "-",
-    "CL_min": "-",
-    "aoa_stall_width": "deg",
-    "aspect_ratio": "-",
-    "M_crit": "-",
-    "k_shock_stall": "-",
-    "shock_stall_floor": "-",
-    "power_response_rate": "1/s",
-    "idle_power": "-",
-    "stick_response_rate": "1/s",
-    "surface_rate_limit": "rad/s",
-    "load_factor_max": "g",
-    "load_factor_min": "g",
-    "vmo_eas": "m/s",
-    "mmo": "-",
-    "buffet_mach": "-",
-    "buffet_slope": "-",
-    "k_drag": "-",
-    "pitch_gyration_radius": "m",
-    "moment_arm_stabilizer": "m",
-    "moment_arm_wings": "m",
-    "stabilizer_surface": "m^2",
-    "tail_cl_alpha": "1/deg",
-    "tail_aspect_ratio": "-",
-    "tail_sweep_half_chord": "rad",
-    "tail_k": "-",
-    "tail_CL_max": "-",
-    "tail_aoa_stall": "deg",
-    "tail_efficiency": "-",
-    "elevator_effectiveness": "-",
-    "downwash_ratio": "-",
-    "stabilizer_setting": "rad",
-    "sweep_half_chord": "rad",
-    "ap_load_increment": "g",
-    "precision_floor": "m",
-    "reward_version": "-",
-    "tracking_exponent": "-",
-    "failure_cost": "reward",
-    "restart_steps": "steps",
-    "rho_floor_tracking": "reward",
-    "rho_floor": "reward",
-    "min_alt": "m",
-    "max_alt": "m",
-    "initial_z_dot": "m/s",
-    "initial_x_dot": "m/s",
-    "initial_theta_dot": "deg/s",
-    "initial_theta": "deg",
-    "initial_power": "-",
-    "initial_stick": "deg",
-    "wind_x": "m/s",
-    "wind_z": "m/s",
-    "turbulence_sigma": "m/s",
-    "turbulence_theta": "1/s",
-    "wind_shear_x": "1/s",
-    "shear_ref_alt": "m",
-    "e_floor": "m",
-    "e_tol": "m",
-    "c_hold": "m/s",
-    "running_weight": "-",
-    "speed_weight": "-",
-    "target_cas": "m/s",
-    "target_mach": "-",
-    "speed_precision_floor": "m/s",
-    "speed_envelope": "m/s",
-    "target_pattern": "-",
-    "target_amplitude": "m",
-    "target_period": "s",
-    "target_steps": "-",
-    "target_chirp_octaves": "-",
-    "impulse_prob": "1/step",
-    "gust_scale_length": "m",
-    "zone_onset_range": "s",
-    "zone_duration_range": "s",
-    "wave_draft_range": "m/s",
-    "wave_shear_range": "m/s",
-    "wave_onset_range": "s",
-    "wave_length": "m",
-    "speed_band_cost": "-",
-    "speed_band": "m/s",
-    "cost_index": "kg/min",
-    "economy_weight": "-",
-    "economy_scale": "kg/s",
-    "mach_band": "-",
-    "clearance_period": "s",
-    "level_change_rate_min": "m/s",
-    "level_off_height": "m",
-    "level_off_rate_max": "m/s",
-    "level_off_rate_band": "m/s",
-    "stream_mode": "-",
-    "event_mix": "-",
-    "sortie_mass_range": "kg",
-    "ceiling_masses": "kg",
-    "ceiling_levels": "m",
-    "clearance_level_share": "-",
-}
 
 
 def check_mass_does_not_increase(old_mass, new_mass, xp=jnp):
@@ -636,8 +459,6 @@ def check_is_terminal(state: PlaneState, params: PlaneParams, xp=jnp):
     # ground is the one loss.
     terminated = state.z <= params.min_alt
     truncated = state.time >= params.max_steps_in_episode
-
-    # done = xp.logical_or(done_alt, done_steps)
     return terminated, truncated
 
 
@@ -746,12 +567,11 @@ def compute_reward_terms(state: PlaneState, params: PlaneParams, xp=jnp, tripped
     p = params
     if tripped is None:
         tripped, _ = check_is_terminal(state, p, xp)
-    # With ``speed_band_cost`` (``plane``, Amendment 2) the score is the job
-    # (rule 15; REALITY.md, the job): the altitude inside +-65 ft [RVSM], which
-    # is ``e_tol = e_floor = 65 ft``, and the assigned speed inside +-10 kt or
-    # +-0.02 M [AIM 4-4-12], both charged as the squared excess past the edge
-    # in band widths, per second. Without it, the earlier ground-speed excess
-    # over ``c_hold`` (``plane_sine``, ``plane_energy`` until their change).
+    # With ``speed_band_cost`` (``plane``) the score is the job (rule 15;
+    # REALITY.md, the job): altitude inside +-65 ft [RVSM] and the assigned speed
+    # inside +-10 kt or +-0.02 M [AIM 4-4-12], each charged as the squared excess
+    # past the edge in band widths, per second. Otherwise the ground-speed excess
+    # over ``c_hold`` is charged.
     ground = xp.sqrt(state.x_dot**2 + state.z_dot**2)
     legacy = R.excess_cost(
         xp.abs(ground - target_airspeed(state, p)), p.c_hold, p.running_weight, xp
@@ -823,9 +643,8 @@ def energy_price(tas, z, params):
 
 
 def stored_value(state, params):
-    """The flight energy the aircraft holds, on the score's scale (owner,
-    2026-12-06, relayed: the end energy is charged both ways, protocol item 1):
-    the window's mass times ``g z + V^2 / 2``, ``V`` the true airspeed with the
+    """The flight energy the aircraft holds, on the score's scale (the end
+    energy is charged both ways, protocol item 1): the window's mass times ``g z + V^2 / 2``, ``V`` the true airspeed with the
     gust taken out (the gust is the air's), at ``energy_price`` for the
     window's level and assigned speed, and at the economy term's
     ``economy_weight / economy_scale`` a kilogram of fuel. As the racetrack's
@@ -861,30 +680,18 @@ def compute_reward_v1(state: PlaneState, params: PlaneParams, xp=jnp):
     altitude alone. Safe for JIT.
     """
     xp = jnp
-    # Log-scaled tracking: every halving of the error is worth the same, so
-    # holding 1 m is rewarded over 2 m exactly as much as 100 m is over 200 m.
-    # The altitude envelope only normalises the result into [0, 1]; unlike the
-    # old reward it does not set the sensitivity, because the shape is
-    # logarithmic and therefore scale-free.
+    # Log-scaled tracking: every halving of the error is worth the same. The
+    # altitude envelope only normalises the result into [0, 1].
     tracking = log_scaled_reward(
         xp.abs(state.target_altitude - state.z),
         params.precision_floor,
         params.max_alt - params.min_alt,
         xp,
     )
-    # No explicit crash penalty. Termination already costs the agent every
-    # step it would otherwise have earned, and since the reward is
-    # non-negative everywhere that is strictly worse than flying on. A
-    # large negative spike bought nothing the forgone reward did not, and
-    # left this family on a different contract from the twelve process
-    # plants, which have always relied on forgone reward alone.
-    #
-    # Airspeed, when it is being scored, multiplies rather than adds -- the
-    # convention every environment here follows. Holding the speed while
-    # abandoning the altitude earns nothing, which is the point: the two are
-    # one objective the aircraft must satisfy together, not two it can pick
-    # between. At speed_weight = 0 this is exactly 1.0 and the task is
-    # unchanged.
+    # No explicit crash penalty: termination already costs every step the agent
+    # would otherwise earn.
+    # Airspeed multiplies rather than adds: holding the speed while abandoning the
+    # altitude earns nothing. At speed_weight = 0 the factor is exactly 1.0.
     speed = xp.sqrt(state.x_dot**2 + state.z_dot**2)
     speed_term = log_scaled_reward(
         xp.abs(target_airspeed(state, params) - speed),
@@ -924,12 +731,8 @@ def get_obs(state: PlaneState, params: PlaneParams = None, xp=jnp):
             state.target_altitude,
             state.power,
             state.stick,
-            # Commanded airspeed, appended rather than inserted. Putting it
-            # beside target_altitude would have shifted power and stick from
-            # indices 7 and 8 to 8 and 9, silently breaking every consumer that
-            # reads the observation positionally -- the PIDs do. It is present
-            # whether or not it is scored, so the shape does not depend on a
-            # reward weight.
+            # Commanded airspeed, appended after the existing fields so positional readers
+            # (the PIDs) keep their indices. Present whether or not it is scored.
             params_target_speed,
             # What the autopilot reads from air data and the IRS (rule 16;
             # REALITY.md, readings): airspeed and normal acceleration.
@@ -944,9 +747,9 @@ def clip_acceleration(a: jnp.ndarray, min: tuple, max: tuple):
     return jnp.clip(a, min=jnp.array(min), max=jnp.array(max))
 
 
-#: The levels the ``steps`` pattern walks, as fractions of ``target_amplitude``.
-#: Eight of them, so the schedule does not repeat inside an episode, with
-#: adjacent changes between 0.2 and 0.8 of the amplitude.
+#: The levels the ``steps`` pattern walks, as fractions of ``target_amplitude``:
+#: eight, so the schedule does not repeat in an episode, with adjacent changes
+#: of 0.2 to 0.8 of the amplitude.
 _STEP_LEVELS = jnp.array([0.0, 0.5, 0.1, -0.3, 0.3, -0.5, -0.1, 0.4])
 
 
@@ -977,13 +780,8 @@ def commanded_altitude(base: float, time, params: PlaneParams, xp=jnp):
 
     hold = base
     tread = xp.floor(t / (total / params.target_steps))
-    # A ladder of levels, not a square wave. Alternating between two altitudes
-    # is a wave with a flat top, and at the excursion this used to run it read
-    # as an aircraft being thrown between two extremes rather than an aircraft
-    # being given new levels to hold. The ladder revisits neither level nor
-    # direction on a two-tread cycle, so consecutive changes differ in size and
-    # sign the way a real clearance sequence does, and the largest adjacent
-    # change is 0.8 of the amplitude rather than 1.2.
+    # A ladder of levels, not a square wave: consecutive changes differ in size and
+    # sign like a real clearance sequence, and the largest is 0.8 of the amplitude.
     idx = xp.asarray(xp.mod(tread, float(len(_STEP_LEVELS))), dtype=jnp.int32)
     steps = base + span * _STEP_LEVELS[idx]
     ramp = base + span * (2.0 * t / total - 1.0)
@@ -1022,12 +820,9 @@ def compute_next_state(
     """
     dt = params.delta_t / inner_steps
 
-    # Total wind = steady mean + altitude shear + OU turbulence gust. `gust` is the
-    # ADVANCED gust (stored for next step). With wind_lookahead we APPLY the gust
-    # already in the state (which the sensor revealed before this action -> the
-    # agent can pre-cancel it); otherwise we apply the advanced gust (post-hoc).
-    # Dryden gust in a zone, calm outside it (PHYSICS.md, turbulence). The
-    # impulse mode is the old kick model, kept for the Extra variants.
+    # Total wind = steady mean + altitude shear + gust. ``gust`` is the advanced
+    # gust, stored for the next step. Dryden gust in a zone, calm outside it
+    # (PHYSICS.md, turbulence). The impulse mode is kept for the Extra variants.
     previous = jnp.array([state.gust_x, state.gust_z])
     zone = in_zone(state.time * params.delta_t, state.zone_start, state.zone_end)
     dryden = advance_dryden_gust(
@@ -1158,8 +953,8 @@ def compute_next_state(
 
     alpha, gamma = compute_alpha(theta, x_dot, z_dot)
     fuel = jnp.clip(state.fuel - burned, 0.0, params.initial_fuel_quantity)
-    # In a stream a sortie's mass is held (long-strata S1b); the economy term
-    # still charges the fuel flow.
+    # In a stream a sortie's mass is held (S1b); the economy term still charges the
+    # fuel flow.
     fuel = in_stream(params, state.fuel, fuel)
     # Below the tanks running dry the engines cannot produce thrust; the mass
     # simply stops falling, and the aircraft is a glider from there.

@@ -472,11 +472,13 @@ def test_the_capability_radar_is_out_of_the_built_docs(results):
 
 # --- the records ------------------------------------------------------------
 
-#: The charter-era record checks retired with the v1 records (owner,
-#: 2026-12-09); a frozen task has its v1 record checked (test_v1_freeze.py).
+#: The files whose tests are marked ``records`` and run over tasks
+#: (``test_records_check.RECORD_CHECKS``).
 RECORD_FILES = (
-    "tests/experts/test_mpc_baselines.py",
-    "tests/test_reward_contract.py",
+    "tests/certified/test_certified.py",
+    "tests/test_reference.py",
+    "tests/test_scorecard.py",
+    "tests/test_v1_freeze.py",
 )
 #: A baseline row compares the PID with the MPC, so it exists only where both
 #: ship. A scored task may ship no MPC in this release (owner, 2026-11-24).
@@ -502,10 +504,12 @@ def test_the_records_job_covers_the_scored_tasks_and_only_them():
         },
     )
     cases: dict[str, set[str]] = {}
-    for test, task in re.findall(r"::(\w+)\[([\w-]+)\]", out.stdout):
-        # A test parametrized over no task collects as one skipped case, NOTSET:
-        # it has no task, as when every scored task is frozen.
-        if task != "NOTSET":
+    for test, ident in re.findall(r"::(\w+)\[([\w-]+)\]", out.stdout):
+        # The task is the id's part that names a registered task ("cstr" in
+        # "cstr-nothing"). A test parametrized over no task collects as one
+        # skipped case, NOTSET, which names none.
+        task = next((p for p in ident.split("-") if p in registry.REGISTRY), None)
+        if task is not None:
             cases.setdefault(test, set()).add(task)
     assert out.returncode in (0, 5), out.stdout[-2000:] + out.stderr[-2000:]
     for test, tasks in cases.items():

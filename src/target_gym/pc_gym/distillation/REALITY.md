@@ -145,11 +145,11 @@ Sources [D1] to [D6] were each fetched twice, and the second fetch confirmed eve
 - S. Skogestad, M. Morari, "Understanding the dynamic behavior of distillation columns", Ind. Eng. Chem. Res. 27, 1988 (paywalled). The original Column A paper.
 - Fortuna, Graziani, Xibilia, "Soft sensors for product quality monitoring in debutanizer distillation columns", Control Engineering Practice 13, 2005 (paywalled). A search snippet says the GC delay is 30 to 75 min; check it in the paper.
 
-## How often each window occurs (2026-11-08)
+## How often each window occurs
 
 How often a normal day and each bad day occur: not found in the sources read.
 
-### Stream numbers, second search (2026-11-11)
+### Stream numbers
 
 Searched plant records, operator surveys and standards for how long a plant
 runs between upsets and how long each upset lasts. Every figure below was

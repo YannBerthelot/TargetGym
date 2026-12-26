@@ -65,8 +65,7 @@ T_floor    = T_air + (T_core - T_air) (1 / h_floor) / R_up
 
 The core couples to the air node, and the air and surface nodes are solved in
 closed form each step. Both faces of the slab heat the zone, as in [9]'s
-simulated mid-floor room, kept on the top storey with its roof (owner,
-2026-11-26). The plant heats only: water below the core gives no heat, since it
+simulated mid-floor room, kept on the top storey with its roof. The plant heats only: water below the core gives no heat, since it
 has no chiller. The slab takes no more than the heat source gives (section 4).
 At that size the water the plant makes, `T_made`, is cooler than the valve
 asks. It is what the supply sensor reads and what the heat pump's COP is taken
@@ -95,7 +94,7 @@ supply is 27.7 C and the floor surface 22.2 C (test 8).
 | `cop_carnot_fraction` | 0.52 | - | Ours, family range 0.50 to 0.57: brine heat pump datasheets give COP 4.4 to 5.0 at B0/W35 and 2.7 to 3.2 at B0/W55 [18]; the model gives 4.58 and 3.10 |
 | `T_brine` | 0 | C | Ours, family range -5 to 5 C: the EN 14511 rating point B0 [18] |
 | `price_valle`, `price_llano`, `price_punta` | 0.139, 0.184, 0.263 | EUR/kWh | [19]: one Spanish 2.0TD offer, valle 00 to 08 h, punta 10 to 14 and 18 to 22 h; Madrid charges its slabs on the night tariff [14] |
-| `productivity_per_K` | 0.02 | 1/K | The floor's price only, 2 % of an hour's work per kelvin-hour above 29 C, as [20] gives above 25 C: ours, a bound that never binds (owner, 2026-11-28) |
+| `productivity_per_K` | 0.02 | 1/K | The floor's price only, 2 % of an hour's work per kelvin-hour above 29 C, as [20] gives above 25 C: ours, a bound that never binds |
 | `occupants_per_m2` | 0.10 | 1/m^2 | [23]: 10 m^2 a person, a single office's default (prEN 16798-1); a landscaped office's 15 m^2 gives 0.067 |
 | `labour_cost` | 31.8 | EUR/h | [21]: EU hourly labour cost, 2023 |
 | `occupied_start_h`, `occupied_end_h` | 8, 18 | h | [6, p. 3]: an office's day |
@@ -115,8 +114,7 @@ The building around the slab keeps its ISO 13790 envelope: 150 m^2 floor,
 wall, roof and window U-values 0.28, 0.18 and 1.30 W/(m^2 K) on 120, 150 and
 25 m^2, 0.5 air changes per hour; H = 159.4 W/K. The zone is a top storey,
 with its roof, and the slab is a node of its own, so the 5R1C mass beside it
-is the "light" class, whose figure counts no massive floor (owner, 2026-11-26:
-without the roof the plant fails the slab time-constant and setback tests).
+is the "light" class, whose figure counts no massive floor (without the roof the plant fails the slab time-constant and setback tests).
 These, the weather (5 C mean, 5 K daily half swing, 3 K OU deviation
 with a 12 h correlation), the solar peak (175 W/m^2, a PVGIS heating-season
 mean over four facades) and the internal gains (8 and 2 W/m^2, over the
@@ -146,7 +144,7 @@ reached only by the sun. Leaving the band in office hours is charged as lost
 work, so each rung of the reference's ladder holds the lowest candidate of the
 zone's grid (21 C and 0.25 K steps to the centre, 23.5 C) at which it leaves
 the band on none of the ladder's seeds in any scenario, and the ladder keeps
-the cheapest rung (charter J1; owner, 2026-11-23). The frozen reference is the
+the cheapest rung (charter J1). The frozen reference is the
 ladder's `pi` rung (`data/reference/hvac.json`). The floor limit never binds in
 the heating season (22.2 C at design).
 
@@ -182,7 +180,7 @@ suite (`scenarios.py`):
 season (`scenarios.py`): normal 6.5, shoulder season 5.5, cold snap 1. All are
 ours, with family ranges in `scenarios.py`; REALITY.md has no weather statistics.
 
-**The evaluation cut** (owner, 2026-11-24). A scenario, a seed or a simulated
+**The evaluation cut**. A scenario, a seed or a simulated
 step stays only if removing it would hide a named behaviour or change which
 controller looks better (measured on 50 seeds, 14-day episodes):
 
@@ -213,7 +211,7 @@ source gives how long a clear or low-gain spell lasts (schools close 1 to 2
 weeks, [ST5]). The day (weather cycle, sun, office hours, tariff) reads a step
 count wrapped on `DAY_STEPS`, exact however long the plant runs. At a switch
 the outdoor mean moves to the new regime's as a first-order lag of
-`T_out_mean_tau`, 6 h, as a front takes hours to pass (ours, owner 2026-11-11;
+`T_out_mean_tau`, 6 h, as a front takes hours to pass (ours;
 no source gives it as a time constant, `REALITY.md` [ST6]). A linear lag keeps
 the long-run mean and the regimes' shares. The 24 h forecast includes where
 the mean is heading. Inside a scored window the stream changes nothing.
@@ -223,9 +221,9 @@ slab's heat over its COP at the supply temperature, at the tariff; and the
 occupants' work lost while occupied. Outside the band the room loses the share
 of an hour's work the published curve of performance against temperature gives,
 P(edge) - P(T) from the band's nearer edge ([22], read between its 15 and 35 C
-ends; owner, 2026-11-28): 0.44 % at 20 C, 1.30 % at 19 C, 1.28 % at 27 C. The
+ends): 0.44 % at 20 C, 1.30 % at 19 C, 1.28 % at 27 C. The
 floor above 29 C costs 2 % of an hour's work per kelvin-hour, a price of ours
-that no controller comes near (owner, 2026-11-28). Night charging pays twice:
+that no controller comes near. Night charging pays twice:
 the night tariff is 0.53 of the peak's, and the slab carries the heat into the
 day. Inside the band
 being nearer its middle earns nothing (rule 15; [22]'s loss inside 21 to 26 C,
@@ -242,7 +240,7 @@ price below (`env.stored_value`, recorded on every run). Its value after the
 step before the window less its value after the window's last step, where that
 is positive, is charged once, spread over the scored steps
 (`evaluation.Evaluation.edge_charge`).
-A store left fuller earns nothing (owner, 2026-11-27). So ending at the start
+A store left fuller earns nothing. So ending at the start
 level is neutral: heat bought in the burn-in and run down in the window, or a
 store run down on the last scored evening, is paid for, and heat left over is
 not bought back. A policy that would end short pays the dearest price for it,
@@ -274,7 +272,7 @@ rung. Rule 23: every seed costs more than zero.
 
 `tests/hvac/test_hvac_reality.py` runs the cold review's eleven tests. Tests 2
 and 6 are restated as family properties. The results were measured with the
-tests' own helpers on 2026-12-09:
+tests' own helpers:
 
 | Test | Source | Result |
 |---|---|---|
@@ -310,7 +308,7 @@ load.
   forecasts carry their own error, not modelled.
 - The slab gives all its heat, the radiant share included, to the air node.
   In a room about half of a floor's or a ceiling's exchange is radiant, to the
-  surfaces (kept, owner 2026-11-25).
+  surfaces (kept).
 - One size for the heat source, whatever the water it makes; a heat pump's
   capacity moves with its supply and brine temperatures, not modelled.
 - The COP below W35. The ceiling's plan heats with supply water at 24 to 31 C
@@ -331,7 +329,7 @@ load.
   balance (hvac/experts.py), read on the 24 h mean or the forecast (channel 9).
 - The cascade rung has measured inner variables: the slab core (channel 3) or
   the return water (channel 4) [7, 12].
-- The night-charging rung (owner, 2026-11-25): Madrid charges its floors at
+- The night-charging rung: Madrid charges its floors at
   night on the cheap tariff and lets them release heat by day [14, p. 14]. The water runs only from 00:00 to 07:00, at a lift above the
   core that puts the day's balance heat in those 7 hours, and the lift is
   trimmed each day on the last day's occupied room mean, 1 K per K [11, p. 2],
@@ -354,8 +352,7 @@ load.
 - Its horizon must reach across a night to the next occupied day, at least 24
   h (96 steps), for night charging to show; the slab's time constant (150 min
   for its flux) sets how far ahead a supply move pays.
-- **The observation-only MPC** (`oracle.observation_only_mpc`; v1 item 5,
-  owner 2026-11-28) is the window planner fed the shared estimator's belief
+- **The observation-only MPC** (`oracle.observation_only_mpc`; v1 item 5) is the window planner fed the shared estimator's belief
   (`estimation.ObservationOnly`) over the mass, the slab core, the room and
   outdoor air and the weather's deviation, read from the room, outdoor and core
   sensors and the day-ahead forecast. The forecast is a function of the

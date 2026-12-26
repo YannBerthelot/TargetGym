@@ -39,10 +39,7 @@ from target_gym.plane.env import (
 )
 
 # Both panels come from target_gym.render_aircraft, the kit every aircraft
-# environment draws with. There used to be a second, older pygame scene in
-# rendering.py, kept on the grounds that it was faster per frame; nothing
-# imported it, and once the aircraft renderers were unified it was drawing in a
-# style that matched nothing else shipped, so it is gone.
+# environment draws with.
 from target_gym.plane.rendering_console import _render
 from target_gym.plane.stream_events import (
     carry,
@@ -166,11 +163,10 @@ class Airplane2D(
         # observe_wind=True  -> wind (wind_x, wind_z) is appended to the obs
         #                       (a fully-observable baseline / feedforward case).
         self.observe_wind = observe_wind
-        # Ten, not nine: the commanded airspeed is appended to the
-        # observation whether or not it is being scored, so the shape does not
-        # depend on a reward weight. Twelve with the wind sensor.
-        # Twelve with airspeed and normal acceleration, the air data and IRS
-        # readings an autopilot has (rule 16); fourteen with the wind sensor.
+        # The commanded airspeed is appended to the observation whether or not it is
+        # scored, so the shape does not depend on a reward weight. The observation holds
+        # ten fields, plus airspeed and normal acceleration, the air data and IRS
+        # readings an autopilot has (rule 16): twelve, fourteen with the wind sensor.
         self.obs_shape = (14,) if observe_wind else (12,)
         self.positions_history = []
         self.integration_method = integration_method
@@ -195,12 +191,11 @@ class Airplane2D(
             e_floor=band,
             e_tol=band,
             speed_band_cost=True,
-            # What the operator pays inside the bands, fuel and time by the
-            # cost index (owner, 2026-11-10; ``economy_cost``).
+            # What the operator pays inside the bands, fuel and time by the cost index
+            # (``economy_cost``).
             economy_weight=1.0,
-            # The bands cost nothing inside them; the economy term's best is
-            # not known until the oracle is rebuilt, so the floor stays at 0
-            # (never claimed reachable).
+            # The bands cost nothing inside them. The economy term's best is unknown, so
+            # the floor stays at 0 (never claimed reachable).
             rho_floor_tracking=0.0,
             rho_floor=0.0,
             # The ground is the one trip left (rule 14; REALITY.md finds no
@@ -426,8 +421,8 @@ class Airplane2D(
         )
 
     def restart_plant(self, key, state: PlaneState, params: PlaneParams):
-        """After a crash, the sortie's replacement (long-strata R8; owner,
-        2026-11-11): established in cruise, level at the sortie's assigned level
+        """After a crash, the sortie's replacement (long-strata R8):
+        established in cruise, level at the sortie's assigned level
         and with its mass, both of which the outside world keeps
         (``OUTSIDE_WORLD``), so two policies keep meeting the same sorties. The
         hour of ``restart_steps`` prices the gap. ``plane/REALITY.md`` names no
@@ -578,19 +573,13 @@ class PlaneSine(Airplane2D):
 
     @property
     def default_params(self) -> PlaneParams:
-        # The scored configuration. 480 steps is two periods of the 240 s
-        # sinusoid: the first sheds the initial transient, the second is what
-        # a bandwidth probe reads.
-        #
-        # The amplitude is set by the climb rate: amplitude A and period T
-        # command a peak vertical rate of 2*pi*A/T. 300 m peaks at 7.9 m/s,
-        # inside the aircraft's 14.6 m/s best sustained climb, so the response
-        # is limited by the closed loop, not by the actuator saturating.
-        #
-        # ``c_hold`` is the PID's hold-phase airspeed deviation on the
-        # sinusoid. The altitude floor is an earlier oracle's hold, kept
-        # because the 1 m barometric resolution is within 1.5x of it; rho is
-        # the current oracle's lowest per-seed hold, 0.5285 m, in floor units
+        # The scored configuration. 480 steps is two periods of the 240 s sinusoid: the
+        # first sheds the initial transient, the second is what a bandwidth probe reads.
+        # The amplitude sets the peak vertical rate 2*pi*A/T: 300 m gives 7.9 m/s,
+        # inside the 14.6 m/s best sustained climb, so the closed loop limits the
+        # response, not actuator saturation. ``c_hold`` is the PID's hold-phase airspeed
+        # deviation on the sinusoid. ``e_floor`` is within 1.5x of the 1 m barometric
+        # resolution. rho is the oracle's lowest per-seed hold, 0.5285 m, in floor units
         # (`scripts/measure_hold.py`).
         rho = (0.5285 / 1.26) ** 2
         return PlaneParams(

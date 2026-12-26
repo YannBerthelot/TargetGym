@@ -167,8 +167,7 @@ def tecs_step(p, state, h, h_dot, v, h_dem, v_dem, phi, xp):
     drag the throttle pays for ahead of the error it would cause.
 
     The throttle loop is the 4.0.9 port's (:func:`tecs_step_409`). The pitch
-    loop is ArduPilot master's ``AP_TECS::_update_pitch`` (owner, 2026-11-12;
-    plane/PHYSICS.md), whose three changes from 4.0.9 the long streams need:
+    loop is ArduPilot master's ``AP_TECS::_update_pitch`` (plane/PHYSICS.md), whose three changes from 4.0.9 the long streams need:
 
     - neither energy weight goes above 1, "to prevent instability" [SRC
       master]: 4.0.9's weight of 2 at TECS_SPDWEIGHT 0 doubles the height
@@ -271,15 +270,11 @@ def tecs_step(p, state, h, h_dot, v, h_dem, v_dem, phi, xp):
 
 
 # The airliner's numbers, from a flight test of the model at 230 m/s with no
-# turbulence, pitch holding the speed at a fixed throttle
-# (``scripts/tune_aircraft_guidance.py``). Full throttle climbs 10.2, 10.1 and
-# 7.9 m/s at 3500, 5500 and 7500 m, idle sinks 27, 25 and 23 m/s, and level
-# flight trims at 0.15 to 0.36 of the throttle action, which spans [-1, 1].
-# The climb limit is the highest altitude's, as ArduPilot's guide sets it
-# below what full throttle gives everywhere; the integrators take up the trim.
-# The time constant, damping and integrator gain are tuned on training seeds
-# with the pitch loop, and ``spd_weight`` is set per task, as the mission's
-# priority between height and speed.
+# turbulence (``scripts/tune_aircraft_guidance.py``). Full throttle climbs 10.2,
+# 10.1 and 7.9 m/s at 3500, 5500 and 7500 m; idle sinks 27, 25 and 23 m/s;
+# level flight trims at 0.15 to 0.36 of the throttle action (span [-1, 1]). The
+# climb limit is the highest altitude's (ArduPilot's guide). ``spd_weight`` is
+# set per task.
 AIRLINER = TECSParams(
     climb_max=8.0,
     sink_min=23.0,

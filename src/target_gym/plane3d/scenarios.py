@@ -30,8 +30,8 @@ SEVERE = 21.46 * FT
 #: quoted by secondary sources, plane/REALITY.md), 67 kt at 10 000 ft.
 MODERATE, STRONG = 30.0 * KT, 50.0 * KT
 
-# ---- The stream (docs/proposals/long-strata.md, draft 4, S1 and S1b) ----
-# Sources and searches: plane/REALITY.md, "The stream".
+# ---- The stream (docs/proposals/long-strata.md, S1 and S1b) ----
+# Sources: plane/REALITY.md, "The stream".
 #: Vectors in a stream, per hour: the window's one every 150 s as the mean
 #: (ours: ATC gives about two headings per aircraft per approach sector
 #: [PRINZO], but no source gives the time on frequency).
@@ -102,11 +102,10 @@ def _moderate_wind(fields):
 
 
 def heading_suite():
-    """No steady wind (owner, 2026-11-23): a vector is a heading flown at an
-    airspeed and a level [IFH ch. 7], which a uniform wind leaves as they
-    were, so the 30 and 50 kt scenarios this suite had cost what ``normal``
-    did, seed by seed (plane3d/PHYSICS.md). Their 0.3 of the weight went back
-    to ``normal`` and ``calm`` in those two's proportion, 0.16 and 0.14."""
+    """No steady wind: a vector is a heading flown at an airspeed and a level
+    [IFH ch. 7], which a uniform wind leaves unchanged, so a 30 or 50 kt scenario
+    would cost what ``normal`` does, seed by seed (plane3d/PHYSICS.md). The weight is split between ``normal`` and ``calm``,
+    0.51 and 0.44."""
     return _air(_heading_stream, normal=0.51, calm=0.44) + (
         Scenario(
             "severe_zone",
@@ -162,13 +161,12 @@ def racetrack_suite():
 
 
 def racetrack_evaluation() -> dict:
-    """What an evaluation reads (``evaluation.Evaluation``; owner, 2026-12-05,
-    "Charge the end energy"): the flight energy the aircraft ends the window
-    with against what it began with, charged or credited once at the fuel it
-    costs (``plane3d.hold.stored_value``), as pH's tanks are. Without it,
-    slowing down was credited as fuel once per window, the speed shed: 2.35 of
-    the observation-only MPC's 5.32 % saving on the probe of 2026-12-05. The
-    charge needs a step before the window, so the first step is unscored."""
+    """What an evaluation reads (``evaluation.Evaluation``): the flight energy the
+    aircraft ends the window with against what it began with, charged or
+    credited once at the fuel it costs (``plane3d.hold.stored_value``), as pH's
+    tanks are. Without it, slowing down would be credited as fuel once per
+    window. The charge needs a step before the window, so the first step is
+    unscored."""
     return dict(unscored_steps=1, edge_charge="stored_value", edge_credit=True)
 
 

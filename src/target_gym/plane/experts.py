@@ -20,12 +20,9 @@ from target_gym.plane.experts_tecs import (
 
 # ---------------------------------------------------------------------------
 # The expert: TECS, whose pitch demand the plant's inner loop holds (host NumPy
-# and jax.jit)
+# and jax.jit). It is what a fixed-wing autopilot flies for height and speed
+# (PX4, ArduPilot), and the 3D expert's longitudinal half (plane3d.experts).
 # ---------------------------------------------------------------------------
-#
-# What a fixed-wing autopilot flies for height and speed (PX4, ArduPilot), and
-# the 3D expert's longitudinal half with the same tuning (plane3d.experts).
-# The cascade above stays as the oracle's speed loop and hold.
 
 
 @struct.dataclass
@@ -51,7 +48,7 @@ class PlaneTECSState:
 #: ATC's level-off [AIM 4-4-10]: "attempt to climb/descend at a rate of between
 #: 500 and 1,500 fpm for the last 1,000 feet". The recipe flies the middle of
 #: that range, 1,000 fpm, as TECS_CLMB_MAX and TECS_SINK_MAX inside the last
-#: 1,000 ft (owner, 2026-12-06: plane_energy's expert levels off as AIM asks).
+#: 1,000 ft (``plane_energy``'s expert levels off as AIM asks).
 LEVEL_OFF_HEIGHT = 1000.0 * 0.3048
 LEVEL_OFF_RATE = 1000.0 * 0.3048 / 60.0
 

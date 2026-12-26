@@ -57,7 +57,7 @@ rod_worth(y) = -1500 pcm (y - sin(2 pi y) / (2 pi))
 `y` is how far in the rods are, as a fraction of the stroke. The curve is the
 integral worth of a cosine flux, so a shallow bank is worth little.
 
-**The core through its cycle** (owner, 2026-11-15). `c` is the fraction of the cycle
+**The core through its cycle**. `c` is the fraction of the cycle
 the core has burnt: where it stood at reset or its last refuelling, plus the burnup
 since, a ppm of boron being `1 / 1690` of the cycle. One coordinate moves the three
 numbers that follow the core's boron, in straight lines (`env.core_at`):
@@ -111,8 +111,7 @@ load moves power up the core, the direction Krsko describes. Boron enters no `ep
 it is uniform, and the APR1400 paper finds its effect on axial shape negligible.
 
 **Boron** is a feed and bleed of well-mixed coolant. A command joins a queue, and
-reaches the core `boron_delay` control steps later, a number of the family member
-(owner, 2026-11-25): the line's piping and the flow its operator runs set it, so it
+reaches the core `boron_delay` control steps later, a number of the family member: the line's piping and the flow its operator runs set it, so it
 is the same every day:
 
 ```
@@ -130,7 +129,7 @@ turbine taking `P_ref load`. Energy balance fixes steady power at the load. Ther
 states and xenon step explicitly, neutrons by TR-BDF2, 4 solves in each of 6 sub-steps
 of 5 s.
 
-**The turbine** (owner, 2026-11-15). The load is the turbine's, and the turbine's
+**The turbine**. The load is the turbine's, and the turbine's
 moves at the rate the third action asks for:
 
 ```
@@ -141,8 +140,7 @@ d(load)/dt = action x 5 %/min        never above the dispatch's plan,
 At +1 it follows the plan. After a trip's restart the fuel's conditioning ramps cap
 the loading until the turbine meets its plan (section 4, the stream).
 
-The turbine takes no more load than its valves pass wide open on the steam it has
-(owner, 2026-11-15). The steam is saturated at the steam generator's temperature,
+The turbine takes no more load than its valves pass wide open on the steam it has. The steam is saturated at the steam generator's temperature,
 a condensing turbine passes flow in proportion to its inlet pressure over the square
 root of its inlet temperature (Stodola's cone law), and wide open the valves pass
 105 % of rated flow at rated steam, the full-load program's 558.2 K (6.92 MPa):
@@ -160,8 +158,7 @@ Without it a planner free of Tavg's band loaded the turbine at 97 % of rated loa
 on steam 8 K colder than its program's, which no turbine takes.
 
 The turbine does not load while Tavg is 10 F (5.556 K) or more under its program
-at the turbine's load, and loads again once Tavg is back (interlock C-16; owner,
-2026-11-16). The stop holds the load: it does not unload the turbine, and a
+at the turbine's load, and loads again once Tavg is back (interlock C-16). The stop holds the load: it does not unload the turbine, and a
 turbine on a flat plan stays on it. It is the stop for a return to power on the
 moderator alone, faster than the dilution follows: at the start of the cycle, with
 the rods and the boron still, Tavg falls 109.6 K under its program per unit of
@@ -170,8 +167,7 @@ turbine by some 80 s, so a turbine loading at 5 %/min overshoots it by a few
 percent before it stops. Below about 96.5 % of load the stop comes before the
 valves' limit, and above it the valves' limit comes first.
 
-The steam generators' safety valves relieve the steam over their set pressure
-(owner, 2026-11-17): the lowest valve's 1176 psig, 8.21 MPa, which on the steam
+The steam generators' safety valves relieve the steam over their set pressure: the lowest valve's 1176 psig, 8.21 MPa, which on the steam
 curve above is 570.0 K. They are the heat sink when the reactor makes more heat
 than the turbine takes, so they bound how hot the primary can sit at part load:
 
@@ -270,7 +266,7 @@ peak after a scram falls short of the test band. Reported, not moved.
 | `T_avg_min`, `floor_allowed` | 556 K, 900 s | | The minimum temperature for criticality, 541 F at Salem, a limit with 15 min to act, not a trip. No EDF figure is public; the NRC copies could not be opened | ours |
 | `load_ramp_rate` | 2 %/min | | Top of OAPS's Mode A range | read |
 | `load_min`, `hold_range` | 0.5, 3 to 8 h | | The URD's cycle, Chari and Rohr (1997) | earlier |
-| `ramp_down_range` | 0.5 to 2 h on a load-follow day, never on the default baseload day | s | The default is the heaviest scenario, baseload (owner, 2026-11-27, the RL research review's H1); each load-follow scenario sets 0.5 to 2 h (`scenarios.WINDOW_DAY`) | ours |
+| `ramp_down_range` | 0.5 to 2 h on a load-follow day, never on the default baseload day | s | The default is the heaviest scenario, baseload; each load-follow scenario sets 0.5 to 2 h (`scenarios.WINDOW_DAY`) | ours |
 | `demand_theta`, `demand_sigma` | 300 s, 0.5 % | | A small frequency-control wobble | ours |
 | `burnup_range` | 2.3 to 3.3 | ppm/day | BEAVRS (MIT), Table 24: letdown 623 to 0 ppm over 52 to 326 EFPD in cycle 1 (2.27 a day), 918 to 104 ppm over 13 to 257 EFPD in cycle 2 (3.34 a day) | read |
 | `initial_tilts`, `initial_tilt_share` | ten pairs, 0.108 | | Yesterday's end-of-day iodine and xenon tilts, from the reference on training seeds, drawn on load following's share of days | derived |
@@ -326,7 +322,7 @@ with a small wobble.
 | 8 | hours until the planned ramp down starts, 0 once it has, 24 at most (the dispatch is day-ahead) |
 | 9 | hours until the planned ramp up starts, 0 once it has, 24 at most |
 | 10 | the recent power the starting xenon is balanced with (rule 16: operators know their power history); after a trip's restart, the power whose balance is the restart's xenon, 1 when it is above full power's |
-| 11 | the day's ramp rate, % of rated load a minute, as the dispatch gives it (owner, 2026-11-12) |
+| 11 | the day's ramp rate, % of rated load a minute, as the dispatch gives it |
 | 12 | the day's minimum load, a fraction of rated, as the dispatch gives it |
 | 13 | the fraction of its cycle the core has burnt, which the operator's curve book is indexed by |
 | 14 | the dispatch plan's load now, a fraction of rated: what the turbine may take, where observation 3 is what it takes |
@@ -375,23 +371,22 @@ its rate and depth, so it runs to its end through a switch, and the plan's clock
 rebased on each new day, so it stays exact however long the plant runs. A day drawn
 while one is under way, from its announcement to the end of its return ramp, is
 absorbed (ours), so a visit draws days faster than one a visit, at the rate that
-delivers one on average by the day's own shape (owner, 2026-11-11; `scenarios.py`):
+delivers one on average by the day's own shape (`scenarios.py`):
 1.21 a day for `edf_short_hold` to 1.77 for the Krško days, whose ramps keep the
 dispatch busy 13.75 h; one draw a visit would deliver 0.70 to 0.85 days a visit.
 Draws are memoryless, so about two visits in five bring no day and a quarter bring
 two or more. A scoring run pinned to a load-follow row is one long visit and draws
 at its own rate, 0.051 to 0.098 an hour, which delivers one day per 24 h there
-(`pinned_events_per_h`; owner, 2026-11-12). A stream starts with no day planned:
+(`pinned_events_per_h`). A stream starts with no day planned:
 nothing ahead and full load.
 
 Burnup runs as in a window and moves the core along its cycle, its coefficients
 with it. When the core reaches the end of its load-following range, 90 % of the
-cycle (`cycle_range`), the stream refuels it (`refuels`; owner, 2026-11-11 and
-2026-11-15): it is renewed at the range's start as at reset, uncharged, the outside
+cycle (`cycle_range`), the stream refuels it (`refuels`): it is renewed at the range's start as at reset, uncharged, the outside
 world carrying on, and burnup counts again from there. At 2.3 to 3.3 ppm a day the
 range lasts 460 to 660 days. A window never refuels.
 
-**The restart after a trip** (long-strata R8; owner, 2026-11-11 and 2026-11-12).
+**The restart after a trip** (long-strata R8).
 The trip's lump prices the dead time before the restart: 48 h after a scram
 (`restart_steps`, ours, inside APR1400's 22 to 70 h from the scram to the rods'
 withdrawal) and 6 h after a timed limit's hot standby (`standby_steps`, Doel-3's
@@ -511,7 +506,7 @@ burnup earlier days left undiluted, 0 to 1 day of it, 0 to 0.8 K. Burnup's bite 
 small within a day (0.56 to 0.8 K of Tavg at the BEAVRS rates), so it matters mostly
 together with that carried debt.
 
-**Retired tests (owner, 2026-11-08, TESTING.md section 10).** The scram's peak
+**Retired tests.** The scram's peak
 xenon worth (the task has no scram; the load cut's swing is tested against Krsko
 instead), and two tests of the old scorer: its written exception for the winning
 null (acceptance, J2, still checks the nulls) and its move detector.
@@ -522,7 +517,7 @@ null (acceptance, J2, still checks the nulls) and its move detector.
 
 The expert is the reference: the Westinghouse procedure (Krsko, NENE 2022, section 3;
 KNS 18A-534), kept over EDF's Mode A, which loses to the null on these days (D8), run
-from the operator's curve book at the day's cycle point (owner, 2026-11-15). Bank D
+from the operator's curve book at the day's cycle point. Bank D
 holds the axial offset and never sits deeper than its insertion limit. Boron trims
 Tavg, fed forward from the day's plan and from the operator's tool for xenon and the
 fuel's burnup. The turbine loads at the rate the boron line carries. The owner
@@ -530,7 +525,7 @@ adopted the procedure on 2026-11-08, on condition it keeps the insertion limit.
 
 **From the curve book.** The reference reads the core's cycle point (observation 13)
 and takes that point's boron worth and moderator coefficient off its curve book
-(`experts.curve_book`). The recipe measures the book (owner, 2026-11-25), as a
+(`experts.curve_book`). The recipe measures the book, as a
 reload's startup physics tests do (ANSI/ANS-19.6.1), at power at the two ends of the
 load-following range (0 and 90 % of the cycle). A dilution bump at fixed rods reads K
 of Tavg per ppm. A 30-step rod bump at fixed boron, read against the rods' calibrated
@@ -543,7 +538,7 @@ plant it reads -11.90 and -55.10 pcm/K (the plant's -12.0 and -55.2) and -7.99 a
 moderator coefficient 25 % too negative, because the swing also moves the axial
 tilt's reactivity.
 
-**The rod bump's size (owner, 2026-11-27).** A bump test must not carry the process
+**The rod bump's size.** A bump test must not carry the process
 past an operating limit (Instrumentation Tools, "Process Control Loop Testing",
 2019). So the operator watches Tavg against its floor during each rod bump
 (`reactor_ladder.rod_bump`). A bump that crosses the floor is stopped there and
@@ -553,7 +548,7 @@ family sweep drew, 30 steps at half load take Tavg 11 K under the floor for long
 than its allowance. On the shipped member no bump crosses the floor (the closest
 stays 1.1 K above it), so its bumps run at full size.
 
-**Rods on Tavg past its dead band: tried, set aside (2026-11-25).** Tavg overshoots
+**Rods on Tavg past its dead band: not used.** Tavg overshoots
 its program by 3 to 4 K at the end of a third of the load-follow days' ramps up.
 Rods on Tavg past its 1.6 K dead band, with no feedforward boration while the rods
 carry a ramp down, lost the offset on 20 seeds: on every load-follow day it spent
@@ -561,10 +556,9 @@ over an hour outside its band, because the rods are the procedure's only actuato
 it. Engaging the rods only near the limits (the DNB margin, the loading stop) and the
 ladder's published structure (rods always on Tavg, boron on the offset) lost it too,
 and each tripped a fast return. Deferring the boration alone made fast returns run
-hotter. None of these ships: the reference frozen on 2026-11-29 keeps the procedure,
-its overshoot included.
+hotter. None of these ships: the reference keeps the procedure, its overshoot included.
 
-**The turbine's thresholds, by a rule (owner, 2026-11-25).** `on_plan`, `reload_band`
+**The turbine's thresholds, by a rule.** `on_plan`, `reload_band`
 and `restart_drop` are set by a rule fixed before the recipe's run, in standard
 deviations of the turbine's load read off its plan on a calm day, which the recipe
 measures (0.005025): on its plan within 2, reloading past 10, and a restart a fall of
@@ -630,7 +624,7 @@ offset on its reference (OAPS, section 3.1). What a planner gains over it is the
 task's room, and the family's own account of what a predictive assistant adds
 (REALITY.md section 3).
 
-**The rods' action band (owner, 2026-11-08), fixed before any rerun.** On a baseload
+**The rods' action band, fixed before any rerun.** On a baseload
 day a plant's rods sit still: the target band is a limit operators keep, and they move
 bank D only when the offset heads for it. Without a band the rods chase the
 frequency-control wobble and the sensor noise, 30 to 38 steps a day with the offset
@@ -643,7 +637,7 @@ Krsko and the Westinghouse specifications (section 4), and past it the error is 
 excess. **ours,** family range 0 to 0.05, chosen at half, and not to be adjusted
 after results (J1).
 
-**Rods on Tavg through a fast ramp (owner, 2026-11-10), fixed before any rerun.** On
+**Rods on Tavg through a fast ramp, fixed before any rerun.** On
 the start-of-cycle core a load cut releases about 820 pcm of Doppler and moderator
 feedback per 50 % of load, and boron moves at most 32 to 35 pcm a minute, so a
 5 %/min ramp outruns it: with the rods on the offset, Tavg ran 20 to 29 K hot and the
@@ -666,7 +660,7 @@ the planned load rate, is within the line's full dilution (`dilution_flow /
 primary_mass * boron`) or full boration (`boration_flow / primary_mass * (acid -
 boron)`), at the boronmeter's reading.
 
-**The xenon tool's play (owner, 2026-11-10), fixed before any rerun.** The rule: a
+**The xenon tool's play, fixed before any rerun.** The rule: a
 controller acts on what the cost charges and on what predicts a charge, never on a
 deviation that is free. Without play the xenon tool breaks it on baseload: it moves
 13.6 ppm of boron, $90 of effluent a day, to cancel a xenon drift that left alone
@@ -683,7 +677,7 @@ the tool acts before the edge, not after it. No new number: the dead band, the l
 and the plant's two worths are all set elsewhere. Every rung of the ladder uses the
 same tool, so the comparison between rungs stays fair.
 
-**Each day's dispatch (owner, 2026-11-11 and 2026-11-12).** The reference reads the
+**Each day's dispatch.** The reference reads the
 dispatch on its first step and again whenever the hours ahead show a new day once
 the day it holds has ended, as an operator reads each day's program when it comes,
 and plans with the day's own rate and minimum (observations 11 and 12). A ramp the
@@ -692,7 +686,7 @@ done rather than starting now. Read only on the first step at the default 2 %/mi
 down to 50 %, it missed a stream's later days and fed forward ramps the plant did
 not run on Krsko's and the EUR's days, and tripped.
 
-**The load the turbine takes (owner, 2026-11-12).** After a trip's restart the
+**The load the turbine takes.** After a trip's restart the
 turbine reloads (section 4, the stream) and does not follow the plan until it meets
 it, so the reference feeds forward the load the turbine will take, not the plan: a
 day announced just before a trip would otherwise make it borate for a ramp down the
@@ -723,6 +717,15 @@ which is what the recorded baselines use.
 
 <!-- END GENERATED FACTS -->
 
+## Numerics
+
+A control step applies the action for `Reactor.control_period` = 6 physics sub-steps
+of 5 s, so 30 s. `Reactor.control_period` is a class constant, so JIT treats it as
+static. At 60 s the rod program's slowest speed overshoots its dead band and the
+rods limit-cycle. Each sub-step takes 4 inner solves. Past about 1.25 s a solve
+misses the prompt jump, and at 2.5 s inserting rods raises power. `state.time` and
+`max_steps_in_episode` count control steps. `state.physics_time` counts sub-steps.
+
 ## Reward (version 2), in dollars per 30 s control step
 
 `compute_reward = -(tracking + running + failure)`, with Tavg past the dead band on
@@ -735,8 +738,8 @@ charges its 5 s and `step_env` sums the six (docs/reward-shaping.md).
 | `e_floor` | 0.05 K | the RTD reading's resolution, about its 0.045 K scatter: a documented minimum, not a certified floor |
 | `e_tol` | 1.6 K | the black rods' dead band: EDF's rods move only past 1.6 C off program (IAEA NP-T-3.23, annex II-5.1). CEA's papers on Mode G's R group give 0.8 C with slow motion up to 1.7 C |
 | `tracking_exponent` | 1 | linear, as lost output is |
-| `imbalance_multiple` | 0.0023 per K of `spot_price_per_MWh` on `P_electric_GW` | Off program, steam conditions cost output. The relative Carnot slope at 547 K steam and 305 K condenser is 305 / (547 x 242) = 0.23 %/K. At spot, $80/MWh (PJM's 2022 real-time load-weighted average was $80.14, its IMM report of January 2023), on `P_electric_GW` = 1.0 GW, a third of the 3 GW thermal, that is 80 x 1000 x 0.0023 = $184/h per K, so **$1.533 per K over a 30 s step**, priced at spot as every other lost output is (owner, 2026-11-28; PJM's real-time ran 1.01 to 1.06 of its day-ahead in 2022). It prices a hot plant as a cold one, which the slope does not say: the band is a procedure band both cited procedures keep on either side (IAEA NP-T-3.23 annex II-5.1; NRC HRTD 8.1), priced like the offset band by the output it costs (physics review, finding 1; owner, 2026-11-10) |
-| `rod_step_price` | $0 per step | no published price for a rod step was found, only the mechanisms' design lives (AP1000's 9 million steps; owner, 2026-11-28). Rod travel, the steps the rods actually moved, is still counted (`rod_moved`), and the card reports it |
+| `imbalance_multiple` | 0.0023 per K of `spot_price_per_MWh` on `P_electric_GW` | Off program, steam conditions cost output. The relative Carnot slope at 547 K steam and 305 K condenser is 305 / (547 x 242) = 0.23 %/K. At spot, $80/MWh (PJM's 2022 real-time load-weighted average was $80.14, its IMM report of January 2023), on `P_electric_GW` = 1.0 GW, a third of the 3 GW thermal, that is 80 x 1000 x 0.0023 = $184/h per K, so **$1.533 per K over a 30 s step**, priced at spot as every other lost output is (PJM's real-time ran 1.01 to 1.06 of its day-ahead in 2022). It prices a hot plant as a cold one, which the slope does not say: the band is a procedure band both cited procedures keep on either side (IAEA NP-T-3.23 annex II-5.1; NRC HRTD 8.1), priced like the offset band by the output it costs (physics review, finding 1) |
+| `rod_step_price` | $0 per step | no published price for a rod step was found, only the mechanisms' design lives (AP1000's 9 million steps). Rod travel, the steps the rods actually moved, is still counted (`rod_moved`), and the card reports it |
 | `ao_band`, `ao_ref` | 0.05, 0 | the target band: 5 % of rated delta I either side of the target at every power (EDF's 0.05, IAEA NP-T-3.23, annex II-4.3; Krsko's 5 %; NUREG-1431's figure draws the band 10 % wide at every power). The target is the offset at full power, xenon balanced, rods out, times the power: 0 in this core |
 | `ao_allowed`, `ao_half_power`, `ao_free_power`, `derate_to`, `derate_price_per_MWh` | 3600 s, 0.5, 0.15, 0.5, $80/MWh | the penalty clock: a second a second at 50 % of rated power and above, half a second from 15 % to 50 %, none below; 1 h in 24 h, then a reduction to 50 %, its lost output priced at $80/MWh (inside the family's $80 to $100) on `P_electric_GW` (NUREG-1431 Rev. 3.0, B 3.2.3A, Notes 2 and 3, Required Action C.1) |
 | `ao_strict_power`, `ao_strict_allowed` | 0.9, 1800 s | at 90 % and above the flux difference must be in its band: 15 min to restore it and 15 min to be under 90 %, then that reduction's lost output (the same bases, Required Actions A.1 and B.1) |
@@ -746,17 +749,17 @@ charges its 5 s and `step_env` sums the six (docs/reward-shaping.md).
 | `effluent_price` | $0.0628 per kg injected | Every kg injected displaces a kg to treat (OAPS). Boiling it off takes 2.26 MJ/kg, 0.628 kWh, at $100/MWh: inside what US plants paid to process liquid radwaste, $0.15 a gallon at one station's contract to $0.60 for a filter and demineralizer system, typically under $0.25 all included (EPRI 1011728, 2005, pp. 3-4 and 3-15), $0.040 to $0.159 per kg |
 | `failure_cost` | 666.67 $ per step | a step of lost production: 1 GWe at $80/MWh, inside the family's $80 to $100 |
 | `restart_steps` | 5760 (48 h) | a scram's dead time, **ours,** inside APR1400's 22 to 70 h from the scram to the rods' withdrawal for the restart (KNS 20A-065). The reload after it is played out and charged in tracking |
-| `standby_steps` | 720 (6 h) | hot standby's dead time after a timed limit's overrun: Doel-3's time down (INIS 1ypr9-dk595); the reload after it is played out (owner, 2026-11-12) |
+| `standby_steps` | 720 (6 h) | hot standby's dead time after a timed limit's overrun: Doel-3's time down (INIS 1ypr9-dk595); the reload after it is played out |
 | `restart_load` | 0.15 | the load a restart comes back at: Doel-3 held its return at 15 % after a 6 h scram, its offset off band from the xenon the shutdown built (INIS 1ypr9-dk595) |
 | `reload_knee`, `reload_rate` | 0.5, 3 %/h | the turbine's reload above 50 % of rated power: KEPCO NF's fuel conditioning guideline, 3 %/h above a 50 % threshold, 2 to 4 %/h tested (KNS 15A-200); 3 %/h above the threshold at most plants (EPRI, REALITY.md [ST2], [ST3]) |
-| `reload_fast_rate` | 15 %/h | the reload below the knee: Exelon's practice of about 15 %/h below its threshold (REALITY.md [ST3]); KNS 15A-200 finds the rate there does not matter to the fuel (5 to 50 %/h tested). From 15 % the reload takes 19 h, Doel-3's 18 h. At the 50 %/h "no limit" KNS 15A-200 simulates, the turbine loads faster than boron can follow and the expert re-trips on Tavg's floor after every scram, so the practice rate is used (owner, 2026-11-12) |
+| `reload_fast_rate` | 15 %/h | the reload below the knee: Exelon's practice of about 15 %/h below its threshold (REALITY.md [ST3]); KNS 15A-200 finds the rate there does not matter to the fuel (5 to 50 %/h tested). From 15 % the reload takes 19 h, Doel-3's 18 h. At the 50 %/h "no limit" KNS 15A-200 simulates, the turbine loads faster than boron can follow and the expert re-trips on Tavg's floor after every scram, so the practice rate is used |
 
 A step at the floor costs `rho_floor_tracking`, $0.0767: the price per K over the 30
 s step, times `e_floor`.
 
 **The end charge.** A scored run (`scoring_runs`) is charged what its core's stock
 lost from the reset to its last step, and credited what it gained, spread over the
-run's steps (owner, 2026-11-28). The stock is the boron the core owes
+run's steps. The stock is the boron the core owes
 (`env.owed_dilution`): the dilution that brings Tavg back on its program with the
 rods at their park, at the core's own coefficients (the fuel's and the moderator's
 together, since at a held power the fuel's temperature moves with the coolant's)

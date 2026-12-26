@@ -89,7 +89,7 @@ class BatteryParams(EnvParams):
     T_bms_curve: float = 25.0  # degC
     #: Where the BMS recalibrates on the OCV, true SoC: the LFP plateau runs from
     #: roughly 20 % to 80 % (ARX-LFP), and past either end the curve's knee lets
-    #: the BMS correct its estimate (owner, 2026-11-11). A stream sets them; a
+    #: the BMS correct its estimate. A stream sets them; a
     #: window's (-1, 2) are never reached, so its estimate drifts from the reset.
     knee_soc: Tuple[float, float] = (-1.0, 2.0)
 
@@ -147,56 +147,6 @@ class BatteryParams(EnvParams):
     # read them. The meter's scatter (PHYSICS.md, Readings).
     e_floor: float = 330.0  # W
     precision_floor: float = 330.0  # W
-
-
-#: Units of the BatteryParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "power_max": "W",
-    "energy_capacity": "J",
-    "round_trip_efficiency": "-",
-    "cell_capacity_Ah": "A h",
-    "cell_nominal_V": "V",
-    "cell_resistance": "ohm",
-    "V_cell_min": "V",
-    "V_cell_max": "V",
-    "T_charge_min": "degC",
-    "T_charge_max": "degC",
-    "T_discharge_min": "degC",
-    "T_discharge_max": "degC",
-    "ocv_plateau_slope": "V",
-    "ocv_knee_width": "-",
-    "T_cell_start": "degC",
-    "soc_error_std": "-",
-    "soc_drift_rate": "1/s",
-    "soc_temp_coeff": "1/degC",
-    "T_bms_curve": "degC",
-    "knee_soc": "-",
-    "reserve_fraction": "-",
-    "volume_hours": "h",
-    "recovery_fraction": "-",
-    "period_seconds": "s",
-    "gate_closure_seconds": "s",
-    "unavailable_fraction": "-",
-    "shortfall_tolerance": "W",
-    "signal_interval": "s",
-    "signal_tau": "s",
-    "signal_std": "-",
-    "neutrality_tau": "s",
-    "price_base": "GBP/MWh",
-    "price_event_range": "GBP/MWh",
-    "price_event_periods": "periods",
-    "price_event_first": "period",
-    "availability_price": "GBP/(MW h)",
-    "bias_pu_range": "-",
-    "bias_duration_range": "s",
-    "window_events": "-",
-    "price_ring": "-",
-    "reward_version": "-",
-    "restart_steps": "steps",
-    "failure_cost": "GBP",
-    "e_floor": "W",
-    "precision_floor": "W",
-}
 
 
 @struct.dataclass
@@ -477,7 +427,7 @@ def compute_next_state(
 
     # The BMS recalibrates on the OCV once the cells leave the plateau: the error
     # is drawn afresh from the family's spread as they enter a knee, and the
-    # drift counts from the last step there (owner, 2026-11-11).
+    # drift counts from the last step there.
     lo_knee, hi_knee = p.knee_soc
     in_knee = (soc <= lo_knee) | (soc >= hi_knee)
     entered = in_knee & (state.soc > lo_knee) & (state.soc < hi_knee)

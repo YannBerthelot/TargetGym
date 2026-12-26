@@ -19,7 +19,7 @@ charter Amendment 3), run by ``target_gym.oracles.controller.Oracle``:
 - limit: the trip temperature on every visited state, elastic at the trip cost
   per kelvin (T3).
 
-Version 6 (2026-12-06): the objective follows the score to kg of polymer.
+The objective follows the score: kg of polymer.
 """
 
 import math
@@ -123,10 +123,9 @@ def observed(params) -> dict:
     its steps, none where the day has no such event). The feed's wander, held
     still in the model, is read as part of the feed's warming, whose walk adds
     a variance reaching the wander's amplitude squared over a quarter of its
-    period: the wander is a coherent drift, and a walk sized to its rate a step
-    (or its phase walked) left the filter's temperature 0.44 K off at a stated
-    0.11 on a normal day (validation seed 300, filter alone along the
-    reference's episode); this one, 0.17 K at a stated 0.18 (2026-12-05)."""
+    period: the wander is a coherent drift, so a walk sized to its rate a step
+    (or its phase walked) would leave the filter's temperature off by several
+    stated deviations."""
     p = params
     steps = float(p.max_steps_in_episode)
     span = float(p.I_f_max - p.I_f_min)
@@ -168,7 +167,7 @@ class WarmUp:
     calls after a reset: the initiator pump stays where the observation shows it
     (obs 1, percent of its span). Each reset holds its own plant's steady feed,
     which the filter's mean reset does not know: planned from that mean, the
-    first moves under-fed the reactor out of the band within 13 s (2026-12-06)."""
+    first moves would under-feed the reactor out of the band within 13 s."""
 
     def __init__(self, planner, steps: int):
         self.planner, self.steps, self.calls = planner, int(steps), 0

@@ -1,6 +1,11 @@
 {
  "task": "ph_neutralization",
  "commit": "419c388a7b7681d22fed2fbbb91285a51f010cf9",
+ "transfer_parts": {
+  "catalogue": "4e327f6a3a505759",
+  "hidden": "c2a8852b818ce978",
+  "reference": "0c655528f030a07d"
+ },
  "design": {
   "reference": {
    "mean": 0.06989090628366265,

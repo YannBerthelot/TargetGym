@@ -23,27 +23,33 @@ Writing results
 Training happens outside this package: the dependency runs one way, from the
 RL library to here, so that installing TargetGym never drags in an RL framework.
 A runner calls :func:`record_result` with what it measured and this module
-stamps the provenance:
+stamps the provenance.
 
+On a scored task the result is ``tg.score``'s comparison with the frozen
+reference (docs/rl-protocol.md, section 4), passed whole as ``score``. It is
+stamped with the task's v1 parts (``v1.manifest``: plant, scoring and
+reference), so a change to any of them marks it stale::
+
+    import target_gym as tg
     from target_gym.rl_results import record_result
 
+    result = tg.score("cstr", policies)     # one policy per training run
     record_result(
-        env="plane",
-        algorithm="SAC",
+        env="cstr",
+        algorithm="PPO",
         library="ajax",
         library_version=ajax.__version__,
-        returns=[...],          # one episode return per seed
-        episode_steps=280,      # plane's scored episode
-        total_timesteps=1_000_000,
-        config={"n_envs": 64, "lr": 3e-4, ...},
+        total_timesteps=204_800,
+        config={"n_envs": 16, "gamma": 0.99},
+        score=result,
     )
 
-A result on the charter's protocol (docs/rl-protocol.md, section 4) also passes
-``costs``, each scenario's cost per step on each of ``seeds`` (the scoring seeds),
-one row per training run. It is stamped with the charter's fingerprints of the
-reference it is read against (``charter.current``: the env version and the anchor
-part's fingerprint), so a re-record of the reference marks it stale too, and
-``scoring.headline`` reads it against the record's anchor line.
+The older tracking protocol records ``returns``, one undiscounted return per
+seed over the environment's own episode (``episode_steps``, the scored
+configuration's ``max_steps_in_episode``: 1800 on plane), and may pass
+``costs``, each scenario's cost per step on each of ``seeds``, one row per
+training run, stamped with the charter's fingerprints of the reference it is
+read against (``charter.current``), which only tasks with a charter record have.
 
 ``config`` is free-form and is stored verbatim. It is not fingerprinted: two
 runs of the same agent at different learning rates are different *results*, not
@@ -96,9 +102,9 @@ def record_result(
     env: str,
     algorithm: str,
     library: str,
-    returns: Iterable[float],
-    episode_steps: int,
-    total_timesteps: int,
+    returns: Iterable[float] | None = None,
+    episode_steps: int | None = None,
+    total_timesteps: int | None = None,
     config: dict[str, Any] | None = None,
     library_version: str | None = None,
     tag: str | None = None,
@@ -106,8 +112,16 @@ def record_result(
     expert_based: bool = False,
     costs: dict[str, list[list[float]]] | None = None,
     seeds: list[int] | None = None,
+    score: dict | None = None,
 ) -> dict:
     """Stamp a measured result with its provenance and store it.
+
+    ``score`` is ``tg.score``'s result for this task, the comparison with its
+    frozen reference: kept with the task's v1 parts (``v1.manifest``), so a
+    change to its plant, scoring or reference marks it stale. ``ValueError``
+    for a score of another task or one that leaves out a scenario the score
+    weighs. With a score, ``returns`` may be left out (none are stored) and
+    ``episode_steps`` defaults to the environment's own episode.
 
     ``returns`` is one undiscounted episode return per seed, measured the same
     way the shipped baselines are, so the numbers sit in the same column as the
@@ -126,9 +140,15 @@ def record_result(
 
     if env not in REGISTRY:
         raise KeyError(f"unknown environment {env!r}")
-    values = [float(v) for v in returns]
-    if not values:
+    if total_timesteps is None:
+        raise ValueError(f"{env}/{algorithm}: total_timesteps not given")
+    values = [float(v) for v in returns or ()]
+    if not values and score is None:
         raise ValueError(f"{env}/{algorithm}: no returns given")
+    if episode_steps is None:
+        if score is None:
+            raise ValueError(f"{env}/{algorithm}: episode_steps not given")
+        episode_steps = int(REGISTRY[env].make_test_params().max_steps_in_episode)
 
     record = {
         "env": env,
@@ -153,6 +173,8 @@ def record_result(
 
     if costs is not None:
         record |= _charter_costs(env, costs, seeds)
+    if score is not None:
+        record |= _scored(env, score)
 
     results = load_results()
     results[result_key(env, algorithm, tag)] = record
@@ -194,10 +216,63 @@ def _charter_costs(env: str, costs: dict, seeds) -> dict:
     return {"costs": rows, "seeds": seeds, "charter": _charter_stamp(env)}
 
 
+#: What a record keeps of ``tg.score``'s result: the headline and its rows,
+#: not the card's recorded lines.
+SCORE_KEYS = (
+    "task",
+    "seeds",
+    "saving",
+    "saving_ci",
+    "run_savings",
+    "per_scenario",
+    "worst",
+    "probability_of_improvement",
+    "ties",
+    "scenarios",
+    "read_state",
+    "reference",
+    "days",
+)
+
+
+def _v1_stamp(env: str) -> dict:
+    from target_gym import v1
+
+    now = v1.manifest(env)
+    return {"stamp": now["stamp"], "parts": now["parts"]}
+
+
+def _plain(value):
+    """``value`` as JSON has it: NumPy scalars and arrays as Python ones."""
+    import numpy as np
+
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    raise TypeError(f"{type(value).__name__} is not JSON")
+
+
+def _scored(env: str, score: dict) -> dict:
+    """The fields of a record from ``tg.score``'s ``score``, checked against
+    the task's scenarios, with the task's v1 parts."""
+    from target_gym import certified
+
+    if score.get("task") != env:
+        raise ValueError(f"a score of {score.get('task')!r} recorded as {env!r}")
+    names = list(certified.weights(env))
+    got = [row["scenario"] for row in score.get("scenarios", ())]
+    if sorted(got) != sorted(names):
+        raise ValueError(f"{env}: the score covers {sorted(got)}, not {sorted(names)}")
+    kept = {k: score[k] for k in SCORE_KEYS if k in score}
+    kept = json.loads(json.dumps(kept, default=_plain))
+    return {"score": kept, "v1": _v1_stamp(env)}
+
+
 def is_current(record: dict) -> bool:
     """Whether a record still describes the environment as it stands now, if its
-    agent ran the expert, that expert, and, on the charter's protocol, the
-    reference it is read against."""
+    agent ran the expert, that expert, on the charter's protocol, the
+    reference it is read against, and for a score, the task's v1 parts."""
     from target_gym.registry import REGISTRY
 
     spec = REGISTRY.get(record["env"])
@@ -205,6 +280,9 @@ def is_current(record: dict) -> bool:
         return False
     expert = record.get("expert_fingerprint")
     if expert is not None and expert != expert_fingerprint(spec):
+        return False
+    scored = record.get("v1")
+    if scored is not None and scored != _v1_stamp(record["env"]):
         return False
     stamp = record.get("charter")
     return stamp is None or stamp == _charter_stamp(record["env"])

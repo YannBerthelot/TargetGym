@@ -12,7 +12,7 @@ An operator runs a binary splitter, Skogestad's Column A with its drums, for wha
 
 ## The score
 
-The cost is in kmol of boilup, averaged over each whole episode. The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
+The cost is in kmol of boilup, averaged over each whole episode. The score is the saving over the reference, 1 - J / J_reference, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
 
 | Scenario | Weight | What it is |
 |---|---|---|
@@ -23,9 +23,9 @@ The cost is in kmol of boilup, averaged over each whole episode. The score is th
 
 ## Baselines
 
-The expert is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
+The reference is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `b97a7e0450` (distillation-v9). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `b97a7e0450` (distillation-v9). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 40 for a line on every seed (4 scenarios of 10 seeds) and of 1200 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (kmol of boilup a step) | Saving | Interval | `normal` | `feed_rate_step` | `feed_composition_step` | `both_steps` | Trips |
 |---|---|---|---|---|---|---|---|---|
@@ -52,7 +52,7 @@ Where the saving comes from: each cost term's mean a step, in kmol of boilup, ea
 | Bottoms over spec, reprocessed | 0 | 2.4e-05 | -0.0 % |
 | Total | 3.748 | 3.499 | +100.0 % |
 
-The room, the best line's saving over the expert, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+The room, the best line's saving over the reference, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
 ## Prices
 

@@ -1,5 +1,5 @@
-"""The hold's job on ``plane3d_racetrack`` (owner's decision, 2026-11-23;
-plane3d/PHYSICS.md and REALITY.md): the speed the aircraft holds at, the
+"""The hold's job on ``plane3d_racetrack`` (plane3d/PHYSICS.md and
+REALITY.md): the speed the aircraft holds at, the
 maximum holding airspeed, and the fuel the hold costs.
 
 Kept out of ``env.py``, which the patrol family's fingerprints read: a change
@@ -83,8 +83,8 @@ def energy_price(tas, z, params):
 
 
 def stored_value(state, params):
-    """The flight energy the aircraft holds, in kg of fuel (owner, 2026-12-05:
-    the end energy is charged, both ways, ``evaluation.Evaluation``): the
+    """The flight energy the aircraft holds, in kg of fuel (the end energy
+    is charged, both ways, ``evaluation.Evaluation``): the
     window's mass times ``g z + V^2 / 2``, V the true airspeed in the steady
     wind (a gust is the air's), at ``energy_price`` for the hold's level and
     the assigned speed of that mass. Energy is what thrust buys and what slowing

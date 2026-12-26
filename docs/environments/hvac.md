@@ -76,9 +76,9 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Baselines
 
-The expert is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
+The reference is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `847ed54820` (hvac-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `847ed54820` (hvac-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds) and of 900 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | `shoulder_season` | `cold_snap` | Trips |
 |---|---|---|---|---|---|---|---|
@@ -91,6 +91,8 @@ Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `847ed5482
 PPO trained 30 runs of 204,800 steps in 188 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
 SAC trained 30 runs of 204,800 steps in 10303.7 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The record does not name the Python and the JAX its lines ran on.
 
 The room, the best line's saving over the expert, is +20.5 % [+16.5 %, +24.4 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 

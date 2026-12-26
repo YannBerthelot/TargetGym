@@ -5,7 +5,7 @@ grid signals or prices. The property of interest is a state of charge (SoC) that
 nobody measures directly: the battery management system (BMS) estimates it.
 
 Every item below names its source, with the tag used in the Sources list at the
-end. All sources were fetched twice on 2026-11-08 and said the same thing both
+end. All sources were fetched twice and said the same thing both
 times, except where marked otherwise. Numbers are the sources' own.
 
 ## 1. What the operator, plant controller or EMS reads

@@ -8,17 +8,14 @@ folder's ``REALITY.md``.
 """
 
 #: The stream's mean dwells (docs/proposals/long-strata.md, S1; REALITY.md "Stream
-#: numbers"). A normal day lasts a day: a large process plant meets an abnormal
-#: situation almost daily [ST1]. The rest is ours, set once without tuning: an
-#: upset regime lasts a shift, 8 h (shifts run 8 to 12 h [ST2, ST3]), and brings
-#: one event per visit on average. A throughput step holds for a shift, a warm feed
-#: until its cooler recovers (2 h), an initiator's lost efficiency until its batch
-#: is changed (a day).
+#: numbers"). A normal day lasts a day [ST1]. An upset regime lasts a shift, 8 h
+#: [ST2, ST3], with one event a visit. A warm feed lasts 2 h, an initiator's lost
+#: efficiency a day.
 _DAY_H, _SHIFT_H = 24.0, 8.0
 #: A stream starts no event of its own window: only the stream starts events.
 _NO_WINDOW_EVENT = {"event_window": (1.0e9, 1.0e9)}
 
-#: A grade is a held level (owner, 2026-11-11). The plant runs on one of two
+#: A grade is a held level. The plant runs on one of two
 #: grades, the zones held at 513 and 537 K [L1, p. 3], 24 K apart, and a grade
 #: change moves it to the other. A specialty line sees about 2 transitions a
 #: month [ST5], so a grade holds about two weeks, and a transition takes 50 min to

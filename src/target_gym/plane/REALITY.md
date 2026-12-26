@@ -303,7 +303,7 @@ lookups; each figure below was fetched a second time, as noted. Arithmetic marke
 ### The restart after a trip
 
 No source above or in this record describes a trip that ends a flight, so none
-names a post-trip state. The owner's call (2026-11-11): a crash loses the sortie,
+names a post-trip state. A crash loses the sortie,
 and the plant restarts as the sortie's replacement, established in cruise; the hour
 of `restart_steps` prices the gap. Since the sortie's level and mass are the outside
 world in a stream, the replacement flies at them.

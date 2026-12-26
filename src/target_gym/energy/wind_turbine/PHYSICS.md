@@ -55,7 +55,7 @@ wind it sees, the free wind less the tower top's velocity:
     v         = V + SF[u] + gust,   u the hub's turbulence about the mean V
     SF(s)     = (sqrt2 + b s) / ((sqrt2 + b sqrt(a) s)(1 + b s / sqrt(a))),  b = 1.3 R / V,  a = 0.55   ([S24])
 
-**Dynamic inflow** (owner, 2026-11-08). The tables hold equilibrium induction, so
+**Dynamic inflow**. The tables hold equilibrium induction, so
 the rotor-average induced velocity w_i (the state's `w_induced`) is a state that lags its quasi-steady value
 `w_qs` by Oye's tau1, as OpenFAST's DBEMT writes it [S22]. The tables are read at the
 wind that gives the rotor plane its lagging inflow, so a wind or pitch step changes
@@ -85,7 +85,7 @@ their value at zero frequency, 4 sigma^2 T). A scenario may add one extreme oper
 gust, with IEC's magnitude and shape over 10.5 s [S13], or a 10 % curtailment, each at a
 time the seed draws.
 
-**The wind the rotor sees** (owner, 2026-11-23). A 126 m rotor averages the turbulence
+**The wind the rotor sees**. A 126 m rotor averages the turbulence
 over its disc: the hub's deviation passes through the rotor's spatial filter SF [S24 Eq.
 5.7], kept as two exact first-order lags (`v_lag_fast`, `v_lag_slow`; 2.4 s and 6.1 s at
 18 m/s, blended 0.22 to 0.78). Its gain is 1 at rest, 0.52 at 0.05 Hz and 0.11 at the
@@ -97,7 +97,7 @@ the rotor the hub's wind. On this plant, filter and supervisor included, S1's
 controller holds speed to a sigma of 1.8 to 2.5 % of rated and peaks at +5.4 to +6.7 %
 (+7.2 to +9.8 % in the extreme gust; 1.0 to 4.3 % and +2.8 to +3.5 % in `near_rated`,
 which crosses into the region below rated), with no trip: seeds 200 to 203, over the
-scored window (2026-12-09). The published figures are 1.7 to 3.7 % and maxima of +7 to
+scored window. The published figures are 1.7 to 3.7 % and maxima of +7 to
 +16 % [S25, S26]. On the hub's point wind, before the filter and the supervisor, it
 held 2.8 to 4.8 % and reached the trip in every above-rated scenario.
 
@@ -135,7 +135,7 @@ single 0.01 deg scan made the step 8 times slower.
 | `v_ref` | 50 m/s | ours, class I of 37.5 to 50 m/s [S13]; the branch it feeds never binds |
 | `gust`, `gust_window` | 0; 60 to 580 s | [S13]: a 1-year event; the window is ours (any time a whole gust fits after a minute) |
 | `derate_to`, `derate_window` | 1.0; 60 to 300 s | [S11 Fig. ES-8]; the 10 % size of the scenario is S11's AGC de-rate (p. xix); the window is ours |
-| `v_mean_tau` | 0 (window); 6 h (stream) | ours: the mean wind's correlation time in a stream, and the time over which a switch moves the range's ends (owner, 2026-11-11); inside the 4.5 to 19.5 h that measured one-hour autocorrelations of 0.80 to 0.95 give (REALITY.md [ST3]); 0 holds the window's draw |
+| `v_mean_tau` | 0 (window); 6 h (stream) | ours: the mean wind's correlation time in a stream, and the time over which a switch moves the range's ends; inside the 4.5 to 19.5 h that measured one-hour autocorrelations of 0.80 to 0.95 give (REALITY.md [ST3]); 0 holds the window's draw |
 | `derate_hold` | 1e9 s (window); 8 h (stream, curtailment) | ours: how long a curtailment holds before the rating returns, the shift its regime lasts; no source; a window never reaches it |
 | `overspeed_factor` | 1.20 | [S17], "approximately 20 %" |
 | `supervisor_speed` | 1.10 | [S29]: the control system takes the turbine out of operation past the highest permissible operating speed, "for instance 10% above the nominal value", before the safety system acts |
@@ -145,7 +145,7 @@ single 0.01 deg scan made the step 8 times slower.
 | `delta_t` | 0.25 s | ours, family range 80 Hz [S1] to 100 Hz [S3] for controllers; 12 steps per tower period |
 | `max_steps_in_episode` | 2400 | 10 min: a SCADA interval [S7], a load case [S2] |
 | `reward_version` | 4 | the v5 score in dollars |
-| `energy_price` | 39 $/MWh | [S27 slide 62], NREL's land-based LCOE for 2022; inside wind's 2023 market value, 13 to 60 $/MWh across regions (REALITY.md [S27]) (owner, 2026-11-30) |
+| `energy_price` | 39 $/MWh | [S27 slide 62], NREL's land-based LCOE for 2022; inside wind's 2023 market value, 13 to 60 $/MWh across regions (REALITY.md [S27]) |
 | `capex_per_kw` | 1750 $/kW | [S27 slide 60] |
 | `turbine_share` | 969/1750 = 0.5537 | [S27 slide 60] |
 | `tower_share` | 245/969 = 0.2528 | [S27 slide 60]: the tower costs $1,225,000 |
@@ -156,10 +156,10 @@ single 0.01 deg scan made the step 8 times slower.
 | `rotor_decay`, `rotor_filter_a` | 1.3, 0.55 | [S24 Eq. 5.7]: the decay factor over the disc and the filter's constant |
 | `rotor_averaging` | 1 | 1 the spatial filter on, 0 the hub's wind over the whole rotor |
 | `fatigue_exponent` | 4 | cited: the average slope of the two regimes, 3 and 5, of the DNV-RP-C203 type E curve (Eurocode 3 detail category 80) for welded tower joints, FLOAT's default [S23, sec. 3.5.1, 3.7.1]. The bilinear curve itself can't be used: the DEL is on the base moment, not on stress, so there is no stress level to place its knee at 1e7 cycles |
-| `tower_damage_design` | 43,334 (MN m)^4 per step | [S25 Fig. 13]: a DEL of 86 MN m over 2e6 cycles at slope 4 in 20 years, 2e6 x 86^4 over the 20 years' steps (owner, 2026-11-29) |
-| `pitch_travel_design` | 0.19 deg per step | [S25 Figs. 13 and 14]: the top of ROSCO's accumulated travel, 0.41 to 0.77 deg/s, read off the figures; no design travel is published (owner, 2026-11-30) |
+| `tower_damage_design` | 43,334 (MN m)^4 per step | [S25 Fig. 13]: a DEL of 86 MN m over 2e6 cycles at slope 4 in 20 years, 2e6 x 86^4 over the 20 years' steps |
+| `pitch_travel_design` | 0.19 deg per step | [S25 Figs. 13 and 14]: the top of ROSCO's accumulated travel, 0.41 to 0.77 deg/s, read off the figures; no design travel is published |
 | `restart_steps` | 28800 | 2 h: an overspeed trip waits for a manual reset [S21]; inside a fleet's 1.3 to 2.5 h mean downtime per event [S28 Table 1] |
-| `reset_callout` | 1000 $ | ours: no figure found; accepted unsourced (owner, 2026-11-30) |
+| `reset_callout` | 1000 $ | ours: no figure found; accepted unsourced |
 | `failure_cost` | 0.04826 $ per step | rated production at `energy_price`, 0.01354, plus `reset_callout` over `restart_steps`, 0.03472, derived from the same constants in `env.py` |
 | `e_floor`, `precision_floor` | 1680 W, 1700 W | not read by the score |
 | sensor sigmas | 5.2e-4 rad/s, 0.2 deg, 90 N m, 1 kW | ours, the Odgaard benchmark's inputs (not in REALITY.md) |
@@ -187,7 +187,7 @@ seeds 200 to 202 S1's weighted cost is 52 % lost production, 35 % tower and 13 %
 | Overspeed, 1.20 x rated | Trip (safety system) | feather at 8 deg/s whatever the agent sends; down for the restart, `restart_steps` (2 h), priced once at `restart_steps` x `failure_cost` = $1,390; the steps down cost nothing more, and a window holds at most one trip | [S4], [S17], [S21], [S28] |
 | Overspeed, from about 1.10 x rated | Protected (supervisor) | the commands blended toward feather and the set point's torque by s = sigmoid(h / eps), h on the speed and the acceleration (`env.supervisor_level`); no price of its own: it costs the production and pitch travel it takes | [S29] |
 | Pitch, torque and their rates | Protected (actuator) | saturation, no cost | [S1 Table 7-2] |
-| Electrical power above the set point (the rating, or a curtailment's level) | Protected (converter) | the converter loads the rotor with no more torque than delivers the set point at the speed it is at, whatever torque is asked; no cost (owner, 2026-11-23) | [S1 Sec. 7.2, Table 7-2] |
+| Electrical power above the set point (the rating, or a curtailment's level) | Protected (converter) | the converter loads the rotor with no more torque than delivers the set point at the speed it is at, whatever torque is asked; no cost | [S1 Sec. 7.2, Table 7-2] |
 | Rated power | regulated set point | shortfall against what the wind makes available is lost production | [S1 p. 19] |
 | Tower fatigue | cost | DEL priced at the tower's cost share | [S5 Sect. 1], [S20] |
 | Pitch wear | cost | travel priced at the pitch system's cost share | [S20] |
@@ -212,8 +212,7 @@ v_nacelle, supervisor]`: S1's controller readings, the current rating's power [S
 nacelle accelerometer [S3, S5] (noise not found, none) and the nacelle anemometer [S6].
 
 The anemometer stands on the nacelle a few metres behind the rotor [S6, PDF page 3],
-so it reads the hub's point wind (`v_hub`) as the rotor sees it, with no preview
-(owner, 2026-11-29). No source gives the distance, and at 0.25 s steps the transport
+so it reads the hub's point wind (`v_hub`) as the rotor sees it, with no preview. No source gives the distance, and at 0.25 s steps the transport
 is not modelled. The spatial filter [S24] is a magnitude model of the rotor-effective
 wind: its phase is that of a causal rational fit, not a delay the rotor has. It makes
 the rotor's wind trail the hub's turbulence by up to the filter's group delay (5.3 s at
@@ -253,7 +252,7 @@ Score (rule 15), dollars per step, each term >= 0:
   cost nothing a controller could save.
 - `tower`: the tower's cost (245 $/kW x 5000 kW = $1,225,000 [S27]) times
   the step's damage over the design damage of 20 years. Damage is the rainflow count of
-  the tower-base moment, `k x H` (owner, 2026-11-23; ASTM E1049's three-point rule):
+  the tower-base moment, `k x H` (ASTM E1049's three-point rule):
   (range / 1 MN m)^4 a cycle, half that a half cycle. Each step is charged the increase
   of the record's count so far, with its open ranges as half cycles and the moment now
   as its last point (`env.rainflow_step`). That count never falls, so no step is
@@ -288,7 +287,7 @@ stated as family ranges or properties.
 | 11 Overspeed feathers and the rotor slows | pass | |
 | 12 De-rate to 0.9 | pass | |
 
-Test 4 fails with dynamic inflow (owner, 2026-11-08): the speed peak comes at 2.25 s,
+Test 4 fails with dynamic inflow: the speed peak comes at 2.25 s,
 against 2.5 s without it. Oye's lag makes the first response to a wind step sharper,
 the loads overshooting before the wake catches up, so it cannot slow the peak. What
 sets 2.25 s is S1's gains on this rigid drivetrain. The published bandwidths that give
@@ -315,13 +314,12 @@ ASTM count written from the standard.
   stop rather than idling. The reset's balance in winds over about 32.5 m/s, and the
   supervisor's feather, read them there.
 - D4. One wind for the whole rotor: the hub's turbulence (an OU spectrum) through the
-  spatial filter [S24], with its printed constants and nothing fitted (owner,
-  2026-11-23). No rotational sampling, shear or tower shadow, so no 1p or 3p loading
+  spatial filter [S24], with its printed constants and nothing fitted. No rotational sampling, shear or tower shadow, so no 1p or 3p loading
   (D2). Effect on the score: the tower's load is under the published one, about 30 to
   45 MN m as a 20-year, 2e6-cycle, m = 4 figure against 70 to 125 MN m [S25, class A],
   and it is slow thrust swings, as on the M5000, where suppressing the tower's first
   mode took 2.1 % off the tower-bottom load [S5]. The tower is priced on the published
-  load, 86 MN m (owner, 2026-11-29), so a real tower's life is what the score spends,
+  load, 86 MN m, so a real tower's life is what the score spends,
   and this plant's lighter loads make the tower about a third of the reference's cost
   (section 3).
 - D5. The rainflow count keeps 16 open turning points. A 17th closes the innermost
@@ -335,7 +333,7 @@ ASTM count written from the standard.
 - D9. No sensor delays (not found).
 - D10. One violent tower half cycle (about 130 MN m under random bang-bang pitch)
   costs about $1.60 at the sourced prices, against a step of trip downtime's $0.048.
-  The trip bound is per episode (owner, 2026-11-08; `tests/test_failure_cost_bound.py`):
+  The trip bound is per episode (`tests/test_failure_cost_bound.py`):
   an episode with a trip costs at least the $1,390 restart, more than the worst
   surviving 10 min, so tripping on purpose never pays. It passes.
 - D11. The converter's limit acts within the step: at a curtailment the generator
@@ -343,14 +341,14 @@ ASTM count written from the standard.
   controller's command (a converter's own loop is far faster: CART's is 500 rad/s
   [S3]). Without the limit the ceiling ran the 5 MW turbine at 5.3 MW on average and
   6.6 MW at its peak.
-- D12. Rotor speed is free up to the supervisor (owner, 2026-11-23). The trip, at
+- D12. Rotor speed is free up to the supervisor. The trip, at
   about 20 % over rated, is the only speed limit the sources give [S4, S17]. S1's
   operating range ends at rated speed [S1 Table 1-1] and published runs visit +7 to
   +16 % only as transients [S26]; what keeps a real rotor near rated (blade and
   drivetrain loads, tip-speed noise) is not modelled and no source prices it. So a
   controller may use the rotor as a flywheel up to the supervisor, and the ceiling
   does.
-- D13. The supervisor (owner, 2026-12-02, to make the task certifiable): the speed is
+- D13. The supervisor (to make the task certifiable): the speed is
   [S29]'s; the blend, its width and the run-on terms are ours. On speed alone at 1.10
   a controller that drives the pitch to fine at 25 m/s reaches 1.29 x rated: the rotor
   runs on while the rate-limited pitch takes its acceleration back. So h is the speed
@@ -379,7 +377,7 @@ ASTM count written from the standard.
   windows).
 
   The supervisor reads the rotor in the free wind: its acceleration and its run-on
-  hold the tower top still (owner, 2026-12-04). A turbine's controllers act on a speed
+  hold the tower top still. A turbine's controllers act on a speed
   with the structure's motion filtered out of it: S1 and ROSCO low-pass the generator
   speed at a quarter of the blade's first edgewise mode [S1 Sec. 7.1; S2 Sect. 2.1].
   Read through the tower top's velocity, the supervisor would close a loop through the
@@ -387,8 +385,7 @@ ASTM count written from the standard.
   between 12 and 22 deg at the tower's 0.324 Hz mode and swung the base moment by
   +-300 MN m, 11.7 $ a step of fatigue, against 3e-6 $ in the free wind. With the pitch
   held the supervisor is still the only feedback on the rotor, so doing nothing stays
-  sensitive to float rounding: it is checked to 1e-3 on the record's own stack only
-  (owner, 2026-12-04). Real supervisors shut the turbine down there (a fault stop,
+  sensitive to float rounding: it is checked to 1e-3 on the record's own stack only. Real supervisors shut the turbine down there (a fault stop,
   [S29]); this one hands control back once the speed is down, which a window of
   established operation needs, and which ROSCO's and DTU's graded pitch actions also
   do [S29]. It acts on the true speed, as the safety system does.
@@ -424,7 +421,7 @@ hold, and the supervisor's margin h on the model's own acceleration
 term alone: the plant's level s is the smooth maximum of it and the gust look-ahead
 (`env.run_on`), which the row leaves out. The model leaves the supervisor's blend out,
 which moves a command s of the way to feather, so the model is the plant's only while
-s is small. In closed loop on the plant (2026-12-08), normal turbulence kept s under
+s is small. In closed loop on the plant, normal turbulence kept s under
 4e-4 at 19 and 25 m/s. In the extreme operating gust the row held the margin term
 under the level while the look-ahead took s to 1.6e-3 at 19 m/s and 0.015 at 25 m/s
 (Iref 0.14), 3.5e-3 and 0.11 at Iref 0.16. The hold is the trip's alone: applied to
@@ -458,7 +455,7 @@ window's events, and the scenario's event starts through `start_event`:
   `v_mean_range`, so in the long run it is uniform on the range, the law a window
   draws it from. A switch of regime keeps the score, and the range's ends
   (`v_mean_lo`, `v_mean_hi`) move to the new regime's as a first-order lag of the
-  same 6 h (owner, 2026-11-11), so the mean wind does not jump. A linear lag keeps
+  same 6 h, so the mean wind does not jump. A linear lag keeps
   the long-run mean.
 - Each event's clock counts from its own onset (`gust_c0`, `derate_c0`), so
   float32 keeps it exact however long the plant runs.

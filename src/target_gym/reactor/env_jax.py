@@ -127,7 +127,7 @@ class Reactor(
     def default_params(self) -> ReactorParams:
         # The scored configuration: env steps of 30 s (``control_period``
         # physics sub-steps each) over the 24 h of a baseload day, the
-        # heaviest scenario (owner, 2026-11-27, the RL research review's H1).
+        # heaviest scenario.
         return ReactorParams()
 
     def compute_reward(self, state, params):
@@ -165,7 +165,7 @@ class Reactor(
         read_at = state.time + 1
 
         # Action is held constant for `control_period` physics sub-steps. Reward
-        # is accumulated across the sub-steps; we freeze the state on natural
+        # is accumulated across the sub-steps; the state freezes on natural
         # termination so the scan can still run for a fixed length under jit.
         #
         # Only *natural* termination is checked inside the scan. The time
@@ -328,7 +328,7 @@ class Reactor(
         Xe_tilt0 = jnp.where(follow, tilts[row, 1], 0.0)
         # Where the core sits in its cycle, drawn evenly, and its boron, moderator
         # coefficient and boron worth there. A run never reaches the end of the
-        # load-following range (owner, 2026-11-25): the range is cut by what the
+        # load-following range: the range is cut by what the
         # run burns at this core's rate, ``max_steps_in_episode`` steps at full
         # power, a ppm being ``1 / boron_ref`` of the cycle.
         start, end = params.cycle_range
@@ -348,7 +348,7 @@ class Reactor(
         # Critical on boron: the rods stay parked, whatever xenon asks for.
         needed = rod_balance(T_fuel, 0.5 * (T_hot + T_cold), Xe_hat, core)
         boron = core.boron_ref + needed / core.boron_worth
-        # The line's delay is the plant's (owner, 2026-11-25). Its key is still
+        # The line's delay is the plant's. Its key is still
         # split off above so the other draws do not move.
         delay = jnp.asarray(params.boron_delay, jnp.int32)
 
@@ -451,7 +451,7 @@ class Reactor(
     def restart_plant(
         self, key: chex.PRNGKey, state: ReactorState, params: ReactorParams
     ) -> ReactorState:
-        """A trip's restart (owner, 2026-11-11 and 2026-11-12).
+        """A trip's restart.
 
         The trip's lump prices the dead time only: ``restart_steps`` after a scram,
         ``standby_steps`` after a timed limit's hot standby. The plant then
@@ -517,7 +517,7 @@ class Reactor(
         return canonical_dtypes(hot)
 
     def refuel(self, key: chex.PRNGKey, state: ReactorState, params: ReactorParams):
-        """A stream's refuelling (owner, 2026-11-11 and 2026-11-15): when the core
+        """A stream's refuelling: when the core
         reaches the end of ``cycle_range``, where its load following ends, it is
         renewed at the range's start as at reset, uncharged, the outside world
         carrying on; burnup counts again from there. A window (``refuels`` False)

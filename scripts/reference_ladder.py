@@ -119,6 +119,12 @@ FREE = (-np.inf, np.inf)
 VALVE_TAU_C = 30.0
 
 
+#: What a null run raises on a stale table's shape (TypeError, ValueError,
+#: IndexError) or a missing field (KeyError, AttributeError): the run is
+#: reported as broken. Any other error is a fault and stops the run.
+STALE_NULL_ERRORS = (TypeError, ValueError, IndexError, KeyError, AttributeError)
+
+
 def scheduled(name, row, spec, label, law):
     """The scheduled rung ``label``, ``law(setpoint)``, placed by the exit rule
     (J1) as ``build`` places the PI rungs."""
@@ -1151,7 +1157,7 @@ def check_nulls(name: str, row, reference: dict) -> dict:
     for null in null_set(name):
         try:
             runs[null.name] = run_suite(name, row, null)
-        except Exception as err:  # a stale table's shape, or a missing field
+        except STALE_NULL_ERRORS as err:
             broken[null.name] = f"{type(err).__name__}: {err}"
     verdict = null_verdict(reference["costs"], {k: v["costs"] for k, v in runs.items()})
     stale = sorted(k for k in runs if k in ("table", "I-only"))

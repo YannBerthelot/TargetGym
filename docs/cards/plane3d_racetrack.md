@@ -10,7 +10,7 @@ A crew holds an A320 over a fix while ATC sequences the arrivals, burning as lit
 
 ## The score
 
-The cost is in kg of fuel a second, averaged over each episode after its first 1 steps, charged once for what the store lost and credited for what it gained (`stored_value`). The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
+The cost is in kg of fuel a second, averaged over each episode after its first 1 steps, charged once for what the store lost and credited for what it gained (`stored_value`). The score is the saving over the reference, 1 - J / J_reference, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
 
 | Scenario | Weight | What it is |
 |---|---|---|
@@ -24,15 +24,15 @@ The cost is in kg of fuel a second, averaged over each episode after its first 1
 
 ## Baselines
 
-The expert is the task's shipped controller, frozen as its reference.
+The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane3d_racetrack-v11). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane3d_racetrack-v11). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.6457. The Trips column counts the episodes in which a line tripped at least once, of 70 for a line on every seed (7 scenarios of 10 seeds), of 28 for MPC on the observation (its 4 seeds) and of 2100 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (kg of fuel a second a step) | Saving | Interval | `normal` | `calm` | `moderate_wind` | `high_hold_wind` | `low_hold_wind` | `worst_zone` | `design_wind_low` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 4673 | -719158.5 % | [-774084.0 %, -663758.6 %] | -731633.5 % | -732566.5 % | -707942.2 % | -744892.6 % | -616681.3 % | -730306.7 % | -619626.0 % | 0 |
 | Expert (the frozen reference) | 0.6497 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 0.6267 | +3.0 % | [+2.7 %, +3.2 %] | +3.4 % | +3.4 % | +2.6 % | +2.3 % | +0.8 % | +3.5 % | +0.5 % | 0 |
+| MPC on the observation | 0.6267 (seeds 200 to 203) | +3.0 % | [+2.7 %, +3.2 %] | +3.4 % | +3.4 % | +2.6 % | +2.3 % | +0.8 % | +3.5 % | +0.5 % | 0 |
 | PPO, 30 runs | 1.968e+05 | -30287588.6 % | [-47104719.2 %, -17073188.8 %] | -27498879.6 % | -27773365.1 % | -24982967.5 % | -10875526.4 % | -83162805.0 % | -26718029.3 % | -79563123.3 % | 746 |
 | SAC, 30 runs | 1.011e+04 | -1555347.1 % | [-3003177.9 %, -914934.6 %] | -1562637.9 % | -1570109.3 % | -1584349.8 % | -825942.0 % | -2064431.7 % | -1553178.0 % | -2121674.7 % | 8 |
 
@@ -44,7 +44,7 @@ Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
 The MPC plans two set points of the expert's own loops, the speed it holds (up to 30 kt under the assigned one) and how far outside the pattern it flies (up to 1 200 m, on concentric turns), on the closed loop from the shared estimator's belief, re-planning every 16 s over 96 s. So its saving is a lower bound on what control of the thrust, pitch and bank demands could reach (owner, 2026-12-05).
 
-The room, the best line's saving over the expert, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+The room, the best line's saving over the reference, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
 ## Prices
 

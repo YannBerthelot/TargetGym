@@ -171,18 +171,6 @@ class FormationParams(PatrolParams):
     w_lead: float = 0.4
 
 
-#: Units of the FormationParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "slot_lateral_range": "m",
-    "e_floor_altitude": "m",
-    "failure_cost": "reward",
-    "rho_floor_tracking": "reward",
-    "rho_floor": "reward",
-    "w_track": "-",
-    "w_lead": "-",
-}
-
-
 # ─── Slot geometry ──────────────────────────────────────
 
 

@@ -104,16 +104,13 @@ def world_grid(surf, panel_w, top, bot, scale, cu, cv, w2s):
 
 # ── Palette ───────────────────────────────────────────────────────────────
 # Shared with target_gym.render_kit, which the industrial plants render with,
-# and with plane/rendering.py. The 3D tasks drew a sky-blue field over bright
-# green terrain; beside a furnace or a reactor in the same gallery that read as
-# a different project rather than a different environment.
+# and with plane/rendering.py.
 SKY = (150, 172, 196)  # daylight, not dusk -- see SCENE_INK below
 PANEL = (44, 60, 80)  # HUD panel fill
 GROUND = (128, 148, 170)  # top-down map ground, a shade below the sky
-#: Terrain in the *side* view, which has to separate from the sky at a glance.
-#: GROUND is only a shade below SKY, which is right for the map -- it is the
-#: whole panel there -- and useless on an elevation, where the horizon then
-#: disappeared and an aircraft 12 000 ft low looked level.
+#: Terrain in the *side* view, which has to separate from the sky at a glance:
+#: GROUND is only a shade below SKY, which suits the map but hides the horizon
+#: on an elevation.
 TERRAIN = (86, 104, 124)
 ALERT = (239, 83, 80)  # render_kit RED    #ef5350
 FRAME = (66, 90, 118)  # render_kit FRAME  #1e3248
@@ -125,13 +122,11 @@ GOOD = (102, 187, 106)  # render_kit GREEN  #66bb6a
 WELL = (26, 38, 54)  # gauge trough
 BLUE = (66, 165, 245)  # render_kit BLUE  #42a5f5
 TEAL = (38, 166, 154)  # render_kit TEAL  #26a69a
-#: Monospaced stack, matching ``render_kit.MONO``. Proportional type is
-#: most of what made these panels read as a game rather than a console.
-#: Ink for things drawn *on a scene* rather than on the chrome. The panels
-#: are two different grounds: the gauge stack and header are dark console
-#: furniture, while the sky and the map are lit daylight. INK and DIM are pale,
-#: which is right on the dark panel and invisible on the light one, so scene
-#: text, hairlines and graticules use these instead.
+#: Monospaced stack, matching ``render_kit.MONO``.
+#: Ink for things drawn *on a scene* rather than on the chrome. The gauge stack
+#: and header are dark console furniture, while the sky and the map are lit
+#: daylight. INK and DIM are pale, so scene text, hairlines and graticules use
+#: these instead.
 SCENE_INK = (26, 38, 54)
 SCENE_DIM = (72, 92, 114)
 SCENE_LINE = (96, 118, 142)
@@ -150,11 +145,8 @@ KT_PER_MS = 3600.0 / 1852.0
 #: How fast the graticule scrolls relative to the ground, for parallax.
 GRATICULE_PARALLAX = 0.35
 
-#: Facets around the fuselage, and spanwise panels per wing. The model was
-#: fourteen flat slabs, which lit in hard steps and made the painter's sort pop
-#: the engine nacelles through the wing whenever their centroids crossed.
-#: Smaller, more numerous faces fix both: the shading gradient becomes smooth
-#: and the depth ordering has far less to get wrong.
+#: Facets around the fuselage, and spanwise panels per wing: enough that the
+#: shading gradient is smooth and the depth ordering is stable.
 N_RING, SPAN_PANELS = 12, 5
 
 #: Height of the header strip, and of one row of the gauge stack, in pixels.
@@ -191,9 +183,8 @@ def gauge_stack(surf, panel_w, panel_h, rows, height=None):
     row_h = height // max(len(rows), 1)
     for i, row in enumerate(rows):
         label, value, frac, color, marker = row[:5]
-        # A sixth field gives the bar an origin other than the left edge, so a
-        # signed quantity (bank, pitch, aileron) grows either way from centre
-        # instead of reading as a magnitude that is never negative.
+        # A sixth field gives the bar an origin other than the left edge, so a signed
+        # quantity (bank, pitch, aileron) grows either way from centre.
         origin = float(row[5]) if len(row) > 5 else 0.0
         y = top + i * row_h + row_h // 2
         surf.blit(font_l.render(label, True, DIM), (pad, y - 6))
@@ -212,9 +203,8 @@ def gauge_stack(surf, panel_w, panel_h, rows, height=None):
 
 def header(surf, panel_w, step, status=None, clock=None):
     """Step counter left, status pill right -- as ``render_kit.frame`` draws."""
-    # Its own strip, matching the gauge stack's. Without one the header sat
-    # directly on the sky, and once the scene palette went to daylight its pale
-    # console text stopped being readable at all.
+    # Its own strip, matching the gauge stack's, so the pale console text stays
+    # readable over the daylight palette.
     strip = pygame.Surface((panel_w, HEADER_H), pygame.SRCALPHA)
     strip.fill((*PANEL, 236))
     surf.blit(strip, (0, 0))
@@ -387,9 +377,8 @@ def build_a320():
         tone = int(196 + 42 * (0.5 + 0.5 * np.sin(a)))
         return (tone, tone, min(255, tone + 3))
 
-    # A tapered prism rather than four flat sides. The nose closes to a single
-    # apex: a last ring at 0.12 of radius collapsed the cone, and the nose read
-    # as a blunt wedge at shallow angles.
+    # A tapered prism. The nose closes to a single apex: a last ring at 0.12 of
+    # radius would collapse the cone.
     stations = [(-hl, 0.55), (-hl * 0.72, 0.92), (-hl * 0.3, 1.0), (hl * 0.2, 1.0)]
     stations += [(hl * 0.5, 0.95), (hl * 0.68, 0.80), (hl * 0.78, 0.46)]
     faces = body_faces(
@@ -639,15 +628,10 @@ def render_3d_plane(target, cx, cy, R, scale_px, camera_dir, project_fn, model="
     model = _as_model(model)
     s = scale_px
 
-    # Draw into a supersampled scratch surface, then shrink it. pygame's
-    # ``filled_polygon`` has no antialiasing, so at this glyph size every facet
-    # edge was a hard staircase, and the finer model made that worse by having
-    # more edges. Drawing at SUPERSAMPLE times the size and smoothscaling down
-    # is the cheapest fix and needs no change to the callers.
-    #
-    # ``project_fn`` is affine, so its basis can simply be probed: the large
-    # scale factor keeps the integer rounding inside it from distorting the
-    # result.
+    # Draw into a supersampled scratch surface, then shrink it, since pygame's
+    # ``filled_polygon`` has no antialiasing. ``project_fn`` is affine, so its basis
+    # can be probed: the large scale factor keeps the integer rounding inside it
+    # from distorting the result.
     origin = np.array(project_fn(np.zeros(3), 1000.0), dtype=float)
     basis = (
         np.array(
@@ -701,12 +685,10 @@ def render_3d_plane(target, cx, cy, R, scale_px, camera_dir, project_fn, model="
         else:
             normal = np.array([0, 0, 1])
 
-        # Lambert against a *fixed world* light, not the camera. A headlight
-        # is invariant to which way the aircraft faces, so it cannot convey a
-        # turn; a fixed light makes the lit side change as the aircraft comes
-        # round, which is what the side panel is for. Signed, not ``abs()``:
-        # the windings are normalised outward (``outward``), so a face turned
-        # away from the light is genuinely dark. Plates are lit from either face.
+        # Lambert against a fixed world light, not the camera: a headlight cannot convey
+        # a turn. Signed, not ``abs()``: the windings are normalised outward
+        # (``outward``), so a face turned away from the light is dark. Plates are lit
+        # from either face.
         lambert = float(np.dot(normal, LIGHT))
         if plate:
             lambert = abs(lambert)
@@ -723,18 +705,12 @@ def render_3d_plane(target, cx, cy, R, scale_px, camera_dir, project_fn, model="
     for _, screen_pts, color, plate in transformed:
         if len(screen_pts) >= 3:
             gfxdraw.filled_polygon(surf, screen_pts, color)
-            # Antialias the edge in the face's own colour. It used to be
-            # drawn 40 counts darker, which was a reasonable seam on fourteen
-            # big slabs and became a black wireframe once the model had a
-            # hundred small ones. The supersampled downscale does the real
-            # smoothing; this only fills the edge pixels.
+            # Antialias the edge in the face's own colour; the supersampled downscale does
+            # the real smoothing.
             gfxdraw.aapolygon(surf, screen_pts, color)
             if plate:
-                # A plate seen edge-on, as every wing and fin is from dead
-                # astern, has no area, and its one-pixel outline in the
-                # supersampled canvas shrank to a third of a pixel: a Hornet
-                # from behind was two nozzles and nothing else. One screen
-                # pixel keeps the surface a line, as it looks.
+                # A plate seen edge-on (a wing or fin from dead astern) has no area, so one
+                # screen pixel keeps it a line.
                 pygame.draw.polygon(surf, color, screen_pts, SUPERSAMPLE)
 
     # Passenger windows, on the side facing the camera.
@@ -745,17 +721,11 @@ def render_3d_plane(target, cx, cy, R, scale_px, camera_dir, project_fn, model="
                 surf, (100, 100, 120), project_fn(pt, s), max(1, int(s * 0.3))
             )
 
-    # Navigation lights — drawn last so they sit on top regardless of depth.
-    # Each light gets a soft halo + a bright core so it remains visible when
-    # the aircraft is small or end-on.
-    # Sized in canvas units like every other primitive here: these are drawn
-    # into the supersampled scratch surface, so they need the same factor or
-    # they come out SUPERSAMPLE times too small once it is shrunk.
-    # These are drawn into the supersampled canvas, so the radius that reaches
-    # the screen is this divided by SUPERSAMPLE. Sized to land near 3 px of
-    # core and 6 px of halo at the current glyph scale: the port and starboard
-    # lights are the clearest cue for whether the aircraft is coming or going,
-    # and at the previous factors they shrank to about a pixel and a half.
+    # Navigation lights, drawn last so they sit on top regardless of depth. Each has
+    # a soft halo and a bright core so it stays visible when the aircraft is small
+    # or end-on. They are drawn into the supersampled canvas, so the radius that
+    # reaches the screen is this divided by SUPERSAMPLE: about 3 px of core and 6 px
+    # of halo at the current glyph scale.
     light_r_core = max(2 * SUPERSAMPLE, int(s * model.light_radius * SUPERSAMPLE))
     light_r_halo = max(4 * SUPERSAMPLE, int(s * 2 * model.light_radius * SUPERSAMPLE))
     for pt_body, color, _name in model.nav_lights:
@@ -926,8 +896,7 @@ def draw_scale_bar(surf, scale, panel_w, panel_h):
         "aircraft not to scale", True, SCENE_DIM
     )
 
-    # Bottom right. The task legend already owns the bottom left corner, and
-    # drawing here collided with it.
+    # Bottom right: the task legend owns the bottom left corner.
     right_margin = 12
     x0 = panel_w - right_margin - label.get_width() - 8 - bar_px
     y0 = panel_h - 18
@@ -939,10 +908,8 @@ def draw_scale_bar(surf, scale, panel_w, panel_h):
 
 
 #: How much of the side panel's scene band must separate the aircraft from the
-#: ground line. The aircraft is drawn at the band's centre and a banked wingtip
-#: reaches about an eighth of the band below it, so a third leaves clear air
-#: under the turn and keeps the ground to a strip rather than a third of the
-#: view.
+#: ground line. A banked wingtip reaches about an eighth of the band below the
+#: aircraft, so a third leaves clear air under the turn.
 _GROUND_CLEARANCE = 0.35
 
 
@@ -969,9 +936,8 @@ def side_scene(
     surf = pygame.Surface((panel_w, panel_h))
     surf.fill(SKY)
 
-    # The panel now carries a header strip and a gauge stack, so the scene is
-    # centred in what is left rather than in the raw surface -- otherwise the
-    # aircraft sits low and the ground line renders under the gauges.
+    # The scene is centred in what the header strip and gauge stack leave, not in
+    # the raw surface.
     scene_top = HEADER_H
     scene_bot = panel_h - gauge_height(5)
     scene_h = scene_bot - scene_top
@@ -993,16 +959,11 @@ def side_scene(
     if alt_diff > 0:
         z_span = max(z_span, alt_diff * 3.0)
 
-    # Then cap it so the ground stays out of the way. The span above is driven
-    # by the distance to the target, which on a fresh episode is several
-    # kilometres, and zooming that far out drags the horizon up into the middle
-    # of the panel: at 3 700 m with a target at 7 500 m the ground took 37% of
-    # the view and the wingtips of a banked aircraft crossed it. Since the
-    # scene is centred on the aircraft, the ground sits ``cur_z * scale`` below
-    # centre, so requiring that to be at least GROUND_CLEARANCE of the band is
-    # a cap on the span. The target line may then fall off the top, which the
-    # dashed-line draw already handles, and the altitude ruler still says where
-    # it is.
+    # Then cap the span so the ground stays out of the way. The scene is centred on
+    # the aircraft, so the ground sits ``cur_z * scale`` below centre; requiring
+    # that to be at least GROUND_CLEARANCE of the band caps the span. The target
+    # line may then fall off the top (the dashed-line draw handles that) and the
+    # altitude ruler still says where it is.
     z_span = min(z_span, max(min_span, cur_z * 0.4 / _GROUND_CLEARANCE))
 
     scale = scene_h * 0.4 / z_span
@@ -1022,11 +983,8 @@ def side_scene(
         pygame.draw.rect(surf, TERRAIN, (0, ground_sy, panel_w, panel_h - ground_sy))
         gfxdraw.hline(surf, 0, panel_w, min(ground_sy, panel_h - 1), SCENE_LINE)
 
-    # A scrolling coordinate graticule instead of clouds. The clouds were the
-    # largest objects in the panel and carried no information, which made the
-    # view read as weather rather than as a simulation. Vertical rules moving
-    # past at the same parallax give the same sense of speed while saying
-    # "distance axis", and they cost nothing to read past.
+    # A scrolling coordinate graticule: vertical rules moving past at the same
+    # parallax give a sense of speed and read as a distance axis.
     grat = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
     spacing = max(48, int(panel_w / 9))
     offset = int(float(state.x) * scale * GRATICULE_PARALLAX) % spacing
@@ -1054,8 +1012,7 @@ def side_scene(
     label_color = (*SCENE_DIM, 220)
     axis_color = (*SCENE_DIM, 190)
 
-    # Never below ground: the adaptive span reaches 11 km when the aircraft
-    # starts far from its target, and the ticks then ran to -32 810 ft.
+    # Never below ground: the adaptive span can reach 11 km.
     alt_val = max(first_tick, 0.0)
     while alt_val <= alt_top:
         _, ty = world_to_screen(0, alt_val)
@@ -1085,8 +1042,8 @@ def side_scene(
     # than a second hand-rolled one that drifts.
     psi = float(getattr(state, "psi", 0.0))
     phi = float(getattr(state, "phi", 0.0))
-    # Smaller than it was. At 0.0055 the glyph spanned a third of the panel,
-    # which left no room between a banked wingtip and anything else in frame.
+    # Smaller than the panel's third, to leave room between a banked wingtip and
+    # anything else in frame.
     plane_px_scale = max(1.2, min(3.0, panel_w * 0.0038))
     draw_plane_sideview(surf, cx, cy, theta, phi, psi, scale_px=plane_px_scale)
 
@@ -1120,14 +1077,9 @@ def side_scene(
                 gfxdraw.circle(surf, sx, sy, 1, ACCENT)
 
     # HUD
-    # Simulated flight time, not playback time, and labelled as such. It used
-    # to render as a bare "00:13:18" from ``time.gmtime(state.time)``, which
-    # was wrong twice over. It read ``state.time`` as seconds, silently
-    # assuming ``delta_t == 1``; and with a clip subsampled to 400 frames at
-    # 30 fps, 800 s of flight plays in 13 s, so this clock's *minutes* digit
-    # advanced once per second of playback and every viewer read it as a
-    # seconds counter. A 4-minute airliner circuit then looks like a 4-second
-    # aerobatic one.
+    # Simulated flight time, not playback time, and labelled as such: ``state.time``
+    # scaled by ``delta_t``, so a clip that is subsampled in playback still reads
+    # the flight's own minutes.
     time_elapsed = format_clock(float(state.time) * float(params.delta_t))
     max_alt_diff = params.max_alt - params.min_alt
     speed = float(airspeed)
@@ -1240,10 +1192,8 @@ def trace_scene(panel_w, panel_h, state, params, history):
     if n > 1:
         stride = max(1, n // plot_w)
         idx = list(range(0, n, stride))
-        # Both traces solid. Dashing the command by segment drew nothing: at a
-        # step every few pixels each segment is shorter than one dash period,
-        # so ``draw_dashed_line`` emitted zero dashes and the commanded
-        # altitude was simply absent from the panel.
+        # Both traces solid: dashing the command by segment drew nothing, since each
+        # segment is shorter than one dash period.
         pygame.draw.lines(surf, TARGET, False, [to_xy(i, tgt[i]) for i in idx], 2)
         pygame.draw.lines(surf, ACCENT, False, [to_xy(i, alt[i]) for i in idx], 2)
         pygame.draw.circle(surf, ACCENT, to_xy(n - 1, alt[n - 1]), 4)

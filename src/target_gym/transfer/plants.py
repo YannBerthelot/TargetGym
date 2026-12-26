@@ -178,6 +178,17 @@ def _moved(x, entry, level: int, u: float):
 _DESIGN: dict[type, type] = {}
 
 
+def _rebuild(cls: type, fields: dict):
+    """A pickled plant object: ``cls`` with memory, from its fields."""
+    return _with_memory(cls)(**fields)
+
+
+def _reduce(self):
+    # The class is built at run time and bound to no module name, so pickle
+    # rebuilds it from the design class, which is importable.
+    return _rebuild, (_DESIGN[type(self)], {**_fields(self), "transfer": self.transfer})
+
+
 @functools.cache
 def _with_memory(cls: type) -> type:
     """``cls`` with the ``transfer`` field added."""
@@ -187,6 +198,7 @@ def _with_memory(cls: type) -> type:
         "transfer": struct.field(default_factory=dict, kw_only=True),
         "__module__": __name__,
         "__qualname__": name,
+        "__reduce__": _reduce,
     }
     out = struct.dataclass(type(name, (cls,), namespace))
     _DESIGN[out] = cls
@@ -265,7 +277,9 @@ class PlantEnv(environment.Environment):
     its ``step_env`` and ``get_obs``. Built by :func:`make_plant`; anything it
     does not define is the inner environment's. Two plants of one task and
     split compare equal, so caches keyed on the environment share their
-    compilation; their values come from the params.
+    compilation; their values come from the params. ``step`` and ``reset``
+    called without params run this plant's own (``default_params``), and the
+    plant's params and states pickle.
     """
 
     def __init__(self, inner, carried, params, key):
@@ -286,6 +300,21 @@ class PlantEnv(environment.Environment):
 
     def __eq__(self, other):
         return isinstance(other, PlantEnv) and self._key == other._key
+
+    # gymnax compiles ``step`` and ``reset`` with the environment static and
+    # reads ``params=None`` as ``self.default_params`` inside the trace. Equal
+    # plants share that trace, so the first plant's values would be baked in:
+    # None is resolved here, before the compiled call.
+    def step(self, key, state, action, params=None):
+        """gymnax's ``step``, on this plant's own params when ``params`` is None."""
+        return super().step(key, state, action, self._own(params))
+
+    def reset(self, key, params=None):
+        """gymnax's ``reset``, on this plant's own params when ``params`` is None."""
+        return super().reset(key, self._own(params))
+
+    def _own(self, params):
+        return self._params if params is None else params
 
     def __hash__(self):
         return hash(self._key)

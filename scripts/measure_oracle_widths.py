@@ -268,13 +268,18 @@ def _table_jumps(state, p):
     )
 
 
+#: The Betz limit, the scale of wind_turbine's recorded ``cp_floor`` width. The
+#: oracle no longer defines it since the plant was rebuilt on its Cp table.
+BETZ = 0.593
+
+
 def wind_sites(points) -> tuple[dict, list]:
     """Cp's floor, the table's two axes and the two rate limits, inside the
     right-hand side: each delta enters every evaluation of a step at once, the
     sensitivities of one step sharing their sign, against the electrical power;
     and the back-off of the speed limit."""
     from target_gym.energy.wind_turbine.env import electrical_power
-    from target_gym.energy.wind_turbine.oracle import BETZ, wind_model, wind_step
+    from target_gym.energy.wind_turbine.oracle import wind_model, wind_step
 
     spec = REGISTRY["wind_turbine"]
     env, p = spec.make_env(), float64(spec.make_test_params())

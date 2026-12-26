@@ -7,23 +7,18 @@ Contract for `target_gym.cement_kiln`. Method: `docs/PHYSICS_METHODOLOGY.md`.
 
 Status: ✅ validated · ⚠️ defensible but approximate · ❌ known deviation
 
-## Status: scored, in euros, frozen as `TargetGym/cement_kiln-v1` (2026-12-07)
+## Status: scored, in euros, `TargetGym/cement_kiln-v1`
 
-The owner un-paused the kiln for v1 on 2026-12-05 and picked its score: the
-coal and its CO2 against clinker made over the day's free-lime limit, in EUR a
-step (section Score, docs/proposals/v1-cement-kiln.md). It joins the scored
+The score is the coal and its CO2 against clinker made over the day's free-lime
+limit, in EUR a step (section Score, docs/proposals/v1-cement-kiln.md). It joins the scored
 suite (`charter.FLAGSHIP`) because the observation-only MPC, which reads only
 what a policy reads, beats the frozen expert with an interval above zero at
 both ends of the off-spec price bracket, with no trip: +12.3 % [+6.2, +17.5]
 at the whole value (the v1 record) and +3.4 % [+2.8, +3.9] at the low end, on
 seeds 200 to 209, re-planning every step.
-Two prices stay unsourced by the owner's leave: off-spec clinker at its whole
-value and the 24 h restart.
-Its v1 record (docs/cards/cement_kiln.md) holds the room, PPO at +10.1 %
+Two prices are unsourced: off-spec clinker at its whole value and the 24 h
+restart. The v1 record (docs/cards/cement_kiln.md) holds the room, PPO at +10.1 %
 [+4.8, +16.0] with no trip, and SAC far worse than the expert, with 59 trips.
-
-The earlier status, kept for the record: the kiln row was paused by the owner
-on 2026-11-06, after the exact calcination landed (#160).
 
 ---
 
@@ -302,13 +297,13 @@ which is what the recorded baselines use.
 
 <!-- END GENERATED FACTS -->
 
-**⚠️ Hot meal temperature (v6 note, owner 2026-12-05).** The hot meal enters at
+**⚠️ Hot meal temperature (v6 note).** The hot meal enters at
 800 °C (`T_feed`); the lowest cyclone of a preheater runs at 850 to 900 °C, held
 to ±10 °C (Hegde, Indian Cement Review, 13 Dec 2022). The design model keeps 800
 °C; the hidden plants of the transfer track carry the sourced range
 (`transfer.hidden.cement_kiln`, `hot_meal_rise`).
 
-## Score (v6, the v1 build; owner 2026-12-05)
+## Score (v6, the v1 build)
 
 `compute_reward = -(fuel + carbon + off_spec + failure)`, in EUR a 30 s step;
 `reward_version = 2` reads these terms (`compute_reward_terms`). Prices are
@@ -332,8 +327,7 @@ to ±10 °C (Hegde, Indian Cement Review, 13 Dec 2022). The design model keeps 8
   whatever the day's limit. The heat the solids and the lining hold above
   ambient (`stored_value`, at the coal's fuel and carbon cost per joule) is
   charged once for what the window ends without against its start, and a
-  fuller kiln credited at the same value (owner, 2026-12-07, "Charge both
-  ways"). A fuel cut in the last minutes keeps only the coal whose heat the
+  fuller kiln credited at the same value. A fuel cut in the last minutes keeps only the coal whose heat the
   kiln would not have stored: EUR 0.3 to 6.4 a window, under 0.1 %.
 - **Not charged.** Process CO2 (the feed fixes it), kiln speed, and actuator
   wear: no published rate limit for the coal feeder or the kiln drive in
@@ -395,3 +389,16 @@ on the true state, so it stays a full-state bound. `reward`, trips and the score
 read the true state. `info["measured_reward"]` is the same cost on the readings,
 with any trip taken from the true state, so resting on target costs a learner
 `(1.8e-4 / 5e-4)^2 = 0.13` per step, plus about 0.003 for the 1e-4 rounding.
+
+## Code comment notes
+
+Longer reasons behind values and steps in the code, moved out of comments.
+
+- **env.py: get_obs is not jitted.** Decorating it with `jax.jit(static_argnames=["params"])` keys the compilation cache on the params object. A fresh `Params(...)`, which every sweep, tuner and MPC builds, then misses the cache and recompiles, at about 1600 times the cost of a cached call. Callers that want it fused already jit `step_env`, which traces it inline.
+- **env.py: wall trip and fuel weight.** There is no `T_wall_max` trip. Clinker coating is not modelled, so the modelled wall runs several hundred degrees hotter than the contract says (deviation D1: the wall temperature "should not be read as a prediction"). A live trip cannot rest on a disclaimed quantity. `T_bz_max` already catches ring formation on the solid, which is validated.
+  `fuel_weight` is 0 for the 0.6 line, which scores setpoint tracking alone. A running cost is a real part of every such plant, but its weight against tracking accuracy is a design decision, and an arbitrary weight turns a tracking benchmark into a multi-objective problem. The glass furnace showed the risk: a 0.1 fuel weight against a quadratic tracking term made a 6 K cold furnace with minimum fuel the optimum of the stated objective. The field and the term stay, so a weight can be set once there is a defensible way to do it (docs/roadmap.md).
+- **env.py: lime_max.** Going cold is not only that: at minimum fuel the burning zone holds just above `T_bz_min` while free lime climbs past 30 %. Without a free-lime limit a cold kiln would be charged its tracking cost for as long as it ran, and `failure_cost` (sized on the 5 % limit) would be worth only about 400 such steps.
+- **env.py: free-lime limit.** The day's free-lime limit (state `target_lime`) is drawn per window. The sourced span is 0.6 to 2.0 % (Lafarge US 5,650,005; Pretoria Portland Cement US 6,790,034 rejects clinker above about 2 %). The draw is 1.0 to 2.0 %.
+- **env.py: reward floor.** The floor is the shipped MPC's long-run mean free-lime error under the shipped raw-meal disturbance: 4.9e-5 as a fraction (lowest of three seeds, 4.9, 6.5 and 8.4e-5; PID 7.0 to 10.1e-4) over 1560 hold steps after a 180-step burn-in (`scripts/measure_hold.py`). It is an upper bound on the achievable floor. `e_tol` is 0 provisionally, because the free-lime specification band comes from the plant's quality system and is still to be supplied. Fuel above the hold-phase rate (1.824 kg/s for the PID, 1.790 for the MPC) is charged at weight 1.
+
+- **oracle.py: off-spec term.** The score's off-spec clinker (`compute_reward_terms`) is the clinker made on a step that ends over the day's limit, at `off_spec_value` a tonne, and `off_spec_per_percent` for each percent over. The planner charges it as the env does, so a plan from a window that starts over the limit replays (K8). The term has no gradient, so the limit below steers the plan.

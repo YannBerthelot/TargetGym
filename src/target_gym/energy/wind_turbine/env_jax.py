@@ -92,10 +92,9 @@ class WindTurbine(
     obs_target_index: int = 4  # the rating's power (MW)
 
     # Speed, pitch and torque sensors and a power meter (PHYSICS.md sec. 3).
-    # Power has a field of its own because the measured reward tracks it, and a
-    # channel reading stays out of the measured copy. The nacelle anemometer
-    # scatters by its transfer function's residual, 0.36 m/s RMSE [S6]; the
-    # accelerometer's noise is not found, so it reads true.
+    # Power has a field of its own: the measured reward tracks it. The nacelle
+    # anemometer scatters by its transfer function's residual, 0.36 m/s RMSE
+    # [S6]; no accelerometer noise was found, so it reads true.
     readings: tuple = (
         FieldReading("omega", sigma=5.2e-4),
         FieldReading("pitch", sigma=0.2),
@@ -157,7 +156,7 @@ class WindTurbine(
         """A trip's restart (``base.failure_kernel``): none yet. An overspeed
         trip needs a manual reset [S21], so the turbine stays down, feathered,
         for ``restart_steps`` (2 h, longer than a window) and ``step_env``
-        restarts it then: one trip a window at most (owner, 2026-12-02)."""
+        restarts it then: one trip a window at most."""
         del key, params
         return state
 

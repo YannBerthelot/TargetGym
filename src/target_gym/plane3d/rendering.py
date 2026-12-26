@@ -51,9 +51,7 @@ def render_topdown_scene(
     scene_h = scene_bot - scene_top
     cx, cy = panel_w // 2, (scene_top + scene_bot) // 2
 
-    # No terrain banding. It was a green hatch left from when this panel drew
-    # grass, and against the console palette it read as interference rather
-    # than ground. The scale bar carries the distance information instead.
+    # No terrain banding: the scale bar carries the distance information.
     # Compute scale from trail history
     scale = 0.5  # default
     cur_x, cur_y = float(state.x), float(state.y)
@@ -64,15 +62,13 @@ def render_topdown_scene(
         # For circle/figure-8, also consider target radius
         if task_type in ("circle", "figure8") and float(state.target_radius) > 0:
             span = max(span, float(state.target_radius) * 2.5)
-        # The hold is 2 * r * (_RACETRACK_LEG + 1) across its long axis, which
-        # for the shipped leg length is 6r -- the circle's 2.5r allowance would
-        # crop both legs off the panel and leave a picture of the caps alone.
+        # The hold is 2 * r * (_RACETRACK_LEG + 1) across its long axis, 6r for the
+        # shipped leg length; the circle's 2.5r allowance would crop both legs.
         elif task_type == "racetrack" and float(state.target_radius) > 0:
             from target_gym.plane3d.env import _RACETRACK_LEG
 
             span = max(span, float(state.target_radius) * (_RACETRACK_LEG + 1) * 2.4)
-        # 0.62 of the panel, not 0.4: the pattern is the subject of this view
-        # and it was being drawn barely larger than the aircraft on it.
+        # 0.62 of the panel: the pattern is the subject of this view.
         scale = min(panel_w, scene_h) * 0.62 / span
         scale = min(scale, 0.5)
 
@@ -230,10 +226,9 @@ def render_topdown_scene(
         pygame.draw.circle(surf, ra.SCENE_INK, (nsx, nsy), 6, 1)
 
     # -- aircraft --
-    # Smaller than in the side panel. Here the glyph shares the frame with the
-    # commanded pattern, and at the side panel's size a 37 m aircraft drew as
-    # long as an 8.4 km lobe, which left the figure-8 looking like a doodle
-    # beside it.
+    # Smaller than in the side panel: the glyph shares the frame with the commanded
+    # pattern, and the side panel's size would draw a 37 m aircraft as long as an
+    # 8.4 km lobe.
     plane_px_scale = max(0.8, min(1.6, panel_w * 0.0018))
     ra.draw_plane_topdown(
         surf,
@@ -246,8 +241,7 @@ def render_topdown_scene(
     )
 
     # -- compass labels --
-    # Pinned to the edges of the scene band rather than to a radius about the
-    # centre, which put N underneath the HUD at this aspect ratio.
+    # Pinned to the edges of the scene band, so N stays clear of the HUD.
     font_sm = pygame.font.SysFont(ra.MONO, 13)
     m = 14
     for label, (tx, ty) in (
@@ -256,9 +250,7 @@ def render_topdown_scene(
         ("E", (panel_w - m, cy)),
         ("W", (m, cy)),
     ):
-        # Was (40, 40, 40): chosen when this panel had a light green
-        # ground, and left unreadable when the palette moved to the
-        # shared dark console scheme.
+        # Palette of the shared dark console scheme.
         txt = font_sm.render(label, True, ra.SCENE_DIM)
         surf.blit(txt, (tx - txt.get_width() // 2, ty - txt.get_height() // 2))
 
@@ -443,10 +435,8 @@ def _render(cls, screen, state, params, frames, clock):
     cls.positions_history_xy.append((float(state.x), float(state.y)))
     cls.rewards.append(ra.env_reward(cls, state, params))
 
-    # Sample frames instead of emitting one per step. This renderer appended
-    # every single step, so a 900-step hold produced 450 frames and a 7 MB gif
-    # against the 1-2.5 MB the rest of the gallery runs at, and drawing two
-    # pygame panels per step dominated the render cost.
+    # Sample frames instead of emitting one per step, which keeps a long hold's gif
+    # small and the render cost down.
     stride = frame_stride(params)
     if not (state.time % stride == 0 or state.time <= 1 or not frames):
         return frames, screen, clock

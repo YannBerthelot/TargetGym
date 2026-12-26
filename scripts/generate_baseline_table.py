@@ -548,10 +548,9 @@ def _caveats() -> list[str]:
     from target_gym.registry import REGISTRY
 
     notes = [
-        f"- [`{n}`](environments/{n}.md): {note}"
+        f"- [`{n}`](environments/{n}.md): {s.baselines_note}"
         for n, s in _scored(REGISTRY).items()
-        for note in (s.baselines_note, getattr(s, "mpc_degraded", None))
-        if note
+        if s.baselines_note
     ]
     return ["## Caveats", "", *notes] if notes else []
 

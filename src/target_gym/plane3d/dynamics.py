@@ -50,10 +50,9 @@ def rolling_gust(key, speed, params):
     level = sigma_w2 / (speed * length)
     level = level * 0.8 * (jnp.pi * length / (4.0 * span)) ** (1.0 / 3.0)
     # A planner's model zeroes the turbulence (``plan_params``), and the square
-    # root's derivative at 0 is infinite: times the zero derivative of ``level``
-    # it is NaN, which would reach every action a gradient planner
-    # differentiates. The guard keeps the root's argument off 0 in the branch it
-    # does not take, so the derivative in still air is 0.
+    # root's derivative at 0 is infinite, so times the zero derivative of ``level``
+    # it is NaN. The guard keeps the root's argument off 0 in the branch it does not
+    # take, so the derivative in still air is 0.
     size2 = jnp.pi * level / dt
     windy = size2 > 0.0
     size = jnp.where(windy, jnp.sqrt(jnp.where(windy, size2, 1.0)), 0.0)

@@ -89,9 +89,8 @@ class FormationHoldParams(HornetGuidanceParams):
     forward, and ``k_eng`` closes the throttle on the engine's power state.
     """
 
-    # Tuned on training seeds 100-109, one set for every follower (both
-    # patrol tasks and the formation's wingmen); the step of
-    # scripts/tune_formation_hold.py that searches each is in brackets.
+    # Tuned on training seeds 100-109, one set for every follower (both patrol tasks
+    # and the formation's wingmen), by scripts/tune_formation_hold.py.
     k_x: float = 0.08  # 1/s [slot loops]
     a_x: float = 0.4  # m/s^2 [slot loops]
     k_xi: float = 0.001  # 1/s^2 [integrals and filter]
@@ -101,12 +100,10 @@ class FormationHoldParams(HornetGuidanceParams):
     y_band: float = 30.0  # m [integrals and filter, with x_band]
     k_omega: float = 0.3  # per step [integrals and filter]
     k_ref: float = 0.3  # per step [engine and energy]
-    # Provisional: lowest mean RMS slot error of 15, 20, 30, 40 and 60 s on the
-    # noisy training seeds, ahead of the expert protocol on noisy plants.
-    # Set, not tuned: limits for a join from far out, beyond the 40 m spawn
-    # noise. The closure reaches 20 m/s 500 m out, about 9% of cruise. A correction of 0.5 rad off the
-    # slot's track, inside L1's 45 deg capture limit, binds 1.3 km out, short
-    # of the 1.5 km slot loss. The integrals' authority is held to 2 m/s
+    # Set, not tuned: limits for a join from far out, beyond the 40 m spawn noise.
+    # The closure reaches 20 m/s 500 m out, about 9 % of cruise. A correction of
+    # 0.5 rad off the slot's track, inside L1's 45 deg capture limit, binds 1.3 km
+    # out, short of the 1.5 km slot loss. The integrals' authority is held to 2 m/s
     # (k_xi or k_yi times int_max), one step of TECS's speed slew.
     dv_max: float = 20.0  # m/s
     max_intercept: float = 0.5  # rad
@@ -116,16 +113,10 @@ class FormationHoldParams(HornetGuidanceParams):
     #: 1, NASA AFF's structure on the Hornet: each axis a PID on the slot
     #: error, its rate from the relative velocity, straight to the demand.
     law: float = 0.0
-    #: Placed from the plant's own response at the AFF point, a damping of 0.8
-    #: on every axis. Along track at 0.3 rad/s: a unit of power gives 36.9 kN
-    #: / 15.1 t = 2.44 m/s^2, so kp = 0.09 / 2.44 per m and kd = 0.48 / 2.44
-    #: per m/s. Across at 0.4 rad/s, the bank loop being faster than the
-    #: engine: a radian of bank gives g, so a lateral demand of 0.16 per m and
-    #: 0.64 per m/s. Vertically a climb demand of 0.3 per m. The integrals at
-    #: a tenth of the loop's rate. The engine's 2.6 s and the bank loop's 1 s
-    #: keep each loop's third-order Routh condition (lag x kp < kd) with room.
-    #: Checked on training seeds 100-103 [slot loops]: along track at 0.45
-    #: and across at 0.5 each diverge on a seed, 0.3 and 0.4 hold every one.
+    #: Gains placed from the plant's own response at the AFF point, a damping of 0.8
+    #: on every axis (patrol/PHYSICS.md, the fighter's direct hold). Along track at
+    #: 0.3 rad/s, across at 0.4 rad/s, vertically a climb demand of 0.3 per m, the
+    #: integrals at a tenth of the loop's rate [slot loops].
     kp_x: float = 0.037  # power per m
     kd_x: float = 0.197  # power per m/s
     ki_x: float = 0.0011  # power per m s
@@ -346,7 +337,7 @@ def patrol_hold_step(params, state, obs, xp=jnp):
 def patrol_range_bearing_hold_step(params, state, obs, xp=jnp):
     """The same hold on what ADS-B In gives: range, azimuth and elevation fix
     where the lead is, and the lead's broadcast ground velocity is its
-    velocity (the owner, 2026-12-08). Both aircraft fly in much the same air, so
+    velocity. Both aircraft fly in much the same air, so
     the lead's heading is its track less the crab the follower itself flies at.
     The slot error follows from the relative position in that lead frame.
     """
@@ -382,21 +373,18 @@ def patrol_range_bearing_hold_step(params, state, obs, xp=jnp):
     )
 
 
-#: The hold's tuning, on training seeds 100-109 of every follower, checked
-#: on held-out seeds 200-209, never on the scored seeds 0-9
-#: (scripts/tune_formation_hold.py). The course hold is tighter than the
-#: heading task's (3 s against 10 s, [slot loops]), since the slot moves
-#: with the lead. Every other autopilot value is the 3D tasks'
-#: (scripts/tune_aircraft_guidance.py). TECS weighs height and speed evenly in the pitch channel
-#: (``spd_weight`` 0.5, between the airliner's 0, which leaves the speed to
-#: the throttle alone, and ArduPilot's default 1) [engine and energy].
+#: The hold's tuning, on training seeds 100-109 of every follower
+#: (scripts/tune_formation_hold.py). The course hold is tighter than the heading
+#: task's (3 s against 10 s, [slot loops]), since the slot moves with the lead.
+#: Every other autopilot value is the 3D tasks' (scripts/tune_aircraft_guidance.py).
+#: TECS weighs height and speed evenly in the pitch channel (``spd_weight`` 0.5,
+#: between the airliner's 0 and ArduPilot's default 1) [engine and energy].
 HOLD = FormationHoldParams(
     tau_hdg=3.0,
     tecs=HORNET_TECS.replace(spd_weight=0.5),
     law=1.0,
-    # The lead's turn rate unfiltered, its heading's raw difference: filtered
-    # (0.3 and 0.6), the formation's wingmen fell a step further behind a
-    # reversal and tripped (training seeds 100-109, 2026-11-10).
+    # The lead's turn rate is unfiltered, its heading's raw difference: filtering it
+    # (0.3 and 0.6) lets the formation's wingmen fall behind at a reversal and trip.
     k_omega=1.0,
     # The Hornet's own extra pitch per g in a turn (plane3d/hornet.py), in
     # place of the A320's 0.15: a turn's offset halves on training seeds.
@@ -417,10 +405,10 @@ class WakeSurfHoldParams(FormationHoldParams):
     past it, at most ``trim_reach`` either way.
     """
 
-    #: The aileron the hold shows on the task's station, 1.38 spans from the
-    #: wake, read on training seeds 100 to 109 with the wind known
-    #: (2026-11-23): 1.35 deg. Where the station sits is the zone rule's
-    #: (``WakeSurfParams.slot_right_range``), so this is its reading, not a tune.
+    #: The aileron the hold shows on the task's station, 1.38 spans from the wake,
+    #: read on training seeds 100 to 109 with the wind known: 1.35 deg. Where the
+    #: station sits is the zone rule's (``WakeSurfParams.slot_right_range``), so this
+    #: is its reading, not a tune.
     trim_level: float = 0.0236  # rad
     #: Ours: a filter of 30 s, and a rate that closes the loop in about 2 min,
     #: four times the filter, so each move settles before the next.
@@ -492,9 +480,9 @@ def make_patrol_pid_controller() -> Controller:
 
 
 #: The range-and-bearing follower's hold: the same, its lead's turn rate
-#: filtered as before (``k_omega`` 0.3), since its lead heading is an estimate:
-#: the lowest worst seed of 0.1, 0.3, 0.6 and 1 on training seeds 100-109
-#: (2026-11-10), 9.5 m against 20.5 m unfiltered.
+#: filtered (``k_omega`` 0.3), since its lead heading is an estimate: the lowest
+#: worst seed of 0.1, 0.3, 0.6 and 1 on training seeds 100-109, 9.5 m against
+#: 20.5 m unfiltered.
 RANGE_BEARING_HOLD = HOLD.replace(k_omega=0.3)
 
 

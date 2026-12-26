@@ -1031,17 +1031,8 @@ def finish(fig) -> np.ndarray:
     return image
 
 
-# Frames rendered per clip, before ``utils.save_video`` halves them: it builds
-# the sequence at 60 fps and writes the GIF at 30, so ~200 rendered frames
-# become ~100 in the file. At the 10 fps those are re-timed to by
-# ``runners.video``, that is a ten-second clip. It was 90, which after the
-# halving left 46 frames played at 33 fps: the whole episode was over in 1.4 s.
-#: Frames a gallery clip aims for. At the 10 fps the clips play back at this is
-#: ten seconds, which matches the aircraft clips and the gallery this suite
-#: shipped before. It read 200 while ``utils.save_video`` built at 60 fps and
-#: wrote at 30, so moviepy dropped every other frame and 200 became 100; with
-#: that halving fixed in ``runners.video`` the number has to say 100 itself,
-#: or every process clip doubles in length and in bytes.
+#: Frames a gallery clip aims for. At the 10 fps the clips play back at, 100
+#: frames make a ten-second clip, the length of the aircraft clips.
 TARGET_FRAMES = 100
 
 

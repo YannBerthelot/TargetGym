@@ -7,21 +7,15 @@ marked "ours" lie inside the family range given beside them (plane/PHYSICS.md).
 
 from target_gym.scenarios import Scenario
 
-# Weights, each scenario's share of cruise time (Amendment 3, J5). Turbulence:
-# zones of 3 to 30 min with calm of over an hour between [BEA447 Figure 24], so a
-# zone is in force at most about a third of the time (30 / 90) and typically a
-# fifth (16.5 / 76.5); a window with a zone in it is more likely than one without
-# (ours: normal 0.40, calm 0.35, family range 0.2 to 0.6 each). The worst
-# recorded zone and a zone over the whole window are rare (ours, 0.05 each,
-# family range 0.01 to 0.1: Figure 24 shows most zones at 0.2 g or below). The
-# mass and level corners (ours, 0.075 each, family range 0.05 to 0.2). The
-# heavy corner stops at FL330: past it 78 t keeps under 300 ft/min at full
-# thrust, the service ceiling that sets the recommended maximum altitude
-# [SF21 p. 5 and 6]; the 1.3 g buffet margin would allow FL350.
-# Severe turbulence (ours, 1e-4: between MIL-F-8785C's 1e-5 exceedance of the
-# severe intensity and its 1e-3 of the moderate one). The two mountain waves
-# (owner, 2026-11-23: 0.01 each, no source gives how often an airliner in cruise
-# meets one), taken from the normal window's share.
+# Weights, each scenario's share of cruise time (Amendment 3, J5). Zones last 3
+# to 30 min with over an hour of calm between [BEA447 Figure 24], so a zone is
+# in force a fifth of the time typically and a third at most. Ours: normal 0.40,
+# calm 0.35 (family range 0.2 to 0.6); worst zone and whole-window zone 0.05
+# each (0.01 to 0.1); mass and level corners 0.075 each (0.05 to 0.2); severe
+# turbulence 1e-4, between MIL-F-8785C's 1e-5 exceedance of severe and 1e-3 of
+# moderate; the two mountain waves 0.01 each, taken from the normal window's
+# share. The heavy corner stops at FL330: past it 78 t keeps under 300 ft/min at
+# full thrust [SF21 p. 5 and 6], though the 1.3 g buffet margin allows FL350.
 
 FT = 0.3048
 #: The light zone's sigma, 0.2 g peak to peak a minute at FL330 (derived,
@@ -34,9 +28,9 @@ WORST = 2.5 * LIGHT
 #: so 16.8 ft/s, 5.12 m/s, three times the recorded worst.
 SEVERE = 16.8 * FT
 
-# ---- The stream (docs/proposals/long-strata.md, draft 4, S1 and S1b) ----
-# Sources, second fetches and searches: plane/REALITY.md, "The stream". Numbers
-# marked ours are set once, without tuning, and open for the owner.
+# ---- The stream (docs/proposals/long-strata.md, S1 and S1b) ----
+# Sources: plane/REALITY.md, "The stream". Numbers marked ours are set once,
+# without tuning.
 #: An A320 sortie's mean length, h: the world A320 fleet's average flight,
 #: 1.90 flight hours [AIRBUS-A320]. A new sortie draws its mass and level (S1b).
 A320_SORTIE_H = 1.90

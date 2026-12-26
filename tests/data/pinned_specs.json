@@ -53,8 +53,6 @@
       ]
     },
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "turbulence_sigma"
     ]
@@ -108,8 +106,6 @@
       ]
     },
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "turbulence_sigma"
     ]
@@ -163,8 +159,6 @@
       ]
     },
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "turbulence_sigma"
     ]
@@ -224,8 +218,6 @@
       ]
     },
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "turbulence_sigma"
     ]
@@ -287,8 +279,6 @@
       ]
     },
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "turbulence_sigma"
     ]
@@ -355,8 +345,6 @@
       ]
     },
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "turbulence_sigma"
     ]
@@ -417,8 +405,6 @@
       ]
     },
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "turbulence_sigma"
     ]
@@ -458,8 +444,6 @@
     ],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "turbulence_sigma"
     ]
@@ -499,8 +483,6 @@
     ],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "turbulence_sigma"
     ]
@@ -532,8 +514,6 @@
     "disturbance_fields": [],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": []
   },
   {
@@ -567,8 +547,6 @@
     "disturbance_fields": [],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": []
   },
   {
@@ -602,8 +580,6 @@
     "disturbance_fields": [],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": []
   },
   {
@@ -639,8 +615,6 @@
     ],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "q2_noise_std"
     ]
@@ -676,8 +650,6 @@
     "disturbance_fields": [],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": []
   },
   {
@@ -713,8 +685,6 @@
     ],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": []
   },
   {
@@ -748,8 +718,6 @@
     "disturbance_fields": [],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "demand_sigma"
     ]
@@ -787,8 +755,6 @@
     ],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "T_out_noise_std"
     ]
@@ -826,8 +792,6 @@
     ],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "feed_noise_std"
     ]
@@ -863,8 +827,6 @@
     "disturbance_fields": [],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": []
   },
   {
@@ -900,8 +862,6 @@
     ],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "turbulence_iref"
     ]
@@ -939,8 +899,6 @@
     ],
     "disturbance_overrides": {},
     "effectiveness_overrides": {},
-    "expert_degraded": null,
-    "mpc_degraded": null,
     "noise_fields": [
       "signal_std",
       "soc_error_std"

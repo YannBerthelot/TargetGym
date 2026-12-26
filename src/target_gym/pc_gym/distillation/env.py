@@ -142,7 +142,7 @@ class DistillationParams(EnvParams):
     # The bottoms' spec is a product spec [D4, Table 1], held binding: the
     # recorded expert never leaves it and the MPC only briefly (0.00002 kmol of
     # boilup a step), so its charge trades almost nothing against another goal
-    # and needs no price source (owner, 2026-11-29). Off-spec bottoms are run
+    # and needs no price source. Off-spec bottoms are run
     # through the column again at the nominal V/F = 3.206 kmol of boilup per
     # kmol, the cheapest way to recover them.
     reprocess_price: float = 3.206  # kmol of boilup per kmol of bottoms off spec
@@ -167,45 +167,6 @@ class DistillationParams(EnvParams):
     # analysers' scatter.
     e_floor_top: float = 4e-4  # mole fraction
     e_floor_bottom: float = 4e-4
-
-
-#: Units of the DistillationParams fields, for the generated environment pages.
-PARAM_UNITS = {
-    "alpha": "-",
-    "M_tray": "kmol",
-    "M_reboiler": "kmol",
-    "M_condenser": "kmol",
-    "tau_L": "min",
-    "L_nominal": "kmol/min",
-    "F": "kmol/min",
-    "zF_nominal": "-",
-    "qF": "-",
-    "feed_step": "-",
-    "zF_step": "-",
-    "event_hold": "min",
-    "step_window": "min",
-    "L_min": "kmol/min",
-    "L_max": "kmol/min",
-    "V_min": "kmol/min",
-    "V_max": "kmol/min",
-    "D_min": "kmol/min",
-    "D_max": "kmol/min",
-    "yD_spec": "-",
-    "xB_spec": "-",
-    "precision_floor": "-",
-    "boilup_cost_weight": "-",
-    "delta_t": "min",
-    "time_unit_seconds": "s",
-    "reward_version": "-",
-    "boilup_price": "kmol",
-    "reprocess_price": "kmol/kmol",
-    "downgrade_price": "kmol/kmol",
-    "recovery_price": "kmol/kmol",
-    "failure_cost": "kmol",
-    "restart_steps": "steps",
-    "e_floor_top": "-",
-    "e_floor_bottom": "-",
-}
 
 
 def steady_liquid(L, params: DistillationParams):

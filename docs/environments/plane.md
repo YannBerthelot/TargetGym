@@ -77,15 +77,15 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Baselines
 
-The expert is the task's shipped controller, frozen as its reference.
+The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 1.011. The Trips column counts the episodes in which a line tripped at least once, of 90 for a line on every seed (9 scenarios of 10 seeds), of 36 for MPC on the observation (its 4 seeds) and of 2700 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (seconds of the reference cruise's fuel and time a step) | Saving | Interval | `normal` | `calm` | `heavy_high` | `light_low` | `worst_zone` | `long_zone` | `wave_downdraft` | `wave_headwind_loss` | `severe_zone` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 4.401 | -337.3 % | [-442.5 %, -232.3 %] | -311.4 % | -289.7 % | -299.9 % | -368.2 % | -624.0 % | -340.9 % | -1046.1 % | -821.8 % | -4802.6 % | 0 |
 | Expert (the frozen reference) | 1.006 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 1.008 | +0.3 % | [+0.3 %, +0.4 %] | +0.3 % | +0.3 % | +0.5 % | +0.1 % | +0.3 % | +0.3 % | +0.3 % | +0.2 % | +9.9 % | 0 |
+| MPC on the observation | 1.008 (seeds 200 to 203) | +0.3 % | [+0.3 %, +0.4 %] | +0.3 % | +0.3 % | +0.5 % | +0.1 % | +0.3 % | +0.3 % | +0.3 % | +0.2 % | +9.9 % | 0 |
 | PPO, 30 runs | 3.937e+05 | -39125195.3 % | [-73646186.9 %, -11910474.6 %] | -36588827.0 % | -36601520.3 % | -30610320.6 % | -78938624.9 % | -35548834.8 % | -37353370.0 % | -36360488.9 % | -35720084.2 % | -24654716.2 % | 415 |
 | SAC, 30 runs | 5351 | -531644.2 % | [-1285638.1 %, -157513.7 %] | -428331.0 % | -432312.2 % | -1341775.5 % | -774500.1 % | -424476.3 % | -426602.7 % | -922063.6 % | -671536.0 % | -1024846.0 % | 11 |
 

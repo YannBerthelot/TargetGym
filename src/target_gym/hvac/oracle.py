@@ -14,13 +14,13 @@ section 5.4), run by ``target_gym.oracles.controller.Oracle``:
 - objective: the heat pump's electricity at the tariff and the comfort
   hinges through epigraph rows on every occupied state (T2): the room's lost
   work past each band edge as the published curve's terms in the distance past
-  it (``curve_terms``, ``comfort_rows``; owner, 2026-11-28), and the floor's
+  it (``curve_terms``, ``comfort_rows``), and the floor's
   kelvin-hours above its limit at its price;
-- window (owner, 2026-11-25): the registry's oracle
+- window: the registry's oracle
   plans on the task's scored window alone (``scenarios.hvac_evaluation``), as
   the task scores its lines, so the ceiling bounds the scored cost. A step
-  outside it costs the plan nothing. The evaluation's edge charge (owner,
-  2026-11-27) is a fourth hinge, once: the
+  outside it costs the plan nothing. The evaluation's edge charge
+  is a fourth hinge, once: the
   store's value at the window's start (``env.stored_value``, the dearest heat
   price) less its value at the window's end, or at the plan's end where that
   comes first. The plan carries the start's value as a third state, read as
