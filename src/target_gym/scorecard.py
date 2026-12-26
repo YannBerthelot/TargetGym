@@ -18,7 +18,7 @@ import numpy as np
 from target_gym import evaluation
 from target_gym.benchmark import _per_seed, seed_keys
 
-__all__ = ["BASELOAD", "episode_costs", "lines", "rollouts", "score"]
+__all__ = ["BASELOAD", "episode_costs", "lines", "rollouts", "score", "trip_split"]
 
 
 def rollouts(
@@ -460,6 +460,57 @@ def _charter_lines(name: str) -> dict:
     }
 
 
+def trip_split(costs: dict, weights: dict) -> dict:
+    """How much of a comparison is crashes and how much is holding.
+
+    ``costs`` holds, per scenario, the ``policy`` and ``reference`` costs,
+    ``(seeds,)`` or ``(runs, seeds)`` for the policy, and their
+    ``policy_trips`` and ``reference_trips`` (the ``episodes`` of
+    :func:`score`); ``weights`` the scenarios' shares, normalised here.
+    Returns each side's weighted share of episodes with a trip
+    (``policy_trip_share``, ``reference_trip_share``), the saving over the seed
+    pairs where neither side tripped (``saving_trip_free``, NaN without such a
+    pair, on ``trip_free_weight`` of the operating time, the scenarios with
+    one), and ``policy_cost_from_trips``, the share of the policy's weighted J
+    from its episodes with a trip. It is descriptive: the trip-free pairs are
+    chosen by the outcome.
+    """
+    names = list(costs)
+    w = np.array([float(weights[n]) for n in names])
+    w = w / w.sum()
+    pol_share = ref_share = from_trips = j_pol = 0.0
+    clean_w, clean_pol, clean_ref = [], [], []
+    for wi, n in zip(w, names):
+        x = np.asarray(costs[n]["policy"], dtype=float)
+        b = np.broadcast_to(np.asarray(costs[n]["reference"], dtype=float), x.shape)
+        tx = np.asarray(costs[n]["policy_trips"]).reshape(x.shape) > 0
+        tb = np.broadcast_to(np.asarray(costs[n]["reference_trips"]) > 0, x.shape)
+        pol_share += wi * tx.mean()
+        ref_share += wi * np.mean(np.asarray(costs[n]["reference_trips"]) > 0)
+        from_trips += wi * np.mean(np.where(tx, x, 0.0))
+        j_pol += wi * x.mean()
+        clean = ~tx & ~tb
+        if clean.any():
+            clean_w.append(wi)
+            clean_pol.append(x[clean].mean())
+            clean_ref.append(b[clean].mean())
+    out = {
+        "policy_trip_share": float(pol_share),
+        "reference_trip_share": float(ref_share),
+        "trip_free_weight": float(sum(clean_w)),
+        "saving_trip_free": float("nan"),
+        "policy_cost_from_trips": (
+            float(from_trips / j_pol) if j_pol > 0 else float("nan")
+        ),
+    }
+    if clean_w:
+        cw = np.asarray(clean_w) / sum(clean_w)
+        ref = float(np.dot(cw, clean_ref))
+        if ref > 0:
+            out["saving_trip_free"] = float(1.0 - np.dot(cw, clean_pol) / ref)
+    return out
+
+
 def _part(costs: dict, names, weights: dict, tie: float) -> dict:
     """The headline on ``names`` alone, their weights renormalized."""
     from target_gym.scoring import headline
@@ -515,7 +566,11 @@ def score(
     ``tg.score`` refuses one.
 
     Returns the headline's keys, then ``scenarios``, one row per scenario
-    (its weight, both ``J``, the saving, the trips and the room), ``lines``
+    (its weight, both ``J``, the saving, the trips and the room),
+    ``trip_split`` (:func:`trip_split` on those episodes), ``episodes``
+    (every episode read, per scenario: ``policy`` and ``reference`` costs,
+    ``policy_trips`` and ``reference_trips``, and, where measured, travel and
+    reversals, per seed, per run and seed for a list of policies), ``lines``
     (:func:`lines`: on a frozen task, its v1 record's baselines and room, as its
     card shows them), ``reference`` (its rung,
     and its exits out of sample, on J2's hash seeds), ``read_state`` and, on the
@@ -588,6 +643,14 @@ def score(
         "seeds": list(seeds),
         **head,
         "scenarios": table,
+        "trip_split": trip_split(costs, weights),
+        # Every episode read, per scenario: costs, trips and, where measured,
+        # travel and reversals, per seed (per run and seed for a list), so a
+        # record can recompute the interval and check for chatter.
+        "episodes": {
+            s: {k: np.asarray(v).tolist() for k, v in row.items()}
+            for s, row in costs.items()
+        },
         "lines": recorded,
         "reference": {"rung": ref.rung, "exits": frozen.get("exits")},
         "read_state": any(
