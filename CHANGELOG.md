@@ -9,7 +9,48 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### Changed
+
+- `certified.gap(task, policy, scenario, plant=plant)` takes the plant by
+  name, as `certified.value` does. The 0.9 form `gap(task, policy, plant,
+  scenario)` still runs, with a DeprecationWarning.
+- `certified.AUTO` is set from measured comparisons
+  (`evidence/certified_compare`); `wind_turbine`'s default is now `"mc"`, so
+  its value carries a standard error. Defaults also move on `plane`,
+  `plane3d_racetrack`, `battery`, `boiler_drum`, `unstable_cstr`,
+  `glass_furnace` and `ph_neutralization`'s bad_day. Upgrade note: a value
+  on `method="auto"` for these tasks runs another estimator than in 0.9; pass
+  the 0.9 method by name to reproduce a 0.9 number.
+- RQMC values draw each replicate from its own block of seeds, so a suite's
+  error comes from aligned per-replicate sums; RQMC numbers differ from 0.9's
+  within their error.
+
+- `certified` refuses calls it cannot answer correctly (ValueError): a
+  `seed` outside `[0, certified.MAX_SEED]` (42 848, past which keys wrap at
+  2^32), `start_value` on a task whose edge charge is credited, params with
+  `continuing=False` in the state values and the `Evaluator`, and a ratio
+  over a denominator of 0.
+
 ### Added
+
+- `episodes={scenario: n}` in `certified.value`, `gap` and `Evaluator`.
+- `certified.combine`, `certified.ratio` and `certified.across`: sums,
+  ratios (a saving is `1 - ratio`) and family means over sampled plants, with
+  aligned standard errors and degrees of freedom.
+- `certified.joint_draws` and `certified.sample(..., draws=)`: one design
+  run pairs with every plant under RQMC, plants that keep the reset reading
+  included.
+- `charge=False` in `certified.value_at`, `values_at` and `StateEvaluator`:
+  the remaining scored cost without the edge charge, which a critic trained
+  on the reward sees.
+- `certified.across_parts(values)`: a family mean's error split into the
+  spread between plants and the noise they share.
+- `certified.episode_key(state)`: a key of the episode's own for a policy
+  that draws action noise, read in the policy's `start`.
+- `Value.weights`: the weights a suite gave its scenarios. Two suites that
+  mix MC and RQMC scenarios (glass_furnace, battery) now pair scenario by
+  scenario in `combine` and `ratio`, so their error is smaller and still
+  valid.
 
 - A frozen task whose tree moved is frozen as the task's next version with
   `scripts/freeze_v1.py <task> --next-version`, in
@@ -35,9 +76,23 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Fixed
 
+- An antithetic pair mirrors its first reading too, so a reading held across
+  steps keeps one draw in both rollouts.
+- A reset draw counts as observation-only only if moving it leaves the reset
+  state unchanged; under RQMC a hidden plant pairs with the design model on
+  the draws inert on both.
+
 - `overhead_crane` renders its clip, and `env.save_video` works on it. Every
   environment now takes `save_video` from `RegistryExperts`, which no
   fingerprint hashes, so `overhead_crane-v1` is unchanged.
+- `wind_turbine`'s oracle now keeps the overspeed supervisor under the supervisor's level in
+  an extreme gust (#377). The oracle's limit row reads the supervisor's whole
+  rule: the run-on look-ahead next to the speed-and-acceleration margin. The
+  row's look-ahead sizes the design gust by the run's own turbulence intensity,
+  where the planner's zeroed copy had assumed no gust could come. The plant
+  and `wind_turbine-v1` are unchanged. The observation-only MPC line uses the
+  same row, so wind's MPC line and wind's room move at the re-record that follows
+  the record-digest migration, and the room is re-published then.
 - `score_policy` reported `plane3d_racetrack`'s altitude band as RVSM's +-65 ft.
   The hold flies below RVSM airspace and has scored the ACS holding band of
   +-100 ft since `plane3d_racetrack-v8`, so the report now gives +-100 ft. The

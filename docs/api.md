@@ -90,7 +90,7 @@ print(len(REGISTRY), "environments in", len(GROUPS), "groups")
 | `target_gym.render_kit` | The dashboard toolkit. Stable enough to build on, but its primitives are still moving. |
 | `target_gym.utils` | Small numeric helpers. Video writing lives in `target_gym.video`. |
 | `target_gym.benchmark` | One policy interface and a paired runner over every task (`Policy`, `TaskInfo`, `run_policy`, `run_policy_on_benchmark`, `shipped_policy`). `run_policy` is the one rollout loop, and `episode_keys` its key convention: a fresh key every step. New; its `TaskInfo.extras` conventions are still settling with its first downstream user. |
-| `target_gym.certified` | New in 0.8.0 ([Certified values](certified-evaluation.md)). `value(task, policy, scenario=None)`, a policy's expected cost per step with its standard error, as a `Value`; `gap(task, policy, plant)`, the sim-to-real gap on a hidden plant; `value_at` and `values_at`, the value of one simulator state or a batch of them; `Evaluator` and `StateEvaluator`, the same quantities compiled once for probes during training, on a `Policy` with weights; `sample`, `estimate`, `paired` and `suite`, the steps `value` and `gap` are built from. Its estimators may still change. |
+| `target_gym.certified` | New in 0.8.0 ([Certified values](certified-evaluation.md)). `value(task, policy, scenario=None)`, a policy's expected cost per step with its standard error, as a `Value`; `gap(task, policy, scenario, plant=...)`, the sim-to-real gap on a hidden plant; `value_at` and `values_at`, the value of one simulator state or a batch of them; `Evaluator` and `StateEvaluator`, the same quantities compiled once for probes during training, on a `Policy` with weights; `sample`, `joint_draws`, `estimate`, `paired` and `suite`, the steps `value` and `gap` are built from; `combine`, `ratio` and `across`, errors of sums, ratios (a saving) and family means of values, and `across_parts`, a family mean's error split into the spread between plants and the noise they share; `window` and `differential`, to compare a state's value with a critic's; `episode_key`, a key per episode for a policy that draws noise. Its estimators may still change. |
 | `target_gym.transfer` | New in 0.8.0 ([Transfer track](transfer-track.md)). `list_plants(task, split, level)` and `make_plant(task, split, index, level)`, the hidden plants, each named by a `PlantId`; `plant(plant_id)`, one plant as `certified.value` and `certified.gap` take it; `evaluate(task, policy, split, level)`, a policy scored over a split's plants; `catalogue(task)`, the perturbations (`Entry`) a task's plants draw from; `apply` and `register`, to layer a plant onto other params and to install a catalogue. `target_gym.transfer.protocol.saving(policy, reference)` returns a tuple `(saving, low, high)`. The track's records are being rebuilt as transfer v2, so these outputs may change. |
 
 ## Deprecated
@@ -203,13 +203,22 @@ these names are stable.
         - values_at
         - Evaluator
         - StateEvaluator
+        - StateValues
         - Policy
         - Value
         - Plant
         - sample
+        - joint_draws
+        - episode_key
         - estimate
         - paired
         - suite
+        - combine
+        - ratio
+        - across
+        - across_parts
+        - window
+        - differential
         - Episodes
 
 ### The transfer track

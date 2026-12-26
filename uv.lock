@@ -40,7 +40,7 @@ wheels = [
 
 [[package]]
 name = "ajax-rl"
-version = "0.5.0"
+version = "0.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "chex", version = "0.1.92", source = { registry = "https://pypi.org/simple" } },
@@ -54,9 +54,9 @@ dependencies = [
     { name = "tensorboardx" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/93/e6/426565582f46c996b00d6382428f685739b136e2946123d65fc0653c840d/ajax_rl-0.5.0.tar.gz", hash = "sha256:b456786bab6695c2efa3e4351666d53ea9bb07d31a1df56d0a1682bd41d654cb", size = 507045, upload-time = "2026-11-01T21:28:23.253Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/16/79/0470cf06ed9a70466616eabb557a8a334e1fd1c7272ce6c2a1718ccf9b6d/ajax_rl-0.9.0.tar.gz", hash = "sha256:ef500d526ecd78797aba841f7e2bee72c71981e29308660369cf267fbf30e5cd", size = 807427, upload-time = "2026-12-20T12:10:40.352Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c2/95/be8c145cf3c0fc7001c48132992a754d0cb46f94a1ecec7e2b536ba882be/ajax_rl-0.5.0-py3-none-any.whl", hash = "sha256:59e42e5d749baad32c3ef29f069a8ff75fe94cedb7e5a9f04f19dd44ea95ea66", size = 592972, upload-time = "2026-11-01T21:28:21.675Z" },
+    { url = "https://files.pythonhosted.org/packages/b9/6b/0df74dd197a674b1e5eecf221e9370fa97cb2b61d10f67a32ffdae06a81b/ajax_rl-0.9.0-py3-none-any.whl", hash = "sha256:f00ebbbec4a94ae486cf6aff39025926a2857710c93b2baa6b9953d8bfa55012", size = 947039, upload-time = "2026-12-20T12:10:39.231Z" },
 ]
 
 [[package]]
@@ -2991,7 +2991,7 @@ docs = [
     { name = "mkdocstrings", extras = ["python"], specifier = ">=0.26" },
     { name = "pymdown-extensions", specifier = ">=10" },
 ]
-learning = [{ name = "ajax-rl", marker = "python_full_version >= '3.14'", specifier = ">=0.5" }]
+learning = [{ name = "ajax-rl", marker = "python_full_version >= '3.14'", specifier = "==0.9.0" }]
 lint = [
     { name = "mypy", specifier = ">=1.6.1" },
     { name = "ruff", specifier = ">=0.12.11" },

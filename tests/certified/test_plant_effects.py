@@ -57,7 +57,7 @@ def _by_hand(pid):
 def test_a_gap_on_a_changed_plant_is_its_episodes_less_the_designs():
     pid = transfer.list_plants(TASK, "dev", 1)[0]  # a PlantId is taken as a plant
     want, design = _by_hand(pid)
-    got = certified.gap(TASK, tg.make_reference(TASK), pid, SCENARIO, seeds=SEEDS)
+    got = certified.gap(TASK, tg.make_reference(TASK), SCENARIO, plant=pid, seeds=SEEDS)
     # Host steps against a compiled scan, float32 both: each value within
     # 5e-5 of itself (test_host_policies.py), so the gap within about 1e-4 of
     # the design's value. cstr's dev plants move the cost by 4 to 30 %.
@@ -73,7 +73,7 @@ def test_the_evaluators_gap_on_a_changed_plant_is_the_gap():
     kw = dict(method="mc", episodes=32)
     ev = certified.Evaluator(TASK, ref, None, scenarios=[SCENARIO], plants=[pid], **kw)
     got = ev(None, seed=1)["plants"][0]["gap"]
-    want = certified.gap(TASK, ref, pid, SCENARIO, seed=2, **kw)
+    want = certified.gap(TASK, ref, SCENARIO, plant=pid, seed=2, **kw)
     # Independent episodes on each side: they agree within their errors, and
     # the plant moves the cost by far more than either error.
     assert abs(got.mean - want.mean) < 4 * np.hypot(got.se, want.se)

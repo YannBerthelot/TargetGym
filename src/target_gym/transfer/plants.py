@@ -179,6 +179,8 @@ def _moved(x, entry, level: int, u: float):
         out = x * (1.0 + v) if entry.op == "scale" else x + v
     dtype = np.asarray(x).dtype
     if np.issubdtype(dtype, np.integer):
+        if isinstance(out, jax.core.Tracer):  # a draw inside jit or vmap
+            return jnp.round(out).astype(jnp.int32 if isinstance(x, int) else dtype)
         out = np.round(out)
         return int(out) if isinstance(x, int) else np.asarray(out).astype(dtype)
     return out
@@ -262,17 +264,26 @@ def make_plant(
     if type(params) in _DESIGN:
         raise ValueError("these params are a plant's already")
     u = {e.name: _draw(e, seed, task, index) for e in carried}
+    p = _with_memory(type(inner.default_params))(**_fields(params), transfer={})
+    p = _realised(p, carried, level, u)
+    return PlantEnv(inner, carried, p, (task, split, carried, type(inner))), p
+
+
+def _realised(p, carried, level: int, u: dict):
+    """Plant params ``p`` (at the design values) with ``carried``'s values at
+    ``level`` for the uniforms ``u``, by entry name: numbers from a host
+    draw, arrays from a traced one (``transfer.randomized``)."""
     generic = {
         e.name: jnp.float32(e.value(level, u[e.name]))
         for e in carried
         if e.op not in FIELD_OPS
     }
-    p = _with_memory(type(inner.default_params))(**_fields(params), transfer=generic)
+    p = p.replace(transfer=generic)
     for e in carried:
         if e.op in FIELD_OPS and e.magnitude[level] != 0:
             moved = _moved(getattr(p, e.target), e, level, u[e.name])
             p = p.replace(**{e.target: moved})
-    return PlantEnv(inner, carried, p, (task, split, carried, type(inner))), p
+    return p
 
 
 def apply(plant: PlantId, params):

@@ -1,0 +1,86 @@
+{
+ "task": "four_tank",
+ "episodes": 1024,
+ "replicates": 32,
+ "runs": {
+  "mc": {
+   "build_s": 4.1498711900785565,
+   "call_s": 1.5457695671357214,
+   "scenarios": {
+    "normal": {
+     "mean": 95.12690275907516,
+     "se": 0.78263113183128,
+     "df": 1023,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    }
+   }
+  },
+  "rqmc": {
+   "build_s": 3.971527624875307,
+   "call_s": 1.5473675709217787,
+   "scenarios": {
+    "normal": {
+     "mean": 95.10016324184835,
+     "se": 0.4510106169069731,
+     "df": 31,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    }
+   }
+  },
+  "rqmc+anti": {
+   "build_s": 5.145413108868524,
+   "call_s": 1.601747527020052,
+   "scenarios": {
+    "normal": {
+     "mean": 95.75351480394602,
+     "se": 0.8044960443628881,
+     "df": 31,
+     "episodes": 512,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    }
+   }
+  }
+ },
+ "scenarios": {
+  "normal": {
+   "weight": 1.0,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 3.011207671014988,
+     "interval": [
+      1.694204187412717,
+      4.729065457646888
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 0.9463818721027347,
+     "interval": [
+      0.5324654775695006,
+      1.4862813562093773
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 0.3142864841944753,
+     "interval": [
+      0.15341659958056517,
+      0.6438416339390507
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": -0.029602556791745168,
+    "rqmc+anti": 0.5582912228143128
+   },
+   "mc for 1 %": {
+    "episodes": 693.1184860936258,
+    "minutes": 0.017438174840864427
+   },
+   "pick": "rqmc"
+  }
+ }
+}
