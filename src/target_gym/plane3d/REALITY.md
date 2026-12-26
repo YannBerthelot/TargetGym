@@ -64,7 +64,10 @@ source was found it says "not found". Arithmetic on these figures is in
   returned no body text to an automated reader.
 - A rule against holding under green dot in clean configuration, or a margin a
   crew must keep over VLS in a hold: not found. Green dot is "the recommended
-  speed ... for a holding in clean configuration" [SF24], no more.
+  speed ... for a holding in clean configuration" [SF24], no more. The nearest
+  rule is a cruise one: "The crew should not fly below GD" [SF21], said of the
+  thrust margin near the recommended maximum level (plane/REALITY.md, "What
+  threatens the speed in cruise"), not of a hold far below it.
 
 ## How a hold is flown
 

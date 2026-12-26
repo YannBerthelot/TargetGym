@@ -460,9 +460,10 @@ class Plane3DHeading(_Airplane3DBase):
     """
     3D airplane: reach and follow a target heading at a target altitude.
 
-    Observation (15,):
+    Observation (19,):
         [x_dot, y_dot, z, z_dot, theta, theta_dot, phi, phi_dot,
-         gamma, psi, target_altitude, target_heading, power, stick, aileron]
+         gamma, psi, target_altitude, target_heading, power, stick, aileron,
+         target_speed, airspeed, load_factor, heading]
 
     Action (3,): [throttle, pitch demand, bank demand] each in [-1, 1]
     """
@@ -643,11 +644,12 @@ class Plane3DRacetrack(_Airplane3DBase):
 
     The aircraft starts on a straight leg, tracking along it.
 
-    Observation (21,):
+    Observation (25,):
         [x_dot, y_dot, z, z_dot, theta, theta_dot, phi, phi_dot,
          gamma, psi, target_altitude, rel_x, rel_y, target_radius,
          target_heading, power, stick, aileron,
-         cross_track, tangent_heading, curvature]
+         cross_track, tangent_heading, curvature,
+         target_half_leg, target_speed, airspeed, load_factor]
 
     Action (3,): [throttle, pitch demand, bank demand] each in [-1, 1]
     """
