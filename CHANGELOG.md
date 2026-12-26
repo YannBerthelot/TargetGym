@@ -33,9 +33,6 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Added
 
-- `transfer.evaluate` reports `shared` and `saturated` beside the savings;
-  `scripts/record_transfer.py claims`, `beacon` and `confirm` run the
-  confirmation of the test split (Holm's procedure, a drand beacon seed).
 - `tg.cite(task)`: what a result on a task cites, with the package version
   beside it. A frozen task gives its Gymnasium ID, as `v1.gym_id` gives it;
   any other task gives its development stamp, written `<task>-dev<N>`.
