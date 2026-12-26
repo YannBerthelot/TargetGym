@@ -29,10 +29,9 @@ each episode's scenario by the score's weights, `MeasuredReward` hands over
 the reward a plant can compute from its sensors, and `ScoredReward` makes the
 return the scored objective (unscored steps give nothing; the store lost
 across the window is charged at its end). On cstr, the task below, the
-measured reward is an exception: it still reads the reactant concentration
-and the feed strength, which the plant does not measure
-([the protocol](rl-protocol.md#2-what-every-comparison-holds-fixed) lists the
-exceptions). `ScaledEnv` brings observations and rewards to unit scale. 800
+measured reward reads production from the lab's sample, taken once a shift
+([the protocol](rl-protocol.md#2-what-every-comparison-holds-fixed) lists what
+a measured reward reads). `ScaledEnv` brings observations and rewards to unit scale. 800
 steps of random search on a linear policy, then `tg.score`, show the path end
 to end; it is a smoke test, not a learner:
 
