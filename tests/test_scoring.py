@@ -927,3 +927,60 @@ def test_score_policy_scores_a_job_scored_task():
     assert m["ratio"] == pytest.approx(1.0)
     assert not m["beats_expert"]
     assert np.isnan(m["score"]) and np.isnan(m["s_max"])
+
+
+# ``scoring.recorded`` gives only the parts of a protocol row recorded on the
+# tree's code (``records.current_parts``; core-cleanup-4, owner's approved
+# answer, 2026-12-25): the whole row while both fingerprints match, the
+# expert's part alone once the oracle's moved, and nothing once the expert's
+# moved, so the published best-known ratios read as unknown rather than as a
+# number from other code. A stale row stays in ``data/``.
+
+
+def _protocol_row(fingerprints: dict, **moved) -> dict:
+    return {
+        "expert_fingerprint": moved.get("expert", fingerprints["expert"]),
+        "oracle_fingerprint": moved.get("oracle", fingerprints["oracle"]),
+        "pid": {"move_cost": 2.0, "settling_time": 10.0},
+        "pid_seeds": 2,
+        "mpc": {"move_cost": 1.0, "settling_time": 5.0},
+        "settle": 30.0,
+    }
+
+
+@pytest.mark.parametrize(
+    "moved, kept",
+    [
+        ({}, {"pid", "mpc"}),
+        ({"oracle": "older"}, {"pid"}),
+        ({"expert": "older"}, set()),
+    ],
+)
+def test_a_recorded_row_keeps_only_the_parts_recorded_on_this_code(
+    moved, kept, tmp_path, monkeypatch
+):
+    from target_gym import provenance
+
+    # The expert's fingerprint reads recorded data, so both sides read tmp_path.
+    monkeypatch.setattr(records, "DATA", tmp_path)
+    now = provenance.fingerprints(REGISTRY["first_order"])
+    records.write("protocol_results", "first_order", _protocol_row(now, **moved))
+    row = scoring.recorded("first_order")
+    assert {"pid", "mpc"} & set(row) == kept
+    # move costs 1.0 against 2.0: the oracle's transient ratio is known
+    # exactly when the oracle's part is current.
+    ratio = scoring.best_known(row)["oracle_transient_ratio"]
+    assert math.isnan(ratio) == ("mpc" not in kept)
+
+
+def test_every_recorded_row_leaves_out_a_task_whose_expert_moved(tmp_path, monkeypatch):
+    from target_gym import provenance
+
+    monkeypatch.setattr(records, "DATA", tmp_path)
+    now = provenance.fingerprints(REGISTRY["first_order"])
+    plane = provenance.fingerprints(REGISTRY["plane_sine"])
+    records.write("protocol_results", "first_order", _protocol_row(now))
+    records.write(
+        "protocol_results", "plane_sine", _protocol_row(plane, expert="older")
+    )
+    assert set(scoring.recorded()) == {"first_order"}

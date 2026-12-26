@@ -684,11 +684,22 @@ def seed_scores(
 def recorded(name: str | None = None) -> dict:
     """``name``'s row of the recorded protocol results (``pid`` on
     ``pid_seeds`` seeds, ``mpc`` on ``seeds``, of the test configuration),
-    ``{}`` if it has none, or every row
-    by task when ``name`` is None."""
+    or every row by task when ``name`` is None. A row keeps only the parts
+    recorded on the tree's code (``records.current_parts``): ``{}``, and no
+    entry among every row, for a task with no row or whose expert has moved
+    since. A stale row stays in ``data/``; its numbers read as unknown."""
+    from target_gym.provenance import fingerprints
+    from target_gym.registry import REGISTRY
+
+    def current(task: str, row: dict) -> dict:
+        if not row or task not in REGISTRY:
+            return {}
+        return records.current_parts(row, fingerprints(REGISTRY[task]))
+
     if name is None:
-        return records.load("protocol_results")
-    return records.load_row("protocol_results", name)
+        rows = records.load("protocol_results").items()
+        return {t: kept for t, row in rows if (kept := current(t, row))}
+    return current(name, records.load_row("protocol_results", name))
 
 
 def held(row: dict) -> bool:
@@ -720,7 +731,10 @@ def score_policy(name: str, policy, seeds: int = 10, params=None) -> dict:
 
     Elsewhere, or with ``params``, the older protocol: ``policy`` and the expert
     on seeds ``0 .. seeds - 1`` of the test configuration, ``compare``d, with the
-    ``best_known`` moves added.
+    ``best_known`` moves added. ``s_max`` and the oracle's transient and settling
+    ratios come from the task's recorded protocol row (:func:`recorded`) and
+    read NaN while that row was recorded on other code. Every row is, until the
+    protocol rows are recorded again.
 
     ``policy(obs) -> action``, or a ``target_gym.FullState`` given the true
     state. One with a ``reset()`` method is reset before each episode.
