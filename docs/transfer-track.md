@@ -110,11 +110,16 @@ with the saving's standard error and degrees of freedom. Over the plants the
 report gives the saving four ways:
 
 - `report["saving"]`, the headline: the mean over the plants with a 95 %
-  Student t interval on 7 degrees of freedom, for the family of plants the
-  split draws at that level (`mean`, `se`, `df`, `low`, `high`). The
-  headline's error is the spread between the plants over the number of
-  plants plus the Monte Carlo noise the plants share, since every plant runs
-  the same seeds (`certified.across`);
+  Student t interval for the family of plants the split draws at that level
+  (`mean`, `se`, `df`, `low`, `high`). The headline's error is the spread
+  between the plants over the number of plants plus the Monte Carlo noise
+  the plants share, since every plant runs the same seeds
+  (`certified.across`). The degrees of freedom are Welch-Satterthwaite's for
+  those two parts: 7 where the spread dominates, falling toward the blocks'
+  degrees of freedom where the shared noise does. Where the plants share
+  only part of the Monte Carlo noise, the headline interval can come out a few
+  percent narrower than the conditional one below
+  ([certified evaluation](certified-evaluation.md));
 - `report["saving_conditional"]`: the same mean with the Monte Carlo error
   alone, for these eight plants (`certified.combine`);
 - `report["saving_median"]`: the median plant's saving, with an interval

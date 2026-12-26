@@ -8,8 +8,9 @@ controller cancels in the ratio (``certified.ratio``, its error from the two
 values' aligned blocks). Two intervals answer two questions:
 
 - the family saving, the headline: the mean saving over the plants with a
-  Student t interval on ``n - 1`` degrees of freedom, the plants taken as
-  draws from the family at that level. Its error is the spread between the
+  Student t interval on the Welch-Satterthwaite degrees of freedom of the
+  spread and the shared noise, the plants taken as draws from the family at
+  that level. Its error is the spread between the
   plants over their count plus the Monte Carlo noise every plant shares, as
   they all run the same seeds (``certified.across``).
 - the saving conditional on these plants: the same mean with the Monte Carlo
@@ -120,7 +121,8 @@ def _ratios(plants: list[Saving]) -> list:
 def family(plants: list[Saving], level: float = 0.95) -> Estimate:
     """The family's mean saving over ``plants`` (``certified.across``): the
     spread between the plants over their count plus the noise they share, on
-    ``n - 1`` degrees of freedom."""
+    the Welch-Satterthwaite df of the two parts (``n - 1`` where the spread
+    dominates, falling toward the blocks' df where the shared noise does)."""
     return _saving(certified.across(_ratios(plants)), level)
 
 
