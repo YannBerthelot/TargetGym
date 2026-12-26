@@ -43,11 +43,14 @@ draws action noise (as a SAC actor samples a Gaussian) from a key fixed
 at the reset repeats one noise path in every episode, and the error then
 leaves the action noise out. Take the key in the policy's `start` instead,
 from `certified.episode_key(state)`: the key follows the episode's reset state
-(the state's `sensor_key` on every task but the reactor's stream, a hash of
-the reset state there), so the episodes draw independent noise and the same `seed` reruns
-the same noise. From one state, as in `value_at`, every run shares that
-state's key: pass `resample_noise=True` to give each run a key of the run's
-own.
+(the state's `sensor_key` behind a tag kept for policies on every task but
+the reactor's stream, so the action noise is apart from every reading's noise; a
+hash of the reset state on the reactor's stream), so the episodes draw
+independent noise and the same `seed` reruns the same noise. From one state,
+as in `value_at`, every run shares that state's key: pass
+`resample_noise=True` to give each run a sensor key of the run's own; a
+policy started afresh then runs the policy's `start` on that run's state, so
+the action noise differs between the runs too.
 
 ```python
 # doc: skip -- a sketch of the pattern
@@ -204,7 +207,9 @@ estimates `V_t(s)` as such:
   where what remains of the window, `b - t` steps, is much longer than the
   time the plant under the policy takes to forget the state (its mixing
   time). Nearer the window's end, `h` still depends on `t`, so compare states
-  of one `t` only.
+  of one `t` only. Compare from the window's start on (`t >= a`): before the window, a
+  critic trained on the reward also counts the unscored steps up to `a`, and
+  `V_t` leaves those steps out, so `differential` warns there.
 - A discounted critic on per-step costs, with `gamma` near 1, holds
   `rho / (1 - gamma) + h(s)` to first order, so only differences between
   states compare: `V_gamma(s1) - V_gamma(s2)` against `h_t(s1) - h_t(s2)`,

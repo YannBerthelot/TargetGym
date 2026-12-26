@@ -28,8 +28,11 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 - `certified` refuses calls it cannot answer correctly (ValueError): a
   `seed` outside `[0, certified.MAX_SEED]` (42 848, past which keys wrap at
   2^32), `start_value` on a task whose edge charge is credited, params with
-  `continuing=False` in the state values and the `Evaluator`, and a ratio
-  over a denominator of 0.
+  `continuing=False` in the state values and the `Evaluator`, a ratio
+  over a denominator of 0, `start_value` with `charge=False`, and
+  `sample(draws=)` given a log that holds fixed a reset draw the run uses.
+- `certified.differential` warns before the scored window's start, where a
+  critic trained on the reward counts steps the state value leaves out.
 
 ### Added
 

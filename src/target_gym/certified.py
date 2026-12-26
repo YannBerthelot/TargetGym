@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import warnings
 from collections.abc import Callable, Mapping
 from typing import Any, NamedTuple
 
@@ -1101,7 +1102,16 @@ def _sample(task, policy, scenario, plant, method, log, *, episodes, replicates,
         u, seeds = _draw(0, "mc", episodes, replicates, seed)
         c, t = run(None, seeds)
         return Episodes(np.asarray(c, float), np.asarray(t), "mc", replicates, seed, ())
-    log = draws() if log is None else log
+    own = draws()
+    if log is None:
+        log = own
+    elif len(log) != len(own) or any(
+        d["inert"] and not o["inert"] for d, o in zip(log, own)
+    ):
+        raise ValueError(
+            "draws holds fixed a reset draw this run uses (or lists other "
+            "draws): pass joint_draws over this run's plant too"
+        )
     f, dim = _scripted(run, lambda: log)
     c, t = f(*_draw(dim, method, episodes, replicates, seed))
     sign = _signature(log)
@@ -1354,9 +1364,15 @@ def _check_continuing(task, params) -> None:
         )
 
 
-def _check_start_value(task, credit, start_value) -> None:
-    """Refuses ``start_value`` where the edge charge is credited: the charge
-    then reads the state's own store, and the value would be ignored."""
+def _check_start_value(task, credit, start_value, charge=True) -> None:
+    """Refuses ``start_value`` where the edge charge is credited (the charge
+    then reads the state's own store) or left out (``charge=False``): the
+    value would be ignored."""
+    if not charge and start_value is not None:
+        raise ValueError(
+            "charge=False leaves the edge charge out, so start_value, the "
+            "store it reads, has no place there"
+        )
     if credit and start_value is not None:
         raise ValueError(
             f"{task}'s edge charge is credited, so it reads each state's own "
@@ -1381,8 +1397,18 @@ def differential(task: str, scenario: str, v_at: float, t: int, rho: float) -> f
     constant, on states of one time step, while ``b - t`` is much longer than
     the plant's mixing time. A critic trained on the reward learns no edge
     charge: take ``v_at`` from ``value_at(..., charge=False)`` on a task that
-    carries one."""
+    carries one. Before the window's start (``t < a``) such a critic also
+    counts the unscored steps ``t .. a - 1``, which ``value_at`` leaves out:
+    compare there only from ``t >= a`` (a UserWarning says so)."""
     a, b, _ = window(task, scenario)
+    if int(t) < a:
+        warnings.warn(
+            f"t = {int(t)} lies before {task}'s scored window starts at {a}: a "
+            "critic trained on the reward counts the unscored steps up to it, "
+            "which value_at leaves out",
+            UserWarning,
+            stacklevel=2,
+        )
     return float((b - a) * v_at - (b - min(max(int(t), a), b)) * rho)
 
 
@@ -1396,7 +1422,7 @@ def _replay(
     env, params, a, b, T, stock, credit, keyed = _to_go(task, scenario, plant)
     if not 0 <= t <= T:
         raise ValueError(f"t must lie in [0, {T}]")
-    _check_start_value(task, credit, start_value)
+    _check_start_value(task, credit, start_value, charge)
     stock = stock if charge else None
     table = episode_keys(jax.random.PRNGKey(int(seed)), 1, T)[1][:, 0]
     mem = memory
@@ -1466,7 +1492,9 @@ class StateEvaluator:
     starts afresh there (its reset, then its ``start`` on the state). With
     ``resample_noise``, each run draws its own measurement-noise path (a fresh
     ``sensor_key``), so the value averages over the instruments' future noise
-    instead of holding the state's own (the default). ``charge=False`` leaves
+    instead of holding the state's own (the default); a policy started afresh
+    then runs its ``start`` on each run's own state, so one keyed by
+    :func:`episode_key` draws its own noise in each run too. ``charge=False`` leaves
     out the edge charge, so the value is the remaining scored cost alone, as a
     critic trained on the reward sees it."""
 
@@ -1494,17 +1522,23 @@ class StateEvaluator:
         stock = stock if charge else None  # the reward's own cost, no edge charge
         self.T, self.t_min, self.episodes = T, int(t_min), episodes
         self.stock, self.params, self.population = stock, params, population
-        self.task, self.credit = task, credit
+        self.task, self.credit, self.charge = task, credit, charge
         if not 0 <= self.t_min <= T:
             raise ValueError(f"t_min must lie in [0, {T}]")
         if resample_noise and not hasattr(states, "sensor_key"):
             raise ValueError(f"{task}'s states hold no sensor_key to draw afresh")
         H = max(T - self.t_min, 1)
         end_inside = stock is not None and b < T
+        # A fresh policy starts on each run's own state, so a start that reads
+        # the state (an episode_key) sees the run's own sensor_key.
+        self._start_inside = resample_noise and pol.start is not None
 
-        def one(theta, state, ob, mem, t0, before, key):
+        def one(theta, state, ob, mem, t0, before, key, fresh):
             if resample_noise:
                 state = state.replace(sensor_key=jax.random.fold_in(key, _NOISE))
+            if self._start_inside:
+                began = pol.start(theta, mem, state)
+                mem = jax.tree.map(lambda n, o: jnp.where(fresh, n, o), began, mem)
 
             def body(c, j):
                 ob, state, mem, cost, ahead, end, tripped = c
@@ -1542,10 +1576,10 @@ class StateEvaluator:
                 charge = jnp.where(t0 < b, lost, 0.0)
             return (cost + charge) / (b - a), tripped
 
-        run = jax.vmap(one, in_axes=(None, None, None, None, None, None, 0))
-        run = jax.vmap(run, in_axes=(None, 0, 0, 0, 0, 0, 0))
+        run = jax.vmap(one, in_axes=(None, None, None, None, None, None, 0, None))
+        run = jax.vmap(run, in_axes=(None, 0, 0, 0, 0, 0, 0, None))
         if population is not None:
-            run = jax.vmap(run, in_axes=(0, None, None, 0, None, None, None))
+            run = jax.vmap(run, in_axes=(0, None, None, 0, None, None, None, None))
         n = int(jax.tree.leaves(states)[0].shape[0])
         self.n = n
         _check_count(n * episodes)
@@ -1553,8 +1587,9 @@ class StateEvaluator:
         t = jnp.full((n,), self.t_min, jnp.int32)
         start = jnp.zeros(n, jnp.float32)
         keys = jnp.zeros((n, episodes, 2), jnp.uint32)
+        fresh = jnp.bool_(memory is None)
         self.compiled = (
-            jax.jit(run).lower(theta, states, obs, mem, t, start, keys).compile()
+            jax.jit(run).lower(theta, states, obs, mem, t, start, keys, fresh).compile()
         )
 
     def _memory(self, theta, memory, states):
@@ -1565,7 +1600,12 @@ class StateEvaluator:
             if P is None:
                 return memory
             return jax.tree.map(lambda m: jnp.stack([m] * P), memory)
-        start = None if pol.start is None else jax.vmap(pol.start, in_axes=(None, 0, 0))
+        if self._start_inside:  # each run starts on its own state (see one)
+            start = None
+        else:
+            start = (
+                None if pol.start is None else jax.vmap(pol.start, in_axes=(None, 0, 0))
+            )
         if P is None:
             mem = jax.tree.map(lambda m: jnp.stack([m] * n), pol.reset(theta))
             return mem if start is None else start(theta, mem, states)
@@ -1589,7 +1629,7 @@ class StateEvaluator:
         t = np.broadcast_to(np.asarray(t, np.int32), (n,))
         if t.min() < self.t_min or t.max() > T:
             raise ValueError(f"t must lie in [{self.t_min}, {T}] for this evaluator")
-        _check_start_value(self.task, self.credit, start_value)
+        _check_start_value(self.task, self.credit, start_value, self.charge)
         if self.stock is not None and start_value is None:
             start_value = jax.vmap(self.stock, in_axes=(0, None))(states, self.params)
         start = np.zeros(n, np.float32) if start_value is None else start_value
@@ -1597,7 +1637,8 @@ class StateEvaluator:
         seeds = _seeds(seed, 0, n * self.episodes)
         keys = _keys(seeds).reshape(n, self.episodes, 2)
         mem = self._memory(theta, memory, states)
-        c, tr = self.compiled(theta, states, obs, mem, t, start, keys)
+        fresh = jnp.bool_(memory is None)
+        c, tr = self.compiled(theta, states, obs, mem, t, start, keys, fresh)
         c, tr = np.asarray(c, float), np.asarray(tr)
         se = (
             c.std(axis=-1, ddof=1) / np.sqrt(c.shape[-1])
@@ -1825,19 +1866,28 @@ class Policy(NamedTuple):
     start: Callable | None = None
 
 
+#: The tag ``episode_key`` folds into a state's ``sensor_key`` before its salt,
+#: ASCII "PLCY" like base's ``_SENSORS`` and ``_ACTUATOR``: the readings key
+#: their noise as ``fold_in(fold_in(sensor_key, stream), update)`` on small
+#: stream indices, so a policy keyed on the salt alone would repeat a reading's
+#: noise (re-audit 2 of 2026-12-26).
+_POLICY = 0x504C4359
+
+
 def episode_key(state, salt: int = 0):
     """A key of the episode's own for a policy that draws noise, read in its
     ``start`` at the reset (``Policy.reset`` takes no key, so a key fixed there
     repeats one noise path in every episode and the error leaves that noise
-    out). It is ``fold_in(state.sensor_key, salt)`` where the state holds a
-    sensor key (every task but the reactor's stream), and otherwise a key
+    out). It is ``fold_in(fold_in(state.sensor_key, tag), salt)`` where the
+    state holds a sensor key (every task but the reactor's stream), the tag
+    keeping its noise apart from every reading's; otherwise it is a key
     folded from a hash of the reset state's values. The same state gives the
     same key, so the same ``seed`` reruns the same noise. From one state, as in
     :func:`value_at`, the runs share the state's key: pass
     ``resample_noise=True`` there to give each run its own."""
     key = getattr(state, "sensor_key", None)
     if key is not None:
-        return jax.random.fold_in(key, salt)
+        return jax.random.fold_in(jax.random.fold_in(key, _POLICY), salt)
     h = jnp.uint32(0x9E3779B9)
     for i, x in enumerate(jax.tree.leaves(state)):
         x = jnp.ravel(jnp.asarray(x))
