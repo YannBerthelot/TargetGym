@@ -543,6 +543,9 @@ def claims(a) -> None:
         },
         "parts": {t: r["transfer_parts"] for t, r in records.items()},
         "claims": confirmation.claims(figures),
+        # every test figure on the current seed, claimed or not: the
+        # exploratory record once the beacon's seed replaces TEST_SEED
+        "exploratory": [{"key": list(k), **f} for k, f in sorted(figures.items())],
     }
     path = _claims_path()
     path.parent.mkdir(parents=True, exist_ok=True)

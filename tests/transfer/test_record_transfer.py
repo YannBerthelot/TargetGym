@@ -396,3 +396,25 @@ def test_records_and_pages_carry_the_shared_noise_and_saturation(merged):
         if x.startswith("| dev | 1 | `expert`")
     ]
     assert row.rstrip(" |").endswith("0.00")
+
+
+# Contract (owner, "Yes, replace for confirmation", 2026-12-26): the claims
+# file keeps the test seed the exploratory figures were run on and every one
+# of those figures, claimed or not, so they stay traceable once the beacon's
+# seed replaces TEST_SEED.
+def test_the_claims_file_keeps_the_current_seed_and_every_exploratory_figure(
+    script, tmp_path, monkeypatch
+):
+    from target_gym.transfer.plants import TEST_SEED
+
+    figures = {("cstr", 1, "expert"): {"mean": 0.1, "se": 0.02, "df": 7, "low": 0.05, "high": 0.15},
+               ("cstr", 2, "expert"): {"mean": 0.0, "se": 0.02, "df": 7, "low": -0.05, "high": 0.05}}  # fmt: skip
+    records = {"cstr": {"transfer_parts": {"catalogue": "x"}}}
+    path = tmp_path / "claims.json"
+    monkeypatch.setattr(script, "_claims_path", lambda: path)
+    monkeypatch.setattr(script, "_current_figures", lambda: (figures, records))
+    script.claims(None)
+    out = json.loads(path.read_text())
+    assert out["test_seed"] == TEST_SEED
+    assert [c["key"] for c in out["claims"]] == [["cstr", 1, "expert"]]
+    assert sorted(tuple(f["key"]) for f in out["exploratory"]) == sorted(figures)
