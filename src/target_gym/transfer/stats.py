@@ -4,19 +4,20 @@ s2r-9 and s2r-17, 2026-12-25).
 
 A plant's saving is ``1 - P / R``: the policy's certified value ``P`` over
 the reference's ``R`` on the same plant, so whatever a plant costs any
-controller cancels in the ratio. Two intervals answer two questions:
+controller cancels in the ratio (``certified.ratio``, its error from the two
+values' aligned blocks). Two intervals answer two questions:
 
-- :func:`family`, the headline: the mean saving over the plants with a
+- the family saving, the headline: the mean saving over the plants with a
   Student t interval on ``n - 1`` degrees of freedom, the plants taken as
-  draws from the family at that level. It carries both the plant-to-plant
-  spread and the Monte Carlo error inside each plant's saving.
-- :func:`conditional`: the same mean with the Monte Carlo error alone,
-  conditional on these plants. Every plant runs the same seeds and points, so
-  the plants' errors are correlated; the error comes from the blocks those
-  runs share (replicates under RQMC, batches of episodes under MC, seeds on a
-  seed set), each block's mean over the plants.
+  draws from the family at that level. Its error is the spread between the
+  plants over their count plus the Monte Carlo noise every plant shares, as
+  they all run the same seeds (``certified.across``).
+- the saving conditional on these plants: the same mean with the Monte Carlo
+  error alone, from the plants' aligned blocks (``certified.combine``).
 
-Not hashed into any fingerprint.
+The median plant's order-statistic interval, the worst plant's quantile
+statement and the trip gate on the worst plant and scenario are this
+module's own. Not hashed into any fingerprint.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ from typing import NamedTuple
 import numpy as np
 from scipy import stats as _st
 
+from target_gym import certified
+
 
 def _half(se, df, level: float) -> float:
     q = (1.0 + level) / 2.0
@@ -34,15 +37,22 @@ def _half(se, df, level: float) -> float:
     return float(mult * se)
 
 
+def _error(v) -> float:
+    """A value's error as an estimate of the expectation: on a seed set its
+    ``se`` is 0 and the spread over the seeds is ``sample_se``."""
+    return v.sample_se if not v.se and v.sample_se is not None else v.se
+
+
 class Saving(NamedTuple):
     """One plant's saving ``1 - P / R``, its standard error and the error's
-    degrees of freedom (None for a normal approximation), and ``z``, its
-    linearised blocks (None without blocks)."""
+    degrees of freedom (None for a normal approximation), and ``ratio``, the
+    ``certified.Value`` of ``P / R`` it comes from, which keeps the
+    linearised blocks the figures over the plants combine."""
 
     saving: float
     se: float
     df: int | None
-    z: np.ndarray | None
+    ratio: certified.Value
 
     def interval(self, level: float = 0.95) -> tuple[float, float]:
         """``saving +- t se``, t Student's on ``df`` (normal when None)."""
@@ -70,21 +80,6 @@ class Median(NamedTuple):
     coverage: float
 
 
-def plant_saving(policy_blocks, reference_blocks) -> Saving:
-    """The saving on one plant from the two values' aligned blocks (block
-    ``r`` of each drawn on the same points and seeds): ``1 - P / R`` on the
-    blocks' means, its error from ``z_r = (P_r - (P / R) R_r) / R``, the
-    ratio's linearisation, over ``blocks - 1`` degrees of freedom."""
-    p = np.asarray(policy_blocks, float)
-    r = np.asarray(reference_blocks, float)
-    if p.shape != r.shape or p.ndim != 1 or p.size < 2:
-        raise ValueError("two aligned 1-d block arrays of at least 2 blocks")
-    ratio = p.mean() / r.mean()
-    z = (p - ratio * r) / r.mean()
-    se = float(z.std(ddof=1) / np.sqrt(z.size))
-    return Saving(float(1.0 - ratio), se, int(z.size - 1), z)
-
-
 def independent_saving(p: float, p_se: float, r: float, r_se: float) -> Saving:
     """The saving from two values run on different points, their errors
     independent: the delta method on the ratio."""
@@ -93,31 +88,37 @@ def independent_saving(p: float, p_se: float, r: float, r_se: float) -> Saving:
     return Saving(float(1.0 - ratio), se, None, None)
 
 
-def family(savings, level: float = 0.95) -> Estimate:
-    """The mean of the plants' savings and its Student t interval over the
-    ``n`` plants, ``n - 1`` degrees of freedom: the family's mean saving."""
-    x = np.asarray(savings, float)
-    if x.size < 2:
-        raise ValueError("a family interval needs at least two plants")
-    se = float(x.std(ddof=1) / np.sqrt(x.size))
-    h = _half(se, x.size - 1, level)
-    m = float(x.mean())
-    return Estimate(m, se, int(x.size - 1), m - h, m + h)
+def saving_of(policy, reference) -> Saving:
+    """The saving of ``policy`` over ``reference``, two ``certified.Value``s on
+    one plant: ``1 - certified.ratio(policy, reference)``, its error from the
+    two values' aligned blocks (run on one seed), else the bound that holds
+    whatever their correlation."""
+    q = certified.ratio(policy, reference)
+    return Saving(float(1.0 - q.mean), _error(q), q.df, q)
+
+
+def family(plants: list[Saving], level: float = 0.95) -> Estimate:
+    """The family's mean saving over ``plants`` (``certified.across``): the
+    spread between the plants over their count plus the noise they share, on
+    ``n - 1`` degrees of freedom."""
+    return _saving(certified.across([p.ratio for p in plants]), level)
 
 
 def conditional(plants: list[Saving], level: float = 0.95) -> Estimate:
-    """The mean of the plants' savings with the Monte Carlo error alone,
-    conditional on these plants: from each block's mean over the plants of
-    their ``z`` when every plant has aligned blocks, else the bound ``mean of
-    the se's``, which holds whatever the plants' correlation."""
-    m = float(np.mean([p.saving for p in plants]))
-    if all(p.z is not None for p in plants) and len({p.z.size for p in plants}) == 1:
-        zbar = np.mean([p.z for p in plants], axis=0)
-        se, df = float(zbar.std(ddof=1) / np.sqrt(zbar.size)), int(zbar.size - 1)
-    else:
-        se, df = float(np.mean([p.se for p in plants])), None
-    h = _half(se, df, level)
-    return Estimate(m, se, df, m - h, m + h)
+    """The mean saving over these ``plants`` with the Monte Carlo error alone
+    (``certified.combine``): from their aligned blocks, else the bound mean
+    of the se's, which holds whatever their correlation."""
+    ratios = dict(enumerate(p.ratio for p in plants))
+    return _saving(certified.combine(ratios), level)
+
+
+def _saving(v, level: float = 0.95) -> Estimate:
+    """``1 - v`` for a ``certified.Value`` ``v`` of the policy over the
+    reference, with its t interval."""
+    se = _error(v)
+    h = _half(se, v.df, level)
+    m = float(1.0 - v.mean)
+    return Estimate(m, se, v.df, m - h, m + h)
 
 
 def median(values, level: float = 0.9) -> Median:
@@ -143,18 +144,47 @@ def worst_bounds_quantile(n: int, q: float) -> float:
     return 1.0 - (1.0 - q) ** n
 
 
-def trip_gate(rates: list[dict], allowed: float) -> dict:
-    """The trip gate on the worst plant in its worst scenario: ``rates`` holds
-    each plant's trip rate by scenario. Returns the worst rate, where it is,
-    and whether it is within ``allowed``."""
-    worst, where = -1.0, (None, None)
+def worst_quantile(n: int, confidence: float = 0.9) -> float:
+    """The family quantile ``q`` the lowest of ``n`` plants lies at or below
+    with probability ``confidence``: ``1 - (1 - confidence)^(1 / n)``, the
+    inverse of :func:`worst_bounds_quantile`."""
+    return 1.0 - (1.0 - confidence) ** (1.0 / n)
+
+
+def over_plants(plants: list[Saving], confidence: float = 0.9) -> dict:
+    """The figures over a split's plants of their savings: ``saving``
+    (:func:`family`, the headline), ``saving_conditional``
+    (:func:`conditional`), ``saving_median`` (:func:`median`, at 0.9) and
+    ``saving_worst``, the lowest plant's saving, its position, and the family
+    quantile it lies at or below with probability ``confidence``
+    (:func:`worst_quantile`)."""
+    x = [p.saving for p in plants]
+    lowest = int(np.argmin(x))
+    return {
+        "saving": family(plants),
+        "saving_conditional": conditional(plants),
+        "saving_median": median(x),
+        "saving_worst": {
+            "saving": x[lowest], "plant": lowest, "confidence": confidence,
+            "quantile": worst_quantile(len(x), confidence),
+        },
+    }  # fmt: skip
+
+
+def worst_trips(rates: list[dict]) -> dict:
+    """The worst plant in its worst scenario: ``rates`` holds each plant's
+    trip rate by scenario (None where nothing reports trips). Returns the
+    rate, the plant's position and the scenario; all None with no rate."""
+    worst = {"worst": None, "plant": None, "scenario": None}
     for i, by_scenario in enumerate(rates):
         for s, r in by_scenario.items():
-            if r > worst:
-                worst, where = float(r), (i, s)
-    return {
-        "worst": worst,
-        "plant": where[0],
-        "scenario": where[1],
-        "passes": worst <= allowed,
-    }
+            if r is not None and (worst["worst"] is None or r > worst["worst"]):
+                worst = {"worst": float(r), "plant": i, "scenario": s}
+    return worst
+
+
+def trip_gate(rates: list[dict], allowed: float) -> dict:
+    """The trip gate on the worst plant in its worst scenario
+    (:func:`worst_trips`), and whether that rate is within ``allowed``."""
+    worst = worst_trips(rates)
+    return {**worst, "passes": worst["worst"] is None or worst["worst"] <= allowed}

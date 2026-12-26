@@ -49,10 +49,22 @@ def test_list_envs_is_the_registry():
 
 @pytest.mark.parametrize("name", registry.env_names())
 def test_make_returns_the_shared_env_and_the_scored_params(name):
+    """The scored params: on a scored task, its heaviest scenario's, from the
+    scenario definition and the score's weights; elsewhere the defaults.
+    (Restated 2026-12-26 for rl-api-2, owner's answer "Restate to heaviest
+    (Recommended)".)"""
+    from target_gym import certified, charter, scenarios
+
     spec = registry.get(name)
     env, params = tg.make(name)
     assert env is spec.make_env()
-    chex.assert_trees_all_equal(params, spec.make_test_params())
+    expected = spec.make_test_params()
+    if name in charter.FLAGSHIP:
+        weights = certified.weights(name)
+        heaviest = max(weights, key=weights.get)
+        scenario = {s.name: s for s in scenarios.suite(spec)}[heaviest]
+        expected = spec.make_test_params(**scenario.overrides)
+    chex.assert_trees_all_equal(params, expected)
 
 
 def test_make_overrides_single_fields():

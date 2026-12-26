@@ -34,20 +34,22 @@ Dev plants carry instrument and dynamics errors; test plants add actuator errors
 
 ### The reference on the plants
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | -2.94 % | +0.96 % | 0.00 % | none |
-| dev | 2 | -5.39 % | +3.39 % | 0.00 % | none |
-| dev | 3 | -6.41 % | +7.33 % | 0.00 % | none |
-| test | 1 | +16.2 % | +24.1 % | 0.00 % | none |
-| test | 2 | +113 % | +171 % | 0.00 % | none |
-| test | 3 | +212 % | +356 % | 0.00 % | none |
+| dev | 1 | -2.94 % | +0.96 % | none | none |
+| dev | 2 | -5.39 % | +3.39 % | none | none |
+| dev | 3 | -6.41 % | +7.33 % | none | none |
+| test | 1 | +16.2 % | +24.1 % | none | none |
+| test | 2 | +113 % | +171 % | none | none |
+| test | 3 | +212 % | +356 % | none | none |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `nothing`, `null: Tavg integrator`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: rod integrator`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: Tavg integrator`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: rod integrator`, `null: table`.
 
-The record is stale: `catalogue`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
+The record is stale: `catalogue`, `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

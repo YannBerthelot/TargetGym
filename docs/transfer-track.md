@@ -40,8 +40,8 @@ def my_policy(obs):  # your controller: observation in, action out
 
 report = transfer.evaluate("cstr", my_policy, scenario="normal", method="mc", episodes=4)
 print(f"median plant: {report['median']:.4f} a step, gap {report['gap_median']:+.4f}")
-saving, low, high = report["saving"]
-print(f"saving over the reference: {saving:+.1%} [{low:+.1%}, {high:+.1%}]")
+s = report["saving"]  # over the family of dev plants, with a 95 % t interval
+print(f"saving over the reference: {s.mean:+.1%} [{s.low:+.1%}, {s.high:+.1%}]")
 ```
 
 `my_policy` can be anything `certified.value` takes: `policy(obs) ->
@@ -85,20 +85,70 @@ from target_gym import certified, transfer
 policy = tg.make_reference("cstr")          # your policy goes here
 plant_id = transfer.list_plants("cstr", split="dev", level=1)[0]
 hidden = transfer.plant(plant_id)
-gap = certified.gap("cstr", policy, hidden, "normal", episodes=16, method="mc")
+gap = certified.gap("cstr", policy, "normal", plant=hidden, episodes=16, method="mc")
 print(f"cost on the plant less on the model: {gap.mean:+.4f} +- {gap.se:.4f}")
 ```
 
 `certified.gap` runs each episode on the plant and on the design model with the
 same random numbers, so the difference is measured far more precisely than
-either value alone. A positive gap is cost the model error added.
+either value alone. A gap mixes what the plant costs any controller with what
+the policy loses on the plant. On wind_turbine's dev plants the tower is stiffer and
+better damped than the model's, so every gap there is negative, whatever the
+policy. Read a gap as the plant's difficulty, and compare controllers by each
+controller's saving on the same plant.
 
 `transfer.evaluate`'s report gives, per plant (`report["plants"]`), your
-policy's value, its gap to the design model and its saving over the reference
-controller on the same plant. Over the plants, it gives the median, the worst
-plant (`report["worst"]`, the worst decile of eight), the same two for the
-gap, the mean trip rate, and the saving on the summed values with its
-interval. Use `dev` plants to develop, and report `test` plants.
+policy's value, your policy's gap to the design model, the reference's value
+and gap, and your saving over the reference on that plant (`row["saving"]`):
+one less your cost over the reference's, paired on the same random numbers,
+with the saving's standard error and degrees of freedom. Over the plants the
+report gives the saving four ways:
+
+- `report["saving"]`, the headline: the mean over the plants with a 95 %
+  Student t interval on 7 degrees of freedom, for the family of plants the
+  split draws at that level (`mean`, `se`, `df`, `low`, `high`). The
+  headline's error is the spread between the plants over the number of
+  plants plus the Monte Carlo noise the plants share, since every plant runs
+  the same seeds (`certified.across`);
+- `report["saving_conditional"]`: the same mean with the Monte Carlo error
+  alone, for these eight plants (`certified.combine`);
+- `report["saving_median"]`: the median plant's saving, with an interval
+  between the second and seventh plants' savings that covers the family's
+  median with probability 0.93;
+- `report["saving_worst"]`: the lowest saving and the plant holding the
+  lowest saving. The lowest of eight lies at or below the family's lower quartile with
+  probability 0.9.
+
+The report also gives your value at the median plant and on the worst of the
+eight (`report["median"]`, `report["worst"]`), the same two for the gap, the
+mean trip rate, and the worst trip rate with the plant and scenario where the
+worst rate occurs (`report["trips"]`). Use `dev` plants to develop, and report `test` plants.
+
+## Training on randomised plants
+
+The eight dev plants are a fixed set to develop and choose on. To train a
+policy across the errors a plant family carries, draw as many plants as you
+like from the dev split's catalogue: `transfer.randomized` gives a plant
+environment and a sampler that runs inside `jax.jit` and `jax.vmap`.
+
+```python
+import jax
+
+from target_gym import transfer
+
+env, sample, _ = transfer.randomized("cstr", level=1)
+keys = jax.random.split(jax.random.PRNGKey(0), 64)
+params = jax.vmap(sample)(keys)  # 64 fresh plants, spread as the dev plants
+obs, state = jax.vmap(env.reset)(keys, params)
+print(obs.shape)  # (64, observation size): one environment per plant
+```
+
+Each sample draws every dev entry at the level you name, by the law the dev
+plants follow, so a sampled plant can land anywhere a dev plant could. An
+error class only the test split carries is never drawn: a policy trained on
+samples has seen none of the test plants' held-out errors, and the test
+plants stay a fair report. `randomized(task, level, params=...)` perturbs a
+scenario's params in place of the scored ones, as `make_plant` does.
 
 ## The plants
 
@@ -111,10 +161,13 @@ interval. Use `dev` plants to develop, and report `test` plants.
 - **Splits.** Each split holds eight plants per level, drawn from its seed:
   `dev` from 20261202, `test` from 1485577074. `test` also holds at least one
   kind of error `dev` lacks, so tuning to the `dev` plants does not carry over
-  for free. On the reactor that class is the boration valve's dead band (1, 5
-  and 8 % of span, sourced), so its test plants cost much more than its dev
-  plants: the reference's median gap is +212 % at level 3, and +356 % on the
-  worst plant. That is by design, an error class held out from `dev`.
+  for free. On the reactor that class is the dead band of the dilution and
+  boration valves (1, 5 and 8 % of each valve's stroke, sourced). In the
+  current record, run before transfer v2 gave each valve a band of the valve's
+  own, the
+  reference's median gap is +212 % at level 3, and +356 % on the worst plant.
+  Part of that gap came from a standing dilution the single band left at a
+  zero command, so the figures wait for the v2 re-record.
 - **The test plants are public, and held out by convention.** Both seeds are
   in the package, so anyone can rebuild every plant: that is what makes a
   result reproducible. They are not a secret. Tune and choose on `dev` only,
@@ -165,8 +218,67 @@ interval. Use `dev` plants to develop, and report `test` plants.
 - **Each page prints its record.** A catalogue page's "Record figures" section
   is generated from its record (`python scripts/record_transfer.py pages`) and
   says whether the record is stale: a record stores a fingerprint of the
-  catalogue, the hidden plants' code and the frozen reference it was run on
+  catalogue, the hidden plants' code, the operators every plant shares and the
+  frozen reference it was run on, and the task's environment version
   (`transfer.report`), and a test fails when the tree no longer matches one.
+
+## Open question: does the room survive on hidden plants?
+
+On the design model, each scored task's observation-only MPC finds room over
+the reference (the task's v1 record). The MPC plans on the design model, so a
+hidden plant's errors reach the MPC unseen, and the study the track takes up
+next asks how much of that room is left on the plants. One labd job runs one
+MPC episode on one plant, scenario and seed:
+
+```bash
+python scripts/record_transfer.py episode glass_furnace --line mpc --split dev --level 1 --plant 0 --scenario normal --seed 200 --out DIR
+python scripts/record_transfer.py study glass_furnace --line mpc --episodes DIR
+```
+
+`study` pairs each plant's MPC episodes with the reference's on the same
+seeds (`--line reference` runs the reference's episodes) and writes
+`data/transfer/studies/mpc/<task>.json`, labelled exploratory: each plant's
+saving and the figures over the plants, as `transfer.evaluate` reports the
+figures.
+The first runs are glass_furnace's and the reactor's, on the level 1 dev
+plants, once the v2 plants of both tasks are frozen.
+
+## The test results are exploratory, for now
+
+The plant definitions were revised after the first records were run, while
+the test split was public and recorded:
+
+- 2026-12-08 (`7b5e57ed`): each 3D aircraft plant starts on the level the plant's
+  altimeter shows, after the climb or descent back to the true level cost the
+  racetrack's reference 61 %;
+- 2026-12-08 (`5500cd33`): plane3d_figure8's static-port lag delays all three
+  height readings together, after a lag on the height alone cost about
+  +27 000 %;
+- 2026-12-25, transfer v2: actuator errors act on the clipped command, the
+  reactor's dilution and boration valves each have a dead band, a sensor lag
+  is a first-order response, an integer field rounds to whole steps, the
+  crane's dev plants carry the rigging, and unstable_cstr's pressure entry is
+  left out.
+
+The first two revisions each lowered the reference's gap. So every test-split
+figure recorded so far is exploratory. The confirmation is fixed here, before
+the confirmation's data exist:
+
+1. Freeze the v2 plant definitions: the catalogue, hidden-plant and operator
+   fingerprints the v2 records store (`transfer_parts`). A later change to any
+   of the three fingerprints starts the confirmation again.
+2. Record v2 on the dev plants and on the current test seed. These figures
+   stay exploratory.
+3. From those records, commit the predictions before any new seed exists. For
+   each task and level 1 to 3: the reference's median gap on the new test
+   plants lies within the current test plants' order-statistic interval (the
+   second to seventh plant), and where a line's family saving interval
+   excludes zero on the current test plants, the line's family saving on the
+   new test plants has the same sign.
+4. The new seed is the first 32 bits of the SHA-256 of that commit's hash, so
+   no one can know the seed before the predictions are fixed. Record once on
+   the new seed.
+5. Report each prediction as held or failed, beside the exploratory figures.
 
 ## What it cannot tell you
 
@@ -174,5 +286,7 @@ interval. Use `dev` plants to develop, and report `test` plants.
   also tunes on the plant, from logged data or a few hours of tests. Those
   tracks come in a later version.
 - **These errors, not every error.** A catalogue holds the errors its sources
-  support. A policy that survives them may still fail on an error no catalogue
-  lists.
+  support, and a few it rests on weaker grounds: each page's record section
+  counts the entries resting on a published figure for the case, on a weaker
+  figure, and on our own estimate. A policy that survives the listed errors
+  may still fail on an error no catalogue lists.
