@@ -33,14 +33,14 @@ Dev plants carry instrument, actuator and dynamics errors; test plants carry the
 
 ### The reference on the plants
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +1 027 % | +2 572 % | 0.00 % | none |
-| dev | 2 | +17 637 % | +33 217 % | 1.7e-05 % | 1 of 8, in 0.00014 % of episodes |
-| dev | 3 | +36 587 % | +60 356 % | 5.1e-05 % | 1 of 8, in 0.00041 % of episodes |
-| test | 1 | +426 % | +1 349 % | 0.00 % | none |
-| test | 2 | +8 627 % | +33 261 % | 0.00 % | none |
-| test | 3 | +20 880 % | +60 326 % | 3.4e-05 % | 2 of 8, in 0.00014 % of episodes |
+| dev | 1 | +1 027 % | +2 572 % | none | none |
+| dev | 2 | +17 637 % | +33 217 % | 0.39 % on plant 2 in `feed_pump_trip` | 1 of 8, in 0.00014 % of episodes |
+| dev | 3 | +36 587 % | +60 356 % | 1.2 % on plant 2 in `feed_pump_trip` | 1 of 8, in 0.00041 % of episodes |
+| test | 1 | +426 % | +1 349 % | none | none |
+| test | 2 | +8 627 % | +33 261 % | none | none |
+| test | 3 | +20 880 % | +60 326 % | 0.39 % on plant 0 in `feed_pump_trip` | 2 of 8, in 0.00014 % of episodes |
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 

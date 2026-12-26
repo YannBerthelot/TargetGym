@@ -29,14 +29,14 @@ Dev plants carry instrument and dynamics errors; test plants carry the same clas
 
 ### The reference on the plants
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +0.20 % | +0.53 % | 0.00 % | none |
-| dev | 2 | +1.05 % | +2.95 % | 0.00 % | none |
-| dev | 3 | +4.20 % | +18.1 % | 0.00 % | none |
-| test | 1 | +0.18 % | +0.53 % | 0.00 % | none |
-| test | 2 | +0.77 % | +2.95 % | 0.00 % | none |
-| test | 3 | +2.18 % | +18.3 % | 0.00 % | none |
+| dev | 1 | +0.20 % | +0.53 % | none | none |
+| dev | 2 | +1.05 % | +2.95 % | none | none |
+| dev | 3 | +4.20 % | +18.1 % | none | none |
+| test | 1 | +0.18 % | +0.53 % | none | none |
+| test | 2 | +0.77 % | +2.95 % | none | none |
+| test | 3 | +2.18 % | +18.3 % | none | none |
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 

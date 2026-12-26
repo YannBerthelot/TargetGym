@@ -31,14 +31,14 @@ Dev plants carry instrument, actuator and dynamics errors; test plants carry the
 
 ### The reference on the plants
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +764 % | +5 907 % | 0.00 % | none |
-| dev | 2 | +1 830 % | +11 020 % | 0.00 % | none |
-| dev | 3 | +11 738 % | +12 145 % | 0.00 % | none |
-| test | 1 | +1 195 % | +5 420 % | 0.00 % | none |
-| test | 2 | +5 661 % | +12 145 % | 0.00 % | none |
-| test | 3 | +11 493 % | +12 145 % | 0.00 % | none |
+| dev | 1 | +764 % | +5 907 % | none | none |
+| dev | 2 | +1 830 % | +11 020 % | none | none |
+| dev | 3 | +11 738 % | +12 145 % | none | none |
+| test | 1 | +1 195 % | +5 420 % | none | none |
+| test | 2 | +5 661 % | +12 145 % | none | none |
+| test | 3 | +11 493 % | +12 145 % | none | none |
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
@@ -49,7 +49,7 @@ The record is stale: `catalogue`, `operators`, `reference` changed since it was 
 
 ## The reference on these plants
 
-The record (`data/transfer/unstable_cstr.json`, rqmc as AUTO picks it, 256 episodes in 8 replicates a scenario) runs the reference on the design model, where it costs 0.007827 ± 1.8e-05 kg a step, and on every plant. The gap is the plant's cost less the design's on the same random numbers, as a share of the design's; the worst is the worst decile of the eight plants. Off grade is the share of the design production the median plant loses. On the level 1 dev plants the reference trips on 0.00% of episodes on its worst plant (the gate allows 1 in 30), and no null policy beats it at the median.
+The record (`data/transfer/unstable_cstr.json`, rqmc as AUTO picks it, 256 episodes in 8 replicates a scenario) runs the reference on the design model, where it costs 0.007827 ± 1.8e-05 kg a step, and on every plant. The gap is the plant's cost less the design's on the same random numbers, as a share of the design's; the worst is the worst of the eight plants. Off grade is the share of the design production the median plant loses. On the level 1 dev plants the reference trips on 0.00% of episodes on its worst plant (the gate allows 1 in 30), and no null policy beats it at the median.
 
 | Split | Level | Off grade, median plant |
 |---|---|---|

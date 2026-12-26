@@ -13,15 +13,22 @@ the expert where its v1 record shows it is another controller, and, on the
 design model and the level 1 ``dev`` plants only, where the gates read them,
 every null policy (``null_policies.compiled``) and doing nothing.
 
+A value's row keeps each scenario's blocks (``transfer.report.row``), so a
+line pairs with the reference block for block on each plant.
+
 ``merge`` gathers the parts into ``src/target_gym/data/transfer/<task>.json``
-with, per split and level and line, the value at the median plant and over the
-worst decile, the same for the gap, the trip rate and the saving over the
-reference, and the gates (reported, never tuned): on the level 1 ``dev``
-plants the reference trips on at most 1 episode in 30, and no null policy
-beats it at the median plant. A part stores the method each scenario resolved
-to (``methods``), and ``merge`` refuses parts run on other settings. The merged
-record stores its transfer parts (``transfer.report``), which tell when it is
-stale.
+with, per split and level and line, the value at the median plant and on the
+worst of the eight, the same for the gap, the mean trip rate and the worst
+by plant and scenario (``trips``), and for each line but the reference its
+saving over the reference: per plant, and over the plants as
+``transfer.stats.over_plants`` gives it (the family's t interval, the
+interval conditional on these plants, the median plant's and the worst
+plant's). Then the gates (reported, never tuned): on the level 1 ``dev``
+plants the reference trips on at most 1 episode in 30 on its worst plant in
+its worst scenario, and no null policy beats it at the median plant. A part
+stores the method each scenario resolved to (``methods``), and ``merge``
+refuses parts run on other settings. The merged record stores its transfer
+parts (``transfer.report``), which tell when it is stale.
 
 ``stamp`` adds the transfer parts to a record merged before they were stored,
 as the tree had them at the record's commit: nothing is run again.
@@ -37,6 +44,7 @@ import argparse
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -77,20 +85,20 @@ def lines(task: str, nulls: bool) -> dict:
     return out
 
 
-def _row(v) -> dict:
-    """A suite's ``Value`` as data, each scenario's beside it."""
-    row = {"mean": v.mean, "se": v.se, "trip_rate": v.trip_rate}
-    row["episodes"], row["method"] = v.episodes, v.method
-    if v.sample_se is not None:  # seed_set: se 0 on its seeds, this as an estimate
-        row["sample_se"] = v.sample_se
-    if v.scenarios:
-        row["scenarios"] = {s: _row(x) for s, x in v.scenarios.items()}
-    return row
+def dumps(obj) -> str:
+    """``obj`` as JSON, one key a line, each list of numbers on one line."""
+    text = json.dumps(obj, indent=1)
+
+    def flat(m):
+        return "[" + ", ".join(x.strip() for x in m.group(1).split(",")) + "]"
+
+    return re.sub(r"\[\s*([-+0-9.eE,\s]+?)\s*\]", flat, text) + "\n"
 
 
 def run(a) -> None:
     from target_gym import certified, transfer
     from target_gym.transfer.protocol import runs
+    from target_gym.transfer.report import row
 
     kw = dict(
         method=a.method, episodes=a.episodes, replicates=a.replicates, seed=a.seed
@@ -106,12 +114,12 @@ def run(a) -> None:
         r = runs(a.task, policy, plants, **kw)
         out.setdefault("methods", r["methods"])
         out["lines"][name] = {
-            "design": _row(certified.suite(a.task, r["design"])),
+            "design": row(certified.suite(a.task, r["design"]), blocks=True),
             "plants": [
                 {
                     "index": pid.index,
-                    "value": _row(certified.suite(a.task, r["values"][i])),
-                    "gap": _row(certified.suite(a.task, r["gaps"][i])),
+                    "value": row(certified.suite(a.task, r["values"][i]), blocks=True),
+                    "gap": row(certified.suite(a.task, r["gaps"][i])),
                 }
                 for i, pid in enumerate(plants)
             ],
@@ -120,32 +128,59 @@ def run(a) -> None:
     tag = f"__{a.tag}" if a.tag else ""
     path = pathlib.Path(a.out) / f"{a.task}__{a.split}_{a.level}{tag}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(out, indent=1))
+    path.write_text(dumps(out))
 
 
-def summary(line: dict, reference: dict) -> dict:
+def _suite(task: str, r: dict, method: str):
+    """A plant's row as the suite's ``certified.Value``, its blocks summed
+    from the scenarios' (``certified.suite``)."""
     from target_gym import certified
-    from target_gym.transfer.protocol import saving, worst
+    from target_gym.transfer import report
+
+    return certified.suite(
+        task, {s: report.value(x, method) for s, x in r["scenarios"].items()}
+    )
+
+
+def summary(line: dict, reference: dict | None, task: str, method: str) -> dict:
+    """A line's figures over the plants; with ``reference`` (another line on
+    the same plants, in the same order) its saving over it, per plant beside
+    each plant's row and over the plants."""
+    from target_gym.transfer import report, stats
+    from target_gym.transfer.protocol import WORST_CONFIDENCE, worst
 
     values = [p["value"]["mean"] for p in line["plants"]]
     gaps = [p["gap"]["mean"] for p in line["plants"]]
-
-    def total(rows):
-        n = len(rows)
-        mean = sum(r["value"]["mean"] for r in rows) / n
-        se = np.sqrt(sum(r["value"]["se"] ** 2 for r in rows)) / n
-        return certified.Value(float(mean), float(se), 0, "sum")
-
-    s, lo, hi = saving(total(line["plants"]), total(reference["plants"]))
-    return {
+    out = {
         "median": float(np.median(values)),
         "worst": worst(values),
         "gap_median": float(np.median(gaps)),
         "gap_worst": worst(gaps),
         "trip_rate": float(np.mean([p["value"]["trip_rate"] for p in line["plants"]])),
-        "saving": s,
-        "saving_ci": [lo, hi],
+        "trips": report.worst_trips(line),
+        "plants": line["plants"],
     }
+    if reference is None:
+        return out
+    pairs = zip(line["plants"], reference["plants"], strict=True)
+    savings = []
+    for mine, ref in pairs:
+        if mine["index"] != ref["index"]:
+            raise SystemExit(f"{task}: plants out of order beside the reference")
+        savings.append(stats.saving_of(
+            _suite(task, mine["value"], method), _suite(task, ref["value"], method)
+        ))  # fmt: skip
+    out["plants"] = [
+        {**p, "saving": {"saving": s.saving, "se": s.se, "df": s.df}}
+        for p, s in zip(line["plants"], savings)
+    ]
+    figures = stats.over_plants(savings, WORST_CONFIDENCE)
+    figures["saving_worst"]["plant"] = line["plants"][figures["saving_worst"]["plant"]][
+        "index"
+    ]
+    for key in ("saving", "saving_conditional", "saving_median"):
+        figures[key] = figures[key]._asdict()
+    return out | figures
 
 
 def merge(a) -> None:
@@ -175,34 +210,34 @@ def merge(a) -> None:
             f"{a.task}: the parts ran on different settings, so their values are "
             f"not on the same points: {list(settings.items())}"
         )
+    method = out.get("method")
     for (split, level), named in sorted(gathered.items()):
         ref = named["reference"]
-        rows = {}
-        for name, line in named.items():
-            rows[name] = {**summary(line, ref), "plants": line["plants"]}
-            if name == "reference":  # its saving over itself is 0 by definition
-                rows[name]["saving"] = rows[name]["saving_ci"] = None
+        rows = {
+            name: summary(line, None if name == "reference" else ref, a.task, method)
+            for name, line in named.items()
+        }
         out["splits"].setdefault(split, {})[level] = rows
         for name, line in named.items():
             out["design"].setdefault(name, line["design"])
     gate = out["splits"].get("dev", {}).get("1")
     if gate:
         ref = gate["reference"]
-        worst_trips = max(p["value"]["trip_rate"] for p in ref["plants"])
         beaten = [
             k
             for k, v in gate.items()
             if k != "reference" and k != "expert" and v["median"] < ref["median"]
         ]
         out["gates"] = {
-            "reference_trip_rate_worst_plant": worst_trips,
-            "trips_pass": worst_trips <= GATE_TRIPS,
+            "reference_trips": ref["trips"],
+            "trips_pass": ref["trips"]["worst"] is None
+            or ref["trips"]["worst"] <= GATE_TRIPS,
             "nulls_beating_reference_at_median": beaten,
             "nulls_pass": not beaten,
         }
     path = DATA / "transfer" / f"{a.task}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(out, indent=1) + "\n")
+    path.write_text(dumps(out))
     print(path, out.get("gates"))
 
 
@@ -271,7 +306,7 @@ def stamp(a) -> None:
                 out[k] = v
                 if k == after:
                     out["transfer_parts"] = stamped
-            path.write_text(json.dumps(out, indent=1) + "\n")
+            path.write_text(dumps(out))
             print(task, commit[:8], "stale now:", report.stale(task, out))
 
 

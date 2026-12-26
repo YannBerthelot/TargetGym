@@ -9,11 +9,14 @@ import functools
 import numpy as np
 
 from target_gym import certified
-from target_gym.transfer import report
+from target_gym.transfer import report, stats
 from target_gym.transfer.plants import apply, list_plants, make_plant
 
-#: The share of plants the worst-case figure averages (CVaR 10 %).
+#: The share of plants the worst-case figure averages (CVaR 10 %): on a split's
+#: eight plants, the worst plant.
 WORST = 0.1
+#: The confidence of the family quantile the worst plant's saving bounds.
+WORST_CONFIDENCE = 0.9
 #: What a transfer run uses when the task has no record to take them from.
 DEFAULTS = dict(method="auto", episodes=256, replicates=8, seed=0)
 #: The methods a policy run on the host takes (``certified._host_method``).
@@ -33,13 +36,16 @@ def worst(values) -> float:
     return float(x[: max(1, int(np.ceil(WORST * x.size)))].mean())
 
 
-def saving(policy: certified.Value, reference: certified.Value, z: float = 1.96):
-    """``1 - V_policy / V_reference`` and its interval ``(saving, low, high)``,
-    by the delta method with the two errors independent. On common random
-    numbers they are positively correlated, so the interval is conservative."""
-    r = policy.mean / reference.mean
-    se = abs(r) * np.hypot(policy.se / policy.mean, reference.se / reference.mean)
-    return 1 - r, 1 - r - z * se, 1 - r + z * se
+def saving(policy: certified.Value, reference: certified.Value, level: float = 0.95):
+    """``1 - V_policy / V_reference`` and its interval ``(saving, low, high)``
+    by the delta method, the two errors taken as independent: right for values
+    run on different points, Student's t on the smaller ``df`` when both carry
+    one (else normal). Values run on the same points pair block for block
+    instead (``stats.saving_of``), as ``evaluate`` does."""
+    s = stats.independent_saving(policy.mean, policy.se, reference.mean, reference.se)
+    dfs = (policy.df, reference.df)
+    s = s._replace(df=None if None in dfs else int(min(dfs)))
+    return (s.saving, *s.interval(level))
 
 
 def runs(
@@ -78,7 +84,7 @@ def runs(
             hk = dict(kw, method=host_method or method)
             design = certified.value(task, pol, s, **hk)
             values = [certified.value(task, pol, s, plant=h, **hk) for h in hidden]
-            gaps = [certified.gap(task, pol, h, s, **hk) for h in hidden]
+            gaps = [certified.gap(task, pol, s, plant=h, **hk) for h in hidden]
         elif "+" in resolved:  # pairs or KL order: one compiled evaluator
             ev = certified.Evaluator(
                 task, pol, None, scenarios=[s], method=resolved, plants=hidden,
@@ -109,18 +115,6 @@ def _combined(task: str, values: dict) -> certified.Value:
     )
 
 
-def _value(row: dict, method: str) -> certified.Value:
-    """A record's row (``scripts/record_transfer.py``) as a ``Value``."""
-    return certified.Value(
-        row["mean"],
-        row["se"],
-        row["episodes"],
-        row.get("method", method),
-        trip_rate=row.get("trip_rate"),
-        sample_se=row.get("sample_se"),
-    )
-
-
 def _same_run(settings: dict, record: dict) -> bool:
     """Whether :func:`runs` on ``settings`` makes the run ``record`` holds:
     the same method, and under any but ``"seed_set"`` (the published seeds
@@ -141,7 +135,7 @@ def _recorded(task, record, split, level, scenarios, settings) -> dict | None:
     methods = record.get("methods", {})
 
     def per(row):
-        return {s: _value(row["scenarios"][s], methods.get(s, record["method"]))
+        return {s: report.value(row["scenarios"][s], methods.get(s, record["method"]))
                 for s in names}  # fmt: skip
 
     by_index = {p["index"]: p for p in line["plants"]}
@@ -153,6 +147,11 @@ def _recorded(task, record, split, level, scenarios, settings) -> dict | None:
         "values": [per(p["value"]) for p in plants],
         "gaps": [per(p["gap"]) for p in plants],
     }
+
+
+def _trips(v: certified.Value, scenario: str | None) -> dict:
+    """A value's trip rate by scenario: a suite's each, else ``scenario``'s."""
+    return {s: x.trip_rate for s, x in (v.scenarios or {scenario: v}).items()}
 
 
 def _reads_state(policy) -> bool:
@@ -204,12 +203,29 @@ def evaluate(
 
     Per plant (``plants``): the plant's id, the policy's certified value and
     its gap to the design model (``value``, ``gap``), the reference's
-    (``reference``, ``reference_gap``) and the saving over it, each value with
-    its ``trip_rate``. Over the plants: the policy's value at the median plant
-    and over the worst decile (``median``, ``worst``; on eight plants the worst
-    plant), the gap's (``gap_median``, ``gap_worst``), the mean trip rate, and
-    the saving on the summed values with its interval (``saving``). Also the
-    policy's and the reference's values on the design model (``design``,
+    (``reference``, ``reference_gap``) and the saving over it on that plant
+    (``saving``, a ``stats.Saving``: ``1 - value / reference``, its error and
+    degrees of freedom, paired block for block when both ran on the same
+    points), each value with its ``trip_rate``. A gap mixes what the plant
+    costs any controller with what the policy loses on it, so it reads as the
+    plant's difficulty; the saving compares two controllers on the same plant.
+
+    Over the plants, the saving (``stats.over_plants``): ``saving``, the
+    headline, the mean of the plants' savings with a Student t interval over
+    the plants (a ``stats.Estimate``: ``mean``, ``se``, ``df``, ``low``,
+    ``high``), for the family the plants are drawn from at this level;
+    ``saving_conditional``, the same mean with the Monte Carlo error alone,
+    for these eight plants; ``saving_median``, the median plant's saving with
+    its order-statistic interval (``stats.Median``); ``saving_worst``, the
+    lowest plant's saving, the plant, and the family quantile it lies at or
+    below with probability ``confidence`` (on eight plants at 0.9, the lower
+    quartile). All four are None without a reference.
+
+    Also over the plants: the policy's value at the median plant and on the
+    worst of the eight (``median``, ``worst``), the gap's (``gap_median``,
+    ``gap_worst``), the mean trip rate (``trip_rate``) and the worst trip rate
+    by plant and scenario (``trips``: ``worst``, ``plant``, ``scenario``);
+    the policy's and the reference's values on the design model (``design``,
     ``reference_design``), the settings run (``methods`` by scenario,
     ``episodes``, ``replicates``, ``seed``) and where the reference came from
     (``reference_source``: ``"record"``, ``"run"`` or None).
@@ -254,17 +270,20 @@ def evaluate(
         if ref is not None:
             row["reference"] = _combined(task, ref["values"][i])
             row["reference_gap"] = _combined(task, ref["gaps"][i])
-            row["saving"] = saving(row["value"], row["reference"])
+            row["saving"] = stats.saving_of(row["value"], row["reference"])
         rows.append(row)
-    n = len(rows)
-
-    def total(key):
-        mean = sum(row[key].mean for row in rows) / n
-        se = np.sqrt(sum(row[key].se ** 2 for row in rows)) / n
-        return certified.Value(float(mean), float(se), 0, "sum")
-
     values = [row["value"].mean for row in rows]
     gaps = [row["gap"].mean for row in rows]
+    trips = stats.worst_trips([_trips(row["value"], scenario) for row in rows])
+    if trips["plant"] is not None:
+        trips["plant"] = plant_ids[trips["plant"]]
+    figures = dict.fromkeys(
+        ("saving", "saving_conditional", "saving_median", "saving_worst")
+    )
+    if ref is not None:
+        figures = stats.over_plants([row["saving"] for row in rows], WORST_CONFIDENCE)
+        worst_plant = figures["saving_worst"]
+        worst_plant["plant"] = plant_ids[worst_plant["plant"]]
     return dict(
         task=task,
         split=split,
@@ -275,7 +294,8 @@ def evaluate(
         gap_median=float(np.median(gaps)),
         gap_worst=worst(gaps),
         trip_rate=float(np.mean([row["value"].trip_rate for row in rows])),
-        saving=None if ref is None else saving(total("value"), total("reference")),
+        trips=trips,
+        **figures,
         design=_combined(task, mine["design"]),
         reference_design=None if ref is None else _combined(task, ref["design"]),
         methods=mine["methods"],
