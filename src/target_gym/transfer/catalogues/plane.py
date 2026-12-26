@@ -32,7 +32,7 @@ curve (Safety First #21, p. 6; plane/PHYSICS.md, D5; owner, 2026-12-07). The
 card names it; the hidden plants do not carry it.
 """
 
-from target_gym.transfer.catalogues import RANGE, thirds
+from target_gym.transfer.catalogues import RANGE, graded, thirds
 from target_gym.transfer.perturbations import Entry
 
 _FT, _KT, _DEG = 0.3048, 1852.0 / 3600.0, 3.141592653589793 / 180.0
@@ -61,7 +61,8 @@ _STATIC = (
     "US 5,349,347 (AlliedSignal, 1994): 'a one to two second delay in the static "
     "pressure measurement' from a lag can (https://patents.google.com/patent/"
     "US5349347A/en); NASA TN D-7819: 'several seconds at high altitudes' "
-    "(YF-12A); weak: no airliner figure; rounded to whole 1 s steps"
+    "(YF-12A); weak: no airliner figure; taken as a first-order response of "
+    "up to 2 s, the lag can's"
 )
 _BOEING_DRAG = (
     "Boeing (D. Anderson), ICAO workshop 2002: 'Total Airframe Drag Deterioration "
@@ -76,9 +77,20 @@ def entries(tas: float, flight: str = "the cruise") -> tuple:
     """The 2D airliner's entries on a flight at ``tas`` m/s true airspeed
     (``flight`` names it in the airspeed source): the airspeed bias is 3 % of
     it. plane_energy and plane_sine take these on their own airspeeds."""
+    return graded(_entries(tas, flight), **_GRADES)
+
+
+#: How well each entry's source supports it (``Entry.basis``).
+_GRADES = dict(
+    ours=("airspeed_drift", "pitch_demand_dead_band"),
+    weak=("static_port_delay", "pitch_attitude_bias"),
+)
+
+
+def _entries(tas: float, flight: str) -> tuple:
     return (
         Entry("altimeter_bias", "generic", "bias", 1, thirds(80.0 * _FT), _ASE),
-        Entry("static_port_delay", "generic", "delay", 1, thirds(2.0), _STATIC),
+        Entry("static_port_delay", "generic", "response", 1, thirds(2.0), _STATIC),
         Entry(
             "airspeed_bias",
             "generic",

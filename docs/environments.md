@@ -46,8 +46,8 @@ To pick one by what you want to test, see
 | Environment | Cite as | Status | Observation | Action | Tracked | PID | MPC | Physics |
 |---|---|---|---|---|---|---|---|---|
 | `plane` | `TargetGym/plane-v1` | Scored | (12,) | (2,) | altitude (m) | yes | no | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
-| `plane_energy` | `plane_energy-dev11` | Under review, not scored | (12,) | (2,) | altitude (m) | yes | no | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
-| `plane_sine` | `plane_sine-dev7` | Under review, not scored | (12,) | (2,) | altitude (m) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
+| `plane_energy` | `plane_energy-dev11` | Extra, never scored | (12,) | (2,) | altitude (m) | yes | no | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
+| `plane_sine` | `plane_sine-dev7` | Extra, never scored | (12,) | (2,) | altitude (m) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 | `plane3d_heading` | `plane3d_heading-dev10` | Under review, not scored | (19,) | (3,) | altitude (m) | yes | no | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane3d/PHYSICS.md) |
 | `plane3d_circle` | `plane3d_circle-dev7` | Extra, never scored | (17,) | (3,) | altitude (m) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane3d/PHYSICS.md) |
 | `plane3d_racetrack` | `TargetGym/plane3d_racetrack-v1` | Scored | (25,) | (3,) | altitude (m) | yes | no | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane3d/PHYSICS.md) |
@@ -57,13 +57,13 @@ To pick one by what you want to test, see
 | `formation` | `formation-dev6` | Extra, never scored | (74,) | (9,) | lead altitude (m), wingman 0 slot error (m), wingman 1 slot error (m) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/formation/PHYSICS.md) |
 | `wake_surf` | `wake_surf-dev4` | Under review, not scored | (26,) | (3,) | distance across the wake (m) | yes | no | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/patrol/PHYSICS.md) |
 
-> `plane` -- No oracle ships: the shipped planner still plans the earlier quadratic cost, not the scored +-65 ft and +-10 kt bands (plane/PHYSICS.md), so plane's room is not measured.
+> `plane` -- No full-state oracle ships: the shared 2D planner still plans the earlier quadratic cost, not the scored +-65 ft and +-10 kt bands (plane/PHYSICS.md). The room comes from the observation-only MPC the v1 record runs; the card gives every line (docs/cards/plane.md).
 
 > `plane_energy` -- No oracle ships: the shipped planner still plans the earlier cost, not the scored clearances on the AIM and RVSM bands (plane/PHYSICS.md), so plane_energy's room is not measured.
 
 > `plane3d_heading` -- No oracle ships: the shipped planner still plans the earlier cost, not the scored heading select on the RVSM, AIM and ACS bands (plane3d/PHYSICS.md), so the room is not measured.
 
-> `plane3d_racetrack` -- No MPC is registered: the one the v1 record runs plans two set points of the expert's own loops from the estimator's belief (plane3d/oracle_hold.py, scripts/record_v1.py), and saves 2.95 % [2.66 %, 3.24 %] of the expert's fuel; the card gives every line (docs/cards/plane3d_racetrack.md).
+> `plane3d_racetrack` -- No MPC is registered: the one the v1 record runs plans two set points of the expert's own loops from the estimator's belief (plane3d/oracle_hold.py, scripts/record_v1.py); the card gives its saving and every other line (docs/cards/plane3d_racetrack.md).
 
 > `patrol_range_bearing` -- The PID is the formation hold the full-observation variant uses, on what ADS-B In gives: range with azimuth and elevation is a complete relative-position measurement, the lead's broadcast velocity is its velocity, and its heading, which the slot needs because it is expressed in the lead's frame, is that track less the crab the follower flies in the same air. The MPC slot holds patrol's oracle reading the true state, so it is a full-state bound, not a range-and-bearing controller, and its costs equal patrol's seed for seed.
 

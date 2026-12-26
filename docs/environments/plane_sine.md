@@ -1,7 +1,7 @@
 # Altitude - sinusoid
 
-!!! note "Under review"
-    Altitude - sinusoid is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
+!!! note "Extra task"
+    Altitude - sinusoid is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: no real duty: no ATC, RVSM or autopilot source has an aircraft follow a periodic altitude; altitude is assigned and held, and changes in discrete level changes (plane/EXTRA.md).
 
 <p align="center"><img src="../../videos/plane_sine/pid_output.gif" width="480px"/></p>
 
@@ -20,7 +20,7 @@ env, params = tg.make("plane_sine")
 | Tracked variable(s) | altitude (m) |
 | Episode length | 480 steps of 1 s (8 min) |
 | Cite as | `plane_sine-dev7`, with the package version |
-| Status | Under review, not scored |
+| Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 
 ## Action space

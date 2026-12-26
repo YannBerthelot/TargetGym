@@ -1,7 +1,7 @@
 # Altitude and airspeed
 
-!!! note "Under review"
-    Altitude and airspeed is registered and runs like every other task, but it is not scored in this release. It is under review, so its reference and its room are not measured and no result is published for it. It can join the scored suite in a later release, once it passes the bar the scored tasks passed.
+!!! note "Extra task"
+    Altitude and airspeed is kept in the repository but is not part of the benchmark, so it is out of the headline and the capability claims. The reason: solved as scored: once the reference levels off as AIM 4-4-10 asks, it costs 0.0024 to 0.0039 a step, and an observation-only MPC saves 46 % [-2 %, +70 %] of that; the speed-for-height trade is real only near the ceiling, which plane carries (plane/EXTRA.md).
 
 <p align="center"><img src="../../videos/plane_energy/pid_output.gif" width="480px"/></p>
 
@@ -20,7 +20,7 @@ env, params = tg.make("plane_energy")
 | Tracked variable(s) | altitude (m) |
 | Episode length | 1800 steps of 1 s (30 min) |
 | Cite as | `plane_energy-dev11`, with the package version |
-| Status | Under review, not scored |
+| Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 
 ## Action space

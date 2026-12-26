@@ -66,6 +66,7 @@ The rest stay unsourced (owner, 2026-12-06: accepted, noted: the band and cap pr
 ## What it does not model
 
 - The minimum speed. The plant does not hold VLS, 1.23 to 1.28 times the 1 g stall, 192 to 202 kt at 73.5 t [Airbus Safety First 24]; the MPC line stays over 201.5 kt by its bounds and flew about 208 kt.
+- Airbus's cruise rule on green dot. Safety First #21 says "The crew should not fly below GD" where the thrust margin is thin near the recommended maximum level; the holds here run at FL100 to FL260 with a wide margin, and no source applies the rule to a clean hold, so the score lets a policy hold under green dot, where most of the room lies (owner, 2026-11-24).
 - The turns a crew flies. A crew turns at the AIM's 25 deg or standard rate on the published pattern; the score lets a policy fly the turns up to the 0.75 NM band wide at less bank, which is where part of the room lies (about 22 deg at the 95th percentile against the expert's 30).
 - The aircraft's mass in a window: 73.5 t in every scenario; green dot moves with the mass only in a stream. Entries and exits: every window starts established on the inbound leg.
 - Little room on the low holds: their reference already flies 225 kt, 5 kt under the 230 kt cap, so the MPC saves 0.5 to 0.8 % there.

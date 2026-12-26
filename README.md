@@ -349,6 +349,7 @@ method and lists what each model is validated against.
 | **[Choosing an environment](docs/complexity.md)** | Which task to start with for what you want to test |
 | **[Public API](docs/api.md)** | Stable and provisional surface |
 | **[Certified values](docs/certified-evaluation.md)** | A policy's expected cost on a scored task, with its standard error |
+| **[Value oracles: cost and precision](docs/value-oracle-costs.md)** | How long a certified value takes, whether its error bar holds, and recipes for critics, advantages and paired comparisons |
 | **[Transfer track](docs/transfer-track.md)** | Scoring a policy on hidden plants that differ from the design model |
 | **[RL protocol](docs/rl-protocol.md)** | Measuring a learned policy |
 | **[Target MDPs](docs/target-mdp.md)** | The formal setting |

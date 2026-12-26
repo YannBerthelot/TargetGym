@@ -8,6 +8,7 @@ reaches the wingman only over the datalink); the slot, the heading tolerance
 and the route (the job's definition, which the score fixes).
 """
 
+from target_gym.transfer.catalogues import graded
 from target_gym.transfer.catalogues._wingman import pitch_play, wingman
 from target_gym.transfer.hidden.patrol import CarriedWakePatrol
 from target_gym.transfer.perturbations import Entry
@@ -26,6 +27,20 @@ ENTRIES = (
         signed=False,
     ),
     pitch_play(),
+)
+
+
+ENTRIES = graded(
+    ENTRIES,
+    ours=(
+        "relative_heading_bias",
+        "pitch_attitude_bias",
+        "bank_attitude_bias",
+        "throttle_lag",
+        "bank_demand_lag",
+        "wake_carried",
+        "pitch_demand_dead_band",
+    ),
 )
 
 

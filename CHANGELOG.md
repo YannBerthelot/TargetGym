@@ -14,12 +14,24 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 - `tg.cite(task)`: what a result on a task cites, with the package version
   beside it. A frozen task gives its Gymnasium ID, as `v1.gym_id` gives it;
   any other task gives its development stamp, written `<task>-dev<N>`.
+- A frozen task whose tree moved is frozen as the task's next version with
+  `scripts/freeze_v1.py <task> --next-version`, in
+  `src/target_gym/data/v1/<task>-v<n>.json`. The new version retires the old
+  one: `gymnasium.make` on the retired ID raises `target_gym.v1.TaskRetired`.
+  The error names the new ID and the release line (for example target-gym 0.9.x)
+  that still runs the old one. The retired manifest stays as the record of what
+  the retired ID ran. `v1.frozen()` lists the current version of each task, and
+  `v1.superseded()` lists the retired manifests.
 
 ### Fixed
 
 - `overhead_crane` renders its clip, and `env.save_video` works on it. Every
   environment now takes `save_video` from `RegistryExperts`, which no
   fingerprint hashes, so `overhead_crane-v1` is unchanged.
+- `score_policy` reported `plane3d_racetrack`'s altitude band as RVSM's +-65 ft.
+  The hold flies below RVSM airspace and has scored the ACS holding band of
+  +-100 ft since `plane3d_racetrack-v8`, so the report now gives +-100 ft. The
+  band is a report and moves no score or record.
 
 ## [0.9.0] - 2026-12-22 (beta)
 

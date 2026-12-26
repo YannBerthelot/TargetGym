@@ -26,8 +26,13 @@ items below. Each task becomes v1 on its own, as it passes.
 7. **Speed.** An episode runs in under a second on a CPU.
 8. **Card and ID.** One task card and a Gymnasium ID.
 9. **Freeze.** The task is frozen at v1 in a fresh namespace,
-   `TargetGym/<task>-v1`, with a CI guard. Any later change makes the task
-   v2. Today's version stamps become development stamps in the CHANGELOG.
+   `TargetGym/<task>-v1`, with a CI guard. Any later change is frozen as the
+   next version, `TargetGym/<task>-v2`, and v2 retires v1 in the release that
+   ships v2. The v1 manifest stays as the record of what v1 ran, and making
+   `TargetGym/<task>-v1` raises an error that names v2 and the release that
+   still runs v1, so each task keeps one plant in the code (owner, by picker,
+   2026-12-25). Today's version stamps become development stamps in the
+   CHANGELOG.
 
 The foresight ceiling may still be reported beside a task's numbers, as
 context.
@@ -87,7 +92,13 @@ Three commands, which the task's session runs in this order (added
    `TargetGym/<task>-v1` with Gymnasium and arms the guard,
    `tests/test_v1_freeze.py`. It refuses a task whose reference is stale, whose
    record lacks a baseline or was taken on another plant, scoring or reference,
-   or whose record shows no room.
+   or whose record shows no room. For a frozen task whose tree moved,
+   `scripts/freeze_v1.py <task> --next-version` writes
+   `src/target_gym/data/v1/<task>-v<n>.json` on the same checks, against a
+   record taken on the changed tree. The release that keeps running the
+   retired version is the newest release tag that ships the retired version's
+   manifest. A version that no release ships is refused, since whether such a
+   version changes in place is the owner's call.
 
 A task outside the scored set records its lines the same way once its reference
 is frozen: `scripts/record_v1.py <task> --lines mpc` writes only the lines named
@@ -99,13 +110,8 @@ freeze (added 2026-12-08).
 This amends item 9 (owner, by picker, 2026-12-25: "Re-stamp if proven
 identical"). Stamps hash source code, so a refactor moves them even when no
 number changes. A task then keeps its version and its records if a proof shows
-that its computation is unchanged. Any other change is still a new version,
-recorded again.
-
-A later reading of item 9 (owner, by picker, 2026-12-25: "Retire v1, error
-names v2"): the release that ships a task's v2 retires its v1. The v1 manifest
-stays in the package as a superseded record, and making `TargetGym/<task>-v1`
-raises an error that names `<task>-v2` and the last release that runs v1.
+that its computation is unchanged. Any other change is still a new version
+beside the old one, recorded again.
 
 The proof is `scripts/prove_identity.py prove --base <commit> --label <name>`.
 It runs on bob, since it compiles every planner. It compares the base commit
@@ -132,7 +138,7 @@ record. Such a task is bumped as before.
 `scripts/prove_identity.py restamp <name>` then applies the proof
 (`src/target_gym/data/identity_proofs/<name>.json`). It replaces each moved
 stamp in the records. It prepends a note naming the proof to the version's
-entry in `data/env_versions`. It lists the proof under `restamps` in the v1
-manifest. A frozen task's manifest parts are updated in place, and
+entry in `data/env_versions`. It lists the proof under `restamps` in the
+manifest of the task's current version. A frozen task's manifest parts are updated in place, and
 `tests/test_prove_identity.py` checks that every re-stamp names a proof that
 proves it.
