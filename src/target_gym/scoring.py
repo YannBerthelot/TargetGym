@@ -160,6 +160,12 @@ _RVSM = 65.0 * 0.3048  # m
 _RVSM_BAND = "+-65 ft about an acquired altitude, 14 CFR 91 App. G, 2(c)(2)(i)"
 _ALTITUDE_BAND = "the autopilot's +-20 m altitude tolerance, plane/PHYSICS.md"
 _SLOT_BAND = "AFF's 10 ft one sigma on the Hornet, NASA/TM-2002-210729"
+#: The FAA Airman Certification Standards' +-100 ft altitude tolerance, which
+#: plane_energy and plane3d_heading score since the aircraft v2 batch (owner,
+#: 2026-12-25, audit tasks-aircraft-7's recommended answer; plane/PHYSICS.md and
+#: plane3d/PHYSICS.md, "The aircraft v2 batch").
+_ACS = 100.0 * 0.3048  # m
+_ACS_BAND = "+-100 ft altitude, FAA Airman Certification Standards"
 
 #: Per environment, the tolerance on each tracked output, in the observation's
 #: units, with where it comes from: a secondary source says so, and a figure no
@@ -168,9 +174,9 @@ _SLOT_BAND = "AFF's 10 ft one sigma on the Hornet, NASA/TM-2002-210729"
 #: gets ``SPEC_RULE_FLOORS`` floors, which are ours and no plant's figure.
 SPEC_BAND = {
     "plane": ((_RVSM,), _RVSM_BAND),
-    "plane_energy": ((_RVSM,), _RVSM_BAND),
+    "plane_energy": ((_ACS,), _ACS_BAND),
     "plane_sine": ((_RVSM,), _RVSM_BAND),
-    "plane3d_heading": ((_RVSM,), _RVSM_BAND),
+    "plane3d_heading": ((_ACS,), _ACS_BAND),
     "plane3d_circle": ((_RVSM,), _RVSM_BAND),
     "plane3d_racetrack": ((_RVSM,), _RVSM_BAND),
     "patrol": ((3.048,), _SLOT_BAND),
