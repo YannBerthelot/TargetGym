@@ -1,0 +1,100 @@
+"""The confirmation of the test split's exploratory figures (re-audit items
+reaudit-s2r-2 and -3, owner answers "Claims + Holm" and "drand beacon round",
+2026-12-26). docs/transfer-track.md, "The test results are exploratory, for
+now", gives the plan; ``scripts/record_transfer.py claims``, ``beacon`` and
+``confirm`` run it. Not hashed into any fingerprint.
+
+A claim is "this line's family saving over the reference is above 0" for one
+task, level and line, entered only where the current test plants' 95 %
+interval already lies above 0. The new test seed comes from a public drand
+round fixed with the claims and published a day after them, so nobody can
+know it, or choose it, while the claims can still change. The claims are
+judged together by Holm's procedure at family-wise ``ALPHA``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import math
+
+#: The family-wise error rate the claims are judged at.
+ALPHA = 0.05
+#: The League of Entropy's quicknet chain: its hash, first round's time and
+#: period in seconds (https://drand.love). Its rounds are unchained, so a
+#: round's randomness is SHA-256 of its signature.
+QUICKNET = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971"
+GENESIS, PERIOD = 1692803367, 3
+#: How long after the claims the round is published.
+DELAY = 86400
+#: The public relays ``scripts/record_transfer.py beacon`` reads.
+RELAYS = ("https://api.drand.sh", "https://drand.cloudflare.com")
+
+
+def claims(figures: dict) -> list[dict]:
+    """The claims from ``figures``, ``{(task, level, line): {"low", "high"}}``
+    the current test plants' family saving intervals: one for each whose
+    interval lies above 0, in sorted order."""
+    return [
+        {"key": list(key), "low": f["low"], "high": f["high"]}
+        for key, f in sorted(figures.items())
+        if f["low"] > 0
+    ]
+
+
+def beacon_round(t: float) -> int:
+    """The first quicknet round published more than ``DELAY`` after ``t``:
+    round ``r`` is published at ``GENESIS + (r - 1) * PERIOD``."""
+    return math.floor((t + DELAY - GENESIS) / PERIOD) + 2
+
+
+def seed(relays: list[dict], round_: int) -> int:
+    """The new test seed from ``round_`` as at least two relays served it:
+    the first 32 bits of its randomness, after checking that the relays
+    agree, that each served ``round_`` and that the randomness is SHA-256 of
+    the signature."""
+    if len(relays) < 2:
+        raise ValueError("the seed needs the round from two relays")
+    if any(int(r["round"]) != round_ for r in relays):
+        raise ValueError(f"a relay served another round than {round_}")
+    if len({(r["signature"], r["randomness"]) for r in relays}) != 1:
+        raise ValueError(f"the relays disagree on round {round_}")
+    r = relays[0]
+    if hashlib.sha256(bytes.fromhex(r["signature"])).hexdigest() != r["randomness"]:
+        raise ValueError("the randomness is not SHA-256 of the signature")
+    return int(r["randomness"][:8], 16)
+
+
+def test_figures(records: dict, studies: dict | None = None) -> dict:
+    """The test split's family saving figures: ``(task, level, line)`` for
+    each line of a record but the reference, and ``(task, level, line,
+    scenario)`` for each cell of a study (``studies`` keyed ``(line,
+    task)``)."""
+    out = {}
+    for task, rec in sorted(records.items()):
+        for level, rows in rec["splits"].get("test", {}).items():
+            for line, row in rows.items():
+                s = row.get("saving")
+                if line != "reference" and isinstance(s, dict):
+                    out[(task, int(level), line)] = s
+    for (line, task), st in sorted((studies or {}).items()):
+        for level, cells in st["splits"].get("test", {}).items():
+            for scenario, cell in cells.items():
+                if isinstance(cell.get("saving"), dict):
+                    out[(task, int(level), line, scenario)] = cell["saving"]
+    return out
+
+
+def judge(claims: list[dict], figures: dict, alpha: float = ALPHA) -> list[dict]:
+    """Each claim with its one-sided p-value on the new test plants'
+    ``figures`` and whether it holds under Holm's procedure at ``alpha``."""
+    from target_gym.transfer import stats
+
+    ps = []
+    for c in claims:
+        f = figures.get(tuple(c["key"]))
+        if f is None:
+            raise ValueError(f"claim {c['key']} has no figure on the new test plants")
+        e = stats.Estimate(f["mean"], f["se"], f["df"], f["low"], f["high"])
+        ps.append(stats.one_sided_p(e))
+    holds = stats.holm(ps, alpha)
+    return [dict(c, p=p, holds=h) for c, p, h in zip(claims, ps, holds, strict=True)]

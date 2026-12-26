@@ -51,3 +51,28 @@ def test_rqmc_replicates_and_a_seed_sets_seeds_are_kept_as_they_are():
 def test_a_row_written_without_blocks_reads_back_with_none():
     v = certified.Value(1.0, 0.1, 8, "rqmc", df=7, blocks=tuple(range(8)))
     assert report.value(report.row(_suite(v))).scenarios["normal"].blocks is None
+
+
+# Contract (the oracle stream's suite pairing, #443, 2026-12-26): a suite's row
+# keeps the weights the suite gave its scenarios, so a suite read back pairs
+# with a fresh suite scenario by scenario, as the suite it was would: the
+# ratio of a fresh suite over the record's equals the ratio over the
+# original, error included, on a suite mixing an MC and an RQMC scenario.
+def test_a_suite_read_back_keeps_its_weights_and_pairs_as_it_did():
+    def scen(blocks, method):
+        b = np.asarray(blocks, float)
+        return certified.Value(float(b.mean()), float(b.std(ddof=1) / np.sqrt(b.size)),
+                               b.size, method, df=b.size - 1, blocks=tuple(b))  # fmt: skip
+
+    def suite(mc, rq):
+        w = {"a": 0.25, "b": 0.75}
+        s = {"a": scen(mc, "mc"), "b": scen(rq, "rqmc")}
+        return certified.Value(sum(w[k] * s[k].mean for k in s), 0.1, 16, "mixed",
+                               scenarios=s, weights=w)  # fmt: skip
+
+    ref = suite([1.0, 2.0, 1.5, 2.5], [3.0, 3.2, 2.9, 3.1])
+    mine = suite([0.8, 1.9, 1.2, 2.4], [2.5, 2.9, 2.6, 2.7])
+    back = report.value(report.row(ref, blocks=True))
+    assert back.weights == {"a": 0.25, "b": 0.75}
+    want, got = certified.ratio(mine, ref), certified.ratio(mine, back)
+    assert (got.mean, got.se) == (want.mean, want.se)

@@ -328,3 +328,71 @@ def test_a_job_reports_its_progress_to_labd_where_it_has_a_file(
     monkeypatch.delenv("LAB_PROGRESS")
     script._progress(4, 8)  # no file to write: nothing happens
     assert json.loads(path.read_text()) == {"done": 3, "total": 8}
+
+
+# The confirmation's shell (re-audit items reaudit-s2r-2 and -3). Contract:
+# ``confirm`` judges nothing unless TEST_SEED is the beacon's seed, so test
+# figures from any other seed cannot be judged as the confirmation; ``beacon``
+# stores the seed the relays' round gives. Relays are an unmanaged boundary,
+# so the test serves the round in place of the network.
+def test_confirm_refuses_records_not_made_on_the_beacons_seed(
+    script, tmp_path, monkeypatch
+):
+    path = tmp_path / "claims.json"
+    path.write_text(
+        json.dumps({"alpha": 0.05, "claims": [], "beacon": {"seed": 12345}})
+    )
+    monkeypatch.setattr(script, "_claims_path", lambda: path)
+    with pytest.raises(SystemExit, match="beacon's seed is 12345"):
+        script.confirm(None)
+
+
+def test_beacon_stores_the_seed_the_relays_round_gives(script, tmp_path, monkeypatch):
+    import hashlib
+    import io
+    import urllib.request
+
+    sig = bytes(range(48))
+    served = {
+        "round": 7,
+        "signature": sig.hex(),
+        "randomness": hashlib.sha256(sig).hexdigest(),
+    }
+    path = tmp_path / "claims.json"
+    beacon = {"chain": "c", "round": 7, "relays": ["https://a", "https://b"]}
+    path.write_text(json.dumps({"beacon": beacon}))
+    urls = []
+
+    def fake_urlopen(url, timeout):
+        urls.append(url)
+        return io.BytesIO(json.dumps(served).encode())
+
+    monkeypatch.setattr(script, "_claims_path", lambda: path)
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    script.beacon(None)
+    assert urls == ["https://a/c/public/7", "https://b/c/public/7"]
+    assert json.loads(path.read_text())["beacon"]["seed"] == int(
+        served["randomness"][:8], 16
+    )
+
+
+# Item 5 on records and pages. Contract: a merged line carries ``shared``
+# (c / s2, whether it is a bound, the flag) and ``saturated``, and its page
+# row prints the fraction. In the fixture every plant's saving is exact on
+# its blocks, so the plants share no noise: c = 0 against s2 = 0.06.
+def test_records_and_pages_carry_the_shared_noise_and_saturation(merged):
+    from target_gym.transfer.report import section
+
+    expert = merged["splits"]["dev"]["1"]["expert"]
+    assert expert["shared"] == {
+        "fraction": pytest.approx(0.0, abs=1e-12),
+        "bound": False,
+        "flag": False,
+    }
+    assert expert["saturated"] is False
+    [row] = [
+        x
+        for x in section("cstr", merged).splitlines()
+        if x.startswith("| dev | 1 | `expert`")
+    ]
+    assert row.rstrip(" |").endswith("0.00")
