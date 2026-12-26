@@ -30,7 +30,7 @@
     },
     {
       "field": "failure_cost",
-      "trades": "a crash, the ground being the one trip, charged as 40 000 ft off the level for each of the restart's steps; never paid by any line (no trip in 36 864 census episodes of the expert)",
+      "trades": "a crash, the ground being the one trip, charged as 40 000 ft off the level for each of the restart's steps; never paid by the expert or the MPC (no trip in 36 864 census episodes of the expert); the learned lines trip, and it dominates their J",
       "unit": "squared band widths",
       "source": null
     },

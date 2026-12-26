@@ -8,7 +8,11 @@ Contract (pilot, lens program Rulings revised, items 2 and 3, 2026-12-07):
 - ``--method auto`` works where the task's AUTO picks a refined method
   (``rqmc+anti``, ``rqmc+kl``): each plant's gap is paired with the design on
   the same points, so per scenario the gap is the plant's value less the
-  design's (a difference of means over common episodes).
+  design's (a difference of means over common episodes);
+- a merged record names the transfer parts it was run on (catalogue, hidden
+  plants, frozen reference), so ``transfer.report.stale`` can tell when the
+  tree moves past it, and refuses parts run on different settings (audit
+  items s2r-23 and s2r-19, 2026-12-25).
 """
 
 from __future__ import annotations
@@ -66,6 +70,30 @@ def test_with_no_v1_record_the_merged_record_has_no_v1_parts(script, tmp_path):
     record = json.loads((tmp_path / "transfer" / "cstr.json").read_text())
     assert "v1_parts" not in record
     assert record["splits"]["dev"]["1"]["reference"]["gap_median"] == 1.0
+
+
+def test_the_merged_record_names_the_transfer_parts_it_was_run_on(script, tmp_path):
+    from target_gym.transfer import report
+
+    parts = tmp_path / "parts"
+    parts.mkdir()
+    # four_tank: an Extra task with no v1 manifest, so only transfer parts count
+    (parts / "four_tank__dev_1.json").write_text(json.dumps(_part("four_tank")))
+    script.merge(argparse.Namespace(task="four_tank", parts=str(parts)))
+    record = json.loads((tmp_path / "transfer" / "four_tank.json").read_text())
+    assert record["transfer_parts"] == report.parts("four_tank")
+    assert report.stale("four_tank", record) == []
+
+
+def test_merge_refuses_parts_run_on_different_settings(script, tmp_path):
+    parts = tmp_path / "parts"
+    parts.mkdir()
+    first, second = _part("cstr"), {**_part("cstr"), "level": 2, "episodes": 16}
+    (parts / "cstr__dev_1.json").write_text(json.dumps(first))
+    (parts / "cstr__dev_2.json").write_text(json.dumps(second))
+    with pytest.raises(SystemExit, match="different settings"):
+        script.merge(argparse.Namespace(task="cstr", parts=str(parts)))
+    assert not (tmp_path / "transfer" / "cstr.json").exists()
 
 
 @pytest.mark.medium

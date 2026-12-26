@@ -8,8 +8,9 @@ where a search found any (each page fetched twice). What is still unsourced
 says so (``UNSOURCED``) and waits on the owner. Levels: a source's one figure
 sets level 3, levels 1 and 2 at a third and two thirds of it (``thirds``).
 
-``ENTRIES`` holds the generic instrument and actuator errors; ``PARAMETERS``
-the mass and drag errors a hold meets, run apart (``transfer.register``). The
+``ENTRIES`` holds the generic instrument and actuator errors and, from
+transfer v2 (audit s2r-13, 2026-12-25), the mass and drag spreads a hold meets
+(``PARAMETERS``), which earlier records ran apart. The
 altimeter's and the airspeed system's errors are fields of the hidden plant
 (``transfer.hidden.plane3d_racetrack``), not readings' biases, so the hold's
 level band and speed limit read them as the crew and ATC do (owner,
@@ -25,7 +26,7 @@ the standard setting, so no QNH change reaches the reading); a slower engine
 slower one is not certifiable).
 """
 
-from target_gym.transfer.catalogues import thirds
+from target_gym.transfer.catalogues import acting_on, graded, thirds
 from target_gym.transfer.perturbations import Entry
 
 _FT, _KT, _DEG = 0.3048, 1852.0 / 3600.0, 3.141592653589793 / 180.0
@@ -63,7 +64,8 @@ _STATIC = (
     "US 5,349,347 (AlliedSignal, 1994): 'a one to two second delay in the static "
     "pressure measurement' from a lag can (https://patents.google.com/patent/"
     "US5349347A/en); NASA TN D-7819: 'several seconds at high altitudes' "
-    "(YF-12A); weak: no airliner figure; rounded to whole 1 s steps"
+    "(YF-12A); weak: no airliner figure; taken as a first-order response of "
+    "up to 2 s, the lag can's"
 )
 
 ENTRIES = (
@@ -75,7 +77,7 @@ ENTRIES = (
         thirds(80.0 * _FT),
         _ASE,
     ),  # fmt: skip
-    Entry("static_port_delay", "generic", "delay", 2, thirds(2.0), _STATIC),
+    Entry("static_port_delay", "generic", "response", 2, thirds(2.0), _STATIC),
     Entry(
         "airspeed_bias",
         "deviation",
@@ -156,6 +158,21 @@ PARAMETERS = (
         signed=False,
         splits=("test",),
     ),
+)
+
+
+ENTRIES = ENTRIES + PARAMETERS
+
+
+ENTRIES = graded(
+    ENTRIES,
+    ours=("airspeed_drift", "pitch_demand_dead_band"),
+    weak=("static_port_delay", "pitch_attitude_bias", "bank_attitude_bias"),
+)
+
+
+ENTRIES = acting_on(
+    ENTRIES, instrument=("altimeter_bias", "airspeed_bias", "airspeed_drift")
 )
 
 

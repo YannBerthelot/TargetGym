@@ -3,8 +3,11 @@
 ``make_plant(task, split, index, level)`` returns a hidden plant: the task's
 spaces and score, with the catalogue's perturbations drawn in.
 ``evaluate(task, policy, split, level)`` scores a policy over a split's plants.
+``report`` reads the transfer records: whether one is stale, and the figures
+the catalogue pages print.
 """
 
+from target_gym.transfer import report
 from target_gym.transfer.perturbations import Entry
 from target_gym.transfer.plants import (
     PlantId,
@@ -26,4 +29,5 @@ __all__ = [
     "make_plant",
     "plant",
     "register",
+    "report",
 ]

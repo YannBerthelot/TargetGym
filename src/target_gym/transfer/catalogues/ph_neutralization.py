@@ -11,7 +11,12 @@ species (D2: no source sizes one); the upsets and the permit (the scenarios'
 and the job's).
 """
 
-from target_gym.transfer.catalogues import VALVE_DEAD_BAND, VALVE_LEVELS, thirds
+from target_gym.transfer.catalogues import (
+    VALVE_DEAD_BAND,
+    VALVE_LEVELS,
+    acting_on,
+    thirds,
+)
 from target_gym.transfer.hidden.ph_neutralization import CoatedPH
 from target_gym.transfer.perturbations import Entry
 
@@ -80,6 +85,9 @@ ENTRIES = (
         signed=False,
     ),
 )
+
+
+ENTRIES = acting_on(ENTRIES, instrument=("coated_electrodes",))
 
 
 def hidden_env():
