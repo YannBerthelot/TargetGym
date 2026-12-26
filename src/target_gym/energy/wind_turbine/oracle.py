@@ -416,6 +416,11 @@ def wind_model(
     edge = width * float(np.log(SUPERVISOR_LEVEL / (1.0 - SUPERVISOR_LEVEL)))
     trip = float(p.overspeed_factor * rated) - hold
     smooth = 0.1 * width
+    # The supervisor's look-ahead assumes the design gust of the turbine's class,
+    # sized by its turbulence intensity (``env.gust_rise``): a fixed rule of the
+    # plant's protection, not turbulence. The planner's params zero the
+    # intensity, so the row reads it from the run's own (#377).
+    rule = p.replace(turbulence_iref=sized.turbulence_iref)
 
     def step(d, x, u, t):
         task = d["task"]
@@ -448,7 +453,7 @@ def wind_model(
                 omega=x1[0], pitch=x1[1], torque=x1[2], w_induced=x1[5],
                 v_wind=v_wind, v_mean=task[1], target_power=rating,
             )  # fmt: skip
-            ahead = run_on(seen, p) - float(p.supervisor_speed) * float(rated)
+            ahead = run_on(seen, rule) - float(p.supervisor_speed) * float(rated)
             h = smooth * jnp.logaddexp(bound / smooth, ahead / smooth)
             onset = h - edge
             excess = smooth * jnp.logaddexp(excess / smooth, onset / smooth)
