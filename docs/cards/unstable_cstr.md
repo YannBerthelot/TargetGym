@@ -10,7 +10,7 @@ An LDPE operator holds an adiabatic high-pressure autoclave at its open-loop uns
 
 ## The score
 
-The cost is in kg of polymer a step (1 s), averaged over each whole episode. The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
+The cost is in kg of polymer a step (1 s), averaged over each whole episode. The score is the saving over the reference, 1 - J / J_reference, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
 
 | Scenario | Weight | What it is |
 |---|---|---|
@@ -22,15 +22,15 @@ The cost is in kg of polymer a step (1 s), averaged over each whole episode. The
 
 ## Baselines
 
-The expert is the reference ladder's `feedforward` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
+The reference is the reference ladder's `feedforward` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `957fe39322` (unstable_cstr-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `957fe39322` (unstable_cstr-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.007789. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds), of 20 for MPC on the observation (its 4 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (kg of polymer a step (1 s) a step) | Saving | Interval | `normal` | `feed_temperature` | `initiator_efficiency` | `throughput_step` | `grade_change` | Trips |
 |---|---|---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 77.28 | -998187.0 % | [-1438322.2 %, -561725.0 %] | n.m. | -769116.2 % | -29549.0 % | -38774.5 % | -116682.9 % | 28 |
 | Expert (the frozen reference) | 0.007741 | +0.0 % | [+0.0 %, +0.0 %] | n.m. | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 0.001322 | +83.0 % | [+76.6 %, +89.1 %] | n.m. | +82.1 % | +84.6 % | +80.9 % | +92.3 % | 0 |
+| MPC on the observation | 0.001322 (seeds 200 to 203) | +83.0 % | [+76.6 %, +89.1 %] | n.m. | +82.1 % | +84.6 % | +80.9 % | +92.3 % | 0 |
 | PPO, 30 runs | 2.075 | -26700.2 % | [-47454.5 %, -12267.9 %] | n.m. | -3029.0 % | -1831.9 % | -2409.3 % | -366130.2 % | 30 |
 | SAC, 30 runs | 2.562 | -33000.0 % | [-59330.4 %, -12750.1 %] | n.m. | -2943.1 % | -1779.9 % | -2351.2 % | -539695.8 % | 58 |
 
@@ -40,7 +40,7 @@ SAC trained 30 runs of 204,800 steps in 21785.2 s on 192 cores (cpu, JAX 0.11.2,
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
-The room, the best line's saving over the expert, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+The room, the best line's saving over the reference, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
 ## Prices
 
@@ -50,7 +50,7 @@ The room, the best line's saving over the expert, is an upper bound on what a de
 | `restart_steps` | 86400 | 1 s steps | a high-temperature trip, which vents the reactor: a day of design production lost, each 1 s step at a step of design production (failure_cost) | a day: "it takes one day to change the mixer" after a decomposition on a 205 t/d autoclave LDPE line (Hydrocarbon Engineering, 6 Sep 2021) |
 
 1 of 2 prices have a published source.
-A task waits until every one does (items 2 and 3, the owner's reading of 2026-11-28).
+The rest stay unsourced and are listed here, as the owner's reading of 2026-12-25 accepts for a frozen task (task protocol, items 2 and 3).
 
 ## What it does not model
 
