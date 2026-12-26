@@ -125,8 +125,6 @@ every key of the result.
 
 ## 4. Get a value with its error
 
-<!-- oracle-stream: print v.interval() once PR 415 lands. -->
-
 `certified.value` gives a policy's expected cost per step, the `J` that
 `tg.score` reads, with a standard error. `certified.value` needs no seed
 list: the number of episodes sets the precision, 1,024 episodes by default.
@@ -137,13 +135,14 @@ import target_gym as tg
 from target_gym import certified
 
 v = certified.value("cstr", tg.make_reference("cstr"), "normal")
-print(f"J = {v.mean:.4f} +- {v.se:.4f}, {v.method} over {v.episodes} episodes")
+low, high = v.interval(0.95)  # Student's t on v.df degrees of freedom
+print(f"J = {v.mean:.4f} +- {v.se:.4f}, 95 % [{low:.4f}, {high:.4f}], df {v.df}")
 ```
 
 On `cstr` the default method is randomised quasi-Monte Carlo, and the standard
-error of that method rests on 8 replicates. A 95 % interval on such a value is the mean plus
-or minus about 2.36 standard errors (Student's t with 7 degrees of freedom),
-not 1.96.
+error of that method comes from 8 independent replicates. So `v.df` is 7, and
+the 95 % interval is the mean plus or minus about 2.36 standard errors, not
+1.96. Plain Monte Carlo gives `df` equal to the number of episodes less one.
 
 [Certified values](certified-evaluation.md) covers the suite value, the
 faster estimators, and checking a policy during training without recompiling.
@@ -186,7 +185,10 @@ for o, v in zip(obs, values):
 
 The value conditions on the whole simulator state, hidden parts included.
 [The value of a state](certified-evaluation.md#the-value-of-a-state) says what
-this conditioning means for a critic that sees only observations.
+this conditioning means for a critic that sees only observations, how to start
+from mid-episode states with the policy's memory, and how to compare an
+average-cost or a discounted critic: an average-cost critic estimates
+`certified.differential(task, scenario, v, t, rho)`, up to a constant.
 
 ## 6. Test on hidden plants
 
