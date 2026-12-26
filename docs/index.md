@@ -16,7 +16,8 @@ hide:
 </p>
 
 **26 environments**: 11 aircraft, 6 process control, 7 industrial / energy, 2 renewable energy. Every one of them is in the
-[gallery](environments.md) with its own page and clip.
+[gallery](environments.md) with its own page, and every one but `overhead_crane`
+with its clip, which comes with that task's next version.
 
 **Eleven of them are scored:** `reactor`, `hvac`, `cstr`, `wind_turbine`,
 `distillation`, `glass_furnace`, `overhead_crane`, `plane3d_racetrack`,
@@ -25,13 +26,19 @@ controller to beat,
 the room an MPC reading only the observation found over it,
 [certified values](certified-evaluation.md) with their standard error and a
 [transfer record](transfer-track.md) on hidden plants. The other fifteen run
-the same way and are not scored yet: each one's page says where it stands.
+the same way with no published result: each is under review, kept as Extra
+with its reason, or a test fixture, and its page says which.
 
 Each scored task is frozen as `TargetGym/<task>-v1`, which `gymnasium.make`
 finds once `target_gym` is imported, and has a task card that says what the job
 is, what each trade-off costs and how each baseline did:
 [reactor](cards/reactor.md), [hvac](cards/hvac.md), [cstr](cards/cstr.md),
-[wind_turbine](cards/wind_turbine.md) and [distillation](cards/distillation.md).
+[wind_turbine](cards/wind_turbine.md), [distillation](cards/distillation.md),
+[glass_furnace](cards/glass_furnace.md),
+[overhead_crane](cards/overhead_crane.md),
+[plane3d_racetrack](cards/plane3d_racetrack.md), [plane](cards/plane.md),
+[cement_kiln](cards/cement_kiln.md) and
+[unstable_cstr](cards/unstable_cstr.md).
 Read [Known limits](known-limits.md) before quoting a number.
 
 ---
@@ -85,7 +92,7 @@ these are the failure modes that come with it:
 | **Multi-timescale** | Millisecond neutronics against hour-long xenon; sub-second flame gas against 30 h glass residence |
 | **A trip the reward does not track** | A compressor trips when its flow margin to surge runs out. No reward term reads that margin, and the recycle valve that protects it has no tracked output of its own |
 
-Every environment ships a tuned PID, and 19 of the 25 ship an MPC (on
+Every environment ships a tuned PID, and 20 of the 26 ship an MPC (on
 `patrol_range_bearing` it reads the true state, a full-state bound), so a learned
 policy has something real to beat. The six without one, `plane`, `plane_energy`,
 `plane3d_heading`, `plane3d_racetrack`, `cstr` and `wake_surf`, say why on their
