@@ -83,18 +83,27 @@ for _ in range(300):
     )
 ```
 
-The seed of `reset` fixes the world, as the key does above. A Gymnasium stream
-does not render yet.
+The seed of `reset` fixes the world, as the key does above; with no seed, each
+copy draws its world from the system's entropy. A Gymnasium stream does not
+render yet. To train on the reward a plant can compute from its own sensors,
+as the [RL protocol](rl-protocol.md) asks, wrap it:
+`target_gym.wrapper.MeasuredReward(env)`.
 
 ## A finite stream
 
 `tg.make_stream(name, length=n)` truncates after `n` steps, for a training
 loop that needs an end.
 
-## What is not here yet
+## The score is not a stream
 
-The published score of a task is its average cost on pinned scoring runs: one
-scenario at a time, after a hidden burn-in, with a fixed number of events. The
-function that runs them, and each task's recorded burn-in and reference cost,
-are not public yet. Until they are, numbers measured on a stream are yours to
-compare between your own runs, on the same keys.
+The published score of a scored task is `tg.score(name, policy)`: the
+policy's cost against the frozen reference's, one scenario at a time on fixed
+seeds, each episode read over the task's scored window with its edge charge
+(the reactor on pinned 7-day runs of its stream). Numbers measured on a free
+stream are yours to compare between your own runs, on the same keys.
+
+Not every task has a stream: `tg.make_stream("overhead_crane")` refuses, since
+wiring the crane into the stream changes its frozen stamp, and waits for its
+next version. To train on a task's scenario mix episode by episode, on any
+scored task, use `target_gym.wrapper.make_mix(name)`
+([RL protocol](rl-protocol.md), section 2).
