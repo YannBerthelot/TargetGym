@@ -20,6 +20,19 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   the retired ID ran. `v1.frozen()` lists the current version of each task, and
   `v1.superseded()` lists the retired manifests.
 
+### Changed
+
+- Fingerprints hash every name in a module's source and every nested field of
+  the params, so a renamed constant or a moved nested parameter now moves the
+  stamps that the module or the parameter feeds. Every task keeps the version
+  number the task had: proof `digest-v2` (`scripts/prove_identity.py`) shows each
+  task's traced programs and episodes bit-identical before and after the change,
+  and all 26 tasks are re-stamped in place, with the proof named in each stamp
+  note. The owner's amended freeze rule of 2026-12-25 allows this re-stamp. On
+  `wind_turbine`, the expert's programs with traced params fail to trace on both
+  trees, because the expert calls `np.exp` on the expert's params; the owner
+  accepted the wind re-stamp with this caveat in the wind stamp note.
+
 ### Fixed
 
 - `overhead_crane` renders its clip, and `env.save_video` works on it. Every

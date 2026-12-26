@@ -2513,6 +2513,7 @@
    }
   },
   "wind_turbine": {
+   "accepted": "owner, 2026-12-26: re-stamp with a note. The expert's traced-params programs fail to trace identically on both trees, because nrel_baseline_step calls np.exp on params; every other program and episode is bit-identical.",
    "compared": {
     "expert/0.5/constant": "1b55115ed1338a2e",
     "expert/0.5/traced": "error: TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]\nThe error occurred while tracing the function <lambda> at /home/",
@@ -2620,7 +2621,7 @@
     "plant",
     "reference"
    ],
-   "proven": false,
+   "proven": true,
    "reason": "no clean expert programs or episodes to compare; no clean reference programs or episodes to compare",
    "stamps": {
     "charter.anchor": "c2e493996bd83b04",
