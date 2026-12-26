@@ -203,3 +203,37 @@ def trip_gate(rates: list[dict], allowed: float) -> dict:
     (:func:`worst_trips`), and whether that rate is within ``allowed``."""
     worst = worst_trips(rates)
     return {**worst, "passes": worst["worst"] is None or worst["worst"] <= allowed}
+
+
+def one_sided_p(e: Estimate) -> float:
+    """The p-value of "the saving is above 0" for ``e``: ``1 - F(mean / se)``,
+    ``F`` Student's t on ``e.df`` (normal when None)."""
+    z = e.mean / e.se
+    return float(_st.norm.sf(z) if e.df is None else _st.t.sf(z, e.df))
+
+
+def holm(ps, alpha: float = 0.05) -> list[bool]:
+    """Holm's step-down procedure over ``ps`` at family-wise ``alpha``: the
+    ``k``-th smallest p (from 1, of ``m``) is rejected while ``p <= alpha /
+    (m - k + 1)``, and none after the first that is not. Returns whether
+    each null is rejected, in the order of ``ps``."""
+    ps = [float(p) for p in ps]
+    m, out = len(ps), [False] * len(ps)
+    for k, i in enumerate(sorted(range(m), key=ps.__getitem__)):
+        if ps[i] > alpha / (m - k):
+            break
+        out[i] = True
+    return out
+
+
+#: How close three plants' savings are to count as one value: a tenth of a
+#: percentage point.
+SATURATION = 1e-3
+
+
+def saturated(savings, tol: float = SATURATION) -> bool:
+    """Whether three or more of ``savings`` lie within ``tol`` of one of them,
+    where the t interval's normality over the plants fails (re-audit item
+    reaudit-s2r-5)."""
+    x = np.asarray(savings, float)
+    return bool(max((np.abs(x - v) <= tol + 1e-12).sum() for v in x) >= 3)

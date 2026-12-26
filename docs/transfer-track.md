@@ -262,24 +262,47 @@ the test split was public and recorded:
   left out.
 
 The first two revisions each lowered the reference's gap. So every test-split
-figure recorded so far is exploratory. The confirmation is fixed here, before
-the confirmation's data exist:
+figure recorded so far is exploratory. The confirmation below was fixed before
+any of the confirmation's data existed (owner answers "Claims + Holm" and "drand beacon
+round", 2026-12-26):
 
-1. Freeze the v2 plant definitions: the catalogue, hidden-plant and operator
-   fingerprints the v2 records store (`transfer_parts`). A later change to any
-   of the three fingerprints starts the confirmation again.
-2. Record v2 on the dev plants and on the current test seed. These figures
-   stay exploratory.
-3. From those records, commit the predictions before any new seed exists. For
-   each task and level 1 to 3: the reference's median gap on the new test
-   plants lies within the current test plants' order-statistic interval (the
-   second to seventh plant), and where a line's family saving interval
-   excludes zero on the current test plants, the line's family saving on the
-   new test plants has the same sign.
-4. The new seed is the first 32 bits of the SHA-256 of that commit's hash, so
-   no one can know the seed before the predictions are fixed. Record once on
-   the new seed.
-5. Report each prediction as held or failed, beside the exploratory figures.
+1. **Freeze the v2 plants.** The catalogue, hidden-plant and operator
+   fingerprints the v2 records store (`transfer_parts`) are frozen. A later
+   change to any of the three starts the confirmation again.
+2. **Record v2 on the current test seed.** Every task records the expert
+   beside the reference on the test split, at levels 1 to 3, and the
+   observation-only MPC study adds a test split on glass_furnace and
+   reactor. These figures stay exploratory.
+3. **Review the test entries blind.** Before the claims, a fresh session,
+   shown no transfer figure, reviews each test-only catalogue entry against
+   the entry's sources, and the review's notes are committed with the claims. A review blind
+   to the results is the check on how the test plants were defined.
+4. **Fix the claims.** `python scripts/record_transfer.py claims` writes
+   `src/target_gym/data/transfer/confirmation/claims.json`. A claim says
+   that one line's family saving over the reference is above 0 at one task
+   and level (the expert line, and the MPC line on glass_furnace and
+   reactor). A claim is entered only where the current test plants' 95 %
+   interval already lies above 0. Every other figure stays a report.
+5. **Draw the new seed from a public beacon.** The claims file names a drand
+   round on the League of Entropy's quicknet chain: the first round
+   published more than a day after the claims were made. Nobody can know the
+   round's randomness before the round is published, the claims' author included,
+   so nobody can pick the plants. `python scripts/record_transfer.py beacon`
+   reads the round from two public relays and checks that the relays agree
+   and that the randomness is SHA-256 of the round's signature. The new seed
+   is the first 32 bits of the randomness. The new seed replaces `TEST_SEED`,
+   and test is recorded once on the new seed.
+6. **Judge the claims together.** `python scripts/record_transfer.py
+   confirm` takes each claim's one-sided p-value from the claim's t on the new
+   plants and applies Holm's procedure at a family-wise 0.05. A claim holds
+   only if Holm rejects the claim's null. The results go to
+   `confirmation/results.json` and are reported beside the exploratory
+   figures.
+
+The reference's median gap on the new test plants is also checked against
+the current test plants' interval (the second to seventh plant), as a
+calibration check. That check holds about 90 % of the time by construction,
+so the check confirms nothing alone.
 
 ## What it cannot tell you
 
