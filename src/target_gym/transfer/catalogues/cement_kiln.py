@@ -24,6 +24,7 @@ from target_gym.transfer.catalogues import (
     RANGE,
     VALVE_DEAD_BAND,
     VALVE_LEVELS,
+    graded,
     thirds,
 )
 from target_gym.transfer.perturbations import Entry
@@ -109,6 +110,20 @@ ENTRIES = (
         bounds=(50.0, 100.0),
     ),
 )  # fmt: skip
+
+
+ENTRIES = graded(
+    ENTRIES,
+    ours=(
+        "burning_zone_pyrometer_bias",
+        "back_end_pyrometer_bias",
+        "exhaust_thermocouple_bias",
+        "free_lime_assay_bias",
+        "free_lime_lab_delay",
+        "fuel_feed_lag",
+        "fuel_feed_dead_band",
+    ),
+)
 
 
 def hidden_env():

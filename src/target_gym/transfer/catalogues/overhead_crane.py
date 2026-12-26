@@ -56,7 +56,6 @@ ENTRIES = (
         thirds(2.3),
         "PHYSICS.md D1 and REALITY.md [P229]: the payload's slings below the "
         "hook, a double pendulum; level 3 the patent's 2.3 m. " + _P229,
-        splits=("test",),
         signed=False,
     ),
     Entry(

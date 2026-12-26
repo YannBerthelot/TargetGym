@@ -88,8 +88,9 @@ CAPABILITIES = {
     "battery": (),
     # Scored (owner, 2026-12-07): the cruise costs its fuel and time.
     "plane": ("economic", "disturbance"),
-    "plane_energy": ("moving_target", "coupling"),
-    "plane_sine": ("moving_target",),
+    # Extra: plane_energy is solved as scored, plane_sine has no duty.
+    "plane_energy": (),
+    "plane_sine": (),
     "plane3d_heading": ("coupling",),
     # Extra: circle and figure8 have no airliner duty, patrol and
     # patrol_range_bearing are solved, formation is several agents.

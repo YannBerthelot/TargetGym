@@ -1,6 +1,11 @@
 {
  "task": "plane3d_circle",
  "commit": "7a00de9becf3a7acf560e8353d2a939aba2d6965",
+ "transfer_parts": {
+  "catalogue": "f564600fda54a200",
+  "hidden": "78764eab73c140a4",
+  "reference": "fae3c52061a90c30"
+ },
  "design": {
   "reference": {
    "mean": 4.5390005952533485,

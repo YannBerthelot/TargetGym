@@ -4,12 +4,14 @@ same aircraft carries the same instruments and the same autopilot whatever
 pattern it flies. A task's observation reads each instrument at its own
 channel (``READS``), so a sensor entry is moved to that channel, and an
 instrument a task does not read is left out. Every task's actions are the
-same three demands (plane3d/PHYSICS.md), so the actuator entries carry over.
+same three demands (plane3d/PHYSICS.md), so the actuator entries carry over,
+and the airframe's mass and drag spreads carry over to every pattern.
 """
 
 import dataclasses
 
 from target_gym.transfer.catalogues import plane3d_racetrack as _racetrack
+from target_gym.transfer.perturbations import SENSOR_OPS
 
 #: The instrument each of the racetrack's entries errs on. The altimeter's and
 #: the airspeed system's errors are fields of the task's hidden plant; the
@@ -25,9 +27,12 @@ INSTRUMENT = {
     "bank_attitude_bias": "bank",
     "bank_demand_rate": "bank demand",
     "pitch_demand_dead_band": "pitch demand",
+    "passenger_mass": "airframe",
+    "airframe_drag": "airframe",
+    "empty_mass_growth": "airframe",
 }
 
-_DEMANDS = {"pitch demand": 1, "bank demand": 2}
+_EVERY_PATTERN = {"pitch demand": 1, "bank demand": 2, "airframe": None}
 
 #: Where each task's observation reads each instrument (``plane3d.env``'s
 #: ``get_obs_*``): the height, the pitch and bank attitudes, the true airspeed
@@ -36,18 +41,18 @@ _DEMANDS = {"pitch demand": 1, "bank demand": 2}
 READS = {
     "plane3d_racetrack": {
         "altimeter": 2, "pitch": 4, "bank": 6, "gnss_x": 11, "gnss_y": 12,
-        "airspeed": 23, **_DEMANDS,
+        "airspeed": 23, **_EVERY_PATTERN,
     },
     "plane3d_heading": {
-        "altimeter": 2, "pitch": 4, "bank": 6, "airspeed": 16, **_DEMANDS,
+        "altimeter": 2, "pitch": 4, "bank": 6, "airspeed": 16, **_EVERY_PATTERN,
     },
     "plane3d_circle": {
         "altimeter": 2, "pitch": 4, "bank": 6, "gnss_x": 11, "gnss_y": 12,
-        **_DEMANDS,
+        **_EVERY_PATTERN,
     },
     "plane3d_figure8": {
         "altimeter": 2, "pitch": 4, "bank": 6, "gnss_x": 12, "gnss_y": 13,
-        **_DEMANDS,
+        **_EVERY_PATTERN,
     },
 }  # fmt: skip
 
@@ -61,7 +66,6 @@ def entries(reads: dict) -> tuple:
         instrument = INSTRUMENT[e.name]
         if instrument not in reads:
             continue
-        sensor = e.kind == "generic" and isinstance(e.target, int)
-        sensor = sensor and e.op not in ("rate", "lag", "dead_band")
+        sensor = e.kind == "generic" and e.op in SENSOR_OPS
         out.append(dataclasses.replace(e, target=reads[instrument]) if sensor else e)
     return tuple(out)

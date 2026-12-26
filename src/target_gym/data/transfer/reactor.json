@@ -6,6 +6,11 @@
   "reference": "b24488fb1d209233",
   "scoring": "bd02d3bbdb83b58e"
  },
+ "transfer_parts": {
+  "catalogue": "d971cb948c3b1cf0",
+  "hidden": "3328dcb6ad4542a5",
+  "reference": "ae32ee20e9a11561"
+ },
  "design": {
   "reference": {
    "mean": 0.3616191542389874,

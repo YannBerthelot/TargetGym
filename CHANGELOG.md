@@ -32,6 +32,15 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   ratios (a saving is `1 - ratio`) and family means over sampled plants, with
   aligned standard errors and degrees of freedom.
 
+- A frozen task whose tree moved is frozen as the task's next version with
+  `scripts/freeze_v1.py <task> --next-version`, in
+  `src/target_gym/data/v1/<task>-v<n>.json`. The new version retires the old
+  one: `gymnasium.make` on the retired ID raises `target_gym.v1.TaskRetired`.
+  The error names the new ID and the release line (for example target-gym 0.9.x)
+  that still runs the old one. The retired manifest stays as the record of what
+  the retired ID ran. `v1.frozen()` lists the current version of each task, and
+  `v1.superseded()` lists the retired manifests.
+
 ### Fixed
 
 - An antithetic pair mirrors its first reading too, so a reading held across
@@ -43,6 +52,10 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 - `overhead_crane` renders its clip, and `env.save_video` works on it. Every
   environment now takes `save_video` from `RegistryExperts`, which no
   fingerprint hashes, so `overhead_crane-v1` is unchanged.
+- `score_policy` reported `plane3d_racetrack`'s altitude band as RVSM's +-65 ft.
+  The hold flies below RVSM airspace and has scored the ACS holding band of
+  +-100 ft since `plane3d_racetrack-v8`, so the report now gives +-100 ft. The
+  band is a report and moves no score or record.
 
 ## [0.9.0] - 2026-12-22 (beta)
 
