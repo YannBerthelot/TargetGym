@@ -31,16 +31,14 @@ section 5.4), run by ``target_gym.oracles.controller.Oracle``:
   receding slot) the fatigue is not planned. The receding slot keeps the
   speed's resting target at rated (G12); the ceiling plans the score alone;
 - limit: on every visited state, the rotor speed under the safety system's
-  overspeed level less K11h's hold, and the overspeed supervisor's h under the
-  h at which its level sigmoid(h / eps) is ``SUPERVISOR_LEVEL``, as one row,
-  their smooth maximum, elastic at the trip cost per unit (T3). h is the
-  plant's (``env.supervisor_level``): the smooth maximum of the margin term
-  (``env.supervisor_margin``, on the model's own acceleration) and the gust
-  look-ahead (``env.run_on``), which the row left out until 2026-12-26 (issue
-  377). The model leaves out the supervisor's blend, which moves a command s of
-  the way to feather, so the model is the plant's only while s is small, which
-  the row holds (closed-loop checks in PHYSICS.md sec. 9). The hold is the
-  trip's alone;
+  overspeed level less K11h's hold, and the overspeed supervisor's margin h
+  (``env.supervisor_margin``, on the model's own acceleration) under the h at
+  which its level sigmoid(h / eps) is ``SUPERVISOR_LEVEL``, as one row, their
+  smooth maximum, elastic at the trip cost per unit (T3). The row leaves out
+  the level's gust look-ahead (``env.run_on``), and the model leaves out the
+  supervisor's blend, which moves a command s of the way to feather, so the
+  model is the plant's only while s is small (closed-loop checks in PHYSICS.md
+  sec. 9). The hold is the trip's alone;
 - the converter's power limit: the env loads the rotor with no more torque than
   delivers the set point (``env.compute_velocity``). The model keeps its torque
   free and pays for power above the set point at ten times the energy price, a
@@ -56,7 +54,6 @@ The cold start holds the pitch and the torque where they are.
 """
 
 import functools
-import types
 
 import jax
 import jax.numpy as jnp
@@ -81,7 +78,6 @@ from target_gym.energy.wind_turbine.env import (
     rotor_area,
     rotor_blend,
     rotor_filter,
-    run_on,
     supervisor_margin,
     tower_base_moment,
     tower_cost,
@@ -442,15 +438,7 @@ def wind_model(
             # In the free wind, as the plant's supervisor reads it.
             still = x1.at[4].set(0.0)
             accel = velocity(still, jnp.zeros(2), v_wind, d["widths"], p)[0][0]
-            bound = supervisor_margin(x1[0], accel, p)
-            # The look-ahead reads these fields of a state (``env.run_on``).
-            seen = types.SimpleNamespace(
-                omega=x1[0], pitch=x1[1], torque=x1[2], w_induced=x1[5],
-                v_wind=v_wind, v_mean=task[1], target_power=rating,
-            )  # fmt: skip
-            ahead = run_on(seen, p) - float(p.supervisor_speed) * float(rated)
-            h = smooth * jnp.logaddexp(bound / smooth, ahead / smooth)
-            onset = h - edge
+            onset = supervisor_margin(x1[0], accel, p) - edge
             excess = smooth * jnp.logaddexp(excess / smooth, onset / smooth)
         y = jnp.stack(
             [available - power, x1[1] - x[1], rows[0], rows[1], power - rating, excess]
