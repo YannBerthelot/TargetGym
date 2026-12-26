@@ -467,3 +467,22 @@ def test_without_a_schedule_the_shaved_controller_is_s1s():
         a, s_plain = nrel_baseline_step(plain, s_plain, obs, np)
         b, s_empty = nrel_baseline_step(emptied, s_empty, obs, np)
         np.testing.assert_array_equal(a, b)
+
+
+@pytest.mark.parametrize("shaved", [False, True])
+def test_the_step_traces_with_its_params_as_arguments(shaved):
+    """An expert's step is a pure function of (params, state, obs), so it
+    compiles with its params traced, as the record-digest proof traces them,
+    and gives the action it gives with them as constants."""
+    from target_gym.energy.wind_turbine.experts import (
+        NRELBaselineState,
+        make_wind_turbine_pid_controller,
+        nrel_baseline_step,
+    )
+
+    params = make_wind_turbine_pid_controller(shaved=shaved).params
+    obs = jnp.asarray(np.append(_obs(RATED_GEN_RPM + 30.0), 14.0), jnp.float32)
+    state = NRELBaselineState()
+    traced, _ = jax.jit(nrel_baseline_step)(params, state, obs)
+    constant, _ = jax.jit(lambda s, o: nrel_baseline_step(params, s, o))(state, obs)
+    np.testing.assert_allclose(np.asarray(traced), np.asarray(constant), atol=1e-6)
