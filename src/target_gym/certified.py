@@ -908,7 +908,14 @@ def across_parts(values) -> tuple[float, float]:
     errors, the noise the plants share (they run on the same seeds). ``c``
     comes from their aligned blocks, clipped at 0, and without blocks is
     bounded by the mean ``se^2``."""
-    values = list(values)
+    s2, c, _ = _across_parts(list(values))
+    return s2, c
+
+
+def _across_parts(values) -> tuple[float, float, float | None]:
+    """:func:`across_parts` and the df ``c`` rests on: the aligned blocks'
+    where the plants carry blocks, else the fewest of the plants' own (None,
+    taken as known, where a plant gives none)."""
     P = len(values)
     if P < 2:
         raise ValueError("a family mean needs at least two plants")
@@ -922,10 +929,11 @@ def across_parts(values) -> tuple[float, float]:
     shared = combine(dict(enumerate(values)))
     if shared.blocks is not None:
         bar = getattr(shared, key) ** 2
-        c = max((P * bar - v_hat) / (P - 1), 0.0)
+        c, nu = max((P * bar - v_hat) / (P - 1), 0.0), shared.df
     else:
-        c = v_hat
-    return float(m.var(ddof=1)), float(c)
+        dfs = [v.df for v in values]
+        c, nu = v_hat, None if None in dfs else min(dfs)
+    return float(m.var(ddof=1)), float(c), nu
 
 
 def across(values) -> Value:
@@ -935,12 +943,19 @@ def across(values) -> Value:
     the plants share (they run on the same seeds), ``se^2 = s^2 / P + c``
     (:func:`across_parts` gives the two). ``c``, the mean covariance of two
     plants' errors, comes from their aligned blocks, and without blocks is
-    bounded by the mean ``se^2``. ``df`` is ``P - 1``: the plants, not the
-    episodes, set it. The plants are taken to be drawn independently from the
-    family; an interval on these plants alone is :func:`combine`'s."""
+    bounded by the mean ``se^2``. ``df`` joins the two parts by
+    Welch-Satterthwaite, ``(s^2/P + c)^2 / ((s^2/P)^2 / (P - 1) + c^2 / nu)``,
+    ``nu`` the df of the aligned blocks (without blocks, the fewest of the
+    plants' own): ``P - 1`` where the spread dominates, falling toward ``nu``
+    where the shared noise does. The plants are taken to be drawn
+    independently from the family; an interval on these plants alone is
+    :func:`combine`'s."""
     values = list(values)
-    s2, c = across_parts(values)
+    s2, c, nu = _across_parts(values)
     P = len(values)
+    a = s2 / P
+    den = a**2 / (P - 1) + (0.0 if nu is None or c == 0 else c**2 / nu)
+    df = float((a + c) ** 2 / den) if den > 0 else float(P - 1)
     seeds_only = all(v.method == "seed_set" for v in values)
     spread = float(np.sqrt(s2 / P + c))
     rates = [v.trip_rate for v in values]
@@ -948,7 +963,7 @@ def across(values) -> Value:
     se, sample = (0.0, spread) if seeds_only else (spread, None)
     return Value(
         float(np.mean([v.mean for v in values])), se, sum(v.episodes for v in values),
-        _label(values), None, rate, sample, P - 1,
+        _label(values), None, rate, sample, df,
     )  # fmt: skip
 
 

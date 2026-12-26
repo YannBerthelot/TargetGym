@@ -518,8 +518,19 @@ ratio of such values needs the aligned blocks, not the errors alone:
   saving over the reference is `1 - ratio(policy, reference)`;
 - `certified.across(values)` is the mean over plants drawn from a family, as an
   estimate of the family's mean: the error counts the spread between the
-  plants (`df` is the number of plants less one), where `combine`'s error holds
-  for these plants only.
+  plants and the noise the plants share, where `combine`'s error holds for
+  these plants only. The `df` joins the two parts by Welch-Satterthwaite: the
+  number of plants less one where the spread dominates, falling toward the
+  shared noise's own df (the aligned blocks') where the shared noise
+  dominates. The family interval can come out narrower than `combine`'s
+  interval on the same plants. For plants that share all their noise, the
+  family interval is never narrower once the blocks give at least as many df
+  as the plants less one; with fewer blocks (as with `episodes=4` over 8
+  plants) the family interval can be up to about 7 % narrower. Plants that
+  share only part of their noise can give a narrower family interval on any
+  number of blocks, as two plants on two blocks do in `tests/transfer`. On one family of 8 plants and 64 blocks over 400
+  seeds, the 95 % interval covered 95.3 % with this `df` and 97.5 % with the
+  number of plants less one (exploratory, `test_combinations`'s family).
 
 A suite whose scenarios mix MC and RQMC (glass_furnace, battery) has no
 aligned blocks for the whole suite. Two such suites still pair scenario by scenario: the
