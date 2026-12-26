@@ -199,8 +199,14 @@ HOUR = 4
 
 @pytest.mark.parametrize(
     "day, hour, occupied",
-    [(0, 13, True), (4, 13, True), (5, 13, False), (6, 9, False), (7, 13, True),
-     (12, 13, False)],
+    [
+        (0, 13, True),
+        (4, 13, True),
+        (5, 13, False),
+        (6, 9, False),
+        (7, 13, True),
+        (12, 13, False),
+    ],
 )
 def test_the_office_is_empty_at_weekends(params, day, hour, occupied):
     assert bool(is_occupied(day * DAY + hour * HOUR, params)) is occupied
@@ -208,8 +214,14 @@ def test_the_office_is_empty_at_weekends(params, day, hour, occupied):
 
 @pytest.mark.parametrize(
     "day, hour, price",
-    [(4, 12, 0.263), (5, 12, 0.139), (5, 20, 0.139), (6, 11, 0.139),
-     (7, 12, 0.263), (13, 19, 0.139)],
+    [
+        (4, 12, 0.263),
+        (5, 12, 0.139),
+        (5, 20, 0.139),
+        (6, 11, 0.139),
+        (7, 12, 0.263),
+        (13, 19, 0.139),
+    ],
 )
 def test_weekends_are_priced_valle_all_day(params, day, hour, price):
     from target_gym.hvac.env import electricity_price
