@@ -211,10 +211,11 @@ scenario's params in place of the scored ones, as `make_plant` does.
   gap is paired with the design on the same seeds, which is why a gap's
   `sample_se` is 0.18 to 3.96 % of the design value, under 1 % on 43 of the 48
   plants, while a value's is 5.8 to 8.3 %.
-- **plane's record is on AUTO.** The evaluator picks `rqmc+anti` for six of
-  plane's scenarios and `rqmc` for calm, severe_zone and wave_headwind_loss
-  (`certified.AUTO`). `scripts/record_transfer.py` runs a "+" method's design
-  model and plants in one compiled evaluator, paired on the same points.
+- **plane's record is on AUTO.** The evaluator picks each scenario's method
+  (`certified.AUTO`, `rqmc+anti` on some of plane's scenarios and `rqmc` on
+  the others), and the record stores the method each scenario ran on.
+  `scripts/record_transfer.py` runs a "+" method's design model and plants in
+  one compiled evaluator, paired on the same points.
 - **Each page prints its record.** A catalogue page's "Record figures" section
   is generated from its record (`python scripts/record_transfer.py pages`) and
   says whether the record is stale: a record stores a fingerprint of the

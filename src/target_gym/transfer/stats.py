@@ -93,22 +93,37 @@ def saving_of(policy, reference) -> Saving:
     one plant: ``1 - certified.ratio(policy, reference)``, its error from the
     two values' aligned blocks (run on one seed), else the bound that holds
     whatever their correlation."""
+    if reference.mean == 0:
+        raise ValueError(
+            "the reference costs exactly 0 on this plant, so a saving over it is "
+            "undefined: compare the two costs instead"
+        )
     q = certified.ratio(policy, reference)
     return Saving(float(1.0 - q.mean), _error(q), q.df, q)
+
+
+def _ratios(plants: list[Saving]) -> list:
+    """The plants' ratios; refuses a saving made without one."""
+    if any(p.ratio is None for p in plants):
+        raise TypeError(
+            "a saving from independent_saving carries no ratio to combine over "
+            "plants: build each plant's saving with saving_of"
+        )
+    return [p.ratio for p in plants]
 
 
 def family(plants: list[Saving], level: float = 0.95) -> Estimate:
     """The family's mean saving over ``plants`` (``certified.across``): the
     spread between the plants over their count plus the noise they share, on
     ``n - 1`` degrees of freedom."""
-    return _saving(certified.across([p.ratio for p in plants]), level)
+    return _saving(certified.across(_ratios(plants)), level)
 
 
 def conditional(plants: list[Saving], level: float = 0.95) -> Estimate:
     """The mean saving over these ``plants`` with the Monte Carlo error alone
     (``certified.combine``): from their aligned blocks, else the bound mean
     of the se's, which holds whatever their correlation."""
-    ratios = dict(enumerate(p.ratio for p in plants))
+    ratios = dict(enumerate(_ratios(plants)))
     return _saving(certified.combine(ratios), level)
 
 
