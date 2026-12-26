@@ -13,18 +13,29 @@ episodes"):
   and distillation's pairs on their first measurement (2026-12-25), so it was
   amended before any pick was made from those numbers.
 
-Oracles: an F table (F_{0.975}(30, 30) = 2.074, any statistics text's table)
-and hand-built rows.
+- ``certified.AUTO`` is the rule's pick on the committed outputs
+  (evidence/certified_compare), but where the owner decided otherwise ahead of
+  the data: wind_turbine runs MC once MC reaches 1 % within minutes (owner,
+  2026-12-25, audit item oracle-7);
+- the docs' table of gains is the script's table of those outputs, so the
+  page cannot drift from the evidence.
+
+Oracles: an F table (F_{0.975}(30, 30) = 2.074, any statistics text's table),
+hand-built rows, and the committed outputs themselves.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import json
 import pathlib
 
 import pytest
 
-SCRIPT = pathlib.Path(__file__).parents[2] / "scripts" / "certified_compare.py"
+ROOT = pathlib.Path(__file__).parents[2]
+SCRIPT = ROOT / "scripts" / "certified_compare.py"
+EVIDENCE = ROOT / "evidence" / "certified_compare"
+DOCS = ROOT / "docs" / "certified-evaluation.md"
 spec = importlib.util.spec_from_file_location("certified_compare", SCRIPT)
 compare = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(compare)
@@ -64,4 +75,38 @@ def _row(rqmc, anti_mc, anti_rqmc):
 def test_a_method_replaces_the_pick_only_when_its_interval_over_it_clears_one(
     rqmc, anti_mc, anti_rqmc, want
 ):
-    assert compare.pick(_row(rqmc, anti_mc, anti_rqmc), ["mc", "rqmc", "rqmc+anti"]) == want
+    assert (
+        compare.pick(_row(rqmc, anti_mc, anti_rqmc), ["mc", "rqmc", "rqmc+anti"])
+        == want
+    )
+
+
+#: Where AUTO departs from the rule's pick, and the decision taken before the
+#: data that sets it instead.
+DECIDED = {"wind_turbine": "mc"}  # owner, 2026-12-25 (oracle-7): MC within minutes
+
+
+def test_auto_is_the_rules_pick_on_the_committed_evidence():
+    from target_gym import certified
+
+    outputs = sorted(EVIDENCE.glob("*.json"))
+    assert outputs
+    wrong = []
+    for path in outputs:
+        d = json.loads(path.read_text())
+        for s, row in d["scenarios"].items():
+            want = DECIDED.get(d["task"]) or compare.pick(row, list(d["runs"]))
+            got = certified._method(d["task"], "auto", s)
+            if got != want:
+                wrong.append(f"{d['task']}:{s} auto {got}, evidence {want}")
+    assert not wrong, wrong
+
+
+def test_the_docs_table_of_gains_is_the_committed_evidence():
+    text = DOCS.read_text()
+    start, end = compare.MARKERS
+    shown = text[text.index(start) + len(start) : text.index(end)]
+    assert shown == compare.table(EVIDENCE), (
+        "regenerate: python scripts/certified_compare.py --table "
+        "evidence/certified_compare --write docs/certified-evaluation.md"
+    )

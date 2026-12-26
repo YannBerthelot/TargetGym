@@ -10,7 +10,11 @@ data, so a scaled run means the same on every seed and every machine.
 
 The score never reads it: ``score_policy`` and the charter records run the raw
 env, and ``info["raw_reward"]`` carries the raw reward through the wrapper.
-A policy trained on scaled observations is scored through ``raw_policy``.
+``info["measured_reward"]``, the reward a learner trains on, is divided by the
+same constant, so ``MeasuredReward`` (``target_gym.wrapper``) may sit inside or
+outside it: either way the reward is the measured one scaled, and
+``info["raw_reward"]`` the true one unscaled. A policy trained on scaled
+observations is scored through ``raw_policy``.
 
 Pure JAX, gymnax's API: ``reset(key, params)`` and ``step(key, state, action,
 params)``, so it jits, vmaps and nests in other gymnax wrappers.
@@ -257,7 +261,8 @@ def raw_policy(name: str, policy: Callable) -> Callable:
 
 class ScaledEnv(GymnaxWrapper):
     """Task ``name``'s env with scaled observations and rewards; the raw
-    reward is ``info["raw_reward"]``. Everything else is the env's."""
+    reward is ``info["raw_reward"]``, and ``info["measured_reward"]`` is scaled
+    with the reward. Everything else is the env's."""
 
     def __init__(self, env, name: str):
         super().__init__(env)
@@ -266,7 +271,11 @@ class ScaledEnv(GymnaxWrapper):
 
     def _out(self, obs, state, reward, *rest):
         *flags, info = rest
-        info = {**info, "raw_reward": reward}
+        # The true reward, unless a wrapper inside (``MeasuredReward``) has
+        # already kept it under this name.
+        info = {**info, "raw_reward": info.get("raw_reward", reward)}
+        if "measured_reward" in info:
+            info["measured_reward"] = info["measured_reward"] / self.reward_scale
         z = scale_obs(self.name, obs)
         return (z, state, reward / self.reward_scale, *flags, info)
 
