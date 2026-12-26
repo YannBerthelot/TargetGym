@@ -101,9 +101,10 @@ AUTO = {
 }
 __all__ = [
     "AUTO", "Episodes", "Evaluator", "Plant", "Policy", "SLOW_NOISE",
-    "StateEvaluator", "StateValues", "Value", "across", "combine", "differential",
-    "estimate", "gap", "ratio",
-    "integrate", "joint_draws", "mirrored", "paired", "reset_draws", "sample", "scripted_draws",
+    "StateEvaluator", "StateValues", "Value", "across", "across_parts", "combine", "differential",
+    "episode_key", "estimate", "gap", "ratio",
+    "integrate", "joint_draws", "mirrored", "paired", "reset_draws", "sample",
+    "scripted_draws",
     "scripted_reset", "seed_set", "suite", "value", "value_at", "values_at",
     "weights", "window",
 ]  # fmt: skip
@@ -141,7 +142,10 @@ class Value(NamedTuple):
     interval on it. ``blocks`` holds the independent draws behind the error:
     each episode's cost under MC (each pair's under ``"+anti"``), each
     replicate's mean under RQMC, each seed's cost on a seed set. Values run on
-    the same ``seed`` line up block for block, which a suite's error uses."""
+    the same ``seed`` line up block for block, which a suite's error uses.
+    ``weights`` holds the weights a suite (or :func:`combine`) gave its
+    ``scenarios``, so that two suites without aligned blocks still pair
+    scenario by scenario."""
 
     mean: float
     se: float
@@ -152,6 +156,7 @@ class Value(NamedTuple):
     sample_se: float | None = None
     df: float | None = None
     blocks: tuple | None = None
+    weights: dict | None = None
 
     def interval(self, level: float = 0.95) -> tuple[float, float]:
         """The two-sided ``level`` interval of the mean: ``mean +- t se``, ``t``
@@ -759,9 +764,47 @@ def _counts_cover(episodes, scenarios) -> None:
             raise KeyError(f"episodes names no {missing}")
 
 
+def _terms(values: dict, weights: dict) -> dict:
+    """``sum_k w_k values[k]`` as weighted scenario terms: a part without
+    blocks of its own that was itself combined (a suite mixing MC and RQMC)
+    is opened into its weighted parts, so twin scenarios of two suites meet."""
+    out = {}
+    for k, v in values.items():
+        if v.blocks is None and v.scenarios and v.weights:
+            inner = _terms(v.scenarios, v.weights)
+            out.update({(k,) + j: (x, weights[k] * w) for j, (x, w) in inner.items()})
+        else:
+            out[(k,)] = (v, weights[k])
+    return out
+
+
+def _by_family(values: dict, weights: dict):
+    """``(spread, df)`` of ``sum_k w_k values[k]`` from its scenario terms
+    aligned within each method family, the families' errors added (the bound
+    across families, whose correlation is unknown), or None when a family's
+    terms do not align or no term has blocks."""
+    terms = _terms(values, weights)
+    if any(v.blocks is None for v, _ in terms.values()):
+        return None
+    families: dict = {}
+    for k, (v, w) in terms.items():
+        families.setdefault(_family(v.method), {})[k] = (v, w)
+    spread, dfs = 0.0, []
+    for group in families.values():
+        total = _aligned({k: v for k, (v, _) in group.items()},
+                         {k: w for k, (_, w) in group.items()})  # fmt: skip
+        if total is None:
+            return None
+        spread += float(total.std(ddof=1) / np.sqrt(total.size))
+        dfs.append(total.size - 1)
+    return spread, min(dfs)
+
+
 def _suite(values: dict, weights: dict, method: str) -> Value:
-    """The suite's value: its error from the aligned blocks' sums, or without
-    them the bound ``sum_s |w_s| se_s``, which holds whatever the correlation."""
+    """The suite's value: its error from the aligned blocks' sums; where the
+    parts mix method families, from each family's aligned sums with the
+    families' errors added; or the bound ``sum_s |w_s| se_s``, which holds
+    whatever the correlation."""
     mean = sum(weights[s] * v.mean for s, v in values.items())
     episodes = sum(v.episodes for v in values.values())
     rates = [v.trip_rate for v in values.values()]
@@ -772,9 +815,12 @@ def _suite(values: dict, weights: dict, method: str) -> Value:
     )
     seeds_only = all(v.method == "seed_set" for v in values.values())
     total, blocks = _aligned(values, weights), None
+    fam = None if total is not None or seeds_only else _by_family(values, weights)
     if total is not None:
         spread = float(total.std(ddof=1) / np.sqrt(total.size))
         df, blocks = total.size - 1, _Blocks(total.tolist())
+    elif fam is not None:
+        spread, df = fam
     else:
         key = "sample_se" if seeds_only else "se"
         parts = [getattr(v, key) for v in values.values()]
@@ -791,7 +837,10 @@ def _suite(values: dict, weights: dict, method: str) -> Value:
         se, sample = 0.0, spread
     else:
         se, sample = spread, None
-    return Value(float(mean), se, episodes, method, values, rate, sample, df, blocks)
+    return Value(
+        float(mean), se, episodes, method, values, rate, sample, df, blocks,
+        dict(weights),
+    )  # fmt: skip
 
 
 def _label(values) -> str:
@@ -833,11 +882,17 @@ def ratio(num: Value, den: Value) -> Value:
         blocks = _Blocks((q + z).tolist())
     else:
         key = "sample_se" if seeds_only else "se"
+        fam = None if seeds_only else _by_family(
+            {"n": num, "d": den}, {"n": 1.0 / den.mean, "d": -q / den.mean}
+        )  # fmt: skip
         se_n, se_d = getattr(num, key), getattr(den, key)
-        spread = (
-            None if None in (se_n, se_d) else (se_n + abs(q) * se_d) / abs(den.mean)
-        )
-        df = None if None in (num.df, den.df) else min(num.df, den.df)
+        if fam is not None:  # the delta method, family by family
+            spread, df = fam
+        else:
+            spread = (
+                None if None in (se_n, se_d) else (se_n + abs(q) * se_d) / abs(den.mean)
+            )
+            df = None if None in (num.df, den.df) else min(num.df, den.df)
     se, sample = (0.0, spread) if seeds_only else (spread, None)
     return Value(
         float(q), se, num.episodes + den.episodes, _label([num, den]),
@@ -845,16 +900,13 @@ def ratio(num: Value, den: Value) -> Value:
     )  # fmt: skip
 
 
-def across(values) -> Value:
-    """The mean of values measured on a random sample of plants (or members),
-    as an estimate of the mean over the family they were drawn from, with its
-    error: the spread between the plants over their count, plus the noise
-    the plants share (they run on the same seeds), ``se^2 = s^2 / P + c``.
-    ``c``, the mean covariance of two plants' errors, comes from their aligned
-    blocks, and without blocks is bounded by the mean ``se^2``. ``df`` is
-    ``P - 1``: the plants, not the episodes, set it. The plants are taken to
-    be drawn independently from the family; an interval on these plants alone
-    is :func:`combine`'s."""
+def across_parts(values) -> tuple[float, float]:
+    """``(s2, c)``, the two parts of :func:`across`'s error ``se^2 = s2 / P +
+    c`` over ``P`` plants: ``s2`` the variance of the plants' means (``ddof=1``),
+    the spread between the plants, and ``c`` the mean covariance of two plants'
+    errors, the noise the plants share (they run on the same seeds). ``c``
+    comes from their aligned blocks, clipped at 0, and without blocks is
+    bounded by the mean ``se^2``."""
     values = list(values)
     P = len(values)
     if P < 2:
@@ -872,13 +924,30 @@ def across(values) -> Value:
         c = max((P * bar - v_hat) / (P - 1), 0.0)
     else:
         c = v_hat
-    spread = float(np.sqrt(m.var(ddof=1) / P + c))
+    return float(m.var(ddof=1)), float(c)
+
+
+def across(values) -> Value:
+    """The mean of values measured on a random sample of plants (or members),
+    as an estimate of the mean over the family they were drawn from, with its
+    error: the spread between the plants over their count, plus the noise
+    the plants share (they run on the same seeds), ``se^2 = s^2 / P + c``
+    (:func:`across_parts` gives the two). ``c``, the mean covariance of two
+    plants' errors, comes from their aligned blocks, and without blocks is
+    bounded by the mean ``se^2``. ``df`` is ``P - 1``: the plants, not the
+    episodes, set it. The plants are taken to be drawn independently from the
+    family; an interval on these plants alone is :func:`combine`'s."""
+    values = list(values)
+    s2, c = across_parts(values)
+    P = len(values)
+    seeds_only = all(v.method == "seed_set" for v in values)
+    spread = float(np.sqrt(s2 / P + c))
     rates = [v.trip_rate for v in values]
     rate = None if None in rates else float(np.mean(rates))
     se, sample = (0.0, spread) if seeds_only else (spread, None)
     return Value(
-        float(m.mean()), se, sum(v.episodes for v in values), _label(values),
-        None, rate, sample, P - 1,
+        float(np.mean([v.mean for v in values])), se, sum(v.episodes for v in values),
+        _label(values), None, rate, sample, P - 1,
     )  # fmt: skip
 
 
@@ -1309,12 +1378,17 @@ def differential(task: str, scenario: str, v_at: float, t: int, rho: float) -> f
     cost ``rho`` (its :func:`value`, in the same units): the remaining window's
     total cost less ``rho`` for each step left in it, ``(b - a) v_at - (b -
     clip(t, a, b)) rho``. An average-reward critic estimates this, up to a
-    constant, on states of one time step."""
+    constant, on states of one time step, while ``b - t`` is much longer than
+    the plant's mixing time. A critic trained on the reward learns no edge
+    charge: take ``v_at`` from ``value_at(..., charge=False)`` on a task that
+    carries one."""
     a, b, _ = window(task, scenario)
     return float((b - a) * v_at - (b - min(max(int(t), a), b)) * rho)
 
 
-def _replay(task, policy, state, obs, t, scenario, memory, plant, seed, start_value):
+def _replay(
+    task, policy, state, obs, t, scenario, memory, plant, seed, start_value, charge
+):
     """``value_at`` on seed ``seed``'s own step keys (``benchmark.episode_keys``)."""
     from target_gym.benchmark import episode_keys
 
@@ -1323,6 +1397,7 @@ def _replay(task, policy, state, obs, t, scenario, memory, plant, seed, start_va
     if not 0 <= t <= T:
         raise ValueError(f"t must lie in [0, {T}]")
     _check_start_value(task, credit, start_value)
+    stock = stock if charge else None
     table = episode_keys(jax.random.PRNGKey(int(seed)), 1, T)[1][:, 0]
     mem = memory
     if memory is None:  # the policy started afresh at this state
@@ -1391,7 +1466,9 @@ class StateEvaluator:
     starts afresh there (its reset, then its ``start`` on the state). With
     ``resample_noise``, each run draws its own measurement-noise path (a fresh
     ``sensor_key``), so the value averages over the instruments' future noise
-    instead of holding the state's own (the default)."""
+    instead of holding the state's own (the default). ``charge=False`` leaves
+    out the edge charge, so the value is the remaining scored cost alone, as a
+    critic trained on the reward sees it."""
 
     def __init__(
         self,
@@ -1408,11 +1485,13 @@ class StateEvaluator:
         episodes: int = 64,
         population: int | None = None,
         resample_noise: bool = False,
+        charge: bool = True,
     ):
         pol = self.policy = _as_policy(_of(policy, scenario))
         env, params, a, b, T, stock, credit, keyed = _to_go(
             task, scenario, _plant(plant)
         )
+        stock = stock if charge else None  # the reward's own cost, no edge charge
         self.T, self.t_min, self.episodes = T, int(t_min), episodes
         self.stock, self.params, self.population = stock, params, population
         self.task, self.credit = task, credit
@@ -1542,6 +1621,7 @@ def values_at(
     seed: int = 0,
     start_value=None,
     resample_noise: bool = False,
+    charge: bool = True,
 ) -> list[Value]:
     """:func:`value_at` for a batch: ``states``, ``obs`` (and ``memory``,
     ``start_value``, ``t`` where given per state) carry a leading axis, run in
@@ -1550,7 +1630,7 @@ def values_at(
     t_min = int(np.min(np.asarray(t)))
     sev = StateEvaluator(
         task, policy, None, scenario, states, obs, t_min=t_min, memory=memory,
-        plant=plant, episodes=episodes, resample_noise=resample_noise,
+        plant=plant, episodes=episodes, resample_noise=resample_noise, charge=charge,
     )  # fmt: skip
     mean, se, rate = sev(None, states, obs, t, memory, seed, start_value)
     return [
@@ -1575,6 +1655,7 @@ def value_at(
     resample_noise: bool = False,
     replay_seed: int | None = None,
     seed_set: int | None = None,
+    charge: bool = True,
 ) -> Value:
     """The value of simulator state ``state``, seen as ``obs``, before step
     ``t`` of ``scenario``: the expected remaining scored cost to the window's
@@ -1593,7 +1674,10 @@ def value_at(
     (ValueError). Params whose episodes end at a trip (``continuing=False``)
     are refused too. It is the value given the whole state, hidden
     parts included, the measurement-noise path (``sensor_key``) among them;
-    ``resample_noise`` averages over that noise instead.
+    ``resample_noise`` averages over that noise instead. ``charge=False``
+    leaves out the edge charge ``C_t``: the reward carries none, so a critic
+    trained on it learns the remaining scored cost alone (a task without an
+    edge charge gives the same value either way).
 
     ``replay_seed=i`` (formerly ``seed_set``) replays exactly the rest of seed
     ``i``'s own episode, as ``tg.score`` runs it, for a state taken from that
@@ -1603,7 +1687,7 @@ def value_at(
     if replay is not None:
         return _replay(
             task, _of(policy, scenario), state, obs, int(t), scenario, memory,
-            _plant(plant), replay, start_value,
+            _plant(plant), replay, start_value, charge,
         )  # fmt: skip
     batch = jax.tree.map(lambda x: jnp.asarray(x)[None], (state, obs))
     mem = (
@@ -1613,7 +1697,7 @@ def value_at(
     return values_at(
         task, policy, batch[0], batch[1], jnp.asarray(t)[None], scenario,
         memory=mem, plant=plant, episodes=episodes, seed=seed, start_value=sv,
-        resample_noise=resample_noise,
+        resample_noise=resample_noise, charge=charge,
     )[0]  # fmt: skip
 
 
@@ -1739,6 +1823,31 @@ class Policy(NamedTuple):
     step: Callable
     reset: Callable
     start: Callable | None = None
+
+
+def episode_key(state, salt: int = 0):
+    """A key of the episode's own for a policy that draws noise, read in its
+    ``start`` at the reset (``Policy.reset`` takes no key, so a key fixed there
+    repeats one noise path in every episode and the error leaves that noise
+    out). It is ``fold_in(state.sensor_key, salt)`` where the state holds a
+    sensor key (every task but the reactor's stream), and otherwise a key
+    folded from a hash of the reset state's values. The same state gives the
+    same key, so the same ``seed`` reruns the same noise. From one state, as in
+    :func:`value_at`, the runs share the state's key: pass
+    ``resample_noise=True`` there to give each run its own."""
+    key = getattr(state, "sensor_key", None)
+    if key is not None:
+        return jax.random.fold_in(key, salt)
+    h = jnp.uint32(0x9E3779B9)
+    for i, x in enumerate(jax.tree.leaves(state)):
+        x = jnp.ravel(jnp.asarray(x))
+        if jnp.issubdtype(x.dtype, jnp.floating):
+            bits = jax.lax.bitcast_convert_type(x.astype(jnp.float32), jnp.uint32)
+        else:
+            bits = x.astype(jnp.uint32)
+        odd = jnp.arange(bits.size, dtype=jnp.uint32) * jnp.uint32(2) + jnp.uint32(1)
+        h = h * jnp.uint32(0x01000193) + jnp.sum(bits * odd) + jnp.uint32(i)
+    return jax.random.fold_in(jax.random.PRNGKey(salt), h)
 
 
 def _as_policy(policy) -> Policy:

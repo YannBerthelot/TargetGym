@@ -190,3 +190,84 @@ def test_the_worst_trips_name_their_plant_and_scenario():
     # A scenario that reports no trips (None) is passed over.
     rates = [{"normal": 0.0, "rare": None}, {"normal": 0.05}]
     assert stats.worst_trips(rates) == {"worst": 0.05, "plant": 1, "scenario": "normal"}
+
+
+# Re-audit items reaudit-s2r-11 and -12 (2026-12-26). Contracts: a saving made
+# without a ratio (``independent_saving``) is refused by the figures over
+# plants with a TypeError that names ``saving_of``; a saving over a reference
+# that costs exactly 0 is undefined and refused with a ValueError, not a
+# ZeroDivisionError.
+def test_figures_over_plants_refuse_a_saving_without_a_ratio():
+    s = stats.independent_saving(0.8, 0.04, 1.0, 0.03)
+    for figure in (stats.family, stats.conditional):
+        with pytest.raises(TypeError, match="saving_of"):
+            figure([s, s])
+
+
+def test_a_saving_over_a_reference_that_costs_nothing_is_refused():
+    p = certified.Value(0.5, 0.1, 8, "mc", df=7)
+    r = certified.Value(0.0, 0.0, 8, "mc", df=7)
+    with pytest.raises(ValueError, match="costs exactly 0"):
+        stats.saving_of(p, r)
+
+
+# Re-audit item reaudit-s2r-5 (owner answer "Report c/s² and flag",
+# 2026-12-26). Contract: a split's savings saturate when three or more plants
+# lie within ``stats.SATURATION`` (0.001, a tenth of a percentage point) of
+# one plant's saving; the t interval's normality then fails, and
+# ``over_plants`` says so in ``saturated``.
+@pytest.mark.parametrize(
+    "savings, want",
+    [
+        (
+            [0.5, 0.5005, 0.4995, 0.1, 0.2, 0.3, 0.35, 0.4],
+            True,
+        ),  # three within 0.001 of 0.5
+        ([0.5, 0.5005, 0.3, 0.1, 0.2, 0.25, 0.35, 0.4], False),  # only two
+        (
+            [0.5, 0.5009, 0.5018, 0.1, 0.2, 0.25, 0.35, 0.4],
+            True,
+        ),  # all within 0.001 of 0.5009
+        (
+            [0.5, 0.5011, 0.5022, 0.1, 0.2, 0.25, 0.35, 0.4],
+            False,
+        ),  # 0.0011 apart: none holds three
+    ],
+)
+def test_savings_saturate_when_three_plants_share_one_value(savings, want):
+    assert stats.saturated(savings) is want
+
+
+# Contract (item 5): ``stats.shared(plants)`` reports the noise the plants
+# share against the spread between them, ``fraction = c / s2``
+# (``certified.across_parts``), flagged above ``stats.SHARED_FLAG`` (0.25);
+# ``bound`` is True where a plant has no aligned blocks, so ``c`` is the bound
+# mean se^2 and the fraction overstates the shared share; ``fraction`` is None
+# when the plants do not spread (s2 = 0).
+def test_the_shared_noise_fraction_of_two_plants_moving_together():
+    # Savings 0.1 and 0.3: s2 = 0.02. Errors z1 = [-0.1, 0.1], z2 = [-0.3,
+    # 0.3]: the covariance of their means is (0.03 + 0.03) / 1 / 2 = 0.03.
+    # c / s2 = 1.5, flagged.
+    out = stats.shared(_shared())
+    assert out["fraction"] == pytest.approx(1.5)
+    assert (out["bound"], out["flag"]) == (False, True)
+
+
+def test_without_blocks_the_shared_fraction_is_a_bound():
+    # se 0.1 and 0.3, no blocks: c is the mean se^2 = 0.05; s2 = 0.02.
+    plants = [
+        stats.saving_of(
+            certified.Value(m, s, 8, "mc", df=7),
+            certified.Value(1.0, 0.0, 8, "mc", df=7),
+        )
+        for m, s in ((0.9, 0.1), (0.7, 0.3))
+    ]
+    out = stats.shared(plants)
+    assert out["fraction"] == pytest.approx(0.05 / 0.02)
+    assert out["bound"] is True
+
+
+def test_plants_that_do_not_spread_have_no_fraction():
+    ref = _value([1.0, 1.0])
+    same = [stats.saving_of(_value([0.8, 1.0]), ref)] * 2
+    assert stats.shared(same) == {"fraction": None, "bound": False, "flag": False}

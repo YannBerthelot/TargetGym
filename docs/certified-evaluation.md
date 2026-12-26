@@ -38,6 +38,37 @@ better, as for `J` everywhere in TargetGym.
 The policy takes the forms `tg.score` takes, `policy(obs) -> action` or the
 experts' `reset` and `step`, and it runs compiled, every episode at once.
 
+**Stochastic policies.** A policy's `reset` takes no key, so a policy that
+draws action noise (as a SAC actor samples a Gaussian) from a key fixed
+at the reset repeats one noise path in every episode, and the error then
+leaves the action noise out. Take the key in the policy's `start` instead,
+from `certified.episode_key(state)`: the key follows the episode's reset state
+(the state's `sensor_key` on every task but the reactor's stream, a hash of
+the reset state there), so the episodes draw independent noise and the same `seed` reruns
+the same noise. From one state, as in `value_at`, every run shares that
+state's key: pass `resample_noise=True` to give each run a key of the run's
+own.
+
+```python
+# doc: skip -- a sketch of the pattern
+import jax
+from target_gym import certified
+
+def reset(theta):
+    return jax.random.PRNGKey(0), 0                  # replaced at the start
+
+def start(theta, memory, state):
+    return certified.episode_key(state), 0           # the episode's own key
+
+def step(theta, memory, obs):
+    key, k = memory
+    mean, log_std = actor(theta, obs)                # your actor
+    noise = jax.random.normal(jax.random.fold_in(key, k), mean.shape)
+    return mean + jax.numpy.exp(log_std) * noise, (key, k + 1)
+
+policy = certified.Policy(step, reset, start)
+```
+
 A policy that runs on the host also works, such as an MPC solved in SciPy or one
 that keeps Python state or reads the simulator's state (`tg.FullState`). A
 policy counts as a host policy when it has a `reset()` of its own, is a
@@ -169,7 +200,11 @@ estimates `V_t(s)` as such:
   `h_t(s) = (b - a) V_t(s) - (b - clip(t, a, b)) rho`, with `rho` the policy's
   `value`, up to a constant: `certified.differential(task, scenario, v, t,
   rho)` computes `h`. Compare `h` with the critic on states of one `t`, after
-  removing each side's mean.
+  removing each side's mean. The constant is the same for every state only
+  where what remains of the window, `b - t` steps, is much longer than the
+  time the plant under the policy takes to forget the state (its mixing
+  time). Nearer the window's end, `h` still depends on `t`, so compare states
+  of one `t` only.
 - A discounted critic on per-step costs, with `gamma` near 1, holds
   `rho / (1 - gamma) + h(s)` to first order, so only differences between
   states compare: `V_gamma(s1) - V_gamma(s2)` against `h_t(s1) - h_t(s2)`,
@@ -177,6 +212,16 @@ estimates `V_t(s)` as such:
   inside what remains of the window. A critic trained on rewards (minus the
   cost), normalised, or on the measured reward, differs by sign and scale:
   compare by rank or by an affine fit across states.
+
+**The edge charge.** `V_t` includes the edge charge `C_t`, which the reward
+does not carry, so a critic trained on the reward cannot learn the charge,
+and two states' charges differ by `stock(s1) - stock(s2)`. Six tasks carry a
+charge: hvac, the reactor, plane, plane3d_racetrack, cement_kiln and
+ph_neutralization (each task's `evaluation`, and for the reactor the reactor's scoring
+protocol). On those six, pass `charge=False` to `value_at`, `values_at` or
+`StateEvaluator` before comparing with a critic: the value is then the
+remaining scored cost alone. On the other tasks, cstr included, both
+settings give the same value.
 
 `value_at` takes no `gamma`: what a discounted critic learns also depends on
 the training wrapper's reward scale, normalisation and truncation, none of
@@ -471,8 +516,14 @@ ratio of such values needs the aligned blocks, not the errors alone:
   plants (`df` is the number of plants less one), where `combine`'s error holds
   for these plants only.
 
-Each of the three falls back to a bound valid whatever the correlation when the blocks
-do not line up (different seeds, or MC beside RQMC).
+A suite whose scenarios mix MC and RQMC (glass_furnace, battery) has no
+aligned blocks for the whole suite. Two such suites still pair scenario by scenario: the
+MC scenarios of the two suites line up block by block, and so do the RQMC scenarios,
+and the error adds the two families' paired errors, a bound across the two
+families that holds whatever the families' correlation. A pure shift between two
+policies then has error 0, where the unpaired bound `se_A + se_B` would not.
+Each of the three falls back to a bound valid whatever the correlation when
+the blocks do not line up at all (values on different seeds).
 
 **Building blocks.** `certified.sample(task, policy, scenario, ...)` runs one
 scenario's episodes and keeps each one's cost (`Episodes`);

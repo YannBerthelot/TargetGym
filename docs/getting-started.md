@@ -219,16 +219,21 @@ report = transfer.evaluate("cstr", my_policy, split="dev", level=1,
 s = report["saving"]  # over the family of dev plants
 print(f"saving over the reference: {s.mean:+.1%} [{s.low:+.1%}, {s.high:+.1%}], df {s.df}")
 print(f"mean trip rate over the plants: {report['trip_rate']:.3f}")
+print("saturated:", report["saturated"], "| shared noise flag:", report["shared"]["flag"])
 ```
 
 The number to report is `report["saving"]`, the policy's saving over the
-reference across the plants with its 95 % Student t interval (`mean`,
-`se`, `df`, `low`, `high`), given with the split and
-the level and with the trip rate beside it. The example runs one scenario on
+reference across the plants with the saving's 95 % Student t interval
+(`mean`, `se`, `df`, `low`, `high`), given with the split and the level and
+with the trip rate beside the saving. The example runs one scenario on
 a few episodes to stay quick. For a paper, drop `scenario`, `method` and
 `episodes`: the call then runs the whole suite on the settings of the task's
 transfer record. Develop on the `dev` plants and report the `test` plants.
-[Transfer track](transfer-track.md) says how to read the rest of the report.
+If `saturated` or the shared-noise flag is True, an interval's assumption is
+strained: [Transfer track](transfer-track.md) says which figure to read then,
+and how to read the rest of the report. Test-split figures stay exploratory
+until the track's confirmation
+([Known limits](known-limits.md#hidden-plants)).
 
 ## 7. Cite the result
 

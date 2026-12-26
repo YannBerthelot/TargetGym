@@ -85,8 +85,19 @@ reported here and fixed together in the first batch of `<task>-v2` versions.
 
 ## Hidden plants
 
-- **Test-split transfer figures are exploratory** until a confirmation on a
-  fresh test seed confirms them ([Transfer track](transfer-track.md)).
+- **Test-split transfer figures are exploratory** until the confirmation the
+  transfer track fixed confirms the figures: claims entered from the current
+  records, test recorded once on a seed from a public drand beacon round
+  published after the claims, and the claims judged together by Holm's
+  procedure at a family-wise 0.05
+  ([Transfer track](transfer-track.md#the-test-results-are-exploratory-for-now)).
+- **The savings over plants rest on two assumptions the report checks.** The
+  family's t interval takes the plants' savings as roughly normal, and
+  `report["saturated"]` marks three or more plants sharing one saving. The
+  median and worst-plant statements take the plants as independent though
+  every plant runs the same seeds, and `report["shared"]["flag"]` marks
+  shared noise above 0.25 of the spread between plants
+  ([Transfer track](transfer-track.md)).
 - **`distillation`'s and `glass_furnace`'s hidden plants carry instrument and
   actuator errors only.** No sourced spread of the two plants' dynamics has
   been found yet; the search is open.
