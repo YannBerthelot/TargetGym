@@ -547,12 +547,13 @@ trip again on the first surge after the restart (audit tasks-process-1,
 `continuing = False` the episode ends on the tripped step instead.
 Each restart draws from a key of its own step (`base.restart_key`), so
 under a constant rollout key a run of trips does not replay the episode's
-initial state. On seeds
-0 to 31 the recycle shut under a pressure PI, a fixed recycle of 0.10 and
-the margin-blind chaser at bias 0.2 each trip at least once per episode on
-average (`test_v1_ranks_tripping_below_safe` asserts it). On seeds 1000 to
-1127 they trip 36.3, 26.2 and 6.1 times per episode (measured, `--v1`,
-section 8).
+initial state. With the trip protection reset at a restart (version 6),
+the recycle shut under a pressure PI trips in 162 of 256 episodes on seeds
+1000 to 1255, 739 trips in all; a fixed recycle of 0.05 or more never trips,
+and the margin-blind chaser trips only at bias 0, in 5 episodes (exploratory,
+measured with the tests' own rollouts, 2026-12-26).
+`test_v1_ranks_tripping_below_safe` asserts the shut's trips on seeds 0 to
+63.
 
 **Deviation.** An OU process on the consumers' opening, sd 0.02 and a 5 s
 correlation time, zero mean under a constant key
@@ -560,16 +561,20 @@ correlation time, zero mean under a constant key
 
 **What the task adds.** The trip is reachable and sits on a variable the
 reward does not track, and the actuator that prevents it, the recycle valve,
-has no tracked output of its own. On seeds 0 to 63 the recycle shut under a
-pressure PI trips in every episode, and a setpoint chaser that ignores the
-margin, at bias 0.3, trips in at least one
-(`test_setpoint_chasing_without_the_margin_trips` asserts both). On 256
-other seeds the two trip in 100 % and 11.3 % of episodes (measured,
-`--hardness`, the table below). A fixed valve keeps every block off the line
+has no tracked output of its own. On seeds 0 to 255 the recycle shut under a
+pressure PI trips in more than half the episodes, a setpoint chaser that
+ignores the margin, at bias 0, trips in at least one, and the same chaser
+with a 0.05 recycle bias trips in none
+(`test_setpoint_chasing_without_the_margin_trips` asserts all three, from
+thresholds written down before the run). On seeds 1000 to 1255 the shut trips
+in 63 % of episodes and the chaser at bias 0 in 2 % (exploratory, 2026-12-26).
+The hardness table below and the tables of sections 7 and 8 predate version
+6's trip latch, when a restart could trip again on the surges that tripped
+it, and await a re-run of `scripts/compressor_surge_numbers.py`. A fixed valve keeps every block off the line
 only from an opening of 0.256, and above 0.071 the drive at 105 % cannot
 hold 28 kPa at demand 0.95 (derived, section 4). Recycle energy is 0.22 % of
 the cost of the cheapest policy that did not trip in the hardness table
-(measured, `--hardness`), so the tracking error sets nearly all of it. No
+(measured, `--hardness`), so the tracking error sets nearly all of the cost. No
 reward term reads the margin, so running close to the line pays only through
 the recycle power it saves.
 
@@ -682,9 +687,7 @@ trip on the shipped plant (seeds 1000 to 1255, measured):
 
 Ignoring the margin still trips the plant, but the near-safe end of that family is
 much safer, because a falling setpoint no longer asks the drive for a full-rate cut.
-Bias 0.3 is close to a fixed valve that clears every block, so
-`test_setpoint_chasing_without_the_margin_trips`
-moved to bias 0.25. Ramp length matters little between 5 and 10 s, and the offset adds
+Bias 0.3 is close to a fixed valve that clears every block. Ramp length matters little between 5 and 10 s, and the offset adds
 about a third to the trips at 0.20 to 0.25, which is what it is for. Figures elsewhere
 that quote the chaser at 0.3 are the stepped plant's.
 
@@ -1019,14 +1022,15 @@ bounded in [0, 1] on this task.
 
 With 0 on the tripped step, a restart would put the plant back on its reset
 equilibrium at no cost, and policies that trip often would outscore safe
-ones. `test_v1_ranks_tripping_below_safe` checks both scorings on seeds 0
-to 31 with six policies: the recycle shut under a pressure PI on speed, a
-fixed recycle of 0.10 and the margin-blind chaser at bias 0.2, which each
-trip at least once per episode on average, and a fixed recycle of 0.30,
-zero action and the pair at `DEFAULT_GAINS`, which never trip. With 0 on a
-tripped step the chaser scores above the fixed 0.30. As shipped, each of the
-three tripping policies scores below zero action, zero action below the
-fixed 0.30, and the fixed 0.30 below the pair.
+ones. `test_v1_ranks_tripping_below_safe` checks the shipped scoring on
+seeds 0 to 63 with six policies: the recycle shut under a pressure PI on
+speed, which trips in at least 16 episodes, a fixed recycle of 0.10 and the
+margin-blind chaser at bias 0, and a fixed recycle of 0.30, zero action and
+the pair at `DEFAULT_GAINS`, which never trip. Every tripped episode
+scores below every episode without a trip, the shut scores below zero action
+and the pair, and zero action below the fixed 0.30. With 0 on a tripped step
+the shut's episodes score above zero action's, and the ranking fails (the
+test's two-edit check, 2026-12-26).
 
 **The exploit, measured** (`--v1`, 128 episodes per policy, seeds 1000 to
 1127, float32). The set is the test's six policies, with the pair at its

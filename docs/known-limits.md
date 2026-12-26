@@ -96,12 +96,9 @@ where each stands: under review, Extra (kept, with its reason) or a test
 fixture. `tg.score_policy` still compares a policy with a task's shipped
 expert.
 
-Seven checks fail on these tasks. Each is a known failure with an issue, and
+Five checks fail on these tasks. Each is a known failure with an issue, and
 the test stays as a strict expected failure, so a fix shows:
 
-- `compressor_surge`: the policies its trip tests expect to trip no longer do
-  ([#365](https://github.com/YannBerthelot/TargetGym/issues/365),
-  [#366](https://github.com/YannBerthelot/TargetGym/issues/366)).
 - `battery`: its target cycles last 2 steps, against twice a settle of 6
   ([#368](https://github.com/YannBerthelot/TargetGym/issues/368)).
 - `four_tank`: its target cycles last 299 and 1000 steps, against twice a
