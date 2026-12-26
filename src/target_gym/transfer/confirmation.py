@@ -51,7 +51,9 @@ def seed(relays: list[dict], round_: int) -> int:
     """The new test seed from ``round_`` as at least two relays served it:
     the first 32 bits of its randomness, after checking that the relays
     agree, that each served ``round_`` and that the randomness is SHA-256 of
-    the signature."""
+    the signature. The signature itself is not checked against the chain's
+    public key (BLS12-381), an optional follow-up the owner deferred
+    (2026-12-26): a forged round would have to be served by every relay."""
     if len(relays) < 2:
         raise ValueError("the seed needs the round from two relays")
     if any(int(r["round"]) != round_ for r in relays):

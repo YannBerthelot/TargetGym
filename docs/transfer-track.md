@@ -301,9 +301,13 @@ round", 2026-12-26):
    round's randomness before the round is published, the claims' author included,
    so nobody can pick the plants. `python scripts/record_transfer.py beacon`
    reads the round from two public relays and checks that the relays agree
-   and that the randomness is SHA-256 of the round's signature. The new seed
-   is the first 32 bits of the randomness. The new seed replaces `TEST_SEED`,
-   and test is recorded once on the new seed.
+   and that the randomness is SHA-256 of the round's signature. The script
+   does not yet check the round's BLS signature against the chain's public
+   key, a check that needs a BLS12-381 library: a forged round would have
+   to be served by both relays alike. The new seed is the first 32 bits of the
+   randomness. The new seed replaces `TEST_SEED`, and test is recorded once
+   on the new seed; `claims.json` keeps the current seed and every test
+   figure on the current seed.
 6. **Judge the claims together.** `python scripts/record_transfer.py
    confirm` takes each claim's one-sided p-value from the claim's t on the new
    plants and applies Holm's procedure at a family-wise 0.05. A claim holds
