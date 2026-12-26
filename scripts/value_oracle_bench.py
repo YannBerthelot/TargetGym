@@ -345,7 +345,9 @@ def runs_on(env, params, pol, states, obs, mem, start, t, span, store, n):
     ``n`` runs to the episode's end on keys of their own, each run's cost in
     the window from step ``t`` and its store after the window's last step (the
     episode's last where the window runs to the end, as ``tg.score`` reads the
-    edge charge) turned into a value by ``to_go``. Returns each state's mean,
+    edge charge) turned into a value by ``to_go``. A window entered before
+    step ``t`` starts from ``start``, or from the state's own stock where the
+    edge charge is credited, as the docs define it. Returns each state's mean,
     its standard error, and the share of runs that ended early."""
     import jax
     import jax.numpy as jnp
@@ -372,10 +374,11 @@ def runs_on(env, params, pol, states, obs, mem, start, t, span, store, n):
         zero = jnp.float32(0.0)
         init = (ob, state, mem, zero, zero, zero, jnp.bool_(False))
         out, _ = jax.lax.scan(body, init, jnp.arange(t, T))
-        return out[3], out[4], out[5], out[6]
+        own = zero if stock is None else stock(state, params)
+        return out[3], out[4], out[5], out[6], own
 
     inner = jax.vmap(one, in_axes=(None, None, None, 0))
-    cost, ahead, end, done = (
+    cost, ahead, end, done, own = (
         np.asarray(x, float) for x in jax.jit(jax.vmap(inner))(states, obs, mem, keys)
     )
     vals = np.empty((m, n))
@@ -383,7 +386,11 @@ def runs_on(env, params, pol, states, obs, mem, start, t, span, store, n):
         for j in range(n):
             s0 = None
             if stock is not None:
-                s0 = ahead[i, j] if t <= a - 1 else float(start[i])
+                s0 = (
+                    ahead[i, j]
+                    if t <= a - 1
+                    else (own[i, j] if credit else float(start[i]))
+                )
             e = None if stock is None else end[i, j]
             vals[i, j] = to_go(cost[i, j], t, a, b, s0, e, credit)
     se = vals.std(axis=1, ddof=1) / np.sqrt(n) if n > 1 else np.zeros(m)
@@ -416,13 +423,14 @@ def part_state(task, name):
     t, n = (a + b) // 2, SIZE["states_n"]
     keys = jax.random.split(jax.random.PRNGKey(11), SIZE["states"])
     st, ob, mem, start, ended = advance(env, params, pol, keys, t, a, stock, keyed)
+    given = None if credit else start  # credited: value_at reads stock(s_t) itself
     with clock({"states": len(keys), "episodes": n, "t": int(t)}) as build:
         sev = certified.StateEvaluator(
             task, pol, None, s, st, ob, t_min=t, memory=mem, episodes=n
         )
     with clock({}) as call:
-        v, v_se, trip = sev(None, st, ob, t, memory=mem, seed=8, start_value=start)
-    r, r_se, _ = sev(None, st, ob, t, memory=None, seed=8, start_value=start)
+        v, v_se, trip = sev(None, st, ob, t, memory=mem, seed=8, start_value=given)
+    r, r_se, _ = sev(None, st, ob, t, memory=None, seed=8, start_value=given)
     span, store = (a, b, T, keyed), (stock, credit)
     g, g_se, g_ended = runs_on(
         env, params, pol, st, ob, mem, start, t, span, store,
@@ -432,7 +440,7 @@ def part_state(task, name):
     with clock({}) as single:
         certified.value_at(
             task, pol, *first[:2], t, s, memory=first[2], episodes=n, seed=9,
-            start_value=None if start is None else start[0],
+            start_value=None if given is None else given[0],
         )  # fmt: skip
     mem_rel = np.abs(r - v) / np.maximum(np.abs(v), 1e-12)
     out["middle"] = {
