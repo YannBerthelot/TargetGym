@@ -58,7 +58,7 @@ reactor temperature trips an interlock that cuts the feed [S3, PDF p. 38].
 | `T_band` | 1 | K | ours: product made further from the setpoint is off-spec; no tolerance found (REALITY.md, third and fourth searches); flat inside; the sweep draws it from 0.5 to 2 |
 | `setpoint_ramp` | 60 | min | derived: S1's closed loop took about an hour to carry its 2 C move to its peak [S1, Fig. 2] |
 | `valve_rest` | 0.95 | of span | cited: where [S13]'s example holds the cooling valve, short of its limit [S13, pp. 436, 438] |
-| `T_trip` | 348.15 | K | ours: 75 C, 17 K over the setpoint and short of the 81 C adiabatic rise, so a runaway trips; the interlock is cited [S3], its setting for this chemistry is not found |
+| `T_trip` | 348.15 | K | ours: 75 C, 17 K over the setpoint and well short of the about 95 C an uncooled reactor heads to from the 24 C feed (adiabatic rise 2e5 x 1.5 / 4180 = 71.8 K at full conversion), so a runaway trips; the interlock is cited [S3], its setting for this chemistry is not found |
 | `delta_t`, `max_steps_in_episode` | 0.25, 960 | min, steps | ours: 4 h, over twice the 110 min a 2 C step took to settle [S1, Fig. 2] |
 | `event_window` | 30, 150 | min | ours |
 | `setpoint_step` | 2 | K (scenario) | cited: a 2 C step [S1, Fig. 2] |
@@ -75,7 +75,7 @@ reactor temperature trips an interlock that cuts the feed [S3, PDF p. 38].
 
 | Limit | Kind | Model | Source |
 |---|---|---|---|
-| High reactor temperature | Trip | The interlock cuts the feed at 75 C; restart priced as 4 h of nameplate production (ours) | [S3, PDF p. 38]; setting ours |
+| High reactor temperature | Trip | The interlock cuts the feed at 75 C; restart priced as 4 h of nameplate production, inside the published 3 to 4.5 h (section 6) | [S3, PDF p. 38]; setting ours |
 | Temperature band | Zone | Product made more than 1 K from the setpoint is off-spec and counts for nothing; flat inside | ours (no tolerance found) |
 | Cooling water | Hardware | 40 to 136 g/s; none during a cooling loss | [S1, Table 1, Fig. 2]; [S2; S3] |
 | Feed | Hardware | 40 to 110 g/s | top [S1, Table 1]; floor ours |
@@ -161,7 +161,7 @@ inside the band.
 | `T_band` | 1 K | ours: no tolerance found (REALITY.md, third and fourth searches) |
 | `e_floor` | 0.1 K | ours: a reactor probe's resolution, what the band's edge is read to |
 | `failure_cost` | 1 | a step of nameplate production |
-| `restart_steps` | 960 | ours: 4 h of lost production, seven residence times; no restart time found |
+| `restart_steps` | 960 | 4 h of lost production, seven residence times, inside the published 3 to 4.5 h: a trip without depressurisation back to normal operation in 3 h (Ansari, Moonis and Sheikh, IChemE Hazards 31, Symposium Series 168, 2021, Table 4); a continuous nitrobenzene plant's startup in 4.5 h (US 11,136,285 B2, Example 1) |
 | `rho_floor` | 0 | not measured on this plant |
 | `precision_floor` | 0.1 K | version 1 only |
 
@@ -339,7 +339,7 @@ priced at a step's product.
 
 ### Scenario weights (charter J4)
 
-`normal` 0.7, `setpoint_step` 0.1, `catalyst_loss` 0.1, `feed_buildup` 0.05, `cooling_loss` 0.05: shares of operating time for the headline. No source says how often each
+`normal` 0.7, `setpoint_move` 0.1, `catalyst_loss` 0.1, `feed_buildup` 0.05, `cooling_loss` 0.05: shares of operating time for the headline. No source says how often each
 window occurs (`REALITY.md`), so each is ours, the normal day in the family
 range 0.5 to 0.9 and the rest split among the upsets; the family sweep (B7)
 draws them.

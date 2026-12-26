@@ -78,13 +78,14 @@ class CementKilnParams(EnvParams):
     delta_t: float = 30.0
     max_steps_in_episode: int = 700  # 5.8 h at dt = 30 s
 
-    # ---- Reward (docs/reward-shaping.md; version 2) ----
-    # Floor 4.9e-5 and no tolerance band (PHYSICS.md, Code comment notes).
+    # ---- Reward (docs/reward-shaping.md; version 2, in euros) ----
     reward_version: int = 2
-    # The MPC holds 4.9e-5 in the shipped disturbance, below the 5e-4 free-lime
-    # assay resolution: the instrument sets the scale.
+    # The band benchmark.py's time-in-band reads: the 5e-4 free-lime assay
+    # resolution. No term of the euro score reads it.
     e_floor: float = 5e-4
-    e_tol: float = 0.0  # provisional; quality-system band to be supplied
+    # The retired tracking reward's (version 1) fields: no version-2 score
+    # reads e_tol, tracking_exponent, c_hold, running_weight or the rho floors.
+    e_tol: float = 0.0
     tracking_exponent: float = 2.0
     c_hold: float = 1.824  # kg/s fuel while holding (PID)
     running_weight: float = 1.0

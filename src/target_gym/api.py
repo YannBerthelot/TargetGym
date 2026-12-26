@@ -28,22 +28,29 @@ def list_envs(group: str | None = None) -> list[str]:
 def make(name: str, scenario: str | None = None, **overrides):
     """``(env, params)`` for task ``name``, like ``gymnax.make``.
 
-    ``params`` is the scored configuration. ``scenario`` takes one of the
-    task's scenarios instead (:func:`list_scenarios`): the scored
-    configuration with that scenario's overrides, e.g.
-    ``make("ph_neutralization", scenario="bad_day")``. Keyword ``overrides``
-    then replace single fields, e.g. ``make("plane", max_steps_in_episode=500)``.
+    ``params`` is the scored configuration: on a scored task, its heaviest
+    scenario, the one with the largest share of operating time in
+    :func:`list_scenarios` (as ``gymnasium.make`` on the task's scored id
+    gives); on any other task, its default. ``scenario`` takes another of the
+    task's scenarios, e.g. ``make("ph_neutralization", scenario="bad_day")``.
+    Keyword ``overrides`` then replace single fields, e.g.
+    ``make("plane", max_steps_in_episode=500)``.
 
     A task is scored on all its scenarios, weighted by their share of
-    operating time. To train on that mix, step :func:`make_stream`, which
-    rotates the scenarios by weight, or draw ``scenario`` by
-    :func:`list_scenarios`'s shares for each episode.
+    operating time. To train on that mix, use
+    ``target_gym.wrapper.make_training``, which draws each episode's scenario
+    by those weights, or step :func:`make_stream`, which rotates them.
 
     The environment is shared between calls: environments carry no episode
     state (it all lives in the ``state`` passed through ``reset`` and
     ``step``), and a new instance would be compiled again by JAX.
     """
+    from target_gym import charter
+
     spec = registry.get(name)
+    if scenario is None and name in charter.FLAGSHIP:
+        weights = list_scenarios(name)
+        scenario = max(weights, key=weights.get)
     if scenario is None:
         return spec.make_env(), spec.make_test_params(**overrides)
     from target_gym import scenarios
@@ -57,9 +64,13 @@ def make(name: str, scenario: str | None = None, **overrides):
 def list_scenarios(name: str) -> dict[str, float]:
     """Task ``name``'s scenarios, each with its share of operating time, the
     weight its score gives it. The shares sum to 1; any name is a ``scenario``
-    for :func:`make`."""
-    from target_gym import scenarios
+    for :func:`make`. On a task scored on runs (the reactor), these are the
+    scenarios the score keeps, each with the share of the twins folded into it
+    (``scoring_runs.weights``)."""
+    from target_gym import scenarios, scoring_runs
 
+    if name in scoring_runs.PROTOCOLS:
+        return scoring_runs.weights(name)
     return scenarios.weights(registry.get(name))
 
 

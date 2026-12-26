@@ -11,6 +11,8 @@ objective as a reward, and a per-episode draw over a task's scenarios.
   across the scored window is charged at its last step.
 - :func:`make_mix`: a task whose every episode draws its scenario by the
   score's weights, as gymnax environment and parameters.
+- :func:`make_training`: the three above in one call, what a learner trains
+  on by docs/rl-protocol.md section 2.
 - :class:`MultiAgentEpisodes`: the multi-agent formation's step with a
   truncation flag and each agent's final observation.
 
@@ -45,6 +47,7 @@ __all__ = [
     "ScoredState",
     "Window",
     "make_mix",
+    "make_training",
     "scored_window",
 ]
 
@@ -414,6 +417,10 @@ class ScoredReward(environment.Environment):
     def _value(self, state, params):
         return jnp.float32(0.0) if self._store is None else self._store(state, params)
 
+    # gymnax's Environment defines get_obs, so __getattr__ would never serve it.
+    def get_obs(self, state, params=None, key=None):
+        return self._env.get_obs(state.env_state, params)
+
     def reset_env(self, key, params):
         obs, state = self._env.reset_env(key, params)
         start = jnp.asarray(self._value(state, params), jnp.float32)
@@ -463,11 +470,27 @@ class ScoredReward(environment.Environment):
 @struct.dataclass
 class MixParams:
     """A task's parameters, one row per scenario on a leading axis, each
-    scenario's weight, and the scenarios' names in that order."""
+    scenario's weight, the scenarios' names in that order, and the longest
+    episode of any scenario as ``max_steps_in_episode``, a scalar, as gymnax
+    params carry it (a learner reads it, and Ajax reads a params whose every
+    leaf has a leading axis as one system per copy)."""
 
     rows: Any
     weights: jax.Array
+    max_steps_in_episode: jax.Array
     names: tuple = struct.field(pytree_node=False)
+
+    # By value, as ``tg.make``'s params hash, so a learner may pass a mix to
+    # ``jax.jit`` as static configuration (Ajax does).
+    def _key(self):
+        leaves = [np.asarray(x) for x in jax.tree.leaves(self)]
+        return self.names, tuple((x.dtype.str, x.shape, x.tobytes()) for x in leaves)
+
+    def __eq__(self, other):
+        return isinstance(other, MixParams) and self._key() == other._key()
+
+    def __hash__(self):
+        return hash(self._key())
 
 
 @struct.dataclass
@@ -491,8 +514,10 @@ class ScenarioMix(environment.Environment):
     scenario, and ``info["scenario"]`` is its index. Build it with
     :func:`make_mix`. It does not render."""
 
-    #: The environment's methods that read a state, served on the episode's.
-    _STATE_METHODS = ("stored_value", "reward_terms", "get_obs")
+    #: The environment's methods that read a state, served on the episode's
+    #: (``get_obs`` is defined below: gymnax's Environment has one, so
+    #: ``__getattr__`` never sees it).
+    _STATE_METHODS = ("stored_value", "reward_terms")
 
     def __init__(self, env, params: MixParams):
         self._env, self._params = env, params
@@ -524,6 +549,9 @@ class ScenarioMix(environment.Environment):
 
     def observation_space(self, params=None):
         return self._env.observation_space(self._first(params))
+
+    def get_obs(self, state, params=None, key=None):
+        return self._env.get_obs(state.env_state, state.params)
 
     def reset_env(self, key, params):
         draw, key = jax.random.split(key)
@@ -572,8 +600,33 @@ def make_mix(name: str, **overrides):
     rows = [api.make(name, scenario=s, **overrides)[1] for s in weights]
     stacked = jax.tree.map(lambda *xs: jnp.stack([jnp.asarray(x) for x in xs]), *rows)
     w = jnp.asarray(list(weights.values()), jnp.float32)
-    params = MixParams(rows=stacked, weights=w / w.sum(), names=tuple(weights))
+    longest = jnp.max(jnp.asarray(stacked.max_steps_in_episode))
+    params = MixParams(
+        rows=stacked,
+        weights=w / w.sum(),
+        max_steps_in_episode=longest,
+        names=tuple(weights),
+    )
     return ScenarioMix(api.make(name)[0], params), params
+
+
+def make_training(name: str, **overrides):
+    """``(env, params)``: what a learner trains on for task ``name``, by
+    docs/rl-protocol.md section 2. Every episode draws its scenario by the
+    score's weights (:func:`make_mix`), the reward is the measured one
+    (:func:`MeasuredReward`), and an episode's undiscounted return is the
+    scored objective, nothing before the scored window and the store's loss
+    charged at its end (:class:`ScoredReward`)::
+
+        env, params = make_training("hvac")                 # gymnax, jittable
+        gym_env = GymnasiumEnv(*make_training("hvac"))      # Gymnasium
+
+    ``info["raw_reward"]`` keeps each step's true reward. ``tg.score`` reads
+    the policy on the true cost; on the reactor these episodes stand in for
+    its scored runs (:func:`make_mix`).
+    """
+    env, params = make_mix(name, **overrides)
+    return ScoredReward(MeasuredReward(env), name), params
 
 
 # ---------------------------------------------------------------------------

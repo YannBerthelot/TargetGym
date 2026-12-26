@@ -97,8 +97,8 @@ at fixed T), since decomposition grows stiff near the trip.
 
 | Limit | Kind | Model | Source |
 |---|---|---|---|
-| High temperature | Trip | 573 K: decomposition's protection vents the reactor; the restart priced as 2 h of lost production (ours) | [L2; L3] |
-| Low temperature | Cost | Polymerisation stops and the reactor cools toward its feed [L1]; no trip found, so it costs only the tracking | [L1] |
+| High temperature | Trip | 573 K: decomposition's protection vents the reactor; the restart priced as a day of lost production (section 6) | [L2; L3] |
+| Low temperature | Cost | Polymerisation stops and the reactor cools toward its feed [L1]; no trip found, so it costs only the band charge, each second off the band losing that second's design production (section 6) | [L1] |
 | Initiator pump | Hardware | 0 to 1e-3 kmol/m3 in the feed | ours |
 
 ---
@@ -205,6 +205,7 @@ cost = 0.959 kg a second off the band,   and 86 400 x 0.959 kg = 82.9 t on a tri
 | `failure_cost` | 0.959 kg | a step's design production |
 | `e_floor` | 1.0 K | ours: a zone thermocouple's useful resolution, the planner's unit |
 | `precision_floor` | 1.0 K | version 1 only |
+| `rho_floor`, `rho_floor_tracking` | 0 | not measured on this plant |
 
 Why not off-grade polymer alone: a reactor lost to the cold feed makes almost no
 polymer, so it would make almost no off-grade polymer either, and doing nothing
@@ -217,15 +218,6 @@ Not modelled: the polymer's value (no open discount for off-grade LDPE was found
 a grade-change study's model prices put it 29 to 40 % below prime, Larsson et
 al., IEEE CDC-ECC 2011, Tables II and III, gas-phase HDPE, no source given), the
 initiator's cost, and the vent's ethylene.
-
---- | --- | --- |
-| `e_floor` | 1.0 K | ours: a zone thermocouple's useful resolution, the documented minimum the score resolves |
-| `e_tol` | 0 | no band found |
-| `tracking_exponent` | 2 | ours |
-| `failure_cost` | 96800 | ours: twice the tracking cost of a reactor 220 K off |
-| `restart_steps` | 7200 | ours: 2 h of lost production; no restart time found |
-| `rho_floor`, `rho_floor_tracking` | 0 | not measured on this plant |
-| `precision_floor` | 1.0 K | version 1 only |
 
 ---
 
@@ -270,10 +262,11 @@ temperature; the decomposition reaction itself [L3] is not modelled.
 
 `experts.py`: a PID from the zone temperature to the initiator feed [L1],
 biased at the setpoint's initiator. Gains by SIMC for an integrating process
-(the unstable mode's 175 s is slow against the test), tau_c = theta, on one
-bump test (+0.02 raw) from the steady state: k' = 4.03 K/s per raw unit,
-theta 4.4 s, so Kp = -0.028 per K, Ti = 35 s, no derivative
-(`src/target_gym/data/pid_gains.json`). The charter asks a named published rule
+(the unstable mode's 175 s is slow against the test), tau_c = theta, fitted
+on ten single-run bump tests (+0.093 raw) from the steady state, seeds 100 to
+109: k' = 3.72 K/s per raw unit, theta 3.15 s, so Kp = -0.0427 per K,
+Ti = 4 (tau_c + theta) = 25.2 s, no derivative
+(`src/target_gym/data/pid_gains.json`, `unstable_cstr`). The charter asks a named published rule
 for an unstable plant's loop; this is SIMC's.
 
 ## 10. What the reference ladder row needs
@@ -289,7 +282,10 @@ for an unstable plant's loop; this is SIMC's.
 ## 11. Oracle needs
 
 `oracle.py` plans on the three balances with the trip as a limit and the
-event held from the state. Not run.
+event held from the state. The oracle reads the true state, and on 4 of the 5
+scenarios the oracle tracks exactly (Status), so the oracle's room is the value
+of a perfect state reading. The scored room is the observation-only MPC's, on the card
+(`docs/cards/unstable_cstr.md`).
 
 ---
 

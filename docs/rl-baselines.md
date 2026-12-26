@@ -4,9 +4,9 @@ Each scored task's card records PPO and SAC, 30 runs each of 204,800 steps,
 trained with [Ajax](https://github.com/YannBerthelot/Ajax) 0.5.0 on the measured
 reward. Each card gives the numbers per scenario. What those runs did, plainly:
 
-- they trained on `tg.make(task)`'s single default configuration, while the
-  score reads every scenario at its weight, so most scenarios were never
-  trained on;
+- the runs trained on `tg.make(task)`'s single default configuration, while
+  the score reads every scenario at the scenario's weight, so most scenarios
+  were never trained on;
 - each training episode was a whole `tg.make` episode, with no scored window
   and no edge charge in the reward;
 - PPO normalised observations and rewards; SAC ran Ajax's defaults, without
@@ -15,25 +15,56 @@ reward. Each card gives the numbers per scenario. What those runs did, plainly:
   [protocol's rule](rl-protocol.md#6-discount-factor-and-the-window-t), on
   agent seeds 0 to 29, with one untuned set of hyperparameters per algorithm.
 
-So they are a first measurement, not the best a learned policy can do, and not
+So those lines are a first measurement, not the best a learned policy can do, and not
 a run of the [measurement protocol](rl-protocol.md)
 ([Known limits](known-limits.md)).
+
+From the next record on, `target_gym.learned.train` follows the protocol
+wherever the protocol fixes a setting, with no flag to remember:
+
+- `train` uses `make_training(task)`: the score's scenario mix, the measured
+  reward, and the scored window with the window's edge charge (section 2);
+- gamma comes from [section 6's rule](rl-protocol.md#6-discount-factor-and-the-window-t),
+  `1 - 1 / (10 T)`, with each `T` measured on 2026-12-25. On a task whose
+  slow mode gives no `T`, a preview bounds `T` from below (glass_furnace);
+  with neither, the run uses Ajax's 0.99. The record states the gamma and the gamma's basis (`rule`,
+  `preview` or `fallback`);
+- PPO and SAC both normalise observations and scale rewards by a running
+  estimate of the return's spread (sections 6 and 7);
+- 30 runs train at once on agent seeds 10 to 39 (section 9), with Ajax
+  pinned at 0.9.0.
+
+What stays outside the protocol: no hyperparameter search (section 7), one
+budget of 204,800 steps with no learning curve (section 8), and no APO
+(section 5). A record says which recipe the record's lines used:
+`training["environment"]` is present from this recipe on.
 
 This page is about training and recording other learned results beside the
 shipped baselines.
 
 ## Train, then score
 
-`target_gym.wrapper` gives a learner what the score reads: `make_mix` draws
-each episode's scenario by the score's weights, `MeasuredReward` hands over
-the reward a plant can compute from its sensors, and `ScoredReward` makes the
-return the scored objective (unscored steps give nothing; the store lost
-across the window is charged at its end). On cstr, the task below, the
-measured reward reads production from the lab's sample, taken once a shift
-([the protocol](rl-protocol.md#2-what-every-comparison-holds-fixed) lists what
-a measured reward reads). `ScaledEnv` brings observations and rewards to unit scale. 800
-steps of random search on a linear policy, then `tg.score`, show the path end
-to end; it is a smoke test, not a learner:
+The whole loop in one page: make the task, wrap the task for training,
+train, score with `tg.score`, then estimate the policy's expected cost with
+the estimate's standard error.
+
+- `make_training(task)` (from `target_gym.wrapper`) gives what the protocol
+  says a learner trains on
+  ([section 2](rl-protocol.md#2-what-every-comparison-holds-fixed)): each
+  episode draws a scenario by the score's weights, the reward is the
+  measured one (`info["raw_reward"]` keeps the true one), and an episode's
+  return is the scored objective. Unscored steps give nothing, and the store
+  lost across the window is charged at the window's end. On cstr, the task
+  below, the measured reward reads production from the lab's sample, taken
+  once a shift; the protocol lists what a measured reward reads.
+- `ScaledEnv` brings observations and rewards to unit scale.
+- The training here is 800 steps of random search on a linear policy, a
+  smoke test of the path, not a learner. `target_gym.learned.train` runs PPO
+  or SAC on the same environment.
+- `tg.score` compares the policy with the task's reference on the scoring
+  seeds, paired per seed.
+- `certified.value` estimates the policy's expected cost per step, the
+  quantity `tg.score` samples, with the estimate's standard error.
 
 ```python
 # doc: records -- builds a frozen reference
@@ -41,12 +72,13 @@ import jax
 import jax.numpy as jnp
 
 import target_gym as tg
+from target_gym import certified
 from target_gym.scaled import ScaledEnv, raw_policy
-from target_gym.wrapper import MeasuredReward, ScoredReward, make_mix
+from target_gym.wrapper import make_training
 
 task = "cstr"
-mix, params = make_mix(task)  # a scenario drawn at every reset
-env = ScaledEnv(ScoredReward(MeasuredReward(mix), task), task)
+train_env, params = make_training(task)  # scenario mix, measured reward, window
+env = ScaledEnv(train_env, task)  # unit-scale observations and rewards
 n_obs = env.observation_space(params).shape[0]
 n_act = env.action_space(params).shape[0]
 
@@ -80,15 +112,23 @@ for _ in range(2):
     theta = theta + jnp.mean((up - down)[:, None, None] * delta, axis=0)
 
 policy = raw_policy(task, lambda z: act(theta, z))  # on the plant's observations
-result = tg.score(task, policy, seeds=(200,))  # all ten seeds for a result
+
+# The score: the saving over the reference, paired per seed (all ten scoring
+# seeds for a result; one here to keep the example short).
+result = tg.score(task, policy, seeds=(200,))
 print(f"saving {result['saving']:+.1%} over the reference")
+
+# The expected cost per step in normal operation, with the standard error,
+# from 64 Monte Carlo episodes.
+v = certified.value(task, policy, "normal", method="mc", episodes=64)
+print(f"expected cost per step {v.mean:.4g}, standard error {v.se:.2g}")
 ```
 
 A real run trains far longer, picks its checkpoint on
 `charter.VALIDATION_SEEDS`, and scores once on the scoring seeds
-([the protocol](rl-protocol.md)). The same wrappers work behind the Gymnasium
-API: `MeasuredReward(tg.make_gymnasium(task))`, or
-`GymnasiumEnv(*make_mix(task))` for the scenario draw.
+([the protocol](rl-protocol.md)). The same environment works behind the
+Gymnasium API, for libraries such as stable-baselines3:
+`GymnasiumEnv(*make_training(task))`.
 
 ## Why the numbers live in a file
 
@@ -137,6 +177,12 @@ that would otherwise bias every number on these tasks: termination against
 truncation, and preserving the terminal observation at a time-limit truncation
 so the value bootstrap is correct. These episodes truncate at `max_steps`
 constantly, so getting that wrong would quietly distort every result.
+
+The published lines train through `target_gym.learned.train(task, "PPO")`
+(or `"SAC"`). `train` returns the 30 policies and a record of the run.
+`scripts/record_v1.py <task> --lines ppo,sac` scores and records those
+policies in the task's v1 record. Training needs the `learning` group
+(Python 3.14): `uv sync --group learning`.
 
 On a scored task, record `tg.score`'s result, which compares the policies
 with the frozen reference on the scoring seeds:

@@ -15,7 +15,7 @@ The design model's boronmeter reads 20 min late but exact (reactor/PHYSICS.md, D
 | `power_range_calibration` | generic | Bias on the power (obs 0) | ±0.006667 | ±0.01333 | ±0.02 | of rated | dev, test | SR 3.3.1.2: the channel is adjusted daily once the calorimetric exceeds it by more than 2 % RTP, so it runs up to that far off; NUREG-1431 Rev. 1 Bases B 3.3.1, pp. B 3.3-51, 52 ([osti.gov](https://www.osti.gov/servlets/purl/87030)) |
 | `hot_leg_rtd_bias` | generic | Bias on the hot-leg temperature (obs 1) | ±0.07 | ±0.23 | ±0.32 | K | dev, test | levels 0.07, 0.23 (random sum) and 0.32 C (systematic sum), narrow-range RTD cross-calibration accuracy (NUREG/CR-5560, Hashemian, AMS, 1990, section 23.3, p. 148: [osti.gov](https://www.osti.gov/servlets/purl/7072109)) |
 | `tavg_rtd_bias` | generic | Bias on the Tavg (obs 4) | ±0.07 | ±0.23 | ±0.32 | K | dev, test | levels 0.07, 0.23 (random sum) and 0.32 C (systematic sum), narrow-range RTD cross-calibration accuracy (NUREG/CR-5560, Hashemian, AMS, 1990, section 23.3, p. 148: [osti.gov](https://www.osti.gov/servlets/purl/7072109)) |
-| `boration_valve_dead_band` | generic | Dead band on the boron flow valve | 0.01 | 0.05 | 0.08 | of span | test only | the boron flow's valve; levels 1, 5, 8 %; spec ≤1.0 % and new valves '5% and higher' (Nelson and Davey, EnTech, Pulp & Paper Canada, 1 Dec 1999, 'Dynamic performance': [pulpandpapercanada.com](https://www.pulpandpapercanada.com/control-valve-se-lection-how-big-an-issue-1000107186/)); 'the actual dead band was 8%' (McMillan, Control Global, 6 Nov 2012: [controlglobal.com](https://www.controlglobal.com/control/distributed-control/article/11380510/is-your-control-valve-an-imposter)) |
+| `boration_valve_dead_band` | generic | Dead band on each of the makeup line's two valves (action 1): makeup water below zero, boric acid above, each closed at a zero command | 0.01 | 0.05 | 0.08 | of each valve's stroke | test only | levels 1, 5, 8 %; spec ≤1.0 % and new valves '5% and higher' (Nelson and Davey, EnTech, Pulp & Paper Canada, 1 Dec 1999, 'Dynamic performance': [pulpandpapercanada.com](https://www.pulpandpapercanada.com/control-valve-se-lection-how-big-an-issue-1000107186/)); 'the actual dead band was 8%' (McMillan, Control Global, 6 Nov 2012: [controlglobal.com](https://www.controlglobal.com/control/distributed-control/article/11380510/is-your-control-valve-an-imposter)) |
 | `mtc_start_of_cycle` | spread | `alpha_coolant` within -1.80e-04 to -9.00e-05, drawn with `core_boron` | 1/3 of the way | 2/3 of the way | the range | 1/K | dev, test | ours.json alpha_coolant, -18 to -9e-5 1/K (the physics review's judgment), coupled with boron_worth: the most negative with the largest |
 | `boron_worth_start_of_cycle` | spread | `boron_worth` within -1.09e-04 to -6.70e-05, drawn with `core_boron` | 1/3 of the way | 2/3 of the way | the range | 1/ppm | dev, test | ours.json boron_worth, -10.9 to -6.7e-5 1/ppm (BEAVRS hot zero power; NRC summaries at power), on alpha_coolant's draw |
 | `mtc_end_of_cycle` | spread | `alpha_coolant_end` within -7.50e-04 to -4.50e-04 | 1/3 of the way | 2/3 of the way | the range | 1/K | dev, test | ours.json alpha_coolant_end, -75 to -45e-5 1/K |
@@ -28,20 +28,28 @@ The design model's boronmeter reads 20 min late but exact (reactor/PHYSICS.md, D
 
 `data/transfer/reactor.json` (commit `d4e0670b`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `rqmc`, 128 episodes a scenario, 8 replicates under RQMC. On the design model the reference costs 0.3616 ± 0.0034 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+### The catalogue
+
+Dev plants carry instrument and dynamics errors; test plants add actuator errors, a class dev never shows. 8 of 10 entries rest on a published figure for this case; ours (a judgment, no figure found): `mtc_start_of_cycle` and `mtc_end_of_cycle`.
+
+### The reference on the plants
+
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | -2.94 % | +0.96 % | 0.00 % | none |
-| dev | 2 | -5.39 % | +3.39 % | 0.00 % | none |
-| dev | 3 | -6.41 % | +7.33 % | 0.00 % | none |
-| test | 1 | +16.2 % | +24.1 % | 0.00 % | none |
-| test | 2 | +113 % | +171 % | 0.00 % | none |
-| test | 3 | +212 % | +356 % | 0.00 % | none |
+| dev | 1 | -2.94 % | +0.96 % | none | none |
+| dev | 2 | -5.39 % | +3.39 % | none | none |
+| dev | 3 | -6.41 % | +7.33 % | none | none |
+| test | 1 | +16.2 % | +24.1 % | none | none |
+| test | 2 | +113 % | +171 % | none | none |
+| test | 3 | +212 % | +356 % | none | none |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `nothing`, `null: Tavg integrator`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: rod integrator`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: Tavg integrator`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: rod integrator`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `catalogue`, `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

@@ -2,11 +2,14 @@
 
 Reference plant: a **regenerative side-port fired float-glass furnace**, about 500 t/day,
 natural gas, its melter, waist and working end in one long section. Registered as
-`glass_furnace-v6` (attempt 3 of the rebuild, charter Amendments 1 to 3; v5 made fining
-a time-temperature integral; v6, first released in 0.8.0, also charges the defects a
-temperature move makes, section 10 of `REALITY.md`).
+`glass_furnace-v7` and frozen as `TargetGym/glass_furnace-v1` on 2026-12-14 (attempt 3
+of the rebuild, charter Amendments 1 to 3; v5 made fining a time-temperature integral;
+v6, first released in 0.8.0, also charges the defects a temperature move makes, section
+10 of `REALITY.md`; v7 reads the gas's heating value from the plant's chromatograph).
 
-**Status.** The agent has four levers (`docs/proposals/glass-furnace-levers.md`):
+**Status.** Scored. The frozen task's lines, recorded on 2026-12-14, are in
+`src/target_gym/data/v1_records/glass_furnace.json` and on the card
+(`docs/cards/glass_furnace.md`). The agent has four levers (`docs/proposals/glass-furnace-levers.md`):
 the valve, electric boost, the firing's tilt along the ports, and the cullet share
 from a silo held by supply. The crown's wear is priced by its cycling under a
 1630 C limit. The gas's CO2 is priced at the ETS's price.
@@ -313,7 +316,8 @@ choices. They are ours, set on traces of single episodes, and the v1 record's ro
   bill.
 - **Records:** the recorded rows under `src/target_gym/data/` for `glass_furnace`
   (baselines, null policies, hold measurements, credibility, oracle horizons and widths)
-  describe the valve-only plant and are stale until a re-record.
+  describe the valve-only plant. They are superseded by the v1 record
+  (`data/v1_records/glass_furnace.json`), which is what the card and `tg.score` read.
 
 ## 3. Reward (version 2)
 

@@ -19,7 +19,7 @@ The airframe's documented deviation is plane's: its polar has no lift-dependent 
 | Entry | Kind | What it changes | Level 1 | Level 2 | Level 3 | Unit | Splits | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `altimeter_bias` | generic | Bias on the height (obs 1) | ±8.128 | ±16.26 | ±24.38 | m | dev, test | FAA AC 91-85B, App. A, A.5.2.1: a group's mean altimetry system error 'should not exceed 80 ft' ([faa.gov](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_91-85B.pdf)); 14 CFR 91 App. G: 'may not exceed 80 feet' |
-| `static_port_delay` | generic | Extra delay on the height (obs 1) | 0.6667 | 1.333 | 2 | s | dev, test | US 5,349,347 (AlliedSignal, 1994): 'a one to two second delay in the static pressure measurement' from a lag can ([patents.google.com](https://patents.google.com/patent/US5349347A/en)); NASA TN D-7819: 'several seconds at high altitudes' (YF-12A); weak: no airliner figure; rounded to whole 1 s steps |
+| `static_port_delay` | generic | First-order response on the height (obs 1) | 0.6667 | 1.333 | 2 | s (time constant) | dev, test | US 5,349,347 (AlliedSignal, 1994): 'a one to two second delay in the static pressure measurement' from a lag can ([patents.google.com](https://patents.google.com/patent/US5349347A/en)); NASA TN D-7819: 'several seconds at high altitudes' (YF-12A); weak: no airliner figure; taken as a first-order response of up to 2 s, the lag can's |
 | `airspeed_bias` | generic | Bias on the true airspeed (obs 10) | ±1.96 | ±3.92 | ±5.88 | m/s | dev, test | 14 CFR 25.1323(c): airspeed system error 'may not exceed three percent or five knots, whichever is greater' ([ecfr.gov](https://www.ecfr.gov/current/title-14/section-25.1323)); 3 % of plane_sine's flights's 196 m/s TAS |
 | `airspeed_drift` | generic | Drift on the true airspeed (obs 10) | ±9.527e-05 | ±0.0001905 | ±0.0002858 | m/s per s | dev, test | UNSOURCED, ours: a pitot or total-temperature probe drifting a knot over the 30 min window (water in a line, a probe heater's cycling) |
 | `pitch_attitude_bias` | generic | Bias on the pitch (obs 3) | ±0.0002909 | ±0.0005818 | ±0.0008727 | rad | dev, test | Honeywell Laseref VI (special missions): 'Attitude 0.05 degree 2 sigma' ([honeywellaerospace.com](https://www.honeywellaerospace.com/us/en/learn/products/sensors/laseref-vi-micro-inertial-reference-system-special-missions)); weak: a flight-inspection unit, no figure found for the A320's own IRS |
@@ -31,20 +31,28 @@ The airframe's documented deviation is plane's: its polar has no lift-dependent 
 
 `data/transfer/plane_sine.json` (commit `4e0e76ca`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `auto` (`certified.AUTO`'s pick for each scenario), 256 episodes a scenario, 8 replicates where the pick is RQMC. On the design model the reference costs 58.61 ± 0.018 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+### The catalogue
+
+Dev plants carry instrument and dynamics errors; test plants add actuator errors, a class dev never shows. 3 of 7 entries rest on a published figure for this case; weak (a figure for a nearby case): `static_port_delay` and `pitch_attitude_bias`; ours (a judgment, no figure found): `airspeed_drift` and `pitch_demand_dead_band`.
+
+### The reference on the plants
+
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +12.3 % | +28.8 % | 0.00 % | none |
-| dev | 2 | +30.6 % | +59.0 % | 0.00 % | none |
-| dev | 3 | +71.9 % | +189 % | 0.00 % | none |
-| test | 1 | +8.20 % | +30.6 % | 0.00 % | none |
-| test | 2 | +41.2 % | +71.1 % | 0.00 % | none |
-| test | 3 | +99.0 % | +158 % | 0.00 % | none |
+| dev | 1 | +12.3 % | +28.8 % | none | none |
+| dev | 2 | +30.6 % | +59.0 % | none | none |
+| dev | 3 | +71.9 % | +189 % | none | none |
+| test | 1 | +8.20 % | +30.6 % | none | none |
+| test | 2 | +41.2 % | +71.1 % | none | none |
+| test | 3 | +99.0 % | +158 % | none | none |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `catalogue`, `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

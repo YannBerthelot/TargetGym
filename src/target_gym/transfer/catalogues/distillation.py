@@ -9,7 +9,7 @@ parameter spreads (ours.json gives none, and no cited spread was found for
 Column A's numbers).
 """
 
-from target_gym.transfer.catalogues import IEC_60751, iec_60751, thirds
+from target_gym.transfer.catalogues import IEC_60751, acting_on, iec_60751, thirds
 from target_gym.transfer.hidden.distillation import PressureColumn
 from target_gym.transfer.perturbations import Entry
 
@@ -68,6 +68,9 @@ ENTRIES = (
         "calculate-pressure-compensated-temperatures)",
     ),
 )
+
+
+ENTRIES = acting_on(ENTRIES, instrument=("column_pressure",))
 
 
 def hidden_env():

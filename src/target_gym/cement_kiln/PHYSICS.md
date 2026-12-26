@@ -139,7 +139,7 @@ omitting the clinker-formation term entirely.
 | `U_shell` | 4 | W/(m² K) | Gives ~9 % shell loss; real kilns lose 8–12 % | ✅ |
 | `T_feed`, `T_secondary_air` | 800 °C, 1100 °C | – | Preheater exit; clinker-cooler air | ✅ |
 | `fuel_nominal`, `rpm_nominal` | 1.78 kg/s, 3.0 | – | The operating point that hits every target above | ✅ |
-| `delta_t` | 30 | s | 480 steps = 4 h ≈ 10 transport delays | ✅ |
+| `delta_t` | 30 | s | the scored 700 steps = 5.83 h ≈ 14 transport delays | ✅ |
 
 ---
 
@@ -209,6 +209,10 @@ mean-reverting. In a window nothing changes and a scored window is bit-identical
 ---
 
 ## 5. Baselines
+
+Historical: this table was taken under the retired tracking reward (version
+1) on 240-step episodes, before the euro score. The current lines are on the
+card (`docs/cards/cement_kiln.md`) and in `data/v1_records/cement_kiln.json`.
 
 | controller | return (240 steps) | mean lime error | s/episode |
 |---|---|---|---|
@@ -317,6 +321,12 @@ to ±10 °C (Hegde, Indian Cement Review, 13 Dec 2022). The design model keeps 8
 | `off_spec` | the clinker made while discharge free lime is over the day's limit (`target_lime`) | its whole value, EUR 58.8/t (`off_spec_value`); the bracket's low end, EUR 1.2/t per % over (`off_spec_per_percent`), is what the room must also hold at | Eurostat (clinker); owner's pick, unsourced cost of off-spec clinker |
 | `failure` | a trip, once | 24 h of the nominal clinker at EUR 58.8/t, EUR 178,381 (`restart_steps` x `failure_cost`) | owner's pick, 24 h unsourced |
 
+The parameters `e_tol`, `tracking_exponent`, `c_hold`, `running_weight`,
+`rho_floor` and `rho_floor_tracking` belong to the retired tracking reward
+(version 1): no score of version 2 reads those six, though the env page's
+Arguments table lists the six. `e_floor` (5e-4) is still the band that
+`benchmark.py`'s time-in-band reads.
+
 - **The limit.** Each window draws `target_lime` in 1.0 to 2.0 %: Pretoria
   Portland Cement rejects clinker above about 2 % and calls 1.0 to 1.5 % ideal
   (US 6,790,034); Lafarge gives 0.6 to 2.0 %, preferably 1.0 to 1.5 % (US
@@ -395,8 +405,12 @@ level. The settled profile peaks 6 K above its neighbour, where the lift is unde
 The expert reads these values, and so does every tuner. The oracle plans and acts
 on the true state, so it stays a full-state bound. `reward`, trips and the score
 read the true state. `info["measured_reward"]` is the same cost on the readings,
-with any trip taken from the true state, so resting on target costs a learner
-`(1.8e-4 / 5e-4)^2 = 0.13` per step, plus about 0.003 for the 1e-4 rounding.
+with any trip taken from the true state. Under the retired tracking reward
+(version 1) that made resting on target cost a learner
+`(1.8e-4 / 5e-4)^2 = 0.13` per step, plus about 0.003 for the 1e-4 rounding;
+the euro score of version 2 has no tracking term, so the reading's noise
+enters only through the off-spec charge on the read free lime.
+
 
 ## Code comment notes
 

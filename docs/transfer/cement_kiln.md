@@ -32,20 +32,28 @@ Observations: 0 free lime (%), 1 burning-zone pyrometer (K), 2 exhaust thermocou
 
 `data/transfer/cement_kiln.json` (commit `1efaaeec`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `mc`, 256 episodes a scenario, plain Monte Carlo. On the design model the reference costs 15.54 ± 0.073 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+### The catalogue
+
+Dev plants carry instrument, actuator and dynamics errors; test plants carry the same classes, with entries dev never shows. 4 of 11 entries rest on a published figure for this case; ours (a judgment, no figure found): `burning_zone_pyrometer_bias`, `back_end_pyrometer_bias`, `exhaust_thermocouple_bias`, `free_lime_assay_bias`, `free_lime_lab_delay`, `fuel_feed_lag` and `fuel_feed_dead_band`. Delays run in whole control steps, rounded; their bounds at levels 1, 2 and 3: `free_lime_lab_delay` 20, 40, 60 steps.
+
+### The reference on the plants
+
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +24.7 % | +47.9 % | 0.00 % | none |
-| dev | 2 | +44.2 % | +103 % | 0.00 % | none |
-| dev | 3 | +59.2 % | +379 % | 6.6 % | 4 of 8, in 0.39 to 40 % of episodes |
-| test | 1 | +33.4 % | +47.9 % | 0.00 % | none |
-| test | 2 | +64.5 % | +90.8 % | 0.10 % | 1 of 8, in 0.78 % of episodes |
-| test | 3 | +155 % | +672 % | 5.0 % | 7 of 8, in 0.78 to 14 % of episodes |
+| dev | 1 | +24.7 % | +47.9 % | none | none |
+| dev | 2 | +44.2 % | +103 % | none | none |
+| dev | 3 | +59.2 % | +379 % | 40 % on plant 0 in `normal` | 4 of 8, in 0.39 to 40 % of episodes |
+| test | 1 | +33.4 % | +47.9 % | none | none |
+| test | 2 | +64.5 % | +90.8 % | 0.78 % on plant 4 in `normal` | 1 of 8, in 0.78 % of episodes |
+| test | 3 | +155 % | +672 % | 14 % on plant 3 in `normal` | 7 of 8, in 0.78 to 14 % of episodes |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record is stale: `hidden` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
+The record is stale: `env`, `hidden`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

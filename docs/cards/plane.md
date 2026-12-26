@@ -58,7 +58,7 @@ The room, the best line's saving over the reference, is an upper bound on what a
 | `fuel_static` | 1.04e-05 | kg/(N s) | the flight energy the window ends with against what it began with (speed and height), charged or credited once at the fuel the engines burn for a joule of thrust work, so an end that sheds energy is not free fuel (owner, 2026-12-06) | the A320's fuel per newton-second, 3.38e-8 V + 1.04e-5 sqrt(T/T0) kg/(N s): Mattingly's law in Roux and Scholz's SI form (Hammami 2021, HAW Hamburg, eq. 2.1 and 2.2), over the true airspeed |
 | `e_floor` | 19.812 | m | a level more than 65 ft off the assigned one, each second's squared excess in band widths against a second of the reference cruise; the width is RVSM's altitude keeping (A.4.1.4), the price the project's own | ours, not sourced |
 | `speed_band` | 5.14444 | m/s | a speed more than 10 kt off the assigned one, each second's squared excess in band widths against a second of the reference cruise; the width is AIM 4-4-12's, the price the project's own | ours, not sourced |
-| `failure_cost` | 377468 | squared band widths | a crash, the ground being the one trip, charged as 40 000 ft off the level for each of the restart's steps; never paid by any line (no trip in 36 864 census episodes of the expert) | ours, not sourced |
+| `failure_cost` | 377468 | squared band widths | a crash, the ground being the one trip, charged as 40 000 ft off the level for each of the restart's steps; never paid by the expert or the MPC (no trip in 36 864 census episodes of the expert); the learned lines trip, and it dominates their J | ours, not sourced |
 | `restart_steps` | 3600 | 1 s steps | the hour a crash costs before the next sortie flies | ours, not sourced |
 
 1 of 6 prices have a published source.

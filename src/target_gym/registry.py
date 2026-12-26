@@ -597,9 +597,11 @@ _SPECS: tuple[EnvSpec, ...] = (
         make_pid=_pid("make_plane_pid_controller", module="target_gym.plane.experts"),
         make_mpc=None,
         baselines_note=(
-            "No oracle ships: the shipped planner still plans the earlier "
-            "quadratic cost, not the scored +-65 ft and +-10 kt bands "
-            "(plane/PHYSICS.md), so plane's room is not measured."
+            "No full-state oracle ships: the shared 2D planner still plans the "
+            "earlier quadratic cost, not the scored +-65 ft and +-10 kt bands "
+            "(plane/PHYSICS.md). The room comes from the observation-only MPC "
+            "the v1 record runs; the card gives every line "
+            "(docs/cards/plane.md)."
         ),
         tuned_gains_key="plane",
         oracle_data=_shared_oracle("plane"),
@@ -615,11 +617,17 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_scenarios("suite", module="target_gym.plane.scenarios"),
         version=8,
     ),
-    # The same aircraft on ATC's level and speed clearances (plane_energy, Extra
-    # under rule 18: thrust never runs out, plane/EXTRA.md), and on a sinusoid
-    # (plane_sine, Extra: no real duty, plane/EXTRA.md).
+    # The same aircraft on ATC's level and speed clearances, and on a sinusoid:
+    # both Extra (plane/EXTRA.md).
     EnvSpec(
         name="plane_energy",
+        extra=(
+            "solved as scored: once the reference levels off as AIM 4-4-10 "
+            "asks, it costs 0.0024 to 0.0039 a step, and an observation-only "
+            "MPC saves 46 % [-2 %, +70 %] of that; the speed-for-height trade "
+            "is real only near the ceiling, which plane carries "
+            "(plane/EXTRA.md)"
+        ),
         group="aircraft",
         env_factory=_plane_energy,
         params_cls=_LazyParams("target_gym.plane.env", "PlaneParams"),
@@ -648,6 +656,11 @@ _SPECS: tuple[EnvSpec, ...] = (
     ),
     EnvSpec(
         name="plane_sine",
+        extra=(
+            "no real duty: no ATC, RVSM or autopilot source has an aircraft "
+            "follow a periodic altitude; altitude is assigned and held, and "
+            "changes in discrete level changes (plane/EXTRA.md)"
+        ),
         group="aircraft",
         env_factory=_plane_sine,
         params_cls=_LazyParams("target_gym.plane.env", "PlaneParams"),
@@ -743,9 +756,8 @@ _SPECS: tuple[EnvSpec, ...] = (
         baselines_note=(
             "No MPC is registered: the one the v1 record runs plans two set "
             "points of the expert's own loops from the estimator's belief "
-            "(plane3d/oracle_hold.py, scripts/record_v1.py), and saves 2.95 % "
-            "[2.66 %, 3.24 %] of the expert's fuel; the card gives every line "
-            "(docs/cards/plane3d_racetrack.md)."
+            "(plane3d/oracle_hold.py, scripts/record_v1.py); the card gives "
+            "its saving and every other line (docs/cards/plane3d_racetrack.md)."
         ),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
         disturbance_overrides={

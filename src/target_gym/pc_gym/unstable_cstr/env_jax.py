@@ -71,7 +71,7 @@ class UnstableCSTR(
     obs_target_index: int = 2  # the setpoint
 
     # The zone thermocouple (PHYSICS.md, Readings), in ``delta_t``'s seconds:
-    # 1 K scatter and a 2 s lag (ours, family).
+    # 0.5 K scatter and a 2 s lag (ours, family).
     readings: tuple = (FieldReading("T", sigma=0.5, lag=2.0),)
 
     def __init__(self, integration_method: str = "rk4_4"):
