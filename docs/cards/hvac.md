@@ -58,6 +58,7 @@ The room, the best line's saving over the reference, is an upper bound on what a
 - cooling
 - a second zone
 - a cross-check against BOPTEST's bestest_hydronic_heat_pump
+- Weekends. Every day runs the occupied hours, the comfort band and the day prices; a building's weekend, unoccupied and often at the night price, is not modelled. With weekends masked the MPC's saving over the reference moved from 20.5 % to 23.6 %, inside both 95 % intervals, so the task keeps a seven-day week (exploratory, 2026-12-26).
 
 ## Use it
 

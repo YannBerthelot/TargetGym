@@ -304,6 +304,15 @@ load.
 - A free continuous supply every 15 min; practice changes the curve once a day
   and spreads it over 12 h [6].
 - One retailer's tariff [19] stands for the family's day-night prices.
+- Every day is a working day: the occupied hours, the comfort band and the
+  tariff's day prices run on Saturdays and Sundays too, where an office or a
+  school is empty and some tariffs stay at the night price. A run with weekends
+  masked (days 5 and 6 of each week unoccupied and at the night price, the
+  episode starting on a Monday) moved the observation-only MPC's saving over the
+  reference from 20.5 % [16.5, 24.4] to 23.6 % [20.3, 26.8] on seeds 200 to 209,
+  inside both intervals, so the task keeps a seven-day week (exploratory,
+  2026-12-26; audit tasks-energy-6; owner: list the deviation, model weekends
+  in a v2 only if the masked run moves the room).
 - The forecast is the weather model's own conditional mean; real day-ahead
   forecasts carry their own error, not modelled.
 - The slab gives all its heat, the radiant share included, to the air node.
