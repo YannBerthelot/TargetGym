@@ -403,15 +403,15 @@ A driver takes `T` from this table and computes `gamma` from it:
 | --- | --- | --- | --- | --- | --- |
 | reactor | 30 s | 576 | 1250 | 1250 | 0.99992 |
 | hvac | 900 s | 69 | 96 | 96 | 0.99896 |
-| cstr | 15 s | never forgets | none | open | open |
+| cstr | 15 s | not measured | none | open | open |
 | wind_turbine | 0.25 s | 22 | none | 22 | 0.99545 |
-| distillation | 60 s | never forgets | none | open | open |
-| glass_furnace | 120 s | never forgets | 240 | at least 240 | open |
+| distillation | 60 s | not measured | none | open | open |
+| glass_furnace | 120 s | not measured | 240 | open | open |
 | overhead_crane | 0.05 s | 53 | none | 53 | 0.99811 |
-| plane3d_racetrack | 1 s | no net bias | none | open | open |
-| plane | 1 s | no net bias | none | open | open |
+| plane3d_racetrack | 1 s | not measured | none | open | open |
+| plane | 1 s | not measured | none | open | open |
 | cement_kiln | 30 s | 6 | none | 6 | 0.98333 |
-| unstable_cstr | 1 s | no net bias | none | open | open |
+| unstable_cstr | 1 s | not measured | none | open | open |
 
 Every `t_s` here was measured on 2026-12-25 on the plants of
 `int/amendment3` at `2ea17518`, with
@@ -422,7 +422,7 @@ task's shipped expert, one task per job on bob; the results are in
 task's row again: the v2 versions of cement_kiln, cstr, distillation, hvac,
 plane, plane3d_racetrack and unstable_cstr will.
 
-Two outcomes give no `T`:
+A row reads `not measured` where the measurement ran but gave no `t_s`, for one of two reasons:
 
 - **never forgets**: the last third of the run still carries the start's
   extra cost, so the cost does not decay. On cstr and distillation the state
