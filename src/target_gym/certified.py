@@ -435,8 +435,20 @@ def _inert(d) -> bool:
 @contextlib.contextmanager
 def _flagging_observations(env):
     """Within the block, draws made inside ``env.get_obs`` (called as
-    ``self.get_obs``) are logged with ``obs`` true. An env whose instance
-    takes no attribute flags nothing."""
+    ``self.get_obs``), or inside the ``get_obs`` of an environment ``env``
+    wraps as ``inner`` (a transfer plant), are logged with ``obs`` true. An
+    env whose instance takes no attribute flags nothing."""
+    with contextlib.ExitStack() as stack:
+        seen = set()
+        while env is not None and id(env) not in seen:
+            seen.add(id(env))
+            stack.enter_context(_flagging_one(env))
+            env = vars(env).get("inner") if hasattr(env, "__dict__") else None
+        yield
+
+
+@contextlib.contextmanager
+def _flagging_one(env):
     method = type(env).get_obs
     had = "get_obs" in vars(env) if hasattr(env, "__dict__") else False
 
@@ -917,16 +929,23 @@ def _signature(log) -> tuple:
     return tuple((d["kind"], d["size"], bool(d["inert"])) for d in log)
 
 
-def _check_draws(design_log, plant_logs) -> None:
-    """Refuses a plant whose reset makes other draws than the design's: RQMC
-    pairs the two through the same points on the same draws."""
-    want = _signature(design_log)
+def _joint_draws(design_log, plant_logs) -> list[dict]:
+    """The draws the design model and its plants share under RQMC, which
+    pairs them through the same points on the same draws: each draw inert only
+    where it is inert on the design and on every plant (a plant that keeps the
+    reset's reading in its memory makes a draw live that the design ignores).
+    Refuses a plant whose reset makes draws of other kinds or sizes."""
+    want = [(d["kind"], d["size"]) for d in design_log]
     for i, log in enumerate(plant_logs):
-        if _signature(log) != want:
+        if [(d["kind"], d["size"]) for d in log] != want:
             raise ValueError(
                 f"plant {i}'s reset makes other draws than the design model's, "
                 "so RQMC cannot pair them: run it with method='mc'"
             )
+    return [
+        dict(d, inert=bool(d["inert"]) and all(log[k]["inert"] for log in plant_logs))
+        for k, d in enumerate(design_log)
+    ]
 
 
 class Episodes(NamedTuple):
@@ -962,7 +981,13 @@ def sample(
     method = _method(task, method, scenario)
     if "+" in method:
         raise ValueError(f"sample runs mc, rqmc or seed_set, not {method!r}")
-    policy = _compiled(policy)
+    kw = dict(episodes=episodes, replicates=replicates, seed=seed)
+    return _sample(task, _compiled(policy), scenario, plant, method, None, **kw)
+
+
+def _sample(task, policy, scenario, plant, method, log, *, episodes, replicates, seed):
+    """:func:`sample` on a resolved method, RQMC's points laid on ``log``'s
+    live draws (the run's own draws when None)."""
     run, draws = _episodes(task, scenario, policy, plant)
     if method == "seed_set":  # the record's seeds, exact for those episodes
         c, t = run(None, list(seed_set(task)))
@@ -971,7 +996,7 @@ def sample(
         u, seeds = _draw(0, "mc", episodes, replicates, seed)
         c, t = run(None, seeds)
         return Episodes(np.asarray(c, float), np.asarray(t), "mc", replicates, seed, ())
-    log = draws()
+    log = draws() if log is None else log
     f, dim = _scripted(run, lambda: log)
     c, t = f(*_draw(dim, method, episodes, replicates, seed))
     sign = _signature(log)
@@ -1165,8 +1190,9 @@ def gap(
         d, _ = _episodes(task, scenario, pol, None)[0](None, ss)
         diff = np.asarray(h) - np.asarray(d)
         return _on_seeds(diff, t) if seeds is None else _estimate(diff, t, "mc", 1)
+    log = None
     if method.startswith("rqmc"):  # refused before anything runs
-        _check_draws(
+        log = _joint_draws(
             _episodes(task, scenario, pol, None)[1](),
             [_episodes(task, scenario, pol, plant)[1]()],
         )
@@ -1176,10 +1202,10 @@ def gap(
             method=method, episodes=episodes, replicates=replicates,
         )(None, seed=seed)  # fmt: skip
         return out["plants"][0]["gap"].scenarios[scenario]
-    kw = dict(method=method, episodes=episodes, replicates=replicates, seed=seed)
+    kw = dict(episodes=episodes, replicates=replicates, seed=seed)
     return paired(
-        sample(task, pol, scenario, plant=plant, **kw),
-        sample(task, pol, scenario, **kw),
+        _sample(task, pol, scenario, plant, method, log, **kw),
+        _sample(task, pol, scenario, None, method, log, **kw),
     )
 
 
@@ -1728,13 +1754,11 @@ class Evaluator:
             _draw(1, points, self.counts[s], replicates, 0)  # checks the split
         labels = set(self.methods.values())
         self.label = labels.pop() if len(labels) == 1 else "auto"
-        self._programs = {
-            s: (
-                self._build(s, None, theta),
-                self._build(s, self.plants, theta) if self.plants else None,
-            )
-            for s in self.scenarios
-        }
+        self._logs = {}  # under RQMC with plants: the draws they share
+        self._programs = {}
+        for s in self.scenarios:
+            hidden = self._build(s, self.plants, theta) if self.plants else None
+            self._programs[s] = (self._build(s, None, theta), hidden)
 
     def _stack(self, scenario, plants):
         """``(env, P, a, b, T, stock, credit, keyed)`` for ``plants`` in one
@@ -1753,9 +1777,15 @@ class Evaluator:
                 )
         if self.modes[scenario][0] == "rqmc":
             d_env, d_params = _to_go(self.task, scenario, None)[:2]
-            _check_draws(
+            log = _joint_draws(
                 reset_draws(d_env, d_params), [reset_draws(q[0], q[1]) for q in parts]
             )
+            built = self._logs.setdefault(scenario, log)
+            if any(b["inert"] and not d["inert"] for b, d in zip(built, log)):
+                raise ValueError(
+                    "these plants use reset draws the evaluator was built to hold "
+                    "fixed: build an Evaluator with them"
+                )
         P = jax.tree.map(lambda *x: jnp.stack(x), *[q[1] for q in parts])
         return (env, P) + parts[0][2:]
 
@@ -1767,7 +1797,9 @@ class Evaluator:
         else:
             env, P, a, b, T, stock, credit, keyed = self._stack(scenario, plants)
         one_params = P if plants is None else jax.tree.map(lambda x: x[0], P)
-        log = reset_draws(env, one_params) if points == "rqmc" else []
+        log = []
+        if points == "rqmc":
+            log = self._logs.get(scenario) or reset_draws(env, one_params)
         width = max(1, sum(d["size"] for d in log))
         live = [d["start"] + k for d in log if not d["inert"] for k in range(d["size"])]
         extra, slow = 0, None
