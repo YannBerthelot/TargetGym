@@ -541,10 +541,18 @@ on the line: three flow reversals within 15 s (section above,
 `test_one_short_surge_does_not_trip_and_three_in_the_window_do`). The line is
 2W = 0.5, the peak at every speed, the same in every episode; in (m, dp)
 terms the parabola dp = 215.51 m^2 (`surge_constant`). The tripped
-step is charged the trip cost and the plant restarts at once from a fresh
-draw of the reset, schedule clock at 0 (`base.failure_kernel`,
-`test_a_trip_restarts_fresh_on_the_same_clock`); with `continuing = False`
-the episode ends on that step instead.
+step is charged the trip cost and the plant restarts at once, in established
+operation for the demand the outside world carries on with, on the same
+machine (`restart_plant`, `base.failure_kernel`,
+`test_a_trip_restarts_fresh_on_the_same_clock`). The schedule, the schedule's
+clock and the demand run on as if no trip had happened, and the surge record stays, so
+the surge counter still reads the surges that tripped the plant. The trip
+protection is reset with the machine: since version 6 a trip counts only the
+surges after the last restart (`trip_reset_time`). Before, the surges that
+tripped the plant stayed in the 15 s window, so the restarted machine could
+trip again on the first surge after the restart (audit tasks-process-1,
+`test_the_surges_that_tripped_the_plant_do_not_trip_its_restart`). With
+`continuing = False` the episode ends on the tripped step instead.
 Each restart draws from a key of its own step (`base.restart_key`), so
 under a constant rollout key a run of trips does not replay the episode's
 initial state. On seeds
