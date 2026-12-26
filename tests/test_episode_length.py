@@ -47,11 +47,11 @@ SEEDS = (100, 101, 102)
 # doublings passed on the large tier of 2026-12-02 and left. The lines below are
 # known failures on tasks outside the scored suite (owner, 2026-12-02).
 CYCLE_GAPS: dict[str, str] = {
-    "battery": "2-step cycles against a settle of 6: https://github.com/YannBerthelot/TargetGym/issues/368",
-    "four_tank": "cycles of 299 and 1000 steps against a settle of 581: https://github.com/YannBerthelot/TargetGym/issues/369",
+    "battery": "2-step cycles against a settle of 6, a known limit (docs/known-limits.md)",
+    "four_tank": "cycles of 299 and 1000 steps against a settle of 581, a known limit (docs/known-limits.md)",
 }
 DOUBLING_GAPS: dict[str, str] = {
-    "four_tank": "its scored level is 2.07x a doubled run's: https://github.com/YannBerthelot/TargetGym/issues/370",
+    "four_tank": "its scored level is 2.07x a doubled run's, a known limit (docs/known-limits.md)",
 }
 # compressor_surge's schedule ends at step 1200 and then holds its last levels,
 # so a run twice as long adds 1200 quiet steps and its hold falls 2.2x without

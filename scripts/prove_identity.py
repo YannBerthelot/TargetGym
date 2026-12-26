@@ -498,7 +498,7 @@ def restamp(label: str) -> list[str]:
             )
             records.write("env_versions", spec.versioned_name, entry)
         if task in v1.frozen():
-            path = v1.MANIFESTS / f"{task}.json"
+            path = v1.path(task)
             manifest = json.loads(path.read_text())
             was = {k: v for k, v in parts[task].items() if manifest["parts"][k] != v}
             manifest.setdefault("restamps", []).append(

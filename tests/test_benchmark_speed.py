@@ -131,3 +131,101 @@ def test_the_rollout_keeps_everything_step_returns():
     assert want["truncated"] > 0  # the episodes ended and reset inside the run
     for k, v in want.items():
         assert float(totals[k]) == pytest.approx(v, rel=1e-5), k
+
+
+# The profile (env-speed work, 2026-12-25). Contract, from the task: per
+# environment, the compile time (trace and lower, then compile) and the rate of
+# three rollouts, so a step's time can be split between the plant and the
+# auto-reset:
+# - "step": gymnax's ``step`` with its auto-reset, what the published table times;
+# - "step_env": the plant's ``step_env`` alone, with no auto-reset;
+# - "reset": ``reset_env`` alone, one fresh reset per key.
+
+
+def test_the_step_env_rollout_never_resets():
+    """Episodes of 5 steps, run 8 steps deep: ``step`` resets each one inside
+    the run, ``step_env`` keeps counting. Every step adds 1 to ``time``, so
+    from a reset at 0 the clock reads 8 after 8 plain steps."""
+    import jax
+    import numpy as np
+
+    bs, env, params, keys, actions = _short_cstr()
+    reset_keys = jax.random.split(jax.random.PRNGKey(1), 3)
+    _, state = jax.vmap(env.reset, in_axes=(0, None))(reset_keys, params)
+    plain, _ = bs.rollout(env, params, state, keys, actions, mode="step_env")
+    reset, _ = bs.rollout(env, params, state, keys, actions, mode="step")
+    np.testing.assert_array_equal(np.asarray(plain.time), [8, 8, 8])
+    assert np.all(np.asarray(reset.time) < 8)
+
+
+def test_the_reset_rollout_keeps_every_reset_it_draws():
+    """The "reset" rollout's observation total is the sum of ``reset_env``'s
+    observations over every key it is given, taken here one call at a time."""
+    import jax
+    import numpy as np
+
+    bs, env, params, keys, actions = _short_cstr()
+    reset_keys = jax.random.split(jax.random.PRNGKey(1), 3)
+    _, state = jax.vmap(env.reset, in_axes=(0, None))(reset_keys, params)
+    _, totals = bs.rollout(env, params, state, keys, actions, mode="reset")
+    want = sum(
+        float(np.sum(env.reset_env(keys[t, b], params)[0]))
+        for t in range(keys.shape[0])
+        for b in range(keys.shape[1])
+    )
+    assert float(totals["obs"]) == pytest.approx(want, rel=1e-5)
+    assert float(totals["reward"]) == 0.0
+
+
+def test_the_profile_times_compilation_and_each_rollout(monkeypatch):
+    """Under a clock where every timed span takes 2 s, the profile reports 2 s
+    for tracing and lowering, 2 s for compiling, and for each rollout
+    ``steps * batch / 2`` steps per second."""
+    import target_gym.benchmark_speed as bs
+
+    ticks = itertools.cycle([0.0, 2.0])
+    monkeypatch.setattr(bs.time, "perf_counter", lambda: next(ticks))
+    spec = REGISTRY["cstr"]
+    params = spec.make_test_params(max_steps_in_episode=50)
+    row = bs.profile_env(spec.make_env(), params, steps=8, batch_size=4)
+
+    for mode in ("step", "step_env", "reset"):
+        assert row[mode]["lower_s"] == pytest.approx(2.0)
+        assert row[mode]["compile_s"] == pytest.approx(2.0)
+        assert row[mode]["steps_per_s"] == pytest.approx(8 * 4 / 2.0)
+
+
+def test_jaxpr_size_counts_the_equations_inside_loops():
+    """``x + 1`` is one equation. A scan of it is the scan plus its body's
+    one equation, two in all."""
+    import jax
+
+    import target_gym.benchmark_speed as bs
+
+    def scanned(x):
+        return jax.lax.scan(lambda c, _: (c + 1.0, None), x, None, length=3)[0]
+
+    assert bs.jaxpr_size(lambda x: x + 1.0, 0.0) == 1
+    assert bs.jaxpr_size(scanned, 0.0) == 2
+
+
+def test_the_profile_command_writes_a_row_and_the_machine(monkeypatch, tmp_path):
+    """``--profile --json PATH`` writes one row per task, under the versions
+    and the batch it was measured with."""
+    import json
+
+    import jax
+
+    out = tmp_path / "profile.json"
+    monkeypatch.setattr(
+        "sys.argv",
+        ["benchmark_speed", "--envs", "cstr", "--batch", "4", "--steps", "8",
+         "--profile", "--json", str(out)],
+    )  # fmt: skip
+    main()
+    got = json.loads(out.read_text())
+    assert got["meta"]["jax"] == jax.__version__
+    assert got["meta"]["batch"] == 4 and got["meta"]["steps"] == 8
+    assert set(got["envs"]) == {"cstr"}
+    assert got["envs"]["cstr"]["step"]["steps_per_s"] > 0
+    assert got["envs"]["cstr"]["jaxpr_eqns"]["step_env"] > 0

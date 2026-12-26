@@ -114,9 +114,9 @@ CL_wing = min(CL, CL_max - buffet_slope·max(0, M - buffet_mach))
 |---|---|---|---|
 | `cd0` | 0.020 | Typical transport-category zero-lift drag (0.017–0.022) | ✅ |
 | `k` | 0.045 | `1/(π·AR·e)` = 0.0395 at e = 0.85; 0.045 implies e ≈ 0.75. Defensible. | ✅ |
-| `cl_alpha` | 0.08786 /deg | Prandtl finite-wing `a0/(1 + a0/(π·AR·e))`, AR 9.48, e 0.85. Derived, not tuned. | ✅ |
+| `cl_alpha` | 0.08786 /deg, superseded: now 0.08378 /deg | Prandtl finite-wing `a0/(1 + a0/(π·AR·e))`, AR 9.48, e 0.85. Derived, not tuned. Replaced by DATCOM's swept-wing slope ("The swept wing", below). | ✅ |
 | `cl0` | 0.20 | TUNED — plausible cambered-wing zero-α lift | ⚠️ |
-| `aoa_stall` | 15.0 deg | Typical swept-wing stall AoA; `cl0 + cl_alpha·aoa_stall` = 1.52 ≈ `CL_max` | ✅ |
+| `aoa_stall` | 15.0 deg, superseded: now 15.5 deg | Typical swept-wing stall AoA; `cl0 + cl_alpha·aoa_stall` = 1.52 ≈ `CL_max`. Moved to 15.5 deg with the swept slope ("The swept wing", below). | ✅ |
 | `aoa_stall_width` | 3.0 deg | Offset of the separation sigmoid past `aoa_stall`, so lift peaks *at* the stall angle | ⚠️ |
 | `CL_max` | 1.5 | Attainable: peak CL 1.53 at α = 15.0°, so the clamp now binds. | ✅ |
 | `M_crit` | 0.80 | Drag-divergence Mach. Was declared **twice** (0.78, 0.80); 0.80 always won. | ✅ |
@@ -438,8 +438,9 @@ first-order gust with the 1 750 ft scale length [MADDEN] on every axis (A12).
 `e_tol = e_floor = 65 ft`. `running`: the same on the assigned speed's band
 (`speed_band_cost`), +-10 kt CAS below the schedule's crossover and +-0.02 M above
 it [AIM 4-4-12]. `rho_floor` is 0: the best hold inside the bands costs nothing.
-The 2D oracle plans the earlier cost and refuses `plane`'s, so `plane`'s room is
-"not measured" (rule 9) until the oracle is rebuilt. Precision inside a band earns nothing (A16). The squared shape is the
+The 2D full-state oracle plans the earlier cost and refuses `plane`'s, so none
+ships; `plane`'s room is the observation-only MPC's, on the card
+(`docs/cards/plane.md`). Precision inside a band earns nothing (A16). The squared shape is the
 owner's choice of 2026-11-08: real regimes (RVSM monitoring, RNP containment)
 budget large deviations more tightly than small ones, and the square is the
 smooth form of that.
@@ -516,7 +517,8 @@ under 20 % of what a throttle step does, true of the plant before and after).
 altitude or speed band (at most 0.1 per episode) and never trips, but costs 159
 to 180 per episode on `level_off`: it closes on a level at up to 4 300 fpm where
 the AIM asks for 1 500. A controller that levels off by the rule scores less.
-The 2D oracle plans the earlier cost, so the room is "not measured" (rule 9).
+Historical: since 2026-12-06 the reference levels off as AIM 4-4-10 asks, which
+leaves the task solved as scored, and the task is Extra (`EXTRA.md`).
 
 **Known deviations.** The speed schedule's CAS is still the unsourced 290 kt;
 no published clearance profile was found, so the sequence is ours.
@@ -528,7 +530,8 @@ a number not sourced is allowed inside the family's documented range, labelled
 "ours, family range". Tests: `tests/plane/test_plane_reality.py`,
 `tests/plane/test_aircraft_scenarios.py`.
 
-**`plane`: cruise levels.** FL290 to FL370, RVSM airspace where the +-65 ft band
+**`plane`: cruise levels.** FL290 to FL370 (superseded by Amendment 5: FL290 to
+FL350, under the recommended maximum altitude), RVSM airspace where the +-65 ft band
 applies [RVSM], clear of the 39 100 ft maximum altitude [TCDS] (the reviewer's
 FL390 cost 294 at that edge). The light zone's sigma is re-derived at FL330 on
 the M0.78 schedule: dn/dw = 0.4097 x 233.4 x 122.6 x 8.04 / (2 x 73 500 x 9.81) =
@@ -549,11 +552,11 @@ source). So `plane` is listed as solved (rule 23), and stays in the core pool.
 **`plane`: scenarios (rule 20)**, `plane/scenarios.py`: normal (one light zone),
 calm, the worst recorded zone (0.5 g peak to peak, 2.5 times the light sigma
 [BEA447 Figure 24]), a 30 min zone over the whole window, heavy and high (78 t,
-FL350 to 370 [TCDS]), light and low (60 t, FL290 to 310).
+FL350 to 370 [TCDS]; superseded by Amendment 5: FL320 to 330), light and low (60 t, FL290 to 310).
 
 | Number | Value | Status |
 |---|---|---|
-| `target_altitude_range` | FL290 to FL370 | cited: RVSM's airspace, under TCDS's maximum altitude |
+| `target_altitude_range` | FL290 to FL370, superseded: FL290 to FL350 (Amendment 5) | cited: RVSM's airspace, under TCDS's maximum altitude |
 | `turbulence_sigma` | 0.598 m/s | derived at FL330, above |
 | `target_cas`, `target_mach` | 290 kt, M 0.78 | ours, family range: under the A320's VMO 350 kt and MMO 0.82 [TCDS]; a cruise Mach range is not sourced in REALITY.md (cold review D4) |
 | `initial_mass` | 73.5 t; 60 t and 78 t in scenarios | ours, family range 42.6 t (OEW) to 78 t (MTOW) |
@@ -991,7 +994,7 @@ Amendment 2 (below); `plane_sine` (Extra) keeps them.*
 | `tracking_exponent` | 2 | quadratic outside the tolerance |
 | `c_hold` | 5.06 m/s (`plane`), 8.15 (`plane_sine`), 5.23 (`plane_energy`) | airspeed deviation from `target_speed` while holding, the cascaded PID's (`scripts/measure_hold.py`), the better controller on speed when it was the expert. The MPC holds 5.13 and 8.25 m/s on `plane` and `plane_sine`, where its throttle is the PID's own airspeed loop once it holds, and 19.6 on `plane_energy`, where it plans the throttle itself |
 | `running_weight` | 1 | the speed term stands in for fuel; sweep 0.5 / 1 / 2 |
-| `failure_cost` | 3e8 (`plane`), 1.9e8 (`plane_sine`), 2.1e8 (`plane_energy`) | twice the altitude envelope's cost, 2 x (12 192 / e_floor)^2 |
+| `failure_cost` | 377 468 (`plane`, `plane_energy`), 1.9e8 (`plane_sine`) | `plane` and `plane_energy`: 40 000 ft off the level in band widths squared, ((12 192 - 19.812) / 19.812)^2; `plane_sine`: twice the altitude envelope's cost, 2 x (12 192 / 1.26)^2 |
 | `restart_steps` | 3600 (1 h) | restart time priced into a trip, `restart_steps x failure_cost` (a crash loses the sortie: an hour of flight, provisional); where a plant engineer would get it: the plant's restart procedure |
 
 `rho_floor_tracking` is the oracle's best hold for tracking: the lowest per-seed
@@ -1061,8 +1064,8 @@ stream".
   cruise, level and in trim, with an all-up mass drawn uniform over
   `sortie_mass_range` (60 to 78 t, ours: the span of the scored corners) and a
   level drawn over the task's levels up to the ceiling that mass allows, linear
-  between FL370 at 73.5 t and FL350 at 78 t (`ceiling_masses`, `ceiling_levels`,
-  the two scored corners). In a stream the burn no longer lowers the mass, which
+  between FL350 at 73.5 t and FL330 at 78 t (`ceiling_masses`, `ceiling_levels`,
+  the recommended maximum altitudes at the two masses, Amendment 5). In a stream the burn no longer lowers the mass, which
   is held for the sortie; the economy term still charges the fuel flow. The
   model's mass is its zero-fuel mass plus `fuel`, so a sortie's mass is set
   through `fuel`, which can then read above the tanks' figure.
