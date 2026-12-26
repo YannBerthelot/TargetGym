@@ -46,7 +46,8 @@ policy counts as a host policy when it has a `reset()` of its own, is a
 `jit=False`. A host policy runs one episode at a time, as `tg.score` runs it,
 so it is much slower. It takes `method="mc"` or `"seed_set"` only, because the
 other methods script the draws inside a compiled rollout. Under `"auto"` it
-gets `"seed_set"` where the task uses it, and `"mc"` otherwise. `gap` runs it
+gets `"mc"`, since no task's `auto` method is a seed set (wind_turbine's moved
+to `"mc"` on 2026-12-25). `gap` runs it
 on the plant and on the design model with the same seeds, so its gap is
 paired as for any policy.
 
@@ -102,19 +103,11 @@ step is stored. Three ways to keep a probe small:
 then also gives each plant's value and its gap to the design model. A fixed
 controller such as `tg.make_reference(task)` goes in as is, with `theta=None`,
 and a mapping gives each scenario its own policy. The evaluator draws fresh
-episodes, so where `"auto"` would take a task's seed set it runs `"mc"`.
+episodes, so the evaluator runs `"seed_set"` only when asked for by name.
 
-Measured on bob, two CPU cores, the reference over all scenarios at 64
-episodes, on 2026-12-03 with each task's `auto` method of that date
-(wind_turbine's was `"mc"` then, as it is again since 2026-12-25):
-
-| Task | Build (once) | Each call |
-|---|---|---|
-| cstr | 10 s | 0.9 s |
-| hvac | 16 s | 0.7 s |
-| distillation | 11 s | 2.6 s |
-| wind_turbine | 23 s | 15 s |
-| reactor | 49 s | 70 s (256 seven-day runs) |
+[Value oracle costs](value-oracle-costs.md) gives, on every task, the time to
+build an evaluator, the time of each call, and the episodes each method needs
+for a given precision.
 
 ## The value of a state
 
@@ -320,7 +313,15 @@ Where an interval straddles 1, the simpler method stays, since the simpler
 method is no worse within what was measured. Each gain is a ratio of two
 variances at equal rollouts, so the gain's interval comes from the F law on
 the two errors' degrees of freedom, and a gain holds at the episode count
-measured. (The rule first looked at refinements only once RQMC had beaten MC.
+measured. The F law takes the costs as normal. A cost with heavy tails, such as
+a rare trip, makes the true interval wider than the F interval, so a gain whose
+F interval only just clears 1 may have a true interval that does not clear 1. Runs from 2026-12-26 on keep
+each run's blocks, and the script then takes the interval from a bootstrap over the
+blocks instead. The table's gains were measured on nets of 32 points (1 024
+rollouts in 32 replicates), while `value` defaults to 8 replicates of 128
+points. An RQMC error often falls faster than one over the square root of the
+points on a smooth cost, so a gain at 128 points is then at least the gain at
+32 points, but a cost with jumps (a trip) need not follow that. (The rule first looked at refinements only once RQMC had beaten MC.
 On the first measurement of 2026-12-25 the first rule would have dropped
 hvac's KL weather and distillation's pairs, gains of 20 and 4 000 times over
 MC, so the rule was amended before any pick was taken from those numbers.)
@@ -478,7 +479,11 @@ scenario's episodes and keeps each one's cost (`Episodes`);
 `certified.estimate` turns the episodes into a `Value`, `certified.paired(hidden,
 design)` into a paired gap when both ran on the same points, and
 `certified.suite(task, values)` combines one value per scenario. One design
-run then serves every plant: the transfer records are built that way.
+run serves every plant when every run lays its points on the same reset draws:
+under RQMC, pass `draws=certified.joint_draws(task, policy, scenario, plants)`
+to the design's `sample` and to each plant's. Without that log, a plant that
+keeps the reset's reading in memory uses a draw the design holds fixed, and `paired`
+refuses the pair. The transfer records are built that way.
 
 `gap` takes the same arguments as `value`: `gap(task, policy, scenario,
 plant=plant)`. The form before 0.10.0, with the plant third, still runs and
