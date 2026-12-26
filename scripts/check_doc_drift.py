@@ -19,9 +19,11 @@ from __future__ import annotations
 
 import argparse
 import ast
+import io
 import pathlib
 import re
 import sys
+import tokenize
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "src" / "target_gym"
@@ -224,23 +226,36 @@ def check_episode_comments() -> list[str]:
     return out
 
 
+def merged_comments(source: str) -> list[tuple[int, str]]:
+    """Comments in ``source`` that hold a second ``#``: the signature of two
+    comments merged onto one line. Only comment tokens are read, so a ``#``
+    inside a string literal (a markdown heading a generator writes) is data.
+    Whole-line comments, tool pragmas and hex colours are allowed."""
+    out = []
+    lines = source.splitlines()
+    tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+    for tok in tokens:
+        if tok.type != tokenize.COMMENT:
+            continue
+        line_no, col = tok.start
+        comment = tok.string
+        if not lines[line_no - 1][:col].strip():
+            continue  # a whole-line comment may legitimately contain '#'
+        if any(a in comment for a in DOUBLE_HASH_ALLOW):
+            continue
+        if HEX_COLOUR.sub("", comment).count("#") > 1:
+            out.append((line_no, comment.strip()))
+    return out
+
+
 def check_double_hash() -> list[str]:
     """A comment containing a second ``#`` -- the signature of a merged comment."""
     out = []
     for path in sorted(SRC.rglob("*.py")):
-        for i, line in enumerate(path.read_text().splitlines(), 1):
-            stripped = line.strip()
-            if "#" not in line:
-                continue
-            comment = line[line.index("#") :]
-            if any(a in comment for a in DOUBLE_HASH_ALLOW):
-                continue
-            if stripped.startswith("#"):
-                continue  # a whole-line comment may legitimately contain '#'
-            if HEX_COLOUR.sub("", comment).count("#") > 1:
-                out.append(
-                    f"{path.relative_to(ROOT)}:{i}: two '#' in one comment: {comment.strip()}"
-                )
+        for i, comment in merged_comments(path.read_text()):
+            out.append(
+                f"{path.relative_to(ROOT)}:{i}: two '#' in one comment: {comment}"
+            )
     return out
 
 

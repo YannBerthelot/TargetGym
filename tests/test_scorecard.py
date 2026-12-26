@@ -19,6 +19,9 @@ and 1e-5 on an episode's cost.
 
 from __future__ import annotations
 
+import pathlib
+import re
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -328,14 +331,24 @@ def test_a_task_outside_the_scored_suite_is_refused():
 # whether the record was measured on the tree as it is. The expected figures
 # are the ones docs/cards/*.md and the README print, rounded as printed.
 
+
+def _readme_rooms() -> dict:
+    """Each frozen task's room as the README's suite table prints it, a percent
+    to a tenth (audit tests-8: read from the table, so every frozen task is
+    held, not a list that stops at the first five)."""
+    text = (pathlib.Path(__file__).resolve().parents[1] / "README.md").read_text()
+    rows = re.findall(r"`TargetGym/(\w+)-v\d+`.*\| ([+-]\d+\.\d) % \|\s*$", text, re.M)
+    return {task: float(room) / 100.0 for task, room in rows}
+
+
 #: Each frozen task's room, from the README's suite table.
-README_ROOM = {
-    "reactor": 0.686,
-    "hvac": 0.205,
-    "cstr": 0.141,
-    "wind_turbine": 0.649,
-    "distillation": 0.066,
-}
+README_ROOM = _readme_rooms()
+
+
+def test_the_readme_lists_a_room_for_every_frozen_task():
+    from target_gym import v1
+
+    assert set(README_ROOM) == set(v1.frozen())
 
 
 @pytest.mark.records
