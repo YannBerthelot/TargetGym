@@ -72,6 +72,14 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 - `overhead_crane` renders its clip, and `env.save_video` works on it. Every
   environment now takes `save_video` from `RegistryExperts`, which no
   fingerprint hashes, so `overhead_crane-v1` is unchanged.
+- `wind_turbine`'s oracle now keeps the overspeed supervisor under the supervisor's level in
+  an extreme gust (#377). The oracle's limit row reads the supervisor's whole
+  rule: the run-on look-ahead next to the speed-and-acceleration margin. The
+  row's look-ahead sizes the design gust by the run's own turbulence intensity,
+  where the planner's zeroed copy had assumed no gust could come. The plant
+  and `wind_turbine-v1` are unchanged. The observation-only MPC line uses the
+  same row, so wind's MPC line and wind's room move at the re-record that follows
+  the record-digest migration, and the room is re-published then.
 - `score_policy` reported `plane3d_racetrack`'s altitude band as RVSM's +-65 ft.
   The hold flies below RVSM airspace and has scored the ACS holding band of
   +-100 ft since `plane3d_racetrack-v8`, so the report now gives +-100 ft. The
