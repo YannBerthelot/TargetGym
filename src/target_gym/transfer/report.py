@@ -63,8 +63,9 @@ def _kept(blocks) -> list[float]:
 
 def row(v, blocks: bool = False) -> dict:
     """A ``certified.Value`` as a record stores it, each scenario's beside
-    it; with ``blocks`` each scenario's blocks too (:func:`_kept`), so a
-    value read back pairs with a fresh run on the same seed."""
+    it with the weights the suite gave them; with ``blocks`` each
+    scenario's blocks too (:func:`_kept`), so a value read back pairs with a
+    fresh run on the same seed, scenario by scenario."""
     out = {"mean": v.mean, "se": v.se, "trip_rate": v.trip_rate}
     out["episodes"], out["method"] = v.episodes, v.method
     if v.sample_se is not None:  # seed_set: se 0 on its seeds, this as an estimate
@@ -73,6 +74,8 @@ def row(v, blocks: bool = False) -> dict:
         out["df"] = int(v.df)
     if v.scenarios:
         out["scenarios"] = {s: row(x, blocks) for s, x in v.scenarios.items()}
+        if v.weights:  # so a suite read back pairs scenario by scenario
+            out["weights"] = {s: float(w) for s, w in v.weights.items()}
     elif blocks and v.blocks is not None:
         out["blocks"] = _kept(v.blocks)
     return out
@@ -90,6 +93,7 @@ def value(r: dict, method: str | None = None):
         else {s: value(x, method) for s, x in scenarios.items()},
         trip_rate=r.get("trip_rate"), sample_se=r.get("sample_se"), df=r.get("df"),
         blocks=None if "blocks" not in r else tuple(r["blocks"]),
+        weights=r.get("weights"),
     )  # fmt: skip
 
 
