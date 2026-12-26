@@ -110,15 +110,17 @@ def test_no_heat_the_plant_buys_costs_more_than_the_shortfall_price():
 # still saves 0.6 % to day 7's 0.4 %: there the expert ends the window short on
 # half its seeds, and heat bought at night costs less than the shortfall's price,
 # so topping the store back up at the edge pays against being charged for it.
+# Those figures are the review's, on hvac-v6. From hvac-v7 day 7 is a Sunday, so
+# the test compares the last scored day with day 8, a working day.
 
 #: The seeds the evaluation scores first (``scenarios.hvac_evaluation``).
 SEEDS = list(range(100, 105))
 #: (name, day, hours, raw supply) of each line; the expert has no day.
 LINES = (
     ("expert", None, (0.0, 0.0), 0.0),
-    ("charge day 7 00-08", 7, (0.0, 8.0), 1.0),
+    ("charge day 8 00-08", 8, (0.0, 8.0), 1.0),
     ("charge day 10 00-08", 10, (0.0, 8.0), 1.0),
-    ("charge day 7 04-08", 7, (4.0, 8.0), 1.0),
+    ("charge day 8 04-08", 8, (4.0, 8.0), 1.0),
     ("charge day 10 04-08", 10, (4.0, 8.0), 1.0),
     ("shut day 10 00-24", 10, (0.0, 24.0), -1.0),
     ("shut day 10 08-24", 10, (8.0, 24.0), -1.0),
@@ -172,10 +174,13 @@ def lines() -> dict:
 
 @pytest.mark.medium
 @pytest.mark.parametrize("hours", ["00-08", "04-08"])
-def test_a_night_charge_gains_no_more_on_the_last_scored_day_than_on_day_7(
+def test_a_night_charge_gains_no_more_on_the_last_scored_day_than_mid_window(
     lines, hours
 ):
-    assert lines[f"charge day 10 {hours}"] >= lines[f"charge day 7 {hours}"]
+    """Day 8, a Monday, is the middle working day of the scored days 4 to 10
+    (hvac-v7: days 6 and 7 are the weekend). Owner, 2026-12-26: compare a
+    working day's night with a working day's night."""
+    assert lines[f"charge day 10 {hours}"] >= lines[f"charge day 8 {hours}"]
 
 
 @pytest.mark.medium

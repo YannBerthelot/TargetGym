@@ -189,6 +189,71 @@ def test_occupancy_follows_the_schedule(params):
     assert bool(is_occupied(midday, params))
 
 
+# The week (hvac-v2, audit tasks-energy-6): step 0 is a Monday 00:00, and
+# Saturday and Sunday (days 5 and 6 of every week from step 0) are unoccupied
+# and priced valle all day, as Spain's 2.0TD tariff prices weekends. Hand
+# values: a day is 96 steps of 15 min, so Saturday noon is step 5 x 96 + 48.
+DAY = 96
+HOUR = 4
+
+
+@pytest.mark.parametrize(
+    "day, hour, occupied",
+    [
+        (0, 13, True),
+        (4, 13, True),
+        (5, 13, False),
+        (6, 9, False),
+        (7, 13, True),
+        (12, 13, False),
+    ],
+)
+def test_the_office_is_empty_at_weekends(params, day, hour, occupied):
+    assert bool(is_occupied(day * DAY + hour * HOUR, params)) is occupied
+
+
+@pytest.mark.parametrize(
+    "day, hour, price",
+    [
+        (4, 12, 0.263),
+        (5, 12, 0.139),
+        (5, 20, 0.139),
+        (6, 11, 0.139),
+        (7, 12, 0.263),
+        (13, 19, 0.139),
+    ],
+)
+def test_weekends_are_priced_valle_all_day(params, day, hour, price):
+    from target_gym.hvac.env import electricity_price
+
+    t = day * DAY + hour * HOUR
+    assert float(electricity_price(t, params)) == pytest.approx(price)
+
+
+@pytest.mark.parametrize(
+    "day, hour, hours",
+    [
+        (4, 22, 2.0),  # Friday llano ends at midnight, the weekend's valle starts
+        (5, 0, 56.0),  # Saturday 00:00 to Monday 08:00, when llano starts
+        (6, 20, 12.0),
+        (6, 23, 9.0),  # Monday's night is valle too: no change at midnight
+        (0, 3, 5.0),
+        (7, 9, 1.0),
+    ],
+)
+def test_the_price_clock_counts_across_the_weekend(params, day, hour, hours):
+    from target_gym.hvac.env import hours_to_price_change
+
+    t = day * DAY + hour * HOUR
+    assert float(hours_to_price_change(t, params)) == pytest.approx(hours)
+
+
+def test_the_days_before_step_0_are_working_days(params):
+    """The reset settles the building on the working day it has been running
+    (``env_jax.reset_env``): the day before step 0 keeps its office hours."""
+    assert bool(is_occupied(-DAY + 13 * HOUR, params))
+
+
 def test_internal_gain_is_higher_when_occupied(params):
     steps_per_hour = int(3600 / params.delta_t)
     assert float(internal_gain(13 * steps_per_hour, params)) > float(

@@ -1068,7 +1068,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         noise_fields=("T_out_noise_std",),
         scenarios=_hvac_scenarios,
         evaluation=_hvac_evaluation,
-        version=6,
+        version=7,
     ),
     EnvSpec(
         name="cement_kiln",
