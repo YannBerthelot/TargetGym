@@ -20,7 +20,10 @@ Contracts, from docs/rl-protocol.md sections 2 and 9 and the audit of
   and an episode drawn into a scenario is the episode ``tg.make(name,
   scenario=s)`` runs;
 - an unseeded Gymnasium environment draws its first key from its own entropy,
-  so two copies do not replay one world.
+  so two copies do not replay one world;
+- ``make_training`` is section 2's training environment in one call: the
+  score's scenario mix, the measured reward as the reward, and the scored
+  window (nothing before it), with or without the Gymnasium API.
 
 The fake plant below is a stand-in for a task, with a reward, a measured reward
 and a store whose values are known by hand, so the expected numbers are worked
@@ -47,6 +50,7 @@ from target_gym.wrapper import (
     MeasuredReward,
     ScoredReward,
     make_mix,
+    make_training,
 )
 
 
@@ -307,12 +311,95 @@ def test_an_episode_drawn_into_a_scenario_is_that_scenarios_episode():
         np.testing.assert_allclose(r, r_p, rtol=1e-6, atol=1e-9)
 
 
+def test_the_mix_states_its_episode_length_as_gymnax_params_do():
+    # gymnax's EnvParams carry a scalar max_steps_in_episode, which learners
+    # read for the episode's length (Ajax tells one system per copy from a
+    # params whose every leaf has a leading axis by its absence).
+    _, params = make_mix("plane")
+    _, plain = tg.make("plane")
+    assert np.ndim(params.max_steps_in_episode) == 0
+    assert int(params.max_steps_in_episode) == int(plain.max_steps_in_episode)
+
+
+def test_mix_params_are_a_static_argument_as_gymnax_params_are():
+    # tg.make's params hash by value, and learners such as Ajax hand them to
+    # jax.jit as static configuration: two equal mixes are one key, another
+    # mix is another.
+    _, a = make_mix("cstr")
+    _, b = make_mix("cstr")
+    _, other = make_mix("cstr", max_steps_in_episode=100)
+    assert (a == b) is True and hash(a) == hash(b)
+    assert (a == other) is False
+    weights = jax.jit(lambda p: jnp.sum(p.weights), static_argnums=0)
+    assert float(weights(a)) == pytest.approx(1.0)
+
+
 def test_the_mix_runs_behind_the_gymnasium_api():
     env = GymnasiumEnv(*make_mix("overhead_crane"))
     obs, _ = env.reset(seed=0)
     obs2, reward, terminated, truncated, info = env.step(env.action_space.sample())
     assert obs2.shape == env.observation_space.shape
     assert isinstance(reward, float) and "scenario" in info
+
+
+# --- make_training (rl-api-1, 5, 9, 10) ---------------------------------------
+
+
+def _steps(env, params, n, seed=0):
+    """``n`` steps of ``env`` at the middle of its action box: each step's
+    reward, measured reward, true reward and whether it was scored."""
+    key = jax.random.PRNGKey(seed)
+    _, state = env.reset(key, params)
+    action = jnp.zeros(env.action_space(params).shape)
+    step = jax.jit(env.step)
+    out = []
+    for k in jax.random.split(key, n):
+        _, state, r, _, _, info = step(k, state, action, params)
+        out.append(
+            (r, info["measured_reward"], info["raw_reward"], info["scored_step"])
+        )
+    return [np.asarray(x) for x in zip(*out)]
+
+
+def test_a_training_reward_is_the_measured_one_on_the_scores_scenarios():
+    from target_gym import certified
+
+    env, params = make_training("distillation")
+    assert params.names == tuple(certified.weights("distillation"))
+    # distillation's score reads every step and charges no store, so each
+    # step's reward is its measured reward, which reads the analysers' noisy
+    # compositions, so the true reward differs.
+    reward, measured, raw, _ = _steps(env, params, 20)
+    np.testing.assert_array_equal(reward, measured)
+    assert not np.array_equal(reward, raw)
+
+
+def test_a_training_episode_gives_nothing_before_the_scored_window():
+    # hvac's score skips the first 288 steps (its evaluation's unscored_steps).
+    env, params = make_training("hvac")
+    reward, measured, raw, scored = _steps(env, params, 5)
+    assert not scored.any()
+    np.testing.assert_array_equal(reward, 0.0)
+    np.testing.assert_array_equal(measured, 0.0)
+    assert np.all(raw != 0.0)
+
+
+@pytest.mark.parametrize("task", ["hvac", "plane"])
+def test_the_training_environment_observes_a_state_as_its_reset_does(task):
+    # gymnax's contract: get_obs(state, params) is the state's observation,
+    # which a learner reads (Ajax's experts and observers do).
+    env, params = make_training(task)
+    obs, state = env.reset(jax.random.PRNGKey(4), params)
+    np.testing.assert_array_equal(env.get_obs(state, params), obs)
+
+
+def test_the_training_environment_runs_behind_the_gymnasium_api():
+    env = GymnasiumEnv(*make_training("overhead_crane"))
+    obs, _ = env.reset(seed=0)
+    obs2, reward, terminated, truncated, info = env.step(env.action_space.sample())
+    assert obs2.shape == env.observation_space.shape
+    assert reward == pytest.approx(float(info["measured_reward"]))
+    assert "scenario" in info
 
 
 # --- Gymnasium seeding (rl-api-4) ---------------------------------------------
