@@ -52,3 +52,31 @@ def test_rqmc_pairs_a_plant_that_remembers_its_reset_reading_and_agrees_with_mc(
     m = certified.gap("cstr", ref, "normal", plant=pid, method="mc", **kw)
     # Two independent unbiased estimates of one gap: within 4 joint SEs.
     assert abs(q.mean - m.mean) < 4 * math.hypot(q.se, m.se)
+
+
+def test_joint_draws_hold_a_draw_fixed_only_where_every_run_ignores_it():
+    # Oracle: the two logs reset_draws gives on their own, combined by the
+    # rule "inert only where inert on the design and on every plant".
+    params = tg.make_reference("cstr").params("normal")
+    design = certified.reset_draws(get("cstr").make_env(), params)
+    pid = transfer.list_plants("cstr", "dev", 1)[0]
+    p = transfer.plant(pid)
+    plant = certified.reset_draws(p.env, p.apply(params))
+    joint = certified.joint_draws("cstr", tg.make_reference("cstr"), "normal", [pid])
+    assert _inert(joint) == [a and b for a, b in zip(_inert(design), _inert(plant))]
+
+
+@pytest.mark.medium
+def test_samples_laid_on_the_joint_draws_pair_a_plant_that_remembers_its_reading():
+    ref = tg.make_reference("cstr")
+    pid = transfer.list_plants("cstr", "dev", 1)[0]
+    log = certified.joint_draws("cstr", ref, "normal", [pid])
+    kw = dict(method="rqmc", episodes=64, replicates=4, seed=3, draws=log)
+    d = certified.sample("cstr", ref, "normal", **kw)
+    e = certified.sample("cstr", ref, "normal", plant=pid, **kw)
+    g = certified.paired(e, d)
+    # The same quantity as gap's own RQMC pairing on the same points.
+    q = certified.gap("cstr", ref, "normal", plant=pid, method="rqmc",
+                      episodes=64, replicates=4, seed=3)  # fmt: skip
+    assert g.mean == pytest.approx(q.mean, rel=1e-6)
+    assert g.se == pytest.approx(q.se, rel=1e-6)
