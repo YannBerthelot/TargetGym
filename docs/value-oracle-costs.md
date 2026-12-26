@@ -170,14 +170,19 @@ RQMC usable on cement_kiln is an open question for `certified`.
   a probability of 0.28. Six of the eight ratios lie
   above the band, where the reported error is too small. Exploratory, not
   planned: the six high ratios fall on `rqmc` and `rqmc+anti`, on hvac,
-  ph_neutralization, patrol's null policy and plane_sine. Fresh seeds on those
-  tasks would tell whether the pattern is real.
+  ph_neutralization, patrol's null policy and plane_sine. A test fixed before its
+  data then ran on fresh seeds (5000 to 5063, 64 calls per row, on the
+  oracle-v2 code): hvac's and ph_neutralization's references under
+  `rqmc+anti` and patrol's null policy under `rqmc` gave ratios of 1.02,
+  1.09 and 1.03, inside the Bonferroni band 0.78 to 1.24. The pattern did
+  not reproduce, so the lead is not confirmed.
 - **Coverage.** The stated intervals hold the truth at the nominal rate once
   the multiplier is Student's t at the estimator's degrees of freedom. With
   1.96, an RQMC interval holds the truth about 91 % of the time, as Student's
   law with 7 degrees of freedom predicts. For a 95 % interval on an RQMC
-  value, use `scipy.stats.t.ppf(0.975, 7) * se`, about 2.36 standard errors,
-  as the usage examples below do.
+  value, use `v.interval(0.95)`, which takes Student's t on the error's
+  degrees of freedom `v.df`: about 2.36 standard errors for RQMC, as the
+  usage examples below show.
 - **H2, no bias.** 3 of the 340 checks against the truth lie beyond 3. Two are
   RQMC values at 64 episodes, 8 points per net: four_tank's reference at
   z = 3.5 and plane_energy's at 3.4. The same calls at 256 and 1 024 episodes
@@ -587,8 +592,6 @@ episode: `paired` gives the difference with the difference's standard error.
 
 ```python
 # doc: records -- builds a frozen reference
-from scipy import stats
-
 import target_gym as tg
 from target_gym import certified
 
@@ -597,14 +600,14 @@ kw = dict(method="rqmc", episodes=64, seed=0)  # the same points and seeds for b
 expert = certified.sample(task, tg.make_expert(task), scenario, **kw)
 reference = certified.sample(task, tg.make_reference(task), scenario, **kw)
 d = certified.paired(expert, reference)  # expert minus reference
-half = stats.t.ppf(0.975, 7) * d.se  # RQMC's 8 replicates: 7 degrees of freedom
+lo, hi = d.interval(0.95)  # Student's t on d.df, the error's degrees of freedom
 a, b = certified.estimate(expert), certified.estimate(reference)
 print(f"expert {a.mean:.4f} +- {a.se:.4f}, reference {b.mean:.4f} +- {b.se:.4f}")
-print(f"expert - reference = {d.mean:+.5f} +- {half:.5f} (95 %)")
+print(f"expert - reference = {d.mean:+.5f}, 95 % interval [{lo:+.5f}, {hi:+.5f}]")
 ```
 
-The interval uses Student's t with 7 degrees of freedom, because an RQMC error
-comes from 8 replicates. With 1.96 instead, a 95 % interval holds the truth
+`interval` uses Student's t on `d.df`: 7 degrees of freedom for an RQMC error,
+since an RQMC error comes from 8 replicates, so about 2.36 standard errors. With 1.96 instead, a 95 % interval holds the truth
 about 91 % of the time. With `method="mc"`, the error has one degree of freedom
 fewer than the episodes, and 1.96 is right.
 
@@ -617,21 +620,24 @@ compiles nothing.
 ```python
 # doc: records -- builds a frozen reference
 import numpy as np
+from scipy import stats
 
 import target_gym as tg
 from target_gym import certified
 
 policy = tg.make_reference("cstr")
 ev = certified.Evaluator("cstr", policy, None, scenarios=["normal"], episodes=64)
-means, ses = [], []
+means, ses, df = [], [], 0
 for seed in range(50):
     v = ev(None, seed=seed)["design"]
     means.append(v.mean)
     ses.append(v.se)
+    df += v.df  # independent calls: the calls' degrees of freedom add up
     mean, se = np.mean(means), np.sqrt(np.sum(np.square(ses))) / len(ses)
     if len(means) >= 2 and se <= 0.001 * abs(mean):  # 0.1 % of the value
         break
-print(f"{mean:.5f} +- {se:.5f} after {len(means)} calls of 64 episodes")
+half = stats.t.ppf(0.975, df) * se
+print(f"{mean:.5f} +- {half:.5f} (95 %) after {len(means)} calls of 64 episodes")
 ```
 
 Stopping on an estimated error favours calls whose error came out small by
