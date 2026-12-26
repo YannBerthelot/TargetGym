@@ -2,14 +2,14 @@
  "task": "plane3d_racetrack",
  "commit": "a096ea38894fe20ce29a4bfbbe3965742598095d",
  "v1_parts": {
-  "plant": "c22fdb13874beee7",
-  "reference": "30cb1f1d59b8cfaf",
-  "scoring": "65398b8a55d4d0f7"
+  "plant": "6d8dce24b2164a4c",
+  "reference": "e433331ef3be4991",
+  "scoring": "0c4a762479eed67d"
  },
  "transfer_parts": {
   "catalogue": "727f5873c1c9eec5",
-  "hidden": "f657b6660dd8f1c9",
-  "reference": "dcabdbde56f7e14b"
+  "hidden": "1c10a1e39b061b63",
+  "reference": "e613578106f82210"
  },
  "design": {
   "reference": {

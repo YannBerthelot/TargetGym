@@ -133,7 +133,10 @@ A task is proven when two things hold. First, every stamp of it that moved
 was moved only by changed files that a compared part runs. Second, those parts
 are identical at both trees. A stamp moved by a file that no part runs (a
 recorder script, a record) refuses the task, and so does a change to any
-record. Such a task is bumped as before.
+record. Such a task is bumped as before. A change to the hasher itself
+(`src/target_gym/provenance.py`) moves every stamp with no code edit, so each
+task is then compared on every part it has, and any other changed module must
+be one that a compared part runs.
 
 `scripts/prove_identity.py restamp <name>` then applies the proof
 (`src/target_gym/data/identity_proofs/<name>.json`). It replaces each moved

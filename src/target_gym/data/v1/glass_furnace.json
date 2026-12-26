@@ -3,10 +3,21 @@
   "frozen": "2026-12-14",
   "id": "TargetGym/glass_furnace-v1",
   "parts": {
-    "plant": "9158918d659d4975",
-    "reference": "bbbf3653a6658393",
-    "scoring": "169116386f19a2de"
+    "plant": "1ce0b12af0dd7f6b",
+    "reference": "bb0d6b0f2ae0b718",
+    "scoring": "31c12bf246a2bdb3"
   },
+  "restamps": [
+    {
+      "on": "2026-12-26",
+      "parts": {
+        "plant": "9158918d659d4975",
+        "reference": "bbbf3653a6658393",
+        "scoring": "169116386f19a2de"
+      },
+      "proof": "digest-v2"
+    }
+  ],
   "scoring": {
     "evaluation": {
       "edge_charge": null,

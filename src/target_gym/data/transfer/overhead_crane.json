@@ -2,14 +2,14 @@
  "task": "overhead_crane",
  "commit": "cc4758ac59bd6ea744e48f9d98c417b4eaef57d0",
  "v1_parts": {
-  "plant": "43a554834eb11fd0",
-  "reference": "0fc5b73087c148d3",
+  "plant": "7b41af95b90dce3b",
+  "reference": "142a9fdb98125270",
   "scoring": "77df9b679e6c550c"
  },
  "transfer_parts": {
   "catalogue": "997843137d30dc08",
-  "hidden": "1e27c3fb42e10bcb",
-  "reference": "dca5705e3fa8bd1d"
+  "hidden": "fb2f23eb7b145b1a",
+  "reference": "526c8e2f6d4ba391"
  },
  "design": {
   "reference": {

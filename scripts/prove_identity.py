@@ -23,7 +23,10 @@ interpreter (so on one JAX and one XLA):
 
 A task is proven when each of its stamps that moved was moved only by changed
 files that a compared part runs (``cover``), and those parts are identical.
-A stamp moved by a file no part runs (a recorder script, data) is refused.
+A stamp moved by a file no part runs (a recorder script, data) is refused. A
+change to the hasher (``provenance.py``) moves every stamp with no code edit;
+the task is then compared on every part it has, and any other changed module
+must be one a compared part runs.
 
     python scripts/prove_identity.py prove --base int/amendment3 --label NAME
     python scripts/prove_identity.py restamp NAME
@@ -78,6 +81,9 @@ _SHARED_DIRS = {"oracles": "oracle", "observing": "mpc_line", "reference": "refe
 _PHYSICS = {"base.py", "utils.py", "integration.py", "reward.py", "tables.py"}
 _PHYSICS |= {"scenarios.py"}
 _NOT_TASKS = {"data", "experts", "runners", "transfer"}
+#: The module that computes every stamp: a change to it moves them all with no
+#: code edit, so a task is then compared on every part it has.
+HASHER = "src/target_gym/provenance.py"
 
 
 def cover(path: str) -> str | None:
@@ -346,8 +352,20 @@ def stamps(task: str, tree: pathlib.Path) -> tuple[dict, dict]:
     return values, feeds
 
 
+def _progress(done: int) -> None:
+    """Tell labd how far the proof has come, when it runs there: ``PROVE_AT``
+    holds this dump's offset and the proof's total."""
+    path, at = os.environ.get("LAB_PROGRESS"), os.environ.get("PROVE_AT")
+    if path and at:
+        offset, total = map(int, at.split(","))
+        tmp = pathlib.Path(f"{path}.tmp")
+        tmp.write_text(json.dumps({"done": offset + done, "total": total}))
+        os.replace(tmp, path)
+
+
 def dump(tasks, parts: dict) -> dict:
-    """Stamps, programs and the episodes ``parts[task]`` asks for, by task."""
+    """Stamps and programs by task; with ``parts``, only the episodes
+    ``parts[task]`` asks for."""
     import jax
 
     import target_gym
@@ -356,12 +374,15 @@ def dump(tasks, parts: dict) -> dict:
     tree = pathlib.Path(target_gym.__file__).resolve().parents[2]
     out = {"meta": {"jax": jax.__version__, "python": sys.version.split()[0]}}
     out["tasks"] = {}
-    for task in tasks:
+    for done, task in enumerate(tasks):
         spec = registry.get(task)
-        values, feeds = stamps(task, tree)
-        row = {"stamps": values, "feeds": feeds, "programs": programs(spec)}
-        row["programs"] |= episodes(spec, set(parts.get(task, ())))
+        if parts:
+            row = {"programs": episodes(spec, set(parts.get(task, ())))}
+        else:
+            values, feeds = stamps(task, tree)
+            row = {"stamps": values, "feeds": feeds, "programs": programs(spec)}
         out["tasks"][task] = row
+        _progress(done + 1)
     return out
 
 
@@ -371,7 +392,18 @@ def dump(tasks, parts: dict) -> dict:
 def verdict(base: dict, head: dict, changed) -> dict:
     """``{task: result}``: which stamps moved, the parts they need, whether
     those parts are identical, and why a task is refused."""
-    out = {}
+    out, hasher = {}, HASHER in changed
+    # With every stamp moved, a stamp moved for another reason cannot be told
+    # apart, so each other changed module must be one a compared part runs.
+    loose = [
+        f
+        for f in changed
+        if hasher
+        and f != HASHER
+        and f.startswith("src/")
+        and f.endswith(".py")
+        and cover(f) is None
+    ]
     for task, b in base["tasks"].items():
         h = head["tasks"].get(task, {"stamps": {}, "feeds": {}, "programs": {}})
         kinds = sorted(set(b["stamps"]) | set(h["stamps"]))
@@ -387,13 +419,22 @@ def verdict(base: dict, head: dict, changed) -> dict:
                 parts.add(PRIMARY[root])
             feeds = set(b["feeds"].get(kind, ())) | set(h["feeds"].get(kind, ()))
             hit = [f for f in changed if f in feeds]
-            if not hit:
+            if not hit and not hasher:
                 reasons.append(f"{kind} moved, but no changed file feeds it")
             for f in hit:
                 if cover(f) is None:
                     reasons.append(f"{kind} is fed by {f}, which no part runs")
                 else:
                     parts.add(cover(f))
+        if moved:
+            reasons += [
+                f"{f} changed beside the hasher, and no part runs it" for f in loose
+            ]
+        if hasher and moved:
+            names = set(b["programs"]) | set(h["programs"])
+            parts |= {
+                PART_OF[n.split("/")[0]] for n in names if n.split("/")[0] in PART_OF
+            }
         compared, differs = {}, []
         for part in sorted(parts):
             names = sorted(
@@ -524,10 +565,10 @@ def _changed(base: str) -> list[str]:
     return sorted(set(files))
 
 
-def _run_dump(src: pathlib.Path, out: pathlib.Path, tasks, parts) -> dict:
+def _run_dump(src: pathlib.Path, out: pathlib.Path, tasks, parts, at) -> dict:
     cmd = [sys.executable, __file__, "dump", "--src", str(src), "--out", str(out)]
     cmd += ["--tasks", *tasks, "--parts", json.dumps(parts)]
-    env = {**os.environ, "JAX_PLATFORMS": "cpu"}
+    env = {**os.environ, "JAX_PLATFORMS": "cpu", "PROVE_AT": "%d,%d" % at}
     subprocess.run(cmd, check=True, env=env)
     return json.loads(out.read_text())
 
@@ -551,18 +592,20 @@ def prove(base: str, label: str, tasks) -> dict:
                              check=True, capture_output=True).stdout  # fmt: skip
         (tmp / "base").mkdir()
         subprocess.run(["tar", "-x", "-C", str(tmp / "base")], input=tar, check=True)
-        b = _run_dump(tmp / "base" / "src", tmp / "b.json", tasks, {})
-        h = _run_dump(ROOT / "src", tmp / "h.json", tasks, {})
+        n = len(tasks)
+        b = _run_dump(tmp / "base" / "src", tmp / "b.json", tasks, {}, (0, 2 * n))
+        h = _run_dump(ROOT / "src", tmp / "h.json", tasks, {}, (n, 2 * n))
         first = verdict(b, h, changed)
         need = {t: [p for p in r["parts"] if p in EPISODES] for t, r in first.items()}
         need = {t: p for t, p in need.items() if p}
         if need:
-            more = list(need)
-            for row, src, name in (
-                (b, tmp / "base" / "src", "b2"),
-                (h, ROOT / "src", "h2"),
+            more, m = list(need), len(need)
+            for row, src, name, offset in (
+                (b, tmp / "base" / "src", "b2", 2 * n),
+                (h, ROOT / "src", "h2", 2 * n + m),
             ):
-                extra = _run_dump(src, tmp / f"{name}.json", more, need)
+                at = (offset, 2 * n + 2 * m)
+                extra = _run_dump(src, tmp / f"{name}.json", more, need, at)
                 for t in more:
                     row["tasks"][t]["programs"] |= extra["tasks"][t]["programs"]
     dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", "src"], cwd=ROOT,
