@@ -443,7 +443,8 @@ def v1_section(name: str) -> str | None:
     if not rec or rec["parts"] != v1.manifest(name)["parts"]:
         return None
     unit = json.loads((CARDS / f"{name}.json").read_text())["unit"]
-    names = list(v1.manifest(name)["scoring"]["scenarios"])
+    scoring = v1.manifest(name)["scoring"]
+    names = list(scoring["scenarios"])
     got = scorecard.lines(name)
     room = ROOM
     if got["room"] != charter.NOT_MEASURED:
@@ -457,7 +458,7 @@ def v1_section(name: str) -> str | None:
         [
             _expert(name),
             "",
-            *_baselines(name, rec, unit, names),
+            *_baselines(name, rec, unit, names, scoring["seeds"]),
             "",
             room,
             "",
@@ -597,10 +598,7 @@ def page(name: str, spec, recorded: dict) -> tuple[str, str]:
 
     from target_gym.runners.runners import _tracked_labels
 
-    try:
-        labels = _tracked_labels(env, len(tracked))
-    except Exception:
-        labels = []
+    labels = _tracked_labels(env, len(tracked))
 
     title = display_name(name)
     video = _video(name)
