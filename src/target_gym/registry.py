@@ -597,9 +597,11 @@ _SPECS: tuple[EnvSpec, ...] = (
         make_pid=_pid("make_plane_pid_controller", module="target_gym.plane.experts"),
         make_mpc=None,
         baselines_note=(
-            "No oracle ships: the shipped planner still plans the earlier "
-            "quadratic cost, not the scored +-65 ft and +-10 kt bands "
-            "(plane/PHYSICS.md), so plane's room is not measured."
+            "No full-state oracle ships: the shared 2D planner still plans the "
+            "earlier quadratic cost, not the scored +-65 ft and +-10 kt bands "
+            "(plane/PHYSICS.md). The room comes from the observation-only MPC "
+            "the v1 record runs; the card gives every line "
+            "(docs/cards/plane.md)."
         ),
         tuned_gains_key="plane",
         oracle_data=_shared_oracle("plane"),
@@ -754,9 +756,8 @@ _SPECS: tuple[EnvSpec, ...] = (
         baselines_note=(
             "No MPC is registered: the one the v1 record runs plans two set "
             "points of the expert's own loops from the estimator's belief "
-            "(plane3d/oracle_hold.py, scripts/record_v1.py), and saves 2.95 % "
-            "[2.66 %, 3.24 %] of the expert's fuel; the card gives every line "
-            "(docs/cards/plane3d_racetrack.md)."
+            "(plane3d/oracle_hold.py, scripts/record_v1.py); the card gives "
+            "its saving and every other line (docs/cards/plane3d_racetrack.md)."
         ),
         disturbance_fields=("gust_x", "gust_y", "gust_z"),
         disturbance_overrides={
