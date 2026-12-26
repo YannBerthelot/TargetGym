@@ -9,11 +9,32 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### Changed
+
+- `certified.gap(task, policy, scenario, plant=plant)` takes the plant by
+  name, as `certified.value` does. The 0.9 form `gap(task, policy, plant,
+  scenario)` still runs, with a DeprecationWarning.
+- `certified.AUTO` is set from measured comparisons
+  (`evidence/certified_compare`); `wind_turbine`'s default is now `"mc"`, so
+  its value carries a standard error. Defaults also move on `plane`,
+  `plane3d_racetrack`, `battery`, `boiler_drum`, `unstable_cstr`,
+  `glass_furnace` and `ph_neutralization`'s bad_day. Upgrade note: a value
+  on `method="auto"` for these tasks runs another estimator than in 0.9; pass
+  the 0.9 method by name to reproduce a 0.9 number.
+- RQMC values draw each replicate from its own block of seeds, so a suite's
+  error comes from aligned per-replicate sums; RQMC numbers differ from 0.9's
+  within their error.
+
 ### Added
 
 - `tg.cite(task)`: what a result on a task cites, with the package version
   beside it. A frozen task gives its Gymnasium ID, as `v1.gym_id` gives it;
   any other task gives its development stamp, written `<task>-dev<N>`.
+- `episodes={scenario: n}` in `certified.value`, `gap` and `Evaluator`.
+- `certified.combine`, `certified.ratio` and `certified.across`: sums,
+  ratios (a saving is `1 - ratio`) and family means over sampled plants, with
+  aligned standard errors and degrees of freedom.
+
 - A frozen task whose tree moved is frozen as the task's next version with
   `scripts/freeze_v1.py <task> --next-version`, in
   `src/target_gym/data/v1/<task>-v<n>.json`. The new version retires the old
@@ -24,6 +45,12 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   `v1.superseded()` lists the retired manifests.
 
 ### Fixed
+
+- An antithetic pair mirrors its first reading too, so a reading held across
+  steps keeps one draw in both rollouts.
+- A reset draw counts as observation-only only if moving it leaves the reset
+  state unchanged; under RQMC a hidden plant pairs with the design model on
+  the draws inert on both.
 
 - `overhead_crane` renders its clip, and `env.save_video` works on it. Every
   environment now takes `save_video` from `RegistryExperts`, which no
