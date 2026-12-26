@@ -252,10 +252,24 @@ def vle(x, params: DistillationParams):
     return params.alpha * x / (1.0 + (params.alpha - 1.0) * x)
 
 
-def flows(L, V, params: DistillationParams, F=None):
-    """Product flows from the overall balance, kept physical by clipping D."""
+def reflux(L, V, params: DistillationParams, F=None):
+    """The reflux the drum can return for a command ``L`` at boilup ``V``.
+
+    The reflux drum's holdup is fixed, so what it condenses, ``V``, leaves it as
+    reflux and distillate. The distillate draw stays within ``D_min`` and
+    ``D_max``, and no larger than the feed, so the bottoms never flow backwards
+    at steady state: past those limits the reflux, not the balance, gives way
+    (audit tasks-process-2)."""
     F = params.F if F is None else F
-    D = jnp.clip(V - L, params.D_min, params.D_max)
+    return jnp.clip(L, V - jnp.minimum(params.D_max, F), V - params.D_min)
+
+
+def flows(L, V, params: DistillationParams, F=None):
+    """Product flows from the drum's and the column's balances: the
+    distillate is the boilup less the reflux the drum returns (``reflux``), the
+    bottoms the feed less the distillate."""
+    F = params.F if F is None else F
+    D = V - reflux(L, V, params, F)
     B = F - D
     return D, B
 
@@ -271,10 +285,11 @@ def compute_velocity(position, action, zF, params: DistillationParams, F=None):
     F = p.F if F is None else F
     x, liquid = position[:N_STAGES], position[N_STAGES:]
     L, V = action
-    D, _ = flows(L, V, p, F)
+    L = reflux(L, V, p, F)
+    D = V - L
     # The reboiler's level loop passes on what arrives, so bottoms follows the
-    # cascade, within the range ``flows`` keeps D in.
-    B = jnp.clip(liquid[0] - V, F - p.D_max, F - p.D_min)
+    # cascade, and never flows backwards.
+    B = jnp.maximum(liquid[0] - V, 0.0)
     y = vle(x, p)
 
     # Interior trays: liquid down from above, vapour up from below, and the
@@ -288,7 +303,7 @@ def compute_velocity(position, action, zF, params: DistillationParams, F=None):
     dx_trays = (dMx - x[1:-1] * dM) / tray_holdup(liquid, p)
 
     dx_reboiler = (liquid[0] * x[1] - V * y[0] - B * x[0]) / p.M_reboiler
-    dx_condenser = (V * y[-2] - (L + D) * x[-1]) / p.M_condenser
+    dx_condenser = (V * y[-2] - (L + D) * x[-1]) / p.M_condenser  # L + D = V
 
     velocity = [jnp.array([dx_reboiler]), dx_trays, jnp.array([dx_condenser])]
     return jnp.concatenate(velocity + [dM / p.tau_L]), None
@@ -347,6 +362,8 @@ def compute_next_state(
     # physics (a converged solution never leaves [0, 1]).
     new_x = jnp.clip(new_position[:N_STAGES], 0.0, 1.0)
     liquid = new_position[N_STAGES:]
+    # The reflux the drum returned, which the reflux meter reads.
+    L = reflux(L, V, p, F)
 
     return (
         state.replace(

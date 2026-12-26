@@ -909,7 +909,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "that reads only the observation instead."
         ),
         tuned_gains_key="cstr",
-        version=8,
+        version=10,
         scenarios=_scenarios(
             "cstr_scenarios", module="target_gym.pc_gym.cstr.scenarios"
         ),
@@ -975,7 +975,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         # The buffer flow's OU innovation, zeroed for the oracle, which rolls
         # the simulator and would otherwise plan on one seed's draws.
         noise_fields=("q2_noise_std",),
-        version=6,
+        version=7,
         # On the shared solver: declaring its data puts it in the oracle's fingerprint alone.
         oracle_data=_shared_oracle("ph_neutralization"),
         scenarios=_scenarios(
@@ -1003,7 +1003,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         # of the analyser-fed expert. The column is the slowest environment per
         # step (80 states, 16 substeps for stability).
         tuned_gains_key="distillation",
-        version=9,
+        version=10,
         scenarios=_scenarios(
             "distillation_scenarios", module="target_gym.pc_gym.distillation.scenarios"
         ),
@@ -1073,7 +1073,7 @@ _SPECS: tuple[EnvSpec, ...] = (
     EnvSpec(
         name="cement_kiln",
         group="industrial",
-        version=6,
+        version=7,
         env_factory=_cement_kiln,
         params_cls=_LazyParams("target_gym.cement_kiln.env", "CementKilnParams"),
         make_pid=_pid(
@@ -1180,7 +1180,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         make_mpc=_mpc(
             "make_unstable_cstr_mpc", module="target_gym.pc_gym.unstable_cstr.oracle"
         ),
-        version=8,
+        version=9,
         tuned_gains_key="unstable_cstr",
         oracle_data=_shared_oracle("unstable_cstr"),
         scenarios=_scenarios(
@@ -1223,7 +1223,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         noise_fields=("demand_sigma",),
         # No fingerprint_sources: the package imports only itself and the shared
         # plumbing.
-        version=5,
+        version=6,
         scenarios=_scenarios(
             "compressor_surge_scenarios", module="target_gym.compressor_surge.scenarios"
         ),

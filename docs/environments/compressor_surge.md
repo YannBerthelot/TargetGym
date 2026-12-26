@@ -19,7 +19,7 @@ env, params = tg.make("compressor_surge")
 | Observation space | `Box((8,))` |
 | Tracked variable(s) | header pressure (kPa) |
 | Episode length | 1200 steps of 0.1 s (2 min) |
-| Cite as | `compressor_surge-v5` |
+| Cite as | `compressor_surge-v6` |
 | Status | Under review, not scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/compressor_surge/PHYSICS.md) |
 
@@ -66,11 +66,11 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Starting state
 
-`reset` samples the initial condition and the target; state has 20 fields.
+`reset` samples the initial condition and the target; state has 21 fields.
 
 ## Episode end
 
-**Termination.** None by default. Leaving the operating envelope trips the plant: the step that leaves it is charged the trip cost and sets `info["tripped"]` and `info["trip_cost"]`, and the plant restarts as `reset_env` would while the episode clock keeps running. Episodic use is optional: with `continuing = False` the plant is lost and `terminated` is raised on that step instead. The counted-surge trip [C5; C3, p. 3]: ``surge_trip_count`` surges within ``surge_window``. A NaN fails the comparison, so a non-finite proposal trips. No trip on the line itself: crossing it is the start of a surge, which is counted when the flow reverses. See [Reward shaping](../reward-shaping.md#failure).
+**Termination.** None by default. Leaving the operating envelope trips the plant: the step that leaves it is charged the trip cost and sets `info["tripped"]` and `info["trip_cost"]`, and the plant restarts as `reset_env` would while the episode clock keeps running. Episodic use is optional: with `continuing = False` the plant is lost and `terminated` is raised on that step instead. The counted-surge trip [C5; C3, p. 3]: ``surge_trip_count`` surges within ``surge_window``, since the last restart: the protection is reset with the machine, so the surges that tripped it do not trip it again (``trip_reset_time``). The counter (``surge_count``) still reads them. A NaN fails the comparison, so a non-finite proposal trips. No trip on the line itself: crossing it is the start of a surge, which is counted when the flow reverses. See [Reward shaping](../reward-shaping.md#failure).
 
 **Truncation.** After 1200 steps.
 

@@ -11,7 +11,10 @@ Contract:
 - a grade change leaves a running upset to run to its own return;
 - a stream starts on either grade with chance 1/2, the grades' long-run law, in
   established operation at it (S1);
-- a trip keeps the grade, and the plant restarts in established operation at it;
+- a trip keeps the grade, and the plant restarts in established operation at it,
+  for the feed it then meets: the wander now and a running upset's warming, lost
+  efficiency and flow, so its three balances are at rest there (audit
+  tasks-process-4, unstable_cstr-v2);
 - grades change about twice a month [ST5] and a transition takes 50 min to
   3 h 5 min [ST4]: the regime is the transition, so its share of time times its
   rate is 2 a month, its dwell lies in that range, and it brings one move a
@@ -34,7 +37,7 @@ import numpy as np
 import pytest
 
 from target_gym import scenarios
-from target_gym.pc_gym.unstable_cstr.env import events
+from target_gym.pc_gym.unstable_cstr.env import compute_velocity, events, wander_second
 from target_gym.registry import REGISTRY
 from target_gym.stream import StreamEnv, make_stream
 
@@ -167,6 +170,29 @@ def test_a_trip_keeps_the_grade_and_restarts_the_plant_on_it():
         T, target = _restarts(state, normal)
         np.testing.assert_allclose(target, grade, atol=1e-4)
         np.testing.assert_allclose(T, grade, atol=1e-3)
+
+
+def test_a_trip_restarts_at_rest_for_the_feed_and_the_upset_it_meets():
+    p = _params("normal").replace(
+        feed_T_step=5.0, efficiency_drop=0.2, feed_flow_step=0.1
+    )
+    state = _at_rest(p).replace(time=jnp.int32(2000), feed_phase=jnp.asarray(1.0))
+    state = STREAM.env.start_event(state, jax.random.PRNGKey(1), p)
+    state = state.replace(time=jnp.int32(2600), T=jnp.asarray(p.T_trip + 5.0))
+    action = STREAM.env.initial_action(state, p)
+    _, r, _, _, info = STEP(jax.random.PRNGKey(2), state, action, p)
+    assert bool(info["tripped"])
+    second = r.time * p.delta_t
+    target, T_f, f, scale = events(r, p, second, wander_second(r, p))
+    np.testing.assert_allclose(float(r.T), float(target), atol=1e-4)
+    rates, _ = compute_velocity(
+        jnp.array([r.I, r.M, r.T]), r.I_f, p, extra=(T_f, f, scale)
+    )
+    # Each balance at rest against its own terms' scale: the feed's renewal of
+    # each quantity, x / tau, sets it.
+    tau = float(p.rho * p.V / (p.feed_mass * scale))
+    scales = np.array([float(r.I_f), float(p.rho / p.mw), float(r.T)]) / tau
+    np.testing.assert_allclose(np.asarray(rates) / scales, 0.0, atol=1e-4)
 
 
 def test_grades_change_twice_a_month_and_a_transition_takes_one_to_three_hours():

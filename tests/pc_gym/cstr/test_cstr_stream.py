@@ -7,9 +7,14 @@ Contract:
   still lasts ``cooling_loss`` minutes; a setpoint move ramps over
   ``setpoint_ramp`` minutes both ways (version 8);
 - the feed's daily cycle repeats exactly, however long the plant has run;
-- a stream starts with no event of the window: only the stream starts events.
+- a stream starts with no event of the window: only the stream starts events;
+- a trip restarts the plant in established production for the world it then
+  meets (audit tasks-process-4, cstr-v2): on the setpoint now, with the feed's
+  temperature now and an active event's feed strength and rate constant, so the
+  three balances are at rest there.
 
-Oracles: the scenario's declared sizes and hold, and the cycle's period in steps.
+Oracles: the scenario's declared sizes and hold, the cycle's period in steps, and
+the balances' time derivatives, zero at an established point.
 """
 
 from __future__ import annotations
@@ -85,3 +90,33 @@ def test_a_stream_starts_without_the_window_s_event():
     )[1]
     # The window would move the setpoint 2 K between minutes 30 and 150.
     np.testing.assert_allclose(np.asarray(setpoints), params.T_setpoint, atol=1e-4)
+
+
+def test_a_trip_restarts_in_established_production_for_the_world_it_meets():
+    from target_gym.pc_gym.cstr.env import compute_velocity, events
+
+    stream, _ = _stream_and_params("normal")
+    env = stream.env
+    p = stream.default_params.replace(
+        setpoint_step=2.0, k0_drop=0.2, k0_decay=0.0, feed_rise=0.1, continuing=True
+    )
+    _, s = env.reset_env(jax.random.PRNGKey(0), p)
+    # Mid-day on another feed phase, deep in an event that moved the setpoint,
+    # cut the rate constant and strengthened the feed; the reactor past its trip.
+    s = s.replace(time=jnp.int32(800), feed_phase=jnp.asarray(2.0))
+    s = env.start_event(s.replace(time=jnp.int32(400)), jax.random.PRNGKey(1), p)
+    s = s.replace(time=jnp.int32(800), T=jnp.asarray(p.T_trip + 5.0))
+    _, r, _, _, info = env.step_env(
+        jax.random.PRNGKey(2), s, env.initial_action(s, p), p
+    )
+    assert bool(info["tripped"])
+    target, Caf, k0, _ = events(r, p, r.time * p.delta_t)
+    np.testing.assert_allclose(float(r.T), float(r.target_T), atol=1e-4)
+    rates = compute_velocity(
+        jnp.array([r.C_a, r.T, r.T_j]),
+        jnp.array([r.F_w, r.q]),
+        p,
+        extra=(r.T_feed, Caf, k0),
+    )[0]
+    # Each balance at rest, to float32 rounding of its terms (mol/L/min, K/min).
+    np.testing.assert_allclose(np.asarray(rates), 0.0, atol=1e-4)

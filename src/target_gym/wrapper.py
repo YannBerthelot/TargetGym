@@ -287,9 +287,7 @@ def MeasuredReward(env):
     """``env`` with ``info["measured_reward"]`` as its reward: the cost a plant
     computes from its own sensors, which a learner trains on (docs/rl-protocol.md,
     section 2). ``tg.score`` reads the true reward, kept as
-    ``info["raw_reward"]``. cstr's measured reward is an exception: it still
-    reads the reactant concentration and the feed strength, which the plant
-    does not measure.
+    ``info["raw_reward"]``.
 
     ``env`` is ``tg.make``'s gymnax environment (``reset``/``step`` with a key
     and params, jittable) or a Gymnasium one (``tg.make_gymnasium``)::

@@ -136,7 +136,10 @@ overdosing. The policy reads both stages' pH probes, its two valves, the
 influent flow, the time spent outside the permit and the diversion basin's
 level. The buffer flow and the acid strength are hidden. Each step is charged,
 in litres of reagent, the reagent used, the time outside the permit, and the
-effluent diverted while the discharge is below pH 5. One excursion longer than
+effluent diverted while the discharge is below pH 5, on the metered flows (the
+influent and both valves; the unmetered buffer stream, about 2 % of the outflow
+at nominal, is not charged, so a measured reward can compute the cost; audit
+tasks-process-3, ph_neutralization-v7). One excursion longer than
 60 min, or an overrun basin, is a violation and is charged as a restart.
 Most of the room between the reference and the ceiling comes from where the set
 point sits, not from riding the disturbances. The reference holds pH 6.45, the
@@ -177,7 +180,7 @@ drawn within its size, ramped over 10 min.
 |---|---|---|
 | `normal` | buffer drift only | [P5, p. 1]; [P2] |
 | `bad_day` | acid strength and influent flow together, each +-20 %, the flow metered | [P3, p. 8]; acid [P3, p. 4]; flow [P3, Figure 2] |
-| `buffer_loss` | buffering falls away (nominal buffer 0) | [P1]; [P2] |
+| `buffer_loss` | buffering falls away: no buffer flow and no wander of one, from the reset on (until ph_neutralization-v7 the wander, clipped at 0, kept a mean of 0.28 mL/s against the nominal 0.55) | [P1]; [P2] |
 
 **The evaluation cut**: a scenario stays only if removing it
 would hide a named behaviour or change which controller looks better. Each kept

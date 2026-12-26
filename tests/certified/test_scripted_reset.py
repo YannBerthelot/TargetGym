@@ -121,6 +121,19 @@ def test_a_held_reading_keeps_its_reset_reading_at_step_1(task):
             m1 = np.asarray(field(measured_state(env, s1, params)))
             i = slice(None) if r.index is None else r.index
             np.testing.assert_array_equal(m1[i], m0[i], err_msg=f"{r.field}[{i}]")
+        elif isinstance(r, FieldReading) and r.interval > 0:
+            # A field read with noise held over its interval (cstr's lab): the
+            # reading less the plant's field is the same draw at step 1.
+            field = operator.attrgetter(r.field)
+            i = slice(None) if r.index is None else r.index
+
+            def noise(s):
+                seen = np.atleast_1d(field(measured_state(env, s, params)))
+                return seen[i] - np.atleast_1d(field(s))[i]
+
+            np.testing.assert_allclose(
+                noise(s1), noise(s0), atol=1e-6, err_msg=f"{r.field}[{i}]"
+            )
         else:
             pytest.fail(f"{task}: held reading {stream} ({r}) is of a kind unchecked")
 

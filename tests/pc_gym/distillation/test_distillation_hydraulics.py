@@ -3,7 +3,10 @@
 Contract, from Skogestad's 1997 tutorial and ``colamod.m``, not the code: 39 trays
 lag by taul = 0.063 min with lambda = 0, so reflux reaches the reboiler after
 2.46 min (section 4.1, figure 4); the LV RGA nears 1 above 0.41 rad/min (4.7.3);
-the steady gains are eq. 31. Moving holdup conserves the light component. Ours:
+the steady gains are eq. 31. Moving holdup conserves the light component, and
+the drums hold theirs: the condenser passes on what it condenses (reflux plus
+distillate is the boilup) and the bottoms never flow backwards, anywhere in the
+flow box and at either feed step (audit tasks-process-2, distillation-v10). Ours:
 every target holds inside the flow limits at feeds within two sigma, and RK4's
 real-axis limit, 2.785, holds across the flow box.
 """
@@ -26,6 +29,7 @@ from target_gym.pc_gym.distillation.env import (
     DistillationParams,
     compute_next_state,
     compute_velocity,
+    flows,
     steady_liquid,
     tray_holdup,
 )
@@ -122,6 +126,66 @@ def test_moving_holdup_conserves_the_light_component():
         change = float(trays + P.M_reboiler * dx[0] + P.M_condenser * dx[-1])
         out = float((V0 - L0) * x[-1] + (flow[0] - V0) * x[0])
     assert change == pytest.approx(P.F * 0.5 - out, abs=1e-9)
+
+
+CORNERS = list(
+    itertools.product((P.L_min, P.L_max), (P.V_min, P.V_max), (0.8, 1.0, 1.2))
+)
+
+
+@pytest.mark.parametrize("L, V, F", CORNERS)
+def test_the_condenser_passes_on_what_it_condenses_across_the_flow_box(L, V, F):
+    """The reflux drum's holdup is fixed, so what leaves it, the reflux the
+    plant records and the distillate, is the boilup; the distillate is inside its
+    limits and no more than the feed, so the bottoms are not negative."""
+    p = P.replace(F=F)
+    _, s = ENV.reset_env(KEY, p)
+    raw = jnp.array(
+        [
+            2.0 * (L - p.L_min) / (p.L_max - p.L_min) - 1.0,
+            2.0 * (V - p.V_min) / (p.V_max - p.V_min) - 1.0,
+        ]
+    )
+    new = compute_next_state(raw, s, p, KEY)[0]
+    D, B = flows(new.L, new.V, p, new.F)
+    assert float(new.L + D) == pytest.approx(float(new.V), abs=1e-6)
+    assert p.D_min - 1e-6 <= float(D) <= min(p.D_max, F) + 1e-6
+    assert float(B) >= 0.0
+    assert float(D + B) == pytest.approx(F, abs=1e-6)
+
+
+@pytest.mark.parametrize("L, V, F", CORNERS)
+def test_the_column_conserves_moles_and_the_light_component_across_the_box(L, V, F):
+    """Mid-transient, at the box's corners: the tray holdups change by F - D - B
+    and the light component by F zF - D yD - B xB, with D the distillate the
+    plant reports and B what reaches the reboiler less boilup. The trays carry
+    the recorded reflux's steady flows plus a rise that keeps B positive."""
+    p = P.replace(F=F)
+    _, s = ENV.reset_env(KEY, p)
+    raw = jnp.array(
+        [
+            2.0 * (L - p.L_min) / (p.L_max - p.L_min) - 1.0,
+            2.0 * (V - p.V_min) / (p.V_max - p.V_min) - 1.0,
+        ]
+    )
+    reflux = float(compute_next_state(raw, s, p, KEY)[0].L)
+    rise = 0.05 * np.linspace(1.0, -1.0, TRAYS)
+    with enable_x64():
+        x = jnp.asarray(_NOMINAL_PROFILE, float)
+        flow = steady_liquid(reflux, p) + rise
+        rates = compute_velocity(jnp.concatenate([x, flow]), (L, V), 0.5, p, F)[0]
+        dx, dflow = rates[:N], rates[N:]
+        M = tray_holdup(flow, p)
+        D = float(flows(L, V, p, F)[0])
+        B = float(flow[0] - V)
+        moles = float(jnp.sum(TAUL * dflow))
+        trays = jnp.sum(M * dx[1:-1] + x[1:-1] * TAUL * dflow)
+        light = float(trays + p.M_reboiler * dx[0] + p.M_condenser * dx[-1])
+    assert B >= 0.0
+    assert moles == pytest.approx(F - D - B, abs=1e-9)
+    assert light == pytest.approx(
+        F * 0.5 - D * float(x[-1]) - B * float(x[0]), abs=1e-9
+    )
 
 
 @pytest.mark.parametrize(

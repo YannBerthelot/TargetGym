@@ -16,7 +16,10 @@ Contract, from the owner's picks and the sourced price list
 - a trip costs 24 h of the kiln's nominal clinker at that value, once;
 - each window draws its free-lime limit uniformly in 1.0 to 2.0 %;
 - the heat the kiln holds (solids and lining above ambient) is valued at the
-  coal's fuel and carbon cost per joule, for the edge charge;
+  coal's fuel and carbon cost per joule, for the edge charge, with the solids
+  at the kiln's design holdup: the value reads the kiln's temperatures, not the
+  speed or the feed of the last step, so a last-step speed drop earns nothing
+  (audit tasks-energy-1, cement_kiln-v2);
 - the window is charged that value both ways (owner, 2026-12-07, "Charge both
   ways"): the heat it ends without against its start, and a fuller kiln
   credited, so a fuel cut in the window's last minutes keeps at most the coal
@@ -135,6 +138,16 @@ def test_the_lining_s_heat_is_valued_at_the_coals_cost_per_joule(env, state, par
     assert gained == pytest.approx(
         10.0 * lining_j_per_k * eur_per_j, rel=1e-4
     )  # EUR 30.7
+
+
+def test_the_heat_value_does_not_read_the_last_step_s_speed_or_feed(env, state, params):
+    for rpm, meal in ((2.0, 1.0), (4.5, 1.0), (3.0, 1.3)):
+        moved = state.replace(
+            rpm=jnp.asarray(rpm), raw_meal=state.raw_meal * jnp.asarray(meal)
+        )
+        assert float(env.stored_value(moved, params)) == float(
+            env.stored_value(state, params)
+        )
 
 
 def test_a_colder_kiln_holds_less_value(env, state, params):

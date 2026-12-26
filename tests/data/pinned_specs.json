@@ -490,7 +490,7 @@
   {
     "name": "cstr",
     "group": "process",
-    "version": 8,
+    "version": 10,
     "display_name": "CSTR",
     "params_cls": [
       "target_gym.pc_gym.cstr.env",
@@ -585,7 +585,7 @@
   {
     "name": "ph_neutralization",
     "group": "process",
-    "version": 6,
+    "version": 7,
     "display_name": "pH neutralisation",
     "params_cls": [
       "target_gym.pc_gym.ph_neutralization.env",
@@ -622,7 +622,7 @@
   {
     "name": "distillation",
     "group": "process",
-    "version": 9,
+    "version": 10,
     "display_name": "Distillation",
     "params_cls": [
       "target_gym.pc_gym.distillation.env",
@@ -762,7 +762,7 @@
   {
     "name": "cement_kiln",
     "group": "industrial",
-    "version": 6,
+    "version": 7,
     "display_name": "Cement Kiln",
     "params_cls": [
       "target_gym.cement_kiln.env",

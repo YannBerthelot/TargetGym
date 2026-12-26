@@ -104,7 +104,7 @@ neither is this column.
 | `event_hold` | 480 | min (stream) | ours: how long a feed step holds before the feed returns to nominal (a shift, until the upstream unit's rate or crude is restored); no source gives it; a window never sets it, so its steps hold to the end |
 | `L_min`, `L_max` | 1.85, 3.11 | kmol/min | ours: hold both specs after any sourced feed step, plus 5 % |
 | `V_min`, `V_max` | 2.18, 3.83 | kmol/min | ours: as `L`; flooding [D6] has no figure |
-| `D_min`, `D_max` | 0.1, 0.9 | kmol/min | ours: keeps the balance physical at the box's corners (deviation D5) |
+| `D_min`, `D_max` | 0.1, 0.9 | kmol/min | ours: the distillate draw's limits, where the reflux gives way (deviation D5) |
 | `yD_spec`, `xB_spec` | 0.9857, 0.0143 | - | ours, family: each impurity's spec is Column A's design impurity, 0.01 [D2], over 0.7, as a column is designed 3 sigma inside its spec, 700 against 1,000 ppm [D7] |
 | `delta_t` | 1 | min | cited: the splitter's MPC samples at 1 min [D4, p. 5] |
 | `max_steps_in_episode` | 400 | steps | ours: about two dominant time constants |
@@ -303,8 +303,20 @@ per minute [D4, Table 2]. That is a controller's setting on another column,
 not a plant limit, so it is not imposed. Effect: large coordinated moves are
 possible.
 
-**D5. Distillate clip.** Where `D` clips at the box's corners the balance does
-not close; ours.
+**D5. The reflux gives way at the drum's limits (distillation-v10).** The reflux
+drum's holdup is fixed and the distillate draw stays within 0.1 and 0.9
+kmol/min, and no larger than the feed. Where a command asks more or less, the
+reflux the drum returns gives way (`reflux`): the plant records and reports
+that reflux, and the distillate is the boilup less that reflux, so the drum's and the
+column's balances close everywhere in the flow box and the bottoms never flow
+backwards. Ours: a real drum on level control would run dry or flood there.
+Until distillation-v10 the distillate was clipped while the reflux kept the
+command, a clip that broke the condenser's balance on 53.6 % of the box (V - L under
+0.1 on 25.5 %, over 0.9 on 28.1 %, a 10^6-draw Monte Carlo), and during the
+-20 % feed step the bottoms ran negative on 33.5 % of it, turning the bottoms'
+charges into credits (research-grade audit tasks-process-2, 2026-12-25;
+`tests/pc_gym/distillation/test_distillation_hydraulics.py` checks the balances
+at the box's corners).
 
 **D6. Column A is a model.** Its dead time from reflux to bottoms is 2.5 min;
 the real splitter's is 111 min [D4, G2]. The task is Column A.

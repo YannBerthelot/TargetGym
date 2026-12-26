@@ -1,0 +1,5 @@
+{
+  "fingerprint": "4262850db031cf49",
+  "note": "cstr-v10 re-stamped in place (unreleased): feed_at_rest takes T - T_j from the jacket's balance, the same steady state with five more float32 bits",
+  "stamped": "2026-12-26T10:57:28+00:00"
+}

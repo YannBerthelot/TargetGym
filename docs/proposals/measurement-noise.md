@@ -233,6 +233,7 @@ from a ground test set.
 | `C_a` | cstr, unstable_cstr | 0.0005 | mol/L |  | Online UV-Vis process photometer with flow cell | Provisional | Mapping to 1 mol/L is ours | [link](https://www.ima.co.uk/wp-content/uploads/AA_DS001A_OMA300.pdf) |
 | `T` | cstr, unstable_cstr | 0.04 | K |  | Pt100 RTD with HART head transmitter | Confirmed |  | [link](https://bdih-download.endress.com/file/2c4c2c5496b6c81881df53d319b2e2f5/TI01010TDE_2725-00.pdf) |
 | `T_j` | unstable_cstr | 0.04 | K |  | Pt100 RTD with HART head transmitter | Confirmed |  | [link](https://bdih-download.endress.com/file/2c4c2c5496b6c81881df53d319b2e2f5/TI01010TDE_2725-00.pdf) |
+| `lab_C_a`, `lab_Caf` | cstr | 0.015 | mol/L |  | Lab sample of the reactor and of the feed, once a shift, held 8 h | No source | Since cstr-dev10 (owner, 2026-12-26, "Once a shift, held"); the 8 h interval and the σ, 1 % of the nominal feed strength, are ours and unsourced |  |
 | `x` | first_order | 0.0011 | - |  | None: abstract lag. Smart transmitter class by analogy | Confirmed | Abstract lag; analogy | [link](https://web-material3.yokogawa.com/GS01C31F01-01EN.pdf) |
 | `h1` | four_tank | 0.0005 | m | 1 mm | Guided wave radar level transmitter | Confirmed |  | [link](https://www.emerson.com/documents/automation/73580.pdf) |
 | `h2` | four_tank | 0.0005 | m | 1 mm | Guided wave radar level transmitter | Confirmed |  | [link](https://www.emerson.com/documents/automation/73580.pdf) |

@@ -48,12 +48,18 @@ class ValvePositionState:
     water: float
     feed: float
     started: float
+    #: The last feed command, raw, held while the water reading is lost.
+    last_feed: float = 0.0
 
 
 def valve_position_step(params: ValvePositionParams, state, obs, xp=jnp):
-    """One update. Each integral holds while its valve is limited."""
+    """One update. Each integral holds while its valve is limited. A water
+    reading below the valve's range is no valve position (a cooling loss reads
+    -41.7 %): the valve loop then holds the feed it last asked for, and its
+    integral, until the reading returns."""
     running = state.started > 0
     seen = obs[2] / 50.0 - 1.0
+    lost = obs[2] < 0.0
     T = xp.where(running, state.T + params.alpha * (obs[0] - state.T), obs[0])
     water_0 = xp.where(running, state.water, seen)
     feed_0 = xp.where(running, state.feed, obs[3] / 50.0 - 1.0)
@@ -66,15 +72,21 @@ def valve_position_step(params: ValvePositionParams, state, obs, xp=jnp):
     e_v = params.valve - seen
     valve_integral = state.valve_integral + e_v * params.dt
     wanted = feed_0 + params.Kv * (e_v + valve_integral / params.Tiv)
-    feed = xp.clip(wanted, -1.0, 1.0)
+    held = xp.where(running, state.last_feed, feed_0)
+    feed = xp.where(lost, held, xp.clip(wanted, -1.0, 1.0))
 
     return xp.stack([water, feed]), ValvePositionState(
         T=T,
         integral=xp.where(water == asked, integral, state.integral),
-        valve_integral=xp.where(feed == wanted, valve_integral, state.valve_integral),
+        valve_integral=xp.where(
+            xp.logical_and(feed == wanted, xp.logical_not(lost)),
+            valve_integral,
+            state.valve_integral,
+        ),
         water=water_0,
         feed=feed_0,
         started=xp.ones_like(T),
+        last_feed=feed,
     )
 
 
@@ -111,7 +123,13 @@ def cstr_valve_position(
             valve=2.0 * valve - 1.0,
         ),
         ValvePositionState(
-            T=0.0, integral=0.0, valve_integral=0.0, water=0.0, feed=0.0, started=0.0
+            T=0.0,
+            integral=0.0,
+            valve_integral=0.0,
+            water=0.0,
+            feed=0.0,
+            started=0.0,
+            last_feed=0.0,
         ),
         valve_position_step,
     )

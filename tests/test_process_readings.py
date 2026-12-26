@@ -51,7 +51,9 @@ def _with_rounding(sigma, step):
 
 #: Channel -> its scatter, in the observation's units.
 SCATTER = {
-    "cstr": {0: 0.04, 1: 0.04},
+    # The lab's sample of C_a and of the feed's strength, 0.015 mol/L, ours
+    # (cstr-v2: once a shift, held; owner 2026-12-26).
+    "cstr": {0: 0.04, 1: 0.04, 5: 0.015, 6: 0.015},
     "first_order": {0: 1.1e-3},
     "unstable_cstr": {0: 0.5},
     "distillation": {0: 4e-4, 1: 4e-4, 6: 3e-3 * TRAY_SLOPE},
@@ -84,7 +86,11 @@ EXACT = {
 #: Channels with a scatter of their own arithmetic, tested on their own below.
 DERIVED = {"compressor_surge": (2,)}
 #: Steps between draws of a channel, where that is not every step.
-PERIOD = {"distillation": {0: CYCLE_STEPS, 1: CYCLE_STEPS}}
+PERIOD = {
+    "distillation": {0: CYCLE_STEPS, 1: CYCLE_STEPS},
+    # The lab: once a shift, 8 h of 15 s steps.
+    "cstr": {5: 1920, 6: 1920},
+}
 
 #: A copy of the state with the target exactly on the tracked value, so a
 #: tracking cost on the measured copy is noise alone.

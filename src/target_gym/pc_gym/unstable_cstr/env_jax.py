@@ -8,6 +8,7 @@ from gymnax.environments import environment, spaces
 from target_gym.base import (
     FieldReading,
     actuate,
+    canonical_dtypes,
     canonical_reset,
     finish_step,
     measured_obs,
@@ -22,9 +23,11 @@ from target_gym.pc_gym.unstable_cstr.env import (
     compute_reward_terms,
     draw_grade,
     event_sizes,
+    events,
     feed_temperature,
     get_obs,
     steady_state,
+    wander_second,
 )
 from target_gym.pc_gym.unstable_cstr.rendering import _render
 from target_gym.video import SavesVideo
@@ -158,13 +161,21 @@ class UnstableCSTR(
     def restart_plant(
         self, key: chex.PRNGKey, state: UnstableCSTRState, params: UnstableCSTRParams
     ) -> UnstableCSTRState:
-        """A trip's restart (``base.failure_kernel``): established operation, as
-        ``reset_env`` draws it, on the grade the plant held, which a trip does
-        not change. A plant of one grade, as in a window, restarts as it
-        resets."""
+        """A trip's restart (``base.failure_kernel``): established operation for
+        the world the plant meets on its next step, which is ``state``'s, not a
+        fresh draw's: at the setpoint now, on the grade the plant held (a trip
+        does not change it), for the feed's wander now and a running upset's
+        warming, lost efficiency and flow (audit tasks-process-4)."""
         if len(params.grades) > 1:
             params = params.replace(grades=(state.grade,))
-        return self.reset_env(key, params)[1]
+        fresh = self.reset_env(key, params)[1]
+        second = state.time * params.delta_t
+        T, T_f, f, scale = events(state, params, second, wander_second(state, params))
+        I, M, I_f = steady_state(T, params, extra=(T_f, f, scale))
+        restarted = fresh.replace(I=I, M=M, T=T, I_f=I_f)
+        return canonical_dtypes(
+            restarted.replace(actuator_held=self.initial_action(restarted, params))
+        )
 
     def start_event(
         self, state: UnstableCSTRState, key, params: UnstableCSTRParams
