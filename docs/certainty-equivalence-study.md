@@ -58,6 +58,17 @@ serious confound found.
 
 ## 3. Findings in detail
 
+> **Superseded figures (2026-12-25).** This page was written at commit
+> `3175225f` (2026-09-10), and most of sections 3.1 to 3.3 describe the
+> planners at that commit; the planners have changed since (see the header).
+> A few passages were updated later to describe the current code:
+> the evaluation harness's step keys in 3.1 (2026-12-25) and the oracle
+> paragraph in 3.3 (2026-10-27). The cost estimates in 3.3 come from
+> `data/baseline_returns.json` at commit `3175225f`. That file has since moved
+> to `src/target_gym/data/baseline_returns/`, one file per task, and been
+> re-recorded with other episode lengths and timings, so read the table in 3.3
+> as that commit's, not as current figures.
+
 ### 3.1 Stochasticity is present, and follows a house convention
 
 Every priority plant draws per-step noise the same way:
@@ -68,10 +79,13 @@ noise = jax.random.normal(jax.random.fold_in(key, state.time))
 
 This convention exists for a reason that matters to this study, and it is
 enforced by `test_disturbance_magnitude_is_independent_of_key_splitting` in the
-conformance suite. Every rollout helper in the repository drives `step_env`
-with the *same* key at every step. An environment drawing noise directly from
-that key would redraw one identical innovation forever, collapsing a zero-mean
-process into a deterministic ramp. Folding in `state.time` fixes that.
+conformance suite. Some rollout helpers in the repository drove `step_env`
+with the *same* key at every step (the planners' internal rollouts, section
+3.2), while the evaluation harness gives each step its own key (section 3.3,
+`benchmark.episode_keys`). An environment drawing noise directly from a key
+held fixed would redraw one identical innovation forever, collapsing a
+zero-mean process into a deterministic ramp. Folding in `state.time` fixes
+that under either use.
 
 The side effect is the thing to exploit: **the disturbance realisation is a
 pure function of `(key, t)`, independent of the actions taken.** That is
@@ -207,7 +221,9 @@ parametric-uncertainty rather than the scenario MPC described in the brief; and
 the NLP grows as `k^n_robust`.
 
 **Cost estimates.** From the recorded per-environment timings in
-`src/target_gym/data/baseline_returns/` (ten seeds, full episodes):
+`data/baseline_returns.json` at commit `3175225f` (ten seeds, full episodes;
+the current files under `src/target_gym/data/baseline_returns/` hold other
+lengths and timings):
 
 | env | steps/episode | 10 seeds, MPC + PID | implied per MPC solve |
 |---|---|---|---|
@@ -416,5 +432,6 @@ split proposed.
 Nothing was modified. I deliberately did not run the test suite: a full baseline
 re-record was in progress on this machine while this was written, and the fast
 suite would have competed with it for cores. Every claim above is from reading
-source, from `src/target_gym/data/baseline_returns/`, or from short read-only introspection
+source, from `data/baseline_returns.json` (now
+`src/target_gym/data/baseline_returns/`), or from short read-only introspection
 of the registry and the do-mpc version.
