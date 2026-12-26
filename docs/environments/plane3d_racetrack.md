@@ -99,7 +99,7 @@ The ceiling reads what the policy does not observe: the steady wind aloft its sc
 
 The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
 
-No MPC is registered: the one the v1 record runs plans two set points of the expert's own loops from the estimator's belief (plane3d/oracle_hold.py, scripts/record_v1.py), and saves 2.95 % [2.66 %, 3.24 %] of the expert's fuel; the card gives every line (docs/cards/plane3d_racetrack.md).
+No MPC is registered: the one the v1 record runs plans two set points of the expert's own loops from the estimator's belief (plane3d/oracle_hold.py, scripts/record_v1.py); the card gives its saving and every other line (docs/cards/plane3d_racetrack.md).
 
 ## Arguments
 

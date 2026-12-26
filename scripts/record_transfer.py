@@ -3,6 +3,8 @@ design model and on every hidden plant (docs/proposals/sim-to-real-0.8.0.md).
 
     python scripts/record_transfer.py run cstr --split dev --level 1 --out DIR
     python scripts/record_transfer.py merge cstr --parts DIR
+    python scripts/record_transfer.py stamp cstr
+    python scripts/record_transfer.py pages [--check]
 
 ``run`` writes one part, ``DIR/<task>__<split>_<level>.json``: each line's
 value on the design model and, per plant, its value and its gap to the design
@@ -16,22 +18,36 @@ with, per split and level and line, the value at the median plant and over the
 worst decile, the same for the gap, the trip rate and the saving over the
 reference, and the gates (reported, never tuned): on the level 1 ``dev``
 plants the reference trips on at most 1 episode in 30, and no null policy
-beats it at the median plant.
+beats it at the median plant. A part stores the method each scenario resolved
+to (``methods``), and ``merge`` refuses parts run on other settings. The merged
+record stores its transfer parts (``transfer.report``), which tell when it is
+stale.
+
+``stamp`` adds the transfer parts to a record merged before they were stored,
+as the tree had them at the record's commit: nothing is run again.
+
+``pages`` writes each record's results into its catalogue page,
+``docs/transfer/<task>.md``, between the record markers
+(``transfer.report.section``); ``--check`` fails where a page differs.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 
 import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / "src" / "target_gym" / "data"
 GATE_TRIPS = 1 / 30
+#: What every part of one record must share: the same points and seeds.
+SETTINGS = ("method", "episodes", "replicates", "seed", "methods")
 
 
 def _v1(task):
@@ -64,7 +80,7 @@ def lines(task: str, nulls: bool) -> dict:
 def _row(v) -> dict:
     """A suite's ``Value`` as data, each scenario's beside it."""
     row = {"mean": v.mean, "se": v.se, "trip_rate": v.trip_rate}
-    row["episodes"] = v.episodes
+    row["episodes"], row["method"] = v.episodes, v.method
     if v.sample_se is not None:  # seed_set: se 0 on its seeds, this as an estimate
         row["sample_se"] = v.sample_se
     if v.scenarios:
@@ -74,6 +90,7 @@ def _row(v) -> dict:
 
 def run(a) -> None:
     from target_gym import certified, transfer
+    from target_gym.transfer.protocol import runs
 
     kw = dict(
         method=a.method, episodes=a.episodes, replicates=a.replicates, seed=a.seed
@@ -86,34 +103,15 @@ def run(a) -> None:
         keep = [k.strip() for k in a.lines.split(",")]
         chosen = {k: v for k, v in chosen.items() if k in keep}
     for name, policy in chosen.items():
-        design, values, gaps = {}, [{} for _ in plants], [{} for _ in plants]
-        for s in certified.weights(a.task):
-            pol = policy[s] if isinstance(policy, dict) else policy
-            method = certified._method(a.task, a.method, s)
-            if "+" in method:  # pairs or KL order: the compiled evaluator, paired
-                ev = certified.Evaluator(
-                    a.task, pol, None, scenarios=[s], method=method,
-                    plants=[transfer.plant(pid) for pid in plants],
-                    episodes=a.episodes, replicates=a.replicates,
-                )(None, seed=a.seed)  # fmt: skip
-                design[s] = ev["scenarios"][s]
-                for i, row in enumerate(ev["plants"]):
-                    values[i][s] = row["value"].scenarios[s]
-                    gaps[i][s] = row["gap"].scenarios[s]
-                continue
-            d = certified.sample(a.task, pol, s, **kw)
-            design[s] = certified.estimate(d)
-            for i, pid in enumerate(plants):
-                h = certified.sample(a.task, pol, s, plant=transfer.plant(pid), **kw)
-                values[i][s] = certified.estimate(h)
-                gaps[i][s] = certified.paired(h, d)
+        r = runs(a.task, policy, plants, **kw)
+        out.setdefault("methods", r["methods"])
         out["lines"][name] = {
-            "design": _row(certified.suite(a.task, design)),
+            "design": _row(certified.suite(a.task, r["design"])),
             "plants": [
                 {
                     "index": pid.index,
-                    "value": _row(certified.suite(a.task, values[i])),
-                    "gap": _row(certified.suite(a.task, gaps[i])),
+                    "value": _row(certified.suite(a.task, r["values"][i])),
+                    "gap": _row(certified.suite(a.task, r["gaps"][i])),
                 }
                 for i, pid in enumerate(plants)
             ],
@@ -157,15 +155,26 @@ def merge(a) -> None:
     commit = subprocess.run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT
     ).stdout.strip()
+    from target_gym.transfer import report
+
     out = {"task": a.task, "commit": commit}
     if _v1(a.task) is not None:
         out["v1_parts"] = _v1(a.task)["parts"]
+    out["transfer_parts"] = report.parts(a.task)
     out["design"], out["splits"], gathered = {}, {}, {}
+    settings = {}
     for path in parts:  # a split and level may come in several parts (--lines)
         part = json.loads(path.read_text())
-        out |= {k: part[k] for k in ("method", "episodes", "replicates", "seed")}
+        own = {k: part.get(k) for k in SETTINGS}
+        settings.setdefault(json.dumps(own, sort_keys=True), []).append(path.name)
+        out |= {k: v for k, v in own.items() if v is not None}
         key = (part["split"], str(part["level"]))
         gathered.setdefault(key, {}).update(part["lines"])
+    if len(settings) > 1:
+        raise SystemExit(
+            f"{a.task}: the parts ran on different settings, so their values are "
+            f"not on the same points: {list(settings.items())}"
+        )
     for (split, level), named in sorted(gathered.items()):
         ref = named["reference"]
         rows = {}
@@ -197,6 +206,94 @@ def merge(a) -> None:
     print(path, out.get("gates"))
 
 
+def _git(*args, **kw):
+    return subprocess.run(["git", *args], capture_output=True, cwd=ROOT, **kw)
+
+
+def parts_at(tasks, commit: str) -> dict:
+    """Each of ``tasks``' transfer parts as the tree had them at ``commit``:
+    the catalogue's entries as that tree builds them (one interpreter on its
+    source for all of them), its hidden modules and frozen reference as they
+    were."""
+    from target_gym.transfer import report
+
+    def show(path):
+        out = _git("show", f"{commit}:src/{path}", text=True)
+        return out.stdout if out.returncode == 0 else None
+
+    code = (
+        "import dataclasses, json, sys\n"
+        "from target_gym.transfer import catalogue\n"
+        "print(json.dumps({t: [{f.name: getattr(e, f.name) "
+        "for f in dataclasses.fields(e)} for e in catalogue(t)] "
+        "for t in sys.argv[1:]}))"
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = _git("archive", commit, "src/target_gym", check=True).stdout
+        subprocess.run(["tar", "-x", "-C", tmp], input=archive, check=True)
+        env = {**os.environ, "JAX_PLATFORMS": "cpu"}
+        env["PYTHONPATH"] = str(pathlib.Path(tmp) / "src")
+        out = subprocess.run(
+            [sys.executable, "-c", code, *tasks], capture_output=True, text=True,
+            cwd=tmp, env=env, check=True,
+        )  # fmt: skip
+    fields = json.loads(out.stdout.strip().splitlines()[-1])
+    return {
+        task: {
+            "catalogue": report.catalogue_digest(fields[task]),
+            "hidden": report.hidden_digest(report.hidden_sources(task, show)),
+            "reference": report.reference_digest(
+                show(f"target_gym/data/reference/{task}.json")
+            ),
+        }
+        for task in tasks
+    }
+
+
+def stamp(a) -> None:
+    """Store the transfer parts of records merged before records kept them,
+    as of each record's commit, beside its ``v1_parts``."""
+    from target_gym.transfer import report
+
+    by_commit = {}
+    for task in a.tasks:
+        record = json.loads((DATA / "transfer" / f"{task}.json").read_text())
+        if "transfer_parts" in record:
+            raise SystemExit(f"{task}: the record has its transfer parts already")
+        by_commit.setdefault(record["commit"], []).append(task)
+    for commit, tasks in by_commit.items():
+        for task, stamped in parts_at(tasks, commit).items():
+            path = DATA / "transfer" / f"{task}.json"
+            record = json.loads(path.read_text())
+            after = "v1_parts" if "v1_parts" in record else "commit"
+            out = {}
+            for k, v in record.items():
+                out[k] = v
+                if k == after:
+                    out["transfer_parts"] = stamped
+            path.write_text(json.dumps(out, indent=1) + "\n")
+            print(task, commit[:8], "stale now:", report.stale(task, out))
+
+
+def pages(a) -> None:
+    """Write each record's section into its catalogue page; ``a.check``
+    reports the pages that differ instead, and fails if any does."""
+    from target_gym.transfer import report
+
+    stale = []
+    for task in report.tasks():
+        page = ROOT / "docs" / "transfer" / f"{task}.md"
+        text = page.read_text()
+        want = report.with_section(text, task)
+        if want != text:
+            stale.append(page.relative_to(ROOT).as_posix())
+            if not a.check:
+                page.write_text(want)
+    print("\n".join(stale) or "every page matches its record")
+    if a.check and stale:
+        raise SystemExit("run: python scripts/record_transfer.py pages")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -216,8 +313,10 @@ def main() -> None:
     m = sub.add_parser("merge")
     m.add_argument("task")
     m.add_argument("--parts", required=True)
+    sub.add_parser("stamp").add_argument("tasks", nargs="+")
+    sub.add_parser("pages").add_argument("--check", action="store_true")
     a = p.parse_args()
-    run(a) if a.cmd == "run" else merge(a)
+    {"run": run, "merge": merge, "stamp": stamp, "pages": pages}[a.cmd](a)
 
 
 if __name__ == "__main__":

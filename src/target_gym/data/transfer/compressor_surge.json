@@ -1,6 +1,11 @@
 {
  "task": "compressor_surge",
  "commit": "488efa28376c6982226e1a04f7c3be6ad1db7eee",
+ "transfer_parts": {
+  "catalogue": "deefbbb7a183d6b4",
+  "hidden": "15e9ec1e9dc985be",
+  "reference": "8e648f8309465896"
+ },
  "design": {
   "reference": {
    "mean": 3.116232258392318,

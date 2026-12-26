@@ -9,7 +9,7 @@ setpoint's resolution (none found); ``demand_range`` and ``demand_ramp_s`` (the
 scenarios'); the score's prices and the control line (the job's definition).
 """
 
-from target_gym.transfer.catalogues import RANGE, thirds
+from target_gym.transfer.catalogues import RANGE, acting_on, thirds
 from target_gym.transfer.hidden.compressor_surge import DischargePlenumCompressor
 from target_gym.transfer.perturbations import Entry
 
@@ -40,11 +40,12 @@ ENTRIES = (
     Entry(
         "header_pressure_delay",
         "generic",
-        "delay",
+        "response",
         0,
         thirds(0.1),
         "C10, pp. 29-30: 300 to 400 ms acceptable on pressure, against the "
-        "design's 0.3 s lag; the extra 100 ms taken as dead time",
+        "design's 0.3 s lag; the extra 100 ms taken as a first-order response "
+        "in series with it",
     ),
     Entry(
         "suction_flow_bias",
@@ -104,6 +105,9 @@ ENTRIES = (
         signed=False,
     ),
 )
+
+
+ENTRIES = acting_on(ENTRIES, actuator=("slow_recycle_valve",))
 
 
 def hidden_env():

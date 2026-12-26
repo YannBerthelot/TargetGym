@@ -1,6 +1,5 @@
 """Checkpoints of a host episode, so that a killed job resumes where it last
-saved (owner, 2026-12-09: "Can we make it default to have checkpoints to prevent
-data loss on long runs?").
+saved instead of losing a long run.
 
 ``benchmark.run_policy`` takes an :class:`EpisodeCheckpoint`. On start it
 resumes from the last save, if there is one; then, every ``EVERY_S`` seconds of

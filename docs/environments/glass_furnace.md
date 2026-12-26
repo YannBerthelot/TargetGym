@@ -83,9 +83,9 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Baselines
 
-The expert is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it.
+The reference is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d36855b3ea` (glass_furnace-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d36855b3ea` (glass_furnace-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | `gas_rich` | `gas_lean` | `pull_up` | `pull_down` | Trips |
 |---|---|---|---|---|---|---|---|---|---|

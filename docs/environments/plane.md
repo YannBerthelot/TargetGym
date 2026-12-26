@@ -94,7 +94,7 @@ The ceiling reads what the policy does not observe: the aircraft's mass, which i
 
 The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
 
-No oracle ships: the shipped planner still plans the earlier quadratic cost, not the scored +-65 ft and +-10 kt bands (plane/PHYSICS.md), so plane's room is not measured.
+No full-state oracle ships: the shared 2D planner still plans the earlier quadratic cost, not the scored +-65 ft and +-10 kt bands (plane/PHYSICS.md). The room comes from the observation-only MPC the v1 record runs; the card gives every line (docs/cards/plane.md).
 
 ## Arguments
 

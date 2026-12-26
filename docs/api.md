@@ -90,7 +90,8 @@ print(len(REGISTRY), "environments in", len(GROUPS), "groups")
 | `target_gym.render_kit` | The dashboard toolkit. Stable enough to build on, but its primitives are still moving. |
 | `target_gym.utils` | Small numeric helpers. Video writing lives in `target_gym.video`. |
 | `target_gym.benchmark` | One policy interface and a paired runner over every task (`Policy`, `TaskInfo`, `run_policy`, `run_policy_on_benchmark`, `shipped_policy`). `run_policy` is the one rollout loop, and `episode_keys` its key convention: a fresh key every step. New; its `TaskInfo.extras` conventions are still settling with its first downstream user. |
-| `target_gym.certified` | New in 0.8.0: `value(task, policy, scenario=None)`, a policy's expected score with its standard error, and `gap(task, policy, plant)`, the sim-to-real gap on a hidden plant ([Certified values](certified-evaluation.md)). Its estimators may still change. |
+| `target_gym.certified` | New in 0.8.0 ([Certified values](certified-evaluation.md)). `value(task, policy, scenario=None)`, a policy's expected cost per step with its standard error, as a `Value`; `gap(task, policy, plant)`, the sim-to-real gap on a hidden plant; `value_at` and `values_at`, the value of one simulator state or a batch of them; `Evaluator` and `StateEvaluator`, the same quantities compiled once for probes during training, on a `Policy` with weights; `sample`, `estimate`, `paired` and `suite`, the steps `value` and `gap` are built from. Its estimators may still change. |
+| `target_gym.transfer` | New in 0.8.0 ([Transfer track](transfer-track.md)). `list_plants(task, split, level)` and `make_plant(task, split, index, level)`, the hidden plants, each named by a `PlantId`; `plant(plant_id)`, one plant as `certified.value` and `certified.gap` take it; `evaluate(task, policy, split, level)`, a policy scored over a split's plants; `catalogue(task)`, the perturbations (`Entry`) a task's plants draw from; `apply` and `register`, to layer a plant onto other params and to install a catalogue. `target_gym.transfer.protocol.saving(policy, reference)` returns a tuple `(saving, low, high)`. The track's records are being rebuilt as transfer v2, so these outputs may change. |
 
 ## Deprecated
 
@@ -125,19 +126,106 @@ aspirational.
 
 ### The environments
 
-Every environment carries a version, and `spec.versioned_name` gives the name a
-published result should cite, such as `plane-v3` or `reactor-v4`. Versioning
-starts at the 0.6 release, where everything shipped as `v1`.
+Two names identify a task's version, and they mean different things.
+
+- **The frozen ID.** A scored task is frozen as `TargetGym/<task>-v1`, its
+  Gymnasium ID. Its plant, its score and its reference never change, and a
+  change becomes `TargetGym/<task>-v2` beside it.
+- **The development stamp.** Every environment carries a stamp that moves when
+  the environment does: its dynamics, its reward, the parameters it is measured
+  at, or its observation layout. Re-tuning a controller is not such a change,
+  and does not bump anything. Stamps started at the 0.6 release. A frozen ID
+  was frozen at one stamp: `TargetGym/plane-v1` is the plane of development
+  stamp 8, not the plane of the package's first versions.
+
+`spec.versioned_name` gives the development stamp. In 0.9.0 it prints
+`<task>-v<N>`, the form of the frozen IDs, so read its number as a stamp and
+never as a frozen ID; printing it as `<task>-dev<N>` is planned.
 
 Registry keys stay unversioned, since they are an internal handle used for
 gains, recorded baselines and file paths. `REGISTRY["plane"]` is how you load
-it; `plane-v3` is what you cite.
+it; `TargetGym/plane-v1` with the package version is what you cite.
 
-The version changes when the environment does: its dynamics, its reward, the
-parameters it is measured at, or its observation layout. Re-tuning a controller
-is not such a change, and does not bump anything.
-
-That promise is enforced rather than asserted. `src/target_gym/data/env_versions/` records
+The stamps are checked rather than trusted. `src/target_gym/data/env_versions/` records
 the fingerprint each version was stamped at, and `tests/test_env_versions.py`
 fails when the tree no longer matches. So an environment cannot change under a
 name that has already been published against without CI saying so.
+
+### Citing a result
+
+One rule, the same in the README and in `CITATION.cff`:
+
+- **A scored task**: its frozen ID, `TargetGym/<task>-v1`, and the package
+  version the result was measured with, as in "`TargetGym/hvac-v1`, target-gym
+  0.9.0". The ID fixes the task, and the package version fixes the code that
+  ran the policy and the reference.
+- **A task outside the scored suite**: its development stamp, written
+  `<task>-dev<N>`, and the package version, as in "`plane3d_heading-dev10`,
+  target-gym 0.9.0". The `dev` form keeps a stamp from being read as a frozen
+  ID, since `TargetGym/plane-v1` and `plane-dev1` are different plants. The
+  number is the one `spec.versioned_name` prints.
+- **The package itself**: `CITATION.cff`, which GitHub's "Cite this
+  repository" button reads, or the BibTeX in the README. Both carry the
+  package version.
+
+## Docstrings
+
+The docstrings of the front door, of `target_gym.certified` and of
+`target_gym.transfer`, as the code states them. The tables above say which of
+these names are stable.
+
+### The front door
+
+::: target_gym.api
+    options:
+      show_root_heading: false
+      members:
+        - make
+        - list_scenarios
+        - make_expert
+        - make_reference
+        - FullState
+        - make_oracle
+        - make_gymnasium
+        - make_stream
+        - list_envs
+        - score
+
+### Certified values
+
+::: target_gym.certified
+    options:
+      show_root_heading: false
+      members:
+        - value
+        - gap
+        - value_at
+        - values_at
+        - Evaluator
+        - StateEvaluator
+        - Policy
+        - Value
+        - Plant
+        - sample
+        - estimate
+        - paired
+        - suite
+        - Episodes
+
+### The transfer track
+
+::: target_gym.transfer
+    options:
+      show_root_heading: false
+      members:
+        - list_plants
+        - make_plant
+        - plant
+        - evaluate
+        - catalogue
+        - Entry
+        - PlantId
+        - apply
+        - register
+
+::: target_gym.transfer.protocol.saving

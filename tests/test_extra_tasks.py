@@ -17,7 +17,11 @@ aircraft tasks to Extra on the aircraft five-task review: patrol and
 patrol_range_bearing as solved (a follower already holds the source's 10 ft
 after the start), formation as several agents (outside the charter's one plant,
 one agent), and plane3d_circle and plane3d_figure8 as solved with no airliner
-duty behind them.
+duty behind them. plane_sine has been Extra since 2026-11-08 (no duty: no
+source has an aircraft follow a periodic altitude) and plane_energy since the
+same day; plane_energy was re-opened for a build on 2026-12-06 and parked again
+on 2026-12-07 once its reference, levelling off as AIM 4-4-10 asks, left it
+solved as scored (plane/EXTRA.md). Neither was re-opened since.
 """
 
 import pytest
@@ -71,6 +75,15 @@ def test_the_five_reviewed_aircraft_tasks_are_extra_with_their_reason(name, reas
     assert name not in {s.name for s in registry.benchmark_specs()}
 
 
+@pytest.mark.parametrize(
+    "name, reason", [("plane_energy", "solved"), ("plane_sine", "duty")]
+)
+def test_the_two_2d_aircraft_variants_are_extra_with_their_reason(name, reason):
+    spec = registry.get(name)
+    assert spec.extra and reason in spec.extra
+    assert name not in {s.name for s in registry.benchmark_specs()}
+
+
 def test_an_extra_task_carries_no_capability_tag():
     """Owner's rule, 2026-11-24: an Extra task moves no spoke."""
     from target_gym import suite
@@ -85,6 +98,8 @@ def test_an_extra_task_carries_no_capability_tag():
         "formation",
         "plane3d_circle",
         "plane3d_figure8",
+        "plane_energy",
+        "plane_sine",
     } <= set(extra)
     assert {name: suite.CAPABILITIES[name] for name in extra} == dict.fromkeys(
         extra, ()

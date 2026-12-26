@@ -48,7 +48,7 @@ fit_table, i_gains, simc_i_gain = FIT.fit_table, FIT.i_gains, FIT.simc_i_gain
 #: band, no longer holds. four_tank's line is a known failure on a task outside
 #: the scored suite (owner, 2026-12-02).
 KNOWN: dict[str, str] = {
-    "four_tank": "the table policy wins on all 10 seeds, ratio 1.20: https://github.com/YannBerthelot/TargetGym/issues/371",
+    "four_tank": "the table policy wins on all 10 seeds, ratio 1.20, a known limit (docs/known-limits.md)",
 }
 
 

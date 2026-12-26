@@ -11,6 +11,11 @@ standard error, to whatever precision you pay for. Use it to:
 - compare two policies whose gap is smaller than ten seeds can resolve;
 - measure the sim-to-real gap on [hidden plants](transfer-track.md).
 
+[Value oracles: cost and precision](value-oracle-costs.md) measures how long
+each entry point takes on every task, checks that its error bar holds, and
+shows recipes: checking a critic, ground-truth advantages, a paired comparison
+of two policies, stopping once the error is small enough, and hidden plants.
+
 ## The value of a policy
 
 ```python
@@ -34,12 +39,25 @@ The policy takes the forms `tg.score` takes, `policy(obs) -> action` or the
 experts' `reset` and `step`, and it runs compiled, every episode at once.
 
 A policy that runs on the host also works, such as an MPC solved in SciPy or one
-that keeps Python state or reads the simulator's state (`tg.FullState`). It
-runs one episode at a time, as `tg.score` runs it, so it is much slower. It
-takes `method="mc"` or `"seed_set"` only, because the other methods script the
-draws inside a compiled rollout. Under `"auto"` it gets `"seed_set"` where
-the task uses it, and `"mc"` otherwise. `gap` runs it on the plant and on the
-design model with the same seeds, so its gap is paired as for any policy.
+that keeps Python state or reads the simulator's state (`tg.FullState`). A
+policy counts as a host policy when it has a `reset()` of its own, is a
+`tg.FullState`, or when you pass `jit=False`, as `tg.score` takes it: a plain
+`policy(obs)` written in NumPy or SciPy cannot be traced, so give it
+`jit=False`. A host policy runs one episode at a time, as `tg.score` runs it,
+so it is much slower. It takes `method="mc"` or `"seed_set"` only, because the
+other methods script the draws inside a compiled rollout. Under `"auto"` it
+gets `"seed_set"` where the task uses it, and `"mc"` otherwise. `gap` runs it
+on the plant and on the design model with the same seeds, so its gap is
+paired as for any policy.
+
+`seeds=` runs `"mc"` on exactly those seeds, under `"auto"` too; any other
+method refuses them rather than dropping them. A plant is a `certified.Plant`
+or a `PlantId` from `transfer.list_plants`.
+
+`value` compiles new programs on each call, so a repeat call pays the
+compile again. For repeated queries, build an `Evaluator` once (below): an
+`Evaluator` compiles when built, and each call of an `Evaluator` takes new
+weights and seeds as data.
 
 ## Probing during training
 
@@ -65,8 +83,10 @@ for update in range(1000):
 ```
 
 Everything is compiled when the evaluator is built. A call takes new weights,
-a new seed or other plants as data, so it compiles nothing, and it leaves your
-own compiled functions in their caches. Costs add up inside the loop, so no
+a new seed or, with `plants=`, as many other plants of the same split as it
+was built with, all as data, so it compiles nothing, and it leaves your own
+compiled functions in their caches. Plants of another split are refused: build
+an evaluator per split. Costs add up inside the loop, so no
 step is stored. Three ways to keep a probe small:
 
 - **The same seed every time.** Each call then reuses the same points and
@@ -80,9 +100,15 @@ step is stored. Three ways to keep a probe small:
 
 `plants=` adds hidden plants ([Transfer track](transfer-track.md)): each call
 then also gives each plant's value and its gap to the design model. A fixed
-controller such as `tg.make_reference(task)` goes in as is, with `theta=None`.
+controller such as `tg.make_reference(task)` goes in as is, with `theta=None`,
+and a mapping gives each scenario its own policy. Under `"auto"`, a task
+reported on its seed set (wind_turbine) runs `"mc"` in the evaluator, which
+draws fresh episodes.
 
-Measured on bob, two CPU cores, the reference over all scenarios at 64 episodes:
+Measured on bob, two CPU cores, the reference over all scenarios at 64
+episodes, on 2026-12-03 with each task's `auto` method of that date
+(wind_turbine's has since become its seed set, which the evaluator runs as
+`"mc"`):
 
 | Task | Build (once) | Each call |
 |---|---|---|
@@ -113,19 +139,67 @@ print(f"V(s) = {v.mean:.4f} +- {v.se:.4f}")
 
 `value_at(task, policy, state, obs, t, scenario)` is the expected remaining
 cost from `state`, seen as `obs`, before step `t`, to the end of the scored
-window, plus what is left of the edge charge, in `value`'s units. Pass the
-policy's own memory there as `memory=`. `values_at` takes a batch of states
-with a leading axis and runs them in one compiled program, which is how to
-check a critic on thousands of states. Averaged over reset states at `t = 0`,
-it is `value`. Both run the policy compiled; a host policy is refused here.
+window, plus what is left of the edge charge, in `value`'s units. With the
+window `[a, b)` and `N = b - a` (`certified.window(task, scenario)` gives
+`(a, b, T)`), `c_k` the cost of step `k` and `s_k` the state before it:
+
+```text
+V_t(s) = E[ sum of c_k for k from max(t, a) to b - 1  +  C_t ] / N,   given s_t = s
+C_t    = stock(s_a) - stock(s_b)       for t <= a (credited), else its positive part
+       = stock(s_t) - stock(s_b)       for a < t < b, where the charge is credited
+       = max(S - stock(s_b), 0)        for a < t < b, where it is not (S: start_value)
+       = 0                             for t >= b
+```
+
+The store is read after step `b - 1`, so hvac's two tail days after its
+window change neither the cost nor the charge. Averaged over reset states at
+`t = 0`, `V` is `value`. `values_at` takes a batch of states with a leading
+axis, each with its own `t` if you like, and runs them in one compiled
+program, which is how to check a critic on thousands of states. Both run the
+policy compiled; a host policy is refused here. Each call compiles its
+program: for repeated queries build a `certified.StateEvaluator` once (same
+arguments, plus the weights' shape and a smallest `t_min`), whose calls take
+new weights, states and seeds as data. One call draws at most 100 000 runs
+(states times episodes); split a larger batch over `seed=0, 1, ...`.
+
+**Which memory.** Pass the policy's own carry at `t` as `memory=` to get the
+value of the policy run up to `t`. Without `memory=`, the policy starts afresh
+at the state (the policy's `reset`, then the policy's `start` on the state, as
+at an episode's start): the value of handing the plant over to a restarted
+controller. The two agree only where the policy's memory at `t` does not
+change what the policy does next, so pass `memory=` whenever the policy keeps
+state (an integrator, a filter, a plan).
+
+**What a critic estimates.** `V_t(s)` is undiscounted, over a finite window,
+and indexed by time, and no observation shows `t`. No standard critic
+estimates it as such:
+
+- An average-cost critic (APO and kin) estimates a differential value
+  `h_t(s) = (b - a) V_t(s) - (b - clip(t, a, b)) rho`, with `rho` the policy's
+  `value`, up to a constant: `certified.differential(task, scenario, v, t,
+  rho)` computes it. Compare it with the critic on states of one `t`, after
+  removing each side's mean.
+- A discounted critic on per-step costs, with `gamma` near 1, holds
+  `rho / (1 - gamma) + h(s)` to first order, so only differences between
+  states compare: `V_gamma(s1) - V_gamma(s2)` against `h_t(s1) - h_t(s2)`,
+  states of one `t`, while `1 / (1 - gamma)` steps (100 at 0.99) lie well
+  inside what remains of the window. A critic trained on rewards (minus the
+  cost), normalised, or on the measured reward, differs by sign and scale:
+  compare by rank or by an affine fit across states.
 
 **What V(s) conditions on.** It is the value given the whole simulator state,
 hidden parts included: filter and disturbance states, a hidden plant's
 perturbations, and on the reactor the run's whole future, which the stream
-draws at its reset. There, and on cstr under its reference, V(s) is a single
-deterministic run. A critic that sees only observations estimates the average
-of V over the states its observations allow, not V(s) itself. To compare
-fairly:
+draws at its reset. The state also fixes the instruments' future noise: every
+reading's noise (and any actuator scatter) is keyed by the state's
+`sensor_key`, drawn once at the reset, so the runs from one state meet the
+same measurement noise. On the reactor, and on cstr and distillation under
+their references, V(s) is a single deterministic run, and its `se` is 0: that
+error leaves out the noise the state fixes. `resample_noise=True` draws a fresh
+`sensor_key` for each run instead, so V averages over the instruments' future
+noise (a reading held at `t` is drawn afresh too); the default is unchanged. A
+critic that sees only observations estimates the average of V over the states
+its observations allow, not V(s) itself. To compare fairly:
 
 - draw the states from your own policy's rollouts at the same scenario
   parameters;
@@ -204,6 +278,34 @@ best. The last column compares, at equal work, the refinement with RQMC alone:
 | battery, price spike and negative price | rqmc+anti | 6 to 38 | pairs 4.8 and 21 |
 | battery, other days | rqmc | 2.7 to 9 | pairs 0.2 to 1.2: not used |
 
+**Intervals.** Each value carries `df`, the degrees of freedom of its error:
+`n - 1` for `n` MC episodes, `replicates - 1` under RQMC (7 at the default
+8), and one less than the aligned blocks for a suite. `v.interval(0.95)` gives
+`mean +- t se` with Student's `t` on `df`: at 8 replicates `t` is 2.36, not
+1.96. RQMC refuses fewer than 4 replicates. All scenarios of one call run on
+the same seeds and scrambles, so their errors are correlated: a suite's error
+comes from the per-replicate (RQMC) or per-episode (MC) suite sums, whose
+spread holds whatever that correlation (`v.blocks` keeps them). Under
+`"+anti"`, `episodes` counts pairs, each two rollouts, and `trip_rate` is the
+share of rollouts that tripped.
+
+**Building blocks.** `certified.sample(task, policy, scenario, ...)` runs one
+scenario's episodes and keeps each one's cost (`Episodes`);
+`certified.estimate` turns them into a `Value`, `certified.paired(hidden,
+design)` into a paired gap when both ran on the same points, and
+`certified.suite(task, values)` combines one value per scenario. One design
+run then serves every plant, which is how the transfer records are built.
+
+The calls differ in what they take:
+
+| Call | Policy forms | Methods | Returns |
+|---|---|---|---|
+| `value`, `gap` | compiled or host, a per-scenario mapping | all; host: `mc`, `seed_set` | `Value` |
+| `sample` | compiled | `mc`, `rqmc`, `seed_set` | `Episodes` |
+| `value_at`, `values_at` | compiled, `certified.Policy`, a mapping | MC over step keys; `replay_seed=` | `Value`, a list of them |
+| `Evaluator` | compiled, `certified.Policy`, a mapping | all but `seed_set` | a dict of `Value` |
+| `StateEvaluator` | compiled, `certified.Policy`, a mapping | MC over step keys | `StateValues` |
+
 **A published seed set.** `method="seed_set"` gives the value on the task's
 scoring seeds (its record's, 200 to 209 in every scenario), the number
 `tg.score` and the card report. It is exact for those episodes, so `se` is 0;
@@ -216,7 +318,10 @@ those episodes. As an estimate of the expected value it carries its
 `sample_se`: about ±17 % per scenario on the plant before its re-freeze. For
 the expectation itself, use `method="mc"`: about 3 000 episodes for 1 % on
 that plant. Every task offers the mode; `auto` uses it on wind_turbine only, since the
-others reach under 1 % of their expectation in seconds to minutes.
+others reach under 1 % of their expectation in seconds to minutes. These
+wind_turbine figures describe the plant before its re-freeze (2026-12-06, at
+most one trip per window); its figures on the re-frozen plant are being
+measured, and its `auto` method may move to `"mc"` once they are in.
 
 **cement_kiln** runs plain MC. Its reset lines the kiln out with a
 4,000-step march, which a scripted reset would unroll, and RQMC could gain
@@ -230,7 +335,7 @@ their values are certified the same way, on references frozen from their
 charter's kept rung (the boiler's cascade, a PI on the other two). On the
 boiler and on four_tank an episode is fixed by its reset, so RQMC does the
 work; the boiler's first compile takes about 12 minutes on two cores.
-`value_at(..., seed_set=i)` replays exactly the rest of seed `i`'s own episode;
+`value_at(..., replay_seed=i)` (formerly `seed_set=i`) replays exactly the rest of seed `i`'s own episode;
 it is that path's remaining cost, not an expectation, so check critics with
 the default MC instead.
 
@@ -257,8 +362,9 @@ figure-8 run on their shipped experts, frozen as their references for this.
   events that carry the cost. A trip that happens once in ten thousand episodes
   but costs a thousand times an ordinary one is missed by a thousand episodes,
   and the error bar does not show it. Watch `v.trip_rate`, the share of
-  episodes that tripped. wind_turbine as frozen is such a case: about one
-  window in a thousand holds a cascade of overspeed trips that carries most of
-  its value, so its value is not certifiable until that is fixed.
+  rollouts that tripped. wind_turbine before its re-freeze was such a case:
+  about one window in a thousand held a cascade of overspeed trips that
+  carried most of its value. The re-frozen plant allows at most one trip per
+  window; how certifiable its value is now is being measured.
 - **Slow policies.** An MPC that takes hours an episode is out of reach. Its
   lines stay on the task card's seeds.

@@ -17,6 +17,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
+from scipy import signal
 
 import target_gym as tg
 from target_gym import transfer
@@ -103,7 +104,8 @@ def test_the_heading_tasks_airspeed_reading_is_where_its_hidden_plant_reads_it()
 # curve (19), the tracked output. A static port's lag delays every reading
 # taken from the altimeter, so the three lag together, by one draw (pilot,
 # 2026-12-08: "Lag all three altimeter-derived channels ... with one shared
-# draw").
+# draw"). From transfer v2 the lag is a first-order response (audit s2r-12,
+# 2026-12-25: US 5,349,347 names a lag can), no longer whole steps of delay.
 FIGURE8_HEIGHT_READINGS = (2, 14, 19)
 
 
@@ -127,12 +129,21 @@ def _open_loop(env, params, steps=12):
 
 def test_the_figure8s_static_lag_delays_every_height_reading_by_one_draw():
     env, params = transfer.make_plant("plane3d_figure8", "dev", 5, level=3)
-    k = round(float(params.transfer["static_port_delay"]))  # whole 1 s steps
-    assert k >= 1  # a plant whose lag reaches a whole step
-    delays = [e.name for e in catalogue("plane3d_figure8") if e.op == "delay"]
-    prompt = params.replace(transfer={**params.transfer, **dict.fromkeys(delays, 0.0)})
+    tau = float(params.transfer["static_port_delay"])
+    assert tau > 0
+    lags = [e.name for e in catalogue("plane3d_figure8") if e.op == "response"]
+    assert set(lags) >= {"static_port_delay"} | {
+        f"static_port_delay_{x}" for x in ("dz", "distance")
+    }
+    prompt = params.replace(transfer={**params.transfer, **dict.fromkeys(lags, 0.0)})
     lagged, current = _open_loop(env, params), _open_loop(env, prompt)
-    for c in FIGURE8_HEIGHT_READINGS:
-        np.testing.assert_array_equal(lagged[k:, c], current[:-k, c], err_msg=str(c))
-    others = [c for c in range(lagged.shape[1]) if c not in FIGURE8_HEIGHT_READINGS]
+    first = np.asarray(env.reset_env(jax.random.PRNGKey(0), prompt)[0])
+    # y_k = c x_k + (1 - c) y_{k-1} from the reset's reading (scipy's filter).
+    c = 1 - np.exp(-params.delta_t / tau)
+    for ch in FIGURE8_HEIGHT_READINGS:
+        want, _ = signal.lfilter(
+            [c], [1, c - 1], current[:, ch], zi=[(1 - c) * first[ch]]
+        )
+        np.testing.assert_allclose(lagged[:, ch], want, rtol=1e-5, err_msg=str(ch))
+    others = [ch for ch in range(lagged.shape[1]) if ch not in FIGURE8_HEIGHT_READINGS]
     np.testing.assert_array_equal(lagged[:, others], current[:, others])

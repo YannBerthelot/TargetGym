@@ -8,11 +8,11 @@ cement_kiln-v6 changed in place before any release: the do-nothing line's initia
 
 A cement plant's kiln operator burns as little coal as the rotary kiln needs while the clinker leaving it stays under the day's free-lime limit, which the plant's lab sets between 1.0 and 2.0 % (US 6,790,034; US 5,650,005).
 
-**The decision.** Every 30 s the agent sets the burner's coal rate and the kiln speed. It reads the burning-zone and back-end pyrometers, the exhaust thermocouple, the feed weigher, the hourly free-lime assay and the day's limit; never the temperatures, the calcination or the free lime along the kiln, nor the feed's next swing.
+**The decision.** Every 30 s the agent sets the burner's coal rate and the kiln speed. It reads the burning-zone and back-end pyrometers, the exhaust thermocouple, the feed weigher, the discharge free lime (current every step, its lab noise held for an hour) and the day's limit; never the temperatures, the calcination or the free lime along the kiln, nor the feed's next swing.
 
 ## The score
 
-The cost is in EUR, averaged over each episode after its first 120 steps, charged once for what the store lost and credited for what it gained (`stored_value`). The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
+The cost is in EUR, averaged over each episode after its first 120 steps, charged once for what the store lost and credited for what it gained (`stored_value`). The score is the saving over the reference, 1 - J / J_reference, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
 
 | Scenario | Weight | What it is |
 |---|---|---|
@@ -20,9 +20,9 @@ The cost is in EUR, averaged over each episode after its first 120 steps, charge
 
 ## Baselines
 
-The expert is the task's shipped controller, frozen as its reference.
+The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a820e21be9` (cement_kiln-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a820e21be9` (cement_kiln-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 10 for a line on every seed (1 scenarios of 10 seeds) and of 300 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | Trips |
 |---|---|---|---|---|---|
@@ -38,7 +38,7 @@ SAC trained 30 runs of 204,800 steps in 24547.9 s on 192 cores (cpu, JAX 0.11.2,
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
-The room, the best line's saving over the expert, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+The room, the best line's saving over the reference, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
 ## Prices
 
@@ -64,6 +64,7 @@ The rest stay unsourced (owner, 2026-12-05: off-spec clinker at its whole value,
 - The window's last minutes. The heat the kiln holds is charged and credited at the coal's price, but part of a cut's coal would have left with the exhaust: a fuel cut over the last 1 to 3 min keeps EUR 0.3 to 6.4 a window (under 0.07 %); longer cuts cost or trip.
 - Process CO2 from the feed's carbonate, which no move changes, and the kiln speed, which costs nothing here.
 - The hot meal enters at the design model's 800 C; sourced plants run 850 to 900 C, which the hidden-plant catalogue carries as a documented deviation.
+- The lab's free-lime sampling interval and delay. A plant samples clinker every 1 to 2 h and reports after its preparation and analysis time; here the free-lime reading is current every 30 s and only its noise is held for an hour (PHYSICS.md, Readings).
 
 ## Use it
 

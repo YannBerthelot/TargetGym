@@ -7,10 +7,13 @@ kinetic sets of [L2, Table 4] as a spread (their propagation constant at 513 K
 spans fifty times, and the thesis gives their units three ways, so they need
 the original papers first); the initiator's efficiency and the mixture's heat
 capacity (ours, no family range: ours.json); the events and the 1 K band (the
-scenarios' and the job's).
+scenarios' and the job's); the operating pressure (the grades of the Repsol
+Sines autoclave run at 1250 to 1950 barg [L2, Table 1, PDF p. 37], but an
+operator sets and reads a grade's pressure, so it is no hidden error: earlier
+records drew it as a spread, removed in transfer v2, audit s2r-20).
 """
 
-from target_gym.transfer.catalogues import RANGE, thirds
+from target_gym.transfer.catalogues import acting_on, thirds
 from target_gym.transfer.hidden.unstable_cstr import MixedZoneCSTR
 from target_gym.transfer.perturbations import Entry
 
@@ -42,14 +45,14 @@ ENTRIES = (
     Entry(
         "slow_zone_probe",
         "generic",
-        "delay",
+        "response",
         0,
         thirds(5.7),
         "a known high-pressure polyethylene probe's time constant 'reached after "
         "7.7 seconds' (BASF, US 6,543,934 B1, FIG. 2 and 5, for plants at 500 to "
         "5000 bar: https://patents.google.com/patent/US6543934B1/en) against the "
-        "design's 2 s lag; the extra 5.7 s taken as dead time, rounded to whole "
-        "1 s steps",
+        "design's 2 s lag; the extra 5.7 s taken as a first-order response in "
+        "series with it",
         splits=("test",),
     ),
     Entry(
@@ -63,17 +66,6 @@ ENTRIES = (
         "3, as Wanner's metering glossary states them (pp. 4-5, https://"
         "wannerpumps.com/wp-content/uploads/partner-portal/us-documents/"
         "technical-misc/hcms-glossary-03-10.pdf)",
-    ),
-    Entry(
-        "operating_pressure",
-        "spread",
-        "range",
-        "P",
-        RANGE,
-        "the Repsol Sines autoclave's grades run at 1250 to 1950 barg [L2, Table "
-        "1, PDF p. 37], 1251 to 1951 bar absolute; the design's 1600 atm is "
-        "inside",
-        bounds=(1250.0e5 + 101325.0, 1950.0e5 + 101325.0),
     ),
     Entry(
         "plug_flow_tail",
@@ -97,6 +89,9 @@ ENTRIES = (
         signed=False,
     ),
 )
+
+
+ENTRIES = acting_on(ENTRIES, actuator=("initiator_pump_calibration",))
 
 
 def hidden_env():

@@ -1,6 +1,11 @@
 {
  "task": "four_tank",
  "commit": "f133cb4538851fed4f75a6452e3976ceb552cb00",
+ "transfer_parts": {
+  "catalogue": "274239203b23fbc2",
+  "hidden": "6221d995b79845c0",
+  "reference": "cc5785ccd24fcaf8"
+ },
  "design": {
   "reference": {
    "mean": 94.49979698688549,

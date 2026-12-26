@@ -1,6 +1,11 @@
 {
  "task": "patrol_range_bearing",
  "commit": "c497ea4c8ae3d7191c328da433e67157146bf89d",
+ "transfer_parts": {
+  "catalogue": "b54541a4ec8b941d",
+  "hidden": "5e0c0c6793f59166",
+  "reference": "a1790aad4b3bf237"
+ },
  "design": {
   "reference": {
    "mean": 3.9340012752274656,

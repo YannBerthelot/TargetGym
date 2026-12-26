@@ -26,8 +26,13 @@ items below. Each task becomes v1 on its own, as it passes.
 7. **Speed.** An episode runs in under a second on a CPU.
 8. **Card and ID.** One task card and a Gymnasium ID.
 9. **Freeze.** The task is frozen at v1 in a fresh namespace,
-   `TargetGym/<task>-v1`, with a CI guard. Any later change becomes v2 beside
-   it. Today's version stamps become development stamps in the CHANGELOG.
+   `TargetGym/<task>-v1`, with a CI guard. Any later change is frozen as the
+   next version, `TargetGym/<task>-v2`, and v2 retires v1 in the release that
+   ships v2. The v1 manifest stays as the record of what v1 ran, and making
+   `TargetGym/<task>-v1` raises an error that names v2 and the release that
+   still runs v1, so each task keeps one plant in the code (owner, by picker,
+   2026-12-25). Today's version stamps become development stamps in the
+   CHANGELOG.
 
 The foresight ceiling may still be reported beside a task's numbers, as
 context.
@@ -46,13 +51,19 @@ Given by picker on 2026-11-27:
 ## The owner's readings
 
 Given by picker on 2026-11-28, on the v1 task pages. They say how four items
-are read.
+are read. A later reading, of 2026-12-25, follows the table.
 
 | Item | Answer | Reading |
 |---|---|---|
 | 5, room | "Observation-only MPC" | The room comes from an MPC on the true model that estimates the hidden state from the observations. An MPC that reads the hidden state does not count; its numbers are context, like the ceiling. |
 | 7, speed | "Per episode in a batch" | The time is one episode's share of a vmapped batch, not one episode run alone. |
 | 2 and 3, score and expert | "Source every price first" | A task waits until every price that trades one goal against another has a published source. The unit a task is scored in is not such a price. Its expert is frozen only after that, since the cost picks the expert's rung. |
+
+Given by picker on 2026-12-25, on the docs audit's recommended answer.
+
+| Item | Answer | Reading |
+|---|---|---|
+| 2 and 3, score and expert | "Approve all" | The reading of 2026-11-28 was not applied as a gate to the frozen tasks: nine of the eleven froze with some trade-off prices unsourced. Eight of those cards note the owner's acceptance at freeze time, with who accepted the unsourced prices and when. The card of `unstable_cstr` notes no acceptance, and the unsourced band of `unstable_cstr` stands under this reading. All those unsourced prices stand. Each card lists every price with its source, or "ours, not sourced". |
 
 ## How a task becomes v1
 
@@ -81,7 +92,13 @@ Three commands, which the task's session runs in this order (added
    `TargetGym/<task>-v1` with Gymnasium and arms the guard,
    `tests/test_v1_freeze.py`. It refuses a task whose reference is stale, whose
    record lacks a baseline or was taken on another plant, scoring or reference,
-   or whose record shows no room.
+   or whose record shows no room. For a frozen task whose tree moved,
+   `scripts/freeze_v1.py <task> --next-version` writes
+   `src/target_gym/data/v1/<task>-v<n>.json` on the same checks, against a
+   record taken on the changed tree. The release that keeps running the
+   retired version is the newest release tag that ships the retired version's
+   manifest. A version that no release ships is refused, since whether such a
+   version changes in place is the owner's call.
 
 A task outside the scored set records its lines the same way once its reference
 is frozen: `scripts/record_v1.py <task> --lines mpc` writes only the lines named
@@ -121,7 +138,7 @@ record. Such a task is bumped as before.
 `scripts/prove_identity.py restamp <name>` then applies the proof
 (`src/target_gym/data/identity_proofs/<name>.json`). It replaces each moved
 stamp in the records. It prepends a note naming the proof to the version's
-entry in `data/env_versions`. It lists the proof under `restamps` in the v1
-manifest. A frozen task's manifest parts are updated in place, and
+entry in `data/env_versions`. It lists the proof under `restamps` in the
+manifest of the task's current version. A frozen task's manifest parts are updated in place, and
 `tests/test_prove_identity.py` checks that every re-stamp names a proof that
 proves it.

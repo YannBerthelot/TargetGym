@@ -1,6 +1,11 @@
 {
  "task": "battery",
  "commit": "21339c6bef7d17ec3fde306bb16bf454f7e76aea",
+ "transfer_parts": {
+  "catalogue": "0416eb7929dd4add",
+  "hidden": "5abbe1b378abc1be",
+  "reference": "6cac83d6c508c49f"
+ },
  "design": {
   "reference": {
    "mean": 0.001802027203752965,

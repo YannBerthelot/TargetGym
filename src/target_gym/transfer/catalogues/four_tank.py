@@ -13,7 +13,7 @@ not found, PHYSICS.md D3); air in the tubes (D4, no figure).
 """
 
 from target_gym.pc_gym.four_tank.env import FourTankParams
-from target_gym.transfer.catalogues import RANGE, thirds
+from target_gym.transfer.catalogues import RANGE, acting_on, thirds
 from target_gym.transfer.perturbations import Entry
 
 _RADAR = (
@@ -61,6 +61,9 @@ ENTRIES = tuple(
         bounds=(0.0, 1.0),
     ),
 )  # fmt: skip
+
+
+ENTRIES = acting_on(ENTRIES, actuator=("pump_gains",))
 
 
 def hidden_env():

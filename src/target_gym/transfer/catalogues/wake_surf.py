@@ -12,7 +12,7 @@ PHYSICS.md); the along-track tolerance, the RVSM band and the 30 m reported
 band (the job's definition, which the score fixes).
 """
 
-from target_gym.transfer.catalogues import RANGE, thirds
+from target_gym.transfer.catalogues import RANGE, graded, thirds
 from target_gym.transfer.catalogues._wingman import DEG, pitch_play, wingman
 from target_gym.transfer.hidden.wake_surf import DriftingEstimate
 from target_gym.transfer.perturbations import Entry
@@ -52,6 +52,20 @@ ENTRIES = (
         signed=True,
     ),
     pitch_play(),
+)
+
+
+ENTRIES = graded(
+    ENTRIES,
+    ours=(
+        "relative_heading_bias",
+        "pitch_attitude_bias",
+        "bank_attitude_bias",
+        "throttle_lag",
+        "bank_demand_lag",
+        "wind_estimate_drift",
+        "pitch_demand_dead_band",
+    ),
 )
 
 
