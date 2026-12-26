@@ -66,5 +66,5 @@
   "The hot meal enters at the design model's 800 C; sourced plants run 850 to 900 C, which the hidden-plant catalogue carries as a documented deviation."
  ],
  "unsourced_accepted": "owner, 2026-12-05: off-spec clinker at its whole value, frozen because the room held at both ends of the bracket, and the 24 h restart",
- "history": "cement_kiln-v6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change."
+ "history": "cement_kiln-dev6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change."
 }

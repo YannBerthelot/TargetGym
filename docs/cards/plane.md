@@ -2,7 +2,7 @@
 
 Frozen as `TargetGym/plane-v1` on 2026-12-15 at commit `86421769e7` (development stamp plane-dev8).
 
-0.8.0 shipped plane-v7 before these changes, so they are plane-v8. It changed on 2026-12-06: the A320-233 plant and fuel law of PRs 239 and 251, the end energy charged both ways (owner, 2026-12-06, protocol item 1), and the actuators starting at trim. The last two moved no step, reward or observation of the design model. On 2026-12-15 its attitude loop's pitch integral gain was re-tuned to 0.0318 by the inner loop's recipe on that airframe (owner, 'Ship 0.0318 now'), and the task was recorded and frozen again on it.
+0.8.0 shipped plane-dev7 before these changes, so they are plane-dev8. It changed on 2026-12-06: the A320-233 plant and fuel law of PRs 239 and 251, the end energy charged both ways (owner, 2026-12-06, protocol item 1), and the actuators starting at trim. The last two moved no step, reward or observation of the design model. On 2026-12-15 its attitude loop's pitch integral gain was re-tuned to 0.0318 by the inner loop's recipe on that airframe (owner, 'Ship 0.0318 now'), and the task was recorded and frozen again on it.
 
 ## The job
 
