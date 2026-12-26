@@ -5,7 +5,7 @@ one installed with :func:`register`. It defines:
 
 - ``ENTRIES``: a sequence of :class:`~target_gym.transfer.perturbations.Entry`
   with unique names, at least one carried by ``test`` alone (the class ``dev``
-  lacks), and at most one ``delay`` per observation channel.
+  lacks), and at most one ``delay`` or ``response`` per observation channel.
 - ``hidden_env()``, optional: an instance of a subclass of the task's
   environment holding the documented deviations. Its ``default_params`` is the
   task's params class or a subclass whose added fields, at their defaults,
@@ -44,9 +44,10 @@ from target_gym.transfer.perturbations import (
     FIELD_OPS,
     SENSOR_OPS,
     SPLITS,
-    actuator,
+    actuate,
     noise_draw,
     push,
+    response_step,
     sensor,
 )
 
@@ -105,9 +106,9 @@ def _check(task, entries) -> None:
     names = [e.name for e in entries]
     if len(set(names)) != len(names):
         raise ValueError(f"{task}: entry names repeat")
-    delays = [e.target for e in entries if e.op == "delay"]
-    if len(set(delays)) != len(delays):
-        raise ValueError(f"{task}: two delays on one observation channel")
+    dynamics = [e.target for e in entries if e.op in ("delay", "response")]
+    if len(set(dynamics)) != len(dynamics):
+        raise ValueError(f"{task}: two delays or responses on one observation channel")
     if not any(e.splits == ("test",) for e in entries):
         raise ValueError(f"{task}: test needs a class dev lacks (splits=('test',))")
     from target_gym import registry, scenarios
@@ -165,14 +166,24 @@ def _draw(entry, seed: int, task: str, index: int) -> float:
 
 
 def _moved(x, entry, level: int, u: float):
+    """Field value ``x`` moved by ``entry`` at ``level`` for the draw ``u``;
+    an integer field (a count of steps) is rounded to the nearest integer."""
     if isinstance(x, tuple):
         return tuple(_moved(y, entry, level, u) for y in x)
     if isinstance(x, bool) or not np.issubdtype(np.asarray(x).dtype, np.number):
         raise TypeError(f"{entry.op} moves numbers, not {x!r}")
     v = entry.value(level, u)
     if entry.op == "range":
-        return x + entry.magnitude[level] * (v - x)
-    return x * (1.0 + v) if entry.op == "scale" else x + v
+        out = x + entry.magnitude[level] * (v - x)
+    else:
+        out = x * (1.0 + v) if entry.op == "scale" else x + v
+    dtype = np.asarray(x).dtype
+    if np.issubdtype(dtype, np.integer):
+        if isinstance(out, jax.core.Tracer):  # a draw inside jit or vmap
+            return jnp.round(out).astype(jnp.int32 if isinstance(x, int) else dtype)
+        out = np.round(out)
+        return int(out) if isinstance(x, int) else np.asarray(out).astype(dtype)
+    return out
 
 
 _DESIGN: dict[type, type] = {}
@@ -253,17 +264,26 @@ def make_plant(
     if type(params) in _DESIGN:
         raise ValueError("these params are a plant's already")
     u = {e.name: _draw(e, seed, task, index) for e in carried}
+    p = _with_memory(type(inner.default_params))(**_fields(params), transfer={})
+    p = _realised(p, carried, level, u)
+    return PlantEnv(inner, carried, p, (task, split, carried, type(inner))), p
+
+
+def _realised(p, carried, level: int, u: dict):
+    """Plant params ``p`` (at the design values) with ``carried``'s values at
+    ``level`` for the uniforms ``u``, by entry name: numbers from a host
+    draw, arrays from a traced one (``transfer.randomized``)."""
     generic = {
         e.name: jnp.float32(e.value(level, u[e.name]))
         for e in carried
         if e.op not in FIELD_OPS
     }
-    p = _with_memory(type(inner.default_params))(**_fields(params), transfer=generic)
+    p = p.replace(transfer=generic)
     for e in carried:
         if e.op in FIELD_OPS and e.magnitude[level] != 0:
             moved = _moved(getattr(p, e.target), e, level, u[e.name])
             p = p.replace(**{e.target: moved})
-    return PlantEnv(inner, carried, p, (task, split, carried, type(inner))), p
+    return p
 
 
 def apply(plant: PlantId, params):
@@ -292,6 +312,17 @@ class PlantEnv(environment.Environment):
         # Delays first: the other errors apply to what a late reading reports.
         self._sensors = tuple(e for e in ordered if e.op in SENSOR_OPS)
         dt = self._dt(inner.default_params)
+        space = inner.action_space(params)
+        low, high = (
+            np.broadcast_to(space.low, space.shape),
+            np.broadcast_to(space.high, space.shape),
+        )
+        for e in self._actuators:
+            if e.op == "split_dead_band" and not low[e.target] < 0 < high[e.target]:
+                raise ValueError(
+                    f"{e.name}: a split dead band needs a range across zero, not "
+                    f"[{low[e.target]}, {high[e.target]}]"
+                )
         self._depth = {
             e.name: 1 + round(e.magnitude[-1] / dt)
             for e in self._sensors
@@ -350,11 +381,16 @@ class PlantEnv(environment.Environment):
         key = state.sensor_key if key is None else key
         memory = {"_key": jax.random.key_data(jax.random.fold_in(key, _PLANT))}
         for e in self._actuators:
-            at = 0.0 if held is None else jnp.ravel(held)[e.target]
-            memory[e.name] = jnp.asarray(at, jnp.float32)
+            at = jnp.asarray(0.0 if held is None else jnp.ravel(held)[e.target])
+            at = at.astype(jnp.float32)
+            if e.op == "split_dead_band":  # each valve's opening
+                at = jnp.stack([jnp.maximum(-at, 0.0), jnp.maximum(at, 0.0)])
+            memory[e.name] = at
         for e in self._sensors:
             if e.op == "delay":
                 memory[e.name] = jnp.full((self._depth[e.name],), obs[e.target])
+            elif e.op == "response":  # the reset's reading, unlagged
+                memory[e.name] = jnp.asarray(obs[e.target])
             elif e.op == "noise":  # none on the reset reading: no draw there
                 memory[e.name] = jnp.float32(0.0)
         return _with_memory(type(state))(**_fields(state), transfer=memory)
@@ -388,18 +424,19 @@ class PlantEnv(environment.Environment):
         memory = dict(state.transfer)
         if self._actuators:
             space = self.inner.action_space(p)
-            span = jnp.broadcast_to(space.high - space.low, space.shape)
+            low = jnp.broadcast_to(space.low, space.shape)
+            high = jnp.broadcast_to(space.high, space.shape)
             action = jnp.reshape(jnp.asarray(action), space.shape)
             for e in self._actuators:
-                out = actuator(
+                out, memory[e.name] = actuate(
                     e.op,
                     p.transfer[e.name],
                     action[e.target],
                     memory[e.name],
-                    span[e.target],
+                    low[e.target],
+                    high[e.target],
                     self._dt(p),
                 )
-                memory[e.name] = out
                 action = action.at[e.target].set(out)
         obs, new, reward, done, info = self.inner.step_env(
             key, _design(state), action, p
@@ -407,6 +444,10 @@ class PlantEnv(environment.Environment):
         for e in self._sensors:
             if e.op == "delay":
                 memory[e.name] = push(memory[e.name], obs[e.target])
+            elif e.op == "response":
+                memory[e.name] = response_step(
+                    p.transfer[e.name], memory[e.name], obs[e.target], self._dt(p)
+                )
             elif e.op == "noise":
                 memory[e.name] = noise_draw(memory["_key"], e.salt, new.time)
         new = _with_memory(type(new))(**_fields(new), transfer=memory)

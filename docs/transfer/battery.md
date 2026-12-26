@@ -23,20 +23,28 @@ Observations: 2 cell temperature (C), 3 metered power (MW). The action is the Op
 
 `data/transfer/battery.json` (commit `21339c6b`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `auto` (`certified.AUTO`'s pick for each scenario), 256 episodes a scenario, 8 replicates where the pick is RQMC. On the design model the reference costs 0.001802 ± 4e-06 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+### The catalogue
+
+Dev plants carry instrument and dynamics errors; test plants carry the same classes, with entries dev never shows. 3 of 3 entries rest on a published figure for this case.
+
+### The reference on the plants
+
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +0.20 % | +0.53 % | 0.00 % | none |
-| dev | 2 | +1.05 % | +2.95 % | 0.00 % | none |
-| dev | 3 | +4.20 % | +18.1 % | 0.00 % | none |
-| test | 1 | +0.18 % | +0.53 % | 0.00 % | none |
-| test | 2 | +0.77 % | +2.95 % | 0.00 % | none |
-| test | 3 | +2.18 % | +18.3 % | 0.00 % | none |
+| dev | 1 | +0.20 % | +0.53 % | none | none |
+| dev | 2 | +1.05 % | +2.95 % | none | none |
+| dev | 3 | +4.20 % | +18.1 % | none | none |
+| test | 1 | +0.18 % | +0.53 % | none | none |
+| test | 2 | +0.77 % | +2.95 % | none | none |
+| test | 3 | +2.18 % | +18.3 % | none | none |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `expert`, `null: I-only`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: echo`, `null: table`, `reference`. Run on the level 1 dev plants only: `null: I-only`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: echo`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

@@ -8,7 +8,7 @@ score fixes); the radiant share (hvac/PHYSICS.md section 7; it needs the
 zone's solve split, past this budget).
 """
 
-from target_gym.transfer.catalogues import IEC_60751, RANGE, iec_60751, thirds
+from target_gym.transfer.catalogues import IEC_60751, RANGE, graded, iec_60751, thirds
 from target_gym.transfer.hidden.hvac import CapacityHVAC
 from target_gym.transfer.perturbations import Entry
 
@@ -99,6 +99,9 @@ ENTRIES = (
         signed=False,
     ),
 )
+
+
+ENTRIES = graded(ENTRIES, ours=("brine_temperature",))
 
 
 def hidden_env():

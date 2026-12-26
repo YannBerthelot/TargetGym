@@ -24,20 +24,28 @@ The design model's tray temperature is an exact function of composition at one p
 
 `data/transfer/distillation.json` (commit `d4e0670b`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `rqmc`, 256 episodes a scenario, 8 replicates under RQMC. On the design model the reference costs 3.81 ± 0.0003 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+### The catalogue
+
+Dev plants carry instrument errors; test plants carry the same classes, with entries dev never shows. Dev plants change no dynamics: only what the instruments read or the actuators apply differs from the design model. 6 of 6 entries rest on a published figure for this case. Delays run in whole control steps, rounded; their bounds at levels 1, 2 and 3: `top_analyser_late` 7, 13, 20 steps; `bottom_analyser_late` 7, 13, 20 steps.
+
+### The reference on the plants
+
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +0.05 % | +0.97 % | 0.00 % | none |
-| dev | 2 | +0.06 % | +1.74 % | 0.00 % | none |
-| dev | 3 | +0.40 % | +3.79 % | 0.00 % | none |
-| test | 1 | +0.04 % | +1.11 % | 0.00 % | none |
-| test | 2 | +0.13 % | +2.69 % | 0.00 % | none |
-| test | 3 | +0.13 % | +10.5 % | 0.00 % | none |
+| dev | 1 | +0.05 % | +0.97 % | none | none |
+| dev | 2 | +0.06 % | +1.74 % | none | none |
+| dev | 3 | +0.40 % | +3.79 % | none | none |
+| test | 1 | +0.04 % | +1.11 % | none | none |
+| test | 2 | +0.13 % | +2.69 % | none | none |
+| test | 3 | +0.13 % | +10.5 % | none | none |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

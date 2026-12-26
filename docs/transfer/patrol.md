@@ -39,20 +39,28 @@ The design model leaves the lead's wake on the lead's track (patrol/PHYSICS.md, 
 
 `data/transfer/patrol.json` (commit `c497ea4c`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `auto` (`certified.AUTO`'s pick for each scenario), 256 episodes a scenario, 8 replicates where the pick is RQMC. On the design model the reference costs 2.279 ± 0.048 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+### The catalogue
+
+Dev plants carry instrument, actuator and dynamics errors; test plants carry the same classes, with entries dev never shows. 12 of 19 entries rest on a published figure for this case; ours (a judgment, no figure found): `relative_heading_bias`, `pitch_attitude_bias`, `bank_attitude_bias`, `throttle_lag`, `bank_demand_lag`, `wake_carried` and `pitch_demand_dead_band`. Delays run in whole control steps, rounded; their bounds at levels 1, 2 and 3: `datalink_delay_10` 0, 1, 1 steps; `datalink_delay_11` 0, 1, 1 steps; `datalink_delay_12` 0, 1, 1 steps; `datalink_delay_13` 0, 1, 1 steps; `datalink_delay_14` 0, 1, 1 steps; `datalink_delay_15` 0, 1, 1 steps; `datalink_delay_19` 0, 1, 1 steps; `datalink_delay_20` 0, 1, 1 steps.
+
+### The reference on the plants
+
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +7.50 % | +35.0 % | 0.00 % | none |
-| dev | 2 | +7 042 457 % | +389 721 115 % | 17 % | 5 of 8, in 0.39 to 48 % of episodes |
-| dev | 3 | +155 175 167 % | +335 762 733 % | 21 % | 6 of 8, in 2.3 to 42 % of episodes |
-| test | 1 | +25.7 % | +45.4 % | 0.00 % | none |
-| test | 2 | +4 694 989 % | +363 907 206 % | 6.2 % | 6 of 8, in 0.39 to 45 % of episodes |
-| test | 3 | +29 345 632 % | +403 862 034 % | 14 % | 7 of 8, in 2.0 to 41 % of episodes |
+| dev | 1 | +7.50 % | +35.0 % | none | none |
+| dev | 2 | +7 042 457 % | +389 721 115 % | 48 % on plant 3 in `normal` | 5 of 8, in 0.39 to 48 % of episodes |
+| dev | 3 | +155 175 167 % | +335 762 733 % | 42 % on plant 3 in `normal` | 6 of 8, in 2.3 to 42 % of episodes |
+| test | 1 | +25.7 % | +45.4 % | none | none |
+| test | 2 | +4 694 989 % | +363 907 206 % | 45 % on plant 7 in `normal` | 6 of 8, in 0.39 to 45 % of episodes |
+| test | 3 | +29 345 632 % | +403 862 034 % | 41 % on plant 3 in `normal` | 7 of 8, in 2.0 to 41 % of episodes |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

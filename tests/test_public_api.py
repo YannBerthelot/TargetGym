@@ -77,10 +77,23 @@ def test_version_is_a_string():
 
 @pytest.mark.parametrize("name", sorted(REGISTRY))
 def test_make_hands_out_the_default_params(name):
-    """``tg.make`` hands out ``env.default_params``, so an environment run
-    without parameters is the task ``tg.make`` gives."""
+    """``tg.make`` hands out the scored configuration: on a scored task its
+    heaviest scenario's params, the scenario the score weights most, as the
+    scenario definition gives them; elsewhere ``env.default_params``. The plain
+    defaults stay ``env.default_params`` on every task. (Restated 2026-12-26 for
+    rl-api-2, owner's answer "Restate to heaviest (Recommended)".)"""
+    from target_gym import certified, charter, scenarios
+
+    spec = REGISTRY[name]
     env, params = target_gym.make(name)
-    assert env.default_params == params
+    assert env.default_params == spec.make_test_params()
+    if name in charter.FLAGSHIP:
+        weights = certified.weights(name)
+        heaviest = max(weights, key=weights.get)
+        scenario = {s.name: s for s in scenarios.suite(spec)}[heaviest]
+        assert params == spec.make_test_params(**scenario.overrides)
+    else:
+        assert params == env.default_params
 
 
 @pytest.mark.parametrize("name", sorted(n for n, s in REGISTRY.items() if s.has_mpc))

@@ -57,7 +57,7 @@ from target_gym.reactor.env_jax import Reactor
 from target_gym.scoring import score_policy
 from target_gym.v1 import register as _register_frozen
 
-# Every frozen task, as gymnasium.make("TargetGym/<task>-v1") finds it.
+# Every frozen task, as gymnasium.make("TargetGym/<task>-v<n>") finds it.
 _register_frozen()
 
 try:

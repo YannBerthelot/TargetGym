@@ -43,3 +43,30 @@ def iec_60751(celsius):
     """Levels 0 to 3 for an RTD at ``celsius``: classes AA, A and B."""
     t = abs(celsius)
     return (0.0, 0.1 + 0.0017 * t, 0.15 + 0.002 * t, 0.3 + 0.005 * t)
+
+
+def _marked(field: str, entries, groups: dict) -> tuple:
+    import dataclasses
+
+    names = {e.name for e in entries}
+    unknown = sorted({n for ns in groups.values() for n in ns} - names)
+    if unknown:
+        raise KeyError(f"{field}: no entries named {unknown}")
+    mark = {n: g for g, ns in groups.items() for n in ns}
+    return tuple(
+        dataclasses.replace(e, **{field: mark[e.name]}) if e.name in mark else e
+        for e in entries
+    )
+
+
+def graded(entries, **basis) -> tuple:
+    """``entries`` with each name in ``basis[b]`` graded ``b`` (``Entry.basis``:
+    ``weak``, ``extrapolated`` or ``ours``); every name must be an entry's."""
+    return _marked("basis", entries, basis)
+
+
+def acting_on(entries, **classes) -> tuple:
+    """``entries`` with each name in ``classes[c]`` acting on ``c``
+    (``Entry.acts_on``: ``instrument``, ``actuator`` or ``dynamics``), for
+    a field entry that is an instrument's or an actuator's error."""
+    return _marked("acts_on", entries, classes)

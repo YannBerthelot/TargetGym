@@ -19,7 +19,7 @@ The airframe's documented deviation is plane's: its polar has no lift-dependent 
 | Entry | Kind | What it changes | Level 1 | Level 2 | Level 3 | Unit | Splits | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `altimeter_bias` | generic | Bias on the height (obs 1) | ±8.128 | ±16.26 | ±24.38 | m | dev, test | FAA AC 91-85B, App. A, A.5.2.1: a group's mean altimetry system error 'should not exceed 80 ft' ([faa.gov](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_91-85B.pdf)); 14 CFR 91 App. G: 'may not exceed 80 feet' |
-| `static_port_delay` | generic | Extra delay on the height (obs 1) | 0.6667 | 1.333 | 2 | s | dev, test | US 5,349,347 (AlliedSignal, 1994): 'a one to two second delay in the static pressure measurement' from a lag can ([patents.google.com](https://patents.google.com/patent/US5349347A/en)); NASA TN D-7819: 'several seconds at high altitudes' (YF-12A); weak: no airliner figure; rounded to whole 1 s steps |
+| `static_port_delay` | generic | First-order response on the height (obs 1) | 0.6667 | 1.333 | 2 | s (time constant) | dev, test | US 5,349,347 (AlliedSignal, 1994): 'a one to two second delay in the static pressure measurement' from a lag can ([patents.google.com](https://patents.google.com/patent/US5349347A/en)); NASA TN D-7819: 'several seconds at high altitudes' (YF-12A); weak: no airliner figure; taken as a first-order response of up to 2 s, the lag can's |
 | `airspeed_bias` | generic | Bias on the true airspeed (obs 10) | ±1.94 | ±3.88 | ±5.82 | m/s | dev, test | 14 CFR 25.1323(c): airspeed system error 'may not exceed three percent or five knots, whichever is greater' ([ecfr.gov](https://www.ecfr.gov/current/title-14/section-25.1323)); 3 % of plane_energy's flights's 194 m/s TAS |
 | `airspeed_drift` | generic | Drift on the true airspeed (obs 10) | ±9.527e-05 | ±0.0001905 | ±0.0002858 | m/s per s | dev, test | UNSOURCED, ours: a pitot or total-temperature probe drifting a knot over the 30 min window (water in a line, a probe heater's cycling) |
 | `pitch_attitude_bias` | generic | Bias on the pitch (obs 3) | ±0.0002909 | ±0.0005818 | ±0.0008727 | rad | dev, test | Honeywell Laseref VI (special missions): 'Attitude 0.05 degree 2 sigma' ([honeywellaerospace.com](https://www.honeywellaerospace.com/us/en/learn/products/sensors/laseref-vi-micro-inertial-reference-system-special-missions)); weak: a flight-inspection unit, no figure found for the A320's own IRS |
@@ -31,20 +31,28 @@ The airframe's documented deviation is plane's: its polar has no lift-dependent 
 
 `data/transfer/plane_energy.json` (commit `4e0e76ca`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `auto` (`certified.AUTO`'s pick for each scenario), 256 episodes a scenario, 8 replicates where the pick is RQMC. On the design model the reference costs 0.002948 ± 9.4e-06 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+### The catalogue
+
+Dev plants carry instrument and dynamics errors; test plants add actuator errors, a class dev never shows. 3 of 7 entries rest on a published figure for this case; weak (a figure for a nearby case): `static_port_delay` and `pitch_attitude_bias`; ours (a judgment, no figure found): `airspeed_drift` and `pitch_demand_dead_band`.
+
+### The reference on the plants
+
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +2.11 % | +34.9 % | 0.00 % | none |
-| dev | 2 | +30.5 % | +43.3 % | 0.00 % | none |
-| dev | 3 | +44.1 % | +61.5 % | 0.00 % | none |
-| test | 1 | -0.00 % | +41.9 % | 0.00 % | none |
-| test | 2 | +32.6 % | +52.6 % | 0.00 % | none |
-| test | 3 | +44.6 % | +90.6 % | 0.00 % | none |
+| dev | 1 | +2.11 % | +34.9 % | none | none |
+| dev | 2 | +30.5 % | +43.3 % | none | none |
+| dev | 3 | +44.1 % | +61.5 % | none | none |
+| test | 1 | -0.00 % | +41.9 % | none | none |
+| test | 2 | +32.6 % | +52.6 % | none | none |
+| test | 3 | +44.6 % | +90.6 % | none | none |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `catalogue`, `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why
@@ -63,6 +71,6 @@ Each gap is measured to within 0.8 % of the design value.
 
 The record was run again on 2026-12-08, after the fix that lets the scripted reset read its plant's state. Over its 176 plant values and gaps, the largest move was 2.4 standard errors (the reference's gap on dev plant 0 at level 2), as chance gives over that many, and no gate changed.
 
-The record was run again on 2026-12-15, after the attitude loop's pitch integral gain was re-tuned to 0.0318 on the A320-233 airframe with its fuel law (plane_energy-v11 re-stamped in place). It now runs AUTO, whose antithetic pairs cut the design value's standard error from 2.8e-5 to 9.4e-6. The design value moves from 0.002684 to 0.002948, the gaps by 2.7 points at most except the worst decile of the level 3 test plants (+102.3 % to +90.6 %), and both gates still pass.
+The record was run again on 2026-12-15, after the attitude loop's pitch integral gain was re-tuned to 0.0318 on the A320-233 airframe with its fuel law (plane_energy-v11 re-stamped in place). It now runs AUTO, whose antithetic pairs cut the design value's standard error from 2.8e-5 to 9.4e-6. The design value moves from 0.002684 to 0.002948, the gaps by 2.7 points at most except the worst of the level 3 test plants (+102.3 % to +90.6 %), and both gates still pass.
 
 The gaps are far larger than plane's (+0.3 % at level 3), and the altimeter's static-port delay sets them. It is drawn up to 2 s and rounded to whole steps, so each plant's altimeter is 0, 1 or 2 steps late. Over all 48 plants, the median gap is +1.7 % with no delay, +41 % with 1 s and +80 % with 2 s. plane's cruise holds one altitude, where a late altimeter costs little; plane_energy's reference climbs, descends and levels off to its clearances, so every capture is late by the lag. These gaps are upper estimates: the lag's only figure is a lag can's, and a modern airliner's air data modules sit beside their probes on short lines, so its lag is likely shorter (owner, 2026-12-08). They are the shipped expert's response to that error, not a hidden-env defect: no plant starts past a trip, and none trips.

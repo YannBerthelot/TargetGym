@@ -134,9 +134,11 @@ agent = [
 # Opt-in (``uv sync --group learning`` on Python 3.14): the learning tests'
 # PPO, from the JAX library this project is compared with. ajax-rl needs JAX
 # 0.10 or later, and uv.lock puts only 3.14 there, so the marker keeps the
-# other interpreters on the floor they test.
+# other interpreters on the floor they test. Pinned exactly: a learned line's
+# recipe names its library version (target_gym.learned), and 0.9.0 keeps a
+# replay in host memory with each observation stored once.
 learning = [
-    "ajax-rl>=0.5; python_version >= '3.14'",
+    "ajax-rl==0.9.0; python_version >= '3.14'",
 ]
 dev = [
     { include-group = "test" },

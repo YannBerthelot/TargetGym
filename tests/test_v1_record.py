@@ -126,6 +126,24 @@ def test_one_policy_per_scenario_is_the_same_comparison(stand_in_reference):
         tg.score("cstr", {"normal": ref}, seeds=SEEDS)
 
 
+# rl-api-8 (audit of 2026-12-25): a line keeps each run's per-seed costs,
+# trips, travel and reversals, the travel and reversal ratios and the trip
+# split. The stand-in reference is the expert, so the expert's line moves its
+# actuators exactly as much as the reference does.
+@pytest.mark.medium
+def test_a_line_keeps_its_episodes_and_its_actuator_ratios(
+    stand_in_reference, tmp_path
+):
+    rec = record_v1.record("cstr", ["expert"], seeds=SEEDS, root=tmp_path / "rec")
+    line = rec["lines"]["expert"]
+    assert set(line["episodes"]) == set(tg.list_scenarios("cstr"))
+    for ep in line["episodes"].values():
+        assert len(ep["policy"]) == len(ep["policy_trips"]) == len(SEEDS)
+        assert ep["policy_travel"] == ep["reference_travel"]
+    assert line["travel_ratio"] == 1.0 and line["reversal_ratio"] == 1.0
+    assert line["trip_split"]["saving_trip_free"] == 0.0
+
+
 @pytest.mark.medium
 def test_the_record_scores_doing_nothing_and_the_expert(stand_in_reference, tmp_path):
     rec = record_v1.record(

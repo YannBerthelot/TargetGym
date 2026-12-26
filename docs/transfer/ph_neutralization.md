@@ -24,25 +24,33 @@ The design model's probes lag and report late, with noise, and stay that fast: a
 
 `data/transfer/ph_neutralization.json` (commit `419c388a`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `rqmc`, 256 episodes a scenario, 8 replicates under RQMC. On the design model the reference costs 0.06989 ± 8.9e-05 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+### The catalogue
+
+Dev plants carry instrument errors; test plants add actuator errors, a class dev never shows. Dev plants change no dynamics: only what the instruments read or the actuators apply differs from the design model. 6 of 6 entries rest on a published figure for this case.
+
+### The reference on the plants
+
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +0.34 % | +0.75 % | 0.00 % | none |
-| dev | 2 | +0.80 % | +1.56 % | 0.00 % | none |
-| dev | 3 | +1.94 % | +3.18 % | 0.00 % | none |
-| test | 1 | +0.14 % | +0.68 % | 0.00 % | none |
-| test | 2 | +0.77 % | +1.83 % | 0.00 % | none |
-| test | 3 | +2.92 % | +19.2 % | 0.00 % | none |
+| dev | 1 | +0.34 % | +0.75 % | none | none |
+| dev | 2 | +0.80 % | +1.56 % | none | none |
+| dev | 3 | +1.94 % | +3.18 % | none | none |
+| test | 1 | +0.14 % | +0.68 % | none | none |
+| test | 2 | +0.77 % | +1.83 % | none | none |
+| test | 3 | +2.92 % | +19.2 % | none | none |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `expert`, `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## The reference on these plants
 
-The record (`data/transfer/ph_neutralization.json`, rqmc, 256 episodes in 8 replicates a scenario; AUTO's rqmc+anti, which `scripts/record_transfer.py --method auto` now runs, came after this record was measured) runs the reference on the design model, where it costs 0.06989 ± 8.9e-05 a step, and on every plant. The gap is the plant's cost less the design's on the same random numbers, as a share of the design's; the worst is the worst decile of the eight plants. On the level 1 dev plants the reference trips on 0.00% of episodes on its worst plant (the gate allows 1 in 30), and no null policy beats it at the median.
+The record (`data/transfer/ph_neutralization.json`, rqmc, 256 episodes in 8 replicates a scenario; AUTO's rqmc+anti, which `scripts/record_transfer.py --method auto` now runs, came after this record was measured) runs the reference on the design model, where it costs 0.06989 ± 8.9e-05 a step, and on every plant. The gap is the plant's cost less the design's on the same random numbers, as a share of the design's; the worst is the worst of the eight plants. On the level 1 dev plants the reference trips on 0.00% of episodes on its worst plant (the gate allows 1 in 30), and no null policy beats it at the median.
 
 No plant trips. The gap grows with the level on both splits. The worst test plant at level 3, +19 %, combines a 6.8 % dead band on the reagent valve with electrodes coated to a 120 s lag and a discharge probe reading 0.16 pH low. A plant with nearly the same biases, a 6.0 % dead band and a 63 s coating, costs +4.8 %: the reference's loop meets a sticking valve through a slow probe.
 

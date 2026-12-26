@@ -61,13 +61,13 @@ EXTRA_MODULES = ("pygame", "moviepy")
 # 2.6e-4 and its reference's integral 1 % faster by 3.7e-4 to 3.0e-3.
 FROZEN_RTOL = 1e-3
 
-# The frozen tasks whose reference is held to its scenarios and trips only, not
-# to its costs: the reference lines (``expert``) of tests/test_v1_freeze.py's
-# TRIPS_ONLY, which a test there keeps equal to this set. plane's severe zone
+# The scenarios where a frozen task's reference is held to its trips only, not
+# to its costs: tests/test_v1_freeze.py's TRIPS_ONLY, which a test there keeps
+# equal to this set (audit tests-2, owner 2026-12-25). plane's severe zone
 # carries float rounding into a different band excursion: on 2026-12-19 its
 # reference there cost 1.36363 on GitHub's Python 3.11 and 1.39566 on its 3.14,
-# recorded 1.37917 (owner, 2026-12-22, "Match the freeze test").
-TRIPS_ONLY = {"plane"}
+# recorded 1.37917. plane's other scenarios are held to their costs.
+TRIPS_ONLY = {("plane", "severe_zone")}
 
 # The oracles that plan, one per solver type: each type's cheapest to compile
 # on a 4-core runner (bob, 2026-12-01). The gate checks what differs between
@@ -203,7 +203,7 @@ def check_frozen():
         assert {row["scenario"] for row in got["scenarios"]} == set(want), task
         for row in got["scenarios"]:
             was = want[row["scenario"]]
-            assert task in TRIPS_ONLY or np.isclose(
+            assert (task, row["scenario"]) in TRIPS_ONLY or np.isclose(
                 row["J_reference"], was["J_reference"], rtol=FROZEN_RTOL
             ), (
                 f"{task} {row['scenario']}: the reference costs "
@@ -213,8 +213,9 @@ def check_frozen():
                 f"{task} {row['scenario']}: the reference trips "
                 f"{row['reference_trips']}, recorded {was['reference_trips']}"
             )
-        held = "trips" if task in TRIPS_ONLY else "costs and trips"
-        print(f"{task}: {v1.gym_id(task)} steps, and its reference's {held} match")
+        print(
+            f"{task}: {v1.gym_id(task)} steps, and its reference's costs and trips match"
+        )
 
 
 def check_render():
