@@ -46,7 +46,8 @@ policy counts as a host policy when it has a `reset()` of its own, is a
 `jit=False`. A host policy runs one episode at a time, as `tg.score` runs it,
 so it is much slower. It takes `method="mc"` or `"seed_set"` only, because the
 other methods script the draws inside a compiled rollout. Under `"auto"` it
-gets `"seed_set"` where the task uses it, and `"mc"` otherwise. `gap` runs it
+gets `"mc"`, since no task's `auto` method is a seed set (wind_turbine's moved
+to `"mc"` on 2026-12-25). `gap` runs it
 on the plant and on the design model with the same seeds, so its gap is
 paired as for any policy.
 
@@ -102,19 +103,11 @@ step is stored. Three ways to keep a probe small:
 then also gives each plant's value and its gap to the design model. A fixed
 controller such as `tg.make_reference(task)` goes in as is, with `theta=None`,
 and a mapping gives each scenario its own policy. The evaluator draws fresh
-episodes, so where `"auto"` would take a task's seed set it runs `"mc"`.
+episodes, so it runs `"seed_set"` only when asked for by name.
 
-Measured on bob, two CPU cores, the reference over all scenarios at 64
-episodes, on 2026-12-03 with each task's `auto` method of that date
-(wind_turbine's was `"mc"` then, as it is again since 2026-12-25):
-
-| Task | Build (once) | Each call |
-|---|---|---|
-| cstr | 10 s | 0.9 s |
-| hvac | 16 s | 0.7 s |
-| distillation | 11 s | 2.6 s |
-| wind_turbine | 23 s | 15 s |
-| reactor | 49 s | 70 s (256 seven-day runs) |
+[Value oracle costs](value-oracle-costs.md) gives, on every task, the time to
+build an evaluator, the time of each call, and the episodes each method needs
+for a given precision.
 
 ## The value of a state
 
