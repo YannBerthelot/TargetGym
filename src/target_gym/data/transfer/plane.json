@@ -2,9 +2,9 @@
  "task": "plane",
  "commit": "de5c549998c54648fff863fecfb1db588811dc97",
  "v1_parts": {
-  "plant": "7c3a41851870056e",
-  "reference": "db96e5fd003a19ed",
-  "scoring": "1c1e28b8aa609539"
+  "plant": "8d04be5d217343df",
+  "reference": "e38388f8a8f903b0",
+  "scoring": "36d159e88fe96fba"
  },
  "transfer_parts": {
   "catalogue": "c43986667b25756b",

@@ -9,11 +9,14 @@ import functools
 import numpy as np
 
 from target_gym import certified
-from target_gym.transfer import report
+from target_gym.transfer import report, stats
 from target_gym.transfer.plants import apply, list_plants, make_plant
 
-#: The share of plants the worst-case figure averages (CVaR 10 %).
+#: The share of plants the worst-case figure averages (CVaR 10 %): on a split's
+#: eight plants, the worst plant.
 WORST = 0.1
+#: The confidence of the family quantile the worst plant's saving bounds.
+WORST_CONFIDENCE = 0.9
 #: What a transfer run uses when the task has no record to take them from.
 DEFAULTS = dict(method="auto", episodes=256, replicates=8, seed=0)
 #: The methods a policy run on the host takes (``certified._host_method``).
@@ -33,13 +36,18 @@ def worst(values) -> float:
     return float(x[: max(1, int(np.ceil(WORST * x.size)))].mean())
 
 
-def saving(policy: certified.Value, reference: certified.Value, z: float = 1.96):
-    """``1 - V_policy / V_reference`` and its interval ``(saving, low, high)``,
-    by the delta method with the two errors independent. On common random
-    numbers they are positively correlated, so the interval is conservative."""
-    r = policy.mean / reference.mean
-    se = abs(r) * np.hypot(policy.se / policy.mean, reference.se / reference.mean)
-    return 1 - r, 1 - r - z * se, 1 - r + z * se
+def saving(policy: certified.Value, reference: certified.Value, level: float = 0.95):
+    """``1 - V_policy / V_reference`` and its interval ``(saving, low, high)``
+    by the delta method, the two errors taken as independent: right for values
+    run on different points, Student's t on the smaller ``df`` when both carry
+    one (else normal). On a seed set each error is the spread over the seeds
+    (``sample_se``). Values run on the same points pair block for block
+    instead (``stats.saving_of``), as ``evaluate`` does."""
+    pe, re_ = stats._error(policy), stats._error(reference)
+    s = stats.independent_saving(policy.mean, pe, reference.mean, re_)
+    dfs = (policy.df, reference.df)
+    s = s._replace(df=None if None in dfs else int(min(dfs)))
+    return (s.saving, *s.interval(level))
 
 
 def runs(
@@ -53,6 +61,7 @@ def runs(
     replicates: int = 8,
     seed: int = 0,
     host_method: str | None = None,
+    done=None,
 ) -> dict:
     """``policy`` on the design model and on each of ``plants``, scenario by
     scenario (all of ``task``'s by default), each plant paired with the design
@@ -64,7 +73,8 @@ def runs(
     (``certified.sample`` and ``certified.paired``); a ``"+"`` method runs the
     design and every plant in one compiled ``certified.Evaluator``. A policy
     run on the host goes through ``certified.value`` and ``certified.gap``,
-    on ``host_method`` in place of ``method`` when it is given.
+    on ``host_method`` in place of ``method`` when it is given. ``done``, if
+    given, is called with each scenario's name once that scenario is run.
     """
     hidden = [plant(p) for p in plants]
     scenarios = list(certified.weights(task) if scenarios is None else scenarios)
@@ -76,9 +86,7 @@ def runs(
         resolved = certified._method(task, method, s)
         if certified._host(pol):
             hk = dict(kw, method=host_method or method)
-            design = certified.value(task, pol, s, **hk)
-            values = [certified.value(task, pol, s, plant=h, **hk) for h in hidden]
-            gaps = [certified.gap(task, pol, h, s, **hk) for h in hidden]
+            design, values, gaps = _host_scenario(task, pol, s, hidden, **hk)
         elif "+" in resolved:  # pairs or KL order: one compiled evaluator
             ev = certified.Evaluator(
                 task, pol, None, scenarios=[s], method=resolved, plants=hidden,
@@ -88,16 +96,61 @@ def runs(
             values = [row["value"].scenarios[s] for row in ev["plants"]]
             gaps = [row["gap"].scenarios[s] for row in ev["plants"]]
         else:
-            d = certified.sample(task, pol, s, **kw)
-            design, values, gaps = certified.estimate(d), [], []
-            for h in hidden:
-                e = certified.sample(task, pol, s, plant=h, **kw)
-                values.append(certified.estimate(e))
-                gaps.append(certified.paired(e, d))
+            n = dict(episodes=episodes, replicates=replicates, seed=seed)
+            design, values, gaps = _sampled_scenario(
+                task, pol, s, hidden, resolved, **n
+            )
         out["methods"][s], out["design"][s] = design.method, design
         for i in range(len(hidden)):
             out["values"][i][s], out["gaps"][i][s] = values[i], gaps[i]
+        if done is not None:
+            done(s)
     return out
+
+
+def _sampled_scenario(task, policy, s, hidden, method, *, episodes, replicates, seed):
+    """One scenario on ``method`` (mc, rqmc or seed_set): the design run once,
+    each plant once, each paired with the design. Under RQMC every run lays
+    its points on the draws the design and all the plants share
+    (``certified.joint_draws``): a plant whose memory keeps the reset's
+    reading makes a draw live that the design ignores, and the runs pair only
+    on one draw log (re-audit item reaudit-s2r-1)."""
+    n = episodes[s] if isinstance(episodes, dict) else episodes  # a count a scenario
+    kw = dict(method=method, episodes=n, replicates=replicates, seed=seed)
+    if method.startswith("rqmc"):
+        kw["draws"] = certified.joint_draws(task, policy, s, hidden)
+    d = certified.sample(task, policy, s, **kw)
+    values, gaps = [], []
+    for h in hidden:
+        e = certified.sample(task, policy, s, plant=h, **kw)
+        values.append(certified.estimate(e))
+        gaps.append(certified.paired(e, d))
+    return certified.estimate(d), values, gaps
+
+
+def _host_scenario(task, policy, s, hidden, *, method, episodes, replicates, seed):
+    """One scenario of a policy run on the host, as ``certified.value`` and
+    ``certified.gap`` run it, with the design run once and each plant once
+    on the same seeds (re-audit item reaudit-s2r-6)."""
+    m = certified._host_method(task, method, s)
+    seeds = certified._host_seeds(
+        task, m, certified._count(episodes, s), replicates, seed, None
+    )
+
+    def est(c, t):
+        return (
+            certified._on_seeds(c, t)
+            if m == "seed_set"
+            else certified._estimate(c, t, "mc", 1)
+        )
+
+    d, dt = certified._host_runs(task, s, policy, None, seeds)
+    values, gaps = [], []
+    for h in hidden:
+        c, t = certified._host_runs(task, s, policy, h, seeds)
+        values.append(est(c, t))
+        gaps.append(est(c - d, t))
+    return est(d, dt), values, gaps
 
 
 def _combined(task: str, values: dict) -> certified.Value:
@@ -106,18 +159,6 @@ def _combined(task: str, values: dict) -> certified.Value:
         next(iter(values.values()))
         if len(values) == 1
         else certified.suite(task, values)
-    )
-
-
-def _value(row: dict, method: str) -> certified.Value:
-    """A record's row (``scripts/record_transfer.py``) as a ``Value``."""
-    return certified.Value(
-        row["mean"],
-        row["se"],
-        row["episodes"],
-        row.get("method", method),
-        trip_rate=row.get("trip_rate"),
-        sample_se=row.get("sample_se"),
     )
 
 
@@ -141,7 +182,7 @@ def _recorded(task, record, split, level, scenarios, settings) -> dict | None:
     methods = record.get("methods", {})
 
     def per(row):
-        return {s: _value(row["scenarios"][s], methods.get(s, record["method"]))
+        return {s: report.value(row["scenarios"][s], methods.get(s, record["method"]))
                 for s in names}  # fmt: skip
 
     by_index = {p["index"]: p for p in line["plants"]}
@@ -153,6 +194,11 @@ def _recorded(task, record, split, level, scenarios, settings) -> dict | None:
         "values": [per(p["value"]) for p in plants],
         "gaps": [per(p["gap"]) for p in plants],
     }
+
+
+def _trips(v: certified.Value, scenario: str | None) -> dict:
+    """A value's trip rate by scenario: a suite's each, else ``scenario``'s."""
+    return {s: x.trip_rate for s, x in (v.scenarios or {scenario: v}).items()}
 
 
 def _reads_state(policy) -> bool:
@@ -204,12 +250,34 @@ def evaluate(
 
     Per plant (``plants``): the plant's id, the policy's certified value and
     its gap to the design model (``value``, ``gap``), the reference's
-    (``reference``, ``reference_gap``) and the saving over it, each value with
-    its ``trip_rate``. Over the plants: the policy's value at the median plant
-    and over the worst decile (``median``, ``worst``; on eight plants the worst
-    plant), the gap's (``gap_median``, ``gap_worst``), the mean trip rate, and
-    the saving on the summed values with its interval (``saving``). Also the
-    policy's and the reference's values on the design model (``design``,
+    (``reference``, ``reference_gap``) and the saving over it on that plant
+    (``saving``, a ``stats.Saving``: ``1 - value / reference``, its error and
+    degrees of freedom, paired block for block when both ran on the same
+    points), each value with its ``trip_rate``. A gap mixes what the plant
+    costs any controller with what the policy loses on it, so it reads as the
+    plant's difficulty; the saving compares two controllers on the same plant.
+
+    Over the plants, the saving (``stats.over_plants``): ``saving``, the
+    headline, the mean of the plants' savings with a Student t interval over
+    the plants (a ``stats.Estimate``: ``mean``, ``se``, ``df``, ``low``,
+    ``high``), for the family the plants are drawn from at this level;
+    ``saving_conditional``, the same mean with the Monte Carlo error alone,
+    for these eight plants; ``saving_median``, the median plant's saving with
+    its order-statistic interval (``stats.Median``); ``saving_worst``, the
+    lowest plant's saving, the plant, and the family quantile it lies at or
+    below with probability ``confidence`` (on eight plants at 0.9, the lower
+    quartile). Beside them, ``shared`` (the noise the plants share against
+    their spread, ``stats.shared``) and ``saturated`` (``stats.saturated``).
+    All six are None without a reference, and when the reference
+    costs exactly 0 on a plant, where no saving is defined: ``saving_note``
+    then says so, and that plant's ``saving`` is None (else ``saving_note``
+    is None).
+
+    Also over the plants: the policy's value at the median plant and on the
+    worst of the eight (``median``, ``worst``), the gap's (``gap_median``,
+    ``gap_worst``), the mean trip rate (``trip_rate``) and the worst trip rate
+    by plant and scenario (``trips``: ``worst``, ``plant``, ``scenario``);
+    the policy's and the reference's values on the design model (``design``,
     ``reference_design``), the settings run (``methods`` by scenario,
     ``episodes``, ``replicates``, ``seed``) and where the reference came from
     (``reference_source``: ``"record"``, ``"run"`` or None).
@@ -254,17 +322,30 @@ def evaluate(
         if ref is not None:
             row["reference"] = _combined(task, ref["values"][i])
             row["reference_gap"] = _combined(task, ref["gaps"][i])
-            row["saving"] = saving(row["value"], row["reference"])
+            row["saving"] = None
+            if row["reference"].mean != 0:  # else undefined (saving_note)
+                row["saving"] = stats.saving_of(row["value"], row["reference"])
         rows.append(row)
-    n = len(rows)
-
-    def total(key):
-        mean = sum(row[key].mean for row in rows) / n
-        se = np.sqrt(sum(row[key].se ** 2 for row in rows)) / n
-        return certified.Value(float(mean), float(se), 0, "sum")
-
     values = [row["value"].mean for row in rows]
     gaps = [row["gap"].mean for row in rows]
+    trips = stats.worst_trips([_trips(row["value"], scenario) for row in rows])
+    if trips["plant"] is not None:
+        trips["plant"] = plant_ids[trips["plant"]]
+    figures = dict.fromkeys(
+        ("saving", "saving_conditional", "saving_median", "saving_worst", "shared",
+         "saturated")
+    )  # fmt: skip
+    zero = [row for row in rows if "saving" in row and row["saving"] is None]
+    figures["saving_note"] = None
+    if zero:
+        figures["saving_note"] = (
+            f"the reference costs exactly 0 on {len(zero)} plant(s), so no saving "
+            "over it is defined there or over the plants: compare the costs instead"
+        )
+    elif ref is not None:
+        figures |= stats.over_plants([row["saving"] for row in rows], WORST_CONFIDENCE)
+        worst_plant = figures["saving_worst"]
+        worst_plant["plant"] = plant_ids[worst_plant["plant"]]
     return dict(
         task=task,
         split=split,
@@ -275,7 +356,8 @@ def evaluate(
         gap_median=float(np.median(gaps)),
         gap_worst=worst(gaps),
         trip_rate=float(np.mean([row["value"].trip_rate for row in rows])),
-        saving=None if ref is None else saving(total("value"), total("reference")),
+        trips=trips,
+        **figures,
         design=_combined(task, mine["design"]),
         reference_design=None if ref is None else _combined(task, ref["design"]),
         methods=mine["methods"],

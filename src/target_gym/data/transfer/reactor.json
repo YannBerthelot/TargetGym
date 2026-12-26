@@ -2,8 +2,8 @@
  "task": "reactor",
  "commit": "d4e0670b519a92566d67c8cfe2fb90c6f021e5ee",
  "v1_parts": {
-  "plant": "a3c690f04c8a7e7d",
-  "reference": "b24488fb1d209233",
+  "plant": "ccf73587c357cc81",
+  "reference": "bb5469da0affc0f7",
   "scoring": "bd02d3bbdb83b58e"
  },
  "transfer_parts": {

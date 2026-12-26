@@ -37,20 +37,22 @@ Dev plants carry instrument, actuator and dynamics errors; test plants carry the
 
 ### The reference on the plants
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +0.00 % | +0.17 % | 0.00 % | none |
-| dev | 2 | +0.03 % | +0.22 % | 0.00 % | none |
-| dev | 3 | +0.03 % | +0.35 % | 0.00 % | none |
-| test | 1 | +0.01 % | +0.18 % | 0.00 % | none |
-| test | 2 | +0.05 % | +0.20 % | 0.00 % | none |
-| test | 3 | +0.12 % | +0.58 % | 0.00 % | none |
+| dev | 1 | +0.00 % | +0.17 % | none | none |
+| dev | 2 | +0.03 % | +0.22 % | none | none |
+| dev | 3 | +0.03 % | +0.35 % | none | none |
+| test | 1 | +0.01 % | +0.18 % | none | none |
+| test | 2 | +0.05 % | +0.20 % | none | none |
+| test | 3 | +0.12 % | +0.58 % | none | none |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record is stale: `catalogue`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
+The record is stale: `catalogue`, `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why
@@ -67,7 +69,7 @@ The Record figures section gives the gap to the design model, as a share of the 
 
 The reference holds its heading, level and speed through every error but the longest static port delays. At level 3 the plants whose delay rounds to two steps, 1.5 s or more, cost +0.1 to +0.6 % (dev plants 1 and 4, test plants 2, 4 and 6); every other plant costs -0.01 to +0.22 %, whatever its altimetry or airspeed error. Those five gaps carry standard errors of 0.05 to 0.37 % of the design value, about half to two thirds of the gap. Ten plants whose delay rounds to one step, at every level, cost +0.15 to +0.22 % with standard errors of 0.12 to 0.16 %, about their own size: their replicates spread as widely as their gap. The others are measured to within 0.01 %. The delay is an upper estimate (Entries), so the tail is one too. Starting on the true level instead, as the first record of 2026-12-08 did, the worst plants cost up to +22 %.
 
-Re-run on the fixed evaluator (2026-12-08), where under `rqmc` the scripted reset's first reading matches the state it scripts: the level 3 worst decile moved from +1.40 % to +1.13 % on dev and from +2.69 % to +2.47 % on test, within the standard errors of its delayed plants, every other figure by 0.01 point or less, and no gate moved.
+Re-run on the fixed evaluator (2026-12-08), where under `rqmc` the scripted reset's first reading matches the state it scripts: the level 3 worst plant's gap moved from +1.40 % to +1.13 % on dev and from +2.69 % to +2.47 % on test, within the standard errors of its delayed plants, every other figure by 0.01 point or less, and no gate moved.
 
 The record was run again on 2026-12-15, after the attitude loop's pitch integral gain was re-tuned to 0.0318 and the reference re-frozen with the same law (plane3d_heading-v10 re-stamped in place). Its dev level 1 part ran the reference and the four nulls, as before. The design value stays at 1.0253 a step. The two-step plants cost far less than on the earlier gain (test plant 2 at level 3 from +2.47 % to +0.58 %), while ten one-step plants that cost +0.02 to +0.06 % before now cost +0.15 to +0.22 %, each about one standard error above nothing. Both gates still pass.
 

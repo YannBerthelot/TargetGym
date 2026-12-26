@@ -17,7 +17,8 @@ import hashlib
 import numpy as np
 import pytest
 
-from target_gym import scenarios
+import target_gym as tg
+from target_gym import charter, scenarios
 from target_gym.registry import REGISTRY
 from target_gym.stream import StreamEnv
 
@@ -132,3 +133,44 @@ def test_every_scenario_is_pinned(task):
     assert sorted(PINNED[task]) == sorted(
         s.name for s in scenarios.suite(REGISTRY[task])
     )
+
+
+# All eleven scored tasks (audit of 2026-12-25, rl-api-2 and rl-api-11; owner,
+# 2026-12-25: "Approve all", tg.make defaults to the heaviest scenario).
+# Contract: the README and comparing.md say ``tg.make(name)`` gives the task's
+# heaviest scenario, its scored configuration, as ``gymnasium.make`` on the
+# task's scored id does; and ``tg.list_scenarios``
+# gives the weights the score uses, which on the reactor are its four folded
+# scenarios. Overrides still replace single fields on top.
+
+
+def _heaviest(task):
+    weights = tg.list_scenarios(task)
+    return max(weights, key=weights.get)
+
+
+@pytest.mark.parametrize("task", sorted(charter.FLAGSHIP))
+def test_tg_make_gives_the_heaviest_scenario(task):
+    assert tg.make(task)[1] == tg.make(task, scenario=_heaviest(task))[1]
+
+
+@pytest.mark.parametrize("task", sorted(charter.FLAGSHIP))
+def test_list_scenarios_gives_the_scores_weights(task):
+    from target_gym import certified
+
+    assert tg.list_scenarios(task) == certified.weights(task)
+
+
+def test_the_reactors_scenarios_are_the_four_the_score_folds():
+    assert set(tg.list_scenarios("reactor")) == {
+        "baseload",
+        "edf_daily",
+        "krsko_slow",
+        "fast_return",
+    }
+
+
+def test_overrides_apply_on_top_of_the_heaviest_scenario():
+    _, params = tg.make("distillation", max_steps_in_episode=50)
+    heaviest = tg.make("distillation", scenario=_heaviest("distillation"))[1]
+    assert params == heaviest.replace(max_steps_in_episode=50)

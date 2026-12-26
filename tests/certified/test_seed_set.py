@@ -43,7 +43,7 @@ def test_the_seed_set_value_is_the_records():
 def test_a_seed_set_gap_to_an_equal_plant_is_nothing():
     ref = tg.make_reference("distillation")
     same = certified.Plant(REGISTRY["distillation"].make_env(), lambda p: p)
-    g = certified.gap("distillation", ref, same, "normal", method="seed_set")
+    g = certified.gap("distillation", ref, "normal", plant=same, method="seed_set")
     assert g.mean == 0.0 and g.se == 0.0 and g.sample_se == 0.0
 
 
@@ -70,21 +70,29 @@ def test_a_seed_replays_the_rest_of_its_episode():
     assert v.mean == pytest.approx(want, rel=1e-5) and v.se == 0.0
 
 
-# wind_turbine's expected cost is set by rare trip cascades that RQMC's few
-# replicates can miss, so after its re-freeze (PR 373) ``auto`` reports it on
-# the record's seeds (owner, 2026-12-05). The record's expert J is the oracle,
-# recorded by ``tg.score`` on another stack (py3.14, JAX 0.11.2), hence the
-# records marker; the expert does not trip, so the stacks agree closely.
+# wind_turbine before its re-freeze had rare trip cascades, so ``auto`` reported
+# it on the record's seeds (owner, 2026-12-05). The re-frozen plant (PR 373)
+# never tripped in 1 024 MC episodes per scenario and MC reaches 1 % in under
+# a minute per scenario, so ``auto`` runs MC with a standard error (owner,
+# 2026-12-25, audit item oracle-7). Its record stays reproducible on its seeds:
+# the record's expert J is the oracle, recorded by ``tg.score`` on another
+# stack (py3.14, JAX 0.11.2), hence the records marker. Both estimate the same
+# expected cost, so they agree within their errors.
 @pytest.mark.medium
 @pytest.mark.records
-def test_wind_turbines_auto_value_is_its_record():
+def test_wind_turbines_auto_value_is_mc_and_its_seed_set_value_its_record():
     rec = json.loads((RECORDS / "wind_turbine.json").read_text())
-    v = certified.value("wind_turbine", tg.make_reference("wind_turbine"))
+    ref = tg.make_reference("wind_turbine")
+    seeds = certified.value("wind_turbine", ref, method="seed_set")
+    auto = certified.value("wind_turbine", ref, episodes=64)
     for row in rec["lines"]["expert"]["scenarios"]:
-        got = v.scenarios[row["scenario"]]
+        got = seeds.scenarios[row["scenario"]]
         assert got.method == "seed_set" and got.se == 0.0
         assert got.episodes == len(rec["seeds"])
         assert got.mean == pytest.approx(row["J_reference"], rel=1e-4)
+        mc = auto.scenarios[row["scenario"]]
+        assert mc.method == "mc" and mc.se > 0.0 and mc.df == 63
+        assert abs(mc.mean - got.mean) < 4 * np.hypot(mc.se, got.sample_se)
 
 
 # ``sample`` on the seed set (what a transfer record runs per plant): its

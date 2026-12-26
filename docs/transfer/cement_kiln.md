@@ -38,20 +38,22 @@ Dev plants carry instrument, actuator and dynamics errors; test plants carry the
 
 ### The reference on the plants
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +24.7 % | +47.9 % | 0.00 % | none |
-| dev | 2 | +44.2 % | +103 % | 0.00 % | none |
-| dev | 3 | +59.2 % | +379 % | 6.6 % | 4 of 8, in 0.39 to 40 % of episodes |
-| test | 1 | +33.4 % | +47.9 % | 0.00 % | none |
-| test | 2 | +64.5 % | +90.8 % | 0.10 % | 1 of 8, in 0.78 % of episodes |
-| test | 3 | +155 % | +672 % | 5.0 % | 7 of 8, in 0.78 to 14 % of episodes |
+| dev | 1 | +24.7 % | +47.9 % | none | none |
+| dev | 2 | +44.2 % | +103 % | none | none |
+| dev | 3 | +59.2 % | +379 % | 40 % on plant 0 in `normal` | 4 of 8, in 0.39 to 40 % of episodes |
+| test | 1 | +33.4 % | +47.9 % | none | none |
+| test | 2 | +64.5 % | +90.8 % | 0.78 % on plant 4 in `normal` | 1 of 8, in 0.78 % of episodes |
+| test | 3 | +155 % | +672 % | 14 % on plant 3 in `normal` | 7 of 8, in 0.78 to 14 % of episodes |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record is stale: `hidden`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
+The record is stale: `env`, `hidden`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

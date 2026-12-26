@@ -831,33 +831,29 @@ def test_wind_ceiling_keeps_the_overspeed_level_itself():
     assert bound == pytest.approx(level, rel=1e-6)
 
 
-#: The level a wind plan holds the overspeed supervisor's margin term under:
+#: The level a wind plan holds the overspeed supervisor's level s under:
 #: 1e-3 (``SUPERVISOR_LEVEL``, owner, 2026-12-07). Written out here, not read
 #: from the oracle, so that a change of the constant shows.
 PLANNED_LEVEL = 1.0e-3
 
 
-def test_wind_limit_row_is_zero_where_the_supervisor_margin_reaches_the_level():
-    """The limit's row holds the supervisor's margin h (``env.supervisor_margin``)
-    under the h at which its level sigmoid(h / eps) is 1e-3, eps
-    ``supervisor_width`` times rated (oracle.py, the limit;
-    ``env.supervisor_level``). In a still 25 m/s wind at the reset's pitch and
+def test_wind_limit_row_is_zero_where_the_supervisor_level_reaches_the_level():
+    """The limit's row holds the supervisor's level s (``env.supervisor_level``,
+    the smooth maximum of the margin term and the gust look-ahead ``run_on``)
+    under 1e-3 (oracle.py, the limit; issue 377: until 2026-12-26 the row held the
+    margin term alone). In a still 25 m/s wind at the reset's pitch and
     0.9 of its torque, the start speed between rated and the trip speed where the
     row's output on a step crosses zero is found. The plant's step from there,
     with the supervisor off (``NO_SUPERVISOR``) and the power under the set
     point, where the converter is idle (oracle.py, the converter's power limit),
-    so that the model is the plant's, reaches a speed and acceleration whose
-    margin's level is 1e-3. A level of 0.5 moves the zero to where the level is
+    so that the model is the plant's, reaches a state whose level, read with the
+    supervisor on, is 1e-3. A level of 0.5 moves the zero to where the level is
     0.5; without the supervisor's part the row has no zero under the trip speed.
     The model is the plant's to float64 rounding there, and the root is found to
     1e-12 rad/s, a level error of about 2e-13: 1e-6 relative is loose."""
     from scipy.optimize import brentq
 
-    from target_gym.energy.wind_turbine.env import (
-        omega_rated,
-        rotor_acceleration,
-        supervisor_margin,
-    )
+    from target_gym.energy.wind_turbine.env import omega_rated, supervisor_level
     from target_gym.energy.wind_turbine.oracle import wind_model
     from target_gym.experts.mpc import plan_params
 
@@ -883,19 +879,11 @@ def test_wind_limit_row_is_zero_where_the_supervisor_margin_reaches_the_level():
         plant, key = p64.replace(**NO_SUPERVISOR), jax.random.PRNGKey(0)
         s1 = env.step_env(key, start, model.action(start, u), plant)[1]
         megawatts, rating = (float(v) for v in env.get_obs(s1, plant)[3:5])
-        h = supervisor_margin(s1.omega, rotor_acceleration(s1, plant), plant)
-        level = float(jax.nn.sigmoid(h / (float(p64.supervisor_width) * rated)))
+        level = float(supervisor_level(s1, p64))
     assert megawatts < rating
     assert level == pytest.approx(PLANNED_LEVEL, rel=1e-6)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="issue 377: the supervisor row leaves out the gust look-ahead "
-    "(env.run_on), which takes the level to 0.015 here; a strict xfail until "
-    "the oracle is fixed (owner, 2026-12-08)",
-)
 def test_wind_plan_keeps_the_supervisor_under_the_level_its_model_assumes():
     """The planner leaves the overspeed supervisor's blend out (oracle.py, the
     limit): its model is the plant's while the supervisor's level s
@@ -905,10 +893,9 @@ def test_wind_plan_keeps_the_supervisor_under_the_level_its_model_assumes():
     extreme_gust scenario at 25 m/s: the extreme operating gust from 1 s, past
     its peak. s stays under 1e-3 on every step, and nothing trips.
 
-    It does not yet: the row holds the margin term alone, and the look-ahead
-    takes s to 0.015 here (issue 377). Once the oracle holds s, raising the
-    level to 0.5 or dropping the row's supervisor part turns this red: they
-    took s to 0.38 and 0.74 at Iref 0.16 (2026-12-08)."""
+    With the margin term alone in the row the look-ahead took s to 0.015 here
+    (issue 377, 2026-12-08); raising the level to 0.5 or dropping the row's
+    supervisor part took s to 0.38 and 0.74 at Iref 0.16."""
     from target_gym.api import make_oracle
     from target_gym.energy.wind_turbine.env import supervisor_level
 

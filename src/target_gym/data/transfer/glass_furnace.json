@@ -2,9 +2,9 @@
  "task": "glass_furnace",
  "commit": "445db07a4a47d26fa38030e8fcd16bba39d4e049",
  "v1_parts": {
-  "plant": "9158918d659d4975",
-  "reference": "bbbf3653a6658393",
-  "scoring": "169116386f19a2de"
+  "plant": "1ce0b12af0dd7f6b",
+  "reference": "bb0d6b0f2ae0b718",
+  "scoring": "31c12bf246a2bdb3"
  },
  "transfer_parts": {
   "catalogue": "9e18bc5d79f398b8",

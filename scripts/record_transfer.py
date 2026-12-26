@@ -5,6 +5,9 @@ design model and on every hidden plant (docs/proposals/sim-to-real-0.8.0.md).
     python scripts/record_transfer.py merge cstr --parts DIR
     python scripts/record_transfer.py stamp cstr
     python scripts/record_transfer.py pages [--check]
+    python scripts/record_transfer.py episode glass_furnace --line mpc --split dev \
+        --level 1 --plant 0 --scenario normal --seed 200 --out DIR
+    python scripts/record_transfer.py study glass_furnace --line mpc --episodes DIR
 
 ``run`` writes one part, ``DIR/<task>__<split>_<level>.json``: each line's
 value on the design model and, per plant, its value and its gap to the design
@@ -13,18 +16,44 @@ the expert where its v1 record shows it is another controller, and, on the
 design model and the level 1 ``dev`` plants only, where the gates read them,
 every null policy (``null_policies.compiled``) and doing nothing.
 
+A value's row keeps each scenario's blocks (``transfer.report.row``), so a
+line pairs with the reference block for block on each plant.
+
 ``merge`` gathers the parts into ``src/target_gym/data/transfer/<task>.json``
-with, per split and level and line, the value at the median plant and over the
-worst decile, the same for the gap, the trip rate and the saving over the
-reference, and the gates (reported, never tuned): on the level 1 ``dev``
-plants the reference trips on at most 1 episode in 30, and no null policy
-beats it at the median plant. A part stores the method each scenario resolved
-to (``methods``), and ``merge`` refuses parts run on other settings. The merged
-record stores its transfer parts (``transfer.report``), which tell when it is
-stale.
+with, per split and level and line, the value at the median plant and on the
+worst of the eight, the same for the gap, the mean trip rate and the worst
+by plant and scenario (``trips``), and for each line but the reference its
+saving over the reference: per plant, and over the plants as
+``transfer.stats.over_plants`` gives it (the family's t interval, the
+interval conditional on these plants, the median plant's and the worst
+plant's). Then the gates (reported, never tuned): on the level 1 ``dev``
+plants the reference trips on at most 1 episode in 30 on its worst plant in
+its worst scenario, and no null policy beats it at the median plant. A part
+stores the method each scenario resolved to (``methods``), and ``merge``
+refuses parts run on other settings. The merged record stores its transfer
+parts (``transfer.report``), which tell when it is stale.
 
 ``stamp`` adds the transfer parts to a record merged before they were stored,
 as the tree had them at the record's commit: nothing is run again.
+
+``episode`` runs one episode of a line on one plant, scenario and seed, on
+the host as ``certified.value`` runs a host policy there, and writes
+``DIR/<task>__<line>__<split>_<level>__p<plant>__<scenario>__<seed>.json``:
+one labd job per episode, for a line whose episode takes hours (the
+observation-only MPC, ``record_v1.HOST_LINES``), kept in ``--checkpoints``
+while in flight. ``study`` pairs each plant's episodes of a line with the
+reference's on the same seeds into
+``src/target_gym/data/transfer/studies/<line>/<task>.json``: per split, level
+and scenario, each plant's saving and the figures over the plants
+(``transfer.stats.over_plants``), labelled exploratory (audit item s2r-15).
+
+``claims``, ``beacon`` and ``confirm`` run the confirmation of the test
+split's figures (``transfer.confirmation``, docs/transfer-track.md):
+``claims`` fixes the claims from the current records and the drand round a
+day ahead into ``src/target_gym/data/transfer/confirmation/claims.json``;
+``beacon`` reads that round from two relays and stores the new test seed;
+``confirm``, once ``TEST_SEED`` is that seed and test is re-recorded, judges
+the claims under Holm's procedure into ``confirmation/results.json``.
 
 ``pages`` writes each record's results into its catalogue page,
 ``docs/transfer/<task>.md``, between the record markers
@@ -37,6 +66,7 @@ import argparse
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -77,20 +107,20 @@ def lines(task: str, nulls: bool) -> dict:
     return out
 
 
-def _row(v) -> dict:
-    """A suite's ``Value`` as data, each scenario's beside it."""
-    row = {"mean": v.mean, "se": v.se, "trip_rate": v.trip_rate}
-    row["episodes"], row["method"] = v.episodes, v.method
-    if v.sample_se is not None:  # seed_set: se 0 on its seeds, this as an estimate
-        row["sample_se"] = v.sample_se
-    if v.scenarios:
-        row["scenarios"] = {s: _row(x) for s, x in v.scenarios.items()}
-    return row
+def dumps(obj) -> str:
+    """``obj`` as JSON, one key a line, each list of numbers on one line."""
+    text = json.dumps(obj, indent=1)
+
+    def flat(m):
+        return "[" + ", ".join(x.strip() for x in m.group(1).split(",")) + "]"
+
+    return re.sub(r"\[\s*([-+0-9.eE,\s]+?)\s*\]", flat, text) + "\n"
 
 
 def run(a) -> None:
     from target_gym import certified, transfer
     from target_gym.transfer.protocol import runs
+    from target_gym.transfer.report import row
 
     kw = dict(
         method=a.method, episodes=a.episodes, replicates=a.replicates, seed=a.seed
@@ -102,16 +132,23 @@ def run(a) -> None:
     if a.lines:
         keep = [k.strip() for k in a.lines.split(",")]
         chosen = {k: v for k, v in chosen.items() if k in keep}
+    total, count = len(chosen) * len(certified.weights(a.task)), [0]
+
+    def done(_scenario):
+        count[0] += 1
+        _progress(count[0], total)
+
+    _progress(0, total)
     for name, policy in chosen.items():
-        r = runs(a.task, policy, plants, **kw)
+        r = runs(a.task, policy, plants, **kw, done=done)
         out.setdefault("methods", r["methods"])
         out["lines"][name] = {
-            "design": _row(certified.suite(a.task, r["design"])),
+            "design": row(certified.suite(a.task, r["design"]), blocks=True),
             "plants": [
                 {
                     "index": pid.index,
-                    "value": _row(certified.suite(a.task, r["values"][i])),
-                    "gap": _row(certified.suite(a.task, r["gaps"][i])),
+                    "value": row(certified.suite(a.task, r["values"][i]), blocks=True),
+                    "gap": row(certified.suite(a.task, r["gaps"][i])),
                 }
                 for i, pid in enumerate(plants)
             ],
@@ -120,32 +157,59 @@ def run(a) -> None:
     tag = f"__{a.tag}" if a.tag else ""
     path = pathlib.Path(a.out) / f"{a.task}__{a.split}_{a.level}{tag}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(out, indent=1))
+    path.write_text(dumps(out))
 
 
-def summary(line: dict, reference: dict) -> dict:
+def _suite(task: str, r: dict, method: str):
+    """A plant's row as the suite's ``certified.Value``, its blocks summed
+    from the scenarios' (``certified.suite``)."""
     from target_gym import certified
-    from target_gym.transfer.protocol import saving, worst
+    from target_gym.transfer import report
+
+    return certified.suite(
+        task, {s: report.value(x, method) for s, x in r["scenarios"].items()}
+    )
+
+
+def summary(line: dict, reference: dict | None, task: str, method: str) -> dict:
+    """A line's figures over the plants; with ``reference`` (another line on
+    the same plants, in the same order) its saving over it, per plant beside
+    each plant's row and over the plants."""
+    from target_gym.transfer import report, stats
+    from target_gym.transfer.protocol import WORST_CONFIDENCE, worst
 
     values = [p["value"]["mean"] for p in line["plants"]]
     gaps = [p["gap"]["mean"] for p in line["plants"]]
-
-    def total(rows):
-        n = len(rows)
-        mean = sum(r["value"]["mean"] for r in rows) / n
-        se = np.sqrt(sum(r["value"]["se"] ** 2 for r in rows)) / n
-        return certified.Value(float(mean), float(se), 0, "sum")
-
-    s, lo, hi = saving(total(line["plants"]), total(reference["plants"]))
-    return {
+    out = {
         "median": float(np.median(values)),
         "worst": worst(values),
         "gap_median": float(np.median(gaps)),
         "gap_worst": worst(gaps),
         "trip_rate": float(np.mean([p["value"]["trip_rate"] for p in line["plants"]])),
-        "saving": s,
-        "saving_ci": [lo, hi],
+        "trips": report.worst_trips(line),
+        "plants": line["plants"],
     }
+    if reference is None:
+        return out
+    pairs = zip(line["plants"], reference["plants"], strict=True)
+    savings = []
+    for mine, ref in pairs:
+        if mine["index"] != ref["index"]:
+            raise SystemExit(f"{task}: plants out of order beside the reference")
+        savings.append(stats.saving_of(
+            _suite(task, mine["value"], method), _suite(task, ref["value"], method)
+        ))  # fmt: skip
+    out["plants"] = [
+        {**p, "saving": {"saving": s.saving, "se": s.se, "df": s.df}}
+        for p, s in zip(line["plants"], savings)
+    ]
+    figures = stats.over_plants(savings, WORST_CONFIDENCE)
+    figures["saving_worst"]["plant"] = line["plants"][figures["saving_worst"]["plant"]][
+        "index"
+    ]
+    for key in ("saving", "saving_conditional", "saving_median"):
+        figures[key] = figures[key]._asdict()
+    return out | figures
 
 
 def merge(a) -> None:
@@ -175,34 +239,34 @@ def merge(a) -> None:
             f"{a.task}: the parts ran on different settings, so their values are "
             f"not on the same points: {list(settings.items())}"
         )
+    method = out.get("method")
     for (split, level), named in sorted(gathered.items()):
         ref = named["reference"]
-        rows = {}
-        for name, line in named.items():
-            rows[name] = {**summary(line, ref), "plants": line["plants"]}
-            if name == "reference":  # its saving over itself is 0 by definition
-                rows[name]["saving"] = rows[name]["saving_ci"] = None
+        rows = {
+            name: summary(line, None if name == "reference" else ref, a.task, method)
+            for name, line in named.items()
+        }
         out["splits"].setdefault(split, {})[level] = rows
         for name, line in named.items():
             out["design"].setdefault(name, line["design"])
     gate = out["splits"].get("dev", {}).get("1")
     if gate:
         ref = gate["reference"]
-        worst_trips = max(p["value"]["trip_rate"] for p in ref["plants"])
         beaten = [
             k
             for k, v in gate.items()
             if k != "reference" and k != "expert" and v["median"] < ref["median"]
         ]
         out["gates"] = {
-            "reference_trip_rate_worst_plant": worst_trips,
-            "trips_pass": worst_trips <= GATE_TRIPS,
+            "reference_trips": ref["trips"],
+            "trips_pass": ref["trips"]["worst"] is None
+            or ref["trips"]["worst"] <= GATE_TRIPS,
             "nulls_beating_reference_at_median": beaten,
             "nulls_pass": not beaten,
         }
     path = DATA / "transfer" / f"{a.task}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(out, indent=1) + "\n")
+    path.write_text(dumps(out))
     print(path, out.get("gates"))
 
 
@@ -271,7 +335,7 @@ def stamp(a) -> None:
                 out[k] = v
                 if k == after:
                     out["transfer_parts"] = stamped
-            path.write_text(json.dumps(out, indent=1) + "\n")
+            path.write_text(dumps(out))
             print(task, commit[:8], "stale now:", report.stale(task, out))
 
 
@@ -292,6 +356,243 @@ def pages(a) -> None:
     print("\n".join(stale) or "every page matches its record")
     if a.check and stale:
         raise SystemExit("run: python scripts/record_transfer.py pages")
+
+
+def _progress(done: int, total: int) -> None:
+    """labd's progress file, replaced whole, where the job has one."""
+    path = os.environ.get("LAB_PROGRESS")
+    if path:
+        pathlib.Path(path).write_text(json.dumps({"done": done, "total": total}))
+
+
+def _line_policy(task: str, line: str, scenario: str):
+    """Line ``line`` of ``task`` in ``scenario``: the reference, or a host line
+    of ``scripts/record_v1.py`` (the observation-only MPC on the scenario's
+    design configuration: the plant stays hidden from its plan)."""
+    import target_gym as tg
+
+    if line == "reference":
+        return tg.make_reference(task)
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from record_v1 import HOST_LINES
+
+    if line not in HOST_LINES:
+        raise SystemExit(f"{line}: the reference or one of {sorted(HOST_LINES)}")
+    return HOST_LINES[line](task)[scenario]
+
+
+def _episode_name(task, line, split, level, plant, scenario, seed) -> str:
+    return f"{task}__{line}__{split}_{level}__p{plant}__{scenario}__{seed}.json"
+
+
+def episode(a) -> None:
+    """One host episode of ``a.line`` on plant ``a.plant`` of ``a.split`` at
+    ``a.level``, in ``a.scenario`` on ``a.seed``: the params and path
+    ``certified.value`` takes for a host policy on a plant."""
+    from target_gym import registry, scorecard, scoring_runs, transfer
+    from target_gym.transfer import report
+
+    pid = transfer.list_plants(a.task, a.split, a.level)[a.plant]
+    env, _ = transfer.make_plant(*pid)
+    policy = _line_policy(a.task, a.line, a.scenario)
+    spec = registry.get(a.task)
+    _progress(0, 1)
+    if a.task in scoring_runs.PROTOCOLS:  # scored on runs: one run, no checkpoint
+        params = transfer.apply(pid, spec.make_test_params())
+        out = scorecard.host_run(a.task, a.scenario, policy, [a.seed], params, env)
+        cost, trip = out["costs"][0], out["trips"][0]
+    else:
+        import target_gym as tg
+        from target_gym.checkpoint import EpisodeCheckpoint
+
+        params = transfer.apply(pid, tg.make_reference(a.task).params(a.scenario))
+        name = _episode_name(a.task, a.line, a.split, a.level, a.plant, a.scenario,
+                             a.seed)  # fmt: skip
+        ckpt = a.checkpoints and EpisodeCheckpoint(
+            pathlib.Path(a.checkpoints) / f"{name}.ckpt", stamp=report.parts(a.task)
+        )
+        out = scorecard.host_episode(spec, params, policy, a.seed, env=env,
+                                     checkpoint=ckpt or None)  # fmt: skip
+        cost, trip = out["cost"], out["trip"]
+    row = {
+        "task": a.task, "line": a.line, "split": a.split, "level": a.level,
+        "plant": a.plant, "scenario": a.scenario, "seed": a.seed,
+        "cost": float(cost), "trip": int(trip > 0), "parts": report.parts(a.task),
+    }  # fmt: skip
+    path = pathlib.Path(a.out) / _episode_name(
+        a.task, a.line, a.split, a.level, a.plant, a.scenario, a.seed
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(row))
+    _progress(1, 1)
+    print(path, row["cost"])
+
+
+def _seed_value(rows: list[dict]):
+    """A plant's episodes on its seeds as a ``certified.Value``: the mean,
+    its error over the seeds, one block a seed."""
+    from target_gym import certified
+
+    c = np.array([r["cost"] for r in rows], float)
+    se = float(c.std(ddof=1) / np.sqrt(c.size)) if c.size > 1 else float("nan")
+    rate = float(np.mean([r["trip"] for r in rows]))
+    return certified.Value(float(c.mean()), se, c.size, "mc", trip_rate=rate,
+                           df=c.size - 1, blocks=tuple(c.tolist()))  # fmt: skip
+
+
+def study(a) -> None:
+    """Pair ``a.line``'s episodes with the reference's on the same plants,
+    scenarios and seeds, and write the study, labelled exploratory."""
+    from target_gym.transfer import report, stats
+    from target_gym.transfer.protocol import WORST_CONFIDENCE
+
+    rows = [json.loads(p.read_text())
+            for p in sorted(pathlib.Path(a.episodes).glob(f"{a.task}__*.json"))]  # fmt: skip
+    groups: dict = {}
+    for r in rows:
+        if r["line"] not in (a.line, "reference"):
+            continue
+        key = (r["split"], str(r["level"]), r["scenario"])
+        cell = groups.setdefault(key, {}).setdefault(r["plant"], {})
+        cell.setdefault(r["line"], {})[r["seed"]] = r
+    out = {"task": a.task, "line": a.line, "exploratory": True,
+           "commit": _git("rev-parse", "HEAD", text=True).stdout.strip(),
+           "transfer_parts": report.parts(a.task), "splits": {}}  # fmt: skip
+    for (split, level, scenario), plants in sorted(groups.items()):
+        seeds, entries = None, []
+        for i, lines in sorted(plants.items()):
+            mine, ref = lines.get(a.line, {}), lines.get("reference", {})
+            if not mine or set(mine) != set(ref):
+                raise SystemExit(
+                    f"{a.task} {split} {level} {scenario}: plant {i} has {a.line} on "
+                    f"seeds {sorted(mine)} and the reference on {sorted(ref)}"
+                )
+            seeds = sorted(mine)
+            p = _seed_value([mine[k] for k in seeds])
+            r = _seed_value([ref[k] for k in seeds])
+            entries.append((i, p, r, stats.saving_of(p, r)))
+        figures = stats.over_plants([e[3] for e in entries], WORST_CONFIDENCE)
+        figures["saving_worst"]["plant"] = entries[figures["saving_worst"]["plant"]][0]
+        for key in ("saving", "saving_conditional", "saving_median"):
+            figures[key] = figures[key]._asdict()
+
+        def brief(v):
+            return {"mean": v.mean, "se": v.se, "df": v.df, "trip_rate": v.trip_rate}
+
+        cell = {
+            "seeds": seeds,
+            "plants": [
+                {
+                    "index": i,
+                    a.line: brief(p),
+                    "reference": brief(r),
+                    "saving": {"saving": s.saving, "se": s.se, "df": s.df},
+                }
+                for i, p, r, s in entries
+            ],  # fmt: skip
+            **figures,
+        }
+        out["splits"].setdefault(split, {}).setdefault(level, {})[scenario] = cell
+    path = DATA / "transfer" / "studies" / a.line / f"{a.task}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(dumps(out))
+    print(path)
+
+
+def _claims_path() -> pathlib.Path:
+    from target_gym.transfer import report
+
+    return report.DATA / "transfer" / "confirmation" / "claims.json"
+
+
+def _current_figures() -> dict:
+    """The test split's figures from every record and study, refused if any
+    record is stale: claims and their judgement come from current records."""
+    from target_gym.transfer import confirmation, report
+
+    records = {t: report.load(t) for t in report.tasks()}
+    stale = {t: report.stale(t, r) for t, r in records.items() if report.stale(t, r)}
+    if stale:
+        raise SystemExit(f"stale records, re-record them first: {stale}")
+    studies = {
+        (p.parent.name, p.stem): json.loads(p.read_text())
+        for p in sorted((report.DATA / "transfer" / "studies").glob("*/*.json"))
+    }
+    return confirmation.test_figures(records, studies), records
+
+
+def claims(a) -> None:
+    """Fix the claims from the current test figures, with the drand round that
+    will draw the new test seed: the first one a day from now."""
+    import time
+
+    from target_gym.transfer import confirmation
+    from target_gym.transfer.plants import TEST_SEED
+
+    figures, records = _current_figures()
+    now = time.time()
+    out = {
+        "made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
+        "alpha": confirmation.ALPHA,
+        "procedure": "Holm, one-sided Student t on each claim's df",
+        "test_seed": TEST_SEED,
+        "beacon": {
+            "chain": confirmation.QUICKNET,
+            "round": confirmation.beacon_round(now),
+            "relays": list(confirmation.RELAYS),
+        },
+        "parts": {t: r["transfer_parts"] for t, r in records.items()},
+        "claims": confirmation.claims(figures),
+        # every test figure on the current seed, claimed or not: the
+        # exploratory record once the beacon's seed replaces TEST_SEED
+        "exploratory": [{"key": list(k), **f} for k, f in sorted(figures.items())],
+    }
+    path = _claims_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(dumps(out))
+    print(f"{len(out['claims'])} claims, beacon round {out['beacon']['round']}: {path}")
+
+
+def beacon(a) -> None:
+    """The new test seed from the claims' drand round, read from two relays."""
+    import urllib.request
+
+    from target_gym.transfer import confirmation
+
+    path = _claims_path()
+    fixed = json.loads(path.read_text())
+    b = fixed["beacon"]
+    served = []
+    for relay in b["relays"]:
+        url = f"{relay}/{b['chain']}/public/{b['round']}"
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:  # noqa: S310
+                served.append(json.loads(r.read()))
+        except OSError as e:
+            raise SystemExit(f"{url}: {e} (is round {b['round']} out yet?)") from e
+    b["seed"] = confirmation.seed(served, b["round"])
+    b["served"] = served
+    path.write_text(dumps(fixed))
+    print(
+        f"new test seed {b['seed']}: set transfer.plants.TEST_SEED, then re-record test"
+    )
+
+
+def confirm(a) -> None:
+    """Judge the claims on the records made on the new test seed."""
+    from target_gym.transfer import confirmation
+    from target_gym.transfer.plants import TEST_SEED
+
+    fixed = json.loads(_claims_path().read_text())
+    want = fixed["beacon"].get("seed")
+    if want is None or TEST_SEED != want:
+        raise SystemExit(f"TEST_SEED is {TEST_SEED}, the beacon's seed is {want}")
+    figures, _ = _current_figures()
+    results = confirmation.judge(fixed["claims"], figures, fixed["alpha"])
+    out = _claims_path().with_name("results.json")
+    out.write_text(dumps({"test_seed": TEST_SEED, "results": results}))
+    held = sum(r["holds"] for r in results)
+    print(f"{held} of {len(results)} claims hold under Holm at {fixed['alpha']}: {out}")
 
 
 def main() -> None:
@@ -315,8 +616,27 @@ def main() -> None:
     m.add_argument("--parts", required=True)
     sub.add_parser("stamp").add_argument("tasks", nargs="+")
     sub.add_parser("pages").add_argument("--check", action="store_true")
+    e = sub.add_parser("episode")
+    e.add_argument("task")
+    e.add_argument("--line", required=True)
+    e.add_argument("--split", default="dev")
+    e.add_argument("--level", type=int, default=1)
+    e.add_argument("--plant", type=int, required=True)
+    e.add_argument("--scenario", required=True)
+    e.add_argument("--seed", type=int, required=True)
+    e.add_argument("--out", required=True)
+    e.add_argument("--checkpoints", default=None)
+    st = sub.add_parser("study")
+    st.add_argument("task")
+    st.add_argument("--line", required=True)
+    st.add_argument("--episodes", required=True)
+    for name in ("claims", "beacon", "confirm"):
+        sub.add_parser(name)
     a = p.parse_args()
-    {"run": run, "merge": merge, "stamp": stamp, "pages": pages}[a.cmd](a)
+    commands = {"run": run, "merge": merge, "stamp": stamp, "pages": pages}
+    commands |= {"claims": claims, "beacon": beacon, "confirm": confirm}
+    commands |= {"episode": episode, "study": study}
+    commands[a.cmd](a)
 
 
 if __name__ == "__main__":

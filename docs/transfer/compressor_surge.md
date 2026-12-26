@@ -31,25 +31,27 @@ Dev plants carry instrument, actuator and dynamics errors; test plants carry the
 
 ### The reference on the plants
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +0.24 % | +0.89 % | 0.00 % | none |
-| dev | 2 | +0.70 % | +1.06 % | 0.00 % | none |
-| dev | 3 | +0.92 % | +1.54 % | 0.00 % | none |
-| test | 1 | +0.71 % | +1.11 % | 0.00 % | none |
-| test | 2 | +3.08 % | +5.17 % | 0.00 % | none |
-| test | 3 | +12.1 % | +15.1 % | 0.00 % | none |
+| dev | 1 | +0.24 % | +0.89 % | none | none |
+| dev | 2 | +0.70 % | +1.06 % | none | none |
+| dev | 3 | +0.92 % | +1.54 % | none | none |
+| test | 1 | +0.71 % | +1.11 % | none | none |
+| test | 2 | +3.08 % | +5.17 % | none | none |
+| test | 3 | +12.1 % | +15.1 % | none | none |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `expert`, `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record is stale: `catalogue`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
+The record is stale: `catalogue`, `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## The reference on these plants
 
-The record (`data/transfer/compressor_surge.json`, AUTO: rqmc+anti on normal days and rqmc on the approaches, 256 episodes in 8 replicates a scenario) runs the reference on the design model, where it costs 3.116 ± 0.0018 a step, and on every plant. The gap is the plant's cost less the design's on the same random numbers, as a share of the design's; the worst is the worst decile of the eight plants. On the level 1 dev plants the reference trips on 0.00% of episodes on its worst plant (the gate allows 1 in 30), and no null policy beats it at the median.
+The record (`data/transfer/compressor_surge.json`, AUTO: rqmc+anti on normal days and rqmc on the approaches, 256 episodes in 8 replicates a scenario) runs the reference on the design model, where it costs 3.116 ± 0.0018 a step, and on every plant. The gap is the plant's cost less the design's on the same random numbers, as a share of the design's; the worst is the worst of the eight plants. On the level 1 dev plants the reference trips on 0.00% of episodes on its worst plant (the gate allows 1 in 30), and no null policy beats it at the median.
 
 No plant trips. On the dev plants, which carry the instruments, the valve's dead time, the surge line's spread and the plenum's heating, the gap stays within +1.6 %. The test plants add the recycle valve's dead band, and at level 3 their gap follows it: +4.1 % at a 1.1 % dead band, +7 to +9 % at about 3 %, and +12 to +15 % at 6 to 9 %, where McMillan's on-off valves posing as throttling valves sit. The reference's anti-surge loop holds its margin through a sticking valve only by recycling more.
 

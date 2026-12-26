@@ -27,20 +27,22 @@ Dev plants carry instrument and dynamics errors; test plants carry the same clas
 
 ### The reference on the plants
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +0.65 % | +1.31 % | 0.00 % | none |
-| dev | 2 | +1.31 % | +3.35 % | 0.00 % | none |
-| dev | 3 | +2.33 % | +3.35 % | 0.00 % | none |
-| test | 1 | +1.14 % | +1.68 % | 0.00 % | none |
-| test | 2 | +2.26 % | +75.5 % | 0.00 % | none |
-| test | 3 | +29.2 % | +2 305 % | 0.91 % | 2 of 8, in 3.6 to 3.7 % of episodes |
+| dev | 1 | +0.65 % | +1.31 % | none | none |
+| dev | 2 | +1.31 % | +3.35 % | none | none |
+| dev | 3 | +2.33 % | +3.35 % | none | none |
+| test | 1 | +1.14 % | +1.68 % | none | none |
+| test | 2 | +2.26 % | +75.5 % | none | none |
+| test | 3 | +29.2 % | +2 305 % | 7.4 % on plant 7 in `off_centre` | 2 of 8, in 3.6 to 3.7 % of episodes |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record is stale: `catalogue`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
+The record is stale: `catalogue`, `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why
@@ -56,10 +58,12 @@ model. The gap is its extra cost on a plant; the Record figures section gives it
 for each split and level.
 
 On the level-1 dev plants it never trips, and no null policy beats it, so the
-record's gates pass. The dev plants carry only the sway loop's delay, which the
-expert's damping loop rides out: one late camera frame (50 ms) costs
-1.31 %, two (100 ms, the most any dev plant draws, though level 3's bound is
-200 ms) 3.35 %.
+record's gates pass. Since transfer v2 the dev plants carry the payload's
+rigging as well as the sway loop's delay. On the shipped record, run before v2
+when the dev plants carried the delay alone, the expert's damping loop rides
+the delay out: one late camera frame (50 ms) costs 1.31 %, two (100 ms, the
+most any dev plant draws, though level 3's bound is 200 ms) 3.35 %. The v2
+re-record replaces these figures.
 
 The test plants' gap follows the payload's rigging, the double pendulum the
 expert's shaper and damping loop do not target. Slings up to 0.75 m cost at

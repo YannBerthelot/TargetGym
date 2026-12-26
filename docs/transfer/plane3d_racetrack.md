@@ -43,20 +43,22 @@ Dev plants carry instrument, actuator and dynamics errors; test plants carry the
 
 ### The reference on the plants
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | -0.05 % | +0.35 % | 0.00 % | none |
-| dev | 2 | -0.09 % | +0.73 % | 0.00 % | none |
-| dev | 3 | -0.10 % | +1.31 % | 0.00 % | none |
-| test | 1 | -0.15 % | +0.31 % | 0.00 % | none |
-| test | 2 | -0.29 % | +0.65 % | 0.00 % | none |
-| test | 3 | -0.41 % | +1.01 % | 0.00 % | none |
+| dev | 1 | -0.05 % | +0.35 % | none | none |
+| dev | 2 | -0.09 % | +0.73 % | none | none |
+| dev | 3 | -0.10 % | +1.31 % | none | none |
+| test | 1 | -0.15 % | +0.31 % | none | none |
+| test | 2 | -0.29 % | +0.65 % | none | none |
+| test | 3 | -0.41 % | +1.01 % | none | none |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record is stale: `catalogue`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
+The record is stale: `catalogue`, `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why
@@ -73,6 +75,6 @@ The Record figures section gives the gap to the design model, as a share of the 
 
 Each gap is measured to within 0.05 % of the design value. The gap follows the airspeed system's error. A plant whose indicator reads low flies faster than it shows and burns more: at level 3, dev plant 4, reading 2.5 % low, costs +1.31 %, and test plant 2, reading 2.3 % low, +1.01 %. A plant whose indicator reads high flies slower and burns less than the design model, down to -0.83 % (test plant 6, reading 2.6 % high). The static port's delay costs nothing here: dev plants 3 and 6, delayed two steps, cost -0.71 % each. Neither does the altimetry error, since the aircraft starts on the level its altimeter shows. Starting on the true level instead, as the first record of 2026-12-08 did, the worst dev plant cost +60.6 %.
 
-Re-run on the fixed evaluator (2026-12-08), where under `rqmc` the scripted reset's first reading matches the state it scripts: the dev level 3 worst decile moved from +1.57 % to +1.61 %, every other figure by 0.01 point or less, and no gate moved.
+Re-run on the fixed evaluator (2026-12-08), where under `rqmc` the scripted reset's first reading matches the state it scripts: the dev level 3 worst plant's gap moved from +1.57 % to +1.61 %, every other figure by 0.01 point or less, and no gate moved.
 
-The record was run again on 2026-12-15, after the attitude loop's pitch integral gain was re-tuned to 0.0318, the reference re-frozen with the same law and `plane3d_racetrack-v1` frozen again (plane3d_racetrack-v11 re-stamped in place). The design value moves from 0.65063 to 0.65060 a step, within its standard error. The dev level 3 worst decile falls from +1.61 % to +1.31 %, every other figure moves by 0.03 point at most, and both gates still pass.
+The record was run again on 2026-12-15, after the attitude loop's pitch integral gain was re-tuned to 0.0318, the reference re-frozen with the same law and `plane3d_racetrack-v1` frozen again (plane3d_racetrack-v11 re-stamped in place). The design value moves from 0.65063 to 0.65060 a step, within its standard error. The dev level 3 worst plant's gap falls from +1.61 % to +1.31 %, every other figure moves by 0.03 point at most, and both gates still pass.
