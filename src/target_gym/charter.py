@@ -170,7 +170,7 @@ CEILING_READS = {
     # the steady wind along x is a param, which the policy reads only through
     # its ground speed against its airspeed and heading.
     "plane3d_racetrack": ("the steady wind aloft its scenario sets",),
-    # oracles/aircraft_setpoint.py: the set-point MPC plans on the plant's own
+    # observing/aircraft_setpoint.py: the set-point MPC plans on the plant's own
     # step at the scenario's params, its turbulence zeroed and no wave foretold,
     # from the estimator's belief; the mass is a param (initial_mass, which
     # heavy_high and light_low set), and the observation carries no mass.
