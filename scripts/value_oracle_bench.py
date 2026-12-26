@@ -286,7 +286,7 @@ def part_gap(task):
     plant = transfer.plant(pid)
     out = {"plant": f"{pid.split} {pid.index} level {pid.level}"}
     with clock({}) as row:
-        g = certified.gap(task, ref, plant, s)
+        g = certified.gap(task, ref, s, plant=plant)
     out["gap_call"] = row | val(g)
     n = cap(task, SIZE["rep_n"])
     with clock({"episodes": n, "method": m}) as out["build"]:

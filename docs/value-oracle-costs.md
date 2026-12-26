@@ -51,7 +51,7 @@ apart from the seconds spent running.
   `value(task, reference)`, at the defaults of `value`.
 - `Evaluator` over all scenarios at 64 and 256 episodes (the default): the
   build, then two calls.
-- `gap(task, reference, plant, scenario)` at the defaults of `gap`, on the first plant of
+- `gap(task, reference, scenario, plant=plant)` at the defaults of `gap`, on the first plant of
   the task's `dev` catalogue, and an `Evaluator` with that plant.
 - `values_at` on 64 reset states at 16 episodes each, and a `StateEvaluator` on
   32 states in the middle of the scored window at 64 episodes each: the build,
@@ -670,5 +670,5 @@ for i, p in zip(ids, out["plants"]):
     print(f"plant {i.index}: {p['value'].mean:.4f}, gap {g.mean:+.5f} +- {g.se:.5f}")
 ```
 
-For a single plant and scenario, `certified.gap(task, policy, plant, scenario)`
+For a single plant and scenario, `certified.gap(task, policy, scenario, plant=plant)`
 gives the same gap without building an evaluator.
