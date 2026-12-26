@@ -120,9 +120,9 @@ runs the first steps in the browser.
    `certified.values_at` gives the true value of a batch of states under a
    policy, to test a learned value function on.
 6. **[Test on hidden plants](docs/getting-started.md#6-test-on-hidden-plants)**:
-   `transfer` holds copies of each scored plant whose parameters, sensors and
-   actuators differ from the design model, and `certified.gap` gives the cost
-   a plant adds.
+   `transfer.evaluate(task, policy)` runs a policy on the design model and on
+   eight hidden plants per split and level, and reports the policy's saving
+   over the frozen reference with an interval over the plants.
 7. **[Cite the result](docs/getting-started.md#7-cite-the-result)** with the
    task's frozen ID and the package version, as in `TargetGym/cstr-v1` with
    target-gym 0.9.0.

@@ -149,8 +149,6 @@ faster estimators, and checking a policy during training without recompiling.
 
 ## 5. Check a critic against `value_at`
 
-<!-- oracle-measurements: link docs/value-oracle-costs.md#check-a-learned-critic-against-the-oracle once that page lands. -->
-
 `certified.values_at` gives the true value of a batch of states: the expected
 remaining cost from each state, under a given policy. Compare a learned critic
 with these values, in units of the standard error where the standard error is
@@ -194,29 +192,42 @@ this conditioning means for a critic that sees only observations, how to start
 from mid-episode states with the policy's memory, and how to compare an
 average-cost or a discounted critic: an average-cost critic estimates
 `certified.differential(task, scenario, v, t, rho)`, up to a constant.
+[Value oracles: cost and precision](value-oracle-costs.md#check-a-learned-critic-against-the-oracle)
+gives a longer critic check with what each state costs, and
+[compares two policies, paired](value-oracle-costs.md#compare-two-policies-paired).
 
 ## 6. Test on hidden plants
 
-<!-- s2r-stream: example pending (PR 414, transfer v2 headline). -->
-
 Each scored task has hidden plants: copies whose parameters, sensors and
-actuators differ from the design model within sourced ranges. `certified.gap`
-gives the cost one plant adds to your policy:
+actuators differ from the design model within sourced ranges.
+`transfer.evaluate(task, policy)` runs a policy on the eight hidden plants of
+a split and level, beside the frozen reference on the same plants:
 
 ```python
-# doc: records -- builds a frozen reference
-import target_gym as tg
-from target_gym import certified, transfer
+# doc: records -- builds cstr's frozen reference and runs it beside the policy
+import jax.numpy as jnp
 
-policy = tg.make_reference("cstr")          # your policy goes here
-plant_id = transfer.list_plants("cstr", split="dev", level=1)[0]
-gap = certified.gap("cstr", policy, transfer.plant(plant_id), "normal", episodes=16, method="mc")
-print(f"cost on the plant less on the model: {gap.mean:+.4f} +- {gap.se:.4f}")
+from target_gym import transfer
+
+
+def my_policy(obs):  # your controller: observation in, action out
+    return jnp.zeros(2)
+
+
+report = transfer.evaluate("cstr", my_policy, split="dev", level=1,
+                           scenario="normal", method="mc", episodes=4)
+saving, low, high = report["saving"]
+print(f"saving over the reference: {saving:+.1%} [{low:+.1%}, {high:+.1%}]")
+print(f"mean trip rate over the plants: {report['trip_rate']:.3f}")
 ```
 
-Develop on the `dev` plants and report the `test` plants.
-[Transfer track](transfer-track.md) scores a whole split and says how to read
-the report.
+The number to report is `report["saving"]`, the policy's saving over the
+reference across the plants with its 95 % interval, given with the split and
+the level and with the trip rate beside it. The example runs one scenario on
+a few episodes to stay quick. For a paper, drop `scenario`, `method` and
+`episodes`: the call then runs the whole suite on the settings of the task's
+transfer record. Develop on the `dev` plants and report the `test` plants.
+[Transfer track](transfer-track.md) says how to read the rest of the report.
 
 ## 7. Cite the result
 

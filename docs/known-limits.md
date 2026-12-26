@@ -85,6 +85,17 @@ reported here and fixed together in the first batch of `<task>-v2` versions.
   draws about 1.4 kmol of purity down in the last 50 min, about 0.1 % of the
   score. The cards quantify each task's.
 
+## Hidden plants
+
+- **Test-split transfer figures are exploratory** until a confirmation on a
+  fresh test seed confirms them ([Transfer track](transfer-track.md)).
+- **`distillation`'s and `glass_furnace`'s hidden plants carry instrument and
+  actuator errors only.** No sourced spread of the two plants' dynamics has
+  been found yet; the search is open.
+- **Transfer records are being taken again on the current plants.** Until a
+  task's record is taken again, the task's catalogue page says the record is
+  stale and shows the figures of the previous plants.
+
 ## What the simulator leaves out
 
 - **Synthetic weather, loads and prices.** Disturbances are drawn from
@@ -158,7 +169,7 @@ A frozen task does not change: a change to the task's plant, score or
 reference gives the task a new frozen ID, `<task>-v2`. The release that ships
 `<task>-v2` retires `<task>-v1`. The v1 manifest stays in the package as a
 superseded record, and from that release on
-`gymnasium.make("TargetGym/<task>-v1")` raises an error that names `<task>-v2`
+`gymnasium.make("TargetGym/<task>-v1")` raises `target_gym.v1.TaskRetired`, an error that names `<task>-v2`
 and the release line that still runs v1: target-gym 0.9.x for the tasks that
 move to v2 in 0.10.0. To reproduce a v1 result, install that release. The
 Python API can still change

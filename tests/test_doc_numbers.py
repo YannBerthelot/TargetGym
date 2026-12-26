@@ -290,9 +290,9 @@ def _episode_length() -> dict[str, list[str]]:
     each failure, and the issue it links holds the measurement)."""
     from tests.test_episode_length import CYCLE_GAPS
 
-    assert CYCLE_GAPS["battery"].startswith("2-step cycles against a settle of 6:")
+    assert CYCLE_GAPS["battery"].startswith("2-step cycles against a settle of 6,")
     assert CYCLE_GAPS["four_tank"].startswith(
-        "cycles of 299 and 1000 steps against a settle of 581:"
+        "cycles of 299 and 1000 steps against a settle of 581,"
     )
     return {"docs/known-limits.md": ["2 steps", "299 and 1000 steps"]}
 
