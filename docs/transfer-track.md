@@ -69,10 +69,15 @@ and level, is not stale (`transfer.report.stale`) and was run on your call's
 method, episodes, replicates and seed (a call naming none of the four takes the
 record's): `report["reference_source"]` is then `"record"`. Otherwise the reference runs
 too, on your call's settings, as in the example above (`reference="run"`
-forces that, `reference=None` leaves it out).
+forces a fresh run, `reference=None` leaves the reference out). The reference always runs on
+the method each scenario of your policy ran on, so the two pair on the same
+points: a policy run on the host takes plain Monte Carlo, so on a task
+recorded under RQMC the reference runs again on Monte Carlo rather than
+being read from the record. A record keeps each split and level's design
+run, the run each plant's gap at that split and level is paired with.
 
 A policy wrapped in `FullState` reads the plant's true state, past every
-instrument error a hidden plant carries, so `evaluate` refuses it unless you
+instrument error a hidden plant carries, so `evaluate` refuses such a policy unless you
 pass `oracle=True`; the report's `reads_state` then says so.
 
 `transfer.evaluate` builds on two calls you can use on their own:
@@ -134,7 +139,12 @@ is a bound (`report["shared"]["bound"]`).
 The report also gives your value at the median plant and on the worst of the
 eight (`report["median"]`, `report["worst"]`), the same two for the gap, the
 mean trip rate, and the worst trip rate with the plant and scenario where the
-worst rate occurs (`report["trips"]`). Use `dev` plants to develop, and report `test` plants.
+worst rate occurs (`report["trips"]`). Where the reference costs exactly 0
+on a plant, no saving over the reference is defined: that plant's saving and
+the six figures over the plants (`saving`, `saving_conditional`,
+`saving_median`, `saving_worst`, `shared`, `saturated`) are None, and
+`report["saving_note"]` says why (boiler_drum's low_load, where the
+reference often runs at no cost). Use `dev` plants to develop, and report `test` plants.
 
 ## Training on randomised plants
 

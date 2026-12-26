@@ -80,12 +80,20 @@ class Median(NamedTuple):
     coverage: float
 
 
+_ZERO = (
+    "the reference costs exactly 0 on this plant, so a saving over it is "
+    "undefined: compare the two costs instead"
+)
+
+
 def independent_saving(p: float, p_se: float, r: float, r_se: float) -> Saving:
     """The saving from two values run on different points, their errors
-    independent: the delta method on the ratio."""
-    ratio = p / r
-    se = abs(ratio) * float(np.hypot(p_se / p, r_se / r))
-    return Saving(float(1.0 - ratio), se, None, None)
+    independent: the delta method on the ratio, ``se^2 = p_se^2 / r^2 +
+    p^2 r_se^2 / r^4``, which a policy that costs nothing leaves defined."""
+    if r == 0:
+        raise ValueError(_ZERO)
+    se = float(np.sqrt(p_se**2 / r**2 + p**2 * r_se**2 / r**4))
+    return Saving(float(1.0 - p / r), se, None, None)
 
 
 def saving_of(policy, reference) -> Saving:
@@ -94,10 +102,7 @@ def saving_of(policy, reference) -> Saving:
     two values' aligned blocks (run on one seed), else the bound that holds
     whatever their correlation."""
     if reference.mean == 0:
-        raise ValueError(
-            "the reference costs exactly 0 on this plant, so a saving over it is "
-            "undefined: compare the two costs instead"
-        )
+        raise ValueError(_ZERO)
     q = certified.ratio(policy, reference)
     return Saving(float(1.0 - q.mean), _error(q), q.df, q)
 
