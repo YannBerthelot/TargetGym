@@ -112,6 +112,8 @@ as measured.
 | 2 | cooling water flow, percent of its 40 to 136 g/s range; -41.7 % in a cooling loss, when no water flows |
 | 3 | feed flow, percent of its 40 to 110 g/s range |
 | 4 | reactor temperature setpoint (K) |
+| 5 | the lab's last sample of the reactor's C_a (mol/L), once a shift, held |
+| 6 | the lab's last sample of the feed's strength (mol/L), once a shift, held |
 
 ---
 
@@ -383,6 +385,19 @@ keeps the lag and the dead time.
 | --- | --- | --- | --- | --- | --- |
 | `T` | 0.04 K | 13 s | none | Pt100 RTD in a thin-walled thermowell | [S10, Fig. 2] |
 | `T_j` | 0.04 K | none | 2 min | Pt100 at the jacket outlet | [S6] |
+| `lab_C_a`, `lab_Caf` | 0.015 mol/L | none | none, held 8 h | lab sample of the reactor and of the feed | ours |
+
+The lab (cstr env version 10; owner, 2026-12-26, "Once a shift, held"; audit
+tasks-process-3) samples the reactor's C_a and the feed's strength at the
+reset, at a restart and every 8 h of plant time after the reset
+(`LAB_INTERVAL`), and the plant's state holds each sample until the next, with
+the lab's noise held as long. A 4 h window therefore sees one sample, the
+reset's. The 8 h interval and the 0.015 mol/L noise (1 % of the nominal feed
+strength) are ours and unsourced: no sampling interval or lab repeatability
+for such a reactor was found. The measured reward (`info["measured_reward"]`,
+what a learner trains on) reads production from the lab's sample, while the
+scored reward reads the plant's own C_a and feed strength. Until version 10
+the measured reward read both hidden values every step.
 
 ## Written exception to check 2
 
