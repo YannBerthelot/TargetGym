@@ -247,6 +247,10 @@ def merge(a) -> None:
             for name, line in named.items()
         }
         out["splits"].setdefault(split, {})[level] = rows
+        # each split and level's design run: under RQMC on draws joint over
+        # that split's plants; ``design`` keeps the first (dev, level 1)
+        designs = out.setdefault("designs", {}).setdefault(split, {})
+        designs[level] = {name: line["design"] for name, line in named.items()}
         for name, line in named.items():
             out["design"].setdefault(name, line["design"])
     gate = out["splits"].get("dev", {}).get("1")

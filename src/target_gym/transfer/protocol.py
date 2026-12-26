@@ -153,6 +153,27 @@ def _host_scenario(task, policy, s, hidden, *, method, episodes, replicates, see
     return est(d, dt), values, gaps
 
 
+def _reference_runs(task, plant_ids, methods, settings) -> dict:
+    """The reference's runs scenario by scenario, each on the method the
+    policy's run of that scenario resolved to, so the two pair on the same
+    points (re-audit round 2, item 5)."""
+    from target_gym.api import make_reference
+
+    kw = {k: v for k, v in settings.items() if k != "method"}
+    pol, out = make_reference(task), None
+    for s, m in methods.items():
+        r = runs(task, pol, plant_ids, [s], method=m, **kw)
+        if out is None:
+            out = r
+            continue
+        for key in ("methods", "design"):
+            out[key] |= r[key]
+        for key in ("values", "gaps"):
+            for i, x in enumerate(r[key]):
+                out[key][i] |= x
+    return out
+
+
 def _combined(task: str, values: dict) -> certified.Value:
     """One scenario's value as it is, or the suite's over all of them."""
     return (
@@ -187,7 +208,10 @@ def _recorded(task, record, split, level, scenarios, settings) -> dict | None:
 
     by_index = {p["index"]: p for p in line["plants"]}
     plants = [by_index[i] for i in sorted(by_index)]
-    design = per(record["design"]["reference"])
+    # the design run of this split and level, else (older records) the one
+    # design the record kept
+    own = record.get("designs", {}).get(split, {}).get(str(level), {})
+    design = per(own.get("reference", record["design"]["reference"]))
     return {
         "methods": {s: v.method for s, v in design.items()},
         "design": design,
@@ -242,7 +266,10 @@ def evaluate(
     replicates and seed (a call naming none of the four takes the record's),
     and runs the reference on this call's settings otherwise. ``"run"``
     always runs the reference on this call's settings; None leaves the
-    reference out (no saving).
+    reference out (no saving). The reference runs each scenario on the method
+    the policy's run of that scenario resolved to, so the two pair: a policy
+    run on the host takes MC, and the reference then runs on MC rather than
+    being read from a record made under another method.
 
     A ``FullState`` policy reads the plant's true state, so it sees through
     every instrument error: it is refused unless ``oracle=True``, and
@@ -282,7 +309,6 @@ def evaluate(
     ``episodes``, ``replicates``, ``seed``) and where the reference came from
     (``reference_source``: ``"record"``, ``"run"`` or None).
     """
-    from target_gym.api import make_reference
 
     reads_state = _reads_state(policy)
     if reads_state and not oracle:
@@ -307,14 +333,15 @@ def evaluate(
     scenarios = None if scenario is None else [scenario]
     mine = runs(task, policy, plant_ids, scenarios, **settings, host_method=host)
     ref, source = None, None
-    if reference == "record":
+    # The reference runs on the method each scenario of the policy ran on, so
+    # the two pair: a host policy runs MC where the record ran RQMC.
+    own = {s: certified._method(task, settings["method"], s) for s in mine["methods"]}
+    same = own == mine["methods"]
+    if reference == "record" and same:
         ref = _recorded(task, record, split, level, scenarios, settings)
         source = None if ref is None else "record"
     if ref is None and reference is not None:
-        ref, source = (
-            runs(task, make_reference(task), plant_ids, scenarios, **settings),
-            "run",
-        )
+        ref, source = _reference_runs(task, plant_ids, mine["methods"], settings), "run"
     rows = []
     for i, plant_id in enumerate(plant_ids):
         row = dict(plant=plant_id, value=_combined(task, mine["values"][i]))
