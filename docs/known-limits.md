@@ -146,7 +146,7 @@ the test stays as a strict expected failure, so a fix shows:
   0.368 rad on average, against a floor of 0.0087
   ([#372](https://github.com/YannBerthelot/TargetGym/issues/372)).
 
-Two aircraft tasks under review have an MPC line on the observation whose room
+One aircraft task under review has an MPC line on the observation whose room
 is still an open question:
 
 - `plane3d_heading`: the MPC costs 698 % more than the reference
@@ -157,11 +157,10 @@ is still an open question:
   costs at most 0.55 % more than the reference, and saves on two of the four.
   Why the MPC breaks on that episode is being diagnosed, so the task's room is
   not measured yet.
-- `plane_energy`: the MPC saves 15.9 % [-17.5 %, +45.9 %] over the reference on
-  seeds 200 to 203, with no trip. The interval spans zero, so four seeds do not
-  yet show whether the task has room.
 
-Both lines are in `src/target_gym/data/unscored_lines/`.
+The line is in `src/target_gym/data/unscored_lines/`. `plane_energy` is out of
+the benchmark: the owner parked the task on 2026-12-07, and `plane/EXTRA.md`
+gives the reason and the task's last measurement.
 
 ## Stability
 
