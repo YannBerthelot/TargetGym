@@ -528,14 +528,6 @@ reset's own pressure. Over 256 resets the first step
 never trips, under zero action or full travel low (smallest phi_min 0.584,
 measured, `--section reach`).
 
-**Switch step.** The reward and the observation of one state use the same
-live setpoint, and a step on a ramp is scored against where the ramp has reached
-(`test_a_setpoint_ramps_linearly_between_its_levels`). The scorer reads a ramp as one move, at
-its start (`test_a_compressor_ramp_starts_one_cycle`), so the 100-step fixed settle
-is the ramp itself and the hold opens as the ramp ends. The pair settles about 147
-steps after a ramp starts (training seeds 100 to 109), so PR 8's settle should cover
-that.
-
 **Trip and restart.** Since version 4 the plant trips on counted surges, not
 on the line: three flow reversals within 15 s (section above,
 `test_one_short_surge_does_not_trip_and_three_in_the_window_do`). The line is
