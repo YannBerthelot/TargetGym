@@ -25,6 +25,10 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 - `overhead_crane` renders its clip, and `env.save_video` works on it. Every
   environment now takes `save_video` from `RegistryExperts`, which no
   fingerprint hashes, so `overhead_crane-v1` is unchanged.
+- `score_policy` reported `plane3d_racetrack`'s altitude band as RVSM's +-65 ft.
+  The hold flies below RVSM airspace and has scored the ACS holding band of
+  +-100 ft since `plane3d_racetrack-v8`, so the report now gives +-100 ft. The
+  band is a report and moves no score or record.
 
 ## [0.9.0] - 2026-12-22 (beta)
 
