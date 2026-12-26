@@ -1,6 +1,6 @@
 # Overhead crane
 
-No clip yet: the crane's renderer is wired in at the task's next version, because wiring the renderer changes the files that fingerprint `overhead_crane-v1`.
+<p align="center"><img src="../../videos/overhead_crane/pid_output.gif" width="480px"/></p>
 
 Move the load across the bay to its set-down spot and hold it there steady, so the slinger can land it: every 50 ms the agent sets the trolley drive's speed reference. Every step the load is not landed costs a step of the crane's time, and a swing past 0.5 m or the end stop trips the move.
 

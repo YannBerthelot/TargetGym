@@ -9,6 +9,28 @@ why each one is what it is.
 Nothing here presumes an answer. The protocol has to be one that would convince a
 reader who wanted the opposite conclusion.
 
+!!! note "Status: the published PPO and SAC lines are a preliminary slice"
+    The PPO and SAC lines on each scored task's card do not follow sections 5
+    to 9 of this page. They are one untuned run of each algorithm
+    (`target_gym.learned`):
+
+    - trained on `tg.make(task)`'s single default configuration, not on the
+      weighted mix of scenarios the score reads, over whole `tg.make`
+      episodes, with no scored window and no edge charge in the reward;
+    - Ajax 0.5.0 with one setting per algorithm and no search (section 7):
+      PPO with the learning check's settings, observations and rewards
+      normalised; SAC with Ajax's defaults, without observation or reward
+      normalisation;
+    - both at Ajax's default gamma of 0.99, not section 6's rule, and the
+      records do not store it;
+    - 30 runs on agent seeds 0 to 29, not 10 to 39 (section 9), at one budget
+      of 204,800 steps with no learning curve (section 8), each run's last
+      policy scored with no checkpoint chosen;
+    - APO, the average-reward agent of section 5, has not been run.
+
+    Read them as a first measurement, not as this protocol's result. A run
+    that follows the protocol trains with the wrappers of section 2.
+
 ## 1. Two questions, not one
 
 They need different experiments and they have different audiences.
@@ -35,7 +57,12 @@ under the same conditions:
   the reward `step` returns, which the score reads (the owner's decision of
   2026-11-05, "learners train on measured reward, and scoring uses the true
   cost"). Training on the true reward would feed the agent readings no plant
-  has. No auxiliary shaping; how rewards are scaled is section 6's;
+  has. Two exceptions remain. cstr's measured reward still reads the reactant
+  concentration and the feed strength, which the plant does not measure (cstr
+  has no online analyser), until a lab reading reaches cstr's next version;
+  the parked pH task's measured reward reads the task's hidden buffer flow.
+  And `ScoredReward`'s edge charge, below, is valued on the true state. No
+  auxiliary shaping; how rewards are scaled is section 6's;
 - the scored configuration: every scenario of the task's suite at its weight
   (charter J4), each episode read over the task's scored window with its edge
   charge (`evaluation.episode_cost`);
@@ -49,6 +76,65 @@ under the same conditions:
 Any deviation makes the row incomparable, and `tests/rl/test_rl_results.py`
 rejects the ones that can be checked mechanically.
 
+### Training on what the score reads
+
+Three wrappers in `target_gym.wrapper` give a learner the reward, the episodes
+and the objective the score uses (on the reactor, stand-in episodes, below).
+Each keeps the true reward of every step as `info["raw_reward"]`, and they
+nest in any order with `ScaledEnv` (`target_gym.scaled`), which divides the
+reward and `info["measured_reward"]` by one fixed constant per task.
+
+- `MeasuredReward(env)` returns `info["measured_reward"]` as the reward, on
+  `tg.make`'s gymnax environment or on `tg.make_gymnasium`'s.
+- `make_mix(name)` gives `(env, params)` whose every episode draws its
+  scenario by the score's weights, the weights `tg.score` uses (on the
+  reactor its four folded scenarios, where `tg.list_scenarios` still lists six).
+  It covers every scored task, overhead_crane included, which
+  `tg.make_stream` refuses. `GymnasiumEnv(*make_mix(name))` gives the same
+  draw behind the Gymnasium API. On every scored task but the reactor, an
+  episode is one `tg.score` reads in the drawn scenario. The reactor is scored
+  on runs (`target_gym.scoring_runs`): seven days (20,160 steps of 30 s) of its
+  stream pinned to each scenario, with the stream's events.
+  `make_mix("reactor")` gives `tg.make`'s one-day episodes (2,880 steps) on
+  `tg.make("reactor", scenario=s)`'s parameters instead, so on the reactor
+  these episodes stand in for the scored runs.
+- `ScoredReward(env, name)` makes the undiscounted return of an episode the
+  scored objective: steps outside the scored window give 0, and the value the
+  store lost across the window (hvac's slab, the kiln's and the aircraft's
+  stock, the reactor's boron) is charged at its last step, credited too where
+  the task credits a fuller store. On every scored task but the reactor, the
+  wrapper's return is minus the window's length times the cost `tg.score`
+  reads of the episode. On the reactor the return is the same formula over the
+  stand-in episode above, not over a scored run. The charge is valued on the
+  true state, as in the score, and the same charge comes off
+  `info["measured_reward"]`. So the shaped measured reward is not computed
+  from readings alone on the five tasks with an edge charge (hvac,
+  cement_kiln, the reactor, plane and plane3d_racetrack). On hvac and the
+  kiln the charge reads temperatures no sensor reports (hvac's building mass,
+  most of the kiln's zones), so valuing the charge on the readings would not
+  remove the dependence.
+
+```python
+import jax
+from target_gym.wrapper import MeasuredReward, ScoredReward, make_mix
+
+env, params = make_mix("cstr")
+env = ScoredReward(MeasuredReward(env), "cstr")
+obs, state = env.reset(jax.random.PRNGKey(0), params)
+obs, state, reward, terminated, truncated, info = env.step(
+    jax.random.PRNGKey(1), state, env.action_space(params).sample(jax.random.PRNGKey(2)), params
+)
+print(info["raw_reward"], reward, params.names[int(state.env_state.scenario)])
+```
+
+Gymnasium seeds are not scoring seeds. `make_gymnasium(name).reset(seed=s)`
+starts from `jax.random.split(jax.random.PRNGKey(s))[1]` on `tg.make`'s
+parameters, while `tg.score` builds its own keys for seed `s`
+(`benchmark.seed_keys`) on each scenario's parameters. An unseeded reset draws
+its key from the operating system's entropy, so vectorised copies reset
+without a seed start in different worlds. Train on seeds outside the scoring
+and validation blocks (section 9), or unseeded.
+
 ## 3. The information asymmetry, stated up front
 
 These three controllers do not see the same thing:
@@ -57,22 +143,29 @@ These three controllers do not see the same thing:
 | --- | --- | --- |
 | reference (charter J1) | observations | no |
 | **learned policy** | **observations** | no |
-| MPC | **true environment state** | **yes, exact** |
+| MPC on the cards | observations, through a state estimator | **yes, the design model** |
+| full-state MPC (`tg.make_oracle`) | **true environment state** | **yes, exact** |
 
-The MPC calls `_extract_x0(state)` and reads state fields directly, and it plans
-against the real dynamics. Several environments are deliberately partially
-observed — the glass furnace hides 6 of 9 dynamic states, the reactor 7 of 11,
-the kiln 64 behind 8 measurements — so on those the MPC is solving a materially
-easier problem than the one the agent faces.
+The MPC line on every scored task's card is observation-only: it estimates the
+state from the observations, as a deployed controller must, and plans on the
+design model. The full-state oracle calls `_extract_x0(state)` and reads state
+fields directly, and it plans against the real dynamics. Several environments
+are deliberately partially observed (the glass furnace hides 6 of 9 dynamic
+states, the reactor 7 of 11, the kiln 64 behind 8 measurements), so on those
+the oracle solves a materially easier problem than the one the agent faces.
 
 Therefore: **the reference is the learned policy's peer, and the MPC is the best
-known plan, with more information.** The reference is the ladder's kept rung, a
-textbook recipe of PI loops built from bump tests (on the reactor, the published
-rod procedure the shipped expert follows), not the shipped expert of every task.
-Beating it is the result. Approaching the MPC is
-interesting. Beating the MPC would be a claim requiring explanation, not a
-victory lap, and the first hypothesis should be a simulator exploit rather than
-superior control.
+known plan, with a model.** The reference is the rung of the reference ladder
+the charter kept for the task (`tg.make_reference(task).rung`). On five scored
+tasks the kept rung is a textbook recipe of PI loops built from bump tests: a
+PI on cstr and hvac, a cascade on distillation and glass_furnace, feedforward
+on unstable_cstr. On the other six the kept rung is the shipped expert: rung
+`expert` on cement_kiln, overhead_crane, plane, plane3d_racetrack and the
+reactor (the published rod procedure), and rung `published` on wind_turbine,
+S1's published controller, which the shipped expert also runs. Beating the
+reference is the result. Approaching the MPC is interesting. Beating the MPC
+would be a claim requiring explanation, not a victory lap, and the first
+hypothesis should be a simulator exploit rather than superior control.
 
 ## 4. Metrics
 
@@ -81,6 +174,12 @@ statistic decides it: the weighted-mean saving over the reference. This
 protocol and the charter are the same protocol (owner, 2026-11-27, "Fixed seeds,
 run-level bootstrap"). Costs are per step, in the task's money, and lower is
 better.
+
+**The reference line.** `tg.score(task, policy)` runs the frozen reference
+(`tg.make_reference(task)`) beside the policy, on the same seeds and worlds, and
+returns the headline below. That is the recipe on every scored task; the
+charter's anchor records (`charter.load`) predate the v1 tasks, and four scored
+tasks have none.
 
 **The saving.** Each scenario is a stratum with its weight `w_s`, its share of
 operating time. `J = sum over scenarios of w_s times the mean cost in s`, over
@@ -93,9 +192,10 @@ seed's cost may be negative (an edge credit) and still counts. Means are used,
 not trimmed or interquartile means: a bad seed costs real money, and on the
 outside review's short PPO runs the interquartile mean of per-seed ratios and
 the ratio of means gave opposite signs on pH's bad day. The reference is the
-ladder's kept rung on the scoring seeds, the charter record's anchor line
-(`charter.load(task)["anchor"]`), not the shipped expert, which costs 2 to
-47 % more on four of the five tasks the review measured.
+kept rung of section 3, run by `tg.score` beside the policy on the scoring
+seeds: the shipped expert on six scored tasks and a ladder rung on the other
+five, where `tg.make_expert(task)` is another controller and a saving over the
+expert is another claim.
 
 **An agent is its training runs.** Train 30 runs, agent seeds 10 to 39 (section
 9). Choose each run's checkpoint on the validation seeds, then score every run
@@ -159,12 +259,15 @@ scenario (`scripts/record_charter.py --tasks <task> --noise-floor`, stored in
 | hvac | 1.1e-6 | 6e-8 |
 | cstr | 2.0e-3 | 3e-8 |
 | wind_turbine | 3.2e-5 | 2e-5 |
+| distillation | 2.3e-3 | 7e-7 |
+| glass_furnace | 2.6e-4 | 1e-6 |
 | overhead_crane | 0 | 0 |
+| plane3d_racetrack | 2.8e-4 | 7e-6 |
+| plane | 2.9e-2 | 2e-6 |
 | cement_kiln | 1.4e-5 | 4e-6 |
 | unstable_cstr | 0 | 0 |
-| compressor_surge | 0.19 | 0.02 |
-| ph_neutralization | 2.2e-7 | 4e-8 |
-| plane | 2.9e-2 | 2e-6 |
+| compressor_surge (not scored) | 0.19 | 0.02 |
+| ph_neutralization (not scored) | 2.2e-7 | 4e-8 |
 
 compressor_surge amplifies rounding: one controller through its two code paths
 ends up 0.7 to 8 % apart per seed (the median in each scenario), 19 % at most,
@@ -179,34 +282,48 @@ the two paths' rounding into a different band excursion, 2.9 % on one seed and
 probability of improvement counts its MPC's per-seed gains of 0.1 to 0.45 % as
 ties; read its saving and its interval instead.
 
-**Recording a result.** `rl_results.record_result(..., costs=..., seeds=...)`
-keeps each run's cost on each scoring seed of each scenario, stamped with the
-charter's fingerprints of the reference it is read against, so a re-record of
-the reference marks it stale. The headline reads it against the anchor line:
+**Recording a result.** `tg.score` gives the headline, its interval and each
+run's saving; `rl_results.record_result(..., score=result)` keeps them, stamped
+with the task's v1 parts (plant, scoring and reference), so a change to any of
+them marks the record stale. Here two stand-in policies take the place of two
+training runs, on one scoring seed to stay quick (all ten for a result):
 
 ```python
-import numpy as np
+# doc: records -- builds a frozen reference
+import jax.numpy as jnp
+import target_gym as tg
 
-from target_gym import charter, scoring
+task = "cstr"
 
-task = "ph_neutralization"
-record = charter.load(task)
-anchor = record["anchor"]["line"]["scenarios"]  # the reference on seeds 200 to 209
-# One row per training run, one cost per scoring seed, in every scenario. Here a
-# stand-in: 30 runs, each the reference's costs times a factor of its own.
-rng = np.random.default_rng(0)
-costs = {
-    s: {
-        "policy": np.outer(rng.uniform(0.97, 1.01, 30), v["costs"]),
-        "reference": v["costs"],
-    }
-    for s, v in anchor.items()
-}
-h = scoring.headline(costs, record["weights"], tie=charter.tie_tolerance(task))
-low, high = h["saving_ci"]
-print(f"saving {h['saving']:.2%}, 95 % interval {low:.2%} to {high:.2%}")
-print("each run:", np.round(h["run_savings"], 3))
+
+def run(level):  # a stand-in for one trained run's policy(obs) -> action
+    return lambda obs: jnp.full(2, level)
+
+
+result = tg.score(task, [run(0.0), run(0.1)], seeds=(200,))
+low, high = result["saving_ci"]
+print(f"saving {result['saving']:.2%}, 95 % interval {low:.2%} to {high:.2%}")
+print("each run:", [round(r, 3) for r in result["run_savings"]])
 ```
+
+```python
+# doc: skip -- writes the package's results file
+from target_gym.rl_results import record_result
+
+record_result(
+    env=task,
+    algorithm="PPO",
+    library="ajax",
+    library_version=ajax.__version__,
+    total_timesteps=204_800,
+    config={"n_envs": 16, "gamma": 0.99, "agent_seeds": list(range(10, 40))},
+    score=result,
+)
+```
+
+`tg.score` does not yet return each run's cost per seed, so the two-level
+bootstrap cannot be recomputed from a record; a record that needs it also
+passes `costs` and `seeds`, which only tasks with a charter record accept.
 
 ### The tracking numbers, outside the scored suite
 
@@ -234,7 +351,8 @@ default choice for continuous control with dense rewards; PPO is the robust
 on-policy reference and benefits most from the massively parallel environments
 JAX makes cheap.
 
-**In the same table: an average-reward agent, APO on Ajax's PPO.** A task is a
+**In the same table, planned: an average-reward agent, APO on Ajax's PPO.**
+It has not been run yet, and no card carries it. A task is a
 plant that runs without end, scored on its average cost per step (charter J4),
 so the average-reward formulation is the natural fit, and a discount imposes a
 horizon the task does not have. The agent runs on the same budget, seeds and
@@ -477,20 +595,22 @@ indistinguishable from tabula rasa.
 
 ## 11. Controls
 
-Every scored task's page carries the charter's four lines (J3), so a result is
-bracketed rather than floating:
+Every scored task's card carries the lines of its v1 record
+(`src/target_gym/data/v1_records/<task>.json`, `tg.score`'s `lines`), each a
+saving over the reference on the scoring seeds, so a result is bracketed
+rather than floating:
 
 | line | what it establishes |
 | --- | --- |
-| best null policy | that the task has a control problem |
-| **reference** | **the peer, and the headline's anchor** |
-| MPC | the model-based, full-state plan, as context |
-| ceiling | the best known plan with foresight, as context |
+| nothing | the best null policy: that the task has a control problem |
+| expert | the shipped controller, beside the reference it may differ from |
+| MPC | the observation-only MPC on the design model: the room a model buys |
+| PPO, SAC | the preliminary learned slice (the status note at the top) |
 
-The reference's anchor line on the scoring seeds, in the task's charter record
-(`data/charter/<task>.json`), is what a learned policy is compared against. The
-shipped PID and MPC rows in `src/target_gym/data/baseline_returns/` are the
-tracking protocol's, ten episode seeds each.
+The **reference** is the anchor every line is read against: `tg.score` runs it
+beside the policy on the same seeds and worlds. The shipped PID and MPC rows in
+`src/target_gym/data/baseline_returns/` are the tracking protocol's, ten
+episode seeds each.
 
 No random-policy floor is recorded: on a setpoint task it is a number everyone
 can predict. The conformance suite already asserts that every PID beats the
@@ -527,9 +647,10 @@ Every run is written through `target_gym.rl_results.record_result`, which stamps
 the environment fingerprint so a result cannot outlive the environment it
 describes. A run whose agent used the expert, in training or at deployment,
 passes `expert_based=True` to stamp the expert fingerprint too, so retuning the
-expert marks it stale. A run on the charter's protocol passes `costs` and `seeds`
-too, each run's cost on each scoring seed of each scenario, which stamps the
-charter's fingerprints of its reference (section 4). See
+expert marks it stale. A run on a scored task passes `score`, `tg.score`'s
+result, which stamps the task's v1 parts (section 4). The published PPO and SAC
+lines are kept in the v1 records instead, by `scripts/record_v1.py`. Record
+`gamma` and the agent seeds in `config`. See
 [docs/rl-baselines.md](rl-baselines.md).
 
 Tags distinguish the arms: `{algorithm}/{tabula|residual-a0.25|guided}/{budget}`.

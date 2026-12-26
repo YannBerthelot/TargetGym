@@ -133,12 +133,16 @@ print(f"beats the PID on {wins} of {len(mine)} seeds")
 ### The protocol score
 
 Returns mix the cost of reaching a target with the cost of holding it, in a
-proportion set by the episode length. The [RL protocol](rl-protocol.md#4-metrics)
-scores a policy against the expert on three numbers: how many times cheaper it
-is over the episode (`ratio`, with the share of seeds it wins), where it sits
-between the expert (0) and the ceiling (1) while holding (`score`), and how much
-room the task leaves (`headroom`, in decades). One call runs your policy and the
-expert on the same seeds:
+proportion set by the episode length. On a scored task the verdict of the
+[RL protocol](rl-protocol.md#4-metrics) is one number, `tg.score`'s saving over
+the frozen reference, weighted over the task's scenarios, with its interval.
+On a task scored on tracking, such as `plane_energy`, `tg.score_policy` reports
+the older tracking numbers against the shipped expert: how many times cheaper a
+policy is over the episode (`ratio`, with the share of seeds it wins), where it
+sits between the expert (0) and the ceiling (1) while holding (`score`), and how
+much room the task leaves (`headroom`, in decades). They are reported, never the
+verdict on a scored task. One call runs your policy and the expert on the same
+seeds:
 
 ```python
 import target_gym as tg
@@ -211,31 +215,45 @@ Because the PID has memory, three things matter for a residual agent:
 ### As demonstrations
 
 To pre-fill a replay buffer or pretrain by behavioural cloning, record the
-PID's own transitions:
+PID's own transitions. Keep what a learner needs at an episode's end: `env.step`
+resets on its own, so the observation it returns there is the next episode's,
+and the one the episode ended on is `info["final_observation"]`; keep
+`terminated` apart from `truncated`, since a learner bootstraps at a time limit
+and not at a termination. Store `info["measured_reward"]`, the reward a learner
+trains on ([RL protocol](rl-protocol.md), section 2):
 
 ```python
 import jax
 import numpy as np
 import target_gym as tg
-from target_gym.registry import REGISTRY
 
-spec = REGISTRY["cstr"]
-env, params = spec.make_env(), spec.make_test_params()
+env, params = tg.make("cstr")
 expert = tg.make_expert("cstr")
 
-transitions = []
+transitions = []  # (obs, action, reward, next_obs, terminated, truncated)
 for seed in range(3):
     key, reset_key = jax.random.split(jax.random.PRNGKey(seed))
     obs, state = env.reset(reset_key, params)
     memory = expert.reset()
-    for _ in range(params.max_steps_in_episode):
-        key, step_key = jax.random.split(key)   # a fresh key every step
+    while True:
+        key, step_key = jax.random.split(key)  # a fresh key every step
         action, memory = expert.step(memory, obs)
-        next_obs, state, reward, terminated, truncated, _ = env.step(step_key, state, action, params)
-        transitions.append((np.asarray(obs), np.asarray(action), float(reward), np.asarray(next_obs)))
-        obs = next_obs
+        obs2, state, _, terminated, truncated, info = env.step(
+            step_key, state, action, params
+        )
+        transitions.append(
+            (
+                np.asarray(obs),
+                np.asarray(action),
+                float(info["measured_reward"]),
+                np.asarray(info["final_observation"]),  # before the reset
+                bool(terminated),
+                bool(truncated),
+            )
+        )
         if terminated or truncated:
             break
+        obs = obs2
 
 print(len(transitions), "transitions")
 ```
