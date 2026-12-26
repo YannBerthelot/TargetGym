@@ -172,10 +172,15 @@ def over_plants(plants: list[Saving], confidence: float = 0.9) -> dict:
     (:func:`conditional`), ``saving_median`` (:func:`median`, at 0.9) and
     ``saving_worst``, the lowest plant's saving, its position, and the family
     quantile it lies at or below with probability ``confidence``
-    (:func:`worst_quantile`)."""
+    (:func:`worst_quantile`). Beside them: ``shared``, the noise the plants
+    share against their spread (:func:`shared`), and ``saturated``, whether
+    the savings pile up on one value (:func:`saturated`), the two cases where
+    the t interval's and the order statistics' assumptions fail."""
     x = [p.saving for p in plants]
     lowest = int(np.argmin(x))
     return {
+        "shared": shared(plants),
+        "saturated": saturated(x),
         "saving": family(plants),
         "saving_conditional": conditional(plants),
         "saving_median": median(x),
@@ -237,3 +242,26 @@ def saturated(savings, tol: float = SATURATION) -> bool:
     reaudit-s2r-5)."""
     x = np.asarray(savings, float)
     return bool(max((np.abs(x - v) <= tol + 1e-12).sum() for v in x) >= 3)
+
+
+#: The share of the family error's noise the plants share, against their
+#: spread, above which the median and worst-plant statements are flagged.
+SHARED_FLAG = 0.25
+
+
+def shared(plants: list[Saving]) -> dict:
+    """The noise the plants share against the spread between them: ``c /
+    s2`` from ``certified.across_parts`` (``fraction``, None when the plants
+    do not spread), ``bound`` True where a plant has no aligned blocks (``c``
+    is then the bound mean se^2, an overstatement), and ``flag`` True above
+    ``SHARED_FLAG``. The median and worst-plant statements take the plants'
+    estimates as independent, which holds only while ``c`` is small against
+    ``s2`` (re-audit item reaudit-s2r-5)."""
+    ratios = _ratios(plants)
+    s2, c = certified.across_parts(ratios)
+    fraction = None if s2 <= 0 else float(c / s2)
+    return {
+        "fraction": fraction,
+        "bound": any(r.blocks is None for r in ratios),
+        "flag": fraction is not None and fraction > SHARED_FLAG,
+    }

@@ -266,7 +266,9 @@ def evaluate(
     its order-statistic interval (``stats.Median``); ``saving_worst``, the
     lowest plant's saving, the plant, and the family quantile it lies at or
     below with probability ``confidence`` (on eight plants at 0.9, the lower
-    quartile). All four are None without a reference, and when the reference
+    quartile). Beside them, ``shared`` (the noise the plants share against
+    their spread, ``stats.shared``) and ``saturated`` (``stats.saturated``).
+    All six are None without a reference, and when the reference
     costs exactly 0 on a plant, where no saving is defined: ``saving_note``
     then says so, and that plant's ``saving`` is None (else ``saving_note``
     is None).
@@ -330,8 +332,9 @@ def evaluate(
     if trips["plant"] is not None:
         trips["plant"] = plant_ids[trips["plant"]]
     figures = dict.fromkeys(
-        ("saving", "saving_conditional", "saving_median", "saving_worst")
-    )
+        ("saving", "saving_conditional", "saving_median", "saving_worst", "shared",
+         "saturated")
+    )  # fmt: skip
     zero = [row for row in rows if "saving" in row and row["saving"] is None]
     figures["saving_note"] = None
     if zero:

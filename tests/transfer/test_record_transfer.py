@@ -374,3 +374,25 @@ def test_beacon_stores_the_seed_the_relays_round_gives(script, tmp_path, monkeyp
     assert json.loads(path.read_text())["beacon"]["seed"] == int(
         served["randomness"][:8], 16
     )
+
+
+# Item 5 on records and pages. Contract: a merged line carries ``shared``
+# (c / s2, whether it is a bound, the flag) and ``saturated``, and its page
+# row prints the fraction. In the fixture every plant's saving is exact on
+# its blocks, so the plants share no noise: c = 0 against s2 = 0.06.
+def test_records_and_pages_carry_the_shared_noise_and_saturation(merged):
+    from target_gym.transfer.report import section
+
+    expert = merged["splits"]["dev"]["1"]["expert"]
+    assert expert["shared"] == {
+        "fraction": pytest.approx(0.0, abs=1e-12),
+        "bound": False,
+        "flag": False,
+    }
+    assert expert["saturated"] is False
+    [row] = [
+        x
+        for x in section("cstr", merged).splitlines()
+        if x.startswith("| dev | 1 | `expert`")
+    ]
+    assert row.rstrip(" |").endswith("0.00")

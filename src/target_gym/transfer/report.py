@@ -395,6 +395,8 @@ def _interval(e: dict) -> str:
 def _savings(record: dict) -> list[str]:
     """The table of each line's saving over the reference, per split and
     level, from a record merged with them (transfer v2); none before."""
+    from target_gym.transfer import stats
+
     rows, last = [], None
     for split in ("dev", "test"):
         for level in sorted(record["splits"].get(split, {}), key=int):
@@ -407,7 +409,8 @@ def _savings(record: dict) -> list[str]:
                 rows.append(
                     f"| {split} | {level} | `{name}` | {share(f['mean'])} "
                     f"{_interval(f)} | {_interval(c)} | {share(m['median'])} "
-                    f"{_interval(m)} | {share(w['saving'])} on plant {w['plant']} |"
+                    f"{_interval(m)} | {share(w['saving'])} on plant {w['plant']} "
+                    f"| {_shared(line)} |"
                 )
     if not rows:
         return []
@@ -426,11 +429,30 @@ def _savings(record: dict) -> list[str]:
         f"at or below the family's {100 * w['quantile']:.0f} % quantile with "
         f"probability {100 * w['confidence']:.0f} %.",
         "",
+        "The t interval takes the plants' savings as roughly normal over the "
+        "family, and the median and worst-plant statements take the plants' "
+        "estimates as independent. The last column is the noise the plants "
+        "share through their common seeds against the spread between the "
+        f"plants (c / s2): above {stats.SHARED_FLAG} (marked *) the two "
+        "statements are approximate, and a value marked <= is a bound from "
+        "records without aligned blocks. A row marked saturated has three or "
+        "more plants on one saving, where the t interval is not reliable and "
+        "the median plant's interval is the figure to read.",
+        "",
         "| Split | Level | Line | Mean saving | Conditional on these plants "
-        "| Median plant | Worst plant |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| Median plant | Worst plant | Shared noise (c / s2) |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
         *rows,
     ]
+
+
+def _shared(line: dict) -> str:
+    """A line's shared-noise fraction, its flags and saturation, for a page."""
+    sh = line.get("shared") or {}
+    f = sh.get("fraction")
+    text = "n/a" if f is None else f"{'<= ' if sh.get('bound') else ''}{f:.2f}"
+    text += " *" if sh.get("flag") else ""
+    return text + ("; saturated" if line.get("saturated") else "")
 
 
 def _methods(record: dict) -> str:

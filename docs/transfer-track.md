@@ -119,6 +119,18 @@ report gives the saving four ways:
   lowest saving. The lowest of eight lies at or below the family's lower quartile with
   probability 0.9.
 
+Each interval rests on an assumption the report checks. The t interval takes
+the plants' savings as roughly normal over the family: `report["saturated"]`
+is True where three or more plants share one saving (within 0.001), and
+there the median plant's interval is the figure to read. The median and
+worst-plant statements take the plants' estimates as independent, yet every
+plant runs the same seeds: `report["shared"]["fraction"]` is the noise the
+plants share against the spread between the plants
+(`certified.across_parts`), and
+`report["shared"]["flag"]` marks a fraction above 0.25, where the two
+statements are approximate. A fraction from values without aligned blocks
+is a bound (`report["shared"]["bound"]`).
+
 The report also gives your value at the median plant and on the worst of the
 eight (`report["median"]`, `report["worst"]`), the same two for the gap, the
 mean trip rate, and the worst trip rate with the plant and scenario where the
