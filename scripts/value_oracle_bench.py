@@ -183,6 +183,7 @@ def val(v):
     return {
         "mean": v.mean, "se": v.se, "episodes": v.episodes, "method": v.method,
         "trip_rate": v.trip_rate, "sample_se": v.sample_se,
+        "df": getattr(v, "df", None),
     }  # fmt: skip
 
 
@@ -344,8 +345,8 @@ def runs_on(env, params, pol, states, obs, mem, start, t, span, store, n):
     ``n`` runs to the episode's end on keys of their own, each run's cost in
     the window from step ``t`` and its store after the window's last step (the
     episode's last where the window runs to the end, as ``tg.score`` reads the
-    edge charge) turned into a value by ``to_go``. Returns each state's mean, its standard error, and the share of
-    runs that ended early."""
+    edge charge) turned into a value by ``to_go``. Returns each state's mean,
+    its standard error, and the share of runs that ended early."""
     import jax
     import jax.numpy as jnp
 
@@ -609,10 +610,11 @@ def _load(out, task):
     }
 
 
-def _dof(method, episodes):
-    """Degrees of freedom of one reported error: RQMC's 8 replicates, MC's
-    episodes."""
-    return episodes - 1 if method == "mc" else 7
+def _dof(method, episodes, rows=()):
+    """Degrees of freedom of one reported error: as ``certified`` reports it,
+    else RQMC's 8 replicates or MC's episodes."""
+    df = rows[0].get("df") if rows else None
+    return df or (episodes - 1 if method == "mc" else 7)
 
 
 def _z(a, se_a, b, se_b):
@@ -640,7 +642,7 @@ def _replicates(rows, method, episodes, truth):
     c = _calls(rows)
     mean, se = pool(c["means"], c["ses"])
     rms = float(np.sqrt(np.mean(np.square(c["ses"]))))
-    dof = _dof(method, episodes)
+    dof = _dof(method, episodes, rows)
     out = c | {
         "mean": mean,
         "se": se,
@@ -675,11 +677,7 @@ def analyse(task, raw):
     for pol in POLICIES:
         t = res.get(f"truth:{pol}")
         if t:
-            c = _calls(t["calls"])
-            mean, se = pool(c["means"], c["ses"])
-            truth[pol] = c | {"mean": mean, "se": se, "episodes": t["episodes"],
-                              "honesty": honesty(c["means"], c["ses"],
-                                                 t["episodes"] - 1)}  # fmt: skip
+            truth[pol] = _replicates(t["calls"], "mc", t["episodes"], None)
     out["truth"] = truth
     out["precision"] = {
         pol: {
@@ -883,19 +881,14 @@ def tables(data):
     )  # fmt: skip
     rows = []
     for task, t in tasks.items():
-        ev = {b["episodes"]: b for b in t["evaluator"] or []}
-        s = t["state"].get("reference", {}).get("middle")
-        g = t.get("gap")
-        big = ev.get(max(ev)) if ev else None
-        suite = t["suite"]
-        rows.append([
-            task, _f(suite["wall"]) if suite else "n/a",
-            _f(big["wall"]) if big else "n/a",
-            _f(big["calls"][1]["wall"]) if big else "n/a",
-            _f(g["call"]["wall"]) if g else "n/a",
-            _f(s["build"]["wall"]) if s else "n/a",
-            _f(1000 * s["per_state_wall"]) if s else "n/a",
-        ])  # fmt: skip
+        ev = max(t["evaluator"] or [{}], key=lambda b: b.get("episodes", 0))
+        s = t["state"].get("reference", {}).get("middle") or {}
+        rows.append([task] + [_f(x) for x in (
+            (t["suite"] or {}).get("wall"), ev.get("wall"),
+            ev["calls"][1]["wall"] if ev else None,
+            (t.get("gap") or {}).get("call", {}).get("wall"),
+            s.get("build", {}).get("wall"),
+            1000 * s["per_state_wall"] if s else None)])  # fmt: skip
     out["evaluator-time"] = _table(
         ["Task", "Suite value", "Evaluator build", "Each call", "gap",
          "StateEvaluator build",
@@ -938,10 +931,12 @@ def tables(data):
             if not s:
                 cell.append(["n/a"] * 3)
                 continue
-            a = s["middle"]["agreement"]
-            mid = (f"{_f(a['z_sd'])}, {_f(a['max_abs_z'])}" if a["z_sd"] is not None
-                   else f"exact, {_f(a['max_rel'])} rel.")  # fmt: skip
-            st = s["start"]
+            a, st = s["middle"]["agreement"], s["start"]
+            mid = (
+                f"{_f(a['z_sd'])}, {_f(a['max_abs_z'])}"
+                if a["z_sd"] is not None
+                else f"exact, {_f(a['max_rel'])} rel."
+            )
             start = (
                 _f(st["z"])
                 if st.get("z") is not None
@@ -949,8 +944,7 @@ def tables(data):
                 if "rel" in st
                 else "n/a"
             )
-            cell.append([start, mid,
-                         _f(s["middle"]["memory_median_rel"])])  # fmt: skip
+            cell.append([start, mid, _f(s["middle"]["memory_median_rel"])])  # fmt: skip
         rows.append([task, *(f"{r} / {n}" for r, n in zip(*cell))])
     out["state"] = _table(
         ["Task", "Start z", "Middle: z sd, largest z", "Reset memory: median rel."],
