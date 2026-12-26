@@ -25,12 +25,30 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   error comes from aligned per-replicate sums; RQMC numbers differ from 0.9's
   within their error.
 
+- `certified` refuses calls it cannot answer correctly (ValueError): a
+  `seed` outside `[0, certified.MAX_SEED]` (42 848, past which keys wrap at
+  2^32), `start_value` on a task whose edge charge is credited, params with
+  `continuing=False` in the state values and the `Evaluator`, and a ratio
+  over a denominator of 0.
+
 ### Added
 
 - `episodes={scenario: n}` in `certified.value`, `gap` and `Evaluator`.
 - `certified.combine`, `certified.ratio` and `certified.across`: sums,
   ratios (a saving is `1 - ratio`) and family means over sampled plants, with
   aligned standard errors and degrees of freedom.
+- `certified.joint_draws` and `certified.sample(..., draws=)`: one design
+  run pairs with every plant under RQMC, plants that keep the reset reading
+  included.
+- `charge=False` in `certified.value_at`, `values_at` and `StateEvaluator`:
+  the remaining scored cost without the edge charge, which a critic trained
+  on the reward sees.
+- `certified.episode_key(state)`: a key of the episode's own for a policy
+  that draws action noise, read in the policy's `start`.
+- `Value.weights`: the weights a suite gave its scenarios. Two suites that
+  mix MC and RQMC scenarios (glass_furnace, battery) now pair scenario by
+  scenario in `combine` and `ratio`, so their error is smaller and still
+  valid.
 
 - A frozen task whose tree moved is frozen as the task's next version with
   `scripts/freeze_v1.py <task> --next-version`, in
