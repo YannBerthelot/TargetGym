@@ -1,6 +1,6 @@
 # CSTR: the task card
 
-Frozen as `TargetGym/cstr-v1` on 2026-11-29 at commit `4130b2f425` (cstr-v8).
+Frozen as `TargetGym/cstr-v1` on 2026-11-29 at commit `4130b2f425` (development stamp cstr-dev8).
 
 ## The job
 
@@ -24,7 +24,7 @@ The cost is in shares of a step's nameplate production, averaged over each whole
 
 The reference is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `f754ba6973` (cstr-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `f754ba6973` (cstr-dev8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (shares of a step's nameplate production a step) | Saving | Interval | `normal` | `setpoint_move` | `catalyst_loss` | `feed_buildup` | `cooling_loss` | Trips |
 |---|---|---|---|---|---|---|---|---|---|
@@ -37,6 +37,8 @@ Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `f754ba697
 PPO trained 30 runs of 204,800 steps in 95.4 s on 48 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
 SAC trained 30 runs of 204,800 steps in 21934.4 s on 48 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
 
 The record does not name the Python and the JAX its lines ran on.
 
@@ -59,6 +61,11 @@ The rest stay unsourced (owner, 2026-11-29: frozen with the band noted).
 - An expert that holds the upsets. The frozen reference, a PI on the water with the feed held, holds none of the three (owner, 2026-11-24): on the feed build-up doing nothing is 0.13 % cheaper than it on the scoring seeds. Item 6's check is on the weighted score, where doing nothing costs 52 % more.
 - A filter built for rare jumps. The MPC's shared estimator walks each upset at its mean rate. Under the MPC on the catalyst loss, with the feed at its top, it reads the 40 % activity loss as a 14 % leaner feed and ends its reactant estimate 18 of its stated spreads off; the band holds on every scoring seed, since production is nearly the same either way.
 - Fouling, which acts over weeks and has no measured rate; the feed's turndown below 40 g/s; a price for the product, which a generic A to B reaction has none of.
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The cstr catalogue](../transfer/cstr.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("cstr", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("cstr", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

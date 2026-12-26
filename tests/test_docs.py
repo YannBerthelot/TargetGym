@@ -24,6 +24,7 @@ script flag and ``python -m`` module they name must exist.
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import json
 import pathlib
@@ -40,6 +41,7 @@ from target_gym import charter, reference, registry, v1
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 GENERATOR = ROOT / "scripts" / "generate_env_reference.py"
+NOTEBOOK = ROOT / "notebooks" / "quickstart.ipynb"
 
 BLOCK = re.compile(r"^```python\n(.*?)^```", re.MULTILINE | re.DOTALL)
 # Every fence, so that a closing fence is never read as an opening one.
@@ -565,14 +567,16 @@ def test_a_card_list_names_every_scored_task(page):
 
 
 def test_a_results_page_with_no_scored_row_is_not_in_the_nav():
+    """The results page is in the navigation exactly when it holds the scored
+    suite's rows (audit docs-ux-3)."""
     path = ROOT / "scripts" / "generate_baseline_table.py"
     spec = importlib.util.spec_from_file_location("_baseline_table", path)
     generator = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(generator)
     page = generator.outputs()[generator.PAGE]
-    if "No scored task has a current record here yet" not in page:
-        pytest.skip("the results page has scored rows")
-    assert generator.PAGE not in _nav()
+    suite = page.split("\n## The scored suite\n")[1:]
+    rows = suite and re.findall(r"^\| \[`\w+`\]\(cards/", suite[0], re.M)
+    assert (generator.PAGE in _nav()) == bool(rows)
 
 
 # --- citation (docs-ux-4, docs-ux-7) ----------------------------------------
@@ -607,6 +611,63 @@ def test_the_api_page_states_the_citation_rule():
     assert "`TargetGym/<task>-v1`" in rule
     assert "package version" in rule
     assert "`<task>-dev<N>`" in rule
+
+
+#: The modules whose API-page row lists public names that the page renders.
+_RENDERED_MODULES = ("certified", "transfer", "v1", "scaled")
+
+
+def _rendered_names(text: str) -> set[str]:
+    """The objects the page's ``:::`` blocks render, by dotted path: a module
+    block's listed members, or the block's own object."""
+    names = set()
+    for path, options in re.findall(r"^::: ([\w.]+)\n((?:    .*\n|\n)*)", text, re.M):
+        members = re.findall(r"^\s+- (\w+)$", options, re.M)
+        names |= {f"{path}.{m}" for m in members} if members else {path}
+    return names
+
+
+def _row_names(row: str, module) -> set[str]:
+    """The names a table row calls public in ``module``: a backticked name the
+    module defines, or a backticked dotted path into the package."""
+    out = set()
+    for span in re.findall(r"`([^`]+)`", row):
+        ident = re.match(r"[\w.]+", span)
+        ident = ident and ident.group(0)
+        if not ident:
+            continue
+        if ident.startswith("target_gym."):
+            if ident != module.__name__:
+                out.add(ident)
+            continue
+        if "." in ident or not hasattr(module, ident):
+            continue
+        obj = getattr(module, ident)
+        if ident in getattr(module, "__all__", ()) or (
+            getattr(obj, "__module__", None) == module.__name__
+        ):
+            out.add(f"{module.__name__}.{ident}")
+    return out
+
+
+def test_the_api_page_renders_every_name_it_calls_public():
+    """Every function in the front door's table, and every name a rendered
+    module's row lists, has its docstring on the page (docs stream item 4)."""
+    text = (DOCS / "api.md").read_text()
+    rendered = _rendered_names(text)
+    front = text.split("### The front door")[1].split("\n### ")[0]
+    wanted = set()
+    for name in re.findall(r"^\| `(\w+)\(", front, re.M):
+        wanted.add(f"{getattr(tg, name).__module__}.{name}")
+    assert len(wanted) >= 10, wanted
+    for short in _RENDERED_MODULES:
+        module = importlib.import_module(f"target_gym.{short}")
+        row = re.search(rf"^\| `target_gym\.{short}` \|.*$", text, re.M)
+        assert row, f"docs/api.md has no row for target_gym.{short}"
+        names = _row_names(row.group(0), module)
+        assert len(names) >= 3, (short, names)
+        wanted |= names
+    assert not wanted - rendered, sorted(wanted - rendered)
 
 
 #: The keys CFF 1.2.0's schema allows at the root (additionalProperties false),
@@ -836,3 +897,178 @@ def test_a_cost_increase_is_printed_with_its_interval_in_its_convention():
     more = f"{-100 * line['saving']:,.0f} % more than the reference"
     interval = f"[{-100 * hi:+,.0f} %, {-100 * lo:+,.0f} %]"
     assert f"{more} {interval}" in text, (more, interval)
+
+
+# --- the first seven steps (docs stream, 2026-12-25) -------------------------
+#
+# Contract (pilot's brief for the docs stream): getting-started.md holds the
+# seven steps a researcher takes first, each one short runnable example that
+# the docs tests run; the README and the docs home link each step; an example
+# lives in one place only.
+
+_STEPS = DOCS / "getting-started.md"
+
+
+def _slug(heading: str) -> str:
+    """The anchor MkDocs' toc and GitHub both give a heading: lower case, code
+    marks and other punctuation dropped, spaces to hyphens."""
+    text = re.sub(r"[^\w\s-]", "", heading.lower())
+    return re.sub(r"\s+", "-", text.strip())
+
+
+def _step_sections() -> list[tuple[str, str]]:
+    """Each numbered step's heading and its section's text."""
+    text = _STEPS.read_text()
+    parts = re.split(r"^## (\d\. .+)$", text, flags=re.M)[1:]
+    return [
+        (heading, body.split("\n## ")[0])
+        for heading, body in zip(parts[::2], parts[1::2])
+    ]
+
+
+def test_getting_started_gives_the_seven_steps_in_order():
+    numbers = [int(heading.split(".")[0]) for heading, _ in _step_sections()]
+    assert numbers == list(range(1, 8)), numbers
+
+
+def test_each_step_is_one_example_the_docs_tests_run():
+    assert len(_step_sections()) == 7
+    for heading, body in _step_sections():
+        blocks = BLOCK.findall(body)
+        assert len(blocks) == 1, (heading, len(blocks))
+        assert not blocks[0].lstrip().startswith("# doc: skip"), heading
+
+
+@pytest.mark.parametrize(
+    "page, target",
+    [("README.md", "docs/getting-started.md"), ("docs/index.md", "getting-started.md")],
+)
+def test_the_readme_and_the_docs_home_link_every_step(page, target):
+    links = re.findall(
+        rf"\]\({re.escape(target)}#([\w-]+)\)", (ROOT / page).read_text()
+    )
+    assert len(links) == 7 and links == [_slug(h) for h, _ in _step_sections()], links
+
+
+def test_a_step_example_lives_in_one_place():
+    steps = {" ".join(BLOCK.findall(body)[0].split()) for _, body in _step_sections()}
+    copies = [
+        path.relative_to(ROOT).as_posix()
+        for path in _pages()
+        if path != _STEPS
+        for code in _runnable_blocks(path)
+        if " ".join(code.split()) in steps
+    ]
+    assert len(steps) == 7 and not copies, copies
+
+
+# --- the planners and the v1 retirement (docs-ux-6, owner 2026-12-25) --------
+
+
+def _planner_rows() -> dict[str, set[str]]:
+    """The MPC table of baselines.md: each planner and the tasks it names."""
+    table = (DOCS / "baselines.md").read_text().split("| Planner | Tasks |")[1]
+    rows = {}
+    for line in table.split("\n")[2:]:
+        if not line.startswith("|"):
+            break
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        rows[cells[0]] = _tasks(cells[1])
+    return rows
+
+
+def test_the_baselines_page_puts_every_task_under_its_planner():
+    rows = _planner_rows()
+    named = sorted(t for tasks in rows.values() for t in tasks)
+    assert named == sorted(_NAMES), "each registered task is in exactly one row"
+    (shared,) = [tasks for name, tasks in rows.items() if "interior-point" in name]
+    assert shared == _on_the_shared_solver()
+    assert rows["None"] == _without_mpc()
+
+
+def test_the_baselines_page_counts_the_mpcs():
+    text = " ".join((DOCS / "baselines.md").read_text().split())
+    have, of = re.search(r"(\d+) of the (\d+) also ship an MPC", text).groups()
+    assert (int(have), int(of)) == (len(_NAMES) - len(_without_mpc()), len(_NAMES))
+
+
+def test_no_page_keeps_v1_scored_beside_v2():
+    """Owner, 2026-12-25 ("Retire v1, error names v2"): the release that ships
+    a task's v2 retires its v1, so no page promises v1 beside v2."""
+    pages = [*_CLAIM_PAGES, NOTEBOOK]
+    wrong = [
+        f"{path.relative_to(ROOT)}: {m.group(0)}"
+        for path in pages
+        for m in re.finditer(
+            r"v2`? beside it|one more release", " ".join(path.read_text().split())
+        )
+    ]
+    assert not wrong, wrong
+
+
+# --- the citation form on generated pages (docs-ux-4, owner 2026-12-25) ------
+
+#: A task name followed by ``-v<N>`` and not preceded by ``TargetGym/``: a
+#: development stamp written as a frozen ID would be.
+_STAMP_AS_ID = re.compile(r"(?<![/\w])([a-z0-9_]+)-v(\d+)\b")
+
+
+def _generated_pages() -> list[pathlib.Path]:
+    return [
+        DOCS / "environments.md",
+        *sorted((DOCS / "environments").glob("*.md")),
+        *sorted((DOCS / "cards").glob("*.md")),
+    ]
+
+
+def test_no_generated_page_writes_a_stamp_as_a_frozen_id():
+    """``<task>-v<N>`` without the namespace is read as a frozen ID, so it
+    must be one; a development stamp is written ``<task>-dev<N>``."""
+    frozen = {entry["id"].split("/")[1] for entry in v1.frozen().values()}
+    wrong = [
+        f"{path.relative_to(ROOT)}: {m.group(0)}"
+        for path in _generated_pages()
+        for m in _STAMP_AS_ID.finditer(path.read_text())
+        if m.group(1) in _NAMES and m.group(0) not in frozen
+    ]
+    assert not wrong, wrong
+
+
+@pytest.mark.parametrize("name", sorted(_NAMES))
+def test_an_environment_page_cites_what_a_result_on_it_cites(name):
+    """docs/api.md's rule: a scored task's frozen ID, any other task's
+    development stamp written ``<task>-dev<N>``, each with the package
+    version."""
+    text = (DOCS / "environments" / f"{name}.md").read_text()
+    cell = re.search(
+        r"^\| Cite as \| `([^`]+)`, with the package version \|", text, re.M
+    )
+    entry = v1.frozen().get(name)
+    want = entry["id"] if entry else f"{name}-dev{registry.get(name).version}"
+    assert cell and cell.group(1) == want, (cell and cell.group(0), want)
+
+
+# --- wind_turbine's default certified method (audit oracle-7) ----------------
+
+#: Each page's sentence saying wind_turbine's default value has no standard
+#: error, true while ``certified.AUTO`` runs the task on its published seeds.
+_WIND_SEED_SET = {
+    "README.md": "`wind_turbine`\n  the default reads the scoring seeds exactly",
+    "docs/index.md": "`wind_turbine` the default reads the scoring seeds exactly",
+    "docs/known-limits.md": "On `wind_turbine` the default method reads the",
+}
+
+
+@pytest.mark.parametrize("page", sorted(_WIND_SEED_SET))
+def test_the_pages_give_wind_turbines_default_as_certified_runs_it(page):
+    """While wind_turbine's certified auto method reads its published seeds
+    (``seed_set``, standard error 0), the README, the docs home and known
+    limits say so beside their promise of a standard error; once the method
+    gives a standard error (the owner's move to MC), no page says it."""
+    from target_gym import certified
+
+    seed_set = certified.AUTO.get("wind_turbine") == "seed_set"
+    said = " ".join(_WIND_SEED_SET[page].split()) in " ".join(
+        (ROOT / page).read_text().split()
+    )
+    assert said == seed_set, (page, certified.AUTO.get("wind_turbine"))

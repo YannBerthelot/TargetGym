@@ -1,8 +1,8 @@
 # How the baselines work
 
-Every environment ships two reference controllers, a PID and an MPC, so that a
-learned policy has something real to beat. The numbers are on
-[Baseline results](baseline-results.md). This page says what each controller
+Every environment ships a PID expert, and 20 of the 26 also ship an MPC, so
+that a learned policy has something real to beat. Each scored task's
+[card](cards/cstr.md) gives the numbers. This page says what each controller
 is, what to know before quoting one, and how the numbers are kept current.
 
 ## Read the results as facts about these tasks
@@ -116,13 +116,14 @@ The MPC slot holds a controller that plans with the true state, as a line for
 context. Its cost is achieved, not a bound: it can lose to the reference. Each
 task's controller lives in its package's `oracle.py`:
 
-| Implementation | Used by | When it applies |
+| Planner | Tasks | How it plans |
 |---|---|---|
-| The shared solver (`target_gym.oracles`) | cstr, first_order, four_tank, unstable_cstr, compressor_surge, hvac, glass_furnace, cement_kiln, boiler_drum, wind_turbine, reactor, plane, plane_sine, plane_energy | A problem definition, not a tuned controller (docs/proposals/oracle-audit.md): the episode reward on the noise-free plant, over the horizon the horizon protocol measured, solved once every Cooper sample time by IPOPT's algorithm in JAX with the trips as hard limits. Each solve's certificate is recorded |
-| `ScheduleFeedforward` | battery | Follows the signal inside a published cycle-depth bound. A stand-in, labelled non-compliant: it wins 9 of 10 seeds |
-| `NewtonMPC` | ph_neutralization | Iterative LQR on the environment's own step: Newton's method on the action sequence |
-| `GradientMPC` | distillation, the four 3D aircraft tasks | Differentiates the JAX dynamics and descends the objective |
-| Feedback law plus a residual planner | patrol, patrol_range_bearing, formation | Flies the lead's own autopilot on the follower's state, and a 30-step planner adds a correction; on formation one planner corrects every seat, the lead's too |
+| The shared interior-point solver (`target_gym.oracles`) | `plane_sine`, `first_order`, `four_tank`, `ph_neutralization`, `distillation`, `reactor`, `hvac`, `cement_kiln`, `boiler_drum`, `wind_turbine`, `unstable_cstr`, `compressor_surge`, `overhead_crane` | A problem definition, not a tuned controller: the episode reward on the noise-free plant, over the horizon the horizon protocol measured, solved once every Cooper sample time by IPOPT's algorithm in JAX with the trips as hard limits. Each solve's certificate is recorded |
+| SciPy's SLSQP through the plant's own step | `glass_furnace` | The fuel bill and the rejected plates, with the fining and canal marks as limits on every step |
+| A derivative-free search (`BaselineOracle`) | `battery` | A grid, then compass search, over the open settlement periods' baselines, on the regulation signal's mean path |
+| `GradientMPC` | `plane3d_circle`, `plane3d_figure8` | Differentiates the JAX dynamics and descends the objective |
+| Feedback law plus a residual planner | `patrol`, `patrol_range_bearing`, `formation` | Flies the lead's own autopilot on the follower's state, and a 30-step planner adds a correction; on formation one planner corrects every seat, the lead's too |
+| None | `plane`, `plane_energy`, `plane3d_heading`, `plane3d_racetrack`, `cstr`, `wake_surf` | Each task's page says why; a scored task's card records an MPC that reads only the observation |
 
 The MPC has no learned parameters. It solves its problem online at every step
 (the oracles on the shared solver once every Cooper sample time, three steps on the four-tank), and carries only a warm start and a few estimator or
@@ -161,49 +162,43 @@ shape, and must give the optimiser a gradient.
   minimiser and gives a gradient that vanishes at the optimum. A trip is a
   boolean with no gradient, so they add a smooth barrier on the approach,
   weighted at the failure cost.
-- **The Newton planner** minimises the step's own reward in floor units.
-  Three plants need a planner's version of it. The pH plant solves its pH by
-  bisection, which has no derivative, so the planner's pH has the titration
-  curve's slope. The reactor's costs are linear in the error, so the planner
-  rounds the kink over one floor. The unstable CSTR keeps a barrier short of
-  a trip, at the point-of-no-return line. On the CSTR and the four-tank it weighs the scored window
-  1000 times the approach and reaches the plant's optimum to float32
-  rounding.
+- **The shared solver** plans the episode's reward itself on the noise-free
+  plant, with the trips as hard limits rather than a penalty. Each solve
+  then replays its plan on the plant, and the record keeps the worst gap
+  between the planned reward and the paid one (below).
 
 ### Solver budget
 
-Every Newton solve runs a fixed number of iterations: more on an episode's
-first solve, which starts cold, than on the later ones, which start from the
-previous plan. A fixed count is deterministic, so a baseline recorded on one
-machine reproduces on another. A solve cannot fail: its line search keeps the
-plan it started from when no step improves on it. Where the factory gives a
-guide (the unstable CSTR's cascade), each solve starts from the better of
-the previous plan and the guide's rollout, so the plan is never worse than
-the expert's under the planner's model.
-
-The compressor's interior-point solves run to IPOPT's tolerance, capped at
-150 iterations, and are deterministic too. A solve whose line search fails
-hands that step to the compressor's PID pair. Every record keeps the counts:
+The shared solver's solves run to IPOPT's tolerance under an iteration cap. A
+warm solve that fails or hits the cap is solved again from a cold start, and
+every record keeps the counts:
 
 | field | meaning |
 | --- | --- |
 | `solver_calls` | solves performed across all seeds |
-| `solver_mean_iters` | mean iterations per solve |
-| `solver_failures` | solves handed to the PID (the compressor only) |
 | `solver_retries` | warm solves that failed or hit the cap and were solved again cold, not counted below |
+| `solver_failures` | solves that failed |
 | `solver_capped` | solves stopped by the iteration cap and applied |
+| `solver_mean_iters` | mean iterations per solve |
+| `solver_max_error`, `solver_max_violation` | the worst KKT error and limit violation |
+| `solver_max_replay_gap` | the worst gap between a plan's reward and the reward the plant paid replaying the plan |
 
 ### What the MPC does not guarantee
 
 - **No stability certificate.** No planner has a terminal set or a terminal
-  cost, apart from the CSTR's and the four-tank's, which plan to the
-  episode's end, so there is no nominal stability guarantee in the Mayne
-  sense. The baselines are measured, not certified.
-- **Some aircraft horizons are short.** `scripts/audit_mpc_horizons.py` checks
+  cost. The shared solver plans over the horizon of Cooper's recipe
+  (`target_gym.oracles.horizon`, sized from the bump tests in
+  `data/oracle_horizons/`) and cuts the plan at the episode's end, so there is
+  no nominal stability guarantee in the Mayne sense. The baselines are
+  measured, not certified.
+- **The circle's horizon is short.** `scripts/audit_mpc_horizons.py` checks
   each horizon against the time a viable controller needs to close the error.
-  On `plane`, `plane3d_heading` and `plane3d_circle` the 30-step horizon covers
-  0.75 to 0.81 of it. A longer horizon helps only at several times the size and
-  about 9 times the compute, so this is an open item rather than a tuning knob.
+  When the audit last ran, the 30-step horizon covered 0.75 to 0.81 of that
+  time on `plane3d_circle` and on the two aircraft tasks that had an MPC then,
+  `plane` and `plane3d_heading`. The gradient MPC of `plane3d_circle` still
+  plans 30 steps. A longer horizon helps only at several times the size and
+  about 9 times the compute, so the short horizon is an open item rather than a
+  tuning knob.
 
 ## How the numbers are kept current
 

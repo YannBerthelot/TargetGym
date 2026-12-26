@@ -3,6 +3,7 @@ from importlib.metadata import version as _version
 
 from target_gym.api import (
     FullState,
+    cite,
     list_envs,
     list_scenarios,
     make,
@@ -104,6 +105,7 @@ __all__ = (
     "list_scenarios",
     "score",
     "score_policy",
+    "cite",
     # A policy given the simulator's true state, said explicitly
     "FullState",
     # The scored suite: the five tasks the results and the headline cover

@@ -1,6 +1,6 @@
 # Reactor: the task card
 
-Frozen as `TargetGym/reactor-v1` on 2026-11-30 at commit `710a6ea73e` (reactor-v10).
+Frozen as `TargetGym/reactor-v1` on 2026-11-30 at commit `710a6ea73e` (development stamp reactor-dev10).
 
 ## The job
 
@@ -23,19 +23,21 @@ The cost is in USD, averaged over a 7-day run of 20160 steps, charged once for w
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `c8289a8bbd` (reactor-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 40 for a line on every seed (4 scenarios of 10 seeds) and of 1200 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `c8289a8bbd` (reactor-dev10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 40 for a line on every seed (4 scenarios of 10 seeds) and of 1200 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (USD a step) | Saving | Interval | `baseload` | `edf_daily` | `krsko_slow` | `fast_return` | Trips |
 |---|---|---|---|---|---|---|---|---|
-| Doing nothing (actuators held) | 43.22 | -9333.6 % | [-36086.6 %, -3907.3 %] | -21043.9 % | -5717.9 % | -45262.1 % | -4503.5 % | 30 |
+| Doing nothing (actuators held) | 43.22 | -9,333.6 % | [-36,086.6 %, -3,907.3 %] | -21,043.9 % | -5,717.9 % | -45,262.1 % | -4,503.5 % | 30 |
 | Expert (the frozen reference) | 0.4582 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 0.1438 | +68.6 % | [+53.2 %, +71.7 %] | +5.3 % | +75.8 % | +36.1 % | +77.3 % | 0 |
-| PPO, 30 runs | 1.274e+05 | -27814126.5 % | [-88024491.7 %, -6959900.9 %] | -373622395.7 % | -2219638.1 % | -16990727.6 % | -2345280.8 % | 1198 |
-| SAC, 30 runs | 9416 | -2055199.6 % | [-6575449.6 %, -804485.1 %] | -26832868.5 % | -209802.8 % | -1674846.6 % | -159109.8 % | 1173 |
+| PPO, 30 runs | 1.274e+05 | -27,814,126.5 % | [-88,024,491.7 %, -6,959,900.9 %] | -373,622,395.7 % | -2,219,638.1 % | -16,990,727.6 % | -2,345,280.8 % | 1198 |
+| SAC, 30 runs | 9416 | -2,055,199.6 % | [-6,575,449.6 %, -804,485.1 %] | -26,832,868.5 % | -209,802.8 % | -1,674,846.6 % | -159,109.8 % | 1173 |
 
 PPO trained 30 runs of 204,800 steps in 179 s on 24 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
 SAC trained 30 runs of 204,800 steps in 16936.3 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
 
 The record does not name the Python and the JAX its lines ran on.
 
@@ -74,6 +76,11 @@ The room, the best line's saving over the reference, is an upper bound on what a
 - Load-follow days drawn from real units' output: each day is its source's standard shape.
 - Xenon in the end charge: the stock a run ends with counts Tavg's place in its band, the rods and the boron line.
 - The rule against entering a limit's Condition on purpose: Tavg may sit above its DNB limit for its 2 h to restore (STS LCO 3.4.1, Condition A) at no charge past its band price, where the 2 h is time to find and correct an off-normal condition (NUREG-1431 Rev. 5.0, Vol. 2, B 3.4.1, Required Action A.1) and an action statement is not entered for operational convenience (NRC OpESS 2012/02 Rev. 1, section 03.02). The MPC on the observation enters it on a fast drop, for about 40 min, and pays the band price; its planner holds the limit as hard, so the 2 h buys it nothing.
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The reactor catalogue](../transfer/reactor.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("reactor", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("reactor", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

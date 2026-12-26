@@ -16,7 +16,7 @@ env, params = tg.make("cstr")
 | Observation space | `Box((5,))` |
 | Tracked variable(s) | T (K) |
 | Episode length | 960 steps of 15 s (4 h) |
-| Cite as | `cstr-v8` |
+| Cite as | `TargetGym/cstr-v1`, with the package version |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/cstr/PHYSICS.md) |
 
@@ -72,7 +72,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The reference is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `f754ba6973` (cstr-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `f754ba6973` (cstr-dev8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (shares of a step's nameplate production a step) | Saving | Interval | `normal` | `setpoint_move` | `catalyst_loss` | `feed_buildup` | `cooling_loss` | Trips |
 |---|---|---|---|---|---|---|---|---|---|
@@ -85,6 +85,8 @@ Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `f754ba697
 PPO trained 30 runs of 204,800 steps in 95.4 s on 48 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
 SAC trained 30 runs of 204,800 steps in 21934.4 s on 48 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
 
 The record does not name the Python and the JAX its lines ran on.
 

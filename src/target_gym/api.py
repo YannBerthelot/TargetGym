@@ -328,3 +328,23 @@ def make_gymnasium(
         return GymnasiumEnv(plant, plant.default_params, render_mode=render_mode)
     env, params = make(name, **overrides)
     return GymnasiumEnv(env, params, render_mode=render_mode)
+
+
+def cite(name: str) -> str:
+    """What a result on task ``name`` cites, with the package version beside it.
+
+    A frozen task cites its Gymnasium ID, as :func:`target_gym.v1.gym_id`
+    gives it, for example ``"TargetGym/cstr-v1, target-gym 0.9.0"``. Any other
+    task cites its development stamp, written ``<task>-dev<N>``: the number
+    moves whenever the environment's behaviour changes, so a result quoted
+    against a stamp names the code it ran on. An unknown name raises
+    ``KeyError``.
+    """
+    from target_gym import __version__, registry, v1
+
+    spec = registry.get(name)
+    if name in v1.frozen():
+        cited = v1.gym_id(name)
+    else:
+        cited = f"{name}-dev{spec.versioned_name.rpartition('-v')[2]}"
+    return f"{cited}, target-gym {__version__}"

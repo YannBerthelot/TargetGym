@@ -17,6 +17,247 @@ uv add target-gym
 Python 3.11 through 3.14. Videos and the aircraft dashboards need
 `pip install 'target-gym[render]'`. For development, see [CONTRIBUTING](https://github.com/YannBerthelot/TargetGym/blob/main/CONTRIBUTING.md).
 
+## The first seven steps
+
+A first study with TargetGym takes seven steps, and this page gives each one
+as a short example on `cstr`, a jacketed exothermic reactor. The docs tests
+run every example, so each one works on the release this page documents.
+
+1. [Pick a task](#1-pick-a-task) and run the task's shipped expert.
+2. [Train an agent](#2-train-an-agent) on the reward a plant can measure.
+3. [Score the agent against the reference](#3-score-the-agent-against-the-reference):
+   the saving over the task's frozen reference controller, with its interval.
+4. [Get a value with its error](#4-get-a-value-with-its-error): a policy's
+   expected cost, with its standard error.
+5. [Check a critic against `value_at`](#5-check-a-critic-against-value_at):
+   the true value of a state, to test a learned value function.
+6. [Test on hidden plants](#6-test-on-hidden-plants): the same policy on
+   plants that differ from the model the policy trained on.
+7. [Cite the result](#7-cite-the-result): the frozen task ID and the package
+   version.
+
+## 1. Pick a task
+
+The eleven scored tasks are `tg.FLAGSHIP`. Each has a card that says what the
+job is, what each trade-off costs and how each baseline did; the
+[cstr card](cards/cstr.md) is the one for this page. `tg.make` returns the
+environment and its scored configuration, and `tg.make_expert` the controller
+a plant would run:
+
+```python
+import jax
+import target_gym as tg
+
+print(tg.FLAGSHIP)                      # the scored tasks
+env, params = tg.make("cstr")           # the scored configuration
+expert = tg.make_expert("cstr")         # the shipped expert
+
+key, reset_key = jax.random.split(jax.random.PRNGKey(0))
+obs, state = env.reset(reset_key, params)
+memory = expert.reset()                 # carried like the env's state
+
+total = 0.0
+for _ in range(params.max_steps_in_episode):
+    key, step_key = jax.random.split(key)   # a fresh key every step
+    action, memory = expert.step(memory, obs)
+    obs, state, reward, terminated, truncated, _ = env.step(step_key, state, action, params)
+    total += float(reward)
+    if terminated or truncated:
+        break
+print("expert return:", total)
+```
+
+`reset` and `step` follow the [gymnax](https://github.com/RobertTLange/gymnax)
+API. Keyword arguments change single fields, as in
+`tg.make("cstr", max_steps_in_episode=100)`, and `tg.make("cstr",
+scenario="cooling_loss")` gives one of the task's scenarios.
+`tg.list_envs()` gives all 26 names, and
+[Choosing an environment](complexity.md) says which task tests what.
+
+## 2. Train an agent
+
+<!-- rl-stream: example pending (MeasuredReward, PR 413). -->
+
+Train on `info["measured_reward"]`, the reward computed from the plant's
+measurements, the only reward a deployed controller could compute. Any Gymnasium library works
+through `tg.make_gymnasium`; a JAX library runs end to end on the GPU.
+
+```python
+# doc: agent -- needs stable-baselines3: pip install stable-baselines3
+import target_gym as tg
+from stable_baselines3 import PPO
+
+env = tg.make_gymnasium("cstr")
+model = PPO("MlpPolicy", env, n_steps=256, verbose=0)
+model.learn(total_timesteps=512)
+```
+
+The score reads every scenario of the task, so train on the mix:
+[Comparing an agent with the reference](comparing.md#train-on-the-scenarios)
+shows how, and the [RL protocol](rl-protocol.md) says how to measure a learned
+policy.
+
+## 3. Score the agent against the reference
+
+`tg.score` runs your policy and the task's frozen reference on the same seeds
+of every scenario, and gives the saving over the reference with its 95 %
+interval:
+
+```python
+# doc: records -- builds a frozen reference
+import jax.numpy as jnp
+import target_gym as tg
+from target_gym import charter
+
+
+def policy(obs):  # your policy(obs) -> action; here both moves at mid-range
+    return jnp.zeros(2)
+
+
+m = tg.score("cstr", policy, seeds=charter.VALIDATION_SEEDS[:2])  # leave seeds out for the result
+low, high = m["saving_ci"]
+print(f"saving {m['saving']:+.1%} over the reference, 95 % interval [{low:+.1%}, {high:+.1%}]")
+```
+
+Choose checkpoints on the validation seeds and read the scoring seeds once.
+[Comparing an agent with the reference](comparing.md) says how, and how to read
+every key of the result.
+
+## 4. Get a value with its error
+
+`certified.value` gives a policy's expected cost per step, the `J` that
+`tg.score` reads, with a standard error. `certified.value` needs no seed
+list: the number of episodes sets the precision, 1,024 episodes by default.
+
+```python
+# doc: records -- builds a frozen reference
+import target_gym as tg
+from target_gym import certified
+
+v = certified.value("cstr", tg.make_reference("cstr"), "normal")
+low, high = v.interval(0.95)  # Student's t on v.df degrees of freedom
+print(f"J = {v.mean:.4f} +- {v.se:.4f}, 95 % [{low:.4f}, {high:.4f}], df {v.df}")
+```
+
+On `cstr` the default method is randomised quasi-Monte Carlo, and the standard
+error of that method comes from 8 independent replicates. So `v.df` is 7, and
+the 95 % interval is the mean plus or minus about 2.36 standard errors, not
+1.96. Plain Monte Carlo gives `df` equal to the number of episodes less one.
+
+[Certified values](certified-evaluation.md) covers the suite value, the
+faster estimators, and checking a policy during training without recompiling.
+
+## 5. Check a critic against `value_at`
+
+`certified.values_at` gives the true value of a batch of states: the expected
+remaining cost from each state, under a given policy. Compare a learned critic
+with these values, in units of the standard error where the standard error is
+not zero. In the example every standard error is 0: from a given state, the
+`normal` scenario of `cstr` runs the same episode every time, so the example
+prints the critic's error itself, then the mean error with its standard error over
+the states. At the reset the policy's memory is the
+one `policy.reset()` gives, and `values_at` assumes that memory by default. Away from the
+reset, pass the policy's memory at each state as `memory=`: on some tasks the
+reset memory moves the value a long way.
+
+```python
+# doc: records -- builds a frozen reference
+import jax
+import target_gym as tg
+from target_gym import certified
+
+ref = tg.make_reference("cstr")
+env, _ = tg.make("cstr", scenario="normal")
+params = ref.params("normal")
+keys = jax.random.split(jax.random.PRNGKey(0), 4)
+obs, states = jax.vmap(env.reset_env, in_axes=(0, None))(keys, params)
+values = certified.values_at("cstr", ref, states, obs, 0, "normal", episodes=8)
+
+
+def critic(o):  # your value function on the observation; here a constant
+    return 0.0
+
+
+errors = [critic(o) - v.mean for o, v in zip(obs, values)]
+for v, e in zip(values, errors):
+    print(f"V = {v.mean:.4f} +- {v.se:.4f}, critic error {e:+.4f}")
+mean = sum(errors) / len(errors)
+sd = (sum((e - mean) ** 2 for e in errors) / (len(errors) - 1)) ** 0.5
+print(f"mean error {mean:+.4f} +- {sd / len(errors) ** 0.5:.4f} over the states")
+```
+
+The value conditions on the whole simulator state, hidden parts included.
+[The value of a state](certified-evaluation.md#the-value-of-a-state) says what
+this conditioning means for a critic that sees only observations, how to start
+from mid-episode states with the policy's memory, and how to compare an
+average-cost or a discounted critic: an average-cost critic estimates
+`certified.differential(task, scenario, v, t, rho)`, up to a constant.
+[Value oracles: cost and precision](value-oracle-costs.md#check-a-learned-critic-against-the-oracle)
+gives a longer critic check with what each state costs, and
+[compares two policies, paired](value-oracle-costs.md#compare-two-policies-paired).
+
+## 6. Test on hidden plants
+
+Each scored task has hidden plants: copies whose parameters, sensors and
+actuators differ from the design model within sourced ranges.
+`transfer.evaluate(task, policy)` runs a policy on the eight hidden plants of
+a split and level, beside the frozen reference on the same plants:
+
+```python
+# doc: records -- builds cstr's frozen reference and runs it beside the policy
+import jax.numpy as jnp
+
+from target_gym import transfer
+
+
+def my_policy(obs):  # your controller: observation in, action out
+    return jnp.zeros(2)
+
+
+report = transfer.evaluate("cstr", my_policy, split="dev", level=1,
+                           scenario="normal", method="mc", episodes=4)
+s = report["saving"]  # over the family of dev plants
+print(f"saving over the reference: {s.mean:+.1%} [{s.low:+.1%}, {s.high:+.1%}], df {s.df}")
+print(f"mean trip rate over the plants: {report['trip_rate']:.3f}")
+print("saturated:", report["saturated"], "| shared noise flag:", report["shared"]["flag"])
+```
+
+The number to report is `report["saving"]`, the policy's saving over the
+reference across the plants with the saving's 95 % Student t interval
+(`mean`, `se`, `df`, `low`, `high`), given with the split and the level and
+with the trip rate beside the saving. The example runs one scenario on
+a few episodes to stay quick. For a paper, drop `scenario`, `method` and
+`episodes`: the call then runs the whole suite on the settings of the task's
+transfer record. Develop on the `dev` plants and report the `test` plants.
+If `saturated` or the shared-noise flag is True, an interval's assumption is
+strained: [Transfer track](transfer-track.md) says which figure to read then,
+and how to read the rest of the report. Test-split figures stay exploratory
+until the track's confirmation
+([Known limits](known-limits.md#hidden-plants)).
+
+## 7. Cite the result
+
+A result on a scored task names the task's frozen ID and the package version.
+`tg.cite` prints both:
+
+```python
+import target_gym as tg
+
+print(tg.cite("cstr"))  # TargetGym/cstr-v1, target-gym 0.9.0 on that release
+```
+
+A task outside the scored suite has no frozen ID, and `tg.cite` gives its
+development stamp instead, written `<task>-dev<N>`, with the package version.
+[Citing a result](api.md#citing-a-result) gives the rule, and the
+[README](https://github.com/YannBerthelot/TargetGym#citation) the BibTeX.
+
+---
+
+The rest of this page covers the environments themselves: the functional
+interface, vectorised rollouts, scaled observations, the Gymnasium wrapper,
+experts and oracles, rendering, the multi-agent formation and the aircraft's
+wind.
+
 ## An episode, directly
 
 Environments follow the [gymnax](https://github.com/RobertTLange/gymnax)

@@ -1,8 +1,8 @@
 # Cement Kiln: the task card
 
-Frozen as `TargetGym/cement_kiln-v1` on 2026-12-07 at commit `0fd650584f` (cement_kiln-v6).
+Frozen as `TargetGym/cement_kiln-v1` on 2026-12-07 at commit `0fd650584f` (development stamp cement_kiln-dev6).
 
-cement_kiln-v6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change.
+cement_kiln-dev6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change.
 
 ## The job
 
@@ -22,7 +22,7 @@ The cost is in EUR, averaged over each episode after its first 120 steps, charge
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a820e21be9` (cement_kiln-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 10 for a line on every seed (1 scenarios of 10 seeds) and of 300 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a820e21be9` (cement_kiln-dev6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 10 for a line on every seed (1 scenarios of 10 seeds) and of 300 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | Trips |
 |---|---|---|---|---|---|
@@ -30,11 +30,13 @@ Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a820e21be
 | Expert (the frozen reference) | 16.09 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | 0 |
 | MPC on the observation | 14.11 | +12.3 % | [+6.3 %, +17.6 %] | +12.3 % | 0 |
 | PPO, 30 runs | 14.47 | +10.1 % | [+4.8 %, +16.0 %] | +10.1 % | 0 |
-| SAC, 30 runs | 155.5 | -866.4 % | [-1568.0 %, -324.3 %] | -866.4 % | 59 |
+| SAC, 30 runs | 155.5 | -866.4 % | [-1,568.0 %, -324.3 %] | -866.4 % | 59 |
 
 PPO trained 30 runs of 204,800 steps in 146.9 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
 SAC trained 30 runs of 204,800 steps in 24547.9 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
@@ -65,6 +67,11 @@ The rest stay unsourced (owner, 2026-12-05: off-spec clinker at its whole value,
 - Process CO2 from the feed's carbonate, which no move changes, and the kiln speed, which costs nothing here.
 - The hot meal enters at the design model's 800 C; sourced plants run 850 to 900 C, which the hidden-plant catalogue carries as a documented deviation.
 - The lab's free-lime sampling interval and delay. A plant samples clinker every 1 to 2 h and reports after its preparation and analysis time; here the free-lime reading is current every 30 s and only its noise is held for an hour (PHYSICS.md, Readings).
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The cement_kiln catalogue](../transfer/cement_kiln.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("cement_kiln", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("cement_kiln", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

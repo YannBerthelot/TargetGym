@@ -1,6 +1,6 @@
 # Overhead crane: the task card
 
-Frozen as `TargetGym/overhead_crane-v1` on 2026-12-15 at commit `1054859beb` (overhead_crane-v2).
+Frozen as `TargetGym/overhead_crane-v1` on 2026-12-15 at commit `1054859beb` (development stamp overhead_crane-dev2).
 
 ## The job
 
@@ -22,19 +22,21 @@ The cost is in USD, averaged over each whole episode. The score is the saving ov
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `de2e1172b2` (overhead_crane-v2). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.0001432. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds), of 12 for MPC on the observation (its 4 seeds) and of 900 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `de2e1172b2` (overhead_crane-dev2). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.0001432. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds), of 12 for MPC on the observation (its 4 seeds) and of 900 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (USD a step) | Saving | Interval | `long_move` | `short_move` | `off_centre` | Trips |
 |---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 0.0004546 | -220.9 % | [-253.0 %, -194.2 %] | -173.9 % | -298.5 % | -190.6 % | 0 |
 | Expert (the frozen reference) | 0.0001417 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 0.0001184 (seeds 200 to 203) | +17.3 % | [+13.5 %, +23.4 %] | +22.1 % | +11.3 % | +14.0 % | 0 |
-| PPO, 30 runs | 0.02848 | -20001.7 % | [-25240.3 %, -14625.2 %] | -3882.1 % | -44546.1 % | -16422.8 % | 701 |
-| SAC, 30 runs | 0.002992 | -2011.9 % | [-2633.2 %, -1517.4 %] | -1756.9 % | -2362.4 % | -2079.4 % | 384 |
+| PPO, 30 runs | 0.02848 | -20,001.7 % | [-25,240.3 %, -14,625.2 %] | -3,882.1 % | -44,546.1 % | -16,422.8 % | 701 |
+| SAC, 30 runs | 0.002992 | -2,011.9 % | [-2,633.2 %, -1,517.4 %] | -1,756.9 % | -2,362.4 % | -2,079.4 % | 384 |
 
 PPO trained 30 runs of 204,800 steps in 101 s on 16 CPUs allotted by labd, of the 16 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
 SAC trained 30 runs of 204,800 steps in 9668.6 s on 16 CPUs allotted by labd, of the 16 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
@@ -63,6 +65,11 @@ The rest stay unsourced (owner, 2026-12-08, 'Accept all, noted': the 50 ms decis
 - A price on the drive's wear and reversals. Moves are free.
 - The payload hanging on its rigging below the hook, a double pendulum (US 8,235,229 B2): the hidden-plant catalogue carries it as a test-only deviation.
 - Hoisting and rope stretch: the rope is fixed during travel, and no scenario hoists. The bridge's own travel and the trolley's skew are left out too.
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The overhead_crane catalogue](../transfer/overhead_crane.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("overhead_crane", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("overhead_crane", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

@@ -67,5 +67,5 @@
   "The lab's free-lime sampling interval and delay. A plant samples clinker every 1 to 2 h and reports after its preparation and analysis time; here the free-lime reading is current every 30 s and only its noise is held for an hour (PHYSICS.md, Readings)."
  ],
  "unsourced_accepted": "owner, 2026-12-05: off-spec clinker at its whole value, frozen because the room held at both ends of the bracket, and the 24 h restart",
- "history": "cement_kiln-v6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change."
+ "history": "cement_kiln-dev6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change."
 }

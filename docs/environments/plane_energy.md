@@ -19,7 +19,7 @@ env, params = tg.make("plane_energy")
 | Observation space | `Box((12,))` |
 | Tracked variable(s) | altitude (m) |
 | Episode length | 1800 steps of 1 s (30 min) |
-| Cite as | `plane_energy-v11` |
+| Cite as | `plane_energy-dev11`, with the package version |
 | Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 
