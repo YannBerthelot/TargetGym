@@ -8,7 +8,7 @@ Each magnitude was set from its source before any controller ran on it. A source
 
 A regenerative side-port furnace fires from one side's ports, then reverses to the other's every 20 to 30 min. The design model averages the reversal away (its 25 min and 40 s gap, glass_furnace/PHYSICS.md, the combustion row) and lists the couples' reversal ripple among its known deviations (number 9). A real crown cycles: in Balandis and Nizeviciene's furnace the crown moved through a 25 to 30 C interval with the flame's periodic changes. A hidden plant's crown couple (obs 0) reads `reversal_ripple` kelvin about the design model's reading: down as a full firing cycle starts (the left ports, then the right), up half a cycle later, a symmetric triangle over the 50 min. Its amplitude follows that furnace; the triangle's shape and its phase are ours (owner, 2026-12-07). Only the reading swings; the plant is the design model's (`transfer/hidden/glass_furnace.py`).
 
-A couple also sits in one spot of the bath or the crown, where a hot point or a convection plume passing by moves its reading for a while without moving the bath, and a controller that reads it may act on it (the owner, 2026-12-08: hidden plants only, the design model's readings stay clean). A hidden plant's three couples (obs 0 to 2) each read a departure of their own: excursions that come at random, 2 h apart on average, each a normal jump of either sign that decays over 30 min, scaled to `floor_excursion` or `crown_excursion` kelvin of standard deviation (a filtered compound Poisson process, drawn from the episode's sensor key). The floor's size follows the refiner-bottom record below; the crown's size and the pace are ours, as no source measured a couple's local part or how often it moves; the owner accepted them (2026-12-08). The sources bound a couple's local part at about 1 K, against the design couples' 0.36 K scatter, so a hidden couple does not read vastly differently from its bath; what matters is whether a controller chases these excursions, which the transfer record shows for the expert and the observation-only MPC's filter.
+A couple also sits in one spot of the bath or the crown, where a hot point or a convection plume passing by moves its reading for a while without moving the bath, and a controller that reads it may act on it (the owner, 2026-12-08: hidden plants only, the design model's readings stay clean). A hidden plant's three couples (obs 0 to 2) each read a departure of their own: excursions that come at random, 2 h apart on average, each a normal jump of either sign that decays over 30 min, scaled to `floor_excursion` or `crown_excursion` kelvin of standard deviation (a filtered compound Poisson process, drawn from the episode's sensor key). The floor's size follows the refiner-bottom record below; the crown's size and the pace are ours, as no source measured a couple's local part or how often it moves; the owner accepted them (2026-12-08). The sources bound a couple's local part at about 1 K, against the design couples' 0.36 K scatter, so a hidden couple does not read vastly differently from its bath; what matters is whether a controller chases these excursions. The transfer record shows it for the reference; no MPC line is recorded on the plants yet.
 
 ## Entries
 
@@ -34,6 +34,27 @@ A couple also sits in one spot of the bath or the crown, where a hot point or a 
 | `crown_reversal_ripple` | deviation | Shift of `reversal_ripple` | 5 | 10 | 15 | K | dev, test | amplitude sourced, shape and phase ours (owner, 2026-12-07): PHYSICS.md deviation 9; a crown cycled through 25 to 30 C with the flame's periodic changes (Balandis and Nizeviciene, Sci. Sintering 43, 2011, pp. 301-302: [epubl.ktu.edu](https://epubl.ktu.edu/object/elaba:3184407/3184407.pdf)), not named as the reversal; half of 30 C at level 3. The triangle over a 50 min cycle is ours |
 | `floor_couple_excursions` | deviation | Shift of `floor_excursion` | 0.3667 | 0.7333 | 1.1 | K | dev, test | one standard deviation of each floor couple's local departure, 1.1 K at level 3: the refiner bottom's standard deviation, 3.1 before and 1.1 after advanced control (Chmelar, Bodi and Muysenberg, Glastech. Ber. Glass Sci. Technol. 73, 2000, Fig. 12, p. 283: [doi.org](https://doi.org/10.34657/13113)), read as the ceiling of a couple's local part; couples carry about 1 C of fast noise (Huisman, PhD thesis, TU Eindhoven, 2005, p. 35: [doi.org](https://doi.org/10.6100/IR586128)). The pace is ours, accepted by the owner (2026-12-08): an excursion every 2 h on average, decaying over 30 min, inside the sources' bounds, minutes (the couples' noise) to the 2 h of a convection cycle (Oda and Tajima, Ceramics-Silikaty 67, 2023, Table 3: [doi.org](https://doi.org/10.13168/cs.2023.0057)) |
 | `crown_couple_excursions` | deviation | Shift of `crown_excursion` | 0.3667 | 0.7333 | 1.1 | K | dev, test | ours, accepted by the owner (2026-12-08): the floor's 1.1 K at level 3. No source gives a crown couple's local part; under control the crowns swung 5 to 8 K over 2 to 3 h (Chmelar 2000, Fig. 10, read off the plot), the furnace's own moves, not a couple's spot. The pace is ours, accepted by the owner (2026-12-08): an excursion every 2 h on average, decaying over 30 min, inside the sources' bounds, minutes (the couples' noise) to the 2 h of a convection cycle (Oda and Tajima, Ceramics-Silikaty 67, 2023, Table 3: [doi.org](https://doi.org/10.13168/cs.2023.0057)) |
+
+<!-- transfer record: generated by `python scripts/record_transfer.py pages` from data/transfer/glass_furnace.json; edit the record, not this section -->
+## Record figures
+
+`data/transfer/glass_furnace.json` (commit `445db07a`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `mc`, 256 episodes a scenario, plain Monte Carlo. On the design model the reference costs 62.85 ± 0.1 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
+
+| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+| --- | --- | --- | --- | --- | --- |
+| dev | 1 | +0.00 % | +0.23 % | 0.00 % | none |
+| dev | 2 | +0.12 % | +0.76 % | 0.00 % | none |
+| dev | 3 | +0.33 % | +1.66 % | 0.00 % | none |
+| test | 1 | +0.16 % | +0.57 % | 0.00 % | none |
+| test | 2 | +0.66 % | +1.66 % | 0.00 % | none |
+| test | 3 | +1.31 % | +3.57 % | 0.00 % | none |
+
+The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
+
+Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
+
+The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+<!-- /transfer record -->
 
 ## Caveats
 

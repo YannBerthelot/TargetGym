@@ -1,6 +1,11 @@
 {
  "task": "patrol",
  "commit": "c497ea4c8ae3d7191c328da433e67157146bf89d",
+ "transfer_parts": {
+  "catalogue": "911cc30bd56e55b2",
+  "hidden": "5e0c0c6793f59166",
+  "reference": "86ef90ef1827c1c8"
+ },
  "design": {
   "reference": {
    "mean": 2.2788644908519133,
