@@ -80,11 +80,14 @@ PINNED = {
     # Re-pinned 2026-11-27: failure_cost rose from 9 to 13 L a step in every pH
     # scenario (owner, the trip-cost bound on the normal day). With it at 9 the
     # rows hashed as at dceb2537 (normal: 3cd97449cacdb87a), so the defaults' move
-    # itself changed no pH scenario.
+    # itself changed no pH scenario. buffer_loss re-pinned 2026-12-26 (owner,
+    # "Approve all five", PR 436): the scenario drops the buffer's wander,
+    # q2_noise_std 0 (audit tasks-process-8). With it at 0.35 the rows hash as
+    # before (98c4cb57f4771a1a, c58d10ff758de030).
     "ph_neutralization": {
         "normal": ("4e538f469a48f1ea", "64208a761c3e5741"),
         "bad_day": ("9ecffe7f547fcd17", "8b8fc309455ea3a7"),
-        "buffer_loss": ("98c4cb57f4771a1a", "c58d10ff758de030"),
+        "buffer_loss": ("2479f3e0e501131f", "91329343b6aba914"),
     },
     "compressor_surge": {
         "normal": ("d66dc620b4b69509", "d66dc620b4b69509"),
