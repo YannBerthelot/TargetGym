@@ -337,14 +337,16 @@ def feed_at_rest(T, T_f, F_w, params: CSTRParams):
     reactor's is a quadratic in the feed, whose smaller root is the operating
     one."""
     p = params
-    T_j = (F_w * CP_WATER * p.Tw_in + p.UA * T) / (F_w * CP_WATER + p.UA)
-    duty = p.UA * (T - T_j)
+    # T - T_j from the jacket's balance, F_w cp (T - Tw_in) / (F_w cp + UA): a
+    # float32 T_j near 320 K taken from T near 331 K loses five bits, enough for
+    # a reset run eagerly and one run compiled to part by 6e-6 of the feed.
+    water = F_w * CP_WATER
+    duty = p.UA * water * (T - p.Tw_in) / (water + p.UA)
     k = p.k0 * jnp.exp(-p.EA_over_R / T)
     a, c = p.rho * p.C * (T - T_f), k * p.V
     h = (-p.deltaHr) * k * p.V * p.Caf - a * c - duty
     # The smaller root as 2 duty c / (h + sqrt(...)), not (h - sqrt(...)) / 2a:
-    # the difference of two numbers near 1e6 loses float32 digits, enough for a
-    # reset run eagerly and one run compiled to part by 6e-6 of the feed.
+    # the difference of two numbers near 1e6 loses float32 digits.
     return 2.0 * duty * c / (h + jnp.sqrt(h * h - 4.0 * a * duty * c))
 
 
