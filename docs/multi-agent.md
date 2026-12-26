@@ -57,6 +57,15 @@ obs, state, rewards, dones, info = env.step(key, state, actions, params)
 # info["costs"]: each aircraft's own cost this step
 ```
 
+`dones` folds the time limit into the episode's end, as JaxMARL's MPE
+environments do, and `step` keeps no observation from before its reset. A
+learner that bootstraps at a time limit needs both:
+`target_gym.wrapper.MultiAgentEpisodes(tg.FormationMARL())` steps the same
+episodes and adds `info["terminated"]` (a trip that ends the episode),
+`info["truncated"]` (the time limit) and `info["final_observation"]`, each
+agent's observation before the reset. In continuing mode a trip never ends an
+episode, so every end is a truncation.
+
 ## What each aircraft controls and sees
 
 Every aircraft acts with `[throttle, pitch demand, bank demand]`, each in [-1, 1],
