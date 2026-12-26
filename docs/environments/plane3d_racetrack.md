@@ -82,15 +82,15 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Baselines
 
-The expert is the task's shipped controller, frozen as its reference.
+The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane3d_racetrack-v11). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane3d_racetrack-v11). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.6457. The Trips column counts the episodes in which a line tripped at least once, of 70 for a line on every seed (7 scenarios of 10 seeds), of 28 for MPC on the observation (its 4 seeds) and of 2100 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (kg of fuel a second a step) | Saving | Interval | `normal` | `calm` | `moderate_wind` | `high_hold_wind` | `low_hold_wind` | `worst_zone` | `design_wind_low` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 4673 | -719158.5 % | [-774084.0 %, -663758.6 %] | -731633.5 % | -732566.5 % | -707942.2 % | -744892.6 % | -616681.3 % | -730306.7 % | -619626.0 % | 0 |
 | Expert (the frozen reference) | 0.6497 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 0.6267 | +3.0 % | [+2.7 %, +3.2 %] | +3.4 % | +3.4 % | +2.6 % | +2.3 % | +0.8 % | +3.5 % | +0.5 % | 0 |
+| MPC on the observation | 0.6267 (seeds 200 to 203) | +3.0 % | [+2.7 %, +3.2 %] | +3.4 % | +3.4 % | +2.6 % | +2.3 % | +0.8 % | +3.5 % | +0.5 % | 0 |
 | PPO, 30 runs | 1.968e+05 | -30287588.6 % | [-47104719.2 %, -17073188.8 %] | -27498879.6 % | -27773365.1 % | -24982967.5 % | -10875526.4 % | -83162805.0 % | -26718029.3 % | -79563123.3 % | 746 |
 | SAC, 30 runs | 1.011e+04 | -1555347.1 % | [-3003177.9 %, -914934.6 %] | -1562637.9 % | -1570109.3 % | -1584349.8 % | -825942.0 % | -2064431.7 % | -1553178.0 % | -2121674.7 % | 8 |
 

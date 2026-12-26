@@ -96,14 +96,12 @@ step is stored. Three ways to keep a probe small:
 `plants=` adds hidden plants ([Transfer track](transfer-track.md)): each call
 then also gives each plant's value and its gap to the design model. A fixed
 controller such as `tg.make_reference(task)` goes in as is, with `theta=None`,
-and a mapping gives each scenario its own policy. Under `"auto"`, a task
-reported on its seed set (wind_turbine) runs `"mc"` in the evaluator, which
-draws fresh episodes.
+and a mapping gives each scenario its own policy. The evaluator draws fresh
+episodes, so where `"auto"` would take a task's seed set it runs `"mc"`.
 
 Measured on bob, two CPU cores, the reference over all scenarios at 64
 episodes, on 2026-12-03 with each task's `auto` method of that date
-(wind_turbine's has since become its seed set, which the evaluator runs as
-`"mc"`):
+(wind_turbine's was `"mc"` then, as it is again since 2026-12-25):
 
 | Task | Build (once) | Each call |
 |---|---|---|
@@ -238,26 +236,31 @@ whose error is below that noise cannot be told apart from the truth with these
 episodes. On cstr under the cstr reference a state fixes the whole episode, so
 the oracle's noise is 0 here (see what V(s) conditions on, below).
 
-**What V(s) conditions on.** It is the value given the whole simulator state,
+**What V(s) conditions on.** V(s) is the value given the whole simulator state,
 hidden parts included: filter and disturbance states, a hidden plant's
-perturbations, and on the reactor the run's whole future, which the stream
-draws at its reset. The state also fixes the instruments' future noise: every
+perturbations, and on the reactor the run's whole future, drawn by the
+reactor's stream at the reset. The state also fixes the instruments' future noise: every
 reading's noise (and any actuator scatter) is keyed by the state's
 `sensor_key`, drawn once at the reset, so the runs from one state meet the
 same measurement noise. On the reactor, and on cstr and distillation under
-their references, V(s) is a single deterministic run, and its `se` is 0: that
+the tasks' references, V(s) is a single deterministic run with `se` 0: that
 error leaves out the noise the state fixes. `resample_noise=True` draws a fresh
 `sensor_key` for each run instead, so V averages over the instruments' future
-noise (a reading held at `t` is drawn afresh too); the default is unchanged. A
-critic that sees only observations estimates the average of V over the states
-its observations allow, not V(s) itself. To compare fairly:
+noise (a reading held at `t` is drawn afresh too); the default is unchanged.
+The difference can matter: on distillation under the distillation reference,
+the instruments' future noise moves one run by about 0.11 % of V, nearly as
+much as V differs between reset states (0.13 %), and the default value sits a
+median 0.075 % from the noise-averaged one, 5 of the averaged value's standard
+errors (16 reset states, 64 runs each, 2026-12-26). A critic that sees only
+observations estimates the average of V over the states the critic's
+observations allow, not V(s) itself. To compare fairly:
 
 - draw the states from your own policy's rollouts at the same scenario
   parameters;
 - compare means over a batch (`values_at`), or condition the critic on
   everything the state holds.
 
-**Cost.** Each state runs plain Monte Carlo over the step keys, since its reset
+**Cost.** Each state runs plain Monte Carlo over the step keys, since the state's reset
 is already drawn. Per state, at 64 episodes on two CPU cores, after one compile
 per batch:
 
@@ -276,31 +279,32 @@ per batch:
 ## How many episodes
 
 Under MC the standard error falls as one over the square root of the
-episodes; under RQMC it can fall faster where the reset carries the variance,
+episodes; under RQMC the error can fall faster where the reset carries the variance,
 so a gain measured at one episode count need not hold at another. Two
 estimators are offered, both unbiased:
 
 - `"mc"` runs independent episodes, each on a fresh seed, exactly as `tg.score`
-  runs a seed. Given `seeds=`, it runs those, so on a task card's seeds it
-  reproduces the card's numbers.
-- `"rqmc"` places each episode's reset (its initial state, and on the reactor
+  runs a seed. Given `seeds=`, MC runs the seeds given, so on a task card's
+  seeds MC reproduces the card's numbers.
+- `"rqmc"` places each episode's reset (the episode's initial state, and on the reactor
   the whole run's world) on a scrambled Sobol point, and leaves each step's
-  noise to the episode's key. Where the reset carries most of the variance, it
-  reaches the same error with far fewer episodes. Its error comes from 8
-  independent replicates. A reset draw that cannot change the episode, such
-  as the noise on the observation `reset_env` returns, which the scripted
-  reset reads again from the state, is held at 0.5 and given no Sobol
-  dimension.
+  noise to the episode's key. Where the reset carries most of the variance,
+  RQMC reaches the same error with far fewer episodes. An RQMC value's error
+  comes from 8 independent replicates. A reset draw that cannot change the
+  episode, such as the noise on the observation `reset_env` returns (the
+  scripted reset reads the observation again from the state), is held at 0.5
+  and given no Sobol dimension.
 
 Two refinements cut the remaining step noise:
 
 - `"rqmc+anti"` runs each episode twice, the second time with every normal
-  step draw mirrored, and averages the pair. It cancels noise whose effect is
-  close to linear. The twin's first reading is mirrored too, so a reading held
-  between samples keeps one draw through its period in both rollouts.
-- `"rqmc+kl"` (hvac) rebuilds the weather's whole path from its
-  Karhunen-Loeve coordinates, the slowest first, so RQMC's points meet them
-  first.
+  step draw mirrored, and averages the pair. A pair cancels noise whose effect
+  is close to linear. The twin's first reading is mirrored too, so a reading
+  held between samples keeps one draw through the reading's period in both
+  rollouts.
+- `"rqmc+kl"` (hvac) rebuilds the weather's whole path from the path's
+  Karhunen-Loeve coordinates, the slowest first, so RQMC's points meet the
+  slowest coordinates first.
 
 `method="auto"`, the default, picks per task and scenario what was measured
 best, by a fixed rule. The pick starts at MC. RQMC replaces MC only where the
@@ -311,44 +315,124 @@ Where an interval straddles 1, the simpler method stays, since the simpler
 method is no worse within what was measured. Each gain is a ratio of two
 variances at equal rollouts, so the gain's interval comes from the F law on
 the two errors' degrees of freedom, and a gain holds at the episode count
-measured. (The rule first looked at refinements only once RQMC had beaten MC;
-on the first measurement of 2026-12-25 that would have dropped hvac's KL
-weather and distillation's pairs, which gain 20 and 4 000 times over MC, so
-the rule was amended before any pick was taken from those numbers.)
-The last column compares, at equal work,
-the refinement with RQMC alone:
+measured. (The rule first looked at refinements only once RQMC had beaten MC.
+On the first measurement of 2026-12-25 the first rule would have dropped
+hvac's KL weather and distillation's pairs, gains of 20 and 4 000 times over
+MC, so the rule was amended before any pick was taken from those numbers.)
 
-| Task | Method | MC rollouts per RQMC rollout | Refinement over RQMC |
-|---|---|---|---|
-| cstr | rqmc | 100 to 123 000 | pairs 0.1 to 0.4: not used |
-| reactor | rqmc | 9 to 108 (108 on baseload, 89 % of the weight) | pairs 0.2 to 0.6: not used |
-| distillation, normal days | rqmc+anti | about 1 (instrument noise) | pairs 280 |
-| distillation, feed steps | rqmc | 20 to 11 500 | pairs 0.3 to 1: not used |
-| hvac | rqmc+kl | 1.2 to 2.7 | KL weather 17 to 22 (1 on shoulder_season); pairs 0.5 to 7 |
-| plane, six scenarios | rqmc+anti | 1.8 to 323 | pairs 1.9 to 384 |
-| plane: calm, severe_zone, wave_headwind_loss | rqmc | 1.7 to 600 000 | pairs 0.2 to 0.3: not used |
-| plane_energy | rqmc+anti | 0.54 | pairs 7.1 |
-| plane_sine | rqmc | 291 | pairs 0.70: not used |
-| unstable_cstr | rqmc | 1.8 to 4.5 on its events; the normal day cost 0 in 1 024 episodes (one costly episode in the 4 096 of its census, 0.01 % of the value) | pairs 0.6 to 2.5: not used |
-| ph_neutralization | rqmc+anti | 1.2 to 2.9 | pairs 7.1 on normal days, 12.3 on bad days (the probes' noise), 1.8 on buffer loss |
-| compressor_surge, normal days | rqmc+anti | 29 | pairs 4.7 |
-| compressor_surge, approaches | rqmc | 90 (slow), 9.7 (fast) | pairs 1.2 and 0.18: not used |
-| wind_turbine | seed_set | about 1: see below | |
-| glass_furnace | mc | 2.2 to 4.4: not used, a held reading (below) | pairs 1.3 to 1.6: not used |
-| overhead_crane | rqmc | 23 to 525 (525 on long moves, 115 off-centre) | pairs 0.2 to 1.2: not used |
-| plane3d_racetrack | rqmc | 2.4 to 386 (52 on normal, 386 on calm, 37 in a 30 kt wind) | pairs 0.6 to 0.7 where 79 % of the weight is, 2 to 7.6 on the other four: not used |
-| plane3d_heading | rqmc | 2.2 to 10.5 | pairs 0.5 to 0.75: not used |
-| plane3d_circle | rqmc | 22 | pairs 0.47: not used |
-| plane3d_figure8 | rqmc | 2.8 | pairs 0.81: not used |
-| patrol | rqmc | 4.0 (reference: shipped expert) | pairs 0.4: not used |
-| patrol_range_bearing | rqmc | 1.8 (reference: shipped expert) | pairs 0.4: not used |
-| cement_kiln | mc | 1.3 at most: the reset holds a quarter to a third of the variance | |
-| boiler_drum | rqmc | 12 to 210; its normal and low-load days cost exactly 0 | pairs 0.2 to 0.5: not used |
-| four_tank | rqmc | 1.7 | pairs 0.7: not used |
-| battery, price spike and negative price | rqmc+anti | 6 to 38 | pairs 4.8 and 21 |
-| battery, other days | rqmc | 2.7 to 9 | pairs 0.2 to 1.2: not used |
+The table gives each gain as the number of MC rollouts that one rollout of the
+method is worth, with the gain's 95 % interval, measured on each task's reference by
+`scripts/certified_compare.py` on 2026-12-25 at 1 024 rollouts per method and
+32 replicates. The 3D aircraft ran at 256 rollouts (marked): past a few
+hundred, one call stalls XLA compiling the episodes' keys. A pair counts as
+two rollouts. The last column gives the MC episodes that a 1 % error takes.
+Where `auto` departs from the rule, the rule's pick is in brackets. The
+outputs are in `evidence/certified_compare`, and a test holds both `AUTO` and
+this table to those outputs.
 
-**Intervals.** Each value carries `df`, the degrees of freedom of its error:
+<!-- gains table: start -->
+
+| Task | Scenario | Weight | `auto` | RQMC over MC | Refinements over MC | MC episodes for 1 % |
+|---|---|---|---|---|---|---|
+| wind_turbine | normal | 0.49 | mc (rule: rqmc) | 2.1 [1.2, 3.2] | pairs 1.2 [0.66, 1.8] | 1 700 |
+|  | gusty_class_a | 0.11 | mc | 1.6 [0.93, 2.6] | pairs 1.2 [0.66, 1.8] | 1 800 |
+|  | extreme_gust | 4.7e-05 | mc (rule: rqmc+anti) | 0.77 [0.43, 1.2] | pairs 1.9 [1.1, 3.1] | 2 100 |
+|  | near_rated | 0.29 | mc (rule: rqmc+anti) | 1.7 [0.96, 2.7] | pairs 2.1 [1.2, 3.3] | 3 100 |
+|  | near_cut_out | 0.036 | mc | 1.5 [0.83, 2.3] | pairs 1.5 [0.84, 2.3] | 380 |
+|  | curtailment | 0.071 | mc (rule: rqmc) | 2.1 [1.2, 3.2] | pairs 1.2 [0.66, 1.8] | 1 800 |
+| cstr | normal | 0.7 | rqmc | 180 [99, 280] | pairs 52 [29, 81] | 180 |
+|  | setpoint_move | 0.1 | rqmc | 180 [99, 280] | pairs 50 [28, 78] | 220 |
+|  | catalyst_loss | 0.1 | rqmc | 450 [250, 700] | pairs 94 [53, 150] | 210 |
+|  | feed_buildup | 0.05 | rqmc | 990 [560, 1 600] | pairs 120 [67, 190] | 210 |
+|  | cooling_loss | 0.05 | rqmc | 27 [15, 43] | pairs 6.7 [3.8, 11] | 68 |
+| reactor | edf_daily | 0.043 | rqmc | 24 [13, 37] | pairs 11 [6.1, 17] | 9 900 |
+|  | krsko_slow | 0.043 | rqmc | 26 [15, 41] | pairs 7.5 [4.2, 12] | 4 600 |
+|  | fast_return | 0.022 | rqmc | 12 [6.9, 19] | pairs 6.9 [3.9, 11] | 5 400 |
+|  | baseload | 0.89 | rqmc | 60 [34, 95] | pairs 22 [13, 35] | 4 500 |
+| hvac | normal | 0.5 | rqmc+kl | 1.2 [0.68, 1.9] | pairs 6.6 [3.7, 10]; KL 25 [14, 39]; KL + pairs 4.9 [2.8, 7.7] | 180 |
+|  | cold_snap | 0.077 | rqmc+kl | 1.2 [0.65, 1.8] | pairs 8.2 [4.6, 13]; KL 31 [18, 49]; KL + pairs 12 [6.7, 19] | 79 |
+|  | shoulder_season | 0.42 | rqmc+kl | 1.3 [0.74, 2.1] | pairs 2.9 [1.6, 4.6]; KL 5.8 [3.2, 9]; KL + pairs 3.1 [1.7, 4.8] | 2 400 |
+| distillation | normal | 0.7 | rqmc+anti | 0.95 [0.53, 1.5] | pairs 3 900 [2 200, 6 200] | 1 |
+|  | feed_rate_step | 0.1 | rqmc | 3 700 [2 100, 5 800] | pairs 270 [150, 430] | 180 |
+|  | feed_composition_step | 0.1 | rqmc | 2.6 [1.4, 4] | pairs 2.7 [1.5, 4.3] | 1 |
+|  | both_steps | 0.1 | rqmc | 260 [150, 410] | pairs 39 [22, 62] | 210 |
+| glass_furnace | normal | 0.7 | mc | 1.2 [0.67, 1.9] | pairs 0.96 [0.54, 1.5] | 9 |
+|  | pull_up | 0.05 | mc | 0.78 [0.44, 1.2] | pairs 0.92 [0.52, 1.4] | 13 |
+|  | pull_down | 0.05 | rqmc | 3 [1.7, 4.7] | pairs 1.8 [1, 2.8] | 12 |
+|  | gas_rich | 0.1 | mc | 1.2 [0.68, 1.9] | pairs 0.95 [0.53, 1.5] | 10 |
+|  | gas_lean | 0.1 | mc | 1.2 [0.67, 1.9] | pairs 0.99 [0.55, 1.5] | 9 |
+| overhead_crane | long_move | 0.45 | rqmc | 330 [190, 520] | pairs 190 [100, 290] | 160 |
+|  | short_move | 0.45 | rqmc | 24 [14, 38] | pairs 28 [16, 43] | 53 |
+|  | off_centre | 0.1 | rqmc | 200 [110, 320] | pairs 53 [30, 84] | 520 |
+| plane3d_racetrack (256) | normal | 0.33 | rqmc | 11 [6, 18] | pairs 6.7 [3.7, 11] | 3 |
+|  | calm | 0.28 | rqmc | 55 [31, 89] | pairs 6.3 [3.5, 10] | 3 |
+|  | worst_zone | 0.047 | rqmc+anti | 2.8 [1.6, 4.6] | pairs 7.6 [4.2, 12] | 4 |
+|  | moderate_wind | 0.19 | rqmc | 15 [8.1, 24] | pairs 5.8 [3.2, 9.4] | 3 |
+|  | low_hold_wind | 0.065 | rqmc+anti | 1.2 [0.66, 1.9] | pairs 9 [5, 15] | 1 |
+|  | design_wind_low | 0.019 | rqmc+anti | 1.3 [0.71, 2.1] | pairs 4.2 [2.3, 6.8] | 1 |
+|  | high_hold_wind | 0.075 | rqmc | 11 [6.3, 18] | pairs 6 [3.3, 9.7] | 2 |
+| plane3d_heading (256) | normal | 0.49 | rqmc | 3 [1.7, 4.8] | pairs 1.7 [0.96, 2.8] | 2 |
+|  | calm | 0.42 | rqmc | 4.2 [2.3, 6.8] | pairs 1.7 [0.94, 2.8] | 2 |
+|  | worst_zone | 0.048 | rqmc | 2.1 [1.2, 3.4] | pairs 1.8 [1, 3] | 2 |
+|  | severe_zone | 9.5e-05 | rqmc | 2.1 [1.2, 3.4] | pairs 1.4 [0.77, 2.2] | 11 000 |
+|  | long_zone | 0.048 | rqmc | 2.5 [1.4, 4] | pairs 2.2 [1.2, 3.6] | 2 |
+| plane3d_circle (256) | normal | 1 | rqmc | 12 [6.7, 20] | pairs 2.8 [1.5, 4.5] | 180 |
+| plane3d_figure8 (256) | normal | 1 | rqmc | 5.4 [3, 8.7] | pairs 1.6 [0.91, 2.7] | 320 |
+| plane | normal | 0.38 | rqmc | 230 [130, 360] | pairs 140 [79, 220] | 3 |
+|  | calm | 0.35 | rqmc | 1 300 [700, 2 000] | pairs 140 [79, 220] | 3 |
+|  | worst_zone | 0.05 | rqmc+anti | 32 [18, 50] | pairs 130 [74, 210] | 3 |
+|  | long_zone | 0.05 | rqmc+anti | 49 [28, 78] | pairs 130 [76, 210] | 3 |
+|  | heavy_high | 0.075 | rqmc+anti | 7.1 [4, 11] | pairs 170 [96, 270] | 1 |
+|  | severe_zone | 0.0001 | rqmc | 2.1 [1.2, 3.3] | pairs 1.1 [0.6, 1.7] | 520 |
+|  | light_low | 0.075 | rqmc+anti | 1.1 [0.62, 1.7] | pairs 20 [11, 31] | 1 |
+|  | wave_downdraft | 0.01 | rqmc | 160 [91, 260] | pairs 140 [79, 220] | 2 |
+|  | wave_headwind_loss | 0.01 | rqmc | 46 [26, 72] | pairs 19 [11, 30] | 2 |
+| plane_energy | normal | 1 | rqmc+anti | 0.62 [0.35, 0.98] | pairs 4.1 [2.3, 6.5] | 200 |
+| plane_sine | normal | 1 | rqmc | 340 [190, 530] | pairs 180 [100, 290] | 220 |
+| patrol | normal | 1 | rqmc | 2.8 [1.6, 4.3] | pairs 1.8 [1, 2.8] | 3 800 |
+| patrol_range_bearing | normal | 1 | rqmc | 1.9 [1.1, 2.9] | pairs 0.53 [0.3, 0.84] | 2 900 |
+| unstable_cstr | normal | 0.79 | mc | costs the same every episode |  | - |
+|  | grade_change | 0.0055 | rqmc | 2.6 [1.5, 4.1] | pairs 1.7 [0.96, 2.7] | 40 |
+|  | feed_temperature | 0.1 | rqmc | 2.2 [1.2, 3.5] | pairs 1.4 [0.79, 2.2] | 230 |
+|  | initiator_efficiency | 0.05 | rqmc | 2.6 [1.4, 4] | pairs 1.8 [0.99, 2.8] | 26 |
+|  | throughput_step | 0.05 | rqmc | 2.9 [1.6, 4.6] | pairs 1.5 [0.85, 2.4] | 100 |
+| ph_neutralization | normal | 0.8 | rqmc+anti | 1.3 [0.75, 2.1] | pairs 20 [11, 32] | 11 |
+|  | bad_day | 0.15 | rqmc | 2.5 [1.4, 4] | pairs 1.3 [0.71, 2] | 2 300 |
+|  | buffer_loss | 0.05 | rqmc+anti | 1.3 [0.73, 2] | pairs 3.1 [1.7, 4.8] | 3 |
+| compressor_surge | normal | 0.79 | rqmc+anti | 23 [13, 37] | pairs 100 [57, 160] | 3 100 |
+|  | slow_approach | 0.16 | rqmc | 72 [41, 110] | pairs 140 [77, 210] | 130 |
+|  | fast_approach | 0.05 | rqmc | 12 [6.8, 19] | pairs 4.5 [2.5, 7.1] | 190 |
+| four_tank | normal | 1 | rqmc | 3 [1.7, 4.7] | pairs 0.95 [0.53, 1.5] | 690 |
+| boiler_drum | normal | 0.7 | mc | costs the same every episode |  | - |
+|  | industrial_swing | 0.1 | rqmc | 17 [9.8, 27] | pairs 7.9 [4.4, 12] | 27 000 |
+|  | low_load | 0.2 | mc | costs the same every episode |  | - |
+|  | id_fan_runback | 0.00017 | rqmc | 8.2 [4.6, 13] | pairs 1.8 [0.99, 2.8] | 1 600 |
+|  | feed_pump_trip | 0.00035 | rqmc | 7.8 [4.4, 12] | pairs 3.1 [1.8, 4.9] | 1 700 |
+| battery | normal | 0.87 | mc | 1.5 [0.84, 2.3] | pairs 1.7 [0.98, 2.7] | 1 100 |
+|  | price spike | 0.028 | rqmc+anti | 30 [17, 46] | pairs 100 [58, 160] | 1 800 |
+|  | negative price | 0.046 | rqmc+anti | 4.5 [2.6, 7.1] | pairs 57 [32, 89] | 180 |
+|  | long deviation | 0.0092 | rqmc | 4.2 [2.4, 6.6] | pairs 2 [1.1, 3.1] | 3 000 |
+|  | wrong estimate | 0.046 | mc | 1.2 [0.66, 1.9] | pairs 0.76 [0.43, 1.2] | 1 700 |
+|  | long deviation, wrong estimate | 0.00046 | rqmc | 3.6 [2, 5.7] | pairs 1.4 [0.78, 2.2] | 3 000 |
+
+<!-- gains table: end -->
+
+**wind_turbine** runs MC, as the owner decided before the data: MC reaches 1 %
+of a scenario's value within a minute on two cores, and the re-frozen plant
+(2026-12-06, at most one trip per window) never tripped in 1 024 episodes per
+scenario. RQMC gained 1.5 to 2 on most scenarios, with intervals close to 1;
+the rule would mix MC, RQMC and pairs across the six scenarios on that
+evidence. Before the re-freeze, rare trip cascades carried most of the value,
+so `auto` reported the task's value on the record's seeds.
+
+**glass_furnace** holds two readings between samples: the batch line, sampled
+every 30 min, and the gas chromatograph's heating value, every 4 min. RQMC
+once scripted the reset's reading noise and broke both readings. Since the
+scripted reset reads the reset's own state (2026-12-07), RQMC agrees with MC on every scenario
+(|z| 1.3 at most) but gains only on `pull_down`, so the others stay on MC,
+where 9 to 13 episodes give 1 %.
+
+**Intervals.** Each value carries `df`, the degrees of freedom of the value's error:
 `n - 1` for `n` MC episodes, `replicates - 1` under RQMC (7 at the default
 8), and one less than the aligned blocks for a suite. `v.interval(0.95)` gives
 `mean +- t se` with Student's `t` on `df`: at 8 replicates `t` is 2.36, not
@@ -374,96 +458,87 @@ ratio of such values needs the aligned blocks, not the errors alone:
 - `certified.combine(values, weights)` is a weighted sum (the mean by
   default), such as a total over plants or a difference of two policies, with
   the error of that sum;
-- `certified.ratio(num, den)` is `num / den` with its delta-method error: a
+- `certified.ratio(num, den)` is `num / den` with the ratio's delta-method error: a
   saving over the reference is `1 - ratio(policy, reference)`;
 - `certified.across(values)` is the mean over plants drawn from a family, as an
   estimate of the family's mean: the error counts the spread between the
   plants (`df` is the number of plants less one), where `combine`'s error holds
   for these plants only.
 
-Each falls back to a bound that holds whatever the correlation when the blocks
+Each of the three falls back to a bound valid whatever the correlation when the blocks
 do not line up (different seeds, or MC beside RQMC).
 
 **Building blocks.** `certified.sample(task, policy, scenario, ...)` runs one
 scenario's episodes and keeps each one's cost (`Episodes`);
-`certified.estimate` turns them into a `Value`, `certified.paired(hidden,
+`certified.estimate` turns the episodes into a `Value`, `certified.paired(hidden,
 design)` into a paired gap when both ran on the same points, and
 `certified.suite(task, values)` combines one value per scenario. One design
-run then serves every plant, which is how the transfer records are built.
+run then serves every plant: the transfer records are built that way.
 
-`gap` takes its arguments as `value` does: `gap(task, policy, scenario,
+`gap` takes the same arguments as `value`: `gap(task, policy, scenario,
 plant=plant)`. The form before 0.10.0, with the plant third, still runs and
 warns.
 
-The calls differ in what they take:
+The calls differ in the policy forms and methods each call takes:
 
 | Call | Policy forms | Methods | Returns |
 |---|---|---|---|
 | `value`, `gap` | compiled or host, a per-scenario mapping | all; host: `mc`, `seed_set` | `Value` |
 | `sample` | compiled | `mc`, `rqmc`, `seed_set` | `Episodes` |
-| `value_at`, `values_at` | compiled, `certified.Policy`, a mapping | MC over step keys; `replay_seed=` | `Value`, a list of them |
+| `value_at`, `values_at` | compiled, `certified.Policy`, a mapping | MC over step keys; `replay_seed=` | `Value`, a list of `Value` |
 | `Evaluator` | compiled, `certified.Policy`, a mapping | all but `seed_set` | a dict of `Value` |
 | `StateEvaluator` | compiled, `certified.Policy`, a mapping | MC over step keys | `StateValues` |
 
 **A published seed set.** `method="seed_set"` gives the value on the task's
-scoring seeds (its record's, 200 to 209 in every scenario), the number
-`tg.score` and the card report. It is exact for those episodes, so `se` is 0;
-`sample_se` is what it would carry as an estimate of the expectation. Two
-policies compared on it are paired on the same seeds. wind_turbine's value
-comes from turbulence through kinked costs (rainflow cycles, pitch travel,
-lost power), where no variance trick measured better than about 1x, so its
-`auto` is this mode: its value on the 60 published scoring seeds, exact for
-those episodes. As an estimate of the expected value it carries its
-`sample_se`: about ±17 % per scenario on the plant before its re-freeze. For
-the expectation itself, use `method="mc"`: about 3 000 episodes for 1 % on
-that plant. Every task offers the mode; `auto` uses it on wind_turbine only, since the
-others reach under 1 % of their expectation in seconds to minutes. These
-wind_turbine figures describe the plant before its re-freeze (2026-12-06, at
-most one trip per window); its figures on the re-frozen plant are being
-measured, and its `auto` method may move to `"mc"` once they are in.
+scoring seeds (the task record's, 200 to 209 in every scenario), the number
+`tg.score` and the card report. The seed-set value is exact for those
+episodes, so `se` is 0; `sample_se` is what the value would carry as an
+estimate of the expectation. Two policies compared on the seed set are paired
+on the same seeds. As an estimate of the
+expected value, ten seeds can be far off: on wind_turbine, a null policy's
+seed-set value lies 24 % below its value from 8 192 MC episodes, 3.3 of its
+`sample_se` (value-oracle bench, 2026-12-25). Every task offers the mode, and no
+task's `auto` takes the mode: every task reaches 1 % of the task's expectation
+in seconds to minutes.
 
-**cement_kiln** runs plain MC. Its reset lines the kiln out with a
-4,000-step march, which a scripted reset would unroll, and RQMC could gain
-1.3x at most: the spread between reset states, from `values_at` at 128 of
-them, is a quarter to a third of the whole. MC reaches 1 % of the value in
+**cement_kiln** runs plain MC. The task's reset lines the kiln out with a
+4,000-step march that a scripted reset would unroll, and RQMC could gain 1.3x
+at most: the spread between reset states, from `values_at` at 128 reset
+states, is a quarter to a third of the whole. MC reaches 1 % of the value in
 about 50 episodes, a few seconds once compiled; the first compile takes about
 7 minutes on two cores.
 
 **The Extra tasks** boiler_drum, four_tank and battery are not scored, but
-their values are certified the same way, on references frozen from their
-charter's kept rung (the boiler's cascade, a PI on the other two). On the
-boiler and on four_tank an episode is fixed by its reset, so RQMC does the
-work; the boiler's first compile takes about 12 minutes on two cores.
+the Extra tasks' values are certified the same way, on references frozen from each
+task's charter's kept rung (the boiler's cascade, a PI on the other two). On the
+boiler and on four_tank an episode is fixed by the episode's reset, so RQMC
+does the work; the boiler's first compile takes about 12 minutes on two cores.
 `value_at(..., replay_seed=i)` (formerly `seed_set=i`) replays exactly the rest of seed `i`'s own episode;
-it is that path's remaining cost, not an expectation, so check critics with
-the default MC instead.
+the replay gives that path's remaining cost, not an expectation, so check
+critics with the default MC instead.
 
-**A held reading.** RQMC scripts the reset's draws, its reading noise among
-them, and that breaks a reading the plant holds between samples. glass_furnace
-holds two: its batch line, sampled every 30 min, and its gas chromatograph's
-heating value, every 4 min. So its `auto` is MC until that is fixed: 8 to 15
-episodes give 1 % of a scenario's value (`glass_furnace-v7`, 4 096 episodes a
-scenario). Its RQMC and pairs figures in the table were measured on
-`glass_furnace-v6`, before the chromatograph.
+As a guide, 1 024 episodes of the reactor's reference take about 3 minutes
+per scenario on two CPU cores, and of cstr a few seconds. The heading, circle
+and figure-8 tasks run on the tasks' shipped experts, frozen as the tasks'
+references for the comparison.
 
-The figures come from `scripts/certified_compare.py` (the reference, 1 024
-episodes each way, per scenario) and `scripts/certified_anti_compare.py` (256
-episodes, pairs counted as two rollouts), measured again on 2026-12-08 after the
-reset's fix (it observes its own state). As a guide, 1 024 episodes of the reactor's
-reference take about 3 minutes per scenario on two CPU cores, and of cstr a few
-seconds. The 3D aircraft's ran at 256 episodes each way: past a few hundred,
-one call stalls XLA compiling the episodes' keys. The heading, circle and
-figure-8 run on their shipped experts, frozen as their references for this.
-
-## What it cannot tell you
+## What a certified value cannot tell you
 
 - **Rare events.** A standard error is honest only if the episodes saw the
   events that carry the cost. A trip that happens once in ten thousand episodes
   but costs a thousand times an ordinary one is missed by a thousand episodes,
-  and the error bar does not show it. Watch `v.trip_rate`, the share of
-  rollouts that tripped. wind_turbine before its re-freeze was such a case:
-  about one window in a thousand held a cascade of overspeed trips that
-  carried most of its value. The re-frozen plant allows at most one trip per
-  window; how certifiable its value is now is being measured.
-- **Slow policies.** An MPC that takes hours an episode is out of reach. Its
-  lines stay on the task card's seeds.
+  and the error bar does not show the trip. Watch `v.trip_rate`, the share of
+  rollouts that tripped. wind_turbine before the plant's re-freeze was such a
+  case: about one window in a thousand held a cascade of overspeed trips that
+  carried most of the task's value. The re-frozen plant allows at most one
+  trip per window, and the task's reference tripped in none of 1 024 episodes
+  per scenario (2026-12-25).
+- **A noisy error.** At 8 replicates an RQMC error has 7 degrees of freedom,
+  so one call's `se` may be half or twice the truth; the `t` interval allows
+  for the error's own noise on average. Where a few episodes cost far more than the rest, one
+  call's `se` scatters further: on cstr's reference, RQMC errors at 1 024
+  episodes spread over ten times across seeds (value-oracle bench,
+  2026-12-25). Where a decision rests on one interval, raise `replicates` or
+  repeat the call on another `seed`.
+- **Slow policies.** An MPC that takes hours an episode is out of reach. Such
+  a policy's lines stay on the task card's seeds.

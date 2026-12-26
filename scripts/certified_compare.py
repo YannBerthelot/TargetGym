@@ -3,6 +3,8 @@ reference, per scenario, at equal rollouts, with the uncertainty of each
 comparison.
 
     python scripts/certified_compare.py cstr --episodes 1024 --out DIR
+    python scripts/certified_compare.py --table evidence/certified_compare \
+        --write docs/certified-evaluation.md
 
 Runs, per scenario, ``"mc"`` on ``episodes`` episodes, ``"rqmc"`` on as many
 in ``replicates`` replicates, ``"rqmc+anti"`` on half as many pairs (the same
@@ -24,14 +26,18 @@ heavy-tailed cost, such as a rare trip, widens the truth beyond them. A factor
 holds at the budget it was measured at: an RQMC error need not fall as one
 over the square root of the episodes. ``pick`` applies the rule
 docs/certified-evaluation.md states: a method replaces a simpler one only when
-the whole interval of its gain over that one lies above 1. The script resumes: a method already in the output is
-not run again.
+the whole interval of its gain over that one lies above 1. The script
+resumes: a method already in the output is not run again. ``--table`` prints
+the table docs/certified-evaluation.md shows from a folder of outputs (the
+committed ones are in evidence/certified_compare); with ``--write`` it puts
+the table into that page between its markers (``MARKERS``).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import pathlib
 import time
@@ -61,7 +67,9 @@ def pick(row: dict, methods: list[str]) -> str:
     within what was measured."""
 
     def above(f):
-        return f is not None and f.get("interval") is not None and f["interval"][0] > 1.0
+        return (
+            f is not None and f.get("interval") is not None and f["interval"][0] > 1.0
+        )
 
     factors = row["factors"]
     best = "rqmc" if above(factors.get("rqmc over mc")) else "mc"
@@ -71,6 +79,64 @@ def pick(row: dict, methods: list[str]) -> str:
         if m.startswith("rqmc+") and above(factors.get(f"{m} over {best}"))
     ]
     return max(better)[1] if better else best
+
+
+NAMES = {"rqmc+anti": "pairs", "rqmc+kl": "KL", "rqmc+kl+anti": "KL + pairs"}
+#: Where the table sits in the docs page.
+MARKERS = ("<!-- gains table: start -->\n\n", "\n<!-- gains table: end -->")
+
+
+def _num(x: float, digits: int = 2) -> str:
+    """``x`` to ``digits`` significant figures, thousands spaced."""
+    if x >= 10**digits:
+        return f"{round(x, digits - len(str(int(x)))):,.0f}".replace(",", " ")
+    return f"{float(f'{x:.{digits}g}'):g}"
+
+
+def _gain(f) -> str:
+    lo, hi = f["interval"]
+    return f"{_num(f['estimate'])} [{_num(lo)}, {_num(hi)}]"
+
+
+def table(folder) -> str:
+    """The markdown table of every output in ``folder``: per task and scenario,
+    its weight, ``certified.AUTO``'s method (with the rule's pick beside it
+    where the two differ), each RQMC method's gain over MC with its 95 %
+    interval, and the MC episodes a 1 % error takes."""
+    from target_gym import certified
+
+    found = {
+        p.stem: json.loads(p.read_text()) for p in pathlib.Path(folder).glob("*.json")
+    }
+    order = [t for t in certified.AUTO if t in found] + sorted(
+        set(found) - set(certified.AUTO)
+    )
+    rows = [
+        "| Task | Scenario | Weight | `auto` | RQMC over MC | Refinements over MC | MC episodes for 1 % |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for task in order:
+        d = found[task]
+        name = task if d["episodes"] == 1024 else f"{task} ({d['episodes']})"
+        for s, row in d["scenarios"].items():
+            auto = certified._method(task, "auto", s)
+            cell = f"{auto}" if auto == row["pick"] else f"{auto} (rule: {row['pick']})"
+            f = row["factors"]
+            if f["rqmc over mc"].get("interval") is None:
+                gains, refine, need = "costs the same every episode", "", "-"
+            else:
+                gains = _gain(f["rqmc over mc"])
+                refine = "; ".join(
+                    f"{NAMES[k.split(' over ')[0]]} {_gain(v)}"
+                    for k, v in f.items()
+                    if k.endswith(" over mc") and k != "rqmc over mc"
+                )
+                need = _num(max(math.ceil(row["mc for 1 %"]["episodes"]), 1))
+            rows.append(
+                f"| {name} | {s} | {row['weight']:.2g} | {cell} | {gains} | {refine} | {need} |"
+            )
+            name = ""
+    return "\n".join(rows) + "\n"
 
 
 def _progress(done: int, total: int) -> None:
@@ -83,11 +149,24 @@ def _progress(done: int, total: int) -> None:
 
 def main() -> None:
     a = argparse.ArgumentParser()
-    a.add_argument("task")
+    a.add_argument("task", nargs="?")
+    a.add_argument("--table", metavar="FOLDER")
+    a.add_argument("--write", metavar="DOC")
     a.add_argument("--episodes", type=int, default=1024)
     a.add_argument("--replicates", type=int, default=32)
     a.add_argument("--out", default=".")
     a = a.parse_args()
+    if a.table:
+        text = table(a.table)
+        if a.write is None:
+            print(text, end="")
+            return
+        doc = pathlib.Path(a.write)
+        page = doc.read_text()
+        start, end = MARKERS
+        i, j = page.index(start) + len(start), page.index(end)
+        doc.write_text(page[:i] + text + page[j:])
+        return
 
     import target_gym as tg
     from target_gym import certified

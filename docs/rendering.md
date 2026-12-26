@@ -4,10 +4,6 @@ Every environment draws a **control-room dashboard**, not a plot. A frame shows
 both what the controller measures and what it is actually up against, which is
 what makes the clips worth watching rather than decorative.
 
-One environment has no clip yet: `overhead_crane` has no `save_video` in
-0.9.0, and the crane's clip comes with the task's next version
-([Known limits](known-limits.md#clips)).
-
 ## Render one episode
 
 Writing a video needs moviepy, and drawing an aircraft needs pygame. Both come

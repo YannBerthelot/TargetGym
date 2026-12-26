@@ -38,59 +38,64 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-#: The estimator measured best per task and scenario on tg.score's own cost
-#: (scripts/certified_compare.py, certified_anti_compare.py). wind_turbine's
-#: expected cost is set by rare trip cascades that RQMC's few replicates can
-#: miss, so it is reported on its record's seeds. glass_furnace stays on MC:
-#: RQMC's scripted reset breaks a held reading, and glass holds its batch line
-#: between 30 min samples and its gas chromatograph's heating value between
-#: 4 min results.
+#: The estimator measured best per task and scenario on tg.score's own cost,
+#: by the rule docs/certified-evaluation.md states ("How many episodes"), from
+#: the outputs of scripts/certified_compare.py in evidence/certified_compare
+#: (2026-12-25: each task's reference, 1 024 rollouts per method, 32
+#: replicates; 256 rollouts on the 3D aircraft). A scenario that costs the same
+#: on every episode stays on MC. tests/certified/test_compare_script.py holds
+#: AUTO to those outputs.
 AUTO = {
-    "wind_turbine": "seed_set",
+    # The owner's call ahead of the data (2026-12-25): MC, which reaches 1 %
+    # within a minute per scenario on the re-frozen plant, never tripped in
+    # 1 024 episodes per scenario. Before its re-freeze, rare trip cascades
+    # kept it on its record's seeds.
+    "wind_turbine": "mc",
     "cstr": "rqmc",
     "reactor": "rqmc",
     "hvac": "rqmc+kl",
     "distillation": {"normal": "rqmc+anti", "*": "rqmc"},
-    "glass_furnace": "mc",
+    # Since the scripted reset reads its own state (2026-12-07), RQMC keeps
+    # glass's held readings, but gains only on pull_down.
+    "glass_furnace": {"pull_down": "rqmc", "*": "mc"},
     "overhead_crane": "rqmc",
-    "plane3d_racetrack": "rqmc",
+    "plane3d_racetrack": {
+        "worst_zone": "rqmc+anti",
+        "low_hold_wind": "rqmc+anti",
+        "design_wind_low": "rqmc+anti",
+        "*": "rqmc",
+    },
     "plane3d_heading": "rqmc",
     "plane3d_circle": "rqmc",
     "plane3d_figure8": "rqmc",
     "plane": {
-        "calm": "rqmc",
-        "severe_zone": "rqmc",
-        "wave_headwind_loss": "rqmc",
-        "*": "rqmc+anti",
+        "worst_zone": "rqmc+anti",
+        "long_zone": "rqmc+anti",
+        "heavy_high": "rqmc+anti",
+        "light_low": "rqmc+anti",
+        "*": "rqmc",
     },
     "plane_energy": "rqmc+anti",
     "plane_sine": "rqmc",
     "patrol": "rqmc",
     "patrol_range_bearing": "rqmc",
-    # The reset holds a third of the variance at most (values_at on 128 reset
-    # states, 2026-12-07), so RQMC gains 1.3x at best; MC reaches 1 % in 50.
+    # Not measured: its reset lines the kiln out with a 4 000-step march that a
+    # scripted reset would unroll, and the reset holds a third of the variance
+    # at most (values_at on 128 reset states, 2026-12-07), so RQMC gains 1.3x
+    # at best; MC reaches 1 % in 50 episodes.
     "cement_kiln": "mc",
-    # unstable_cstr (bob, 2026-12-07): RQMC is worth 1.8 to 4.5 MC rollouts on
-    # its events; its normal day cost nothing in 1 024 episodes either way.
-    # Antithetic pairs 0.6 to 2.5x, inside 8 replicates' noise: not used.
-    "unstable_cstr": "rqmc",
-    # ph_neutralization (bob, 2026-12-07): RQMC is worth 1.2 to 2.9 MC rollouts;
-    # antithetic pairs over it 7.1x on normal days, 12.3x on bad days (the
-    # probes' noise cancels in a pair) and 1.8x on buffer loss.
-    "ph_neutralization": "rqmc+anti",
-    # compressor_surge (bob, 2026-12-07): RQMC is worth 9.7 to 90 MC rollouts;
-    # antithetic pairs over it 4.7x on normal days, 1.2x on slow approaches
-    # and 0.18x on fast ones.
+    "unstable_cstr": {"normal": "mc", "*": "rqmc"},
+    "ph_neutralization": {"bad_day": "rqmc", "*": "rqmc+anti"},
     "compressor_surge": {"normal": "rqmc+anti", "*": "rqmc"},
-    # An episode is fixed by its reset (the readings' noise is keyed there), and
-    # RQMC beats MC 1.7x; mirrored pairs lose (0.7x) (2026-12-07).
     "four_tank": "rqmc",
-    # No step noise: an episode is fixed by its reset. RQMC beats MC 12 to 210x
-    # on the costed scenarios; normal and low-load days cost exactly 0.
-    "boiler_drum": "rqmc",
-    # RQMC beats MC 2.7 to 38x; mirrored pairs gain 4.8 and 21x more on the
-    # price days and lose on the others (2026-12-07).
-    "battery": {"price spike": "rqmc+anti", "negative price": "rqmc+anti", "*": "rqmc"},
+    "boiler_drum": {"normal": "mc", "low_load": "mc", "*": "rqmc"},
+    "battery": {
+        "normal": "mc",
+        "wrong estimate": "mc",
+        "price spike": "rqmc+anti",
+        "negative price": "rqmc+anti",
+        "*": "rqmc",
+    },
 }
 __all__ = [
     "AUTO", "Episodes", "Evaluator", "Plant", "Policy", "SLOW_NOISE",
@@ -430,8 +435,20 @@ def _inert(d) -> bool:
 @contextlib.contextmanager
 def _flagging_observations(env):
     """Within the block, draws made inside ``env.get_obs`` (called as
-    ``self.get_obs``) are logged with ``obs`` true. An env whose instance
-    takes no attribute flags nothing."""
+    ``self.get_obs``), or inside the ``get_obs`` of an environment ``env``
+    wraps as ``inner`` (a transfer plant), are logged with ``obs`` true. An
+    env whose instance takes no attribute flags nothing."""
+    with contextlib.ExitStack() as stack:
+        seen = set()
+        while env is not None and id(env) not in seen:
+            seen.add(id(env))
+            stack.enter_context(_flagging_one(env))
+            env = vars(env).get("inner") if hasattr(env, "__dict__") else None
+        yield
+
+
+@contextlib.contextmanager
+def _flagging_one(env):
     method = type(env).get_obs
     had = "get_obs" in vars(env) if hasattr(env, "__dict__") else False
 
@@ -679,21 +696,27 @@ def _grouped(values: dict) -> dict | None:
     together, so the replicates are independent; under MC (and on a seed set),
     episode ``i`` of each meets the same seed, so with ``r`` the fewest
     episodes, block ``j`` gathers each value's episodes ``i = j mod r``, on
-    seeds no other block meets."""
+    seeds no other block meets. A value equal on every block (a scenario
+    that costs the same on every episode) adds only a constant, so it lines
+    up with any others, whatever its method."""
     if any(v.blocks is None for v in values.values()):
         return None
-    families = {_family(v.method) for v in values.values()}
+    blocks = {k: np.asarray(v.blocks, float) for k, v in values.items()}
+    varying = {k for k, b in blocks.items() if np.ptp(b) > 0}
+    if not varying:
+        varying = set(values)
+    families = {_family(values[k].method) for k in varying}
     if len(families) > 1:
         return None
-    sizes = [len(v.blocks) for v in values.values()]
+    sizes = [blocks[k].size for k in varying]
     r = min(sizes)
     if r < 2 or any(n % r for n in sizes):
         return None
     if families == {"rqmc"} and len(set(sizes)) > 1:
         return None
     return {
-        k: np.asarray(v.blocks, float).reshape(-1, r).mean(axis=0)
-        for k, v in values.items()
+        k: b.reshape(-1, r).mean(axis=0) if k in varying else np.full(r, b[0])
+        for k, b in blocks.items()
     }
 
 
@@ -906,16 +929,23 @@ def _signature(log) -> tuple:
     return tuple((d["kind"], d["size"], bool(d["inert"])) for d in log)
 
 
-def _check_draws(design_log, plant_logs) -> None:
-    """Refuses a plant whose reset makes other draws than the design's: RQMC
-    pairs the two through the same points on the same draws."""
-    want = _signature(design_log)
+def _joint_draws(design_log, plant_logs) -> list[dict]:
+    """The draws the design model and its plants share under RQMC, which
+    pairs them through the same points on the same draws: each draw inert only
+    where it is inert on the design and on every plant (a plant that keeps the
+    reset's reading in its memory makes a draw live that the design ignores).
+    Refuses a plant whose reset makes draws of other kinds or sizes."""
+    want = [(d["kind"], d["size"]) for d in design_log]
     for i, log in enumerate(plant_logs):
-        if _signature(log) != want:
+        if [(d["kind"], d["size"]) for d in log] != want:
             raise ValueError(
                 f"plant {i}'s reset makes other draws than the design model's, "
                 "so RQMC cannot pair them: run it with method='mc'"
             )
+    return [
+        dict(d, inert=bool(d["inert"]) and all(log[k]["inert"] for log in plant_logs))
+        for k, d in enumerate(design_log)
+    ]
 
 
 class Episodes(NamedTuple):
@@ -951,7 +981,13 @@ def sample(
     method = _method(task, method, scenario)
     if "+" in method:
         raise ValueError(f"sample runs mc, rqmc or seed_set, not {method!r}")
-    policy = _compiled(policy)
+    kw = dict(episodes=episodes, replicates=replicates, seed=seed)
+    return _sample(task, _compiled(policy), scenario, plant, method, None, **kw)
+
+
+def _sample(task, policy, scenario, plant, method, log, *, episodes, replicates, seed):
+    """:func:`sample` on a resolved method, RQMC's points laid on ``log``'s
+    live draws (the run's own draws when None)."""
     run, draws = _episodes(task, scenario, policy, plant)
     if method == "seed_set":  # the record's seeds, exact for those episodes
         c, t = run(None, list(seed_set(task)))
@@ -960,7 +996,7 @@ def sample(
         u, seeds = _draw(0, "mc", episodes, replicates, seed)
         c, t = run(None, seeds)
         return Episodes(np.asarray(c, float), np.asarray(t), "mc", replicates, seed, ())
-    log = draws()
+    log = draws() if log is None else log
     f, dim = _scripted(run, lambda: log)
     c, t = f(*_draw(dim, method, episodes, replicates, seed))
     sign = _signature(log)
@@ -1077,11 +1113,35 @@ def _is_plant(x) -> bool:
     return isinstance(x, transfer.PlantId)
 
 
+def _plant_by_name(gap_fn):
+    """Calls before 0.10.0 passed the plant third, ``gap(task, policy, plant,
+    scenario)``, the scenario by position or by name: rewrite them as
+    ``gap(task, policy, scenario, plant=plant)``, with a DeprecationWarning,
+    before Python binds the arguments."""
+
+    @functools.wraps(gap_fn)
+    def wrapper(task, policy, *args, **kwargs):
+        if args and "plant" not in kwargs and _is_plant(args[0]):
+            import warnings
+
+            warnings.warn(
+                "gap(task, policy, plant, scenario) is deprecated: pass the plant "
+                "as plant=, gap(task, policy, scenario, plant=plant)",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            kwargs["plant"], args = args[0], args[1:]
+        return gap_fn(task, policy, *args, **kwargs)
+
+    return wrapper
+
+
+@_plant_by_name
 def gap(
     task: str,
     policy,
     scenario: str | None = None,
-    *legacy,
+    *,
     plant: Plant | None = None,
     method: str = "auto",
     episodes: int | Mapping[str, int] = 1024,
@@ -1100,21 +1160,6 @@ def gap(
     RQMC. ``episodes``, ``seeds`` and ``jit`` as in :func:`value`; a policy run
     on the host takes ``"mc"`` or ``"seed_set"``, one episode at a time on
     each."""
-    if plant is None and _is_plant(scenario):  # gap(task, policy, plant[, scenario])
-        import warnings
-
-        warnings.warn(
-            "gap(task, policy, plant, scenario) is deprecated: pass the plant as "
-            "plant=, gap(task, policy, scenario, plant=plant)",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        plant, scenario = scenario, (legacy[0] if legacy else None)
-        legacy = legacy[1:]
-    if legacy:
-        raise TypeError(
-            "gap takes task, policy and scenario by position, the rest by name"
-        )
     if plant is None:
         raise TypeError("gap needs the plant: gap(task, policy, scenario, plant=...)")
     method, plant = _seeds_method(method, seeds), _plant(plant)
@@ -1145,8 +1190,9 @@ def gap(
         d, _ = _episodes(task, scenario, pol, None)[0](None, ss)
         diff = np.asarray(h) - np.asarray(d)
         return _on_seeds(diff, t) if seeds is None else _estimate(diff, t, "mc", 1)
+    log = None
     if method.startswith("rqmc"):  # refused before anything runs
-        _check_draws(
+        log = _joint_draws(
             _episodes(task, scenario, pol, None)[1](),
             [_episodes(task, scenario, pol, plant)[1]()],
         )
@@ -1156,10 +1202,10 @@ def gap(
             method=method, episodes=episodes, replicates=replicates,
         )(None, seed=seed)  # fmt: skip
         return out["plants"][0]["gap"].scenarios[scenario]
-    kw = dict(method=method, episodes=episodes, replicates=replicates, seed=seed)
+    kw = dict(episodes=episodes, replicates=replicates, seed=seed)
     return paired(
-        sample(task, pol, scenario, plant=plant, **kw),
-        sample(task, pol, scenario, **kw),
+        _sample(task, pol, scenario, plant, method, log, **kw),
+        _sample(task, pol, scenario, None, method, log, **kw),
     )
 
 
@@ -1708,13 +1754,11 @@ class Evaluator:
             _draw(1, points, self.counts[s], replicates, 0)  # checks the split
         labels = set(self.methods.values())
         self.label = labels.pop() if len(labels) == 1 else "auto"
-        self._programs = {
-            s: (
-                self._build(s, None, theta),
-                self._build(s, self.plants, theta) if self.plants else None,
-            )
-            for s in self.scenarios
-        }
+        self._logs = {}  # under RQMC with plants: the draws they share
+        self._programs = {}
+        for s in self.scenarios:
+            hidden = self._build(s, self.plants, theta) if self.plants else None
+            self._programs[s] = (self._build(s, None, theta), hidden)
 
     def _stack(self, scenario, plants):
         """``(env, P, a, b, T, stock, credit, keyed)`` for ``plants`` in one
@@ -1733,9 +1777,15 @@ class Evaluator:
                 )
         if self.modes[scenario][0] == "rqmc":
             d_env, d_params = _to_go(self.task, scenario, None)[:2]
-            _check_draws(
+            log = _joint_draws(
                 reset_draws(d_env, d_params), [reset_draws(q[0], q[1]) for q in parts]
             )
+            built = self._logs.setdefault(scenario, log)
+            if any(b["inert"] and not d["inert"] for b, d in zip(built, log)):
+                raise ValueError(
+                    "these plants use reset draws the evaluator was built to hold "
+                    "fixed: build an Evaluator with them"
+                )
         P = jax.tree.map(lambda *x: jnp.stack(x), *[q[1] for q in parts])
         return (env, P) + parts[0][2:]
 
@@ -1747,7 +1797,9 @@ class Evaluator:
         else:
             env, P, a, b, T, stock, credit, keyed = self._stack(scenario, plants)
         one_params = P if plants is None else jax.tree.map(lambda x: x[0], P)
-        log = reset_draws(env, one_params) if points == "rqmc" else []
+        log = []
+        if points == "rqmc":
+            log = self._logs.get(scenario) or reset_draws(env, one_params)
         width = max(1, sum(d["size"] for d in log))
         live = [d["start"] + k for d in log if not d["inert"] for k in range(d["size"])]
         extra, slow = 0, None

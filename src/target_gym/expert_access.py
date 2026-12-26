@@ -11,10 +11,13 @@ up is not part of what an environment is.
 
 The same holds for drawing: ``render`` falls back to the task package's
 ``rendering`` module, which the fingerprint skips, for an environment that
-defines no ``render`` of its own.
+defines no ``render`` of its own, and ``save_video`` (``SavesVideo``) comes
+from here, so every task films without a mixin in its hashed modules.
 """
 
 import warnings
+
+from target_gym.video import SavesVideo
 
 
 def _deprecated(old: str, new: str) -> None:
@@ -25,7 +28,7 @@ def _deprecated(old: str, new: str) -> None:
     )
 
 
-class RegistryExperts:
+class RegistryExperts(SavesVideo):
     """``make_pid`` and ``make_mpc`` resolved through the registry.
 
     An environment class sets ``registry_name`` and gets the same controllers

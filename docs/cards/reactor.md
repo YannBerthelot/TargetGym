@@ -10,7 +10,7 @@ A pressurized water reactor operator follows the day's load plan with the contro
 
 ## The score
 
-The cost is in USD, averaged over a 7-day run of 20160 steps, charged once for what the store lost and credited for what it gained (`stored_value`). The score is the saving over the expert, 1 - J / J_expert, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
+The cost is in USD, averaged over a 7-day run of 20160 steps, charged once for what the store lost and credited for what it gained (`stored_value`). The score is the saving over the reference, 1 - J / J_reference, where J weights each scenario's mean cost by its share of operating time, on the scoring seeds 200 to 209 (`tg.score`).
 
 | Scenario | Weight | What it is |
 |---|---|---|
@@ -21,9 +21,9 @@ The cost is in USD, averaged over a 7-day run of 20160 steps, charged once for w
 
 ## Baselines
 
-The expert is the task's shipped controller, frozen as its reference.
+The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `c8289a8bbd` (reactor-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `c8289a8bbd` (reactor-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 40 for a line on every seed (4 scenarios of 10 seeds) and of 1200 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (USD a step) | Saving | Interval | `baseload` | `edf_daily` | `krsko_slow` | `fast_return` | Trips |
 |---|---|---|---|---|---|---|---|---|
@@ -37,6 +37,8 @@ PPO trained 30 runs of 204,800 steps in 179 s on 24 cores (cpu, JAX 0.11.2, ajax
 
 SAC trained 30 runs of 204,800 steps in 16936.3 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
+The record does not name the Python and the JAX its lines ran on.
+
 Where the saving comes from: each cost term's mean a step, in USD, each scenario weighted as J weights it (each cost term of the env's reward summed over the recorded runs, the reference compiled and the MPC on the host as tg.score runs them, seeds 200 to 209, at commit e2b451b6 on the machine that recorded the MPC line, pinned to the same 90 cores). Each column sums to its line's recorded J, to within 0.5 %.
 
 | Term | Expert (the frozen reference) | MPC on the observation | Share of the saving |
@@ -49,7 +51,7 @@ Where the saving comes from: each cost term's mean a step, in USD, each scenario
 | End charge | 0.0033 | 0.00105 | +0.7 % |
 | Total | 0.4582 | 0.1438 | +100.0 % |
 
-The room, the best line's saving over the expert, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+The room, the best line's saving over the reference, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
 ## Prices
 
