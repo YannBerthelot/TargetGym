@@ -156,7 +156,8 @@ remaining cost from each state, under a given policy. Compare a learned critic
 with these values, in units of the standard error where the standard error is
 not zero. In the example every standard error is 0: from a given state, the
 `normal` scenario of `cstr` runs the same episode every time, so the example
-prints the critic's error itself. At the reset the policy's memory is the
+prints the critic's error itself, then the mean error with its standard error over
+the states. At the reset the policy's memory is the
 one `policy.reset()` gives, and `values_at` assumes that memory by default. Away from the
 reset, pass the policy's memory at each state as `memory=`: on some tasks the
 reset memory moves the value a long way.
@@ -179,8 +180,12 @@ def critic(o):  # your value function on the observation; here a constant
     return 0.0
 
 
-for o, v in zip(obs, values):
-    print(f"V = {v.mean:.4f} +- {v.se:.4f}, critic error {critic(o) - v.mean:+.4f}")
+errors = [critic(o) - v.mean for o, v in zip(obs, values)]
+for v, e in zip(values, errors):
+    print(f"V = {v.mean:.4f} +- {v.se:.4f}, critic error {e:+.4f}")
+mean = sum(errors) / len(errors)
+sd = (sum((e - mean) ** 2 for e in errors) / (len(errors) - 1)) ** 0.5
+print(f"mean error {mean:+.4f} +- {sd / len(errors) ** 0.5:.4f} over the states")
 ```
 
 The value conditions on the whole simulator state, hidden parts included.
