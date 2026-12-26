@@ -216,13 +216,14 @@ def my_policy(obs):  # your controller: observation in, action out
 
 report = transfer.evaluate("cstr", my_policy, split="dev", level=1,
                            scenario="normal", method="mc", episodes=4)
-saving, low, high = report["saving"]
-print(f"saving over the reference: {saving:+.1%} [{low:+.1%}, {high:+.1%}]")
+s = report["saving"]  # over the family of dev plants
+print(f"saving over the reference: {s.mean:+.1%} [{s.low:+.1%}, {s.high:+.1%}], df {s.df}")
 print(f"mean trip rate over the plants: {report['trip_rate']:.3f}")
 ```
 
 The number to report is `report["saving"]`, the policy's saving over the
-reference across the plants with its 95 % interval, given with the split and
+reference across the plants with its 95 % Student t interval (`mean`,
+`se`, `df`, `low`, `high`), given with the split and
 the level and with the trip rate beside it. The example runs one scenario on
 a few episodes to stay quick. For a paper, drop `scenario`, `method` and
 `episodes`: the call then runs the whole suite on the settings of the task's

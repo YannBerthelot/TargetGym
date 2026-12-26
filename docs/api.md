@@ -91,7 +91,7 @@ print(len(REGISTRY), "environments in", len(GROUPS), "groups")
 | `target_gym.render_kit` | The dashboard toolkit. Stable enough to build on, but its primitives are still moving. |
 | `target_gym.utils` | Small numeric helpers. Video writing lives in `target_gym.video`. |
 | `target_gym.benchmark` | One policy interface and a paired runner over every task (`Policy`, `TaskInfo`, `run_policy`, `run_policy_on_benchmark`, `shipped_policy`). `run_policy` is the one rollout loop, and `episode_keys` its key convention: a fresh key every step. New; its `TaskInfo.extras` conventions are still settling with its first downstream user. |
-| `target_gym.certified` | New in 0.8.0 ([Certified values](certified-evaluation.md)). `value(task, policy, scenario=None)`, a policy's expected cost per step with its standard error, as a `Value`; `gap(task, policy, scenario, plant=plant)`, the sim-to-real gap on a hidden plant; `combine`, `ratio` and `across`, a weighted sum, a ratio and a mean over sampled plants of values, each with its error; `value_at` and `values_at`, the value of one simulator state or a batch of them; `Evaluator` and `StateEvaluator`, the same quantities compiled once for probes during training, on a `Policy` with weights; `sample`, `estimate`, `paired` and `suite`, the steps `value` and `gap` are built from. Its estimators may still change. |
+| `target_gym.certified` | New in 0.8.0 ([Certified values](certified-evaluation.md)). `value(task, policy, scenario=None)`, a policy's expected cost per step with its standard error, as a `Value`; `gap(task, policy, scenario, plant=...)`, the sim-to-real gap on a hidden plant; `value_at` and `values_at`, the value of one simulator state or a batch of them; `Evaluator` and `StateEvaluator`, the same quantities compiled once for probes during training, on a `Policy` with weights; `sample`, `joint_draws`, `estimate`, `paired` and `suite`, the steps `value` and `gap` are built from; `combine`, `ratio` and `across`, errors of sums, ratios (a saving) and family means of values; `window` and `differential`, to compare a state's value with a critic's. Its estimators may still change. |
 | `target_gym.v1` | The frozen tasks ([Citing a result](#citing-a-result)). `gym_id(task)`, the ID a result cites; `frozen()`, every frozen task's manifest; `manifest(task)`, the task's parts in the current tree; `record(task)`, the task's recorded lines; `make(task, scenario)`, the frozen task as a Gymnasium environment, the same environment `gymnasium.make("TargetGym/<task>-v1")` gives; `superseded()`, the manifests of retired versions; `TaskRetired`, the error `gymnasium.make` raises on a retired ID, naming the version that replaced it ([Known limits](known-limits.md#stability)). |
 | `target_gym.scaled` | Observations mapped to [-1, 1] by each entry's documented range, and rewards divided to order one, for training ([Scaled observations](getting-started.md#scaled-observations-and-rewards)). `ScaledEnv(name)` wraps a task; `raw_policy(name, policy)` turns a policy trained on scaled observations back into one that `score` and `score_policy` take; `scale_obs(name, obs)` and `unscale_obs(name, z)` convert one observation each way. The ranges may still move as the learned lines are recorded again. |
 | `target_gym.charter` | Only the module's seed sets are public: `ANCHOR_SEEDS` (200 to 209), the scoring seeds `score` runs on, and `VALIDATION_SEEDS` (300 to 349), where checkpoints and hyperparameters are chosen, never on the scoring seeds. `FLAGSHIP` is also `tg.FLAGSHIP`. The rest of the module is the machinery the records were taken with. |
@@ -222,16 +222,20 @@ The code's own docstrings for the front door, the registry's `EnvSpec`,
         - values_at
         - Evaluator
         - StateEvaluator
+        - StateValues
         - Policy
         - Value
         - Plant
         - sample
+        - joint_draws
         - estimate
         - paired
         - suite
         - combine
         - ratio
         - across
+        - window
+        - differential
         - Episodes
 
 ### The transfer track

@@ -42,8 +42,10 @@ import numpy as np
 #: by the rule docs/certified-evaluation.md states ("How many episodes"), from
 #: the outputs of scripts/certified_compare.py in evidence/certified_compare
 #: (2026-12-25: each task's reference, 1 024 rollouts per method, 32
-#: replicates; 256 rollouts on the 3D aircraft). A scenario that costs the same
-#: on every episode stays on MC. tests/certified/test_compare_script.py holds
+#: replicates, so nets of 32 points against value's default of 128; 256
+#: rollouts on the 3D aircraft). The gains' intervals take the F law, which
+#: assumes normal costs; the docs state the limits of that assumption. A
+#: scenario that costs the same on every episode stays on MC. tests/certified/test_compare_script.py holds
 #: AUTO to those outputs.
 AUTO = {
     # The owner's call ahead of the data (2026-12-25): MC, which reaches 1 %
@@ -101,7 +103,7 @@ __all__ = [
     "AUTO", "Episodes", "Evaluator", "Plant", "Policy", "SLOW_NOISE",
     "StateEvaluator", "StateValues", "Value", "across", "combine", "differential",
     "estimate", "gap", "ratio",
-    "integrate", "mirrored", "paired", "reset_draws", "sample", "scripted_draws",
+    "integrate", "joint_draws", "mirrored", "paired", "reset_draws", "sample", "scripted_draws",
     "scripted_reset", "seed_set", "suite", "value", "value_at", "values_at",
     "weights", "window",
 ]  # fmt: skip
@@ -183,8 +185,19 @@ def _check_count(n: int) -> None:
         )
 
 
+#: The largest ``seed``: a ``jax.random.PRNGKey`` holds 32 bits a word, and a
+#: seed past ``2**32`` would wrap, differently on each path.
+MAX_SEED = (2**32 - FIRST_SEED) // SEED_STRIDE - 1
+
+
+def _check_seed(seed: int) -> None:
+    if not 0 <= int(seed) <= MAX_SEED:
+        raise ValueError(f"seed={seed}: the seed lies in [0, {MAX_SEED}]")
+
+
 def _seeds(seed: int, start: int, n: int) -> list[int]:
     _check_count(int(start) + int(n))
+    _check_seed(seed)
     base = FIRST_SEED + SEED_STRIDE * int(seed) + int(start)
     return list(range(base, base + n))
 
@@ -203,6 +216,7 @@ def _points(dim: int, n: int, seed: int, replicate: int) -> np.ndarray:
 def _draw(dim: int, method: str, episodes: int, replicates: int, seed: int):
     """``(u, seeds)``: the points (None when ``dim`` is 0) and one fresh seed per
     episode, for ``method``."""
+    _check_seed(seed)
     if method == "mc":
         rng = np.random.default_rng([int(seed), 0])
         u = rng.random((episodes, dim)) if dim else None
@@ -805,7 +819,10 @@ def ratio(num: Value, den: Value) -> Value:
     ``df`` one less than the blocks. A saving over a reference is ``1 -
     ratio(policy, reference)``, both run on the same ``seed``. Without aligned
     blocks the error is the bound ``(se_n + |q| se_d) / |mean(d)|``. The result
-    keeps the linearised blocks ``q + z_r``, so it combines further."""
+    keeps the linearised blocks ``q + z_r``, so it combines further. A
+    ``den`` whose mean is 0 is refused (ValueError)."""
+    if den.mean == 0:
+        raise ValueError("the ratio's denominator costs 0: no ratio to take")
     q = num.mean / den.mean
     seeds_only = num.method == den.method == "seed_set"
     g = _grouped({"n": num, "d": den})
@@ -972,17 +989,36 @@ def sample(
     episodes: int = 1024,
     replicates: int = 8,
     seed: int = 0,
+    draws: list[dict] | None = None,
 ) -> Episodes:
     """``policy``'s episodes in one ``scenario`` of ``task``, on the design
     model or ``plant``. Two calls with the same ``method``, ``episodes``,
     ``replicates`` and ``seed`` run the same points and seeds, so a plant's
-    episodes pair with the design's (:func:`paired`), and one design run serves
-    every plant."""
+    episodes pair with the design's (:func:`paired`). Under RQMC the points
+    lie on the reset's live draws: pass ``draws=joint_draws(task, policy,
+    scenario, plants)`` to the design's call and to every plant's, so that
+    one design run serves every plant even where a plant uses a draw the
+    design ignores (``draws`` is unused under MC and on a seed set)."""
     method = _method(task, method, scenario)
     if "+" in method:
         raise ValueError(f"sample runs mc, rqmc or seed_set, not {method!r}")
     kw = dict(episodes=episodes, replicates=replicates, seed=seed)
-    return _sample(task, _compiled(policy), scenario, plant, method, None, **kw)
+    log = None if draws is None else [dict(d) for d in draws]
+    pol, plant = _compiled(policy), _plant(plant)
+    return _sample(task, pol, scenario, plant, method, log, **kw)
+
+
+def joint_draws(task: str, policy, scenario: str, plants=()) -> list[dict]:
+    """The reset draws ``policy``'s runs on the design model and on every one
+    of ``plants`` share under RQMC, for :func:`sample`'s ``draws``: each draw
+    of the design's reset, held fixed (inert) only where it is inert on the
+    design and on every plant. Refuses (ValueError) a plant whose reset makes
+    draws of other kinds or sizes; run that one with ``method="mc"``."""
+    pol = _compiled(policy)
+    return _joint_draws(
+        _episodes(task, scenario, pol, None)[1](),
+        [_episodes(task, scenario, pol, _plant(p))[1]() for p in plants],
+    )
 
 
 def _sample(task, policy, scenario, plant, method, log, *, episodes, replicates, seed):
@@ -1225,16 +1261,38 @@ def _to_go(task, scenario, plant):
     if task in scoring_runs.PROTOCOLS:
         params = spec.make_test_params()
         params = params if plant is None else plant.apply(params)
+        _check_continuing(task, params)
         s, p = scoring_runs.stream(task, scenario, params=params, env=env)
         T, value = scoring_runs.scored_steps(task), scoring_runs._value(task, s)
         return s, p, 0, T, T, value, scoring_runs.PROTOCOLS[task].edge_credit, False
     params = make_reference(task).params(scenario)
     params = params if plant is None else plant.apply(params)
+    _check_continuing(task, params)
     env = spec.make_env() if env is None else env
     T = int(params.max_steps_in_episode)
     w, ev = evaluation.scored_window(spec, T), evaluation.of(spec)
     stock = None if ev.edge_charge is None else getattr(env, ev.edge_charge)
     return env, params, w.start, w.stop, T, stock, ev.edge_credit, True
+
+
+def _check_continuing(task, params) -> None:
+    """Refuses params whose episodes end at a trip: these paths run every step
+    of the episode and freeze nothing after an end."""
+    if not bool(np.asarray(getattr(params, "continuing", True))):
+        raise ValueError(
+            f"{task}: these params end an episode at a trip (continuing=False); "
+            "the state values and the Evaluator run continuing plants only"
+        )
+
+
+def _check_start_value(task, credit, start_value) -> None:
+    """Refuses ``start_value`` where the edge charge is credited: the charge
+    then reads the state's own store, and the value would be ignored."""
+    if credit and start_value is not None:
+        raise ValueError(
+            f"{task}'s edge charge is credited, so it reads each state's own "
+            "store: start_value has no place there"
+        )
 
 
 def window(task: str, scenario: str) -> tuple[int, int, int]:
@@ -1264,6 +1322,7 @@ def _replay(task, policy, state, obs, t, scenario, memory, plant, seed, start_va
     env, params, a, b, T, stock, credit, keyed = _to_go(task, scenario, plant)
     if not 0 <= t <= T:
         raise ValueError(f"t must lie in [0, {T}]")
+    _check_start_value(task, credit, start_value)
     table = episode_keys(jax.random.PRNGKey(int(seed)), 1, T)[1][:, 0]
     mem = memory
     if memory is None:  # the policy started afresh at this state
@@ -1356,6 +1415,7 @@ class StateEvaluator:
         )
         self.T, self.t_min, self.episodes = T, int(t_min), episodes
         self.stock, self.params, self.population = stock, params, population
+        self.task, self.credit = task, credit
         if not 0 <= self.t_min <= T:
             raise ValueError(f"t_min must lie in [0, {T}]")
         if resample_noise and not hasattr(states, "sensor_key"):
@@ -1444,11 +1504,13 @@ class StateEvaluator:
         state's policy carry (by default the policy starts afresh there).
         ``start_value`` is the store at the window's start, for an uncredited
         edge charge read past the window's start (by default each state's
-        own). The same ``seed``, the same step keys."""
+        own; refused where the charge is credited). The same ``seed``, the
+        same step keys."""
         n, T = self.n, self.T
         t = np.broadcast_to(np.asarray(t, np.int32), (n,))
         if t.min() < self.t_min or t.max() > T:
             raise ValueError(f"t must lie in [{self.t_min}, {T}] for this evaluator")
+        _check_start_value(self.task, self.credit, start_value)
         if self.stock is not None and start_value is None:
             start_value = jax.vmap(self.stock, in_axes=(0, None))(states, self.params)
         start = np.zeros(n, np.float32) if start_value is None else start_value
@@ -1527,7 +1589,9 @@ def value_at(
     the value of handing over to a restarted controller, not of the one that
     ran to ``t``. Where the edge charge is not credited and ``t`` is past the
     window's start, ``start_value`` is the store at the window's start (by
-    default ``state``'s own). It is the value given the whole state, hidden
+    default ``state``'s own); where the charge is credited it is refused
+    (ValueError). Params whose episodes end at a trip (``continuing=False``)
+    are refused too. It is the value given the whole state, hidden
     parts included, the measurement-noise path (``sensor_key``) among them;
     ``resample_noise`` averages over that noise instead.
 
@@ -1696,8 +1760,9 @@ def _keys(seeds) -> np.ndarray:
 
 
 def _evaluator_method(task, method, scenario):
-    """The Evaluator's method: under ``"auto"`` a task reported on its seed set
-    (wind_turbine) runs ``"mc"``, since the Evaluator draws fresh episodes."""
+    """The Evaluator's method: under ``"auto"`` a seed-set pick runs ``"mc"``,
+    since the Evaluator draws fresh episodes (no task's ``auto`` is a seed set
+    since wind_turbine moved to MC on 2026-12-25)."""
     picked = _method(task, method, scenario)
     return "mc" if picked == "seed_set" and method == "auto" else picked
 
@@ -1712,8 +1777,7 @@ class Evaluator:
     reuses the same points and keys, so two checkpoints' values are paired on
     common random numbers. With ``population=P``, ``theta`` carries a leading
     axis of P members, all run in one call. A mapping gives each scenario its
-    own policy. Under ``"auto"``, a task reported on its seed set
-    (wind_turbine) runs ``"mc"``.
+    own policy. Under ``"auto"``, a seed-set pick runs ``"mc"``.
 
     A call returns ``{"design": Value, "scenarios": {s: Value}, "plants":
     [{"value": Value, "gap": Value}]}`` (a list of these with ``population``),
@@ -1755,6 +1819,7 @@ class Evaluator:
         labels = set(self.methods.values())
         self.label = labels.pop() if len(labels) == 1 else "auto"
         self._logs = {}  # under RQMC with plants: the draws they share
+        self._draw_logs = {}  # each reset's draws, by scenario and params
         self._programs = {}
         for s in self.scenarios:
             hidden = self._build(s, self.plants, theta) if self.plants else None
@@ -1776,9 +1841,9 @@ class Evaluator:
                     "(another split or task): build an Evaluator per split"
                 )
         if self.modes[scenario][0] == "rqmc":
-            d_env, d_params = _to_go(self.task, scenario, None)[:2]
             log = _joint_draws(
-                reset_draws(d_env, d_params), [reset_draws(q[0], q[1]) for q in parts]
+                self._reset_draws(scenario, *_to_go(self.task, scenario, None)[:2]),
+                [self._reset_draws(scenario, q[0], q[1]) for q in parts],
             )
             built = self._logs.setdefault(scenario, log)
             if any(b["inert"] and not d["inert"] for b, d in zip(built, log)):
@@ -1788,6 +1853,15 @@ class Evaluator:
                 )
         P = jax.tree.map(lambda *x: jnp.stack(x), *[q[1] for q in parts])
         return (env, P) + parts[0][2:]
+
+    def _reset_draws(self, scenario, env, params):
+        """``reset_draws(env, params)``, run once per scenario and distinct
+        params (a call that swaps plants in meets the same ones again)."""
+        leaves = tuple(np.asarray(x).tobytes() for x in jax.tree.leaves(params))
+        key = (scenario, id(env), jax.tree.structure(params), leaves)
+        if key not in self._draw_logs:
+            self._draw_logs[key] = (env, reset_draws(env, params))
+        return self._draw_logs[key][1]
 
     def _build(self, scenario, plants, theta):
         pol, n = self.policy[scenario], self.counts[scenario]
