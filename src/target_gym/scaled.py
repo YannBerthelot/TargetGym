@@ -42,9 +42,11 @@ SCALES = {
     # Temperatures: the feed at 23 C (296.15 K) to the interlock's 75 C
     # (T_trip 348.15 K); flows in percent of their ranges. Costs are fractions
     # of the nameplate's production per step: a step that makes nothing is 1.
+    # The lab's two samples (cstr-v2), mol/L: none left, to the richer feed's
+    # 1.65 (Caf 1.5 with a 10 % feed rise, cstr/scenarios.py).
     "cstr": Scale(
-        low=(296.15, 296.15, 0.0, 0.0, 296.15),
-        high=(348.15, 348.15, 100.0, 100.0, 348.15),
+        low=(296.15, 296.15, 0.0, 0.0, 296.15, 0.0, 0.0),
+        high=(348.15, 348.15, 100.0, 100.0, 348.15, 1.65, 1.65),
         reward=1.0,
     ),
     # Header and target on the pressure transmitter's 0 to 50 kPa span; flows
