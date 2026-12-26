@@ -19,7 +19,7 @@ env, params = tg.make("plane_energy")
 | Observation space | `Box((12,))` |
 | Tracked variable(s) | altitude (m) |
 | Episode length | 1800 steps of 1 s (30 min) |
-| Cite as | `plane_energy-v11` |
+| Cite as | `plane_energy-v12` |
 | Status | Under review, not scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 
@@ -150,12 +150,12 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `downwash_ratio` | 1 | - |
 | `stabilizer_setting` | 0.02417 | rad |
 | `reward_version` | 2 | - |
-| `e_floor` | 19.812 | m |
-| `e_tol` | 19.812 | m |
+| `e_floor` | 30.48 | m |
+| `e_tol` | 30.48 | m |
 | `tracking_exponent` | 2 | - |
 | `c_hold` | 5.06 | m/s |
 | `running_weight` | 1 | - |
-| `failure_cost` | 377468 | reward |
+| `failure_cost` | 159201 | reward |
 | `restart_steps` | 3600 | steps |
 | `rho_floor_tracking` | 0 | reward |
 | `rho_floor` | 0 | reward |
@@ -179,7 +179,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `initial_stick` | 0 | deg |
 | `wind_x` | 0 | m/s |
 | `wind_z` | 0 | m/s |
-| `turbulence_sigma` | 0.55 | m/s |
+| `turbulence_sigma` | 0.562 | m/s |
 | `turbulence_theta` | 0.2 | 1/s |
 | `gust_scale_length` | 533.4 | m |
 | `wave_length` | 25000 | m |

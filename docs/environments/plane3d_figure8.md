@@ -19,7 +19,7 @@ env, params = tg.make("plane3d_figure8")
 | Observation space | `Box((21,))` |
 | Tracked variable(s) | distance to path (m) |
 | Episode length | 1000 steps of 1 s (16.7 min) |
-| Cite as | `plane3d_figure8-v8` |
+| Cite as | `plane3d_figure8-v9` |
 | Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane3d/PHYSICS.md) |
 
@@ -150,7 +150,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `elevator_effectiveness` | 0.5 | - |
 | `downwash_ratio` | 1 | - |
 | `stabilizer_setting` | 0.02417 | rad |
-| `wingspan` | 35.8 | m |
+| `wingspan` | 34.1 | m |
 | `aileron_surface` | 6 | m^2 |
 | `moment_arm_aileron` | 14 | m |
 | `C_lp` | -0.4 | - |

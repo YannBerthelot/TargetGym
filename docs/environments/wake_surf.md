@@ -19,7 +19,7 @@ env, params = tg.make("wake_surf")
 | Observation space | `Box((26,))` |
 | Tracked variable(s) | distance across the wake (m) |
 | Episode length | 1800 steps of 1 s (30 min) |
-| Cite as | `wake_surf-v4` |
+| Cite as | `wake_surf-v5` |
 | Status | Under review, not scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/patrol/PHYSICS.md) |
 
@@ -153,7 +153,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `elevator_effectiveness` | 0.5 | - |
 | `downwash_ratio` | 1 | - |
 | `stabilizer_setting` | 0.02417 | rad |
-| `wingspan` | 35.8 | m |
+| `wingspan` | 34.1 | m |
 | `aileron_surface` | 6 | m^2 |
 | `moment_arm_aileron` | 14 | m |
 | `C_lp` | -0.4 | - |
