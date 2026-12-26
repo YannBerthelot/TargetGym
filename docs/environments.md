@@ -77,7 +77,7 @@ To pick one by what you want to test, see
 
 | Environment | Cite as | Status | Observation | Action | Tracked | PID | MPC | Physics |
 |---|---|---|---|---|---|---|---|---|
-| `cstr` | `cstr-v9` | Scored | (5,) | (2,) | T (K) | yes | no | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/cstr/PHYSICS.md) |
+| `cstr` | `cstr-v10` | Scored | (7,) | (2,) | T (K) | yes | no | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/cstr/PHYSICS.md) |
 | `first_order` | `first_order-v5` | Test fixture, never scored | (2,) | (1,) | x | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/first_order/PHYSICS.md) |
 | `four_tank` | `four_tank-v7` | Extra, never scored | (6,) | (2,) | h1 (m), h2 (m) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/four_tank/PHYSICS.md) |
 | `ph_neutralization` | `ph_neutralization-v7` | Under review, not scored | (8,) | (2,) | pH | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/ph_neutralization/PHYSICS.md) |

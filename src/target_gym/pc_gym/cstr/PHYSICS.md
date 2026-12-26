@@ -366,7 +366,7 @@ never reached, so it changes nothing.
 
 | environment | steps | step (s) | episode | action | obs | float state |
 | --- | --- | --- | --- | --- | --- | --- |
-| `cstr` | 960 | 15 | 4.0 h | 2 in [-1, 1] | 5 | 35 |
+| `cstr` | 960 | 15 | 4.0 h | 2 in [-1, 1] | 7 | 37 |
 
 `float state` counts the scalar and array float fields the state carries,
 `time` excluded; the gap between it and `obs` is what the controller cannot

@@ -490,7 +490,7 @@
   {
     "name": "cstr",
     "group": "process",
-    "version": 9,
+    "version": 10,
     "display_name": "CSTR",
     "params_cls": [
       "target_gym.pc_gym.cstr.env",

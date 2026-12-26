@@ -13,10 +13,10 @@ env, params = tg.make("cstr")
 | | |
 |---|---|
 | Action space | `Box((2,))`, all actions in [-1, 1] |
-| Observation space | `Box((5,))` |
+| Observation space | `Box((7,))` |
 | Tracked variable(s) | T (K) |
 | Episode length | 960 steps of 15 s (4 h) |
-| Cite as | `cstr-v8` |
+| Cite as | `cstr-v10` |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/cstr/PHYSICS.md) |
 
@@ -32,15 +32,17 @@ actuator range inside the environment.
 
 ## Observation space
 
-5 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[0]` against `obs[4]`.
+7 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[0]` against `obs[4]`.
 
 | # | meaning |
 |---|---|
 | 0 | `T`, reactor temperature (K) |
 | 1 | `T_j`, jacket temperature (K), 2 min late |
-| 2 | cooling water flow, percent of its 40 to 136 g/s range |
+| 2 | cooling water flow, percent of its 40 to 136 g/s range; -41.7 % in a cooling loss, when no water flows |
 | 3 | feed flow, percent of its 40 to 110 g/s range |
 | 4 | reactor temperature setpoint (K) |
+| 5 | the lab's last sample of the reactor's C_a (mol/L), once a shift, held |
+| 6 | the lab's last sample of the feed's strength (mol/L), once a shift, held |
 
 ## Rewards
 
@@ -60,7 +62,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Starting state
 
-`reset` samples the initial condition and the target; state has 15 fields.
+`reset` samples the initial condition and the target; state has 17 fields.
 
 ## Episode end
 
@@ -68,29 +70,26 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 960 steps.
 
+## Reference and ceiling
+
+What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
+
+| Line | What it is | Cost per step | Trips |
+|---|---|---|---|
+| Best null policy | the cheapest of the simple policies | not current | |
+| Reference | the controller to beat | not current | |
+| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
+| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
+
+Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
+
+The ceiling reads what the policy does not observe: the composition in the reactor; the feed's temperature; when the scenario's event comes (the setpoint move, the catalyst's loss, the richer feed or the cooling water's failure). Part of the room may be out of reach of a policy that reads only the observations.
+
 ## Baselines
 
-The reference is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
+The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `f754ba6973` (cstr-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
-
-| Baseline | J (shares of a step's nameplate production a step) | Saving | Interval | `normal` | `setpoint_move` | `catalyst_loss` | `feed_buildup` | `cooling_loss` | Trips |
-|---|---|---|---|---|---|---|---|---|---|
-| Doing nothing (actuators held) | 0.5083 | -51.7 % | [-76.4 %, -29.5 %] | -77.4 % | -65.2 % | -6.8 % | +0.1 % | -6.2 % | 0 |
-| Expert (the frozen reference) | 0.3352 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 0.2878 | +14.1 % | [+10.2 %, +17.7 %] | +0.7 % | +7.8 % | +48.9 % | +28.4 % | +27.2 % | 0 |
-| PPO, 30 runs | 0.8127 | -142.5 % | [-158.5 %, -129.0 %] | -188.6 % | -199.9 % | -49.3 % | -38.1 % | -70.3 % | 15 |
-| SAC, 30 runs | 0.6693 | -99.7 % | [-124.8 %, -72.5 %] | -134.1 % | -109.5 % | -30.3 % | -46.2 % | -49.3 % | 31 |
-
-PPO trained 30 runs of 204,800 steps in 95.4 s on 48 cores (cpu, JAX 0.11.2, ajax 0.5.0).
-
-SAC trained 30 runs of 204,800 steps in 21934.4 s on 48 cores (cpu, JAX 0.11.2, ajax 0.5.0).
-
-The record does not name the Python and the JAX its lines ran on.
-
-The room, the best line's saving over the expert, is +14.1 % [+10.2 %, +17.7 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
-
-The [task card](../cards/cstr.md) also gives the prices and what the task does not model.
+No oracle ships: its planner model is not written for the two moves and the production score. The task's card records an MPC that reads only the observation instead.
 
 ## Arguments
 

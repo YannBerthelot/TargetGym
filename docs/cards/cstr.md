@@ -59,6 +59,7 @@ The rest stay unsourced (owner, 2026-11-29: frozen with the band noted).
 - An expert that holds the upsets. The frozen reference, a PI on the water with the feed held, holds none of the three (owner, 2026-11-24): on the feed build-up doing nothing is 0.13 % cheaper than it on the scoring seeds. Item 6's check is on the weighted score, where doing nothing costs 52 % more.
 - A filter built for rare jumps. The MPC's shared estimator walks each upset at its mean rate. Under the MPC on the catalyst loss, with the feed at its top, it reads the 40 % activity loss as a 14 % leaner feed and ends its reactant estimate 18 of its stated spreads off; the band holds on every scoring seed, since production is nearly the same either way.
 - Fouling, which acts over weeks and has no measured rate; the feed's turndown below 40 g/s; a price for the product, which a generic A to B reaction has none of.
+- A sourced lab interval. Since cstr-dev10 the lab samples the reactor's conversion and the feed's strength once a shift (8 h) and the plant holds each sample until the next, with 0.015 mol/L of lab noise held as long; both figures are the project's own and unsourced (owner, 2026-12-26). A learner's measured reward reads production from that sample, the score from the plant.
 
 ## Use it
 
