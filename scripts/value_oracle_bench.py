@@ -47,6 +47,9 @@ SIZES = {
 }  # fmt: skip
 SIZE = SIZES["full"]
 REP_SEED, TRUTH_SEED, SCALE_SEED, GAP_SEED = 1000, 2000, 3000, 4000
+#: Parts left out, with the reason: compiling RQMC on cement_kiln (its reset
+#: marches 4 000 steps) ran past labd's 54 GB ceiling three times (2026-12-25).
+NOT_RUN = {"cement_kiln": ("rqmc", "rqmc+anti")}
 
 
 # --- statistics (tests/test_value_oracle_bench.py) -------------------------------
@@ -339,8 +342,9 @@ def advance(env, params, pol, keys, t, a, stock, keyed):
 def runs_on(env, params, pol, states, obs, mem, start, t, span, store, n):
     """The check on ``value_at``, apart from ``certified``: from each state,
     ``n`` runs to the episode's end on keys of their own, each run's cost in
-    the window from step ``t`` and its store at the end turned into a value by
-    ``to_go``. Returns each state's mean, its standard error, and the share of
+    the window from step ``t`` and its store after the window's last step (the
+    episode's last where the window runs to the end, as ``tg.score`` reads the
+    edge charge) turned into a value by ``to_go``. Returns each state's mean, its standard error, and the share of
     runs that ended early."""
     import jax
     import jax.numpy as jnp
@@ -352,7 +356,7 @@ def runs_on(env, params, pol, states, obs, mem, start, t, span, store, n):
 
     def one(state, ob, mem, key):
         def body(c, k):
-            ob, state, mem, cost, ahead, done = c
+            ob, state, mem, cost, ahead, end, done = c
             action, mem = pol.step(mem, ob)
             kk = jax.random.fold_in(key, k) if keyed else None
             o, s, r, term, _ = env.step_env(kk, state, action, params)
@@ -361,13 +365,13 @@ def runs_on(env, params, pol, states, obs, mem, start, t, span, store, n):
             s = jax.tree.map(lambda new, old: jnp.where(done, old, new), s, state)
             if stock is not None:
                 ahead = jnp.where(k == a - 1, stock(s, params), ahead)
-            return (o, s, mem, cost, ahead, done | term), None
+                end = jnp.where(k == min(b, T) - 1, stock(s, params), end)
+            return (o, s, mem, cost, ahead, end, done | term), None
 
         zero = jnp.float32(0.0)
-        init = (ob, state, mem, zero, zero, jnp.bool_(False))
-        (_, last, _, cost, ahead, done), _ = jax.lax.scan(body, init, jnp.arange(t, T))
-        end = zero if stock is None else stock(last, params)
-        return cost, ahead, end, done
+        init = (ob, state, mem, zero, zero, zero, jnp.bool_(False))
+        out, _ = jax.lax.scan(body, init, jnp.arange(t, T))
+        return out[3], out[4], out[5], out[6]
 
     inner = jax.vmap(one, in_axes=(None, None, None, 0))
     cost, ahead, end, done = (
@@ -584,7 +588,8 @@ def run(task, out, quick, retry):
         progress(i, len(names))
         path = path_of(out, task, name)
         failed = path.with_suffix(".error.txt")
-        if path.exists() or (failed.exists() and not retry):
+        skip = name.split(":")[-1] in NOT_RUN.get(task, ())
+        if path.exists() or skip or (failed.exists() and not retry):
             continue
         failed.unlink(missing_ok=True)
         cmd = [sys.executable, __file__, "part", task, name, "--out", str(out)]
