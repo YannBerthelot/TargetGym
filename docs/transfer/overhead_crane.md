@@ -58,10 +58,12 @@ model. The gap is its extra cost on a plant; the Record figures section gives it
 for each split and level.
 
 On the level-1 dev plants it never trips, and no null policy beats it, so the
-record's gates pass. The dev plants carry only the sway loop's delay, which the
-expert's damping loop rides out: one late camera frame (50 ms) costs
-1.31 %, two (100 ms, the most any dev plant draws, though level 3's bound is
-200 ms) 3.35 %.
+record's gates pass. Since transfer v2 the dev plants carry the payload's
+rigging as well as the sway loop's delay. On the shipped record, run before v2
+when the dev plants carried the delay alone, the expert's damping loop rides
+the delay out: one late camera frame (50 ms) costs 1.31 %, two (100 ms, the
+most any dev plant draws, though level 3's bound is 200 ms) 3.35 %. The v2
+re-record replaces these figures.
 
 The test plants' gap follows the payload's rigging, the double pendulum the
 expert's shaper and damping loop do not target. Slings up to 0.75 m cost at

@@ -59,7 +59,7 @@ A slower engine (the design engine already takes the certification's 5 s from fl
 
 ## The record
 
-`data/transfer/plane.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 256 episodes each. It is on AUTO, the evaluator's pick for plane: `rqmc+anti` on six of its scenarios and `rqmc` on the other three (`certified.AUTO`).
+`data/transfer/plane.json` holds the reference's certified value on the design model and on every plant, eight per split and level, at 8 × 256 episodes each. It is on AUTO, the evaluator's pick for each of plane's scenarios (`certified.AUTO`: `rqmc+anti` on some, `rqmc` on the others).
 
 Both gates pass. On the level 1 dev plants the reference never trips, and no null policy comes near it at the median plant: doing nothing costs 4.7 times as much, and every constant demand thousands of times as much. No episode trips at levels 2 and 3 either, on either split.
 

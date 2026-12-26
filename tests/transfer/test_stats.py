@@ -190,3 +190,22 @@ def test_the_worst_trips_name_their_plant_and_scenario():
     # A scenario that reports no trips (None) is passed over.
     rates = [{"normal": 0.0, "rare": None}, {"normal": 0.05}]
     assert stats.worst_trips(rates) == {"worst": 0.05, "plant": 1, "scenario": "normal"}
+
+
+# Re-audit items reaudit-s2r-11 and -12 (2026-12-26). Contracts: a saving made
+# without a ratio (``independent_saving``) is refused by the figures over
+# plants with a TypeError that names ``saving_of``; a saving over a reference
+# that costs exactly 0 is undefined and refused with a ValueError, not a
+# ZeroDivisionError.
+def test_figures_over_plants_refuse_a_saving_without_a_ratio():
+    s = stats.independent_saving(0.8, 0.04, 1.0, 0.03)
+    for figure in (stats.family, stats.conditional):
+        with pytest.raises(TypeError, match="saving_of"):
+            figure([s, s])
+
+
+def test_a_saving_over_a_reference_that_costs_nothing_is_refused():
+    p = certified.Value(0.5, 0.1, 8, "mc", df=7)
+    r = certified.Value(0.0, 0.0, 8, "mc", df=7)
+    with pytest.raises(ValueError, match="costs exactly 0"):
+        stats.saving_of(p, r)
