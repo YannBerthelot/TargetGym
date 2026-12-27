@@ -297,7 +297,10 @@ the tasks' references, V(s) is a single deterministic run with `se` 0: that
 error leaves out the noise the state fixes. `resample_noise=True` draws a fresh
 `sensor_key` for each run instead, and on a hidden plant a fresh plant key
 folded from that run's `sensor_key`, so V averages over the instruments' future
-noise (a reading held at `t` is drawn afresh too); the default is unchanged.
+noise; the default is unchanged. The first action still reads the `obs`
+passed in, with the state's own noise, and every reading after `t` is fresh,
+so a reading the instruments hold over several steps can change inside the reading's
+hold period when `t` falls in that period.
 The difference can matter: on distillation under the distillation reference,
 the instruments' future noise moves one run by about 0.11 % of V, nearly as
 much as V differs between reset states (0.13 %), and the default value sits a
@@ -312,20 +315,11 @@ observations allow, not V(s) itself. To compare fairly:
   everything the state holds.
 
 **Cost.** Each state runs plain Monte Carlo over the step keys, since the state's reset
-is already drawn. Per state, at 64 episodes on two CPU cores, after one compile
-per batch:
-
-| Task | About |
-|---|---|
-| cstr | 0.2 s |
-| hvac | 0.3 s |
-| distillation | 0.8 s |
-| reactor | 0.2 s (one run is exact) |
-| wind_turbine | 2.3 s |
-| cement_kiln | 0.2 s |
-| boiler_drum | 0.06 s |
-| four_tank | 0.05 s |
-| battery | 0.5 s |
+is already drawn. After one compile per batch, a state at 64 episodes costs
+about 1 ms (boiler_drum) to 3 s (glass_furnace): cstr 16 ms, distillation
+2.8 ms, wind_turbine 0.4 s. Every task's figure, and the build's, is in the
+`StateEvaluator` columns of the [cost page](value-oracle-costs.md)'s timing
+table.
 
 ## How many episodes
 

@@ -219,6 +219,25 @@ def _points(dim: int, n: int, seed: int, replicate: int) -> np.ndarray:
     return u
 
 
+#: Every method ``value`` takes, as its refusal of another names them.
+_METHOD_NAMES = (
+    "'mc' or 'rqmc', either with '+anti' or '+kl' (or both), 'seed_set' or 'auto'"
+)
+
+
+def _unknown_method(method) -> ValueError:
+    return ValueError(f"method {method!r}: {_METHOD_NAMES}")
+
+
+def _split_count(replicates: int, episodes: int) -> int:
+    """The smallest count above ``episodes`` that splits into ``replicates``
+    nets of 2^k points, k >= 1."""
+    n = 2
+    while replicates * n <= episodes:
+        n *= 2
+    return replicates * n
+
+
 def _draw(dim: int, method: str, episodes: int, replicates: int, seed: int):
     """``(u, seeds)``: the points (None when ``dim`` is 0) and one fresh seed per
     episode, for ``method``."""
@@ -228,7 +247,7 @@ def _draw(dim: int, method: str, episodes: int, replicates: int, seed: int):
         u = rng.random((episodes, dim)) if dim else None
         return u, _seeds(seed, 0, episodes)
     if method != "rqmc":
-        raise ValueError(f"method {method!r}: 'mc', 'rqmc' or 'auto'")
+        raise _unknown_method(method)
     if int(replicates) < MIN_REPLICATES:
         raise ValueError(
             f"{replicates} replicates: RQMC needs at least {MIN_REPLICATES} for "
@@ -237,7 +256,9 @@ def _draw(dim: int, method: str, episodes: int, replicates: int, seed: int):
     n, rest = divmod(int(episodes), int(replicates))
     if rest or n < 2 or n & (n - 1):
         raise ValueError(
-            f"{episodes} episodes do not split into {replicates} nets of 2^k"
+            f"{episodes} episodes do not split into {replicates} nets of 2^k "
+            f"points (k >= 1): pass {replicates} x 2^k, such as "
+            f"{_split_count(int(replicates), int(episodes))}"
         )
     u = np.concatenate([_points(dim, n, seed, r) for r in range(replicates)])
     return (u if dim else None), _replicate_seeds(seed, n, replicates)
@@ -1021,7 +1042,7 @@ def _mode(method):
     """``(points, antithetic, kl)`` of a method name such as ``"rqmc+kl"``."""
     parts = method.split("+")
     if parts[0] not in ("mc", "rqmc") or not set(parts[1:]) <= {"anti", "kl"}:
-        raise ValueError(f"method {method!r}: mc or rqmc, with +anti or +kl")
+        raise _unknown_method(method)
     return parts[0], "anti" in parts, "kl" in parts
 
 
@@ -1507,10 +1528,13 @@ class StateEvaluator:
     starts afresh there (its reset, then its ``start`` on the state). With
     ``resample_noise``, each run draws its own measurement-noise path (a fresh
     ``sensor_key``, and on a hidden plant a fresh key for the plant's own
-    noise operators, folded from it as a plant's reset folds it), so the value averages over the instruments' future noise
-    instead of holding the state's own (the default); a policy started afresh
-    then runs its ``start`` on each run's own state, so one keyed by
-    :func:`episode_key` draws its own noise in each run too. ``charge=False`` leaves
+    noise operators, folded from that run's ``sensor_key``), so the value
+    averages over the instruments' future noise instead of holding the state's
+    own (the default). The first action still reads the given ``obs``, with
+    the state's own noise, and every reading after ``t`` is fresh, so a
+    reading held over several steps can change inside its hold. A policy
+    started afresh then runs its ``start`` on each run's own state, so one
+    keyed by :func:`episode_key` draws its own noise in each run too. ``charge=False`` leaves
     out the edge charge, so the value is the remaining scored cost alone, as a
     critic trained on the reward sees it."""
 
@@ -1740,7 +1764,9 @@ def value_at(
     (ValueError). Params whose episodes end at a trip (``continuing=False``)
     are refused too. It is the value given the whole state, hidden
     parts included, the measurement-noise path (``sensor_key``) among them;
-    ``resample_noise`` averages over that noise instead. ``charge=False``
+    ``resample_noise`` averages over that noise instead (the first action
+    still reads ``obs``, so a reading held across ``t`` can change inside its
+    hold; :class:`StateEvaluator`). ``charge=False``
     leaves out the edge charge ``C_t``: the reward carries none, so a critic
     trained on it learns the remaining scored cost alone (a task without an
     edge charge gives the same value either way).

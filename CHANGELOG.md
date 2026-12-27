@@ -112,6 +112,14 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Fixed
 
+- `certified`'s refusals name what to pass: an unknown method lists every
+  form `value` takes (`'mc'` or `'rqmc'`, with `'+anti'` or `'+kl'`,
+  `'seed_set'`, `'auto'`), and an RQMC count that does not split into nets
+  of 2^k names the smallest one above it that does. The `resample_noise`
+  docstrings and docs say that the first action reads the given `obs` with
+  the state's own noise, so a reading held across `t` can change inside its
+  hold. The state-value cost table in `docs/certified-evaluation.md` now
+  gives the cost page's measured figures and links to that page.
 - `certified.value_at`, `values_at` and `StateEvaluator` with
   `resample_noise=True` now also draw a hidden plant's own noise operators
   afresh in each run: the plant's noise key, kept in the state's memory, is
