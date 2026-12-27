@@ -55,7 +55,38 @@ def script(tmp_path, monkeypatch):
     spec.loader.exec_module(mod)
     (tmp_path / "v1_records").mkdir()
     monkeypatch.setattr(mod, "DATA", tmp_path)
+    monkeypatch.setattr(mod, "_github", lambda: LocalGitHub(mod))
     return mod
+
+
+class LocalGitHub:
+    """A fake of the script's GitHub adapter, over the claims' local remote:
+    one push per branch on the remote, at ``when``, and ``contains`` by git
+    ancestry. Tests that need other pushes give them in ``pushes``."""
+
+    def __init__(self, mod, when=1800000000, pushes=None):
+        self.mod, self.when, self.given = mod, when, pushes
+
+    def _git(self, *args):
+        import subprocess
+
+        out = subprocess.run(["git", *args], capture_output=True, text=True,
+                             cwd=self.mod._claims_path().parent)  # fmt: skip
+        return out
+
+    def pushes(self):
+        import datetime
+
+        if self.given is not None:
+            return self.given
+        heads = self._git("ls-remote", "origin").stdout.split("\n")
+        at = datetime.datetime.fromtimestamp(self.when, datetime.UTC)
+        return [{"after": h.split()[0], "ref": h.split()[1],
+                 "timestamp": at.strftime("%Y-%m-%dT%H:%M:%SZ")}
+                for h in heads if h.strip()]  # fmt: skip
+
+    def contains(self, base, head):
+        return self._git("merge-base", "--is-ancestor", base, head).returncode == 0
 
 
 @pytest.mark.parametrize("task, expert", [("cstr", True), ("reactor", False)])
@@ -510,18 +541,18 @@ def test_confirm_refuses_claims_made_on_other_parts(script, current, monkeypatch
         script.confirm(None)
 
 
+@pytest.mark.medium  # a git repository and its remote in tmp_path
 def test_confirm_judges_claims_whose_parts_differ_only_by_the_test_seed(
-    script, current, monkeypatch
+    script, current, monkeypatch, tmp_path
 ):
+    # Setup through committed, pushed claims (owner, "Approve both", re-audit
+    # round 4, edit (e)): confirm now checks the commit, push, round and seed.
     from target_gym.transfer import report
 
-    path = _claims(current, monkeypatch, None)
-    fixed = json.loads(path.read_text())
-    fixed["parts"]["cstr"] = dict(report.parts("cstr"), test_seed=1)
-    path.write_text(json.dumps(fixed))
-    (current / "transfer" / "cstr.json").write_text(json.dumps(
-        {"task": "cstr", "transfer_parts": report.parts("cstr"),
-         "splits": {"test": {"1": {"expert": {"saving": _SAVING}}}}}))  # fmt: skip
+    claims = _fixed_claims()
+    claims["parts"]["cstr"] = dict(report.parts("cstr"), test_seed=1)
+    path = _committed(script, tmp_path, monkeypatch, current, claims)
+    _record(current)
     script.confirm(None)
     [r] = json.loads(path.with_name("results.json").read_text())["results"]
     assert r["holds"] is True  # t = 10 on 7 df: p ~ 1e-5, below 0.05
@@ -720,3 +751,341 @@ def test_a_study_refuses_episodes_run_on_different_parts(script, tmp_path):
     _episodes_on(eps, lambda plant: {"operators": "then" if plant else "before"})
     with pytest.raises(SystemExit, match="different transfer parts"):
         script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(eps)))
+
+
+# Re-audit round 4, item 8. Contract: a study reads the parts of its own
+# line's and the reference's episodes only, so another line's episodes in
+# the folder change nothing; episodes of which some carry parts and some do
+# not are refused (the tree's parts stand in only where none carries any).
+def test_a_study_ignores_another_lines_episodes_parts(script, tmp_path):
+    eps = tmp_path / "episodes"
+    eps.mkdir()
+    _episodes_on(eps, lambda plant: {"operators": "then"})
+    other = {"line": "other", "split": "test", "level": 1, "scenario": "normal",
+             "plant": 0, "seed": 0, "cost": 1.0, "trip": 0, "parts": {"operators": "x"}}  # fmt: skip
+    (eps / "cstr__other_0_0.json").write_text(json.dumps(other))
+    script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(eps)))
+    out = json.loads(
+        (tmp_path / "transfer" / "studies" / "mpc" / "cstr.json").read_text()
+    )
+    assert out["transfer_parts"] == {"operators": "then"}
+
+
+def test_a_study_refuses_episodes_some_of_which_carry_no_parts(script, tmp_path):
+    eps = tmp_path / "episodes"
+    eps.mkdir()
+    _episodes_on(eps, lambda plant: {"operators": "then"})
+    path = eps / "cstr__mpc_0_0.json"
+    row = json.loads(path.read_text())
+    del row["parts"]
+    path.write_text(json.dumps(row))
+    with pytest.raises(SystemExit, match="carry no parts"):
+        script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(eps)))
+
+
+# The ``nothing`` line holds the env's initial action, so a task whose env
+# has none (battery) records no such line, as its shipped record shows.
+def test_the_nothing_line_runs_only_where_the_env_has_an_initial_action(script):
+    assert "nothing" not in script.lines("battery", nulls=True)
+    assert "nothing" in script.lines("boiler_drum", nulls=True)
+
+
+# Re-audit round 4, item 2. Contract: a record keeps the parts of the tree
+# its runs used: ``run`` stamps them into each part, and ``merge`` takes them
+# from the parts, refusing parts run on different trees.
+def test_merge_keeps_the_parts_its_runs_stamped(script, tmp_path):
+    parts = tmp_path / "parts"
+    parts.mkdir()
+    part = dict(_v2_part("cstr"), parts={"operators": "then"})
+    (parts / "cstr__dev_1.json").write_text(json.dumps(part))
+    script.merge(argparse.Namespace(task="cstr", parts=str(parts), commit=None))
+    out = json.loads((tmp_path / "transfer" / "cstr.json").read_text())
+    assert out["transfer_parts"] == {"operators": "then"}
+
+
+def test_merge_refuses_parts_run_on_different_trees(script, tmp_path):
+    parts = tmp_path / "parts"
+    parts.mkdir()
+    for split, ran in (("dev", "then"), ("test", "before")):
+        part = dict(_v2_part("cstr"), split=split, parts={"operators": ran})
+        (parts / f"cstr__{split}_1.json").write_text(json.dumps(part))
+    with pytest.raises(SystemExit, match="different transfer parts"):
+        script.merge(argparse.Namespace(task="cstr", parts=str(parts), commit=None))
+
+
+# Re-audit round 4, items 1, 3 and 5. Contract: ``confirm`` judges only the
+# claims as committed, on the seed the stored round gives, from the chain and
+# relays the code names, on records and studies run on the settings the
+# claims fixed (method, episodes, replicates, seed; each study cell's seeds).
+def _committed(script, tmp_path, monkeypatch, current, claims, served_ok=True):
+    import hashlib
+
+    from target_gym.transfer import confirmation, plants
+
+    work, git = _repo(tmp_path, 1800000000)
+    path = work / "claims.json"
+    monkeypatch.setattr(script, "_claims_path", lambda: path)
+    sig = bytes(range(48))
+    rnd = confirmation.beacon_round(1800000000)
+    served = [{"round": rnd, "signature": sig.hex(),
+               "randomness": hashlib.sha256(sig).hexdigest()}] * 2  # fmt: skip
+    seed = int(served[0]["randomness"][:8], 16)
+    beacon = {"chain": confirmation.QUICKNET, "round": None,
+              "relays": list(confirmation.RELAYS)}  # fmt: skip
+    path.write_text(json.dumps({**claims, "beacon": beacon}))
+    git("add", "claims.json")
+    git("commit", "-q", "-m", "claims")
+    git("push", "-q", "origin", "main")
+    fixed = json.loads(path.read_text())
+    fixed["beacon"] |= {"round": rnd, "seed": seed, "served": served,
+                        "push": LocalGitHub(script).pushes()[0]}  # fmt: skip
+    path.write_text(json.dumps(fixed))
+    monkeypatch.setattr(plants, "TEST_SEED", seed)
+    return path
+
+
+def _record(current, **settings):
+    from target_gym.transfer import report
+
+    rec = {"task": "cstr", "transfer_parts": report.parts("cstr"),
+           "method": "rqmc", "episodes": 256, "replicates": 8, "seed": 0, **settings,
+           "splits": {"test": {"1": {"expert": {"saving": _SAVING}}}}}  # fmt: skip
+    (current / "transfer" / "cstr.json").write_text(json.dumps(rec))
+
+
+def _fixed_claims():
+    from target_gym.transfer import report
+
+    return {"alpha": 0.05, "parts": {"cstr": report.parts("cstr")},
+            "settings": {"cstr": {"method": "rqmc", "episodes": 256, "replicates": 8,
+                                  "seed": 0}},
+            "claims": [{"key": ["cstr", 1, "expert"], "low": 0.08, "high": 0.12}]}  # fmt: skip
+
+
+@pytest.mark.medium  # a git repository and its remote in tmp_path
+def test_confirm_judges_the_committed_claims(script, tmp_path, monkeypatch, current):
+    path = _committed(script, tmp_path, monkeypatch, current, _fixed_claims())
+    _record(current)
+    script.confirm(None)
+    [r] = json.loads(path.with_name("results.json").read_text())["results"]
+    assert r["holds"] is True
+
+
+@pytest.mark.medium  # a git repository and its remote in tmp_path
+def test_confirm_refuses_claims_changed_since_their_commit(
+    script, tmp_path, monkeypatch, current
+):
+    path = _committed(script, tmp_path, monkeypatch, current, _fixed_claims())
+    _record(current)
+    fixed = json.loads(path.read_text())
+    fixed["claims"] = []
+    path.write_text(json.dumps(fixed))
+    with pytest.raises(SystemExit, match="changed since"):
+        script.confirm(None)
+
+
+@pytest.mark.medium  # a git repository and its remote in tmp_path
+def test_confirm_refuses_a_seed_the_served_round_does_not_give(
+    script, tmp_path, monkeypatch, current
+):
+    from target_gym.transfer import plants
+
+    path = _committed(script, tmp_path, monkeypatch, current, _fixed_claims())
+    fixed = json.loads(path.read_text())
+    fixed["beacon"]["seed"] = 12345
+    path.write_text(json.dumps(fixed))
+    monkeypatch.setattr(plants, "TEST_SEED", 12345)
+    _record(current)
+    with pytest.raises(SystemExit, match="the round gives"):
+        script.confirm(None)
+
+
+@pytest.mark.medium  # a git repository and its remote in tmp_path
+def test_confirm_refuses_records_run_on_other_settings(
+    script, tmp_path, monkeypatch, current
+):
+    _committed(script, tmp_path, monkeypatch, current, _fixed_claims())
+    _record(current, seed=7)
+    with pytest.raises(SystemExit, match="settings"):
+        script.confirm(None)
+
+
+@pytest.mark.medium  # a git repository and its remote in tmp_path
+def test_confirm_refuses_a_study_on_other_seeds(script, tmp_path, monkeypatch, current):
+    from target_gym.transfer import report
+
+    claims = dict(_fixed_claims(), study_seeds={"mpc/cstr": {"1": {"normal": [0, 1]}}})
+    study = {"task": "cstr", "line": "mpc", "transfer_parts": claims["parts"]["cstr"],
+             "splits": {"test": {"1": {"normal": {"seeds": [0, 2]},
+                                       "suite": {"saving": _SAVING}}}}}  # fmt: skip
+    p = current / "transfer" / "studies" / "mpc" / "cstr.json"
+    p.parent.mkdir(parents=True)
+    p.write_text(json.dumps(study))
+    _committed(script, tmp_path, monkeypatch, current, claims)
+    _record(current)
+    study["transfer_parts"] = report.parts("cstr")
+    p.write_text(json.dumps(study))
+    with pytest.raises(SystemExit, match="seeds"):
+        script.confirm(None)
+
+
+def test_the_claims_fix_the_records_settings_and_the_studies_seeds(
+    script, tmp_path, monkeypatch
+):
+    figures = {("cstr", 1, "expert"): {"mean": 0.1, "se": 0.02, "df": 7,
+                                       "low": 0.05, "high": 0.15}}  # fmt: skip
+    records = {"cstr": {"transfer_parts": {"catalogue": "x"}, "method": "rqmc",
+                        "episodes": 256, "replicates": 8, "seed": 0,
+                        "splits": {"test": {}}}}  # fmt: skip
+    studies = {("mpc", "cstr"): {"splits": {"test": {"1": {"normal": {"seeds": [0, 1]},
+                                                          "suite": {}}}}}}  # fmt: skip
+    path = tmp_path / "claims.json"
+    monkeypatch.setattr(script, "_claims_path", lambda: path)
+    monkeypatch.setattr(script, "_current_figures", lambda: (figures, records))
+    monkeypatch.setattr(script, "_studies", lambda: studies)
+    script.claims(None)
+    out = json.loads(path.read_text())
+    assert out["settings"] == {"cstr": {"method": "rqmc", "episodes": 256,
+                                        "replicates": 8, "seed": 0}}  # fmt: skip
+    assert out["study_seeds"] == {"mpc/cstr": {"1": {"normal": [0, 1]}}}
+
+
+@pytest.mark.medium  # a git repository and its remote in tmp_path
+@pytest.mark.parametrize("beacon, why", [
+    ({"chain": "other"}, "chain"),
+    ({"relays": ["https://api.drand.sh", "https://api.drand.sh"]}, "relays"),
+])  # fmt: skip
+def test_confirm_refuses_another_chain_or_a_relay_listed_twice(
+    script, tmp_path, monkeypatch, current, beacon, why
+):
+    path = _committed(script, tmp_path, monkeypatch, current, _fixed_claims())
+    _record(current)
+    fixed = json.loads(path.read_text())
+    fixed["beacon"] |= beacon
+    path.write_text(json.dumps(fixed))
+    with pytest.raises(SystemExit, match=why):
+        script.confirm(None)
+
+
+# Contract: ``parts_at(tasks, commit)`` gives the parts ``report.parts`` gives
+# on that commit's tree, so records run on an archived tree can be stamped
+# with its parts. Checked on HEAD, whose tree is the checkout's when clean.
+@pytest.mark.medium  # archives HEAD and builds one catalogue in a subprocess
+def test_the_parts_at_a_commit_are_its_trees_parts(script):
+    import subprocess
+
+    from target_gym.transfer import report
+
+    dirty = subprocess.run(["git", "status", "--porcelain", "src", "scripts"],
+                           capture_output=True, text=True, cwd=ROOT).stdout  # fmt: skip
+    if dirty.strip():
+        pytest.skip("the checkout differs from HEAD")
+    assert script.parts_at(["four_tank"], "HEAD")["four_tank"] == report.parts(
+        "four_tank"
+    )
+
+
+# Contract: ``stamp --fill PART...`` adds to a record the named parts it
+# lacks, as the record's commit had them, and keeps the parts it has.
+@pytest.mark.medium  # archives HEAD and builds one catalogue in a subprocess
+def test_stamp_fill_adds_the_parts_a_record_lacks_as_of_its_commit(script, tmp_path):
+    (tmp_path / "transfer").mkdir()
+    path = tmp_path / "transfer" / "four_tank.json"
+    path.write_text(json.dumps({"task": "four_tank", "commit": "HEAD",
+                                "transfer_parts": {"catalogue": "then"}}))  # fmt: skip
+    script.stamp(argparse.Namespace(tasks=["four_tank"], fill=["expert", "mpc"]))
+    out = json.loads(path.read_text())["transfer_parts"]
+    then = script.parts_at(["four_tank"], "HEAD")["four_tank"]
+    assert out == {"catalogue": "then", "expert": then["expert"], "mpc": then["mpc"]}
+
+
+# Re-audit round 4, item 4 (owner, "GitHub push time (Recommended)"). Contract:
+# the round comes from the first GitHub push whose head contains the claims'
+# commit, as GitHub's activity API dates it, whatever the commit's own date;
+# the push is stored with the round; a claims commit in no listed push is
+# refused, with the reason.
+def _push(after, when, ref="refs/heads/main"):
+    import datetime
+
+    at = datetime.datetime.fromtimestamp(when, datetime.UTC)
+    return {"after": after, "ref": ref, "timestamp": at.strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def _pushed_claims(tmp_path, monkeypatch, script):
+    import subprocess
+    import urllib.request
+
+    work, git = _repo(tmp_path, 1700000000)  # the commit's own date, ignored
+    path = work / "claims.json"
+    beacon = {"chain": "c", "round": None, "relays": ["https://a", "https://b"]}
+    path.write_text(json.dumps({"claims": [], "beacon": beacon}))
+    git("add", "claims.json")
+    git("commit", "-q", "-m", "claims")
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=work, capture_output=True,
+                         text=True).stdout.strip()  # fmt: skip
+    monkeypatch.setattr(script, "_claims_path", lambda: path)
+    monkeypatch.setattr(urllib.request, "urlopen", _relay_round([]))
+    return path, git, sha
+
+
+@pytest.mark.medium  # a git repository in tmp_path
+def test_the_round_comes_from_the_first_push_that_contains_the_claims(
+    script, tmp_path, monkeypatch
+):
+    from target_gym.transfer import confirmation
+
+    path, git, sha = _pushed_claims(tmp_path, monkeypatch, script)
+    git("commit", "-q", "--allow-empty", "-m", "after")
+    later = __import__("subprocess").run(["git", "rev-parse", "HEAD"], cwd=path.parent,
+                                         capture_output=True, text=True).stdout.strip()  # fmt: skip
+    pushes = [_push(later, 1800900000), _push("0" * 40, 1800000000),
+              _push(sha, 1800500000)]  # fmt: skip
+    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, pushes=pushes))
+    script.beacon(None)
+    b = json.loads(path.read_text())["beacon"]
+    assert b["round"] == confirmation.beacon_round(1800500000)
+    assert b["push"] == _push(sha, 1800500000)
+
+
+@pytest.mark.medium  # a git repository in tmp_path
+def test_the_beacon_refuses_claims_in_no_listed_push(script, tmp_path, monkeypatch):
+    path, git, sha = _pushed_claims(tmp_path, monkeypatch, script)
+    pushes = [_push("0" * 40, 1800000000)]
+    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, pushes=pushes))
+    with pytest.raises(SystemExit, match="not pushed yet, or older than"):
+        script.beacon(None)
+
+
+@pytest.mark.medium  # a git repository and its remote in tmp_path
+def test_confirm_refuses_a_stored_push_that_does_not_give_the_round(
+    script, tmp_path, monkeypatch, current
+):
+    path = _committed(script, tmp_path, monkeypatch, current, _fixed_claims())
+    _record(current)
+    fixed = json.loads(path.read_text())
+    fixed["beacon"]["push"]["timestamp"] = "2027-01-15T00:00:00Z"
+    path.write_text(json.dumps(fixed))
+    with pytest.raises(SystemExit, match="push"):
+        script.confirm(None)
+
+
+# Contract: ``study --commit`` fills the parts its episodes' stamps lack
+# (episodes run before the ``expert`` and ``mpc`` parts existed) from that
+# commit, and refuses a commit whose parts disagree with the stamps.
+@pytest.mark.medium  # archives HEAD and builds one catalogue in a subprocess
+def test_a_study_fills_the_parts_its_episodes_lack_from_their_commit(script, tmp_path):
+    then = script.parts_at(["cstr"], "HEAD")["cstr"]
+    old = {k: v for k, v in then.items() if k not in ("expert", "mpc")}
+    eps = tmp_path / "episodes"
+    eps.mkdir()
+    _episodes_on(eps, lambda plant: old)
+    script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(eps),
+                                    commit="HEAD"))  # fmt: skip
+    path = tmp_path / "transfer" / "studies" / "mpc" / "cstr.json"
+    assert json.loads(path.read_text())["transfer_parts"] == then
+    other = tmp_path / "other"
+    other.mkdir()
+    _episodes_on(other, lambda plant: dict(old, operators="moved"))
+    with pytest.raises(SystemExit, match="disagree"):
+        script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(other),
+                                        commit="HEAD"))  # fmt: skip
