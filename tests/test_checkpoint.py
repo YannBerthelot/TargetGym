@@ -112,6 +112,52 @@ def test_an_episode_killed_after_a_save_resumes_as_the_one_never_interrupted(
         assert _bits(resumed[name]) == _bits(whole[name]), name
 
 
+#: The tasks whose reference controllers are closures (``reference.frozen.bound``,
+#: ``experts.ladder.ladder_controller``), held in a flax struct as a static field
+#: (s2r-stream's finding, 2026-12-27): their saves must keep the closures' cells as
+#: memory, like any other function of ours, and resume bit-identical.
+CLOSURE_REFERENCES = (
+    "cstr", "hvac", "battery", "boiler_drum", "ph_neutralization", "glass_furnace",
+)  # fmt: skip
+
+
+def _reference_run(task, ckpt=None):
+    _, params = tg.make(task)
+    params = params.replace(max_steps_in_episode=T)
+    policy = Counted(as_policy(tg.make_reference(task)))
+    policy.reset()
+    CALLS.clear()
+    return one_episode(REGISTRY[task], params, policy, SEED, checkpoint=ckpt)
+
+
+@pytest.mark.medium
+@pytest.mark.parametrize("task", CLOSURE_REFERENCES)
+def test_a_reference_episode_killed_after_a_save_resumes_as_the_one_never_interrupted(
+    task, tmp_path
+):
+    whole = _reference_run(task)
+    path = tmp_path / "episode.ckpt"
+    with pytest.raises(Killed):
+        _reference_run(task, KilledAfterSave(path, every_s=NEVER, every_steps=K))
+
+    resumed = _reference_run(task, checkpoint.EpisodeCheckpoint(path, every_s=NEVER))
+
+    assert len(CALLS) == T - K
+    assert set(resumed) == set(whole)
+    for name in set(whole) - {"carry", "wall_s"}:
+        assert _bits(resumed[name]) == _bits(whole[name]), name
+
+
+def test_a_save_that_does_not_pickle_names_what_does_not(tmp_path):
+    def local():
+        return 0
+
+    path = tmp_path / "episode.ckpt"
+    with pytest.raises(checkpoint.CannotSave, match=r"loop\['rec'\]\[1\]"):
+        checkpoint.EpisodeCheckpoint(path).save({"t": 1, "rec": [np.zeros(2), local]})
+    assert not path.exists()
+
+
 def test_a_save_that_fails_part_way_leaves_the_last_one_whole(tmp_path):
     class Unpicklable:
         def __reduce__(self):

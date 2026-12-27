@@ -112,6 +112,28 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Fixed
 
+- A checkpointed host episode of a reference built from closures (cstr, hvac,
+  battery, boiler_drum, ph_neutralization and glass_furnace) no longer crashes at
+  the episode's first save. The reference's controller held the controller's step
+  closure as a static field, so the save pickled the controller whole and failed.
+  The save now keeps an unpicklable value through the value's parts, and the
+  episode resumes bit-identical. A save that still holds something unpicklable raises
+  `checkpoint.CannotSave`, naming the part that fails.
+- `certified`'s refusals name what to pass: an unknown method lists every
+  form `value` takes (`'mc'` or `'rqmc'`, with `'+anti'` or `'+kl'`,
+  `'seed_set'`, `'auto'`), and an RQMC count that does not split into nets
+  of 2^k names the smallest one above it that does. The `resample_noise`
+  docstrings and docs say that the first action reads the given `obs` with
+  the state's own noise, so a reading held across `t` can change inside its
+  hold. The state-value cost table in `docs/certified-evaluation.md` now
+  gives the cost page's measured figures and links to that page.
+- `certified.value_at`, `values_at` and `StateEvaluator` with
+  `resample_noise=True` now also draw a hidden plant's own noise operators
+  afresh in each run: the plant's noise key, kept in the state's memory, is
+  folded from each run's fresh `sensor_key`. Before, every run from a state
+  shared that plant's noise path (the racetrack plants' GPS noise,
+  boiler_drum's drum-level noise), against the documented contract. Values
+  with the default `resample_noise=False` are unchanged.
 - `transfer.evaluate` and `scripts/record_transfer.py` pair each hidden
   plant with the design model under RQMC when a plant's memory keeps the
   reset reading (every level-1 plant of cstr and overhead_crane failed);

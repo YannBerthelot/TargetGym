@@ -23,6 +23,7 @@ module's own. Not hashed into any fingerprint.
 
 from __future__ import annotations
 
+import math
 from math import comb
 from typing import NamedTuple
 
@@ -219,7 +220,10 @@ def trip_gate(rates: list[dict], allowed: float) -> dict:
 
 def one_sided_p(e: Estimate) -> float:
     """The p-value of "the saving is above 0" for ``e``: ``1 - F(mean / se)``,
-    ``F`` Student's t on ``e.df`` (normal when None)."""
+    ``F`` Student's t on ``e.df`` (normal when None). A saving known exactly
+    (``se`` 0) has p 0 above 0 and 1 otherwise."""
+    if e.se == 0:
+        return 0.0 if e.mean > 0 else 1.0
     z = e.mean / e.se
     return float(_st.norm.sf(z) if e.df is None else _st.t.sf(z, e.df))
 
@@ -230,6 +234,8 @@ def holm(ps, alpha: float = 0.05) -> list[bool]:
     (m - k + 1)``, and none after the first that is not. Returns whether
     each null is rejected, in the order of ``ps``."""
     ps = [float(p) for p in ps]
+    if any(math.isnan(p) for p in ps):
+        raise ValueError(f"a p-value is NaN: {ps}")
     m, out = len(ps), [False] * len(ps)
     for k, i in enumerate(sorted(range(m), key=ps.__getitem__)):
         if ps[i] > alpha / (m - k):
@@ -269,6 +275,8 @@ def shared(plants: list[Saving]) -> dict:
     fraction = None if s2 <= 0 else float(c / s2)
     return {
         "fraction": fraction,
-        "bound": any(r.blocks is None for r in ratios),
+        # the bound wherever the plants' blocks do not align, by count or
+        # absence (``certified.combine`` then has no blocks)
+        "bound": certified.combine(dict(enumerate(ratios))).blocks is None,
         "flag": fraction is not None and fraction > SHARED_FLAG,
     }

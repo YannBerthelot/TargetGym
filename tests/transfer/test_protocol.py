@@ -67,9 +67,10 @@ def test_at_level_zero_every_plant_scores_as_the_design_model(catalogue):
         assert row["saving"].saving == pytest.approx(1 - one.mean)
         assert (row["saving"].se, row["saving"].df) == (pytest.approx(one.se), one.df)
     # The plants agree, so no spread between them; they share all their Monte
-    # Carlo noise, so the family's error is one plant's, on 7 df.
+    # Carlo noise, so the family's error is one plant's, on the one plant's
+    # df (Welch-Satterthwaite, #454; owner, "Approve the edit", 2026-12-27).
     family = report["saving"]
-    assert (family.se, family.df) == (pytest.approx(one.se), 7)
+    assert (family.se, family.df) == (pytest.approx(one.se), one.df)
     conditional = report["saving_conditional"]
     assert (conditional.se, conditional.df) == (pytest.approx(one.se), one.df)
     assert report["saving_median"].low == pytest.approx(report["saving_median"].high)

@@ -204,11 +204,16 @@ RQMC usable on cement_kiln is an open question for `certified`.
   at z = 4.5 (5.5 % above the truth) and plane3d_heading at 4.7 (52 % above).
   The same calls at 256 and 1 024 episodes lie within 1.3. Exploratory
   reading, after the data: an RQMC error has 7 degrees of freedom, so 2 % of
-  honest z-scores lie beyond 3, but only 0.3 % beyond 4.5, about 0.4 of the
-  RQMC values checked. On the first version, the two RQMC flags also fell at
-  64 episodes (four_tank's reference at 3.5, plane_energy's at 3.4). Whether
-  RQMC at 8 points per net understates the error on a task with rare large
-  costs is an open question, to be settled on fresh seeds.
+  honest z-scores lie beyond 3, but only 0.3 % beyond 4.5, about 0.3 of the
+  120 single RQMC values checked. On the first version, the two RQMC flags also fell at
+  64 episodes (four_tank's reference at 3.5, plane_energy's at 3.4). A test
+  fixed before the test's data then ran 64 fresh seeds (5000 to 5063) per task at 64
+  episodes, with the same seeds at 256 episodes as a control, and counted the
+  calls beyond Student's t at 7 degrees of freedom. At 64 episodes, 4 of 64
+  calls on four_tank and 5 of 64 on plane3d_heading lay beyond, against about
+  3.2 expected (probabilities 0.40 and 0.22), and no call passed the
+  Bonferroni threshold of 6.3. The lead did not reproduce: RQMC's error at 8
+  points per net held on both tasks.
 - **H3 and H4.** `values_at` agrees with the runs on from each state, in the
   middle of the window, and the mean of `values_at` over reset states agrees with `value`, on
   every task and both policies.
@@ -216,9 +221,10 @@ RQMC usable on cement_kiln is an open question for `certified`.
 ### Time
 
 `value` at method `auto`, in a fresh process: a first call at 64 episodes, a
-first call at 1 024 episodes (the default; 256 on the plane3d tasks, 10 seeds
-on wind_turbine), the seconds of the 1 024-episode call spent compiling, the call's CPU seconds
-over both threads, and a second identical call in the same process.
+first call at 1 024 episodes (the default; 256 on the plane3d tasks), the
+seconds of the 1 024-episode call spent compiling, the call's CPU seconds over
+both threads, and a second call of the same size on another seed in the same
+process.
 
 <!-- table:value-time -->
 | Task | Method | 64 episodes | 1 024 episodes | Compiling | CPU | Again | Episodes |
@@ -248,8 +254,8 @@ over both threads, and a second identical call in the same process.
 | wind_turbine | mc | 17 | 29 | 15 | 46 | 28 | 1024 |
 <!-- /table -->
 
-- **`value` compiles on every call.** A second identical call costs as much
-  as the first, because `value` builds and compiles a call's programs each time.
+- **`value` compiles on every call.** A second call on another seed costs as
+  much as the first, because `value` builds and compiles a call's programs each time.
   Compiling takes 12 % (reactor) to 87 % (boiler_drum) of a
   call at 1 024 episodes, and half or more on 17 of the 23 tasks. Episodes are cheap
   next to compiling: on most tasks, 1 024 episodes cost little more than 64.
@@ -624,8 +630,11 @@ print(f"expert - reference = {d.mean:+.5f}, 95 % interval [{lo:+.5f}, {hi:+.5f}]
 ```
 
 `interval` uses Student's t on `d.df`: 7 degrees of freedom for an RQMC error,
-since an RQMC error comes from 8 replicates, so about 2.36 standard errors. With 1.96 instead, a 95 % interval holds the truth
-about 91 % of the time. With `method="mc"`, the error has one degree of freedom
+since an RQMC error comes from 8 replicates, so about 2.36 standard errors. The example's setting, RQMC at 64 episodes (8
+points per net), was tested on fresh seeds on four_tank and plane3d_heading:
+4 and 5 of 64 calls lay outside the t interval, close to the 3.2 expected.
+With 1.96 instead, a 95 % interval holds the truth about 91 % of the time (the
+coverage table, from calls of 256 episodes). With `method="mc"`, the error has one degree of freedom
 fewer than the episodes, and 1.96 is right.
 
 ### Stop once the error is small enough
@@ -645,21 +654,34 @@ from target_gym import certified
 policy = tg.make_reference("cstr")
 ev = certified.Evaluator("cstr", policy, None, scenarios=["normal"], episodes=64)
 means, ses, df = [], [], 0
-for seed in range(50):
+for seed in range(60):
     v = ev(None, seed=seed)["design"]
     means.append(v.mean)
     ses.append(v.se)
     df += v.df  # independent calls: the calls' degrees of freedom add up
     mean, se = np.mean(means), np.sqrt(np.sum(np.square(ses))) / len(ses)
-    if len(means) >= 2 and se <= 0.001 * abs(mean):  # 0.1 % of the value
+    if len(means) >= 30 and se <= 0.001 * abs(mean):  # 0.1 % of the value
         break
 half = stats.t.ppf(0.975, df) * se
 print(f"{mean:.5f} +- {half:.5f} (95 %) after {len(means)} calls of 64 episodes")
+# At least 30 calls: an exploratory guard measured on cstr only (see below).
 ```
 
 Stopping on an estimated error favours calls whose error came out small by
-chance. Asking for at least two calls of 8 replicates each keeps
-the selection effect small.
+chance. How large that selection effect is has not been measured here and is
+an open question.
+
+The example waits for at least 30 calls before stopping. The pooled degrees of
+freedom, 7 per call, assume that each call's error scatters as 7 degrees of
+freedom imply. On cstr the RQMC errors scatter about 2.1 times more (the
+`se_spread` above), a scatter worth about 1.6 degrees of freedom per call.
+After two calls, the multiplier on the nominal 14 degrees of freedom is 2.14,
+where about 3.05 is right, so an interval stopped after two calls would be
+about 30 % too narrow. The gap shrinks as calls add up: about 7 % at 8 calls,
+3 % at 20 and 2 % at 30. A minimum of 30 calls keeps the interval within 2 %
+of the right width. That guard is exploratory and measured on cstr only, from
+calls of 256 episodes. On another task, check the errors' scatter (`se_spread`
+in the data file) before lowering the minimum.
 
 ### Evaluate on hidden plants
 

@@ -5,10 +5,11 @@ now", gives the plan; ``scripts/record_transfer.py claims``, ``beacon`` and
 ``confirm`` run it. Not hashed into any fingerprint.
 
 A claim is "this line's family saving over the reference is above 0" for one
-task, level and line, entered only where the current test plants' 95 %
+task, level and line (a study's over the task's suite), entered only where the current test plants' 95 %
 interval already lies above 0. The new test seed comes from a public drand
-round fixed with the claims and published a day after them, so nobody can
-know it, or choose it, while the claims can still change. The claims are
+round fixed by the pushed commit of the claims and published a day after
+that commit, so nobody can know it, or choose it, while the claims can still
+change. The claims are
 judged together by Holm's procedure at family-wise ``ALPHA``.
 """
 
@@ -33,11 +34,12 @@ RELAYS = ("https://api.drand.sh", "https://drand.cloudflare.com")
 def claims(figures: dict) -> list[dict]:
     """The claims from ``figures``, ``{(task, level, line): {"low", "high"}}``
     the current test plants' family saving intervals: one for each whose
-    interval lies above 0, in sorted order."""
+    interval lies above 0, in sorted order, at levels 1 to 3 (level 0 is the
+    design model, which no seed changes)."""
     return [
         {"key": list(key), "low": f["low"], "high": f["high"]}
         for key, f in sorted(figures.items())
-        if f["low"] > 0
+        if f["low"] > 0 and key[1] != 0  # level 0 is the design model, on any seed
     ]
 
 
@@ -68,9 +70,9 @@ def seed(relays: list[dict], round_: int) -> int:
 
 def test_figures(records: dict, studies: dict | None = None) -> dict:
     """The test split's family saving figures: ``(task, level, line)`` for
-    each line of a record but the reference, and ``(task, level, line,
-    scenario)`` for each cell of a study (``studies`` keyed ``(line,
-    task)``)."""
+    each line of a record but the reference, and the same for each level of
+    a study (``studies`` keyed ``(line, task)``), from the study's suite
+    cell: one claim per task and level, the scenarios' cells being reports."""
     out = {}
     for task, rec in sorted(records.items()):
         for level, rows in rec["splits"].get("test", {}).items():
@@ -80,9 +82,13 @@ def test_figures(records: dict, studies: dict | None = None) -> dict:
                     out[(task, int(level), line)] = s
     for (line, task), st in sorted((studies or {}).items()):
         for level, cells in st["splits"].get("test", {}).items():
-            for scenario, cell in cells.items():
-                if isinstance(cell.get("saving"), dict):
-                    out[(task, int(level), line, scenario)] = cell["saving"]
+            s = cells.get("suite", {}).get("saving")
+            if not isinstance(s, dict):
+                continue
+            key = (task, int(level), line)
+            if key in out:
+                raise ValueError(f"{key} is both a record's line and a study's")
+            out[key] = s
     return out
 
 
@@ -100,3 +106,34 @@ def judge(claims: list[dict], figures: dict, alpha: float = ALPHA) -> list[dict]
         ps.append(stats.one_sided_p(e))
     holds = stats.holm(ps, alpha)
     return [dict(c, p=p, holds=h) for c, p, h in zip(claims, ps, holds, strict=True)]
+
+
+def reference_intervals(records: dict) -> dict:
+    """``{task: {level: (low, high)}}``: the second and seventh of the
+    reference's eight test plants' gaps, the interval the median gap on new
+    plants is checked against (the plan's calibration check)."""
+    out = {}
+    for task, rec in sorted(records.items()):
+        for level, rows in rec.get("splits", {}).get("test", {}).items():
+            plants = rows.get("reference", {}).get("plants")
+            if plants and len(plants) == 8:
+                gaps = sorted(p["gap"]["mean"] for p in plants)
+                out.setdefault(task, {})[level] = (gaps[1], gaps[6])
+    return out
+
+
+def calibration(intervals: dict, records: dict) -> list[dict]:
+    """For each task and level of ``intervals`` (the current plants'), the
+    reference's median gap on the new test plants of ``records`` and whether
+    it lies inside. The interval covers the family's median about 90 % of
+    the time, so the check is a calibration report, not a test."""
+    out = []
+    for task, levels in sorted(intervals.items()):
+        for level, (low, high) in sorted(levels.items()):
+            row = records.get(task, {}).get("splits", {}).get("test", {}).get(level)
+            if not row or "reference" not in row:
+                continue
+            median = row["reference"]["gap_median"]
+            out.append({"task": task, "level": int(level), "low": low, "high": high,
+                        "median": median, "inside": low <= median <= high})  # fmt: skip
+    return out
