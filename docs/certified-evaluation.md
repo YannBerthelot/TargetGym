@@ -137,7 +137,8 @@ step is stored. Three ways to keep a probe small:
 then also gives each plant's value and its gap to the design model. A fixed
 controller such as `tg.make_reference(task)` goes in as is, with `theta=None`,
 and a mapping gives each scenario its own policy. The evaluator draws fresh
-episodes, so the evaluator runs `"seed_set"` only when asked for by name.
+episodes, so the evaluator refuses `"seed_set"`; `value(..., method="seed_set")`
+runs the seed set.
 
 [Value oracle costs](value-oracle-costs.md) gives, on every task, the time to
 build an evaluator, the time of each call, and the episodes each method needs
@@ -568,10 +569,9 @@ scoring seeds (the task record's, 200 to 209 in every scenario), the number
 `tg.score` and the card report. The seed-set value is exact for those
 episodes, so `se` is 0; `sample_se` is what the value would carry as an
 estimate of the expectation. Two policies compared on the seed set are paired
-on the same seeds. As an estimate of the
-expected value, ten seeds can be far off: on wind_turbine, a null policy's
-seed-set value lies 24 % below its value from 8 192 MC episodes, 3.3 of its
-`sample_se` (value-oracle bench, 2026-12-25). Every task offers the mode, and no
+on the same seeds. As an estimate of the expected value, ten seeds carry
+`sample_se`, not `se`: read the seed-set value as an estimate only within that
+error. Every task offers the mode, and no
 task's `auto` takes the mode: every task reaches 1 % of the task's expectation
 in seconds to minutes.
 
@@ -580,19 +580,22 @@ in seconds to minutes.
 at most: the spread between reset states, from `values_at` at 128 reset
 states, is a quarter to a third of the whole. MC reaches 1 % of the value in
 about 50 episodes, a few seconds once compiled; the first compile takes about
-7 minutes on two cores.
+8 s on two cores, and the whole suite value (1 024 episodes) about 12 s (value
+oracle bench, `target_gym/data/value_oracles.json`).
 
 **The Extra tasks** boiler_drum, four_tank and battery are not scored, but
 the Extra tasks' values are certified the same way, on references frozen from each
 task's charter's kept rung (the boiler's cascade, a PI on the other two). On the
 boiler and on four_tank an episode is fixed by the episode's reset, so RQMC
-does the work; the boiler's first compile takes about 12 minutes on two cores.
+does the work; a boiler value compiles in about 9 s on two cores, and the
+boiler's whole suite value takes about 50 s (`target_gym/data/value_oracles.json`).
 `value_at(..., replay_seed=i)` (formerly `seed_set=i`) replays exactly the rest of seed `i`'s own episode;
 the replay gives that path's remaining cost, not an expectation, so check
 critics with the default MC instead.
 
-As a guide, 1 024 episodes of the reactor's reference take about 3 minutes
-per scenario on two CPU cores, and of cstr a few seconds. The heading, circle
+As a guide, 1 024 episodes of the reactor's reference take about 93 s of wall
+time per scenario on two CPU cores (175 CPU-seconds), and of cstr a few
+seconds (`target_gym/data/value_oracles.json`). The heading, circle
 and figure-8 tasks run on the tasks' shipped experts, frozen as the tasks'
 references for the comparison.
 
@@ -610,9 +613,9 @@ references for the comparison.
 - **A noisy error.** At 8 replicates an RQMC error has 7 degrees of freedom,
   so one call's `se` may be half or twice the truth; the `t` interval allows
   for the error's own noise on average. Where a few episodes cost far more than the rest, one
-  call's `se` scatters further: on cstr's reference, RQMC errors at 1 024
-  episodes spread over ten times across seeds (value-oracle bench,
-  2026-12-25). Where a decision rests on one interval, raise `replicates` or
+  call's `se` scatters further: on cstr's reference, RQMC errors at 256
+  episodes spread tenfold across seeds, from 3.0e-5 to 3.0e-4 (value-oracle
+  bench, 2026-12-26). Where a decision rests on one interval, raise `replicates` or
   repeat the call on another `seed`.
 - **Slow policies.** An MPC that takes hours an episode is out of reach. Such
   a policy's lines stay on the task card's seeds.

@@ -69,6 +69,14 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   (`evidence/line_stamps/`). Eight lines read stale: the MPC lines of distillation, hvac,
   overhead_crane, plane, reactor, unstable_cstr and wind_turbine, and
   wind_turbine's expert line.
+- The `confirm` extra (`pip install target-gym[confirm]`, py_ecc): the
+  transfer confirmation checks the drand round's BLS signature against
+  quicknet's public key; without the extra, `confirm` says the signature
+  went unchecked. `record_transfer.py confirm` now rebuilds the round from
+  GitHub's activity record of the claims' first push, on any branch, the
+  randomness from the relays, and the claims from the records of the
+  claims' commit, and refuses a `claims.json` that differs; `study` and
+  `merge` refuse unstamped runs without `--commit` (re-audit round 5).
 - `transfer.randomized(task, level=1)` draws dev-split plants inside
   `jax.jit` and `jax.vmap`, for training on randomised plants while the test
   plants stay held out; the test split's figures are labelled exploratory
@@ -122,6 +130,15 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Fixed
 
+- `certified.Evaluator(method="seed_set")` is refused with a pointer to
+  `value(..., method="seed_set")`, which runs the seed set; the docs said the
+  evaluator ran the seed set when asked by name. The evaluator's refusal of an
+  unknown method no longer lists `'seed_set'`. A `'+kl'` method off its tasks
+  (`mc+kl`, or a task without slow noise) is refused naming the tasks where
+  `'+kl'` runs (hvac). In `docs/certified-evaluation.md`, the compile and run
+  times of cement_kiln, boiler_drum and the reactor and cstr's RQMC error
+  spread now match `target_gym/data/value_oracles.json`. The wind_turbine
+  seed-set claim, which no shipped data supports, is gone.
 - A checkpointed host episode of a reference built from closures (cstr, hvac,
   battery, boiler_drum, ph_neutralization and glass_furnace) no longer crashes at
   the episode's first save. The reference's controller held the controller's step
