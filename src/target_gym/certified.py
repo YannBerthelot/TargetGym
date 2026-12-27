@@ -219,14 +219,15 @@ def _points(dim: int, n: int, seed: int, replicate: int) -> np.ndarray:
     return u
 
 
-#: Every method ``value`` takes, as its refusal of another names them.
-_METHOD_NAMES = (
-    "'mc' or 'rqmc', either with '+anti' or '+kl' (or both), 'seed_set' or 'auto'"
-)
-
-
-def _unknown_method(method) -> ValueError:
-    return ValueError(f"method {method!r}: {_METHOD_NAMES}")
+def _unknown_method(method, seed_set: bool = True) -> ValueError:
+    """The refusal of ``method``, naming every method the call takes: the
+    compiled evaluator's, and ``'seed_set'`` besides where ``seed_set``."""
+    kl = ", ".join(sorted(SLOW_NOISE))
+    names = (
+        f"'mc' or 'rqmc', either with '+anti'; 'rqmc' also with '+kl' on a task "
+        f"with slow noise ({kl}); " + ("'seed_set'; " if seed_set else "") + "or 'auto'"
+    )
+    return ValueError(f"method {method!r}: {names}")
 
 
 def _split_count(replicates: int, episodes: int) -> int:
@@ -1038,11 +1039,23 @@ def _on_seeds(c, t) -> Value:
     )  # fmt: skip
 
 
-def _mode(method):
-    """``(points, antithetic, kl)`` of a method name such as ``"rqmc+kl"``."""
+def _known(method) -> None:
+    """Refuses a method name ``value`` does not take, naming those it does."""
     parts = method.split("+")
     if parts[0] not in ("mc", "rqmc") or not set(parts[1:]) <= {"anti", "kl"}:
         raise _unknown_method(method)
+
+
+def _mode(method):
+    """``(points, antithetic, kl)`` of a method name such as ``"rqmc+kl"``."""
+    if method == "seed_set":
+        raise ValueError(
+            "the Evaluator draws fresh episodes, so it takes no 'seed_set': "
+            "certified.value(..., method='seed_set') runs the seed set"
+        )
+    parts = method.split("+")
+    if parts[0] not in ("mc", "rqmc") or not set(parts[1:]) <= {"anti", "kl"}:
+        raise _unknown_method(method, seed_set=False)
     return parts[0], "anti" in parts, "kl" in parts
 
 
@@ -1239,6 +1252,7 @@ def value(
         run, _ = _episodes(task, scenario, _compiled(_of(policy, scenario)), plant)
         return _on_seeds(*run(None, list(seed_set(task))))
     if "+" in method:  # antithetic pairs or KL order: the compiled evaluator
+        _known(method)
         out = Evaluator(
             task, _of(policy, scenario), None, scenarios=[scenario],
             plants=[] if plant is None else [plant], method=method,
@@ -1348,6 +1362,7 @@ def gap(
             [_episodes(task, scenario, pol, plant)[1]()],
         )
     if "+" in method:  # antithetic pairs or KL order: the compiled evaluator
+        _known(method)
         out = Evaluator(
             task, _of(policy, scenario), None, scenarios=[scenario], plants=[plant],
             method=method, episodes=episodes, replicates=replicates,
@@ -2024,7 +2039,10 @@ class Evaluator:
         self.modes = {s: _mode(m) for s, m in self.methods.items()}
         for s, (points, _, kl) in self.modes.items():
             if kl and (points != "rqmc" or task not in SLOW_NOISE):
-                raise ValueError(f"'+kl' needs 'rqmc' and a task in SLOW_NOISE: {task}")
+                raise ValueError(
+                    f"{task} {self.methods[s]!r}: '+kl' runs under 'rqmc' on a "
+                    f"task with slow noise: {', '.join(sorted(SLOW_NOISE))}"
+                )
             _draw(1, points, self.counts[s], replicates, 0)  # checks the split
         labels = set(self.methods.values())
         self.label = labels.pop() if len(labels) == 1 else "auto"

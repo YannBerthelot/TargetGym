@@ -43,6 +43,12 @@ _V2_CATALOGUES = (
     "plane3d_circle", "plane3d_figure8", "plane3d_heading", "plane3d_racetrack",
     "plane_energy", "plane_sine", "reactor", "unstable_cstr",
 )  # fmt: skip
+#: Tasks re-recorded on the v2 operators (wave 1, as of 2083a46d): every part
+#: current (owner, "(f) yes", 2026-12-27). Later waves add their names.
+_V2_RECORDED = (
+    "battery", "boiler_drum", "four_tank", "glass_furnace", "overhead_crane",
+    "reactor", "wind_turbine",
+)  # fmt: skip
 KNOWN_STALE: dict[str, list[str]] = {
     task: sorted(
         _STALE_BEFORE_V2.get(task, [])
@@ -58,6 +64,7 @@ KNOWN_STALE: dict[str, list[str]] = {
         + (["reference"] if task == "unstable_cstr" else [])
     )
     for task in report.tasks()
+    if task not in _V2_RECORDED
 }
 
 
@@ -140,7 +147,8 @@ def test_the_track_page_quotes_its_records():
         share(test3["gap_median"] / base),
         share(test3["gap_worst"] / base),
     )
-    # wind_turbine's seed set: each gap's and each value's spread over seeds.
+    # wind_turbine's record on MC (owner, "(g) replace", 2026-12-27): the
+    # method, episode count and spreads the bullet quotes are the record's.
     wind = report.load("wind_turbine")
     base = wind["design"]["reference"]["mean"]
     plants = [
@@ -149,14 +157,19 @@ def test_the_track_page_quotes_its_records():
         for line in levels.values()
         for p in line["reference"]["plants"]
     ]
-    gaps = [100 * p["gap"]["sample_se"] / base for p in plants]
-    values = [100 * p["value"]["sample_se"] / base for p in plants]
+    gaps = [100 * p["gap"]["se"] / base for p in plants]
+    values = [100 * p["value"]["se"] / base for p in plants]
     quoted = re.search(
-        r"`sample_se` is ([\d.]+) to ([\d.]+) % of the design value, under 1 % on "
-        r"(\d+) of the (\d+) plants, while a value's is ([\d.]+) to ([\d.]+) %",
+        r"picks plain Monte Carlo for each of wind_turbine's (\d+) scenarios, .*? "
+        r"with (\d+) episodes a scenario\. A gap's standard error is ([\d.]+) to "
+        r"([\d.]+) % of the design value, under 1 % on (\d+) of the (\d+) "
+        r"plants, while a value's is ([\d.]+) to ([\d.]+) %",
         text,
     )
+    assert set(wind["methods"].values()) == {"mc"}
     assert quoted.groups() == (
+        str(len(wind["methods"])),
+        str(wind["episodes"]),
         f"{min(gaps):.2f}",
         f"{max(gaps):.2f}",
         str(sum(g < 1 for g in gaps)),
