@@ -22,6 +22,11 @@
         "reference": "dd61f1498f8fcfc3"
       },
       "proof": "gain-default"
+    },
+    {
+      "on": "2026-12-27",
+      "parts": {},
+      "proof": "oracle-batch"
     }
   ],
   "scoring": {
