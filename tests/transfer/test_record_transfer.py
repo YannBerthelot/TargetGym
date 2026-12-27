@@ -61,8 +61,9 @@ def script(tmp_path, monkeypatch):
 
 class LocalGitHub:
     """A fake of the script's GitHub adapter, over the claims' local remote:
-    one push per branch on the remote, at ``when``, and ``contains`` by git
-    ancestry. Tests that need other pushes give them in ``pushes``."""
+    one push entry per branch on the remote, at ``when``, and each commit's
+    files by local git (None for a commit git does not know). Tests that need
+    other activity give it in ``pushes``."""
 
     def __init__(self, mod, when=1800000000, pushes=None):
         self.mod, self.when, self.given = mod, when, pushes
@@ -74,7 +75,7 @@ class LocalGitHub:
                              cwd=self.mod._claims_path().parent)  # fmt: skip
         return out
 
-    def pushes(self):
+    def activity(self):
         import datetime
 
         if self.given is not None:
@@ -82,11 +83,36 @@ class LocalGitHub:
         heads = self._git("ls-remote", "origin").stdout.split("\n")
         at = datetime.datetime.fromtimestamp(self.when, datetime.UTC)
         return [{"after": h.split()[0], "ref": h.split()[1],
-                 "timestamp": at.strftime("%Y-%m-%dT%H:%M:%SZ")}
+                 "timestamp": at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                 "activity_type": "push"}
                 for h in heads if h.strip()]  # fmt: skip
 
-    def contains(self, base, head):
-        return self._git("merge-base", "--is-ancestor", base, head).returncode == 0
+    def files(self, shas, path):
+        out = {}
+        for sha in shas:
+            if self._git("cat-file", "-e", f"{sha}^{{commit}}").returncode:
+                out[sha] = None
+                continue
+            shown = self._git("show", f"{sha}:{path}")
+            out[sha] = shown.stdout if shown.returncode == 0 else False
+        return out
+
+
+#: A real quicknet round as both relays served it (2026-12-27): a published
+#: test vector for the relays' fake and the signature check.
+QUICKNET_ROUND = {
+    "round": 35199393,
+    "signature": "81b0217464208b975ed35e26263244c241590a9955e6f00b47562e6523a9a4c1"
+    "5681d4d56b747442acef388f262ccbb8",
+    "randomness": "b5da9551d5fec3e6e9337acf97a0c57591ff2227e2ca40daafbf77bd5f0d76cd",
+}
+
+
+def _when_for(round_):
+    """A push time whose beacon round is ``round_``."""
+    from target_gym.transfer import confirmation as c
+
+    return c.GENESIS + (round_ - 2) * c.PERIOD - c.DELAY
 
 
 @pytest.mark.parametrize("task, expert", [("cstr", True), ("reactor", False)])
@@ -99,6 +125,9 @@ def test_with_no_v1_record_the_expert_is_a_line_unless_it_is_the_reference(
 
 
 def _part(task):
+    """A part as ``run`` writes it, stamped with the parts it ran on."""
+    from target_gym.transfer import report
+
     plant = {
         "index": 0,
         "value": {"mean": 2.0, "se": 0.1, "trip_rate": 0.0, "episodes": 8},
@@ -107,7 +136,8 @@ def _part(task):
     line = {"design": {"mean": 1.0, "se": 0.1, "trip_rate": 0.0}, "plants": [plant]}
     return {
         "task": task, "split": "dev", "level": 1, "method": "mc", "episodes": 8,
-        "replicates": 8, "seed": 0, "lines": {"reference": line},
+        "replicates": 8, "seed": 0, "parts": report.parts(task),
+        "lines": {"reference": line},
     }  # fmt: skip
 
 
@@ -198,6 +228,8 @@ REFERENCE = (2.0, 2.0, 4.0, 4.0)
 
 
 def _v2_part(task, trip_plant=3, trip_scenario="cooling_loss", rate=0.2):
+    from target_gym.transfer import report
+
     def line(scale, trips=lambda i: ()):
         plants = [{"index": i, "value": _plant_row(task, np.multiply(c, REFERENCE),
                                                    trips(i)),
@@ -210,7 +242,7 @@ def _v2_part(task, trip_plant=3, trip_scenario="cooling_loss", rate=0.2):
 
     return {
         "task": task, "split": "dev", "level": 1, "method": "rqmc", "episodes": 64,
-        "replicates": 4, "seed": 0,
+        "replicates": 4, "seed": 0, "parts": report.parts(task),
         "lines": {"reference": line([1.0] * 8, ref_trips), "expert": line(COSTS)},
     }  # fmt: skip
 
@@ -284,13 +316,19 @@ def test_the_page_prints_the_records_savings_and_trips(merged):
 
 
 def _episodes(
-    folder, task, line, costs_by_plant, scenario="normal", seeds=(200, 201, 202, 203)
-):
+    folder, task, line, costs_by_plant, scenario="normal", seeds=(200, 201, 202, 203),
+    stamped=True,
+):  # fmt: skip
+    """Episodes as ``episode`` writes them, stamped with their parts unless
+    ``stamped`` is false."""
+    from target_gym.transfer import report
+
+    stamp = {"parts": report.parts(task)} if stamped else {}
     for i, costs in enumerate(costs_by_plant):
         for seed, cost in zip(seeds, costs, strict=True):
             row = {"task": task, "line": line, "split": "dev", "level": 1,
                    "plant": i, "scenario": scenario, "seed": seed,
-                   "cost": float(cost), "trip": 0}  # fmt: skip
+                   "cost": float(cost), "trip": 0, **stamp}  # fmt: skip
             name = f"{task}__{line}__dev_1__p{i}__{scenario}__{seed}.json"
             (folder / name).write_text(json.dumps(row))
 
@@ -567,7 +605,8 @@ def test_a_study_refuses_plants_run_on_different_seeds(script, tmp_path):
         for line in ("mpc", "reference"):
             for seed in seeds:
                 row = {"line": line, "split": "test", "level": 1, "scenario": "normal",
-                       "plant": plant, "seed": seed, "cost": 1.0 + seed, "trip": 0}  # fmt: skip
+                       "plant": plant, "seed": seed, "cost": 1.0 + seed, "trip": 0,
+                       "parts": {"operators": "x"}}  # fmt: skip
                 (eps / f"cstr__{line}_{plant}_{seed}.json").write_text(json.dumps(row))
     with pytest.raises(SystemExit, match="seeds"):
         script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(eps)))
@@ -594,7 +633,7 @@ def test_a_study_keeps_a_suite_cell_the_confirmation_reads(script, tmp_path):
                 for line, cost in (("mpc", c * ref), ("reference", ref)):
                     row = {"line": line, "split": "test", "level": 1,
                            "scenario": scenario, "plant": plant, "seed": seed,
-                           "cost": cost, "trip": 0}  # fmt: skip
+                           "cost": cost, "trip": 0, "parts": {"operators": "x"}}  # fmt: skip
                     name = f"cstr__{line}_{scenario}_{plant}_{seed}.json"
                     (eps / name).write_text(json.dumps(row))
     script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(eps)))
@@ -615,7 +654,7 @@ def test_a_study_keeps_a_suite_cell_the_confirmation_reads(script, tmp_path):
 # aside), so no one can make claims again for a round of their choosing.
 # git is a managed dependency here: a repository in tmp_path, with a bare one
 # as its remote.
-def _repo(tmp_path, when):
+def _repo(tmp_path, when, work=None):
     import subprocess
 
     def git(*args, cwd):
@@ -627,7 +666,7 @@ def _repo(tmp_path, when):
             ["git", *args], cwd=cwd, env=env, check=True, capture_output=True
         )
 
-    origin, work = tmp_path / "origin.git", tmp_path / "work"
+    origin, work = tmp_path / "origin.git", work or tmp_path / "work"
     git("init", "-q", "--bare", str(origin), cwd=tmp_path)
     git("init", "-q", "-b", "main", str(work), cwd=tmp_path)
     git("remote", "add", "origin", str(origin), cwd=work)
@@ -635,6 +674,9 @@ def _repo(tmp_path, when):
 
 
 def _relay_round(urls):
+    """The relays' fake: the real quicknet round where asked for it, else a
+    round signed by bytes(range(48)), whose randomness is still SHA-256 of
+    its signature."""
     import hashlib
     import io
 
@@ -643,6 +685,8 @@ def _relay_round(urls):
     def fake_urlopen(url, timeout):
         urls.append(url)
         r = int(url.rsplit("/", 1)[1])
+        if r == QUICKNET_ROUND["round"]:
+            return io.BytesIO(json.dumps(QUICKNET_ROUND).encode())
         return io.BytesIO(json.dumps({"round": r, "signature": sig.hex(),
                                       "randomness": hashlib.sha256(sig).hexdigest()}).encode())  # fmt: skip
 
@@ -817,30 +861,40 @@ def test_merge_refuses_parts_run_on_different_trees(script, tmp_path):
 # claims as committed, on the seed the stored round gives, from the chain and
 # relays the code names, on records and studies run on the settings the
 # claims fixed (method, episodes, replicates, seed; each study cell's seeds).
-def _committed(script, tmp_path, monkeypatch, current, claims, served_ok=True):
-    import hashlib
+def _committed(script, tmp_path, monkeypatch, current, claims, served_ok=True,
+               edit=None):  # fmt: skip
+    """Claims made from the records in ``current``, committed beside them and
+    pushed, then filled by the beacon from the relays' fake, which serves a
+    real quicknet round: confirm rebuilds the claims from the commit's records
+    and the round from the relays (re-audit round 5). ``claims`` may give the
+    records' ``parts``."""
+    import urllib.request
 
-    from target_gym.transfer import confirmation, plants
+    from target_gym.transfer import confirmation, plants, report
 
-    work, git = _repo(tmp_path, 1800000000)
-    path = work / "claims.json"
+    when = _when_for(QUICKNET_ROUND["round"])
+    work, git = _repo(tmp_path, when, work=current)
+    path = current / "transfer" / "confirmation" / "claims.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(script, "_claims_path", lambda: path)
-    sig = bytes(range(48))
-    rnd = confirmation.beacon_round(1800000000)
-    served = [{"round": rnd, "signature": sig.hex(),
-               "randomness": hashlib.sha256(sig).hexdigest()}] * 2  # fmt: skip
-    seed = int(served[0]["randomness"][:8], 16)
+    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, when=when))
+    monkeypatch.setattr(urllib.request, "urlopen", _relay_round([]))
+    _record(current, transfer_parts=claims.get("parts", {}).get(
+        "cstr", report.parts("cstr")))  # fmt: skip
+    records = {"cstr": json.loads((current / "transfer" / "cstr.json").read_text())}
     beacon = {"chain": confirmation.QUICKNET, "round": None,
               "relays": list(confirmation.RELAYS)}  # fmt: skip
-    path.write_text(json.dumps({**claims, "beacon": beacon}))
-    git("add", "claims.json")
+    body = script._claims_body(records, script._studies())
+    if edit:
+        edit(body)
+    path.write_text(script.dumps({"beacon": beacon, **body}))
+    git("add", ".")
     git("commit", "-q", "-m", "claims")
     git("push", "-q", "origin", "main")
-    fixed = json.loads(path.read_text())
-    fixed["beacon"] |= {"round": rnd, "seed": seed, "served": served,
-                        "push": LocalGitHub(script).pushes()[0]}  # fmt: skip
-    path.write_text(json.dumps(fixed))
-    monkeypatch.setattr(plants, "TEST_SEED", seed)
+    script.beacon(None)
+    monkeypatch.setattr(
+        plants, "TEST_SEED", json.loads(path.read_text())["beacon"]["seed"]
+    )
     return path
 
 
@@ -914,9 +968,11 @@ def test_confirm_refuses_records_run_on_other_settings(
 def test_confirm_refuses_a_study_on_other_seeds(script, tmp_path, monkeypatch, current):
     from target_gym.transfer import report
 
-    claims = dict(_fixed_claims(), study_seeds={"mpc/cstr": {"1": {"normal": [0, 1]}}})
+    # the study committed with the claims ran on seeds 0 and 1, which the
+    # claims fix; the study on the new seed ran on 0 and 2
+    claims = _fixed_claims()
     study = {"task": "cstr", "line": "mpc", "transfer_parts": claims["parts"]["cstr"],
-             "splits": {"test": {"1": {"normal": {"seeds": [0, 2]},
+             "splits": {"test": {"1": {"normal": {"seeds": [0, 1]},
                                        "suite": {"saving": _SAVING}}}}}  # fmt: skip
     p = current / "transfer" / "studies" / "mpc" / "cstr.json"
     p.parent.mkdir(parents=True)
@@ -924,6 +980,7 @@ def test_confirm_refuses_a_study_on_other_seeds(script, tmp_path, monkeypatch, c
     _committed(script, tmp_path, monkeypatch, current, claims)
     _record(current)
     study["transfer_parts"] = report.parts("cstr")
+    study["splits"]["test"]["1"]["normal"]["seeds"] = [0, 2]
     p.write_text(json.dumps(study))
     with pytest.raises(SystemExit, match="seeds"):
         script.confirm(None)
@@ -1008,7 +1065,8 @@ def _push(after, when, ref="refs/heads/main"):
     import datetime
 
     at = datetime.datetime.fromtimestamp(when, datetime.UTC)
-    return {"after": after, "ref": ref, "timestamp": at.strftime("%Y-%m-%dT%H:%M:%SZ")}
+    return {"after": after, "ref": ref, "timestamp": at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "activity_type": "push"}  # fmt: skip
 
 
 def _pushed_claims(tmp_path, monkeypatch, script):
@@ -1089,3 +1147,151 @@ def test_a_study_fills_the_parts_its_episodes_lack_from_their_commit(script, tmp
     with pytest.raises(SystemExit, match="disagree"):
         script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(other),
                                         commit="HEAD"))  # fmt: skip
+
+
+# Re-audit round 5 (owner, "Adopt it" and "Optional extra"). Threat model:
+# the claims' author controls the repository and claims.json, but no drand
+# relay and none of GitHub's own records. Contract: confirm rebuilds what it
+# trusts from public data, the randomness from the relays, the round from
+# GitHub's activity record of the claims' first push on any branch, the
+# claims from that commit's records; claims.json only caches them.
+@pytest.mark.medium  # a git repository and its remote in tmp_path
+def test_confirm_refuses_a_round_the_relays_do_not_serve(
+    script, tmp_path, monkeypatch, current
+):
+    # item 1: two copies of a forged {signature X, randomness sha256(X)}
+    import hashlib
+
+    from target_gym.transfer import plants
+
+    path = _committed(script, tmp_path, monkeypatch, current, _fixed_claims())
+    fixed = json.loads(path.read_text())
+    sig = hashlib.sha256(b"mine").digest() + bytes(16)
+    rnd = hashlib.sha256(sig).hexdigest()
+    fixed["beacon"]["served"] = [{"round": fixed["beacon"]["round"],
+                                  "signature": sig.hex(), "randomness": rnd}] * 2  # fmt: skip
+    fixed["beacon"]["seed"] = int(rnd[:8], 16)
+    path.write_text(json.dumps(fixed))
+    monkeypatch.setattr(plants, "TEST_SEED", int(rnd[:8], 16))
+    _record(current)
+    with pytest.raises(SystemExit, match="not what the relays serve"):
+        script.confirm(None)
+
+
+@pytest.mark.medium  # a git repository in tmp_path
+def test_a_later_branch_with_the_same_claims_does_not_move_the_round(
+    script, tmp_path, monkeypatch
+):
+    # item 2: the same claims committed again on a new branch, pushed later
+    import subprocess
+
+    from target_gym.transfer import confirmation
+
+    path, git, first = _pushed_claims(tmp_path, monkeypatch, script)
+    git("checkout", "-q", "-b", "alt")
+    git("commit", "-q", "--allow-empty", "-m", "claims again")
+    again = subprocess.run(["git", "rev-parse", "HEAD"], cwd=path.parent,
+                           capture_output=True, text=True).stdout.strip()  # fmt: skip
+    pushes = [_push(again, 1800900000, "refs/heads/alt"), _push(first, 1800500000)]
+    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, pushes=pushes))
+    script.beacon(None)
+    assert json.loads(path.read_text())["beacon"]["round"] == confirmation.beacon_round(
+        1800500000
+    )
+
+
+@pytest.mark.medium  # a git repository and its remote in tmp_path
+def test_confirm_refuses_when_github_lists_no_claims_push(
+    script, tmp_path, monkeypatch, current
+):
+    # item 3: a stored push GitHub no longer lists cannot be checked, so a
+    # moved push time would otherwise pass
+    _committed(script, tmp_path, monkeypatch, current, _fixed_claims())
+    _record(current)
+    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, pushes=[]))
+    with pytest.raises(SystemExit, match="verifiable only while"):
+        script.confirm(None)
+
+
+@pytest.mark.medium  # a git repository in tmp_path
+def test_the_beacon_refuses_a_branch_deleted_before_any_listed_push(
+    script, tmp_path, monkeypatch
+):
+    path, git, sha = _pushed_claims(tmp_path, monkeypatch, script)
+    gone = dict(_push("0" * 40, 1800400000, "refs/heads/old"),
+                activity_type="branch_deletion")  # fmt: skip
+    pushes = [gone, _push(sha, 1800500000)]
+    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, pushes=pushes))
+    with pytest.raises(SystemExit, match="lost an entry"):
+        script.beacon(None)
+
+
+@pytest.mark.medium  # a git repository in tmp_path
+def test_the_beacon_refuses_a_later_push_holding_other_claims(
+    script, tmp_path, monkeypatch
+):
+    import subprocess
+
+    path, git, sha = _pushed_claims(tmp_path, monkeypatch, script)
+    first = path.read_text()
+    path.write_text(json.dumps({"claims": [{"key": ["cstr", 1, "expert"]}],
+                                "beacon": json.loads(first)["beacon"]}))  # fmt: skip
+    git("commit", "-q", "-am", "other claims")
+    other = subprocess.run(["git", "rev-parse", "HEAD"], cwd=path.parent,
+                           capture_output=True, text=True).stdout.strip()  # fmt: skip
+    path.write_text(first)
+    pushes = [_push(sha, 1800500000), _push(other, 1800600000)]
+    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, pushes=pushes))
+    with pytest.raises(SystemExit, match="holds other claims"):
+        script.beacon(None)
+
+
+@pytest.mark.medium  # a git repository and its remote in tmp_path
+def test_confirm_refuses_claims_their_commits_records_do_not_give(
+    script, tmp_path, monkeypatch, current
+):
+    # item 7: claims hand-edited before their first commit
+    def hand(body):
+        body["claims"][0]["low"] = 0.5
+
+    _committed(script, tmp_path, monkeypatch, current, _fixed_claims(), edit=hand)
+    _record(current)
+    with pytest.raises(SystemExit, match=r"\['claims'\] are not what the records"):
+        script.confirm(None)
+
+
+@pytest.mark.medium  # a git repository and its remote in tmp_path
+def test_confirm_says_whether_it_checked_the_signature(
+    script, tmp_path, monkeypatch, current, capsys
+):
+    import sys
+
+    path = _committed(script, tmp_path, monkeypatch, current, _fixed_claims())
+    _record(current)
+    monkeypatch.setitem(sys.modules, "py_ecc", None)  # the extra not installed
+    script.confirm(None)
+    assert "install target-gym[confirm]" in capsys.readouterr().out
+    assert (
+        json.loads(path.with_name("results.json").read_text())["signature_checked"]
+        is None
+    )
+
+
+# Item 5. Contract: parts with no stamp are refused unless --commit names the
+# commit their code ran on; the tree's own parts are never taken for them.
+def test_merge_refuses_unstamped_parts_without_a_commit(script, tmp_path):
+    p = tmp_path / "part.json"
+    p.write_text(json.dumps({"task": "cstr"}))
+    a = argparse.Namespace(task="cstr", commit=None)
+    with pytest.raises(SystemExit, match="--commit"):
+        script._ran_on(a, [p])
+
+
+def test_a_study_refuses_unstamped_episodes_without_a_commit(script, tmp_path):
+    folder = tmp_path / "episodes"
+    folder.mkdir()
+    _episodes(folder, "cstr", "reference", [REFERENCE] * 8, stamped=False)
+    _episodes(folder, "cstr", "mpc", [REFERENCE] * 8, stamped=False)
+    a = argparse.Namespace(task="cstr", line="mpc", episodes=str(folder), commit=None)
+    with pytest.raises(SystemExit, match="--commit"):
+        script.study(a)
