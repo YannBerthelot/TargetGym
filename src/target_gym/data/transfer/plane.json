@@ -3,13 +3,13 @@
  "commit": "de5c549998c54648fff863fecfb1db588811dc97",
  "v1_parts": {
   "plant": "8d04be5d217343df",
-  "reference": "e38388f8a8f903b0",
+  "reference": "6b5151c97f9d0687",
   "scoring": "36d159e88fe96fba"
  },
  "transfer_parts": {
   "catalogue": "c43986667b25756b",
   "hidden": "515cd5f33e82a551",
-  "reference": "5c2831260fd21c0a"
+  "reference": "13ffab8e60fc2ded"
  },
  "design": {
   "nothing": {

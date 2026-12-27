@@ -4,7 +4,7 @@
   "id": "TargetGym/plane-v1",
   "parts": {
     "plant": "8d04be5d217343df",
-    "reference": "e38388f8a8f903b0",
+    "reference": "6b5151c97f9d0687",
     "scoring": "36d159e88fe96fba"
   },
   "restamps": [
@@ -16,6 +16,13 @@
         "scoring": "1c1e28b8aa609539"
       },
       "proof": "digest-v2"
+    },
+    {
+      "on": "2026-12-27",
+      "parts": {
+        "reference": "e38388f8a8f903b0"
+      },
+      "proof": "gain-default"
     }
   ],
   "scoring": {

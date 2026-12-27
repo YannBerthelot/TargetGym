@@ -4,7 +4,7 @@
   "id": "TargetGym/glass_furnace-v1",
   "parts": {
     "plant": "1ce0b12af0dd7f6b",
-    "reference": "bb0d6b0f2ae0b718",
+    "reference": "759907abef48ac9f",
     "scoring": "31c12bf246a2bdb3"
   },
   "restamps": [
@@ -16,6 +16,13 @@
         "scoring": "169116386f19a2de"
       },
       "proof": "digest-v2"
+    },
+    {
+      "on": "2026-12-27",
+      "parts": {
+        "reference": "bb0d6b0f2ae0b718"
+      },
+      "proof": "gain-default"
     }
   ],
   "scoring": {

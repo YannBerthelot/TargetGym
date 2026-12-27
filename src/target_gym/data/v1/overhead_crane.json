@@ -4,7 +4,7 @@
   "id": "TargetGym/overhead_crane-v1",
   "parts": {
     "plant": "7b41af95b90dce3b",
-    "reference": "142a9fdb98125270",
+    "reference": "0352e8df46ab6b2c",
     "scoring": "77df9b679e6c550c"
   },
   "restamps": [
@@ -15,6 +15,13 @@
         "reference": "0fc5b73087c148d3"
       },
       "proof": "digest-v2"
+    },
+    {
+      "on": "2026-12-27",
+      "parts": {
+        "reference": "142a9fdb98125270"
+      },
+      "proof": "gain-default"
     }
   ],
   "scoring": {

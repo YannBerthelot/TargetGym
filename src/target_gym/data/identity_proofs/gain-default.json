@@ -1,0 +1,1491 @@
+{
+ "base": "300b7d8a1d90f8a5718ee7ff5c869f8962821a92",
+ "changed": [
+  "src/target_gym/experts/pid.py"
+ ],
+ "date": "2026-12-27",
+ "dirty": false,
+ "head": "675f4699e006f626d137ccb41c9838eef95fe4bd",
+ "jax": "0.6.2",
+ "label": "gain-default",
+ "python": "3.13.18",
+ "tasks": {
+  "battery": {
+   "compared": {
+    "expert/0.5/constant": "18d898a244412803",
+    "expert/0.5/traced": "becaf1234d54824c",
+    "expert/1/constant": "18d898a244412803",
+    "expert/1/traced": "becaf1234d54824c",
+    "expert/2/constant": "18d898a244412803",
+    "expert/2/traced": "becaf1234d54824c",
+    "expert/host": "c93ec8744852232f"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "937c6e072e22b44e",
+     "937c6e072e22b44e"
+    ],
+    "charter.j2": [
+     "d61bcebe14bd01da",
+     "d61bcebe14bd01da"
+    ],
+    "charter.reference": [
+     "e44b98ac87b09b5f",
+     "e44b98ac87b09b5f"
+    ],
+    "expert": [
+     "6aabafbc8a9f842e",
+     "6aabafbc8a9f842e"
+    ],
+    "expert@0.5": [
+     "071a754916969bc9",
+     "071a754916969bc9"
+    ],
+    "expert@2": [
+     "00b7eda49bda568a",
+     "00b7eda49bda568a"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "937c6e072e22b44e",
+    "charter.ceiling": "2ff1cb4470929062",
+    "charter.j2": "d61bcebe14bd01da",
+    "charter.mpc": "23b854bb1bbe8024",
+    "charter.nulls": "167f9d92b5ba4def",
+    "charter.reference": "e44b98ac87b09b5f",
+    "env": "cb8081c14c55a7a1",
+    "expert": "6aabafbc8a9f842e",
+    "expert@0.5": "071a754916969bc9",
+    "expert@2": "00b7eda49bda568a",
+    "mpc_line": "fa8b7d593c1d74c8",
+    "oracle": "9502bc7944f93fce"
+   }
+  },
+  "boiler_drum": {
+   "compared": {
+    "expert/0.5/constant": "545f2c6f0c1dcb34",
+    "expert/0.5/traced": "019939d4afe5c16f",
+    "expert/1/constant": "e002481c561f4a83",
+    "expert/1/traced": "019939d4afe5c16f",
+    "expert/2/constant": "1fd831b988baf677",
+    "expert/2/traced": "019939d4afe5c16f",
+    "expert/host": "795cfa863c2ffb16"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "d9c3c2feab1e6a05",
+     "d9c3c2feab1e6a05"
+    ],
+    "charter.j2": [
+     "5c35491dae62cecf",
+     "5c35491dae62cecf"
+    ],
+    "charter.reference": [
+     "7b292308d6678b1a",
+     "7b292308d6678b1a"
+    ],
+    "expert": [
+     "24bfd63526f50f72",
+     "24bfd63526f50f72"
+    ],
+    "expert@0.5": [
+     "b0939c2f53a2855c",
+     "b0939c2f53a2855c"
+    ],
+    "expert@2": [
+     "f0bfc7976df217fb",
+     "f0bfc7976df217fb"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "d9c3c2feab1e6a05",
+    "charter.ceiling": "ef780d3d54a5f8f6",
+    "charter.j2": "5c35491dae62cecf",
+    "charter.mpc": "e395314596a03e04",
+    "charter.nulls": "ffba0a498ad84435",
+    "charter.reference": "7b292308d6678b1a",
+    "env": "eb595be8622ff76f",
+    "expert": "24bfd63526f50f72",
+    "expert@0.5": "b0939c2f53a2855c",
+    "expert@2": "f0bfc7976df217fb",
+    "mpc_line": "6a5f8b7d40a1b57c",
+    "oracle": "e1863b313f5141c5"
+   }
+  },
+  "cement_kiln": {
+   "compared": {
+    "expert/1/constant": "b3273d323894f74c",
+    "expert/1/traced": "0049d5e82dc14e31",
+    "expert/host": "88d1059369bfd522"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "2d7bd1985113df3f",
+     "2d7bd1985113df3f"
+    ],
+    "charter.j2": [
+     "3b5e8c95660756ce",
+     "3b5e8c95660756ce"
+    ],
+    "charter.reference": [
+     "0f50917e4b7e3c44",
+     "0f50917e4b7e3c44"
+    ],
+    "expert": [
+     "b1cdade5f006a21c",
+     "b1cdade5f006a21c"
+    ],
+    "v1.reference": [
+     "f764e27c9f5457ad",
+     "f764e27c9f5457ad"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "2d7bd1985113df3f",
+    "charter.ceiling": "760559ef08d04558",
+    "charter.j2": "3b5e8c95660756ce",
+    "charter.mpc": "d190cfe2b130352b",
+    "charter.nulls": "50fb33c5a4218424",
+    "charter.reference": "0f50917e4b7e3c44",
+    "env": "4a606524d6cde3a0",
+    "expert": "b1cdade5f006a21c",
+    "mpc_line": "746f5d44e741cb01",
+    "oracle": "746f5d44e741cb01",
+    "v1.plant": "4a606524d6cde3a0",
+    "v1.reference": "f764e27c9f5457ad",
+    "v1.scoring": "d083bc7e8bb17bba"
+   }
+  },
+  "compressor_surge": {
+   "compared": {
+    "expert/0.5/constant": "21c60b1ecb6aefa7",
+    "expert/0.5/traced": "2a133b032702508b",
+    "expert/1/constant": "e698d3cb3b10a816",
+    "expert/1/traced": "2a133b032702508b",
+    "expert/2/constant": "46326d532162a88c",
+    "expert/2/traced": "2a133b032702508b",
+    "expert/host": "6672bdbefbec75ca"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "c9521ef594f9cedc",
+     "c9521ef594f9cedc"
+    ],
+    "charter.j2": [
+     "3b1b505790f02947",
+     "3b1b505790f02947"
+    ],
+    "charter.reference": [
+     "0628f7f28cc33b5e",
+     "0628f7f28cc33b5e"
+    ],
+    "expert": [
+     "a346de6c5c0e7758",
+     "a346de6c5c0e7758"
+    ],
+    "expert@0.5": [
+     "9418fa5e005ffca3",
+     "9418fa5e005ffca3"
+    ],
+    "expert@2": [
+     "3a7595763593ec0a",
+     "3a7595763593ec0a"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "c9521ef594f9cedc",
+    "charter.ceiling": "383d172fe5a51a86",
+    "charter.j2": "3b1b505790f02947",
+    "charter.mpc": "6168638a23401c09",
+    "charter.nulls": "65b9b46b89d46f59",
+    "charter.reference": "0628f7f28cc33b5e",
+    "env": "f031fd21c43061ae",
+    "expert": "a346de6c5c0e7758",
+    "expert@0.5": "9418fa5e005ffca3",
+    "expert@2": "3a7595763593ec0a",
+    "mpc_line": "cee24f423cccc458",
+    "oracle": "2a15f8ac1c7ee768"
+   }
+  },
+  "cstr": {
+   "compared": {
+    "expert/0.5/constant": "fbe783dc99bf0dee",
+    "expert/0.5/traced": "4639cea64747a959",
+    "expert/1/constant": "7e0ccca48dc2c2a9",
+    "expert/1/traced": "4639cea64747a959",
+    "expert/2/constant": "42d90278e1654bd9",
+    "expert/2/traced": "4639cea64747a959",
+    "expert/host": "68f0c1b4f2f74866"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "a9da7489cd26ad10",
+     "a9da7489cd26ad10"
+    ],
+    "charter.j2": [
+     "b9b07a44c8a0f9b3",
+     "b9b07a44c8a0f9b3"
+    ],
+    "charter.reference": [
+     "e8470e67b34306bc",
+     "e8470e67b34306bc"
+    ],
+    "expert": [
+     "5985f41fd1a8b7ec",
+     "5985f41fd1a8b7ec"
+    ],
+    "expert@0.5": [
+     "4c3542146e018bf7",
+     "4c3542146e018bf7"
+    ],
+    "expert@2": [
+     "d5dd6376e93577a5",
+     "d5dd6376e93577a5"
+    ],
+    "v1.reference": [
+     "80cd382210b34590",
+     "80cd382210b34590"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "a9da7489cd26ad10",
+    "charter.ceiling": "8a4c148a86990f63",
+    "charter.j2": "b9b07a44c8a0f9b3",
+    "charter.mpc": "e77f5091d7bfa5e5",
+    "charter.nulls": "f319cd6de11108e9",
+    "charter.reference": "e8470e67b34306bc",
+    "env": "d7ddd93a0397d3bc",
+    "expert": "5985f41fd1a8b7ec",
+    "expert@0.5": "4c3542146e018bf7",
+    "expert@2": "d5dd6376e93577a5",
+    "v1.plant": "d7ddd93a0397d3bc",
+    "v1.reference": "80cd382210b34590",
+    "v1.scoring": "9fbc725671103699"
+   }
+  },
+  "distillation": {
+   "compared": {
+    "expert/0.5/constant": "159b1a2f4ebf1280",
+    "expert/0.5/traced": "efaa0e56906a342d",
+    "expert/1/constant": "0b1a0bfdd5a7dd2b",
+    "expert/1/traced": "efaa0e56906a342d",
+    "expert/2/constant": "dae84ba9fa0c9f23",
+    "expert/2/traced": "efaa0e56906a342d",
+    "expert/host": "6c9103507abacf73"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "88c58ff6811ded57",
+     "88c58ff6811ded57"
+    ],
+    "charter.j2": [
+     "a5e07f21bb7160a6",
+     "a5e07f21bb7160a6"
+    ],
+    "charter.reference": [
+     "4cef68a8ffec875f",
+     "4cef68a8ffec875f"
+    ],
+    "expert": [
+     "0b4f30252bd5c6aa",
+     "0b4f30252bd5c6aa"
+    ],
+    "expert@0.5": [
+     "c30cf73c3d0655f7",
+     "c30cf73c3d0655f7"
+    ],
+    "expert@2": [
+     "0753edd9c966a9e5",
+     "0753edd9c966a9e5"
+    ],
+    "v1.reference": [
+     "f4386d8e6d6d693e",
+     "f4386d8e6d6d693e"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "88c58ff6811ded57",
+    "charter.ceiling": "3bc09471fdb8ea4f",
+    "charter.j2": "a5e07f21bb7160a6",
+    "charter.mpc": "00139308745d1241",
+    "charter.nulls": "71a3d6ddbcbc37e4",
+    "charter.reference": "4cef68a8ffec875f",
+    "env": "07c8176fb792bbb1",
+    "expert": "0b4f30252bd5c6aa",
+    "expert@0.5": "c30cf73c3d0655f7",
+    "expert@2": "0753edd9c966a9e5",
+    "mpc_line": "ddfd298f9cbba7cf",
+    "oracle": "ddfd298f9cbba7cf",
+    "v1.plant": "07c8176fb792bbb1",
+    "v1.reference": "f4386d8e6d6d693e",
+    "v1.scoring": "8b7f5625b2a6c75d"
+   }
+  },
+  "first_order": {
+   "compared": {
+    "expert/0.5/constant": "b0c5886f2ccc976c",
+    "expert/0.5/traced": "39afb5e5026cc094",
+    "expert/1/constant": "746b8a702a4c2b89",
+    "expert/1/traced": "39afb5e5026cc094",
+    "expert/2/constant": "8c6dce55a10132cd",
+    "expert/2/traced": "39afb5e5026cc094",
+    "expert/host": "e4d5a07a42dc7803"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "c23d2df41f94a18c",
+     "c23d2df41f94a18c"
+    ],
+    "charter.j2": [
+     "80deecc827105d2a",
+     "80deecc827105d2a"
+    ],
+    "charter.reference": [
+     "7718e8a51d1f4990",
+     "7718e8a51d1f4990"
+    ],
+    "expert": [
+     "6cb43b7bc45a6465",
+     "6cb43b7bc45a6465"
+    ],
+    "expert@0.5": [
+     "eff63469de3824bb",
+     "eff63469de3824bb"
+    ],
+    "expert@2": [
+     "69d7761943aadcd2",
+     "69d7761943aadcd2"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "c23d2df41f94a18c",
+    "charter.ceiling": "5328034fdc171041",
+    "charter.j2": "80deecc827105d2a",
+    "charter.mpc": "061f238e17f2b24b",
+    "charter.nulls": "a34171caa70a2f0b",
+    "charter.reference": "7718e8a51d1f4990",
+    "env": "5c77d40879bbbacf",
+    "expert": "6cb43b7bc45a6465",
+    "expert@0.5": "eff63469de3824bb",
+    "expert@2": "69d7761943aadcd2",
+    "oracle": "5334212347c9f690"
+   }
+  },
+  "formation": {
+   "compared": {
+    "expert/1/constant": "8a5de5301e94059a",
+    "expert/1/traced": "ada8851209467021",
+    "expert/host": "3de8894febf1dff6",
+    "oracle/episode": "741f073092ab7a5f"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "cf627fbce413d7ec",
+     "cf627fbce413d7ec"
+    ],
+    "charter.ceiling": [
+     "e58250650ce8788f",
+     "e58250650ce8788f"
+    ],
+    "charter.j2": [
+     "20153d95c06b3537",
+     "20153d95c06b3537"
+    ],
+    "charter.mpc": [
+     "d9cc0cb6e5d4a447",
+     "d9cc0cb6e5d4a447"
+    ],
+    "charter.reference": [
+     "c83b80a7b8c7084a",
+     "c83b80a7b8c7084a"
+    ],
+    "expert": [
+     "dbb73dda047fe3e9",
+     "dbb73dda047fe3e9"
+    ],
+    "oracle": [
+     "411833ff49977646",
+     "411833ff49977646"
+    ]
+   },
+   "parts": [
+    "expert",
+    "oracle"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "cf627fbce413d7ec",
+    "charter.ceiling": "e58250650ce8788f",
+    "charter.j2": "20153d95c06b3537",
+    "charter.mpc": "d9cc0cb6e5d4a447",
+    "charter.nulls": "b431423c26b48fd9",
+    "charter.reference": "c83b80a7b8c7084a",
+    "env": "356e1c3853885cd7",
+    "expert": "dbb73dda047fe3e9",
+    "oracle": "411833ff49977646"
+   }
+  },
+  "four_tank": {
+   "compared": {
+    "expert/0.5/constant": "3209964669b32e27",
+    "expert/0.5/traced": "5e15a23eb6cd4219",
+    "expert/1/constant": "b5b48b84fb82742e",
+    "expert/1/traced": "5e15a23eb6cd4219",
+    "expert/2/constant": "59e60b7d73e9c6ec",
+    "expert/2/traced": "5e15a23eb6cd4219",
+    "expert/host": "d00db40a05a1c93e"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "e2757cfcf29ff451",
+     "e2757cfcf29ff451"
+    ],
+    "charter.j2": [
+     "04b602896d88e1fb",
+     "04b602896d88e1fb"
+    ],
+    "charter.reference": [
+     "3f345aa7816d4459",
+     "3f345aa7816d4459"
+    ],
+    "expert": [
+     "6506f3daee35af91",
+     "6506f3daee35af91"
+    ],
+    "expert@0.5": [
+     "68ae40b7012bc11b",
+     "68ae40b7012bc11b"
+    ],
+    "expert@2": [
+     "3b9d12665187f589",
+     "3b9d12665187f589"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "e2757cfcf29ff451",
+    "charter.ceiling": "5b6f9bde6abe59fe",
+    "charter.j2": "04b602896d88e1fb",
+    "charter.mpc": "1583a6fde0d64922",
+    "charter.nulls": "f0f81ed217f915f8",
+    "charter.reference": "3f345aa7816d4459",
+    "env": "7ce948e98edfe1ac",
+    "expert": "6506f3daee35af91",
+    "expert@0.5": "68ae40b7012bc11b",
+    "expert@2": "3b9d12665187f589",
+    "mpc_line": "acdc0df3edf1522c",
+    "oracle": "06410a5a8e73a2ce"
+   }
+  },
+  "glass_furnace": {
+   "compared": {
+    "expert/1/constant": "80c282a7b9e09097",
+    "expert/1/traced": "b379b35da44eab3e",
+    "expert/host": "730cc24e57763ab6"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "d0b6ed43eedf8efb",
+     "d0b6ed43eedf8efb"
+    ],
+    "charter.j2": [
+     "54df6c244054cc66",
+     "54df6c244054cc66"
+    ],
+    "charter.reference": [
+     "751c9951386e613f",
+     "751c9951386e613f"
+    ],
+    "expert": [
+     "2c6d8d6288fd1080",
+     "2c6d8d6288fd1080"
+    ],
+    "v1.reference": [
+     "759907abef48ac9f",
+     "759907abef48ac9f"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "d0b6ed43eedf8efb",
+    "charter.ceiling": "be27ed103e5e1f37",
+    "charter.j2": "54df6c244054cc66",
+    "charter.mpc": "d34bc1f32f418b7d",
+    "charter.nulls": "e2097649ae5c1884",
+    "charter.reference": "751c9951386e613f",
+    "env": "1ce0b12af0dd7f6b",
+    "expert": "2c6d8d6288fd1080",
+    "mpc_line": "d8c58ec311f2811c",
+    "oracle": "d8c58ec311f2811c",
+    "v1.plant": "1ce0b12af0dd7f6b",
+    "v1.reference": "759907abef48ac9f",
+    "v1.scoring": "31c12bf246a2bdb3"
+   }
+  },
+  "hvac": {
+   "compared": {
+    "expert/0.5/constant": "eff9f78a01b7d1d6",
+    "expert/0.5/traced": "771d999a3754d86f",
+    "expert/1/constant": "eff9f78a01b7d1d6",
+    "expert/1/traced": "771d999a3754d86f",
+    "expert/2/constant": "eff9f78a01b7d1d6",
+    "expert/2/traced": "771d999a3754d86f",
+    "expert/host": "2a77da71a49b4c32"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "3f61dcd5c58f3e5e",
+     "3f61dcd5c58f3e5e"
+    ],
+    "charter.j2": [
+     "78943c13a7b41765",
+     "78943c13a7b41765"
+    ],
+    "charter.reference": [
+     "cf1767c866f12ab9",
+     "cf1767c866f12ab9"
+    ],
+    "expert": [
+     "064ebd4f49a91de4",
+     "064ebd4f49a91de4"
+    ],
+    "expert@0.5": [
+     "726111174486928b",
+     "726111174486928b"
+    ],
+    "expert@2": [
+     "266d8e8efc5b3868",
+     "266d8e8efc5b3868"
+    ],
+    "v1.reference": [
+     "0ab053c90445e621",
+     "0ab053c90445e621"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "3f61dcd5c58f3e5e",
+    "charter.ceiling": "94b402d7061b5a2f",
+    "charter.j2": "78943c13a7b41765",
+    "charter.mpc": "c61e08433c1a0c3c",
+    "charter.nulls": "f49806739fdf1817",
+    "charter.reference": "cf1767c866f12ab9",
+    "env": "809692d729e0bd85",
+    "expert": "064ebd4f49a91de4",
+    "expert@0.5": "726111174486928b",
+    "expert@2": "266d8e8efc5b3868",
+    "mpc_line": "c03a3c97bbb83ce7",
+    "oracle": "c03a3c97bbb83ce7",
+    "v1.plant": "809692d729e0bd85",
+    "v1.reference": "0ab053c90445e621",
+    "v1.scoring": "297e272e745565e2"
+   }
+  },
+  "overhead_crane": {
+   "compared": {
+    "expert/1/constant": "cdc21309109e6bdd",
+    "expert/1/traced": "7d790e2fe7a75bcf",
+    "expert/host": "5771faa3c99cf7af"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "ab9585f9c87e53ab",
+     "ab9585f9c87e53ab"
+    ],
+    "charter.j2": [
+     "f1b90516ee7b7d0e",
+     "f1b90516ee7b7d0e"
+    ],
+    "charter.reference": [
+     "81533944e2095aec",
+     "81533944e2095aec"
+    ],
+    "expert": [
+     "46b38f2085e6ce9a",
+     "46b38f2085e6ce9a"
+    ],
+    "v1.reference": [
+     "0352e8df46ab6b2c",
+     "0352e8df46ab6b2c"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "ab9585f9c87e53ab",
+    "charter.ceiling": "25009d23c29519f4",
+    "charter.j2": "f1b90516ee7b7d0e",
+    "charter.mpc": "b669e854531d9577",
+    "charter.nulls": "c0fdd9ba8369c762",
+    "charter.reference": "81533944e2095aec",
+    "env": "7b41af95b90dce3b",
+    "expert": "46b38f2085e6ce9a",
+    "mpc_line": "02b3ee89ee1f1ad7",
+    "oracle": "02b3ee89ee1f1ad7",
+    "v1.plant": "7b41af95b90dce3b",
+    "v1.reference": "0352e8df46ab6b2c",
+    "v1.scoring": "77df9b679e6c550c"
+   }
+  },
+  "patrol": {
+   "compared": {
+    "expert/1/constant": "c6cf66d5def41f15",
+    "expert/1/traced": "dd2d3829a3774976",
+    "expert/host": "ecf8457671f657e4",
+    "mpc_line/episode": "6ddd59d3942c2b4c",
+    "oracle/episode": "79b5a0205e0b02aa",
+    "reset/normal/constant": "875d956ff6a73048",
+    "reset/normal/traced": "f2de6757ddf36e3a",
+    "reset/test/constant": "875d956ff6a73048",
+    "reset/test/traced": "f2de6757ddf36e3a",
+    "step/normal/constant": "5355fadecf9f20be",
+    "step/normal/traced": "1e4cbbb0357987f2",
+    "step/test/constant": "5355fadecf9f20be",
+    "step/test/traced": "1e4cbbb0357987f2"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "a64b2ba26ea3d973",
+     "a64b2ba26ea3d973"
+    ],
+    "charter.ceiling": [
+     "5f804cb6248990a3",
+     "5f804cb6248990a3"
+    ],
+    "charter.j2": [
+     "a6d59bdc4dc533cc",
+     "a6d59bdc4dc533cc"
+    ],
+    "charter.mpc": [
+     "6cf879c509836e58",
+     "6cf879c509836e58"
+    ],
+    "charter.nulls": [
+     "62e6f6b7df601b12",
+     "62e6f6b7df601b12"
+    ],
+    "charter.reference": [
+     "b7abeca90caa0a0a",
+     "b7abeca90caa0a0a"
+    ],
+    "env": [
+     "be9e02d41203ffea",
+     "be9e02d41203ffea"
+    ],
+    "expert": [
+     "5d0a1a1b912319bd",
+     "5d0a1a1b912319bd"
+    ],
+    "mpc_line": [
+     "71b84023a82c8f1d",
+     "71b84023a82c8f1d"
+    ],
+    "oracle": [
+     "53c58ca353e4858d",
+     "53c58ca353e4858d"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "a64b2ba26ea3d973",
+    "charter.ceiling": "5f804cb6248990a3",
+    "charter.j2": "a6d59bdc4dc533cc",
+    "charter.mpc": "6cf879c509836e58",
+    "charter.nulls": "62e6f6b7df601b12",
+    "charter.reference": "b7abeca90caa0a0a",
+    "env": "be9e02d41203ffea",
+    "expert": "5d0a1a1b912319bd",
+    "mpc_line": "71b84023a82c8f1d",
+    "oracle": "53c58ca353e4858d"
+   }
+  },
+  "patrol_range_bearing": {
+   "compared": {
+    "expert/1/constant": "087c4f16a130efe1",
+    "expert/1/traced": "328735da67456b67",
+    "expert/host": "def7f42967d68c76",
+    "mpc_line/episode": "3c57f8ffabb85419",
+    "oracle/episode": "44511c11949de1b9",
+    "reset/normal/constant": "2f9a8ae0f3a277d4",
+    "reset/normal/traced": "50f5d86422edbcdb",
+    "reset/test/constant": "2f9a8ae0f3a277d4",
+    "reset/test/traced": "50f5d86422edbcdb",
+    "step/normal/constant": "02eab403b5dcabfd",
+    "step/normal/traced": "936258dc161c53b0",
+    "step/test/constant": "02eab403b5dcabfd",
+    "step/test/traced": "936258dc161c53b0"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "a64b2ba26ea3d973",
+     "a64b2ba26ea3d973"
+    ],
+    "charter.ceiling": [
+     "5f804cb6248990a3",
+     "5f804cb6248990a3"
+    ],
+    "charter.j2": [
+     "ac700efe07267cbf",
+     "ac700efe07267cbf"
+    ],
+    "charter.mpc": [
+     "6cf879c509836e58",
+     "6cf879c509836e58"
+    ],
+    "charter.nulls": [
+     "8d21fd9824f42487",
+     "8d21fd9824f42487"
+    ],
+    "charter.reference": [
+     "b7abeca90caa0a0a",
+     "b7abeca90caa0a0a"
+    ],
+    "env": [
+     "be9e02d41203ffea",
+     "be9e02d41203ffea"
+    ],
+    "expert": [
+     "5d0a1a1b912319bd",
+     "5d0a1a1b912319bd"
+    ],
+    "mpc_line": [
+     "1cd0974a2d49c485",
+     "1cd0974a2d49c485"
+    ],
+    "oracle": [
+     "53c58ca353e4858d",
+     "53c58ca353e4858d"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle",
+    "plant"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "a64b2ba26ea3d973",
+    "charter.ceiling": "5f804cb6248990a3",
+    "charter.j2": "ac700efe07267cbf",
+    "charter.mpc": "6cf879c509836e58",
+    "charter.nulls": "8d21fd9824f42487",
+    "charter.reference": "b7abeca90caa0a0a",
+    "env": "be9e02d41203ffea",
+    "expert": "5d0a1a1b912319bd",
+    "mpc_line": "1cd0974a2d49c485",
+    "oracle": "53c58ca353e4858d"
+   }
+  },
+  "ph_neutralization": {
+   "compared": {
+    "expert/0.5/constant": "3a71eda1bad4c006",
+    "expert/0.5/traced": "3e790ef30e799e0e",
+    "expert/1/constant": "630c4ca4c50105c6",
+    "expert/1/traced": "3e790ef30e799e0e",
+    "expert/2/constant": "0b8c201186f3ef83",
+    "expert/2/traced": "3e790ef30e799e0e",
+    "expert/host": "6cfde6484b355465"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "ee1674bd270f315b",
+     "ee1674bd270f315b"
+    ],
+    "charter.j2": [
+     "11bbc893da809840",
+     "11bbc893da809840"
+    ],
+    "charter.reference": [
+     "470c7cea2dfe242c",
+     "470c7cea2dfe242c"
+    ],
+    "expert": [
+     "f1601815876005a0",
+     "f1601815876005a0"
+    ],
+    "expert@0.5": [
+     "3fa95541dffcef46",
+     "3fa95541dffcef46"
+    ],
+    "expert@2": [
+     "7862a17027124934",
+     "7862a17027124934"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "ee1674bd270f315b",
+    "charter.ceiling": "870de4030db4dda3",
+    "charter.j2": "11bbc893da809840",
+    "charter.mpc": "c133c86be7135776",
+    "charter.nulls": "738fd7ab0347d5fa",
+    "charter.reference": "470c7cea2dfe242c",
+    "env": "0e551838aa01f1c1",
+    "expert": "f1601815876005a0",
+    "expert@0.5": "3fa95541dffcef46",
+    "expert@2": "7862a17027124934",
+    "mpc_line": "fdebefdb7842df39",
+    "oracle": "f31f0eeddb6ee5d7"
+   }
+  },
+  "plane": {
+   "compared": {
+    "expert/1/constant": "273fc52f1bc2bfb0",
+    "expert/1/traced": "c4f5b87ffb8c003c",
+    "expert/host": "8cf5cecf69df93f2"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "95c6544809f70046",
+     "95c6544809f70046"
+    ],
+    "charter.j2": [
+     "483fd318f318847c",
+     "483fd318f318847c"
+    ],
+    "charter.reference": [
+     "76a555dda5846f71",
+     "76a555dda5846f71"
+    ],
+    "expert": [
+     "55fa0d9fdfca2470",
+     "55fa0d9fdfca2470"
+    ],
+    "v1.reference": [
+     "6b5151c97f9d0687",
+     "6b5151c97f9d0687"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "95c6544809f70046",
+    "charter.ceiling": "852be770f0904b0a",
+    "charter.j2": "483fd318f318847c",
+    "charter.mpc": "1931bb13088e78c1",
+    "charter.nulls": "245458a1b877d559",
+    "charter.reference": "76a555dda5846f71",
+    "env": "8d04be5d217343df",
+    "expert": "55fa0d9fdfca2470",
+    "v1.plant": "8d04be5d217343df",
+    "v1.reference": "6b5151c97f9d0687",
+    "v1.scoring": "36d159e88fe96fba"
+   }
+  },
+  "plane3d_circle": {
+   "compared": {
+    "expert/1/constant": "573bd0c4c05c50bb",
+    "expert/1/traced": "9ee6a133617e4acf",
+    "expert/host": "b8bd8feafded0591",
+    "mpc_line/episode": "786803b813f9f6a9",
+    "oracle/episode": "f1b5389d66adcc1c"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "a647bda7ef3b9dfc",
+     "a647bda7ef3b9dfc"
+    ],
+    "charter.ceiling": [
+     "b707b8d86532c9ca",
+     "b707b8d86532c9ca"
+    ],
+    "charter.j2": [
+     "817dce26f3d3a944",
+     "817dce26f3d3a944"
+    ],
+    "charter.mpc": [
+     "59f67146422e3a7c",
+     "59f67146422e3a7c"
+    ],
+    "charter.reference": [
+     "065aa057618482d8",
+     "065aa057618482d8"
+    ],
+    "expert": [
+     "9be4a4b4c4e82145",
+     "9be4a4b4c4e82145"
+    ],
+    "mpc_line": [
+     "5e596444eb953bdf",
+     "5e596444eb953bdf"
+    ],
+    "oracle": [
+     "2ef38f9374a6c89f",
+     "2ef38f9374a6c89f"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "a647bda7ef3b9dfc",
+    "charter.ceiling": "b707b8d86532c9ca",
+    "charter.j2": "817dce26f3d3a944",
+    "charter.mpc": "59f67146422e3a7c",
+    "charter.nulls": "443c7d0fa527f39f",
+    "charter.reference": "065aa057618482d8",
+    "env": "09d180f5df3cd811",
+    "expert": "9be4a4b4c4e82145",
+    "mpc_line": "5e596444eb953bdf",
+    "oracle": "2ef38f9374a6c89f"
+   }
+  },
+  "plane3d_figure8": {
+   "compared": {
+    "expert/1/constant": "3dc59616b1b634a8",
+    "expert/1/traced": "06e1b2fa4f39491f",
+    "expert/host": "c20efaab7c9403ae",
+    "mpc_line/episode": "caa72f1ff447f356",
+    "oracle/episode": "0cda4dac5e65b877"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "d397b70042548d5b",
+     "d397b70042548d5b"
+    ],
+    "charter.ceiling": [
+     "7235b31d775af72e",
+     "7235b31d775af72e"
+    ],
+    "charter.j2": [
+     "5bb8704ac733b138",
+     "5bb8704ac733b138"
+    ],
+    "charter.mpc": [
+     "58109b60d1bda5e4",
+     "58109b60d1bda5e4"
+    ],
+    "charter.reference": [
+     "1f000cc4705e1d23",
+     "1f000cc4705e1d23"
+    ],
+    "expert": [
+     "ef41213ac00c2e2b",
+     "ef41213ac00c2e2b"
+    ],
+    "mpc_line": [
+     "e262e090cf4d4e90",
+     "e262e090cf4d4e90"
+    ],
+    "oracle": [
+     "dbf4592b35bfa944",
+     "dbf4592b35bfa944"
+    ]
+   },
+   "parts": [
+    "expert",
+    "mpc_line",
+    "oracle"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "d397b70042548d5b",
+    "charter.ceiling": "7235b31d775af72e",
+    "charter.j2": "5bb8704ac733b138",
+    "charter.mpc": "58109b60d1bda5e4",
+    "charter.nulls": "0ec3f7fe27fea0fe",
+    "charter.reference": "1f000cc4705e1d23",
+    "env": "5716f3fd2e5a9f48",
+    "expert": "ef41213ac00c2e2b",
+    "mpc_line": "e262e090cf4d4e90",
+    "oracle": "dbf4592b35bfa944"
+   }
+  },
+  "plane3d_heading": {
+   "compared": {
+    "expert/1/constant": "32871053504b6fbe",
+    "expert/1/traced": "5c683bf84fd4e24f",
+    "expert/host": "789fe13f41520c25"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "4cf288e6b82d5e96",
+     "4cf288e6b82d5e96"
+    ],
+    "charter.j2": [
+     "1c33184e3946cba9",
+     "1c33184e3946cba9"
+    ],
+    "charter.reference": [
+     "d5702fc6770b6bec",
+     "d5702fc6770b6bec"
+    ],
+    "expert": [
+     "104a0a84ba70ac16",
+     "104a0a84ba70ac16"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "4cf288e6b82d5e96",
+    "charter.ceiling": "422635afb14754b1",
+    "charter.j2": "1c33184e3946cba9",
+    "charter.mpc": "047f8d7bf620972a",
+    "charter.nulls": "1fe8dcd802a3ff52",
+    "charter.reference": "d5702fc6770b6bec",
+    "env": "64d0574d1f545b3a",
+    "expert": "104a0a84ba70ac16"
+   }
+  },
+  "plane3d_racetrack": {
+   "compared": {
+    "expert/1/constant": "1ed5a35b8b96f6cc",
+    "expert/1/traced": "cd3440208340a130",
+    "expert/host": "41c06257dcf91b70"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "a00e3ccd1dbb6853",
+     "a00e3ccd1dbb6853"
+    ],
+    "charter.j2": [
+     "029e36251420b74c",
+     "029e36251420b74c"
+    ],
+    "charter.reference": [
+     "5da75767691d044c",
+     "5da75767691d044c"
+    ],
+    "expert": [
+     "d2de2301a9864e0b",
+     "d2de2301a9864e0b"
+    ],
+    "v1.reference": [
+     "e95d15611d13762e",
+     "e95d15611d13762e"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "a00e3ccd1dbb6853",
+    "charter.ceiling": "07d794dad286bf0c",
+    "charter.j2": "029e36251420b74c",
+    "charter.mpc": "09591801a74b577f",
+    "charter.nulls": "22697691574be3e3",
+    "charter.reference": "5da75767691d044c",
+    "env": "6d8dce24b2164a4c",
+    "expert": "d2de2301a9864e0b",
+    "v1.plant": "6d8dce24b2164a4c",
+    "v1.reference": "e95d15611d13762e",
+    "v1.scoring": "0c4a762479eed67d"
+   }
+  },
+  "plane_energy": {
+   "compared": {
+    "expert/1/constant": "3ec746e6c7b900c4",
+    "expert/1/traced": "4fad6a9f62d22cb9",
+    "expert/host": "757e737986983124"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "e5f7a623529190ad",
+     "e5f7a623529190ad"
+    ],
+    "charter.j2": [
+     "cc4f7a4011900144",
+     "cc4f7a4011900144"
+    ],
+    "charter.reference": [
+     "f8f7462e86f247e9",
+     "f8f7462e86f247e9"
+    ],
+    "expert": [
+     "7451429b151ee685",
+     "7451429b151ee685"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "e5f7a623529190ad",
+    "charter.ceiling": "bc4c8918e409518b",
+    "charter.j2": "cc4f7a4011900144",
+    "charter.mpc": "c4146dabfab15904",
+    "charter.nulls": "6f38e2cec8647cd6",
+    "charter.reference": "f8f7462e86f247e9",
+    "env": "a1b603062ccd0bba",
+    "expert": "7451429b151ee685"
+   }
+  },
+  "plane_sine": {
+   "compared": {
+    "expert/1/constant": "273fc52f1bc2bfb0",
+    "expert/1/traced": "c4f5b87ffb8c003c",
+    "expert/host": "fb9ccfb99deaf013"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "e9e3c1587d89d57c",
+     "e9e3c1587d89d57c"
+    ],
+    "charter.j2": [
+     "1105e7ab5f5cb452",
+     "1105e7ab5f5cb452"
+    ],
+    "charter.reference": [
+     "f9401e2cdc1beb65",
+     "f9401e2cdc1beb65"
+    ],
+    "expert": [
+     "1098cba56af939ab",
+     "1098cba56af939ab"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "e9e3c1587d89d57c",
+    "charter.ceiling": "08fa7a187445b9bb",
+    "charter.j2": "1105e7ab5f5cb452",
+    "charter.mpc": "f1b6bd193485bd4c",
+    "charter.nulls": "4532ec9e7a25227e",
+    "charter.reference": "f9401e2cdc1beb65",
+    "env": "8da79c442c6225b3",
+    "expert": "1098cba56af939ab",
+    "mpc_line": "7fa185718de00025",
+    "oracle": "8cb1f2aaac7b2739"
+   }
+  },
+  "reactor": {
+   "compared": {
+    "expert/0.5/constant": "145a1b455058ec6d",
+    "expert/0.5/traced": "be0ce93b28c25404",
+    "expert/1/constant": "145a1b455058ec6d",
+    "expert/1/traced": "be0ce93b28c25404",
+    "expert/2/constant": "145a1b455058ec6d",
+    "expert/2/traced": "be0ce93b28c25404",
+    "expert/host": "9cf2919663d9cdb7"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "3d953927a9d5872f",
+     "3d953927a9d5872f"
+    ],
+    "charter.j2": [
+     "aecf24155035e788",
+     "aecf24155035e788"
+    ],
+    "charter.reference": [
+     "cc6489a04ad70c3b",
+     "cc6489a04ad70c3b"
+    ],
+    "expert": [
+     "bbe7cd6b734c30ba",
+     "bbe7cd6b734c30ba"
+    ],
+    "expert@0.5": [
+     "0a33f802292c9628",
+     "0a33f802292c9628"
+    ],
+    "expert@2": [
+     "4ffac9a6845bcb0c",
+     "4ffac9a6845bcb0c"
+    ],
+    "v1.reference": [
+     "92d419210999a760",
+     "92d419210999a760"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "3d953927a9d5872f",
+    "charter.ceiling": "104a284ab8218974",
+    "charter.j2": "aecf24155035e788",
+    "charter.mpc": "2d22d065fbd2631b",
+    "charter.nulls": "d72ba93ddf6bc6fb",
+    "charter.reference": "cc6489a04ad70c3b",
+    "env": "ccf73587c357cc81",
+    "expert": "bbe7cd6b734c30ba",
+    "expert@0.5": "0a33f802292c9628",
+    "expert@2": "4ffac9a6845bcb0c",
+    "mpc_line": "4770987cdb35e29a",
+    "oracle": "4770987cdb35e29a",
+    "v1.plant": "ccf73587c357cc81",
+    "v1.reference": "92d419210999a760",
+    "v1.scoring": "bd02d3bbdb83b58e"
+   }
+  },
+  "unstable_cstr": {
+   "compared": {
+    "expert/0.5/constant": "213eb40045ea3d16",
+    "expert/0.5/traced": "4f5a8d01dd9ebff9",
+    "expert/1/constant": "2e856d4cf8429540",
+    "expert/1/traced": "4f5a8d01dd9ebff9",
+    "expert/2/constant": "94d4f66f9dfd2ffd",
+    "expert/2/traced": "4f5a8d01dd9ebff9",
+    "expert/host": "59ca1328fb200788"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "0b58cafa56f3b105",
+     "0b58cafa56f3b105"
+    ],
+    "charter.j2": [
+     "530e793ccb0d780d",
+     "530e793ccb0d780d"
+    ],
+    "charter.reference": [
+     "5b60a75f2c321bc0",
+     "5b60a75f2c321bc0"
+    ],
+    "expert": [
+     "f2eb4f849e3b4820",
+     "f2eb4f849e3b4820"
+    ],
+    "expert@0.5": [
+     "85128370985acdc2",
+     "85128370985acdc2"
+    ],
+    "expert@2": [
+     "a836e4b945158523",
+     "a836e4b945158523"
+    ],
+    "v1.reference": [
+     "557f7845e3cf64a9",
+     "557f7845e3cf64a9"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "0b58cafa56f3b105",
+    "charter.ceiling": "6c69c8949f6a68cc",
+    "charter.j2": "530e793ccb0d780d",
+    "charter.mpc": "f057ba92a8902be3",
+    "charter.nulls": "985c4f5247e8bdf0",
+    "charter.reference": "5b60a75f2c321bc0",
+    "env": "efd4940366205b3c",
+    "expert": "f2eb4f849e3b4820",
+    "expert@0.5": "85128370985acdc2",
+    "expert@2": "a836e4b945158523",
+    "mpc_line": "c6b6a9ac7647580b",
+    "oracle": "c6b6a9ac7647580b",
+    "v1.plant": "efd4940366205b3c",
+    "v1.reference": "557f7845e3cf64a9",
+    "v1.scoring": "6629ca7b50803374"
+   }
+  },
+  "wake_surf": {
+   "compared": {
+    "expert/1/constant": "34bf38fdd9f885f3",
+    "expert/1/traced": "fbe01e4f20cee67e",
+    "expert/host": "9482ef9809f95f2a"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "e4e4617b12554cb3",
+     "e4e4617b12554cb3"
+    ],
+    "charter.j2": [
+     "5384ea7d89d2746c",
+     "5384ea7d89d2746c"
+    ],
+    "charter.reference": [
+     "2e533840e3169b50",
+     "2e533840e3169b50"
+    ],
+    "expert": [
+     "6bfba051c066e5c7",
+     "6bfba051c066e5c7"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": true,
+   "reason": null,
+   "stamps": {
+    "charter.anchor": "e4e4617b12554cb3",
+    "charter.ceiling": "03e8f0877bbf1fd4",
+    "charter.j2": "5384ea7d89d2746c",
+    "charter.mpc": "d0d8b1378f333c01",
+    "charter.nulls": "b7ee263c7253ab10",
+    "charter.reference": "2e533840e3169b50",
+    "env": "57e0a2e2ebb29b67",
+    "expert": "6bfba051c066e5c7"
+   }
+  },
+  "wind_turbine": {
+   "compared": {
+    "expert/0.5/constant": "1b55115ed1338a2e",
+    "expert/0.5/traced": "error: TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]\nThe error occurred while tracing the function <lambda> at /home/",
+    "expert/1/constant": "1b55115ed1338a2e",
+    "expert/1/traced": "error: TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]\nThe error occurred while tracing the function <lambda> at /home/",
+    "expert/2/constant": "1b55115ed1338a2e",
+    "expert/2/traced": "error: TracerArrayConversionError: The numpy.ndarray conversion method __array__() was called on traced array with shape float32[]\nThe error occurred while tracing the function <lambda> at /home/",
+    "expert/host": "49af38b3206ade64"
+   },
+   "differs": [],
+   "moved": {
+    "charter.anchor": [
+     "918be5eef879c397",
+     "5e78f813551f0596"
+    ],
+    "charter.j2": [
+     "623d3426ebbf023f",
+     "4fc062649b612f34"
+    ],
+    "charter.reference": [
+     "744a2e6bc929c4ba",
+     "b2ff451cd714bdbe"
+    ],
+    "expert": [
+     "cdd3756cd2b9c9c2",
+     "dbd9f9acafb69957"
+    ],
+    "expert@0.5": [
+     "e9f782acce10e35c",
+     "3eb00d01fc55cb25"
+    ],
+    "expert@2": [
+     "552dd6ce32c21128",
+     "937661b7f3c3b7f4"
+    ],
+    "v1.reference": [
+     "b1ce4f7cee9ca3f3",
+     "84257a968822515f"
+    ]
+   },
+   "parts": [
+    "expert"
+   ],
+   "proven": false,
+   "reason": "no clean expert programs or episodes to compare",
+   "stamps": {
+    "charter.anchor": "918be5eef879c397",
+    "charter.ceiling": "6f3285f848683360",
+    "charter.j2": "623d3426ebbf023f",
+    "charter.mpc": "32d87ba31da07b46",
+    "charter.nulls": "81914c437af3c01e",
+    "charter.reference": "744a2e6bc929c4ba",
+    "env": "21492b1f88aaa8b5",
+    "expert": "cdd3756cd2b9c9c2",
+    "expert@0.5": "e9f782acce10e35c",
+    "expert@2": "552dd6ce32c21128",
+    "mpc_line": "95473645a4a90b08",
+    "oracle": "95473645a4a90b08",
+    "v1.plant": "21492b1f88aaa8b5",
+    "v1.reference": "b1ce4f7cee9ca3f3",
+    "v1.scoring": "17aec201deaa5a68"
+   }
+  }
+ }
+}

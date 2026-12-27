@@ -4,7 +4,7 @@
   "id": "TargetGym/distillation-v1",
   "parts": {
     "plant": "07c8176fb792bbb1",
-    "reference": "4055079960ccf608",
+    "reference": "f4386d8e6d6d693e",
     "scoring": "8b7f5625b2a6c75d"
   },
   "restamps": [
@@ -15,6 +15,13 @@
         "reference": "85469af8ea1386b5"
       },
       "proof": "digest-v2"
+    },
+    {
+      "on": "2026-12-27",
+      "parts": {
+        "reference": "4055079960ccf608"
+      },
+      "proof": "gain-default"
     }
   ],
   "scoring": {
