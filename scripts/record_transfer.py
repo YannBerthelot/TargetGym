@@ -405,6 +405,7 @@ def episode(a) -> None:
     policy = _line_policy(a.task, a.line, a.scenario)
     spec = registry.get(a.task)
     _progress(0, 1)
+    steps = 1  # a run reports done or not; an episode, its steps
     if a.task in scoring_runs.PROTOCOLS:  # scored on runs: one run, no checkpoint
         params = transfer.apply(pid, spec.make_test_params())
         out = scorecard.host_run(a.task, a.scenario, policy, [a.seed], params, env)
@@ -416,12 +417,22 @@ def episode(a) -> None:
         params = transfer.apply(pid, tg.make_reference(a.task).params(a.scenario))
         name = _episode_name(a.task, a.line, a.split, a.level, a.plant, a.scenario,
                              a.seed)  # fmt: skip
-        ckpt = a.checkpoints and EpisodeCheckpoint(
+
+        class Reporting(EpisodeCheckpoint):
+            """Each save also reports the episode's steps to labd, so a long
+            episode shows how far it is (labd's progress rule)."""
+
+            def save(self, loop):
+                super().save(loop)
+                _progress(int(loop["t"]), int(loop["T"]))
+
+        ckpt = a.checkpoints and Reporting(
             pathlib.Path(a.checkpoints) / f"{name}.ckpt", stamp=report.parts(a.task)
         )
         out = scorecard.host_episode(spec, params, policy, a.seed, env=env,
                                      checkpoint=ckpt or None)  # fmt: skip
         cost, trip = out["cost"], out["trip"]
+        steps = int(params.max_steps_in_episode)
     row = {
         "task": a.task, "line": a.line, "split": a.split, "level": a.level,
         "plant": a.plant, "scenario": a.scenario, "seed": a.seed,
@@ -432,7 +443,7 @@ def episode(a) -> None:
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(row))
-    _progress(1, 1)
+    _progress(steps, steps)
     print(path, row["cost"])
 
 

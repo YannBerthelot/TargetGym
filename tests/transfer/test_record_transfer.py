@@ -668,6 +668,28 @@ def test_the_beacon_refuses_claims_changed_since_their_commit(
         script.beacon(None)
 
 
+# Contract (labd's progress rule): an episode job that checkpoints reports
+# its progress in steps as it saves, {"done": t, "total": T} with T the
+# episode's steps, so a long episode shows how far it is, and ends at T of T.
+# With the save interval at 0.2 s the episode saves many times over.
+@pytest.mark.medium  # one host episode of overhead_crane
+def test_a_checkpointed_episode_reports_its_steps_as_progress(
+    script, tmp_path, monkeypatch
+):
+    from target_gym import checkpoint
+
+    monkeypatch.setattr(checkpoint, "EVERY_S", 0.2)
+    seen = []
+    monkeypatch.setattr(script, "_progress", lambda d, t: seen.append((d, t)))
+    a = argparse.Namespace(task="overhead_crane", line="reference", split="dev", level=1,
+                           plant=0, scenario="long_move", seed=200,
+                           out=str(tmp_path / "eps"), checkpoints=str(tmp_path / "ck"))  # fmt: skip
+    script.episode(a)
+    assert seen[-1] == (1200, 1200)  # overhead_crane's long_move: 1200 steps
+    assert {t for _, t in seen[1:]} == {1200}
+    assert len(seen) > 3 and [d for d, _ in seen] == sorted(d for d, _ in seen)
+
+
 # Contract: a study's transfer parts are those its episodes ran on, not the
 # tree's when ``study`` runs, so the confirmation's stale check sees the
 # episodes' code; episodes run on different parts are refused.
