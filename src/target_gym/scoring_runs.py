@@ -260,11 +260,9 @@ def _reset_values(stream, params, seeds, value) -> np.ndarray:
     """The stock at each seed's reset, as ``run_policy`` resets it."""
     import jax
 
-    from target_gym.benchmark import episode_keys
+    from target_gym.benchmark import seed_keys
 
-    keys = jax.numpy.stack(
-        [episode_keys(jax.random.PRNGKey(int(x)), 1, 1)[0][0] for x in seeds]
-    )
+    keys = seed_keys(seeds, 1)[0]
     # Reset as run_policy resets, under jit and vmap, so float32 agrees with it.
     at = jax.jit(jax.vmap(lambda k: value(stream.reset_env(k, params)[1], params)))
     return np.asarray(at(keys), float)
@@ -294,13 +292,11 @@ def run_functional(
     import jax
     import jax.numpy as jnp
 
-    from target_gym.benchmark import episode_keys
+    from target_gym.benchmark import seed_keys
 
     s, params = stream(name, scenario, steps, params, env)
     T = scored_steps(name) if steps is None else int(steps)
-    keys = jnp.stack(
-        [episode_keys(jax.random.PRNGKey(int(x)), 1, 1)[0][0] for x in seeds]
-    )
+    keys = seed_keys(seeds, 1)[0]
 
     value = _value(name, s)
 

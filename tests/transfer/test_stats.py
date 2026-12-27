@@ -289,3 +289,30 @@ def test_a_policy_that_costs_nothing_saves_everything_with_its_own_error():
 def test_the_independent_saving_refuses_a_reference_that_costs_nothing():
     with pytest.raises(ValueError, match="costs exactly 0"):
         stats.independent_saving(0.5, 0.1, 0.0, 0.05)
+
+
+# Re-audit round 3, item 4 (2026-12-26). Contract: ``shared``'s ``bound`` is
+# True whenever the plants' error is the bound, as where their blocks do not
+# align: plants of 8, 8 and 7 seeds.
+def test_the_shared_noise_is_a_bound_where_the_plants_blocks_do_not_align():
+    def plant(n):
+        c = np.arange(1.0, n + 1)
+        v = certified.Value(float(c.mean()), float(c.std(ddof=1) / np.sqrt(n)), n,
+                            "mc", df=n - 1, blocks=tuple(c.tolist()))  # fmt: skip
+        r = certified.Value(2 * v.mean, 2 * v.se, n, "mc", df=n - 1,
+                            blocks=tuple((2 * c + 0.1 * (c % 2)).tolist()))  # fmt: skip
+        return stats.saving_of(v, r)
+
+    assert stats.shared([plant(8), plant(8), plant(7)])["bound"] is True
+
+
+# Re-audit round 3, item 5. Contract: a saving known exactly (se 0) has
+# p = 0 when above 0 and p = 1 otherwise; Holm refuses a NaN p-value.
+@pytest.mark.parametrize("mean, p", [(0.1, 0.0), (0.0, 1.0), (-0.1, 1.0)])
+def test_an_exact_saving_has_p_zero_above_zero_and_one_otherwise(mean, p):
+    assert stats.one_sided_p(stats.Estimate(mean, 0.0, 7, mean, mean)) == p
+
+
+def test_holm_refuses_a_nan_p_value():
+    with pytest.raises(ValueError, match="NaN"):
+        stats.holm([float("nan"), 0.9])

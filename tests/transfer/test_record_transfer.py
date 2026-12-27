@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import pathlib
 
 import numpy as np
@@ -347,20 +348,30 @@ def test_confirm_refuses_records_not_made_on_the_beacons_seed(
         script.confirm(None)
 
 
+@pytest.mark.medium  # a git repository and its remote in tmp_path
 def test_beacon_stores_the_seed_the_relays_round_gives(script, tmp_path, monkeypatch):
+    # The round comes from the claims' pushed commit (owner, "Approve both",
+    # re-audit round 3, item 2), so the claims are committed and pushed here.
     import hashlib
     import io
     import urllib.request
 
+    from target_gym.transfer import confirmation
+
     sig = bytes(range(48))
+    want = confirmation.beacon_round(1800000000)
     served = {
-        "round": 7,
+        "round": want,
         "signature": sig.hex(),
         "randomness": hashlib.sha256(sig).hexdigest(),
     }
-    path = tmp_path / "claims.json"
-    beacon = {"chain": "c", "round": 7, "relays": ["https://a", "https://b"]}
+    work, git = _repo(tmp_path, 1800000000)
+    path = work / "claims.json"
+    beacon = {"chain": "c", "round": None, "relays": ["https://a", "https://b"]}
     path.write_text(json.dumps({"beacon": beacon}))
+    git("add", "claims.json")
+    git("commit", "-q", "-m", "claims")
+    git("push", "-q", "origin", "main")
     urls = []
 
     def fake_urlopen(url, timeout):
@@ -370,7 +381,7 @@ def test_beacon_stores_the_seed_the_relays_round_gives(script, tmp_path, monkeyp
     monkeypatch.setattr(script, "_claims_path", lambda: path)
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     script.beacon(None)
-    assert urls == ["https://a/c/public/7", "https://b/c/public/7"]
+    assert urls == [f"https://a/c/public/{want}", f"https://b/c/public/{want}"]
     assert json.loads(path.read_text())["beacon"]["seed"] == int(
         served["randomness"][:8], 16
     )
@@ -438,3 +449,220 @@ def test_the_record_keeps_each_split_and_levels_design(script, tmp_path):
     assert out["designs"]["dev"]["1"]["reference"]["mean"] == pytest.approx(3.0)
     assert out["designs"]["test"]["1"]["reference"]["mean"] == pytest.approx(4.0)
     assert out["design"]["reference"]["mean"] == pytest.approx(3.0)  # dev, level 1
+
+
+# Re-audit round 3 (2026-12-26), items 1 and 3. Contract: the confirmation
+# judges only data made on the tree as it is: a study, like a record, is
+# refused when its transfer parts are stale; and ``confirm`` refuses claims
+# whose stored parts differ from the current ones in anything but the test
+# seed, which the beacon replaced.
+_SAVING = {"mean": 0.1, "se": 0.01, "df": 7, "low": 0.08, "high": 0.12}
+
+
+@pytest.fixture
+def current(tmp_path, monkeypatch):
+    """A package data folder holding one current cstr record."""
+    from target_gym.transfer import report
+
+    data = tmp_path / "pkg"
+    (data / "transfer").mkdir(parents=True)
+    monkeypatch.setattr(report, "DATA", data)
+    rec = {"task": "cstr", "transfer_parts": report.parts("cstr"),
+           "splits": {"test": {"1": {"reference": {}, "expert": {"saving": _SAVING}}}}}  # fmt: skip
+    (data / "transfer" / "cstr.json").write_text(json.dumps(rec))
+    return data
+
+
+def test_the_confirmation_refuses_a_stale_study(script, current):
+    from target_gym.transfer import report
+
+    study = {"task": "cstr", "line": "mpc",
+             "transfer_parts": dict(report.parts("cstr"), operators="old"),
+             "splits": {"test": {"1": {"suite": {"saving": _SAVING}}}}}  # fmt: skip
+    path = current / "transfer" / "studies" / "mpc" / "cstr.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(study))
+    with pytest.raises(SystemExit, match="stale studies"):
+        script._current_figures()
+
+
+def _claims(current, monkeypatch, parts):
+    from target_gym.transfer import plants
+
+    monkeypatch.setattr(plants, "TEST_SEED", 99)
+    path = current / "transfer" / "confirmation" / "claims.json"
+    path.parent.mkdir(parents=True)
+    claims = [{"key": ["cstr", 1, "expert"], "low": 0.08, "high": 0.12}]
+    path.write_text(json.dumps({"alpha": 0.05, "beacon": {"seed": 99},
+                                "parts": {"cstr": parts}, "claims": claims}))  # fmt: skip
+    return path
+
+
+def test_confirm_refuses_claims_made_on_other_parts(script, current, monkeypatch):
+    from target_gym.transfer import report
+
+    now = report.parts("cstr")
+    _claims(current, monkeypatch, dict(now, hidden="old", test_seed=1))
+    (current / "transfer" / "cstr.json").write_text(json.dumps(
+        {"task": "cstr", "transfer_parts": report.parts("cstr"),
+         "splits": {"test": {"1": {"expert": {"saving": _SAVING}}}}}))  # fmt: skip
+    with pytest.raises(SystemExit, match="hidden"):
+        script.confirm(None)
+
+
+def test_confirm_judges_claims_whose_parts_differ_only_by_the_test_seed(
+    script, current, monkeypatch
+):
+    from target_gym.transfer import report
+
+    path = _claims(current, monkeypatch, None)
+    fixed = json.loads(path.read_text())
+    fixed["parts"]["cstr"] = dict(report.parts("cstr"), test_seed=1)
+    path.write_text(json.dumps(fixed))
+    (current / "transfer" / "cstr.json").write_text(json.dumps(
+        {"task": "cstr", "transfer_parts": report.parts("cstr"),
+         "splits": {"test": {"1": {"expert": {"saving": _SAVING}}}}}))  # fmt: skip
+    script.confirm(None)
+    [r] = json.loads(path.with_name("results.json").read_text())["results"]
+    assert r["holds"] is True  # t = 10 on 7 df: p ~ 1e-5, below 0.05
+
+
+# Re-audit round 3, item 4. Contract: a study pairs plants block by block, by
+# seed, so a cell whose plants ran on different seeds is refused.
+def test_a_study_refuses_plants_run_on_different_seeds(script, tmp_path):
+    eps = tmp_path / "episodes"
+    eps.mkdir()
+    for plant, seeds in ((0, (0, 1)), (1, (0, 2))):
+        for line in ("mpc", "reference"):
+            for seed in seeds:
+                row = {"line": line, "split": "test", "level": 1, "scenario": "normal",
+                       "plant": plant, "seed": seed, "cost": 1.0 + seed, "trip": 0}  # fmt: skip
+                (eps / f"cstr__{line}_{plant}_{seed}.json").write_text(json.dumps(row))
+    with pytest.raises(SystemExit, match="seeds"):
+        script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(eps)))
+
+
+# Re-audit round 3, item 6. Contract (transfer-track.md's confirmation plan):
+# a study's claim is one per task and level, so a study keeps, beside each
+# scenario's cell, a ``suite`` cell: each plant's saving over the task's
+# suite, then the family figures over the plants, and the confirmation reads
+# that cell alone as (task, level, line). Here the MPC line costs ``c`` times
+# the reference on plant i in every scenario and episode, so each plant's
+# suite saving is 1 - c exactly, and the family mean is that of 0.5 down to
+# -0.2: 0.15.
+def test_a_study_keeps_a_suite_cell_the_confirmation_reads(script, tmp_path):
+    from target_gym import certified
+    from target_gym.transfer import confirmation
+
+    eps = tmp_path / "episodes"
+    eps.mkdir()
+    for k, scenario in enumerate(certified.weights("cstr")):
+        for plant, c in enumerate(COSTS):
+            for seed in range(4):
+                ref = 1.0 + seed + k
+                for line, cost in (("mpc", c * ref), ("reference", ref)):
+                    row = {"line": line, "split": "test", "level": 1,
+                           "scenario": scenario, "plant": plant, "seed": seed,
+                           "cost": cost, "trip": 0}  # fmt: skip
+                    name = f"cstr__{line}_{scenario}_{plant}_{seed}.json"
+                    (eps / name).write_text(json.dumps(row))
+    script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(eps)))
+    out = json.loads(
+        (tmp_path / "transfer" / "studies" / "mpc" / "cstr.json").read_text()
+    )
+    suite = out["splits"]["test"]["1"]["suite"]
+    assert suite["saving"]["mean"] == pytest.approx(0.15)
+    figures = confirmation.test_figures({}, {("mpc", "cstr"): out})
+    assert list(figures) == [("cstr", 1, "mpc")]
+
+
+# Re-audit round 3, item 2. Contract: the beacon round is fixed by the
+# public commit of the claims, not by the claims' author: ``beacon`` takes
+# the first round published more than a day after the commit that added
+# claims.json, and refuses claims that are not committed, whose commit is on
+# no remote, or that changed since that commit (the beacon's own fields
+# aside), so no one can make claims again for a round of their choosing.
+# git is a managed dependency here: a repository in tmp_path, with a bare one
+# as its remote.
+def _repo(tmp_path, when):
+    import subprocess
+
+    def git(*args, cwd):
+        env = {**os.environ, "GIT_AUTHOR_DATE": f"{when} +0000",
+               "GIT_COMMITTER_DATE": f"{when} +0000", "GIT_AUTHOR_NAME": "t",
+               "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+               "GIT_COMMITTER_EMAIL": "t@t"}  # fmt: skip
+        subprocess.run(
+            ["git", *args], cwd=cwd, env=env, check=True, capture_output=True
+        )
+
+    origin, work = tmp_path / "origin.git", tmp_path / "work"
+    git("init", "-q", "--bare", str(origin), cwd=tmp_path)
+    git("init", "-q", "-b", "main", str(work), cwd=tmp_path)
+    git("remote", "add", "origin", str(origin), cwd=work)
+    return work, lambda *a: git(*a, cwd=work)
+
+
+def _relay_round(urls):
+    import hashlib
+    import io
+
+    sig = bytes(range(48))
+
+    def fake_urlopen(url, timeout):
+        urls.append(url)
+        r = int(url.rsplit("/", 1)[1])
+        return io.BytesIO(json.dumps({"round": r, "signature": sig.hex(),
+                                      "randomness": hashlib.sha256(sig).hexdigest()}).encode())  # fmt: skip
+
+    return fake_urlopen
+
+
+@pytest.mark.medium  # a git repository and its remote in tmp_path
+def test_the_beacon_round_comes_from_the_pushed_commit_of_the_claims(
+    script, tmp_path, monkeypatch
+):
+    import urllib.request
+
+    from target_gym.transfer import confirmation
+
+    work, git = _repo(tmp_path, 1800000000)
+    path = work / "claims.json"
+    beacon = {"chain": "c", "round": None, "relays": ["https://a", "https://b"]}
+    path.write_text(json.dumps({"claims": [], "beacon": beacon}))
+    monkeypatch.setattr(script, "_claims_path", lambda: path)
+    urls = []
+    monkeypatch.setattr(urllib.request, "urlopen", _relay_round(urls))
+    with pytest.raises(SystemExit, match="not committed"):
+        script.beacon(None)
+    git("add", "claims.json")
+    git("commit", "-q", "-m", "claims")
+    with pytest.raises(SystemExit, match="no remote"):
+        script.beacon(None)
+    git("push", "-q", "origin", "main")
+    script.beacon(None)
+    want = confirmation.beacon_round(1800000000)
+    assert urls == [f"https://a/c/public/{want}", f"https://b/c/public/{want}"]
+    assert json.loads(path.read_text())["beacon"]["round"] == want
+
+
+@pytest.mark.medium  # a git repository and its remote in tmp_path
+def test_the_beacon_refuses_claims_changed_since_their_commit(
+    script, tmp_path, monkeypatch
+):
+    work, git = _repo(tmp_path, 1800000000)
+    path = work / "claims.json"
+    beacon = {"chain": "c", "round": None, "relays": ["https://a", "https://b"]}
+    path.write_text(json.dumps({"claims": [], "beacon": beacon}))
+    git("add", "claims.json")
+    git("commit", "-q", "-m", "claims")
+    git("push", "-q", "origin", "main")
+    path.write_text(
+        json.dumps({"claims": [{"key": ["cstr", 1, "expert"]}], "beacon": beacon})
+    )
+    monkeypatch.setattr(script, "_claims_path", lambda: path)
+    import urllib.request
+
+    monkeypatch.setattr(urllib.request, "urlopen", _relay_round([]))
+    with pytest.raises(SystemExit, match="changed since"):
+        script.beacon(None)

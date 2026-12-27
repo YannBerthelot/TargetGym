@@ -1506,7 +1506,8 @@ class StateEvaluator:
     ``memory`` is the policy's carry at each state; by default the policy
     starts afresh there (its reset, then its ``start`` on the state). With
     ``resample_noise``, each run draws its own measurement-noise path (a fresh
-    ``sensor_key``), so the value averages over the instruments' future noise
+    ``sensor_key``, and on a hidden plant a fresh key for the plant's own
+    noise operators, folded from it as a plant's reset folds it), so the value averages over the instruments' future noise
     instead of holding the state's own (the default); a policy started afresh
     then runs its ``start`` on each run's own state, so one keyed by
     :func:`episode_key` draws its own noise in each run too. ``charge=False`` leaves
@@ -1547,10 +1548,19 @@ class StateEvaluator:
         # A fresh policy starts on each run's own state, so a start that reads
         # the state (an episode_key) sees the run's own sensor_key.
         self._start_inside = resample_noise and pol.start is not None
+        # A hidden plant keeps its own noise operators' key in the state's
+        # memory, folded from the reset's key: a fresh path redraws it too.
+        replant = resample_noise and "_key" in (getattr(states, "transfer", None) or {})
+        if replant:
+            from target_gym.transfer.plants import _PLANT
 
         def one(theta, state, ob, mem, t0, before, key, fresh):
             if resample_noise:
-                state = state.replace(sensor_key=jax.random.fold_in(key, _NOISE))
+                noise = jax.random.fold_in(key, _NOISE)
+                state = state.replace(sensor_key=noise)
+            if replant:
+                plant_key = jax.random.key_data(jax.random.fold_in(noise, _PLANT))
+                state = state.replace(transfer={**state.transfer, "_key": plant_key})
             if self._start_inside:
                 began = pol.start(theta, mem, state)
                 mem = jax.tree.map(lambda n, o: jnp.where(fresh, n, o), began, mem)

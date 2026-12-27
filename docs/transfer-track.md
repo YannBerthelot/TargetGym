@@ -293,9 +293,14 @@ figure recorded so far is exploratory. The confirmation below was fixed before
 any of the confirmation's data existed (owner answers "Claims + Holm" and "drand beacon
 round", 2026-12-26):
 
-1. **Freeze the v2 plants.** The catalogue, hidden-plant and operator
-   fingerprints the v2 records store (`transfer_parts`) are frozen. A later
-   change to any of the three starts the confirmation again.
+1. **Freeze the v2 plants.** The catalogue, hidden-plant, operator,
+   reference and environment parts the v2 records store (`transfer_parts`)
+   are frozen. A later change to any of those parts starts the confirmation again:
+   `confirm` refuses claims whose stored parts differ from the current ones
+   in anything but the test seed. The test seed is data
+   (`src/target_gym/data/transfer/confirmation/test_seed.json`), outside the
+   operators' fingerprint, and a record part on the seed's own, so a record on
+   another seed reads stale. Studies are checked for staleness as records are.
 2. **Record v2 on the current test seed.** Every task records the expert
    beside the reference on the test split, at levels 1 to 3, and the
    observation-only MPC study adds a test split on glass_furnace and
@@ -308,19 +313,25 @@ round", 2026-12-26):
    `src/target_gym/data/transfer/confirmation/claims.json`. A claim says
    that one line's family saving over the reference is above 0 at one task
    and level (the expert line, and the MPC line on glass_furnace and
-   reactor). A claim is entered only where the current test plants' 95 %
-   interval already lies above 0. Every other figure stays a report.
-5. **Draw the new seed from a public beacon.** The claims file names a drand
-   round on the League of Entropy's quicknet chain: the first round
-   published more than a day after the claims were made. Nobody can know the
-   round's randomness before the round is published, the claims' author included,
-   so nobody can pick the plants. `python scripts/record_transfer.py beacon`
+   reactor, whose figure is the plants' saving over the task's whole suite;
+   the study's per-scenario figures stay reports). A claim is entered only
+   where the current test plants' 95 % interval already lies above 0. Every
+   other figure stays a report.
+5. **Draw the new seed from a public beacon.** The claims file is committed
+   and pushed, and that commit fixes a drand round on the League of
+   Entropy's quicknet chain: the first round published more than a day
+   after the commit. Nobody can know the round's randomness before the
+   round is published, the claims' author included, so nobody can pick the
+   plants. `beacon` refuses uncommitted claims, claims whose commit is on
+   no remote, and claims changed after the commit, so the author cannot
+   make the claims again for another round. A commit's time is set by the commit's author; the
+   public push, dated by the hosting service, is the check on that time. `python scripts/record_transfer.py beacon`
    reads the round from two public relays and checks that the relays agree
    and that the randomness is SHA-256 of the round's signature. The script
    does not yet check the round's BLS signature against the chain's public
    key, a check that needs a BLS12-381 library: a forged round would have
    to be served by both relays alike. The new seed is the first 32 bits of the
-   randomness. The new seed replaces `TEST_SEED`, and test is recorded once
+   randomness. The new seed replaces `TEST_SEED` in `test_seed.json`, and test is recorded once
    on the new seed; `claims.json` keeps the current seed and every test
    figure on the current seed.
 6. **Judge the claims together.** `python scripts/record_transfer.py

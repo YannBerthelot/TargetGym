@@ -47,6 +47,9 @@ SIZES = {
 }  # fmt: skip
 SIZE = SIZES["full"]
 REP_SEED, TRUTH_SEED, SCALE_SEED, GAP_SEED = 1000, 2000, 3000, 4000
+#: Parts left out, with the reason: compiling RQMC on cement_kiln (its reset
+#: marches 4 000 steps) ran past labd's 54 GB ceiling three times (2026-12-25).
+NOT_RUN = {"cement_kiln": ("rqmc", "rqmc+anti")}
 
 
 # --- statistics (tests/test_value_oracle_bench.py) -------------------------------
@@ -180,6 +183,7 @@ def val(v):
     return {
         "mean": v.mean, "se": v.se, "episodes": v.episodes, "method": v.method,
         "trip_rate": v.trip_rate, "sample_se": v.sample_se,
+        "df": getattr(v, "df", None),
     }  # fmt: skip
 
 
@@ -282,7 +286,7 @@ def part_gap(task):
     plant = transfer.plant(pid)
     out = {"plant": f"{pid.split} {pid.index} level {pid.level}"}
     with clock({}) as row:
-        g = certified.gap(task, ref, plant, s)
+        g = certified.gap(task, ref, s, plant=plant)
     out["gap_call"] = row | val(g)
     n = cap(task, SIZE["rep_n"])
     with clock({"episodes": n, "method": m}) as out["build"]:
@@ -339,9 +343,12 @@ def advance(env, params, pol, keys, t, a, stock, keyed):
 def runs_on(env, params, pol, states, obs, mem, start, t, span, store, n):
     """The check on ``value_at``, apart from ``certified``: from each state,
     ``n`` runs to the episode's end on keys of their own, each run's cost in
-    the window from step ``t`` and its store at the end turned into a value by
-    ``to_go``. Returns each state's mean, its standard error, and the share of
-    runs that ended early."""
+    the window from step ``t`` and its store after the window's last step (the
+    episode's last where the window runs to the end, as ``tg.score`` reads the
+    edge charge) turned into a value by ``to_go``. A window entered before
+    step ``t`` starts from ``start``, or from the state's own stock where the
+    edge charge is credited, as the docs define it. Returns each state's mean,
+    its standard error, and the share of runs that ended early."""
     import jax
     import jax.numpy as jnp
 
@@ -352,7 +359,7 @@ def runs_on(env, params, pol, states, obs, mem, start, t, span, store, n):
 
     def one(state, ob, mem, key):
         def body(c, k):
-            ob, state, mem, cost, ahead, done = c
+            ob, state, mem, cost, ahead, end, done = c
             action, mem = pol.step(mem, ob)
             kk = jax.random.fold_in(key, k) if keyed else None
             o, s, r, term, _ = env.step_env(kk, state, action, params)
@@ -361,16 +368,17 @@ def runs_on(env, params, pol, states, obs, mem, start, t, span, store, n):
             s = jax.tree.map(lambda new, old: jnp.where(done, old, new), s, state)
             if stock is not None:
                 ahead = jnp.where(k == a - 1, stock(s, params), ahead)
-            return (o, s, mem, cost, ahead, done | term), None
+                end = jnp.where(k == min(b, T) - 1, stock(s, params), end)
+            return (o, s, mem, cost, ahead, end, done | term), None
 
         zero = jnp.float32(0.0)
-        init = (ob, state, mem, zero, zero, jnp.bool_(False))
-        (_, last, _, cost, ahead, done), _ = jax.lax.scan(body, init, jnp.arange(t, T))
-        end = zero if stock is None else stock(last, params)
-        return cost, ahead, end, done
+        init = (ob, state, mem, zero, zero, zero, jnp.bool_(False))
+        out, _ = jax.lax.scan(body, init, jnp.arange(t, T))
+        own = zero if stock is None else stock(state, params)
+        return out[3], out[4], out[5], out[6], own
 
     inner = jax.vmap(one, in_axes=(None, None, None, 0))
-    cost, ahead, end, done = (
+    cost, ahead, end, done, own = (
         np.asarray(x, float) for x in jax.jit(jax.vmap(inner))(states, obs, mem, keys)
     )
     vals = np.empty((m, n))
@@ -378,7 +386,11 @@ def runs_on(env, params, pol, states, obs, mem, start, t, span, store, n):
         for j in range(n):
             s0 = None
             if stock is not None:
-                s0 = ahead[i, j] if t <= a - 1 else float(start[i])
+                s0 = (
+                    ahead[i, j]
+                    if t <= a - 1
+                    else (own[i, j] if credit else float(start[i]))
+                )
             e = None if stock is None else end[i, j]
             vals[i, j] = to_go(cost[i, j], t, a, b, s0, e, credit)
     se = vals.std(axis=1, ddof=1) / np.sqrt(n) if n > 1 else np.zeros(m)
@@ -411,13 +423,14 @@ def part_state(task, name):
     t, n = (a + b) // 2, SIZE["states_n"]
     keys = jax.random.split(jax.random.PRNGKey(11), SIZE["states"])
     st, ob, mem, start, ended = advance(env, params, pol, keys, t, a, stock, keyed)
+    given = None if credit else start  # credited: value_at reads stock(s_t) itself
     with clock({"states": len(keys), "episodes": n, "t": int(t)}) as build:
         sev = certified.StateEvaluator(
             task, pol, None, s, st, ob, t_min=t, memory=mem, episodes=n
         )
     with clock({}) as call:
-        v, v_se, trip = sev(None, st, ob, t, memory=mem, seed=8, start_value=start)
-    r, r_se, _ = sev(None, st, ob, t, memory=None, seed=8, start_value=start)
+        v, v_se, trip = sev(None, st, ob, t, memory=mem, seed=8, start_value=given)
+    r, r_se, _ = sev(None, st, ob, t, memory=None, seed=8, start_value=given)
     span, store = (a, b, T, keyed), (stock, credit)
     g, g_se, g_ended = runs_on(
         env, params, pol, st, ob, mem, start, t, span, store,
@@ -427,7 +440,7 @@ def part_state(task, name):
     with clock({}) as single:
         certified.value_at(
             task, pol, *first[:2], t, s, memory=first[2], episodes=n, seed=9,
-            start_value=None if start is None else start[0],
+            start_value=None if given is None else given[0],
         )  # fmt: skip
     mem_rel = np.abs(r - v) / np.maximum(np.abs(v), 1e-12)
     out["middle"] = {
@@ -584,7 +597,8 @@ def run(task, out, quick, retry):
         progress(i, len(names))
         path = path_of(out, task, name)
         failed = path.with_suffix(".error.txt")
-        if path.exists() or (failed.exists() and not retry):
+        skip = name.split(":")[-1] in NOT_RUN.get(task, ())
+        if path.exists() or skip or (failed.exists() and not retry):
             continue
         failed.unlink(missing_ok=True)
         cmd = [sys.executable, __file__, "part", task, name, "--out", str(out)]
@@ -604,10 +618,11 @@ def _load(out, task):
     }
 
 
-def _dof(method, episodes):
-    """Degrees of freedom of one reported error: RQMC's 8 replicates, MC's
-    episodes."""
-    return episodes - 1 if method == "mc" else 7
+def _dof(method, episodes, rows=()):
+    """Degrees of freedom of one reported error: as ``certified`` reports it,
+    else RQMC's 8 replicates or MC's episodes."""
+    df = rows[0].get("df") if rows else None
+    return df or (episodes - 1 if method == "mc" else 7)
 
 
 def _z(a, se_a, b, se_b):
@@ -635,7 +650,7 @@ def _replicates(rows, method, episodes, truth):
     c = _calls(rows)
     mean, se = pool(c["means"], c["ses"])
     rms = float(np.sqrt(np.mean(np.square(c["ses"]))))
-    dof = _dof(method, episodes)
+    dof = _dof(method, episodes, rows)
     out = c | {
         "mean": mean,
         "se": se,
@@ -670,11 +685,7 @@ def analyse(task, raw):
     for pol in POLICIES:
         t = res.get(f"truth:{pol}")
         if t:
-            c = _calls(t["calls"])
-            mean, se = pool(c["means"], c["ses"])
-            truth[pol] = c | {"mean": mean, "se": se, "episodes": t["episodes"],
-                              "honesty": honesty(c["means"], c["ses"],
-                                                 t["episodes"] - 1)}  # fmt: skip
+            truth[pol] = _replicates(t["calls"], "mc", t["episodes"], None)
     out["truth"] = truth
     out["precision"] = {
         pol: {
@@ -824,6 +835,12 @@ def assemble(out, data):
         "about": "Time and precision of target_gym.certified's value oracles "
         "(docs/value-oracle-costs.md), from scripts/value_oracle_bench.py.",
         "machine": {k: m[k] for k in ("cpu", "threads", "python", "jax", "host")},
+        # The measured code's commit, written beside the parts by the run.
+        "code": (
+            c.read_text().strip()
+            if (c := pathlib.Path(out) / "COMMIT").exists()
+            else None
+        ),
         "sizes": first["size"],
         "summary": summary(tasks),
         "tasks": tasks,
@@ -878,19 +895,14 @@ def tables(data):
     )  # fmt: skip
     rows = []
     for task, t in tasks.items():
-        ev = {b["episodes"]: b for b in t["evaluator"] or []}
-        s = t["state"].get("reference", {}).get("middle")
-        g = t.get("gap")
-        big = ev.get(max(ev)) if ev else None
-        suite = t["suite"]
-        rows.append([
-            task, _f(suite["wall"]) if suite else "n/a",
-            _f(big["wall"]) if big else "n/a",
-            _f(big["calls"][1]["wall"]) if big else "n/a",
-            _f(g["call"]["wall"]) if g else "n/a",
-            _f(s["build"]["wall"]) if s else "n/a",
-            _f(1000 * s["per_state_wall"]) if s else "n/a",
-        ])  # fmt: skip
+        ev = max(t["evaluator"] or [{}], key=lambda b: b.get("episodes", 0))
+        s = t["state"].get("reference", {}).get("middle") or {}
+        rows.append([task] + [_f(x) for x in (
+            (t["suite"] or {}).get("wall"), ev.get("wall"),
+            ev["calls"][1]["wall"] if ev else None,
+            (t.get("gap") or {}).get("call", {}).get("wall"),
+            s.get("build", {}).get("wall"),
+            1000 * s["per_state_wall"] if s else None)])  # fmt: skip
     out["evaluator-time"] = _table(
         ["Task", "Suite value", "Evaluator build", "Each call", "gap",
          "StateEvaluator build",
@@ -933,10 +945,12 @@ def tables(data):
             if not s:
                 cell.append(["n/a"] * 3)
                 continue
-            a = s["middle"]["agreement"]
-            mid = (f"{_f(a['z_sd'])}, {_f(a['max_abs_z'])}" if a["z_sd"] is not None
-                   else f"exact, {_f(a['max_rel'])} rel.")  # fmt: skip
-            st = s["start"]
+            a, st = s["middle"]["agreement"], s["start"]
+            mid = (
+                f"{_f(a['z_sd'])}, {_f(a['max_abs_z'])}"
+                if a["z_sd"] is not None
+                else f"exact, {_f(a['max_rel'])} rel."
+            )
             start = (
                 _f(st["z"])
                 if st.get("z") is not None
@@ -944,8 +958,7 @@ def tables(data):
                 if "rel" in st
                 else "n/a"
             )
-            cell.append([start, mid,
-                         _f(s["middle"]["memory_median_rel"])])  # fmt: skip
+            cell.append([start, mid, _f(s["middle"]["memory_median_rel"])])  # fmt: skip
         rows.append([task, *(f"{r} / {n}" for r, n in zip(*cell))])
     out["state"] = _table(
         ["Task", "Start z", "Middle: z sd, largest z", "Reset memory: median rel."],
