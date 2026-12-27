@@ -217,6 +217,22 @@ def test_a_substitution_replaces_whole_stamps_only(tmp_path):
     assert untouched.read_text() == '{"stamp": "fedcba9876543210"}\n'
 
 
+def test_a_substitution_leaves_the_identity_proofs_as_written(tmp_path):
+    """A proof is the evidence a re-stamp rests on: the stamps it compared stay
+    as the proof read them, though later re-stamps replace them in records."""
+    proofs = tmp_path / "identity_proofs"
+    proofs.mkdir()
+    proof = proofs / "p.json"
+    proof.write_text('{"moved": {"env": ["0123456789abcdef", "2222222222222222"]}}\n')
+    rec = tmp_path / "t.json"
+    rec.write_text('{"stamp": "0123456789abcdef"}\n')
+    changed = PI.substitute(tmp_path, {"0123456789abcdef": "1111111111111111"})
+    assert changed == [rec]
+    assert proof.read_text() == (
+        '{"moved": {"env": ["0123456789abcdef", "2222222222222222"]}}\n'
+    )
+
+
 def test_a_restamp_note_names_the_proof_and_keeps_the_earlier_note():
     note = PI.restamp_note("2026-12-26-defaults", "672ff46c", "abcdef12", "earlier")
     assert "2026-12-26-defaults" in note and note.endswith("Earlier note: earlier")
