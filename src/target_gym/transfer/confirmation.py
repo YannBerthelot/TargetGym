@@ -5,10 +5,11 @@ now", gives the plan; ``scripts/record_transfer.py claims``, ``beacon`` and
 ``confirm`` run it. Not hashed into any fingerprint.
 
 A claim is "this line's family saving over the reference is above 0" for one
-task, level and line, entered only where the current test plants' 95 %
+task, level and line (a study's over the task's suite), entered only where the current test plants' 95 %
 interval already lies above 0. The new test seed comes from a public drand
-round fixed with the claims and published a day after them, so nobody can
-know it, or choose it, while the claims can still change. The claims are
+round fixed by the pushed commit of the claims and published a day after
+that commit, so nobody can know it, or choose it, while the claims can still
+change. The claims are
 judged together by Holm's procedure at family-wise ``ALPHA``.
 """
 
@@ -68,9 +69,9 @@ def seed(relays: list[dict], round_: int) -> int:
 
 def test_figures(records: dict, studies: dict | None = None) -> dict:
     """The test split's family saving figures: ``(task, level, line)`` for
-    each line of a record but the reference, and ``(task, level, line,
-    scenario)`` for each cell of a study (``studies`` keyed ``(line,
-    task)``)."""
+    each line of a record but the reference, and the same for each level of
+    a study (``studies`` keyed ``(line, task)``), from the study's suite
+    cell: one claim per task and level, the scenarios' cells being reports."""
     out = {}
     for task, rec in sorted(records.items()):
         for level, rows in rec["splits"].get("test", {}).items():
@@ -80,9 +81,13 @@ def test_figures(records: dict, studies: dict | None = None) -> dict:
                     out[(task, int(level), line)] = s
     for (line, task), st in sorted((studies or {}).items()):
         for level, cells in st["splits"].get("test", {}).items():
-            for scenario, cell in cells.items():
-                if isinstance(cell.get("saving"), dict):
-                    out[(task, int(level), line, scenario)] = cell["saving"]
+            s = cells.get("suite", {}).get("saving")
+            if not isinstance(s, dict):
+                continue
+            key = (task, int(level), line)
+            if key in out:
+                raise ValueError(f"{key} is both a record's line and a study's")
+            out[key] = s
     return out
 
 

@@ -45,15 +45,19 @@ while in flight. ``study`` pairs each plant's episodes of a line with the
 reference's on the same seeds into
 ``src/target_gym/data/transfer/studies/<line>/<task>.json``: per split, level
 and scenario, each plant's saving and the figures over the plants
-(``transfer.stats.over_plants``), labelled exploratory (audit item s2r-15).
+(``transfer.stats.over_plants``), and the same over the task's suite
+(``suite``, the figure a claim takes), labelled exploratory (audit item
+s2r-15).
 
 ``claims``, ``beacon`` and ``confirm`` run the confirmation of the test
 split's figures (``transfer.confirmation``, docs/transfer-track.md):
-``claims`` fixes the claims from the current records and the drand round a
-day ahead into ``src/target_gym/data/transfer/confirmation/claims.json``;
-``beacon`` reads that round from two relays and stores the new test seed;
-``confirm``, once ``TEST_SEED`` is that seed and test is re-recorded, judges
-the claims under Holm's procedure into ``confirmation/results.json``.
+``claims`` fixes the claims from the current records and studies into
+``src/target_gym/data/transfer/confirmation/claims.json``; once that file is
+committed and pushed, ``beacon`` takes the drand round a day after the
+commit, reads the round from two relays and stores the new test seed;
+``confirm``, once ``TEST_SEED`` (``confirmation/test_seed.json``) is that
+seed and test is re-recorded on unchanged parts, judges the claims under
+Holm's procedure into ``confirmation/results.json``.
 
 ``pages`` writes each record's results into its catalogue page,
 ``docs/transfer/<task>.md``, between the record markers
@@ -447,6 +451,7 @@ def _seed_value(rows: list[dict]):
 def study(a) -> None:
     """Pair ``a.line``'s episodes with the reference's on the same plants,
     scenarios and seeds, and write the study, labelled exploratory."""
+    from target_gym import certified
     from target_gym.transfer import report, stats
     from target_gym.transfer.protocol import WORST_CONFIDENCE
 
@@ -462,19 +467,9 @@ def study(a) -> None:
     out = {"task": a.task, "line": a.line, "exploratory": True,
            "commit": _git("rev-parse", "HEAD", text=True).stdout.strip(),
            "transfer_parts": report.parts(a.task), "splits": {}}  # fmt: skip
-    for (split, level, scenario), plants in sorted(groups.items()):
-        seeds, entries = None, []
-        for i, lines in sorted(plants.items()):
-            mine, ref = lines.get(a.line, {}), lines.get("reference", {})
-            if not mine or set(mine) != set(ref):
-                raise SystemExit(
-                    f"{a.task} {split} {level} {scenario}: plant {i} has {a.line} on "
-                    f"seeds {sorted(mine)} and the reference on {sorted(ref)}"
-                )
-            seeds = sorted(mine)
-            p = _seed_value([mine[k] for k in seeds])
-            r = _seed_value([ref[k] for k in seeds])
-            entries.append((i, p, r, stats.saving_of(p, r)))
+    by_plant: dict = {}  # (split, level) -> plant -> scenario -> (policy, reference)
+
+    def cell_of(entries):
         figures = stats.over_plants([e[3] for e in entries], WORST_CONFIDENCE)
         figures["saving_worst"]["plant"] = entries[figures["saving_worst"]["plant"]][0]
         for key in ("saving", "saving_conditional", "saving_median"):
@@ -483,8 +478,7 @@ def study(a) -> None:
         def brief(v):
             return {"mean": v.mean, "se": v.se, "df": v.df, "trip_rate": v.trip_rate}
 
-        cell = {
-            "seeds": seeds,
+        return {
             "plants": [
                 {
                     "index": i,
@@ -496,7 +490,42 @@ def study(a) -> None:
             ],  # fmt: skip
             **figures,
         }
+
+    for (split, level, scenario), plants in sorted(groups.items()):
+        seeds, entries = None, []
+        for i, lines in sorted(plants.items()):
+            mine, ref = lines.get(a.line, {}), lines.get("reference", {})
+            if not mine or set(mine) != set(ref):
+                raise SystemExit(
+                    f"{a.task} {split} {level} {scenario}: plant {i} has {a.line} on "
+                    f"seeds {sorted(mine)} and the reference on {sorted(ref)}"
+                )
+            if seeds is not None and sorted(mine) != seeds:
+                raise SystemExit(
+                    f"{a.task} {split} {level} {scenario}: plant {i} ran on seeds "
+                    f"{sorted(mine)}, another plant on {seeds}: the plants pair "
+                    "block by block, so every plant runs the same seeds"
+                )
+            seeds = sorted(mine)
+            p = _seed_value([mine[k] for k in seeds])
+            r = _seed_value([ref[k] for k in seeds])
+            entries.append((i, p, r, stats.saving_of(p, r)))
+            cell = by_plant.setdefault((split, level), {}).setdefault(i, {})
+            cell[scenario] = (p, r)
+        cell = {"seeds": seeds, **cell_of(entries)}
         out["splits"].setdefault(split, {}).setdefault(level, {})[scenario] = cell
+    # The claim's figure: each plant's saving over the task's suite, where
+    # every scenario ran (transfer-track.md, the confirmation's step 4).
+    suite = set(certified.weights(a.task))
+    for (split, level), plants in sorted(by_plant.items()):
+        if any(set(runs) != suite for runs in plants.values()):
+            continue
+        entries = []
+        for i, runs in sorted(plants.items()):
+            p = certified.suite(a.task, {s: v[0] for s, v in runs.items()})
+            r = certified.suite(a.task, {s: v[1] for s, v in runs.items()})
+            entries.append((i, p, r, stats.saving_of(p, r)))
+        out["splits"][split][level]["suite"] = cell_of(entries)
     path = DATA / "transfer" / "studies" / a.line / f"{a.task}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(dumps(out))
@@ -522,12 +551,20 @@ def _current_figures() -> dict:
         (p.parent.name, p.stem): json.loads(p.read_text())
         for p in sorted((report.DATA / "transfer" / "studies").glob("*/*.json"))
     }
+    old = {
+        k: report.stale(k[1], st, manifest=False)
+        for k, st in studies.items()
+        if report.stale(k[1], st, manifest=False)
+    }
+    if old:
+        raise SystemExit(f"stale studies, run them again first: {old}")
     return confirmation.test_figures(records, studies), records
 
 
 def claims(a) -> None:
-    """Fix the claims from the current test figures, with the drand round that
-    will draw the new test seed: the first one a day from now."""
+    """Fix the claims from the current test figures. The drand round that
+    draws the new test seed is set by ``beacon``: the first round a day after
+    the commit that adds the claims file."""
     import time
 
     from target_gym.transfer import confirmation
@@ -540,9 +577,10 @@ def claims(a) -> None:
         "alpha": confirmation.ALPHA,
         "procedure": "Holm, one-sided Student t on each claim's df",
         "test_seed": TEST_SEED,
+        # the round is set by ``beacon`` from the claims' pushed commit
         "beacon": {
             "chain": confirmation.QUICKNET,
-            "round": confirmation.beacon_round(now),
+            "round": None,
             "relays": list(confirmation.RELAYS),
         },
         "parts": {t: r["transfer_parts"] for t, r in records.items()},
@@ -554,7 +592,51 @@ def claims(a) -> None:
     path = _claims_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(dumps(out))
-    print(f"{len(out['claims'])} claims, beacon round {out['beacon']['round']}: {path}")
+    print(
+        f"{len(out['claims'])} claims: {path}; commit and push the file, and its "
+        "commit fixes the beacon round, the first a day after it"
+    )
+
+
+#: The fields ``beacon`` itself writes into the claims file.
+_BEACON_FIELDS = ("round", "seed", "served")
+
+
+def _claims_round(path: pathlib.Path, fixed: dict) -> int:
+    """The beacon round of the claims at ``path``: the first round published
+    more than a day after the commit that added the file, which must be on a
+    remote, the claims unchanged since but for the beacon's own fields
+    (re-audit round 3, item 2). A commit's time is its author's to set, so
+    the public push, which the hosting service dates, is the check on it."""
+    from target_gym.transfer import confirmation
+
+    def git(*args):
+        out = subprocess.run(["git", *args], capture_output=True, text=True,
+                             cwd=path.parent)  # fmt: skip
+        return out.stdout.strip() if out.returncode == 0 else ""
+
+    log = git("log", "--diff-filter=A", "--format=%H %ct", "--", path.name)
+    if not log:
+        raise SystemExit(f"{path} is not committed: commit and push the claims first")
+    sha, when = log.splitlines()[-1].split()
+    if not git("branch", "-r", "--contains", sha):
+        raise SystemExit(
+            f"the claims' commit {sha[:10]} is on no remote: push it first"
+        )
+
+    def bare(claims):
+        b = {
+            k: v for k, v in claims.get("beacon", {}).items() if k not in _BEACON_FIELDS
+        }
+        return {**claims, "beacon": b}
+
+    then = json.loads(git("show", f"{sha}:./{path.name}") or "{}")
+    if bare(then) != bare(fixed):
+        raise SystemExit(
+            f"the claims changed since their commit {sha[:10]}: the round is fixed "
+            "by that commit, so the claims cannot change after it"
+        )
+    return confirmation.beacon_round(int(when))
 
 
 def beacon(a) -> None:
@@ -566,6 +648,7 @@ def beacon(a) -> None:
     path = _claims_path()
     fixed = json.loads(path.read_text())
     b = fixed["beacon"]
+    b["round"] = _claims_round(path, fixed)
     served = []
     for relay in b["relays"]:
         url = f"{relay}/{b['chain']}/public/{b['round']}"
@@ -578,7 +661,8 @@ def beacon(a) -> None:
     b["served"] = served
     path.write_text(dumps(fixed))
     print(
-        f"new test seed {b['seed']}: set transfer.plants.TEST_SEED, then re-record test"
+        f"new test seed {b['seed']}: write it into "
+        "src/target_gym/data/transfer/confirmation/test_seed.json, then re-record test"
     )
 
 
@@ -592,6 +676,15 @@ def confirm(a) -> None:
     if want is None or TEST_SEED != want:
         raise SystemExit(f"TEST_SEED is {TEST_SEED}, the beacon's seed is {want}")
     figures, _ = _current_figures()
+    # the claims stand on the parts they were made on: any change since, but
+    # the test seed the beacon replaced, starts the confirmation again
+    from target_gym.transfer import report
+
+    for task, then in fixed["parts"].items():
+        now = report.parts(task)
+        moved = sorted(k for k in now if k != "test_seed" and then.get(k) != now[k])
+        if moved:
+            raise SystemExit(f"{task}'s {moved} changed since the claims: start again")
     results = confirmation.judge(fixed["claims"], figures, fixed["alpha"])
     out = _claims_path().with_name("results.json")
     out.write_text(dumps({"test_seed": TEST_SEED, "results": results}))
