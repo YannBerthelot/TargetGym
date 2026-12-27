@@ -577,9 +577,11 @@ class PlaneSine(Airplane2D):
     def default_params(self) -> PlaneParams:
         # The scored configuration. 480 steps is two periods of the 240 s sinusoid: the
         # first sheds the initial transient, the second is what a bandwidth probe reads.
-        # The amplitude sets the peak vertical rate 2*pi*A/T: 300 m gives 7.9 m/s,
-        # inside the 14.6 m/s best sustained climb, so the closed loop limits the
-        # response, not actuator saturation. ``c_hold`` is the PID's hold-phase airspeed
+        # The amplitude sets the peak vertical rate 2*pi*A/T: 160 m gives 4.19 m/s,
+        # under the 4.26 m/s full throttle climbs at 8 000 m and 78 t, so the
+        # closed loop limits the response, not the throttle (plane_sine-v8;
+        # owner, 2026-12-27: 300 m asked 7.85 m/s, which the airframe sustains
+        # only below about 6 000 m). ``c_hold`` is the PID's hold-phase airspeed
         # deviation on the sinusoid. ``e_floor`` is within 1.5x of the 1 m barometric
         # resolution. rho is the oracle's lowest per-seed hold, 0.5285 m, in floor units
         # (`scripts/measure_hold.py`).
@@ -587,7 +589,7 @@ class PlaneSine(Airplane2D):
         return PlaneParams(
             max_steps_in_episode=480,
             target_pattern=3,
-            target_amplitude=300.0,
+            target_amplitude=160.0,
             target_period=240.0,
             c_hold=8.15,
             e_floor=1.26,

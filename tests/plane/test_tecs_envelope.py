@@ -136,3 +136,18 @@ def test_the_expert_s_cruise_figures_are_flown_in_its_envelope(name):
     tecs = _tecs(name)
     assert min(trims) <= float(tecs.thr_trim) <= max(trims), rows
     assert min(sinks) <= float(tecs.sink_min) <= max(sinks), rows
+
+
+def test_plane_sines_sinusoid_asks_no_climb_its_expert_and_airframe_cannot_fly():
+    """The sinusoid's peak vertical rate, 2 pi A / T, is within the expert's
+    climb limit, which the envelope tests hold under the airframe's
+    full-throttle climb at the band's top level and heaviest sortie mass:
+    a bandwidth probe that saturates the aircraft probes the throttle, not the
+    loop (plane_sine-v8; owner, 2026-12-27, 160 m)."""
+    import math
+
+    import target_gym as tg
+
+    _, params = tg.make("plane_sine")
+    peak = 2.0 * math.pi * float(params.target_amplitude) / float(params.target_period)
+    assert peak <= float(_tecs("plane_sine").climb_max)
