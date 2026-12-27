@@ -76,13 +76,13 @@
   ],
   "trips": 0
  },
- "commit": "d0f9262b4d2a4ebe43aa9ebb14dfc783189e6d9d",
+ "commit": "78d6a44189e4cb92b1e3e4c9e3d0be47d455ce0c",
  "dirty": false,
  "env": "unstable_cstr-v9",
  "exits": null,
- "fingerprint": "e7849d162534a8d8",
+ "fingerprint": "ed684954e778df75",
  "format": 1,
- "generated": "2026-12-27T18:10:32+00:00",
+ "generated": "2026-12-27T18:33:52+00:00",
  "kind": "ladder",
  "law": {
   "bias": "balance",
