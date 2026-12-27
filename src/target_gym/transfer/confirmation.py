@@ -27,8 +27,17 @@ QUICKNET = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971"
 GENESIS, PERIOD = 1692803367, 3
 #: How long after the claims the round is published.
 DELAY = 86400
-#: The public relays ``scripts/record_transfer.py beacon`` reads.
+#: The public relays ``scripts/record_transfer.py beacon`` and ``confirm`` read.
 RELAYS = ("https://api.drand.sh", "https://drand.cloudflare.com")
+#: quicknet's group public key (a G2 point) and its signature scheme
+#: (``bls-unchained-g1-rfc9380``), as its relays serve them at ``/info``: a
+#: round's signature is a G1 point on SHA-256 of the round, 8 bytes big-endian.
+PUBLIC_KEY = (
+    "83cf0f2896adee7eb8b5f01fcad3912212c437e0073e911fb90022d3e760183c8c4b450b6a0a6c3a"
+    "c6a5776a2d1064510d1fec758c921cc22b0e17e63aaf4bcb5ed66304de9cf809bd274ca73bab4af5"
+    "a6e9c76a4bc09e76eae8991ef5ece45a"
+)
+DST = b"BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_"
 
 
 def claims(figures: dict) -> list[dict]:
@@ -53,9 +62,8 @@ def seed(relays: list[dict], round_: int) -> int:
     """The new test seed from ``round_`` as at least two relays served it:
     the first 32 bits of its randomness, after checking that the relays
     agree, that each served ``round_`` and that the randomness is SHA-256 of
-    the signature. The signature itself is not checked against the chain's
-    public key (BLS12-381), an optional follow-up the owner deferred
-    (2026-12-26): a forged round would have to be served by every relay."""
+    the signature. :func:`verify_signature` checks the signature itself
+    against the chain's public key where the ``confirm`` extra is installed."""
     if len(relays) < 2:
         raise ValueError("the seed needs the round from two relays")
     if any(int(r["round"]) != round_ for r in relays):
@@ -66,6 +74,28 @@ def seed(relays: list[dict], round_: int) -> int:
     if hashlib.sha256(bytes.fromhex(r["signature"])).hexdigest() != r["randomness"]:
         raise ValueError("the randomness is not SHA-256 of the signature")
     return int(r["randomness"][:8], 16)
+
+
+def verify_signature(round_: int, signature: str) -> bool | None:
+    """Whether ``signature`` (hex) is quicknet's BLS signature of ``round_``,
+    None without the ``confirm`` extra (py_ecc; owner, "Optional extra",
+    re-audit round 5). About 3 s a check, in pure Python."""
+    try:
+        from py_ecc.bls.hash_to_curve import hash_to_G1
+        from py_ecc.bls.point_compression import decompress_G1, decompress_G2
+        from py_ecc.optimized_bls12_381 import G2, pairing
+    except ImportError:
+        return None
+    key = bytes.fromhex(PUBLIC_KEY)
+    try:
+        sig = decompress_G1(int.from_bytes(bytes.fromhex(signature), "big"))
+        pk = decompress_G2(
+            (int.from_bytes(key[:48], "big"), int.from_bytes(key[48:], "big"))
+        )
+    except ValueError:  # not a point on the curve
+        return False
+    msg = hashlib.sha256(int(round_).to_bytes(8, "big")).digest()
+    return pairing(G2, sig) == pairing(pk, hash_to_G1(msg, DST, hashlib.sha256))
 
 
 def test_figures(records: dict, studies: dict | None = None) -> dict:
@@ -125,8 +155,11 @@ def reference_intervals(records: dict) -> dict:
 def calibration(intervals: dict, records: dict) -> list[dict]:
     """For each task and level of ``intervals`` (the current plants'), the
     reference's median gap on the new test plants of ``records`` and whether
-    it lies inside. The interval covers the family's median about 90 % of
-    the time, so the check is a calibration report, not a test."""
+    it lies inside. For eight plants drawn alike, the second and seventh of
+    one draw hold the family's median 238/256 = 93 % of the time, but a new
+    draw's median about 83 % of the time (the rate a pass reads here; 400,000
+    simulated pairs, re-audit round 5, item 4), so the check is a calibration
+    report, not a test."""
     out = []
     for task, levels in sorted(intervals.items()):
         for level, (low, high) in sorted(levels.items()):

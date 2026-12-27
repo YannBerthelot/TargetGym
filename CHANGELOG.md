@@ -59,6 +59,14 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Added
 
+- The `confirm` extra (`pip install target-gym[confirm]`, py_ecc): the
+  transfer confirmation checks the drand round's BLS signature against
+  quicknet's public key; without the extra, `confirm` says the signature
+  went unchecked. `record_transfer.py confirm` now rebuilds the round from
+  GitHub's activity record of the claims' first push, on any branch, the
+  randomness from the relays, and the claims from the records of the
+  claims' commit, and refuses a `claims.json` that differs; `study` and
+  `merge` refuse unstamped runs without `--commit` (re-audit round 5).
 - `transfer.randomized(task, level=1)` draws dev-split plants inside
   `jax.jit` and `jax.vmap`, for training on randomised plants while the test
   plants stay held out; the test split's figures are labelled exploratory
