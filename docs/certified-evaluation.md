@@ -289,11 +289,14 @@ hidden parts included: filter and disturbance states, a hidden plant's
 perturbations, and on the reactor the run's whole future, drawn by the
 reactor's stream at the reset. The state also fixes the instruments' future noise: every
 reading's noise (and any actuator scatter) is keyed by the state's
-`sensor_key`, drawn once at the reset, so the runs from one state meet the
-same measurement noise. On the reactor, and on cstr and distillation under
+`sensor_key`, drawn once at the reset, and a hidden plant's own noise
+operators (such as the racetrack plants' GPS noise) draw from a plant key the
+state keeps beside the `sensor_key`, so the runs from one state meet the same measurement
+noise. On the reactor, and on cstr and distillation under
 the tasks' references, V(s) is a single deterministic run with `se` 0: that
 error leaves out the noise the state fixes. `resample_noise=True` draws a fresh
-`sensor_key` for each run instead, so V averages over the instruments' future
+`sensor_key` for each run instead, and on a hidden plant a fresh plant key
+folded from that run's `sensor_key`, so V averages over the instruments' future
 noise (a reading held at `t` is drawn afresh too); the default is unchanged.
 The difference can matter: on distillation under the distillation reference,
 the instruments' future noise moves one run by about 0.11 % of V, nearly as
