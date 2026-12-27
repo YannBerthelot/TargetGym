@@ -348,20 +348,30 @@ def test_confirm_refuses_records_not_made_on_the_beacons_seed(
         script.confirm(None)
 
 
+@pytest.mark.medium  # a git repository and its remote in tmp_path
 def test_beacon_stores_the_seed_the_relays_round_gives(script, tmp_path, monkeypatch):
+    # The round comes from the claims' pushed commit (owner, "Approve both",
+    # re-audit round 3, item 2), so the claims are committed and pushed here.
     import hashlib
     import io
     import urllib.request
 
+    from target_gym.transfer import confirmation
+
     sig = bytes(range(48))
+    want = confirmation.beacon_round(1800000000)
     served = {
-        "round": 7,
+        "round": want,
         "signature": sig.hex(),
         "randomness": hashlib.sha256(sig).hexdigest(),
     }
-    path = tmp_path / "claims.json"
-    beacon = {"chain": "c", "round": 7, "relays": ["https://a", "https://b"]}
+    work, git = _repo(tmp_path, 1800000000)
+    path = work / "claims.json"
+    beacon = {"chain": "c", "round": None, "relays": ["https://a", "https://b"]}
     path.write_text(json.dumps({"beacon": beacon}))
+    git("add", "claims.json")
+    git("commit", "-q", "-m", "claims")
+    git("push", "-q", "origin", "main")
     urls = []
 
     def fake_urlopen(url, timeout):
@@ -371,7 +381,7 @@ def test_beacon_stores_the_seed_the_relays_round_gives(script, tmp_path, monkeyp
     monkeypatch.setattr(script, "_claims_path", lambda: path)
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     script.beacon(None)
-    assert urls == ["https://a/c/public/7", "https://b/c/public/7"]
+    assert urls == [f"https://a/c/public/{want}", f"https://b/c/public/{want}"]
     assert json.loads(path.read_text())["beacon"]["seed"] == int(
         served["randomness"][:8], 16
     )
