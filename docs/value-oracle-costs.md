@@ -204,10 +204,10 @@ RQMC usable on cement_kiln is an open question for `certified`.
   at z = 4.5 (5.5 % above the truth) and plane3d_heading at 4.7 (52 % above).
   The same calls at 256 and 1 024 episodes lie within 1.3. Exploratory
   reading, after the data: an RQMC error has 7 degrees of freedom, so 2 % of
-  honest z-scores lie beyond 3, but only 0.3 % beyond 4.5, about 0.4 of the
-  RQMC values checked. On the first version, the two RQMC flags also fell at
+  honest z-scores lie beyond 3, but only 0.3 % beyond 4.5, about 0.3 of the
+  120 single RQMC values checked. On the first version, the two RQMC flags also fell at
   64 episodes (four_tank's reference at 3.5, plane_energy's at 3.4). A test
-  fixed before its data then ran 64 fresh seeds (5000 to 5063) per task at 64
+  fixed before the test's data then ran 64 fresh seeds (5000 to 5063) per task at 64
   episodes, with the same seeds at 256 episodes as a control, and counted the
   calls beyond Student's t at 7 degrees of freedom. At 64 episodes, 4 of 64
   calls on four_tank and 5 of 64 on plane3d_heading lay beyond, against about
@@ -221,9 +221,10 @@ RQMC usable on cement_kiln is an open question for `certified`.
 ### Time
 
 `value` at method `auto`, in a fresh process: a first call at 64 episodes, a
-first call at 1 024 episodes (the default; 256 on the plane3d tasks, 10 seeds
-on wind_turbine), the seconds of the 1 024-episode call spent compiling, the call's CPU seconds
-over both threads, and a second identical call in the same process.
+first call at 1 024 episodes (the default; 256 on the plane3d tasks), the
+seconds of the 1 024-episode call spent compiling, the call's CPU seconds over
+both threads, and a second call of the same size on another seed in the same
+process.
 
 <!-- table:value-time -->
 | Task | Method | 64 episodes | 1 024 episodes | Compiling | CPU | Again | Episodes |
@@ -253,8 +254,8 @@ over both threads, and a second identical call in the same process.
 | wind_turbine | mc | 17 | 29 | 15 | 46 | 28 | 1024 |
 <!-- /table -->
 
-- **`value` compiles on every call.** A second identical call costs as much
-  as the first, because `value` builds and compiles a call's programs each time.
+- **`value` compiles on every call.** A second call on another seed costs as
+  much as the first, because `value` builds and compiles a call's programs each time.
   Compiling takes 12 % (reactor) to 87 % (boiler_drum) of a
   call at 1 024 episodes, and half or more on 17 of the 23 tasks. Episodes are cheap
   next to compiling: on most tasks, 1 024 episodes cost little more than 64.
@@ -629,8 +630,11 @@ print(f"expert - reference = {d.mean:+.5f}, 95 % interval [{lo:+.5f}, {hi:+.5f}]
 ```
 
 `interval` uses Student's t on `d.df`: 7 degrees of freedom for an RQMC error,
-since an RQMC error comes from 8 replicates, so about 2.36 standard errors. With 1.96 instead, a 95 % interval holds the truth
-about 91 % of the time. With `method="mc"`, the error has one degree of freedom
+since an RQMC error comes from 8 replicates, so about 2.36 standard errors. The example's setting, RQMC at 64 episodes (8
+points per net), was tested on fresh seeds on four_tank and plane3d_heading:
+4 and 5 of 64 calls lay outside the t interval, close to the 3.2 expected.
+With 1.96 instead, a 95 % interval holds the truth about 91 % of the time (the
+coverage table, from calls of 256 episodes). With `method="mc"`, the error has one degree of freedom
 fewer than the episodes, and 1.96 is right.
 
 ### Stop once the error is small enough
@@ -663,8 +667,16 @@ print(f"{mean:.5f} +- {half:.5f} (95 %) after {len(means)} calls of 64 episodes"
 ```
 
 Stopping on an estimated error favours calls whose error came out small by
-chance. Asking for at least two calls of 8 replicates each keeps
-the selection effect small.
+chance. How large that selection effect is has not been measured here and is
+an open question, and asking for at least two calls is a guard, not a measured
+bound. The pooled degrees of freedom, 7 per call, also assume that each call's
+error scatters as 7 degrees of freedom imply. On cstr the RQMC errors scatter
+about 2.1 times more (the `se_spread` above), a scatter worth about 1.6 degrees
+of freedom per call. At the roughly 27 calls this example takes on cstr, the
+multiplier on the nominal 189 degrees of freedom is 1.97 against 2.02 on the
+roughly 44 the scatter implies, an interval about 2 % too narrow. At two calls
+the gap is large: 2.14 against 3.05. That correction is exploratory, read from
+calls of 256 episodes.
 
 ### Evaluate on hidden plants
 
