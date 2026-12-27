@@ -605,3 +605,86 @@ def test_on_ph_a_valve_step_keeps_the_error_within_the_stated_spread():
     for minutes in (1, 2, 5, 10):
         rms = np.sqrt(np.mean(z[:, hold_steps + 12 * minutes - 1] ** 2, axis=0))
         assert (rms < 3.0).all(), (minutes, rms)
+
+
+# -- covariances stay covariances ------------------------------------------------
+
+LINKS = 16  # fields in the chain below
+
+
+def _chain_draw(key):
+    """``x_i = e_i + e_{i+1} + 0.1 e_{i+2}``: neighbours correlate at
+    1.1 / 2.01 = 0.547, next neighbours at 0.1 / 2.01 = 0.050, the rest at 0."""
+    e = jax.random.normal(key, (LINKS + 2,))
+    return e[:-2] + e[1:-1] + 0.1 * e[2:]
+
+
+@struct.dataclass
+class ChainParams(TankParams):
+    chain_sigma: float = 0.1
+
+
+@struct.dataclass
+class ChainState(TankState):
+    chain: jax.Array = None
+
+
+class Chain(Tank):
+    """The tank beside a chain of hidden fields drawn at the reset and walked
+    by the step, both with the correlations of :func:`_chain_draw`."""
+
+    @property
+    def default_params(self):
+        return ChainParams()
+
+    @canonical_reset
+    def reset_env(self, key, params=None):
+        p = self.default_params if params is None else params
+        k1, k2, k3, k4 = jax.random.split(key, 4)
+        level = p.level_std * jax.random.normal(k1)
+        state = ChainState(
+            time=0,
+            level=level,
+            inflow=p.inflow_std * jax.random.normal(k2),
+            spare=jax.random.normal(k3),
+            root=_bisect(level),
+            chain=_chain_draw(k4),
+        )
+        return self.get_obs(state, p), state
+
+    def step_env(self, key, state, action, params=None):
+        p = self.default_params if params is None else params
+        obs, new, reward, done, info = super().step_env(key, state, action, p)
+        walk = p.chain_sigma * _chain_draw(jax.random.fold_in(key, 7 + state.time))
+        new = new.replace(chain=state.chain + walk)
+        return self.get_obs(new, p), new, reward, done, info
+
+
+def _least_correlation_eigenvalue(cov):
+    c = np.asarray(cov, float)
+    d = np.sqrt(np.diag(c))
+    live = d > 0
+    return np.linalg.eigvalsh(c[np.ix_(live, live)] / np.outer(d[live], d[live])).min()
+
+
+def test_the_prior_and_the_process_noise_are_covariances():
+    """Both are positive semidefinite, as every covariance is, and keep each
+    field's own spread. Zeroing the correlations under 4 / sqrt(1024) = 0.125
+    can break the first: zeroed, the chain's correlations are a tridiagonal
+    Toeplitz matrix of 0.547, whose least eigenvalue is 1 - 2 (0.547)
+    cos(pi / 17) = -0.075. Float32 round-off stays within 1e-5."""
+    env = Chain()
+    params = env.default_params
+    est = _Estimator(
+        env, params, ("level", "inflow", "chain"), channels=(0,),
+        noise_fields=("inflow_sigma", "chain_sigma"),
+    )  # fmt: skip
+    assert _least_correlation_eigenvalue(est.prior.cov) > -1e-5
+    assert _least_correlation_eigenvalue(est.process_noise) > -1e-5
+    # Each link's spread: 2.01 at the reset, 0.1^2 x 2.01 a step, within five
+    # standard errors of a variance from 1024 draws.
+    tol = 5 * np.sqrt(2 / 1023)
+    prior = np.diag(np.asarray(est.prior.cov, float))[2:]
+    step = np.diag(np.asarray(est.process_noise, float))[2:]
+    assert np.all(np.abs(prior / 2.01 - 1) < tol)
+    assert np.all(np.abs(step / (0.01 * 2.01) - 1) < tol)

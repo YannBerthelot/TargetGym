@@ -22,6 +22,12 @@
         "reference": "4055079960ccf608"
       },
       "proof": "gain-default"
+    },
+    {
+      "note": "Proof oracle-batch measured a rounding-level change on mpc_line, scenario normal, 3 planner steps, base 11a21857 against head 966ba127: step 2's action moves by about 3e-14 relative ([-0.29748885467636405, 0.227372130368057] to [-0.2974888546763557, 0.2273721303680632]); the 3 rewards are bit-identical, summed -11.518330335617065 on both trees, a relative 3.0e-14, from the IPM restore under lax.cond (dfd56c5c); the PSD projection alone leaves the episode bit-identical. The record's standard error is 3.51e-04 on the saving (3.76e-04 relative on J), far above the change. Owner, 2026-12-27: re-stamp with the measured note. This covers rounding-level changes found by such a proof; it is not a general tolerance.",
+      "on": "2026-12-27",
+      "parts": {},
+      "proof": "oracle-batch"
     }
   ],
   "scoring": {
