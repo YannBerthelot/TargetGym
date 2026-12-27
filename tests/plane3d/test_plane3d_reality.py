@@ -474,7 +474,7 @@ def test_the_hold_reference_flies_its_assigned_speed(wind_kt):
     turns" [P409]. So on a low hold, in still air and in a steady 30 kt wind
     across the pattern, its airspeed stays inside +-10 kt [AIM 4-4-12] of the
     assigned speed after its first 60 s, through 600 s. Since 2026-11-23 the
-    assigned speed there is the 230 KIAS maximum and the reference holds 5 kt
+    assigned speed there is the 230 KIAS maximum and the reference holds 4 kt
     under it (tests/plane3d/test_plane3d_hold.py)."""
     env, _ = tg.make(RACETRACK)
     params = _params(

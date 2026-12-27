@@ -244,11 +244,12 @@ def test_the_holds_cost_is_the_fuel_it_burns():
 # -- The reference at the limit ----------------------------------------------------
 
 
-#: How far under the limit, kt, a margin must keep every seed. At 4 kt the closest
-#: seed comes within 0.001 to 0.030 kt of it, by the machine alone (two GitHub
+#: How far under the limit, kt, a margin must keep every seed. On the earlier TECS,
+#: at 4 kt the closest seed came within 0.001 to 0.030 kt of it, by the machine alone (two GitHub
 #: runners, bob, flanders' two stacks, an Apple silicon Mac; 2026-12-19), so a
-#: clearance thinner than that spread is not one. At 5 kt it stays 0.15 kt under
-#: (owner, 2026-12-19, "Keep 5 kt").
+#: clearance thinner than that spread is not one. At 5 kt it stayed 0.15 kt under
+#: (owner, 2026-12-19, "Keep 5 kt"). Since the holds' TECS engages at its trim
+#: pitch, 4 kt keeps 0.15 kt (2026-12-27).
 CLEARANCE = 0.05
 
 

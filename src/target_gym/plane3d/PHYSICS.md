@@ -32,7 +32,7 @@ On the v1 record (`plane3d_racetrack-v11`, named v10 until the 0.8.0 tag; commit
 only the observation saves 2.95 % [2.66 %, 3.24 %] of the expert's fuel, with no
 trip: 3.3 to 3.6 % in still air and one zone, 2.7 % in a 30 kt wind, 2.3 % on
 the high hold in 50 kt, and 0.5 to 0.8 % on the low holds, whose reference already
-flies 5 kt under the 230 kt cap. It plans two set points of the expert's own
+flies 4 kt under the 230 kt cap. It plans two set points of the expert's own
 loops, the speed and how far outside the pattern it flies, so its saving is a
 lower bound on what control of the demands could reach. PPO and SAC lose to the
 expert on every scenario. `plane3d_heading` stays registered and unscored.
@@ -1139,25 +1139,27 @@ least level-flight fuel flow is now 2 602 kg/h there, at L/D 17.5, and 2 124 and
 already "green dot, or the maximum where that is less"); at 73.5 t that is 1.5 kt
 under its green dot, at 78 t 8.5 kt. Above 14 000 ft the 265 KIAS is never reached.
 
-**The reference holds 5 kt under a maximum it rests on** (`cap_margin`,
+**The reference holds 4 kt under a maximum it rests on** (`cap_margin`,
 `plane3d/experts.py`). A reference resting on a priced limit follows the owner's
 rule of 2026-11-23, "lowest with no exit", here with a clearance: on a 1 kt grid, the
 smallest margin that keeps it at least 0.05 kt under the limit on every nominal seed,
 100 to 109, in the normal day (`scripts/plane3d_review.py backoff`):
 
-| Margin, kt | 0 | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|---|
-| seeds passing 230 KIAS, of 10 | 10 | 9 | 8 | 5 | 0 | 0 |
-| furthest past it, kt | +3.96 | +2.98 | +1.99 | +1.00 | -0.02 | -0.15 |
+| Margin, kt | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| seeds passing 230 KIAS, of 10 | 10 | 9 | 8 | 5 | 0 |
+| furthest past it, kt | +3.68 | +2.56 | +1.58 | +0.57 | -0.15 |
 
-The table is on the attitude loop's re-tuned gain (`Ki_theta` 0.0318), on bob. Why
-0.05 kt (owner, 2026-12-19, "Keep 5 kt"): at 4 kt the closest seed comes within 0.001
-to 0.030 kt of the limit depending on the machine alone, over two GitHub runners, bob,
-flanders' two stacks and an Apple silicon Mac, so there "no exit" is the processor's
-rounding. At 5 kt it stays 0.15 kt under. The smaller margin would not save fuel
-either: recorded at 4 kt, the reference burns 0.14 % more on the two low holds in wind
-and the same elsewhere, and the MPC's saving over it stays at 3.0 %. On the earlier
-gain one seed passed by 0.06 kt at 4 kt, so the plain rule gave 5 kt as well.
+The table is on the holds' TECS engaging at its measured trim pitch (2026-12-27), on
+flanders; the margin was 5 kt before. Why 0.05 kt (owner, 2026-12-19, "Keep 5 kt"):
+on the earlier TECS, at 4 kt the closest seed came within 0.001 to 0.030 kt of the
+limit depending on the machine alone, over two GitHub runners, bob, flanders' two
+stacks and an Apple silicon Mac, so there "no exit" was the processor's rounding.
+Now 4 kt keeps the 0.15 kt that 5 kt kept then, and the owner's re-derivation by
+the rule (2026-12-27) gives 4 kt. On that earlier TECS a 4 kt margin saved no fuel
+either: the reference burned 0.14 % more on the two low holds in wind and the same
+elsewhere, and the MPC's saving over the reference stayed at 3.0 %. On the gain
+before it, one seed passed by 0.06 kt at 4 kt, so the plain rule gave 5 kt as well.
 
 On its assigned speed alone it paid 2.6 to 3.9 a window on the low wind holds. The
 task's assigned speed is unchanged by this: it is the reference's own set point.
@@ -1241,7 +1243,7 @@ fuel is slower. Level flight, wings level (`scripts/plane3d_review.py polar`):
 At 73.5 t the assigned speed, 231.5 kt, is 19 kt over the least-fuel speed; the
 230 KIAS maximum is 17.5 kt over it and the reference's 225 kt on a low hold 12.5 kt
 over. The assigned speed and `GREEN_DOT_CAS` do not move: the drag did not. The
-reference's margin under the maximum is still 5 kt by the no-exit rule (the same
+reference's margin under the maximum was still 5 kt by the no-exit rule (the same
 table, seed for seed).
 
 **The lowest speed the sources give.** "VLS is the lowest selectable speed for the
