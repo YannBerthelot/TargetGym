@@ -6,6 +6,7 @@ that environment's Python, once per install:
 
     python tests/release_smoke.py core     # target-gym alone
     python tests/release_smoke.py render   # target-gym[render]
+    python tests/release_smoke.py confirm  # target-gym[confirm]
 
 It is a script, not a pytest module, so the suite never collects it.
 
@@ -30,6 +31,10 @@ core
     "Registered, not scored").
 render
     With the extra, an aircraft and a process plant each write a video.
+confirm
+    With the extra, ``transfer.confirmation.verify_signature`` accepts a real
+    quicknet round's signature (as both public relays served round 35199393)
+    and refuses the same signature for the next round.
 """
 
 from __future__ import annotations
@@ -50,7 +55,7 @@ import numpy as np  # noqa: E402
 
 import target_gym as tg  # noqa: E402
 
-EXTRA_MODULES = ("pygame", "moviepy")
+EXTRA_MODULES = ("pygame", "moviepy", "py_ecc")
 
 # How far a frozen task's reference may cost, per scenario, from its v1 record
 # when scored again on another machine: tests/test_v1_freeze.py's STEP_RTOL.
@@ -235,7 +240,19 @@ def check_render():
             print(f"{name}: wrote {size} bytes")
 
 
-CHECKS = {"core": check_core, "render": check_render}
+def check_confirm():
+    from target_gym.transfer import confirmation
+
+    signature = (
+        "81b0217464208b975ed35e26263244c241590a9955e6f00b47562e6523a9a4c1"
+        "5681d4d56b747442acef388f262ccbb8"
+    )
+    assert confirmation.verify_signature(35199393, signature) is True
+    assert confirmation.verify_signature(35199394, signature) is False
+    print("quicknet round 35199393: signature verified")
+
+
+CHECKS = {"core": check_core, "render": check_render, "confirm": check_confirm}
 
 if __name__ == "__main__":
     CHECKS[sys.argv[1]]()

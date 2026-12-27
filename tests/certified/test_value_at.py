@@ -260,3 +260,46 @@ def test_a_states_value_holds_its_noise_path_unless_asked_to_resample_it():
     )
     assert all(r.se == 0.0 for r in held)
     assert all(r.se > 0.0 for r in fresh)
+
+
+def _steers_on_the_gps(n):
+    """Every action channel set from reading 11 (the racetrack's GPS x, where
+    its plants' ``gps_noise_x`` acts) through a sine, which feels a
+    metre of noise at any distance, so the runs' cost feels that noise."""
+    return certified.Policy(
+        lambda theta, m, o: (jnp.full((n,), 0.3 * jnp.sin(o[11])), m),
+        lambda theta: jnp.int32(0),
+    )
+
+
+@pytest.mark.medium
+def test_resampled_noise_leaves_no_trace_of_the_states_own_plant_noise():
+    # re-audit 3: a hidden plant's noise operators (the racetrack's GPS noise)
+    # draw from a key the plant keeps in the state. ``resample_noise`` draws
+    # every measurement-noise path afresh per run, so two states that differ
+    # only in their noise keys (the readings' and the plant's) are worth the
+    # same on the same runs. Held, the keys are part of the state and the two
+    # values differ. The policy steers on the GPS reading, so the cost feels it.
+    from target_gym import transfer
+
+    task, scenario = "plane3d_racetrack", "normal"
+    plant = transfer.plant(transfer.PlantId(task, "dev", 0, 2))
+    params = plant.apply(tg.make_reference(task).params(scenario))
+    obs, a = plant.env.reset_env(jax.random.PRNGKey(1), params)
+    other = jax.random.key_data(jax.random.PRNGKey(2))
+    b = a.replace(
+        sensor_key=jax.random.fold_in(other, 3),
+        transfer={**a.transfer, "_key": other},
+    )
+    pol = _steers_on_the_gps(plant.env.action_space(params).shape[0])
+    kw = dict(plant=plant, episodes=4, seed=7)
+
+    def both(**more):
+        return [
+            certified.value_at(task, pol, s, obs, 1160, scenario, **kw, **more).mean
+            for s in (a, b)
+        ]
+
+    held, fresh = both(), both(resample_noise=True)
+    assert held[0] != held[1]
+    assert fresh[0] == fresh[1]

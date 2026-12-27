@@ -43,17 +43,28 @@ _V2_CATALOGUES = (
     "plane3d_circle", "plane3d_figure8", "plane3d_heading", "plane3d_racetrack",
     "plane_energy", "plane_sine", "reactor", "unstable_cstr",
 )  # fmt: skip
+#: Tasks re-recorded on the v2 operators (wave 1, as of 2083a46d): every part
+#: current (owner, "(f) yes", 2026-12-27). Later waves add their names.
+_V2_RECORDED = (
+    "battery", "boiler_drum", "four_tank", "glass_furnace", "overhead_crane",
+    "reactor", "wind_turbine",
+)  # fmt: skip
 KNOWN_STALE: dict[str, list[str]] = {
     task: sorted(
         _STALE_BEFORE_V2.get(task, [])
         # Records before v2 store no environment version (``env``).
         + ["env", "operators"]
+        # Records before round 4 store no expert or MPC line part (owner,
+        # "Approve both", re-audit round 4, edit (d)); filled as of each
+        # record's commit, both read stale until the v2 re-records.
+        + ["expert", "mpc"]
         + (["catalogue"] if task in _V2_CATALOGUES else [])
         # The frozen reference now names unstable_cstr-v8 (same fingerprint);
         # the record ran against the v7 file.
         + (["reference"] if task == "unstable_cstr" else [])
     )
     for task in report.tasks()
+    if task not in _V2_RECORDED
 }
 
 
@@ -136,7 +147,8 @@ def test_the_track_page_quotes_its_records():
         share(test3["gap_median"] / base),
         share(test3["gap_worst"] / base),
     )
-    # wind_turbine's seed set: each gap's and each value's spread over seeds.
+    # wind_turbine's record on MC (owner, "(g) replace", 2026-12-27): the
+    # method, episode count and spreads the bullet quotes are the record's.
     wind = report.load("wind_turbine")
     base = wind["design"]["reference"]["mean"]
     plants = [
@@ -145,14 +157,19 @@ def test_the_track_page_quotes_its_records():
         for line in levels.values()
         for p in line["reference"]["plants"]
     ]
-    gaps = [100 * p["gap"]["sample_se"] / base for p in plants]
-    values = [100 * p["value"]["sample_se"] / base for p in plants]
+    gaps = [100 * p["gap"]["se"] / base for p in plants]
+    values = [100 * p["value"]["se"] / base for p in plants]
     quoted = re.search(
-        r"`sample_se` is ([\d.]+) to ([\d.]+) % of the design value, under 1 % on "
-        r"(\d+) of the (\d+) plants, while a value's is ([\d.]+) to ([\d.]+) %",
+        r"picks plain Monte Carlo for each of wind_turbine's (\d+) scenarios, .*? "
+        r"with (\d+) episodes a scenario\. A gap's standard error is ([\d.]+) to "
+        r"([\d.]+) % of the design value, under 1 % on (\d+) of the (\d+) "
+        r"plants, while a value's is ([\d.]+) to ([\d.]+) %",
         text,
     )
+    assert set(wind["methods"].values()) == {"mc"}
     assert quoted.groups() == (
+        str(len(wind["methods"])),
+        str(wind["episodes"]),
         f"{min(gaps):.2f}",
         f"{max(gaps):.2f}",
         str(sum(g < 1 for g in gaps)),
@@ -236,3 +253,58 @@ def test_unstable_cstrs_off_grade_figures_are_its_records():
             for x in (level3[split][0], level3[split][-1])
         ),
     )
+
+
+# Re-audit round 4, item 2. Contract: a record's parts fix the lines a claim
+# is about: ``expert`` digests the task's expert code (its package's experts
+# modules and ``target_gym.experts``) and stored gains, ``mpc`` the
+# observation-only MPC's code; an edit to the plant's physics (``env.py``) or
+# to another task's expert moves neither.
+def _read_with(path, text):
+    def read(p):
+        if p == path:
+            return text
+        file = report.SRC / p
+        return file.read_text() if file.is_file() else None
+
+    return read
+
+
+def test_the_expert_part_moves_with_the_experts_code_and_gains_only():
+    base = report.expert_digest("four_tank", report._read)
+    own = "target_gym/pc_gym/four_tank/experts.py"
+    edited = report._read(own) + "\nRETUNED = 1\n"
+    assert report.expert_digest("four_tank", _read_with(own, edited)) != base
+    physics = "target_gym/pc_gym/four_tank/env.py"
+    moved = report._read(physics) + "\nX = 1\n"
+    assert report.expert_digest("four_tank", _read_with(physics, moved)) == base
+    other = "target_gym/boiler_drum/experts.py"
+    assert report.expert_digest("four_tank", _read_with(other, "Y = 1\n")) == base
+    gains = json.loads(report._read("target_gym/data/pid_gains.json"))
+    gains["four_tank"] = {"retuned": True}
+    assert (
+        report.expert_digest(
+            "four_tank", _read_with("target_gym/data/pid_gains.json", json.dumps(gains))
+        )
+        != base
+    )
+
+
+def test_the_mpc_part_moves_with_the_mpc_code():
+    base = report.mpc_digest("glass_furnace", report._read, report._read_script)
+    mpc = "target_gym/experts/mpc.py"
+    edited = report._read(mpc) + "\nHORIZON = 9\n"
+    assert report.mpc_digest("glass_furnace", _read_with(mpc, edited),
+                             report._read_script) != base  # fmt: skip
+
+
+def test_a_tasks_parts_include_its_expert_and_mpc():
+    assert {"expert", "mpc"} <= set(report.parts("four_tank"))
+
+
+# Contract: the ``nothing`` line holds the env's initial action, so a page
+# whose env has none (battery) says why the line is absent, and a page whose
+# env has one says nothing of it.
+def test_a_page_says_why_it_has_no_nothing_line():
+    assert "has no `nothing` line" in report.section("battery")
+    assert "has no `nothing` line" not in report.section("boiler_drum")

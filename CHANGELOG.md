@@ -59,6 +59,14 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Added
 
+- The `confirm` extra (`pip install target-gym[confirm]`, py_ecc): the
+  transfer confirmation checks the drand round's BLS signature against
+  quicknet's public key; without the extra, `confirm` says the signature
+  went unchecked. `record_transfer.py confirm` now rebuilds the round from
+  GitHub's activity record of the claims' first push, on any branch, the
+  randomness from the relays, and the claims from the records of the
+  claims' commit, and refuses a `claims.json` that differs; `study` and
+  `merge` refuse unstamped runs without `--commit` (re-audit round 5).
 - `transfer.randomized(task, level=1)` draws dev-split plants inside
   `jax.jit` and `jax.vmap`, for training on randomised plants while the test
   plants stay held out; the test split's figures are labelled exploratory
@@ -99,8 +107,52 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   the retired ID ran. `v1.frozen()` lists the current version of each task, and
   `v1.superseded()` lists the retired manifests.
 
+### Changed
+
+- Fingerprints hash every name in a module's source and every nested field of
+  the params, so a renamed constant or a moved nested parameter now moves the
+  stamps that the module or the parameter feeds. Every task keeps the version
+  number the task had: proof `digest-v2` (`scripts/prove_identity.py`) shows each
+  task's traced programs and episodes bit-identical before and after the change,
+  and all 26 tasks are re-stamped in place, with the proof named in each stamp
+  note. The owner's amended freeze rule of 2026-12-25 allows this re-stamp. On
+  `wind_turbine`, the expert's programs with traced params fail to trace on both
+  trees, because the expert calls `np.exp` on the expert's params; the owner
+  accepted the wind re-stamp with this caveat in the wind stamp note.
+
 ### Fixed
 
+- `certified.Evaluator(method="seed_set")` is refused with a pointer to
+  `value(..., method="seed_set")`, which runs the seed set; the docs said the
+  evaluator ran the seed set when asked by name. The evaluator's refusal of an
+  unknown method no longer lists `'seed_set'`. A `'+kl'` method off its tasks
+  (`mc+kl`, or a task without slow noise) is refused naming the tasks where
+  `'+kl'` runs (hvac). In `docs/certified-evaluation.md`, the compile and run
+  times of cement_kiln, boiler_drum and the reactor and cstr's RQMC error
+  spread now match `target_gym/data/value_oracles.json`. The wind_turbine
+  seed-set claim, which no shipped data supports, is gone.
+- A checkpointed host episode of a reference built from closures (cstr, hvac,
+  battery, boiler_drum, ph_neutralization and glass_furnace) no longer crashes at
+  the episode's first save. The reference's controller held the controller's step
+  closure as a static field, so the save pickled the controller whole and failed.
+  The save now keeps an unpicklable value through the value's parts, and the
+  episode resumes bit-identical. A save that still holds something unpicklable raises
+  `checkpoint.CannotSave`, naming the part that fails.
+- `certified`'s refusals name what to pass: an unknown method lists every
+  form `value` takes (`'mc'` or `'rqmc'`, with `'+anti'` or `'+kl'`,
+  `'seed_set'`, `'auto'`), and an RQMC count that does not split into nets
+  of 2^k names the smallest one above it that does. The `resample_noise`
+  docstrings and docs say that the first action reads the given `obs` with
+  the state's own noise, so a reading held across `t` can change inside its
+  hold. The state-value cost table in `docs/certified-evaluation.md` now
+  gives the cost page's measured figures and links to that page.
+- `certified.value_at`, `values_at` and `StateEvaluator` with
+  `resample_noise=True` now also draw a hidden plant's own noise operators
+  afresh in each run: the plant's noise key, kept in the state's memory, is
+  folded from each run's fresh `sensor_key`. Before, every run from a state
+  shared that plant's noise path (the racetrack plants' GPS noise,
+  boiler_drum's drum-level noise), against the documented contract. Values
+  with the default `resample_noise=False` are unchanged.
 - `transfer.evaluate` and `scripts/record_transfer.py` pair each hidden
   plant with the design model under RQMC when a plant's memory keeps the
   reset reading (every level-1 plant of cstr and overhead_crane failed);

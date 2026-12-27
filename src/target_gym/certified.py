@@ -219,6 +219,26 @@ def _points(dim: int, n: int, seed: int, replicate: int) -> np.ndarray:
     return u
 
 
+def _unknown_method(method, seed_set: bool = True) -> ValueError:
+    """The refusal of ``method``, naming every method the call takes: the
+    compiled evaluator's, and ``'seed_set'`` besides where ``seed_set``."""
+    kl = ", ".join(sorted(SLOW_NOISE))
+    names = (
+        f"'mc' or 'rqmc', either with '+anti'; 'rqmc' also with '+kl' on a task "
+        f"with slow noise ({kl}); " + ("'seed_set'; " if seed_set else "") + "or 'auto'"
+    )
+    return ValueError(f"method {method!r}: {names}")
+
+
+def _split_count(replicates: int, episodes: int) -> int:
+    """The smallest count above ``episodes`` that splits into ``replicates``
+    nets of 2^k points, k >= 1."""
+    n = 2
+    while replicates * n <= episodes:
+        n *= 2
+    return replicates * n
+
+
 def _draw(dim: int, method: str, episodes: int, replicates: int, seed: int):
     """``(u, seeds)``: the points (None when ``dim`` is 0) and one fresh seed per
     episode, for ``method``."""
@@ -228,7 +248,7 @@ def _draw(dim: int, method: str, episodes: int, replicates: int, seed: int):
         u = rng.random((episodes, dim)) if dim else None
         return u, _seeds(seed, 0, episodes)
     if method != "rqmc":
-        raise ValueError(f"method {method!r}: 'mc', 'rqmc' or 'auto'")
+        raise _unknown_method(method)
     if int(replicates) < MIN_REPLICATES:
         raise ValueError(
             f"{replicates} replicates: RQMC needs at least {MIN_REPLICATES} for "
@@ -237,7 +257,9 @@ def _draw(dim: int, method: str, episodes: int, replicates: int, seed: int):
     n, rest = divmod(int(episodes), int(replicates))
     if rest or n < 2 or n & (n - 1):
         raise ValueError(
-            f"{episodes} episodes do not split into {replicates} nets of 2^k"
+            f"{episodes} episodes do not split into {replicates} nets of 2^k "
+            f"points (k >= 1): pass {replicates} x 2^k, such as "
+            f"{_split_count(int(replicates), int(episodes))}"
         )
     u = np.concatenate([_points(dim, n, seed, r) for r in range(replicates)])
     return (u if dim else None), _replicate_seeds(seed, n, replicates)
@@ -1017,11 +1039,23 @@ def _on_seeds(c, t) -> Value:
     )  # fmt: skip
 
 
-def _mode(method):
-    """``(points, antithetic, kl)`` of a method name such as ``"rqmc+kl"``."""
+def _known(method) -> None:
+    """Refuses a method name ``value`` does not take, naming those it does."""
     parts = method.split("+")
     if parts[0] not in ("mc", "rqmc") or not set(parts[1:]) <= {"anti", "kl"}:
-        raise ValueError(f"method {method!r}: mc or rqmc, with +anti or +kl")
+        raise _unknown_method(method)
+
+
+def _mode(method):
+    """``(points, antithetic, kl)`` of a method name such as ``"rqmc+kl"``."""
+    if method == "seed_set":
+        raise ValueError(
+            "the Evaluator draws fresh episodes, so it takes no 'seed_set': "
+            "certified.value(..., method='seed_set') runs the seed set"
+        )
+    parts = method.split("+")
+    if parts[0] not in ("mc", "rqmc") or not set(parts[1:]) <= {"anti", "kl"}:
+        raise _unknown_method(method, seed_set=False)
     return parts[0], "anti" in parts, "kl" in parts
 
 
@@ -1218,6 +1252,7 @@ def value(
         run, _ = _episodes(task, scenario, _compiled(_of(policy, scenario)), plant)
         return _on_seeds(*run(None, list(seed_set(task))))
     if "+" in method:  # antithetic pairs or KL order: the compiled evaluator
+        _known(method)
         out = Evaluator(
             task, _of(policy, scenario), None, scenarios=[scenario],
             plants=[] if plant is None else [plant], method=method,
@@ -1327,6 +1362,7 @@ def gap(
             [_episodes(task, scenario, pol, plant)[1]()],
         )
     if "+" in method:  # antithetic pairs or KL order: the compiled evaluator
+        _known(method)
         out = Evaluator(
             task, _of(policy, scenario), None, scenarios=[scenario], plants=[plant],
             method=method, episodes=episodes, replicates=replicates,
@@ -1506,10 +1542,14 @@ class StateEvaluator:
     ``memory`` is the policy's carry at each state; by default the policy
     starts afresh there (its reset, then its ``start`` on the state). With
     ``resample_noise``, each run draws its own measurement-noise path (a fresh
-    ``sensor_key``), so the value averages over the instruments' future noise
-    instead of holding the state's own (the default); a policy started afresh
-    then runs its ``start`` on each run's own state, so one keyed by
-    :func:`episode_key` draws its own noise in each run too. ``charge=False`` leaves
+    ``sensor_key``, and on a hidden plant a fresh key for the plant's own
+    noise operators, folded from that run's ``sensor_key``), so the value
+    averages over the instruments' future noise instead of holding the state's
+    own (the default). The first action still reads the given ``obs``, with
+    the state's own noise, and every reading after ``t`` is fresh, so a
+    reading held over several steps can change inside its hold. A policy
+    started afresh then runs its ``start`` on each run's own state, so one
+    keyed by :func:`episode_key` draws its own noise in each run too. ``charge=False`` leaves
     out the edge charge, so the value is the remaining scored cost alone, as a
     critic trained on the reward sees it."""
 
@@ -1547,10 +1587,19 @@ class StateEvaluator:
         # A fresh policy starts on each run's own state, so a start that reads
         # the state (an episode_key) sees the run's own sensor_key.
         self._start_inside = resample_noise and pol.start is not None
+        # A hidden plant keeps its own noise operators' key in the state's
+        # memory, folded from the reset's key: a fresh path redraws it too.
+        replant = resample_noise and "_key" in (getattr(states, "transfer", None) or {})
+        if replant:
+            from target_gym.transfer.plants import _PLANT
 
         def one(theta, state, ob, mem, t0, before, key, fresh):
             if resample_noise:
-                state = state.replace(sensor_key=jax.random.fold_in(key, _NOISE))
+                noise = jax.random.fold_in(key, _NOISE)
+                state = state.replace(sensor_key=noise)
+            if replant:
+                plant_key = jax.random.key_data(jax.random.fold_in(noise, _PLANT))
+                state = state.replace(transfer={**state.transfer, "_key": plant_key})
             if self._start_inside:
                 began = pol.start(theta, mem, state)
                 mem = jax.tree.map(lambda n, o: jnp.where(fresh, n, o), began, mem)
@@ -1730,7 +1779,9 @@ def value_at(
     (ValueError). Params whose episodes end at a trip (``continuing=False``)
     are refused too. It is the value given the whole state, hidden
     parts included, the measurement-noise path (``sensor_key``) among them;
-    ``resample_noise`` averages over that noise instead. ``charge=False``
+    ``resample_noise`` averages over that noise instead (the first action
+    still reads ``obs``, so a reading held across ``t`` can change inside its
+    hold; :class:`StateEvaluator`). ``charge=False``
     leaves out the edge charge ``C_t``: the reward carries none, so a critic
     trained on it learns the remaining scored cost alone (a task without an
     edge charge gives the same value either way).
@@ -1988,7 +2039,10 @@ class Evaluator:
         self.modes = {s: _mode(m) for s, m in self.methods.items()}
         for s, (points, _, kl) in self.modes.items():
             if kl and (points != "rqmc" or task not in SLOW_NOISE):
-                raise ValueError(f"'+kl' needs 'rqmc' and a task in SLOW_NOISE: {task}")
+                raise ValueError(
+                    f"{task} {self.methods[s]!r}: '+kl' runs under 'rqmc' on a "
+                    f"task with slow noise: {', '.join(sorted(SLOW_NOISE))}"
+                )
             _draw(1, points, self.counts[s], replicates, 0)  # checks the split
         labels = set(self.methods.values())
         self.label = labels.pop() if len(labels) == 1 else "auto"
