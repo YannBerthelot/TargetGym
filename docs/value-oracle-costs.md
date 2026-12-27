@@ -691,7 +691,7 @@ the mean of the 240 calls 95.4 % of the time. An interval stopped after two
 such calls would be about 3 % too narrow, and under 1 % from 8 calls on, so at
 64 episodes the 30-call guard is conservative. This 64-episode figure is
 exploratory: the run was made after the guard was chosen, on one task, and no
-fresh seeds have confirmed it yet.
+fresh seeds have confirmed the figure yet.
 
 ### Evaluate on hidden plants
 
