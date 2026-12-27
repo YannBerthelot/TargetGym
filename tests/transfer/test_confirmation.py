@@ -119,14 +119,17 @@ def _saving(mean, se, df=7):
 def test_test_figures_read_every_line_but_the_reference_and_the_studies_cells():
     # Contract: one figure per (task, level, line) of a record's test split,
     # the reference left out (it has no saving over itself); one per (task,
-    # level, line, scenario) of a study's test split. Dev figures never count.
+    # level, line) of a study's test split, from its suite cell, the
+    # scenarios' cells being reports (owner, "Approve both", re-audit round
+    # 3, item 6). Dev figures never count.
     rec = {"splits": {
         "test": {"1": {"reference": {"saving": None}, "expert": {"saving": _saving(0.1, 0.02)}}},
         "dev": {"1": {"expert": {"saving": _saving(0.3, 0.02)}}},
     }}  # fmt: skip
-    study = {"splits": {"test": {"2": {"normal": {"saving": _saving(0.2, 0.05)}}}}}
+    study = {"splits": {"test": {"2": {"normal": {"saving": _saving(0.2, 0.05)},
+                                       "suite": {"saving": _saving(0.2, 0.04)}}}}}  # fmt: skip
     out = confirmation.test_figures({"cstr": rec}, {("mpc", "glass_furnace"): study})
-    assert sorted(out) == [("cstr", 1, "expert"), ("glass_furnace", 2, "mpc", "normal")]
+    assert sorted(out) == [("cstr", 1, "expert"), ("glass_furnace", 2, "mpc")]
 
 
 def test_judging_applies_holm_to_the_claims_one_sided_p_values():

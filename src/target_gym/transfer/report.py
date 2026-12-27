@@ -218,7 +218,13 @@ def parts(task: str) -> dict:
         "operators": operators_digest({path: _read(path) for path in OPERATORS}),
         "reference": reference_digest(_read(f"target_gym/data/reference/{task}.json")),
         "env": f"{task}-v{registry.get(task).version}",
+        "test_seed": plants.TEST_SEED,
     }
+
+
+#: A part's value in a record stored before the part existed: every record
+#: before ``test_seed`` ran on the one test seed the split had (afb88e3d).
+_UNSTORED = {"test_seed": 1485577074}
 
 
 def _manifest_parts(task: str) -> dict | None:
@@ -226,11 +232,13 @@ def _manifest_parts(task: str) -> dict | None:
     return json.loads(path.read_text())["parts"] if path.is_file() else None
 
 
-def stale(task: str, record: dict | None = None) -> list[str]:
+def stale(task: str, record: dict | None = None, *, manifest: bool = True) -> list[str]:
     """The parts of ``task``'s record (``load``'s, or ``record``) that the
     tree no longer matches: each of ``transfer_parts`` (``"transfer_parts"``
     itself when the record has none), and ``"v1_parts"`` when the task's v1
-    manifest differs from the parts the record was run on, by name."""
+    manifest differs from the parts the record was run on, by name. A study
+    (``manifest=False``) stores no v1 parts and is checked on its transfer
+    parts alone."""
     record = load(task) if record is None else record
     if record is None:
         raise KeyError(f"{task} has no transfer record")
@@ -238,10 +246,10 @@ def stale(task: str, record: dict | None = None) -> list[str]:
     out = (
         ["transfer_parts"]
         if stored is None
-        else [k for k, v in parts(task).items() if stored.get(k) != v]
+        else [k for k, v in parts(task).items() if stored.get(k, _UNSTORED.get(k)) != v]
     )
-    manifest = _manifest_parts(task)
-    if manifest is not None and record.get("v1_parts") != manifest:
+    v1 = _manifest_parts(task) if manifest else None
+    if v1 is not None and record.get("v1_parts") != v1:
         out.append("v1_parts")
     return sorted(out)
 

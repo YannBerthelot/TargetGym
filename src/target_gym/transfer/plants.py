@@ -28,6 +28,8 @@ from __future__ import annotations
 import dataclasses
 import functools
 import importlib
+import json
+import pathlib
 import zlib
 from types import SimpleNamespace
 from typing import NamedTuple
@@ -55,8 +57,18 @@ from target_gym.transfer.perturbations import (
 DEV_SEED = 20261202
 #: The test split's seed, drawn from the OS random source and fixed. It is
 #: public like everything here: develop on ``dev`` plants, report on ``test``
-#: plants.
-TEST_SEED: int | None = 1485577074
+#: plants. The seed is data (``data/transfer/confirmation/test_seed.json``), outside the
+#: operators' fingerprint, so the confirmation's new seed leaves the frozen
+#: operators unchanged; records store the seed as a part of its own.
+TEST_SEED: int | None = json.loads(
+    (
+        pathlib.Path(__file__).parents[1]
+        / "data"
+        / "transfer"
+        / "confirmation"
+        / "test_seed.json"
+    ).read_text()
+)["seed"]
 #: Plants a split holds at each level.
 N_PLANTS = 8
 LEVELS = (0, 1, 2, 3)
