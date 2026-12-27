@@ -185,16 +185,15 @@ scenario's params in place of the scored ones, as `make_plant` does.
   (a few ulps of an episode's cost), since the plants and the design compile
   as two programs. Report a curve over levels
   1 to 3 rather than one level.
-- **Splits.** Each split holds eight plants per level, drawn from its seed:
+- **Splits.** Each split holds eight plants per level, drawn from the split's seed:
   `dev` from 20261202, `test` from 1485577074. `test` also holds at least one
   kind of error `dev` lacks, so tuning to the `dev` plants does not carry over
   for free. On the reactor that class is the dead band of the dilution and
-  boration valves (1, 5 and 8 % of each valve's stroke, sourced). In the
-  current record, run before transfer v2 gave each valve a band of the valve's
-  own, the
-  reference's median gap is +212 % at level 3, and +356 % on the worst plant.
-  Part of that gap came from a standing dilution the single band left at a
-  zero command, so the figures wait for the v2 re-record.
+  boration valves (1, 5 and 8 % of each valve's stroke, sourced). In the v2
+  record, where each valve has a band of the valve's own, the reference's
+  test-plant median gap is +13.5 % at level 3, and +26.7 % on the worst
+  plant. The record before v2 gave both valves one band; that band left
+  a standing dilution at a zero command and a median gap of +212 %.
 - **The test plants are public, and held out by convention.** Both seeds are
   in the package, so anyone can rebuild every plant: that is what makes a
   result reproducible. They are not a secret. Tune and choose on `dev` only,
@@ -232,12 +231,11 @@ scenario's params in place of the scored ones, as `make_plant` does.
   and [battery](transfer/battery.md).
 - **Same job.** A hidden plant keeps the task's observation and action spaces,
   its scenarios and its score. Only the plant changes.
-- **wind_turbine's record is on its seed set.** Its design and plant values
-  are on the task's 60 scoring seeds (10 per scenario), exact for those
-  episodes, so `se` is 0 and the record keeps each value's `sample_se`. Each
-  gap is paired with the design on the same seeds, which is why a gap's
-  `sample_se` is 0.18 to 3.96 % of the design value, under 1 % on 43 of the 48
-  plants, while a value's is 5.8 to 8.3 %.
+- **wind_turbine's record runs on MC.** From transfer v2 the record runs
+  on the evaluator like every other task's, not on the task's 60 scoring
+  seeds: `certified.AUTO` picks plain Monte Carlo for each of wind_turbine's
+  scenarios, as the owner decided for the task (see
+  [certified evaluation](certified-evaluation.md)).
 - **plane's record is on AUTO.** The evaluator picks each scenario's method
   (`certified.AUTO`, `rqmc+anti` on some of plane's scenarios and `rqmc` on
   the others), and the record stores the method each scenario ran on.
