@@ -100,7 +100,7 @@ def _tecs(name):
     the plant's own, ``patrol.env.lead_autopilot``)."""
     if name == "wake_surf lead":
         return lead_autopilot(REGISTRY["wake_surf"].make_test_params()).tecs
-    return REGISTRY[name].make_pid().params.tecs
+    return REGISTRY[name].make_pid().controller.params.tecs
 
 
 @functools.cache
