@@ -396,3 +396,45 @@ def test_records_and_pages_carry_the_shared_noise_and_saturation(merged):
         if x.startswith("| dev | 1 | `expert`")
     ]
     assert row.rstrip(" |").endswith("0.00")
+
+
+# Contract (owner, "Yes, replace for confirmation", 2026-12-26): the claims
+# file keeps the test seed the exploratory figures were run on and every one
+# of those figures, claimed or not, so they stay traceable once the beacon's
+# seed replaces TEST_SEED.
+def test_the_claims_file_keeps_the_current_seed_and_every_exploratory_figure(
+    script, tmp_path, monkeypatch
+):
+    from target_gym.transfer.plants import TEST_SEED
+
+    figures = {("cstr", 1, "expert"): {"mean": 0.1, "se": 0.02, "df": 7, "low": 0.05, "high": 0.15},
+               ("cstr", 2, "expert"): {"mean": 0.0, "se": 0.02, "df": 7, "low": -0.05, "high": 0.05}}  # fmt: skip
+    records = {"cstr": {"transfer_parts": {"catalogue": "x"}}}
+    path = tmp_path / "claims.json"
+    monkeypatch.setattr(script, "_claims_path", lambda: path)
+    monkeypatch.setattr(script, "_current_figures", lambda: (figures, records))
+    script.claims(None)
+    out = json.loads(path.read_text())
+    assert out["test_seed"] == TEST_SEED
+    assert [c["key"] for c in out["claims"]] == [["cstr", 1, "expert"]]
+    assert sorted(tuple(f["key"]) for f in out["exploratory"]) == sorted(figures)
+
+
+# Re-audit round 2, item 3 (2026-12-26). Contract: under RQMC each split and
+# level's design run sits on draws joint over that split's plants, so the
+# record keeps each split and level's design (``designs``) beside the dev
+# level-1 one the page reads (``design``).
+def test_the_record_keeps_each_split_and_levels_design(script, tmp_path):
+    parts = tmp_path / "parts"
+    parts.mkdir()
+    dev = _v2_part("cstr")
+    test = dict(_v2_part("cstr"), split="test")
+    for line in test["lines"].values():
+        line["design"] = _plant_row("cstr", (3.0, 3.0, 5.0, 5.0))  # mean 4
+    (parts / "cstr__dev_1.json").write_text(json.dumps(dev))
+    (parts / "cstr__test_1.json").write_text(json.dumps(test))
+    script.merge(argparse.Namespace(task="cstr", parts=str(parts)))
+    out = json.loads((tmp_path / "transfer" / "cstr.json").read_text())
+    assert out["designs"]["dev"]["1"]["reference"]["mean"] == pytest.approx(3.0)
+    assert out["designs"]["test"]["1"]["reference"]["mean"] == pytest.approx(4.0)
+    assert out["design"]["reference"]["mean"] == pytest.approx(3.0)  # dev, level 1

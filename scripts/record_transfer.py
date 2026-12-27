@@ -247,6 +247,10 @@ def merge(a) -> None:
             for name, line in named.items()
         }
         out["splits"].setdefault(split, {})[level] = rows
+        # each split and level's design run: under RQMC on draws joint over
+        # that split's plants; ``design`` keeps the first (dev, level 1)
+        designs = out.setdefault("designs", {}).setdefault(split, {})
+        designs[level] = {name: line["design"] for name, line in named.items()}
         for name, line in named.items():
             out["design"].setdefault(name, line["design"])
     gate = out["splits"].get("dev", {}).get("1")
@@ -543,6 +547,9 @@ def claims(a) -> None:
         },
         "parts": {t: r["transfer_parts"] for t, r in records.items()},
         "claims": confirmation.claims(figures),
+        # every test figure on the current seed, claimed or not: the
+        # exploratory record once the beacon's seed replaces TEST_SEED
+        "exploratory": [{"key": list(k), **f} for k, f in sorted(figures.items())],
     }
     path = _claims_path()
     path.parent.mkdir(parents=True, exist_ok=True)

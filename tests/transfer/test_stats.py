@@ -124,11 +124,14 @@ def test_the_family_error_carries_the_noise_the_plants_share():
     # Between plants: var(0.1, 0.3) / 2 = 0.02 / 2 = 0.01. Shared noise: the
     # mean of the two errors has blocks [-0.2, 0.2], se^2 0.04, and the mean
     # se^2 is 0.05, so the covariance is (2 * 0.04 - 0.05) / 1 = 0.03.
-    # se^2 = 0.01 + 0.03: se 0.2 on 1 df, where the spread alone gives 0.1.
+    # se^2 = 0.01 + 0.03: se 0.2, where the spread alone gives 0.1. Its df by
+    # Welch-Satterthwaite (owner, re-audit 2): the spread on P - 1 = 1 df and
+    # the shared part on the two blocks' 1 df, (0.01 + 0.03)^2 / (0.01^2 / 1
+    # + 0.03^2 / 1) = 0.0016 / 0.001 = 1.6.
     f = stats.family(_shared())
     assert f.mean == pytest.approx(0.2)
     assert f.se == pytest.approx(0.2)
-    assert f.df == 1
+    assert f.df == pytest.approx(1.6)
 
 
 def test_the_conditional_interval_follows_the_blocks_of_all_plants():
@@ -271,3 +274,18 @@ def test_plants_that_do_not_spread_have_no_fraction():
     ref = _value([1.0, 1.0])
     same = [stats.saving_of(_value([0.8, 1.0]), ref)] * 2
     assert stats.shared(same) == {"fraction": None, "bound": False, "flag": False}
+
+
+# Re-audit round 2, item 2 (2026-12-26). Contract: the independent saving's
+# error is the delta method's sqrt(p_se^2 / r^2 + p^2 r_se^2 / r^4), which
+# needs no division by the policy's cost, so a policy that costs nothing has
+# a saving of 1 with error p_se / r; a reference that costs exactly 0 is
+# refused with the ValueError ``saving_of`` raises.
+def test_a_policy_that_costs_nothing_saves_everything_with_its_own_error():
+    s = stats.independent_saving(0.0, 0.1, 2.0, 0.05)
+    assert (s.saving, s.se) == (pytest.approx(1.0), pytest.approx(0.05))  # 0.1 / 2
+
+
+def test_the_independent_saving_refuses_a_reference_that_costs_nothing():
+    with pytest.raises(ValueError, match="costs exactly 0"):
+        stats.independent_saving(0.5, 0.1, 0.0, 0.05)

@@ -220,3 +220,45 @@ def test_a_seed_set_record_is_not_read_for_a_policy_run_on_other_settings(
     assert out["reference_source"] == "run"
     assert [row["reference"].method for row in out["plants"]] == ["mc"] * 8
     assert all(row["reference"].se > 0 for row in out["plants"])
+
+
+# Re-audit round 2, item 5 (2026-12-26). Contract: a host policy's saving is
+# paired with the reference on the same points: the reference runs on the
+# method the policy's run resolved to (MC here, where cstr's record is
+# RQMC), so each plant's saving carries the aligned blocks' error, not the
+# bound.
+@pytest.mark.medium  # 18 host episodes of one cstr scenario and the reference's MC
+def test_a_host_policys_saving_pairs_with_the_reference_on_its_method():
+    out = transfer.evaluate("cstr", Remembers(), scenario="normal", episodes=2)
+    assert out["methods"] == {"normal": "mc"}
+    assert out["reference_source"] == "run"
+    for row in out["plants"]:
+        assert row["reference"].method == "mc"
+        assert row["saving"].ratio.blocks is not None  # paired, not the bound
+
+
+# Re-audit round 2, item 4 (2026-12-26). Contract: where the reference costs
+# exactly 0 on a plant (boiler_drum's low_load, on which the reference often
+# runs at no cost), that plant's saving is None, the six figures over the
+# plants are None, and ``saving_note`` says why; a plant whose reference costs
+# something keeps its saving.
+@pytest.mark.medium  # 18 episodes of boiler_drum's low_load, twice
+def test_a_reference_that_costs_nothing_on_a_plant_leaves_no_saving_over_the_plants():
+    out = transfer.evaluate(
+        "boiler_drum", tg.make_reference("boiler_drum"), scenario="low_load",
+        method="mc", episodes=2,
+    )  # fmt: skip
+    zero = [row for row in out["plants"] if row["reference"].mean == 0]
+    assert zero, "the fixture needs a plant the reference runs at no cost"
+    assert all(row["saving"] is None for row in zero)
+    assert all(row["saving"] is not None for row in out["plants"] if row not in zero)
+    keys = (
+        "saving",
+        "saving_conditional",
+        "saving_median",
+        "saving_worst",
+        "shared",
+        "saturated",
+    )
+    assert all(out[k] is None for k in keys)
+    assert "costs exactly 0" in out["saving_note"]
