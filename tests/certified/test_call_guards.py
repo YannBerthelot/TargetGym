@@ -27,6 +27,16 @@ Re-audit 2 (2026-12-26), items 4 and 6:
   scored steps alone. Before the window's start ``a`` a critic trained on the
   reward also counts the unscored steps ``t .. a - 1``, which ``value_at``
   leaves out, so ``differential`` warns there (hvac's ``a`` is 288).
+
+Round 4 (2026-12-27), the refusals' text, which is their contract here:
+
+- an unknown method names every form ``value`` takes: ``"mc"``,
+  ``"rqmc"``, either with ``"+anti"`` or ``"+kl"``, ``"seed_set"`` and
+  ``"auto"``;
+- an RQMC count that does not split into ``replicates`` nets of 2^k points
+  (k >= 1) names one that does: the smallest above it. With the default 8
+  replicates, 100 episodes give 128 (8 x 16), and 8 episodes, one point a
+  net, give 16 (8 x 2).
 """
 
 from __future__ import annotations
@@ -122,3 +132,19 @@ def test_the_differential_value_warns_before_the_window_starts():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         certified.differential("hvac", "normal", 0.5, 288, 0.4)
+
+
+@pytest.mark.parametrize("method", ["bogus", "bogus+anti", "rqmc+fast"])
+def test_an_unknown_method_names_every_method_value_takes(method):
+    with pytest.raises(ValueError) as e:
+        certified.value("four_tank", tg.make_reference("four_tank"), "normal",
+                        method=method, episodes=16)  # fmt: skip
+    for name in ("'mc'", "'rqmc'", "+anti", "+kl", "'seed_set'", "'auto'"):
+        assert name in str(e.value)
+
+
+@pytest.mark.parametrize("episodes, works", [(100, 128), (8, 16)])
+def test_an_rqmc_count_that_does_not_split_names_one_that_does(episodes, works):
+    with pytest.raises(ValueError, match=rf"\b{works}\b"):
+        certified.value("four_tank", tg.make_reference("four_tank"), "normal",
+                        method="rqmc", episodes=episodes)  # fmt: skip
