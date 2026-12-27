@@ -475,9 +475,15 @@ def study(a) -> None:
         key = (r["split"], str(r["level"]), r["scenario"])
         cell = groups.setdefault(key, {}).setdefault(r["plant"], {})
         cell.setdefault(r["line"], {})[r["seed"]] = r
+    # the parts the episodes ran on, which the confirmation checks for
+    # staleness, not the tree's when the study is written
+    ran = {json.dumps(r["parts"], sort_keys=True) for r in rows if "parts" in r}
+    if len(ran) > 1:
+        raise SystemExit(f"{a.task}: the episodes ran on different transfer parts")
+    parts = json.loads(ran.pop()) if ran else report.parts(a.task)
     out = {"task": a.task, "line": a.line, "exploratory": True,
            "commit": _git("rev-parse", "HEAD", text=True).stdout.strip(),
-           "transfer_parts": report.parts(a.task), "splits": {}}  # fmt: skip
+           "transfer_parts": parts, "splits": {}}  # fmt: skip
     by_plant: dict = {}  # (split, level) -> plant -> scenario -> (policy, reference)
 
     def cell_of(entries):
