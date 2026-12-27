@@ -666,3 +666,35 @@ def test_the_beacon_refuses_claims_changed_since_their_commit(
     monkeypatch.setattr(urllib.request, "urlopen", _relay_round([]))
     with pytest.raises(SystemExit, match="changed since"):
         script.beacon(None)
+
+
+# Contract: a study's transfer parts are those its episodes ran on, not the
+# tree's when ``study`` runs, so the confirmation's stale check sees the
+# episodes' code; episodes run on different parts are refused.
+def _episodes_on(eps, parts_of):
+    for plant in range(8):
+        for line in ("mpc", "reference"):
+            for seed in range(2):
+                row = {"line": line, "split": "test", "level": 1, "scenario": "normal",
+                       "plant": plant, "seed": seed, "cost": 1.0 + seed + plant,
+                       "trip": 0, "parts": parts_of(plant)}  # fmt: skip
+                (eps / f"cstr__{line}_{plant}_{seed}.json").write_text(json.dumps(row))
+
+
+def test_a_study_keeps_the_parts_its_episodes_ran_on(script, tmp_path):
+    eps = tmp_path / "episodes"
+    eps.mkdir()
+    _episodes_on(eps, lambda plant: {"operators": "then"})
+    script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(eps)))
+    out = json.loads(
+        (tmp_path / "transfer" / "studies" / "mpc" / "cstr.json").read_text()
+    )
+    assert out["transfer_parts"] == {"operators": "then"}
+
+
+def test_a_study_refuses_episodes_run_on_different_parts(script, tmp_path):
+    eps = tmp_path / "episodes"
+    eps.mkdir()
+    _episodes_on(eps, lambda plant: {"operators": "then" if plant else "before"})
+    with pytest.raises(SystemExit, match="different transfer parts"):
+        script.study(argparse.Namespace(task="cstr", line="mpc", episodes=str(eps)))
