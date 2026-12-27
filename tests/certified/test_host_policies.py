@@ -53,7 +53,7 @@ def test_rqmc_refuses_a_host_policy():
 def test_a_host_policys_gap_on_a_plant_equal_to_the_design_is_zero():
     same = certified.Plant(REGISTRY["cstr"].make_env(), lambda p: p)
     g = certified.gap(
-        "cstr", _Host("cstr", "normal"), same, "normal", method="mc", episodes=2
+        "cstr", _Host("cstr", "normal"), "normal", plant=same, method="mc", episodes=2
     )
     assert g.mean == 0.0 and g.se == 0.0
 

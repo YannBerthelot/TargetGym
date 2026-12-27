@@ -73,57 +73,64 @@ def test_a_frozen_tasks_v1_record_was_taken_on_its_frozen_parts(task):
 
 
 #: How far a frozen line's per-scenario cost may sit from its v1 record when it is
-#: scored again on another machine. Measured on 2026-11-29 on bob (AMD Zen 4, the
-#: Python 3.13 lock venv) against cstr's record, made on smithers (Intel
-#: Broadwell), and hvac's, made on bob under the Python 3.14 learning venv:
-#: - where a cost is smooth in the trajectory, the gap is float32 rounding carried
-#:   through an episode: 4.3e-8 at most for cstr's reference across the two CPUs
-#:   and 2.9e-6 across hvac's two stacks. SMOOTH_RTOL leaves ten times that worst
-#:   on the locked stack, Python 3.13 with JAX 0.6.2, where CI's records job runs
-#:   this. It holds on that stack only: on Python 3.14 with JAX 0.11.2, one of
-#:   hvac's seeds moved by 1.02e-5 (2026-12-02), a margin of about three, not
-#:   ten. The test fails on a scored window shifted by one step (hvac's scenarios
-#:   move by 2e-5 to 2.6e-4) and on the reference's integral 1 % faster (hvac's by
-#:   3.7e-4 to 3.0e-3, cstr's by 9e-6 to 1.4e-4, three of five over the bound);
-#: - cstr charges a step's product as off-spec when T is outside its band, a step
-#:   function, and doing nothing crosses it on catalyst_loss: a seed's crossing
-#:   that moves by one step moves the scenario's mean by about 1 / (10 seeds x 960
-#:   steps) = 1.0e-4 of it (1.2e-4 measured). STEP_RTOL allows about ten such
-#:   flips. A line measured to flip one (``FLIPS``), and every line of a task not
-#:   measured yet, is held to it; the reference's column of every line stays smooth.
-SMOOTH_RTOL = 3e-5
+#: scored again on another machine or stack: per task, ten times the worst drift
+#: measured (audit tests-7, owner 2026-12-25, "measured per-task drift bounds at 10x
+#: the worst drift"). Measured 2026-12-26 on flanders (Intel, 32 cores) on int at
+#: ba1489d5, against the records made on bob, smithers and GitHub's runner: both
+#: lines of every frozen task rescored on Python 3.14.10 with JAX 0.11.2 and on the
+#: locked Python 3.13.18 with JAX 0.6.2. The worst relative drift of J_policy or
+#: J_reference over both stacks, both lines and every scenario, leaving out the
+#: ``TRIPS_ONLY`` scenarios and the ``OWN_STACK`` line off its stack:
+#: cement_kiln 1.30e-6, cstr 4.32e-8, distillation 2.13e-6, glass_furnace 9.44e-5,
+#: hvac 5.38e-6, plane 8.55e-5, plane3d_racetrack 1.72e-5, reactor 1.40e-6 and
+#: wind_turbine 4.51e-5. A task not in the table is held to ``STEP_RTOL``.
+RESCORE_RTOL = {
+    "cement_kiln": 1.3e-5,
+    "cstr": 4.3e-7,
+    "distillation": 2.1e-5,
+    "glass_furnace": 9.4e-4,
+    "hvac": 5.4e-5,
+    "plane": 8.6e-4,
+    "plane3d_racetrack": 1.7e-4,
+    "reactor": 1.4e-5,
+    "wind_turbine": 4.5e-4,
+}
+#: cstr charges a step's product as off-spec when T is outside its band, a step
+#: function, and doing nothing crosses it on catalyst_loss: a seed's crossing that
+#: moves by one step moves the scenario's mean by about 1 / (10 seeds x 960 steps)
+#: = 1.0e-4 of it (1.2e-4 measured across smithers and bob, 2026-11-29). STEP_RTOL
+#: allows about ten such flips. A line measured to flip one (``FLIPS``) is held to
+#: it; the reference's column of every line keeps its task's bound.
 STEP_RTOL = 1e-3
-MEASURED = {"hvac", "cstr"}
 FLIPS = {("cstr", "nothing")}
 #: Lines held to their record on the stack that recorded it, and on any other to
 #: their trips and scenarios only (owner, 2026-12-04, "Strict on its own stack").
 #: wind_turbine's doing nothing holds the pitch, so its overspeed supervisor is
 #: the only feedback on the rotor; that loop carries float rounding far, and the
 #: line's cost moved by 0.3 % to 17 % from Python 3.14 and JAX 0.11.2 to 3.13
-#: and 0.6.2 while the expert's moved by 5e-5 at most.
+#: and 0.6.2 (0.29 % to 17.0 % again on 2026-12-26) while the expert's moved by
+#: 4.5e-5 at most.
 OWN_STACK = {("wind_turbine", "nothing")}
-#: plane is held to its trips and scenarios on every stack: its severe zone
-#: (weight 0.0001) carries rounding into a different band excursion, and not only
-#: the stack's. On Python 3.14.10 and JAX 0.11.2 its expert there costs 1.3792
-#: as recorded on bob and 1.3637 on GitHub's runner (Ki_theta 0.0318); on the
-#: earlier gain 1.3587 as recorded, 1.3422 on flanders and 1.3817 on GitHub
-#: (2026-12-15; owner, "Drop pairs, then merge"; on 2026-12-07 it was strict on
-#: its own stack).
-TRIPS_ONLY = {("plane", "nothing"), ("plane", "expert")}
+#: Scenarios held to their trips only, on every stack and for every line (audit
+#: tests-2, owner 2026-12-25). plane's severe zone (weight 0.0001) carries
+#: rounding into a different band excursion, and not only the stack's: its expert
+#: there cost 1.3792 as recorded on bob and 1.3637 on GitHub's runner on the same
+#: stack, and on 2026-12-26 drifted by 6.7e-3 on flanders on that stack and by
+#: 1.9e-2 on Python 3.13. Every other plane scenario drifted by 8.6e-5 at most,
+#: so it is held to its costs.
+TRIPS_ONLY = {("plane", "severe_zone")}
 
 
 def test_the_package_gate_holds_each_reference_as_this_file_does():
     """tests/release_smoke.py scores each frozen task's reference (the ``expert``
     line) again on the installed wheel, on GitHub's Python 3.11 and 3.14 with the
     newest dependencies the ranges allow. It holds a reference to its trips and
-    scenarios only where ``TRIPS_ONLY`` does, and every other one to its costs
+    scenarios only in the scenarios ``TRIPS_ONLY`` names, and every other one to its costs
     (owner, 2026-12-22, "Match the freeze test"), so the two lists cannot drift
     apart."""
     from tests import release_smoke
 
-    assert release_smoke.TRIPS_ONLY == {
-        task for task, line in TRIPS_ONLY if line == "expert"
-    }
+    assert release_smoke.TRIPS_ONLY == TRIPS_ONLY
 
 
 def _own_stack(line: dict) -> bool:
@@ -149,7 +156,8 @@ def _rescore(task: str, line: str, costs: bool) -> None:
     got = record_v1.record_line(task, line, seeds=seeds)
     for row in got["scenarios"]:
         was = want[row["scenario"]]
-        for key in ("J_policy", "J_reference") if costs else ():
+        held = costs and (task, row["scenario"]) not in TRIPS_ONLY
+        for key in ("J_policy", "J_reference") if held else ():
             rtol = _rescore_rtol(task, line, key)
             assert row[key] == pytest.approx(was[key], rel=rtol), (
                 row["scenario"],
@@ -163,11 +171,9 @@ def _rescore(task: str, line: str, costs: bool) -> None:
 
 
 def _rescore_rtol(task: str, line: str, key: str) -> float:
-    if task not in MEASURED:
-        return STEP_RTOL
     if key == "J_policy" and (task, line) in FLIPS:
         return STEP_RTOL
-    return SMOOTH_RTOL
+    return RESCORE_RTOL.get(task, STEP_RTOL)
 
 
 #: 22 to 77 s a case on one bob core, compilation included: medium.
@@ -185,12 +191,9 @@ def test_a_frozen_tasks_lines_score_as_its_v1_record_says(task, line):
     "Re-aim it at v1 tasks"). A line in ``OWN_STACK`` is held here to its trips
     and scenarios unless this is the stack that recorded it; its costs are held
     on that stack (``test_a_frozen_line_scores_as_recorded_on_its_own_stack``).
-    A line in ``TRIPS_ONLY`` is held to its trips and scenarios on every stack."""
+    A scenario in ``TRIPS_ONLY`` is held to its trips on every stack."""
     own = _own_stack(v1.record(task)["lines"][line])
-    pair = (task, line)
-    _rescore(
-        task, line, costs=pair not in TRIPS_ONLY and (pair not in OWN_STACK or own)
-    )
+    _rescore(task, line, costs=(task, line) not in OWN_STACK or own)
 
 
 #: Doing nothing on wind_turbine took about 4 min on one bob core.

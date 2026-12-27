@@ -9,14 +9,16 @@ the flux difference's calibration bias (SR 3.3.1.3 lets the excore AFD run up
 to 3 % off the incore between calibrations, but the score charges the band and
 its penalty clock on the true flux difference, where a real unit charges them
 on the indicated reading, and observation 15 reads the true state).
-``boron_delay`` is an int the core writes as a float: the reset casts it to
-int32, its only reader.
+``boron_delay`` is a count of steps: a plant rounds the drawn delay to the
+nearest whole step.
 """
 
 from target_gym.transfer.catalogues import (
     RANGE,
     VALVE_DEAD_BAND,
     VALVE_LEVELS,
+    acting_on,
+    graded,
     thirds,
 )
 from target_gym.transfer.hidden.reactor import BoronMeterReactor
@@ -47,10 +49,12 @@ ENTRIES = (
     Entry(
         "boration_valve_dead_band",
         "generic",
-        "dead_band",
+        "split_dead_band",
         1,
         VALVE_LEVELS,
-        f"the boron flow's valve; levels 1, 5, 8 %; {VALVE_DEAD_BAND}",
+        "the makeup line's two valves, makeup water below zero and boric acid "
+        "above, each with this band of its own stroke and closed at a zero "
+        f"command; levels 1, 5, 8 %; {VALVE_DEAD_BAND}",
         splits=("test",),
     ),
     Entry(
@@ -116,6 +120,12 @@ ENTRIES = (
         signed=False,
     ),
 )
+
+
+ENTRIES = graded(ENTRIES, ours=("mtc_start_of_cycle", "mtc_end_of_cycle"))
+
+
+ENTRIES = acting_on(ENTRIES, instrument=("boronmeter_scatter",))
 
 
 def hidden_env():

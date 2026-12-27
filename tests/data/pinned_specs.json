@@ -40,7 +40,7 @@
     },
     "tuned_gains_key": "plane",
     "gains_keys": [],
-    "baselines_note": "No oracle ships: the shipped planner still plans the earlier quadratic cost, not the scored +-65 ft and +-10 kt bands (plane/PHYSICS.md), so plane's room is not measured.",
+    "baselines_note": "No full-state oracle ships: the shared 2D planner still plans the earlier quadratic cost, not the scored +-65 ft and +-10 kt bands (plane/PHYSICS.md). The room comes from the observation-only MPC the v1 record runs; the card gives every line (docs/cards/plane.md).",
     "disturbance_fields": [
       "gust_x",
       "gust_z"
@@ -331,7 +331,7 @@
     },
     "tuned_gains_key": null,
     "gains_keys": [],
-    "baselines_note": "No MPC is registered: the one the v1 record runs plans two set points of the expert's own loops from the estimator's belief (plane3d/oracle_hold.py, scripts/record_v1.py), and saves 2.95 % [2.66 %, 3.24 %] of the expert's fuel; the card gives every line (docs/cards/plane3d_racetrack.md).",
+    "baselines_note": "No MPC is registered: the one the v1 record runs plans two set points of the expert's own loops from the estimator's belief (plane3d/oracle_hold.py, scripts/record_v1.py); the card gives its saving and every other line (docs/cards/plane3d_racetrack.md).",
     "disturbance_fields": [
       "gust_x",
       "gust_y",

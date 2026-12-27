@@ -1,7 +1,8 @@
-"""Tasks frozen at v1: ``TargetGym/<task>-v1`` (task protocol, item 9).
+"""Frozen tasks: ``TargetGym/<task>-v<n>`` (task protocol v1, item 9).
 
-A task that has the protocol's nine items is frozen once, by
-``scripts/freeze_v1.py <task>``. Its manifest, ``data/v1/<task>.json``, holds a
+A task that has the protocol's nine items is frozen by
+``scripts/freeze_v1.py <task>``. Its manifest, ``data/v1/<task>.json`` for
+version 1 and ``data/v1/<task>-v<n>.json`` for each later version, holds a
 fingerprint of each part its score depends on:
 
 - ``plant``: the environment's own modules, the shared physics and the scored
@@ -13,16 +14,22 @@ fingerprint of each part its score depends on:
 - ``reference``: the frozen reference's law and the code that builds it, or the
   shipped expert's gains and code for a task with no frozen reference.
 
-``tests/test_v1_freeze.py`` fails when any part moves. A frozen task never
-changes: a change becomes ``<task>-v2`` beside it. A refactor that
+``tests/test_v1_freeze.py`` fails when any part of a task's current version
+moves. A frozen version never changes: a change is frozen as the task's next
+version (``scripts/freeze_v1.py <task> --next-version``), which retires the
+current one. The older manifest stays as the record of what its ID ran, and
+making the retired ID raises :class:`TaskRetired`, naming the newest ID and the
+release that still runs the old one: each task keeps one plant in the code
+(owner, by picker, 2026-12-25). A refactor that
 ``scripts/prove_identity.py`` proves leaves the task's computation unchanged
 updates the parts in place instead, and lists the proof under ``restamps``
 (docs/task-protocol.md, "Re-stamping a refactor in place"). The manifest records
 the development stamp (``reactor-v10``) the task froze at.
 
 ``import target_gym`` registers every frozen task with Gymnasium, so
-``gymnasium.make("TargetGym/<task>-v1")`` finds it, on the episode its score
-runs: the heaviest scenario by default, any other by ``scenario=``.
+``gymnasium.make("TargetGym/<task>-v<n>")`` finds its current version, on the
+episode its score runs: the heaviest scenario by default, any other by
+``scenario=``. The record (``data/v1_records``) is the current version's.
 
 Kept out of every fingerprint: it records what a task is, and is no part of it.
 """
@@ -37,7 +44,7 @@ import math
 import pathlib
 
 __all__ = ["FrozenTaskChanged", "NotReady", "changes", "freeze", "frozen", "gym_id"]
-__all__ += ["make"]
+__all__ += ["make", "path", "superseded", "TaskRetired"]
 __all__ += ["manifest", "ready", "record", "register", "scenario_names", "LINES"]
 
 NAMESPACE = "TargetGym"
@@ -61,9 +68,38 @@ class FrozenTaskChanged(RuntimeError):
     """A frozen task whose tree no longer matches its manifest."""
 
 
-def gym_id(task: str) -> str:
-    """``task``'s Gymnasium ID once frozen: ``TargetGym/<task>-v1``."""
-    return f"{NAMESPACE}/{task}-v1"
+class TaskRetired(RuntimeError):
+    """The ID of a frozen task's version that a later version replaced."""
+
+
+def gym_id(task: str, version: int | None = None, root=MANIFESTS) -> str:
+    """The Gymnasium ID of ``task`` at ``version``: by default the version it is
+    frozen at, or 1 for a task not yet frozen."""
+    if version is None:
+        versions = _versions(root).get(task)
+        version = max(versions) if versions else 1
+    return f"{NAMESPACE}/{task}-v{version}"
+
+
+def path(task: str, version: int | None = None, root=MANIFESTS) -> pathlib.Path:
+    """Where the manifest of ``task`` at ``version`` (by default its current
+    version) is: ``<task>.json`` for version 1, ``<task>-v<n>.json`` after."""
+    if version is None:
+        version = max(_versions(root).get(task, {1: None}))
+    name = task if version == 1 else f"{task}-v{version}"
+    return pathlib.Path(root) / f"{name}.json"
+
+
+def _versions(root) -> dict[str, dict[int, dict]]:
+    """Every manifest under ``root``, by task, then by version."""
+    root = pathlib.Path(root)
+    out: dict[str, dict[int, dict]] = {}
+    for p in sorted(root.glob("*.json")) if root.is_dir() else []:
+        task, _, n = p.stem.rpartition("-v")
+        if not (task and n.isdigit()):
+            task, n = p.stem, "1"
+        out.setdefault(task, {})[int(n)] = json.loads(p.read_text())
+    return out
 
 
 def _digest(value) -> str:
@@ -214,10 +250,18 @@ def ready(rec: dict | None, parts: dict) -> list[str]:
 
 
 def frozen(root: pathlib.Path = MANIFESTS) -> dict[str, dict]:
-    """Every frozen task's manifest, by task."""
-    root = pathlib.Path(root)
-    paths = sorted(root.glob("*.json")) if root.is_dir() else []
-    return {p.stem: json.loads(p.read_text()) for p in paths}
+    """Every frozen task's manifest at its current version, by task."""
+    return {task: v[max(v)] for task, v in _versions(root).items()}
+
+
+def superseded(root: pathlib.Path = MANIFESTS) -> dict[str, dict[int, dict]]:
+    """The manifests of retired versions, by task, then by version: the record
+    of what each retired ID ran."""
+    return {
+        task: {n: m for n, m in v.items() if n < max(v)}
+        for task, v in _versions(root).items()
+        if len(v) > 1
+    }
 
 
 def changes(task: str, root: pathlib.Path = MANIFESTS) -> list[str]:
@@ -236,23 +280,39 @@ def freeze(
     root: pathlib.Path = MANIFESTS,
     commit: str | None = None,
     records: pathlib.Path = RECORDS,
+    retire_after: str | None = None,
 ):
-    """Write ``task``'s manifest, once: a frozen task is never frozen again. A
-    task whose frozen reference no longer describes its plant or its expert is
-    refused (``reference.StaleReference``): freeze the reference first. So is a
-    scored task its record does not show ready (:func:`ready`, ``NotReady``)."""
+    """Write the manifest of ``task``'s next version: version 1 for a task not
+    yet frozen. A frozen task is frozen again only with ``retire_after``, the
+    release (``"0.9"``) that keeps running the version this one retires, and
+    only when its tree moved. A task whose frozen reference no longer describes
+    its plant or its expert is refused (``reference.StaleReference``): freeze
+    the reference first. So is a scored task its record does not show ready
+    (:func:`ready`, ``NotReady``)."""
     from target_gym import charter, reference
 
     root = pathlib.Path(root)
-    path = root / f"{task}.json"
-    if path.exists():
+    current = max(_versions(root).get(task, {0: None}))
+    nxt = f"{task}-v{current + 1}"
+    if current and retire_after is None:
         raise FileExistsError(
-            f"{task} is frozen as {gym_id(task)}; a change to it becomes "
-            f"{task}-v2 beside it (docs/task-protocol.md, item 9)"
+            f"{task} is frozen as {gym_id(task, current)}; a change to it is "
+            f"frozen as {nxt} with the release that keeps running "
+            f"{task}-v{current} (scripts/freeze_v1.py {task} --next-version; "
+            f"docs/task-protocol.md, item 9)"
+        )
+    if not current and retire_after is not None:
+        raise ValueError(f"{task} is not frozen: it has no version to retire")
+    if current and not changes(task, root):
+        raise FileExistsError(
+            f"{task} still matches {gym_id(task, current)}: nothing to freeze as {nxt}"
         )
     if reference.load(task) is not None:
         reference.build(task)
     entry = manifest(task)
+    entry["id"] = gym_id(task, current + 1)
+    if current:
+        entry["retires"] = {"id": gym_id(task, current), "after": retire_after}
     if charter.status(task) == charter.SCORED:
         missing = ready(record(task, records), entry["parts"])
         if missing:
@@ -260,7 +320,8 @@ def freeze(
     entry["frozen"] = _dt.date.today().isoformat()
     entry["commit"] = commit
     root.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(entry, indent=2, sort_keys=True) + "\n")
+    out = path(task, current + 1, root)
+    out.write_text(json.dumps(entry, indent=2, sort_keys=True) + "\n")
     return entry
 
 
@@ -269,10 +330,12 @@ def _check(task: str, root) -> None:
         raise KeyError(f"{task} is not frozen; these are: {sorted(frozen(root))}")
     moved = changes(task, root)
     if moved:
+        current = max(_versions(root)[task])
         raise FrozenTaskChanged(
-            f"{gym_id(task)} no longer matches its manifest: {', '.join(moved)} "
-            f"changed. A frozen task never changes; register the change as "
-            f"{task}-v2 beside it."
+            f"{gym_id(task, current)} no longer matches its manifest: "
+            f"{', '.join(moved)} changed. A frozen version never changes; "
+            f"freeze the change as {task}-v{current + 1} "
+            f"(scripts/freeze_v1.py {task} --next-version)."
         )
 
 
@@ -303,19 +366,38 @@ def make(task: str, scenario: str | None = None, render_mode=None, root=MANIFEST
     return GymnasiumEnv(spec.make_env(), params, render_mode=render_mode)
 
 
+def _retired(retired: str, current: str, after: str | None, **_):
+    """The entry point of a retired ID: it raises :class:`TaskRetired`."""
+    runs = (
+        f"target-gym {after}.x still runs it (pip install 'target-gym=={after}.*')"
+        if after
+        else "an earlier target-gym release still runs it"
+    )
+    raise TaskRetired(f"{retired} is retired: {current} replaced it, and {runs}.")
+
+
 def register(root: pathlib.Path = MANIFESTS) -> list[str]:
-    """Register every frozen task with Gymnasium; returns the IDs. An ID
-    already registered is left as it is."""
-    tasks = frozen(root)
-    if not tasks:
+    """Register every frozen task with Gymnasium, at its current version and at
+    each retired one; returns the IDs. An ID already registered is left as it
+    is."""
+    versions = _versions(root)
+    if not versions:
         return []
     import gymnasium
 
-    for task in tasks:
-        if gym_id(task) not in gymnasium.registry:
-            gymnasium.register(
-                id=gym_id(task),
-                entry_point=make,
-                kwargs={"task": task, "root": str(root)},
-            )
-    return [gym_id(t) for t in tasks]
+    ids = []
+    for task, by_version in versions.items():
+        latest = max(by_version)
+        for n in sorted(by_version):
+            ids.append(gym_id(task, n))
+            if ids[-1] in gymnasium.registry:
+                continue
+            if n == latest:
+                entry, kwargs = make, {"task": task, "root": str(root)}
+            else:
+                after = by_version.get(n + 1, {}).get("retires", {}).get("after")
+                current = gym_id(task, latest)
+                entry = _retired
+                kwargs = {"retired": ids[-1], "current": current, "after": after}
+            gymnasium.register(id=ids[-1], entry_point=entry, kwargs=kwargs)
+    return ids

@@ -28,18 +28,22 @@ reader who wanted the opposite conclusion.
       policy scored with no checkpoint chosen;
     - APO, the average-reward agent of section 5, has not been run.
 
-    Read them as a first measurement, not as this protocol's result. A run
-    that follows the protocol trains with the wrappers of section 2.
+    Read them as a first measurement, not as this protocol's result.
+
+    From the next record on, `target_gym.learned.train` trains on section 2's
+    `make_training(task)`, at section 6's gamma, with observations and rewards
+    normalised for both algorithms, on agent seeds 10 to 39. Sections 5, 7 and
+    8 stay open: no APO, no search, one budget.
 
 ## 1. Two questions, not one
 
 They need different experiments and they have different audiences.
 
-**Q1 — tabula rasa.** *Can a learned policy, starting from nothing, beat a tuned
+**Q1, tabula rasa.** *Can a learned policy, starting from nothing, beat a tuned
 PID?* The academic framing, and the one that tests the environments as an RL
 benchmark.
 
-**Q2 — expert-based.** *Given a tuned PID, can a learned policy improve on it?*
+**Q2, expert-based.** *Given a tuned PID, can a learned policy improve on it?*
 The industrial framing. Nobody replaces a working loop with a random network;
 they ask whether learning buys anything on top of what they have. A negative
 answer to Q1 and a positive answer to Q2 is a coherent and interesting result,
@@ -114,12 +118,18 @@ reward and `info["measured_reward"]` by one fixed constant per task.
   most of the kiln's zones), so valuing the charge on the readings would not
   remove the dependence.
 
+`make_training(name)` composes the three, as
+`ScoredReward(MeasuredReward(make_mix(name)[0]), name)` with the mix's
+parameters: what a learner trains on, in one call, and what
+`target_gym.learned` trains the published lines on.
+`GymnasiumEnv(*make_training(name))` gives the same environment behind the
+Gymnasium API.
+
 ```python
 import jax
-from target_gym.wrapper import MeasuredReward, ScoredReward, make_mix
+from target_gym.wrapper import make_training
 
-env, params = make_mix("cstr")
-env = ScoredReward(MeasuredReward(env), "cstr")
+env, params = make_training("cstr")
 obs, state = env.reset(jax.random.PRNGKey(0), params)
 obs, state, reward, terminated, truncated, info = env.step(
     jax.random.PRNGKey(1), state, env.action_space(params).sample(jax.random.PRNGKey(2)), params
@@ -391,54 +401,59 @@ A driver takes `T` from this table and computes `gamma` from it:
 
 | task | step | t_s (steps) | longest preview (steps) | T (steps) | gamma |
 | --- | --- | --- | --- | --- | --- |
-| reactor | 30 s | not measured | 1250 | open | open |
+| reactor | 30 s | 576 | 1250 | 1250 | 0.99992 |
 | hvac | 900 s | 69 | 96 | 96 | 0.99896 |
 | cstr | 15 s | not measured | none | open | open |
-| wind_turbine | 0.25 s | not measured | none | open | open |
+| wind_turbine | 0.25 s | 22 | none | 22 | 0.99545 |
 | distillation | 60 s | not measured | none | open | open |
 | glass_furnace | 120 s | not measured | 240 | open | open |
-| overhead_crane | 0.05 s | not measured | none | open | open |
+| overhead_crane | 0.05 s | 53 | none | 53 | 0.99811 |
 | plane3d_racetrack | 1 s | not measured | none | open | open |
 | plane | 1 s | not measured | none | open | open |
-| cement_kiln | 30 s | not measured | none | open | open |
+| cement_kiln | 30 s | 6 | none | 6 | 0.98333 |
 | unstable_cstr | 1 s | not measured | none | open | open |
 
-The two tasks that left the scored suite on 2026-11-29 had their rows measured
-the same way: on `compressor_surge` (0.1 s steps) `T` is its slow mode of 1599
-steps, gamma 0.99994, and on `ph_neutralization` (5 s steps) 197 steps, gamma
-0.99949. Neither observation announces anything ahead.
+Every `t_s` here was measured on 2026-12-25 on the plants of
+`int/amendment3` at `2ea17518`, with
+`scripts/slow_modes.py --bias --offset 0.05 --pre 0.2 --windows 3` under each
+task's shipped expert, one task per job on bob; the results are in
+`src/target_gym/data/slow_modes.json`. hvac's 69 steps reproduce the
+2026-11-27 measurement. A task version that changes the plant measures the
+task's row again: the v2 versions of cement_kiln, cstr, distillation, hvac,
+plane, plane3d_racetrack and unstable_cstr will.
 
-Two slow modes are not measured. After a 5 % excursion for a fifth of a
-window, the pairs of cstr (over ten windows) and of the reactor (over six)
-never reconverge in state, and the extra cost the excursion leaves flips sign
-instead of decaying, so the rule gives no `T`: cstr's composition, temperature
-and flows, the reactor's boron line. Their `T` and `gamma` stay open until the
-rule is extended to such a plant, and a result on them states the `gamma` it
-used; the reactor's `T` is at least its 1250-step preview. compressor_surge's
-cost forgets its start after 1599 steps while its state never reconverges, as
-its noise floor suggests. wind_turbine's slow mode is not measured either: it
-joined the scored suite on 2026-11-30, and `scripts/slow_modes.py` has not been
-run on it. distillation's was run on 2026-12-01, on distillation-v9 with the same
-flags, and gives no `T`: over three windows its pairs never reconverge in state
-(every stage's composition and holdup, the reflux and the boilup). Its
-observation announces nothing ahead. glass_furnace joined the scored suite on
-2026-12-07 and `scripts/slow_modes.py` has not been run on it; its pull planned
-reading announces a pull change 8 h, 240 steps, ahead, so its `T` is at least
-that.
-overhead_crane's slow mode is not measured either: `scripts/slow_modes.py`
-has not been run on it.
-plane3d_racetrack joined after the 0.8.0 tag, and `scripts/slow_modes.py` has
-not been run on it. Its observation announces nothing ahead beyond the
-pattern's geometry at the nearest point.
-plane joined after the 0.8.0 tag, and `scripts/slow_modes.py` has not been run
-on it. Its observation announces nothing ahead.
-cement_kiln's slow mode is not measured either: `scripts/slow_modes.py` has
-not been run on it.
+A row reads `not measured` where the measurement ran but gave no `t_s`, for one of two reasons:
 
-`t_s` here was measured on 2026-11-27, on the plants of `int/amendment3` at
-`dceb2537`, with `scripts/slow_modes.py --bias --offset 0.05 --pre 0.2`; a task
-version that changes its plant measures it again. The tasks outside the scored
-suite have no `T` yet: their slow modes predate their rebuilds.
+- **never forgets**: the last third of the run still carries the start's
+  extra cost, so the cost does not decay. On cstr and distillation the state
+  never reconverges either (cstr's composition, every distillation stage's
+  composition and holdup). On glass_furnace the state reconverges in about 21
+  steps while the extra cost persists, a split not yet explained
+  (exploratory). glass_furnace's pull planned reading announces a pull change
+  8 h, 240 steps, ahead, so glass_furnace's `T` is at least 240 steps.
+- **no net bias**: the start leaves no extra cost of one sign, only flicker
+  about zero, so there is no bias to time (plane, plane3d_racetrack,
+  unstable_cstr).
+
+These rows stay open until the rule is extended to such a plant, and a result
+on one of these tasks states the result's `gamma`. The reactor's extra cost
+decays in 576 steps, where on 2026-11-27, over six windows of an earlier
+plant, the reactor's extra cost flipped sign; the reactor's preview sets `T`
+either way. On the kiln the cost forgets
+in 6 steps, three minutes, while the state takes about 890: the rule reads
+the cost.
+
+The two tasks that left the scored suite on 2026-11-29 were measured the same
+way on 2026-11-27: on `compressor_surge` (0.1 s steps) `T` is the slow mode of
+1599 steps, gamma 0.99994, and on `ph_neutralization` (5 s steps) 197
+steps, gamma 0.99949. Neither observation announces anything ahead. The other
+tasks outside the scored suite have no `T` yet: each of those slow modes
+predates the task's rebuild.
+
+`target_gym.learned` reads this table: the rule where `T` is known, the
+preview as a lower bound where only the preview is (glass_furnace), and
+Ajax's 0.99 where the row has neither. Each recorded run states the run's
+gamma and that basis (`rule`, `preview` or `fallback`).
 
 The window an episode scores is the task's own (charter J4: its evaluation's
 burn-in and scored window, or the reactor's 7-day scoring runs), never set
@@ -475,8 +490,8 @@ vary. It is identical for every environment.
 | hidden sizes | `(64, 64)`, `(256, 256)`, `(400, 300)` |
 | activation | `tanh`, `relu` |
 | learning rate | log-uniform `[1e-4, 3e-3]` |
-| observation normalisation | **fixed on** — not searched |
-| `gamma` | **fixed by the rule in section 6** — not searched |
+| observation normalisation | **fixed on**, not searched |
+| `gamma` | **fixed by the rule in section 6**, not searched |
 
 **SAC**
 
@@ -513,7 +528,7 @@ seven gains, and the glass furnace's is a 90-point grid.
 
 **Observation normalisation is on, always, and is not a tuned choice.**
 Observations span 9e-3 to 8.4e3 across the suite and about four orders of
-magnitude *within* single environments — an aircraft reports altitude in
+magnitude *within* single environments: an aircraft reports altitude in
 thousands of metres beside angles in radians. Without normalisation the
 experiment would partly measure a network's tolerance of unscaled inputs. Every
 run uses a running normaliser, and the fact is stated rather than swept into a
@@ -537,8 +552,8 @@ Wall-clock and total environment steps are recorded alongside every result.
 
 Two distinct axes, routinely conflated:
 
-- the **agent seed** — network initialisation, exploration, batch order;
-- the **episode seed** — a scenario's draw: its start, its disturbances and its
+- the **agent seed**: network initialisation, exploration, batch order;
+- the **episode seed**: a scenario's draw: its start, its disturbances and its
   events.
 
 Variation is reported over **agent seeds**: 30 training runs, agent seeds 10 to
@@ -578,14 +593,14 @@ construction; it degrades gracefully, because `pi_theta -> 0` recovers the PID
 exactly; and its failure mode is visible rather than silent.
 
 `alpha` is swept over `{0.1, 0.25, 1.0}` and always reported. The sweep is not a
-detail — at `alpha = 1` the residual can overwrite the expert entirely and the
+detail: at `alpha = 1` the residual can overwrite the expert entirely and the
 method degenerates toward tabula rasa with an unusual prior. Showing the sweep is
 what separates "learning improved the PID" from "learning ignored the PID", and
 without it the claim is unfalsifiable.
 
 **Expert-guided exploration (secondary).** Expert actions mixed into exploration
 on an annealed schedule; Ajax implements this directly. Answers a weaker
-question — whether the expert helps the agent *find* a good policy — while
+question, whether the expert helps the agent *find* a good policy, while
 leaving the final policy unconstrained.
 
 **Behavioural cloning then fine-tuning (tertiary).** Pretrain on expert
@@ -636,7 +651,7 @@ range. A win against a defective baseline measures the defect.
 
 **If RL wins on a partially observed environment**, suspect a simulator exploit
 before celebrating. The figure-8's reward once paid for tracking precision its
-own error metric could not resolve — an aircraft flying the commanded curve
+own error metric could not resolve: an aircraft flying the commanded curve
 exactly was scored as 66 m off it. A learned policy is far better than a PID at
 finding that kind of seam, and check 11 of the model review checklist exists
 because of it.

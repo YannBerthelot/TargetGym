@@ -156,7 +156,8 @@ def test_reset_is_deterministic_given_a_seed(spec):
     env, params = spec.make_env(), spec.make_test_params()
     obs_a, _ = env.reset_env(jax.random.PRNGKey(7), params)
     obs_b, _ = env.reset_env(jax.random.PRNGKey(7), params)
-    assert jnp.allclose(obs_a, obs_b)
+    # The same program on the same input: equal bit for bit (TESTING.md A.7).
+    np.testing.assert_array_equal(np.asarray(obs_a), np.asarray(obs_b))
 
 
 def test_reset_varies_with_seed(spec):
@@ -377,7 +378,7 @@ def test_step_is_deterministic_given_key_state_and_action(spec):
     action = _zero_action(env, params)
     obs_a, _, reward_a, _, _ = env.step_env(key, state, action, params)
     obs_b, _, reward_b, _, _ = env.step_env(key, state, action, params)
-    assert jnp.allclose(obs_a, obs_b)
+    np.testing.assert_array_equal(np.asarray(obs_a), np.asarray(obs_b))
     assert float(reward_a) == float(reward_b)
 
 
@@ -569,24 +570,32 @@ def test_reward_is_finite_and_a_cost_over_an_episode(spec):
             break
 
 
-def test_reward_is_bounded_over_an_episode(spec):
-    """Version 1: per-step reward must stay within a sane magnitude."""
-    env, params = spec.make_env(), spec.make_test_params(reward_version=1)
+def test_a_step_never_costs_more_than_a_trip(spec):
+    """The scored reward (version 2, docs/reward-shaping.md) is minus a step's
+    cost. Assumed contract, from base.failure_kernel and the rule that tripping
+    never pays: every step's cost is finite and non-negative, a trip step costs
+    exactly the trip charge (``reward.trip_cost``: restart_steps x
+    failure_cost), and a step inside the envelope never costs more than that
+    charge, or tripping would pay at once. A task with no trip charge has no
+    such bound: its steps are held finite and non-negative. 120 steps at the
+    zero action, on the test params (audit tests-9; on 2026-12-26 the dearest
+    step inside the envelope was 3.3e-5 of the charge, plane3d_circle's)."""
+    env, params = spec.make_env(), spec.make_test_params()
     key = jax.random.PRNGKey(0)
     _, state = env.reset_env(key, params)
     action = _zero_action(env, params)
-    rewards = []
     _step = jax.jit(env.step_env)
+    costs = []
     for _ in range(120):
         key, sub = jax.random.split(key)
-        _, state, reward, terminated, _ = _step(sub, state, action, params)
-        rewards.append(float(reward))
-        if bool(terminated):
-            break
-    limit = 10.0 * max(1.0, float(params.max_steps_in_episode))
-    assert np.max(np.abs(rewards)) <= limit, (
-        f"reward magnitude {np.max(np.abs(rewards))}"
-    )
+        _, state, reward, _, _ = _step(sub, state, action, params)
+        costs.append(-float(reward))
+    costs = np.asarray(costs)
+    assert np.isfinite(costs).all() and (costs >= 0.0).all(), costs
+    charge = float(R.trip_cost(params))
+    if charge > 0.0:
+        # float32 rounding of the charge itself: a trip step equals it.
+        assert costs.max() <= charge * (1.0 + 1e-6), (costs.max(), charge)
 
 
 # ---------------------------------------------------------------------------

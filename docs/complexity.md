@@ -42,8 +42,8 @@ are the observation and action lengths, and the episode is the scored one.
 | Task | Name | Status | What it asks | Obs | Act | Episode |
 |---|---|---|---|---|---|---|
 | [Altitude hold](environments/plane.md) | `plane` | Scored | Cruise an A320-class airliner at its assigned level and speed for 30 min, through one zone of light turbulence, with throttle and a pitch demand. | 12 | 2 | 1800 steps, 30 min |
-| [Altitude and airspeed](environments/plane_energy.md) | `plane_energy` | Under review, not scored | Fly ATC's level and speed clearances with the same airliner as `plane`: TECS's job, altitude changes with the speed held and speed changes at a constant level [TECS]. | 12 | 2 | 1800 steps, 30 min |
-| [Altitude - sinusoid](environments/plane_sine.md) | `plane_sine` | Under review, not scored | Track an altitude that moves as a sinusoid, with the same airliner, throttle and pitch demand as `plane`. | 12 | 2 | 480 steps, 8 min |
+| [Altitude and airspeed](environments/plane_energy.md) | `plane_energy` | Extra, never scored | Fly ATC's level and speed clearances with the same airliner as `plane`: TECS's job, altitude changes with the speed held and speed changes at a constant level [TECS]. | 12 | 2 | 1800 steps, 30 min |
+| [Altitude - sinusoid](environments/plane_sine.md) | `plane_sine` | Extra, never scored | Track an altitude that moves as a sinusoid, with the same airliner, throttle and pitch demand as `plane`. | 12 | 2 | 480 steps, 8 min |
 | [3D heading](environments/plane3d_heading.md) | `plane3d_heading` | Under review, not scored | Hold a target altitude and turn onto and hold a target heading with the 3D airliner, using throttle, elevator and aileron. | 19 | 3 | 600 steps, 10 min |
 | [3D circle](environments/plane3d_circle.md) | `plane3d_circle` | Extra, never scored | Hold altitude while orbiting a fixed circle kilometres across with the 3D airliner. | 17 | 3 | 600 steps, 10 min |
 | [3D holding pattern](environments/plane3d_racetrack.md) | `plane3d_racetrack` | Scored | Fly a holding pattern, two straight legs joined by half circles, at a target altitude with the 3D airliner. | 25 | 3 | 1200 steps, 20 min |

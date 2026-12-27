@@ -1246,8 +1246,15 @@ A/THR will maintain VLS as a minimum", and on the A320 family "VLS = k x VS1G wi
 1.23 <= k <= 1.28" [SF24, fetched twice; REALITY.md]. On the plant that is 192 to
 202 kt at 73.5 t, 30 to 40 kt under green dot and 10 to 20 kt under the least-fuel
 speed. So it does not stop a hold 15 to 25 kt under green dot, and the plant does
-not model it: the low side is held by the incidence protection alone. No source
-read here forbids a clean hold under green dot.
+not model it: the low side is held by the incidence protection alone. The one
+rule found against flying under green dot is a cruise rule: Airbus's Safety
+First #21 says "The crew should not fly below GD" where the bulletin describes the
+thrust margin near the recommended maximum level, below the speed where maximum
+thrust equals drag (plane/REALITY.md, "What threatens the speed in cruise").
+The holds here run at FL100 to FL260, far under that level with a wide thrust
+margin, and no source read here applies the rule to a clean hold. The speed
+stays the agent's (owner, 2026-11-24), and the card lists the rule under what
+the task does not model.
 
 **What the reference does on it**, whole-window cost on seeds 0 to 4:
 

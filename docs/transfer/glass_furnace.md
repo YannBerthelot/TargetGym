@@ -18,7 +18,7 @@ A couple also sits in one spot of the bath or the crown, where a hot point or a 
 | `floor_bay_couple_bias` | generic | Bias on the bay floor couple (obs 1) | ±1.653 | ±3.294 | ±6.589 | K | dev, test | BIPM/CCT Guide on Secondary Thermometry, Thermocouple Thermometry 1 (2025), type B p. 48, types R and S pp. 54-55: R/S class 1 1.0 C or 1 + 0.003 (t - 1100), class 2 1.5 C or 0.0025 t, B class 3 4.0 C or 0.005 t ([bipm.org](https://bipm.org/documents/20126/41773843/Thermocouple_Thermometry_Part1.pdf)) |
 | `floor_couple_bias` | generic | Bias on the floor couple (obs 2) | ±1.603 | ±3.253 | ±6.505 | K | dev, test | BIPM/CCT Guide on Secondary Thermometry, Thermocouple Thermometry 1 (2025), type B p. 48, types R and S pp. 54-55: R/S class 1 1.0 C or 1 + 0.003 (t - 1100), class 2 1.5 C or 0.0025 t, B class 3 4.0 C or 0.005 t ([bipm.org](https://bipm.org/documents/20126/41773843/Thermocouple_Thermometry_Part1.pdf)) |
 | `crown_couple_aged` | generic | Bias on the crown couple (obs 0) | ±4 | ±8 | ±12 | K | test only | a type B couple drifted about -12 K over 10 000 h at 1600 K (Glawe and Szaniszlo, NASA TM X-67813, 1971, abstract: [ntrs.nasa.gov](https://ntrs.nasa.gov/api/citations/19710015775/downloads/19710015775.pdf)): the offset of a couple a year in service; either sign, the source's read low |
-| `crown_thimble_delay` | generic | Delay on the crown couple (obs 0) | 65 | 130 | 195 | s | dev, test | a couple in a triple ceramic tube answers with t50 195 s, t90 500 s (Endress+Hauser TI00251T, Omnigrad S TAF12T, 'Response time', p. 5: [www.lenntech.com](https://www.lenntech.com/Data-sheets/Endress-Hauser-Omnigrad-S-TAF11-TAF12x-TAF16-EN-L.pdf)): its half-response time as a delay at level 3 |
+| `crown_thimble_delay` | generic | First-order response on the crown couple (obs 0) | 72.38 | 144.8 | 217.1 | s (time constant) | dev, test | a couple in a triple ceramic tube answers with t50 195 s, t90 500 s (Endress+Hauser TI00251T, Omnigrad S TAF12T, 'Response time', p. 5: [www.lenntech.com](https://www.lenntech.com/Data-sheets/Endress-Hauser-Omnigrad-S-TAF11-TAF12x-TAF16-EN-L.pdf)): at level 3 a first-order response reaching 90 % at the published t90 (its 50 % then comes at 150 s, against the published 195 s) |
 | `canal_pyrometer_bias` | generic | Bias on the canal pyrometer (obs 3) | ±1.434 | ±2.867 | ±4.301 | K | dev, test | a molten-glass pyrometer's uncertainty, 0.3 % of reading + 1 C below 1500 C (Advanced Energy IMPAC IS 50-LO/GL, Pyrometer Overview, p. 20: [www.advancedenergy.com](https://www.advancedenergy.com/getmedia/337cf3b5-5065-44c8-8712-094a377863c9/ENG-Pyrometer-Overview-261-022823.pdf)) |
 | `pull_scale_bias` | generic | Bias on the pull (obs 8) | ±0.00193 | ±0.00386 | ±0.00579 | kg/s | dev, test | a float batch house's dosing precision, under 0.1 % of the scale's nominal (Drescher, Advanced batch house technology for float glass, Glass Sci. Technol. 75, 2002, p. 2: [oa.tib.eu](https://oa.tib.eu/renate/server/api/core/bitstreams/c2a8ada1-23af-405e-a2b4-c6b65fc8b2e1/content)), on the 5.79 kg/s pull |
 | `fining_transit` | generic | Delay on the fining share (obs 4) | 300 | 600 | 900 | s | dev, test | a lehr 'up to 200 meter' (Grenzebach, The Annealing Lehr for Quality Glass: [grenzebach.com](https://grenzebach.com/en/markets/glass/production-technologies/annealing-lehr)) behind a 50 m bath, at 7.5 m/min (PHYSICS.md's line speeds): 250 m in 33 min, 15 min past the design's 18 min at level 3 |
@@ -40,20 +40,28 @@ A couple also sits in one spot of the bath or the crown, where a hot point or a 
 
 `data/transfer/glass_furnace.json` (commit `445db07a`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `mc`, 256 episodes a scenario, plain Monte Carlo. On the design model the reference costs 62.85 ± 0.1 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+### The catalogue
+
+Dev plants carry instrument and actuator errors; test plants carry the same classes, with entries dev never shows. Dev plants change no dynamics: only what the instruments read or the actuators apply differs from the design model. 15 of 20 entries rest on a published figure for this case; weak (a figure for a nearby case): `crown_reversal_ripple` and `floor_couple_excursions`; ours (a judgment, no figure found): `fining_reading_bias`, `batch_line_bias` and `crown_couple_excursions`. Delays run in whole control steps, rounded; their bounds at levels 1, 2 and 3: `fining_transit` 2, 5, 8 steps; `defects_transit` 2, 5, 8 steps; `gas_sample_line_delay` 2, 3, 5 steps.
+
+### The reference on the plants
+
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +0.00 % | +0.23 % | 0.00 % | none |
-| dev | 2 | +0.12 % | +0.76 % | 0.00 % | none |
-| dev | 3 | +0.33 % | +1.66 % | 0.00 % | none |
-| test | 1 | +0.16 % | +0.57 % | 0.00 % | none |
-| test | 2 | +0.66 % | +1.66 % | 0.00 % | none |
-| test | 3 | +1.31 % | +3.57 % | 0.00 % | none |
+| dev | 1 | +0.00 % | +0.23 % | none | none |
+| dev | 2 | +0.12 % | +0.76 % | none | none |
+| dev | 3 | +0.33 % | +1.66 % | none | none |
+| test | 1 | +0.16 % | +0.57 % | none | none |
+| test | 2 | +0.66 % | +1.66 % | none | none |
+| test | 3 | +1.31 % | +3.57 % | none | none |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `catalogue`, `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Caveats

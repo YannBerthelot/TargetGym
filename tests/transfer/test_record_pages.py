@@ -27,15 +27,33 @@ from target_gym.transfer.report import share
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PAGES = ROOT / "docs" / "transfer"
-#: Records the tree no longer matches, each with the part that moved; they
+#: Records the tree no longer matches, each with the parts that moved; they
 #: wait for a re-record on bob.
-KNOWN_STALE: dict[str, list[str]] = {
+_STALE_BEFORE_V2: dict[str, list[str]] = {
     # 7d59cda1 and 5c1132ec: the hot-meal kiln's line-out march now runs as one
     # compiled executable. Meant to give the same plant; a re-record shows it.
     "cement_kiln": ["hidden"],
-    # The frozen reference now names unstable_cstr-v8 (same fingerprint); the
-    # record ran against the v7 file.
-    "unstable_cstr": ["reference"],
+}
+#: Transfer v2 (audit s2r-2, s2r-3, s2r-11 to s2r-13, s2r-18, s2r-20,
+#: 2026-12-25): the shared operators changed (actuators on the clipped
+#: command, the two-valve dead band, the sensor response, integer fields), so
+#: every record ran on the old ones, and these catalogues changed besides.
+_V2_CATALOGUES = (
+    "compressor_surge", "cstr", "glass_furnace", "overhead_crane", "plane",
+    "plane3d_circle", "plane3d_figure8", "plane3d_heading", "plane3d_racetrack",
+    "plane_energy", "plane_sine", "reactor", "unstable_cstr",
+)  # fmt: skip
+KNOWN_STALE: dict[str, list[str]] = {
+    task: sorted(
+        _STALE_BEFORE_V2.get(task, [])
+        # Records before v2 store no environment version (``env``).
+        + ["env", "operators"]
+        + (["catalogue"] if task in _V2_CATALOGUES else [])
+        # The frozen reference now names unstable_cstr-v8 (same fingerprint);
+        # the record ran against the v7 file.
+        + (["reference"] if task == "unstable_cstr" else [])
+    )
+    for task in report.tasks()
 }
 
 
@@ -159,6 +177,29 @@ def test_a_frozen_tasks_record_names_its_manifests_parts(task):
         assert "v1_parts" not in record
         return
     assert record["v1_parts"] == json.loads(manifest.read_text())["parts"]
+
+
+@pytest.mark.records
+def test_unstable_cstrs_page_names_the_rows_where_the_worst_figure_saturates():
+    # The ceiling is the constant 0 demand's cost: the reactor goes cold and
+    # every second is off grade. A worst plant within 0.1 % of that cost has
+    # nothing left to lose, so its gap cannot rank (audit s2r-14).
+    record = report.load("unstable_cstr")
+    ceiling = record["design"]["null: constant 0.0"]["mean"]
+    worst = {
+        (split, level): record["splits"][split][level]["reference"]["worst"] / ceiling
+        for split in ("dev", "test")
+        for level in ("1", "2", "3")
+    }
+    saturated = sorted(cell for cell, share in worst.items() if share > 0.999)
+    text = re.sub(r"\s+", " ", (PAGES / "unstable_cstr.md").read_text())
+    assert saturated == [("dev", "3"), ("test", "2"), ("test", "3")]
+    shares = {f"{100 * worst[cell]:.1f}" for cell in saturated}
+    assert shares == {"99.9"}
+    assert (
+        "At dev level 3 and test levels 2 and 3 the worst plant is off grade "
+        "99.9 % of the time"
+    ) in text
 
 
 @pytest.mark.records

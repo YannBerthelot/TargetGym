@@ -12,7 +12,7 @@ never binds).
 """
 
 from target_gym.energy.wind_turbine.env import WindTurbineParams
-from target_gym.transfer.catalogues import RANGE
+from target_gym.transfer.catalogues import RANGE, acting_on, graded
 from target_gym.transfer.hidden.wind_turbine import NacelleTFWindTurbine
 from target_gym.transfer.perturbations import Entry
 
@@ -42,7 +42,9 @@ ENTRIES = (
         "11.11 rad/s, its hydraulic fault's 5.83 (zeta 0.6; Mousavi, arXiv "
         "2308.12550, Tables 4.2, 4.6), ROSCO's IEA 15 MW 1.5708 rad/s, zeta 0.707 "
         "(Examples/Tune_Cases/IEA15MW.yaml: https://raw.githubusercontent.com/"
-        "NREL/ROSCO/main/Examples/Tune_Cases/IEA15MW.yaml); S1 models none",
+        "NREL/ROSCO/main/Examples/Tune_Cases/IEA15MW.yaml); S1 models none. "
+        "Level 3 is extrapolated: the IEA 15 MW's actuator on the NREL 5 MW, for "
+        "want of a 5 MW figure",
         splits=("test",),
     ),
     Entry(
@@ -93,6 +95,12 @@ ENTRIES = (
         ".pdf)",
     ),
 )
+
+
+ENTRIES = graded(ENTRIES, extrapolated=("pitch_actuator_lag",))
+
+
+ENTRIES = acting_on(ENTRIES, instrument=("nacelle_transfer_error",))
 
 
 def hidden_env():

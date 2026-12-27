@@ -22,7 +22,15 @@ crown's size and their pace are ours, accepted by the owner (2026-12-08). All ar
 listed in ``UNSOURCED``.
 """
 
-from target_gym.transfer.catalogues import VALVE_DEAD_BAND, VALVE_LEVELS, thirds
+import math
+
+from target_gym.transfer.catalogues import (
+    VALVE_DEAD_BAND,
+    VALVE_LEVELS,
+    acting_on,
+    graded,
+    thirds,
+)
 from target_gym.transfer.hidden.glass_furnace import LocalGlassFurnace
 from target_gym.transfer.perturbations import Entry
 
@@ -68,13 +76,15 @@ ENTRIES = (
     Entry(
         "crown_thimble_delay",
         "generic",
-        "delay",
+        "response",
         0,
-        thirds(195.0),
+        thirds(500.0 / math.log(10.0)),
         "a couple in a triple ceramic tube answers with t50 195 s, t90 500 s "
         "(Endress+Hauser TI00251T, Omnigrad S TAF12T, 'Response time', p. 5: https://"
         "www.lenntech.com/Data-sheets/Endress-Hauser-Omnigrad-S-TAF11-TAF12x-TAF16-EN"
-        "-L.pdf): its half-response time as a delay at level 3",
+        "-L.pdf): at level 3 a first-order response reaching 90 % at the "
+        "published t90 (its 50 % then comes at 150 s, against the published "
+        "195 s)",
     ),
     Entry(
         "canal_pyrometer_bias",
@@ -259,6 +269,23 @@ UNSOURCED = ("fining_reading_bias", "batch_line_bias", "crown_reversal_ripple")
 #: The couples' excursions: the crown's size and both entries' pace, accepted by the
 #: owner (2026-12-08); the floor's size is sourced.
 UNSOURCED += ("floor_couple_excursions", "crown_couple_excursions")
+
+
+ENTRIES = graded(
+    ENTRIES,
+    ours=("fining_reading_bias", "batch_line_bias", "crown_couple_excursions"),
+    weak=("crown_reversal_ripple", "floor_couple_excursions"),
+)
+
+
+ENTRIES = acting_on(
+    ENTRIES,
+    instrument=(
+        "crown_reversal_ripple",
+        "floor_couple_excursions",
+        "crown_couple_excursions",
+    ),
+)
 
 
 def hidden_env():

@@ -17,7 +17,7 @@ it); the slot and the route (the job's definition).
 
 import math
 
-from target_gym.transfer.catalogues import thirds
+from target_gym.transfer.catalogues import graded, thirds
 from target_gym.transfer.catalogues._wingman import (
     AHRS,
     ASE,
@@ -86,6 +86,19 @@ ENTRIES = (
         signed=False,
     ),
     pitch_play(),
+)
+
+
+ENTRIES = graded(
+    ENTRIES,
+    ours=(
+        "pitch_attitude_bias",
+        "bank_attitude_bias",
+        "throttle_lag",
+        "bank_demand_lag",
+        "wake_carried",
+        "pitch_demand_dead_band",
+    ),
 )
 
 

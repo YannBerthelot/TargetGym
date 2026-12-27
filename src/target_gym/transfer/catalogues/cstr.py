@@ -14,6 +14,8 @@ from target_gym.transfer.catalogues import (
     RANGE,
     VALVE_DEAD_BAND,
     VALVE_LEVELS,
+    acting_on,
+    graded,
     iec_60751,
     thirds,
 )
@@ -46,12 +48,12 @@ ENTRIES = (
     Entry(
         "thick_thermowell",
         "generic",
-        "delay",
+        "response",
         0,
         thirds(32.0 / 60.0),
         "a thick-walled well's 45 s against the shipped thin well's 13 s, 63 % "
         "in flowing water [S10, WIKA WP007, Fig. 2, PDF p. 4]; the extra 32 s "
-        "taken as dead time, rounded to whole 15 s steps",
+        "taken as a first-order response in series with the design's",
     ),
     Entry(
         "water_valve_dead_band",
@@ -107,6 +109,12 @@ ENTRIES = (
         signed=False,
     ),
 )
+
+
+ENTRIES = graded(ENTRIES, weak=("feed_turndown",))
+
+
+ENTRIES = acting_on(ENTRIES, actuator=("feed_turndown",))
 
 
 def hidden_env():

@@ -16,10 +16,12 @@ import numpy as np
 import pytest
 
 from target_gym import null_policies as N
+from target_gym import records
 from target_gym.benchmark import task_info
 from target_gym.registry import REGISTRY
 
-TASKS = ["cstr", "hvac", "reactor", "wind_turbine", "distillation"]
+#: Every task with stored null policies (audit tests-8), battery's echo among them.
+TASKS = sorted(n for n in REGISTRY if records.load_row("null_policies", n))
 
 
 def _observations(name, n_steps=6):

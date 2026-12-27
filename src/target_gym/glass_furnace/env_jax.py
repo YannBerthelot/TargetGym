@@ -4,9 +4,9 @@ walks that move it with the valve held, and a reward in money.
 The score is the operator's job (REALITY.md, section 6): fuel at its price; glass charged
 while the canal is under its target, or not fined, is lost to cullet at its price, on the
 pull actually charged, and so are the plates the cold end rejects for the defects the
-tank blocks give off when their temperature rises and for reboil (REALITY.md, section 10). The silica crown's 1620 C is the plant's own override (a known deviation, since
+tank blocks give off when their temperature rises and for reboil (REALITY.md, section 10). The silica crown's 1630 C limit has the plant's own override (a known deviation, since
 no source shows such a protection): a limit control
-trims the valve so the hottest face stays under it, and the agent sees the valve it got.
+trims the valve so the hottest face stays 5 K under it, at 1625 C, and the agent sees the valve it got.
 The refiner's cooling loop holds the canal just above its target, as a plant's local loop
 does, and the agent sees how hard it works.
 

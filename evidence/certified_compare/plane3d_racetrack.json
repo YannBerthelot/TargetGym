@@ -1,0 +1,440 @@
+{
+ "task": "plane3d_racetrack",
+ "episodes": 256,
+ "replicates": 32,
+ "runs": {
+  "mc": {
+   "build_s": 119.11688279709779,
+   "call_s": 44.07849836000241,
+   "scenarios": {
+    "normal": {
+     "mean": 0.6553774422500283,
+     "se": 0.0006643338119513521,
+     "df": 255,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "calm": {
+     "mean": 0.655412157997489,
+     "se": 0.0006497583076390348,
+     "df": 255,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "worst_zone": {
+     "mean": 0.6554570225998759,
+     "se": 0.0007181272207554395,
+     "df": 255,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "moderate_wind": {
+     "mean": 0.6446443737950176,
+     "se": 0.0006639418119137924,
+     "df": 255,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "low_hold_wind": {
+     "mean": 0.6262367756571621,
+     "se": 0.00019259363440948837,
+     "df": 255,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "design_wind_low": {
+     "mean": 0.6221727579832077,
+     "se": 0.00020247134644058853,
+     "df": 255,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "high_hold_wind": {
+     "mean": 0.6457026186399162,
+     "se": 0.0005288940380988807,
+     "df": 255,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    }
+   }
+  },
+  "rqmc": {
+   "build_s": 241.12168436008506,
+   "call_s": 43.86666476400569,
+   "scenarios": {
+    "normal": {
+     "mean": 0.6557975760661066,
+     "se": 0.0002010982439950986,
+     "df": 31,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "calm": {
+     "mean": 0.6557718764524907,
+     "se": 8.747046347046391e-05,
+     "df": 31,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "worst_zone": {
+     "mean": 0.6559946958441287,
+     "se": 0.00042565870168469807,
+     "df": 31,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "moderate_wind": {
+     "mean": 0.6451902356930077,
+     "se": 0.0001737116774185418,
+     "df": 31,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "low_hold_wind": {
+     "mean": 0.6264532355125993,
+     "se": 0.00017587008603441503,
+     "df": 31,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "design_wind_low": {
+     "mean": 0.6223485432565212,
+     "se": 0.00017914452258355822,
+     "df": 31,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "high_hold_wind": {
+     "mean": 0.646019029431045,
+     "se": 0.00015644410866719107,
+     "df": 31,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    }
+   }
+  },
+  "rqmc+anti": {
+   "build_s": 765.92906412296,
+   "call_s": 59.48140574712306,
+   "scenarios": {
+    "normal": {
+     "mean": 0.6566160009242594,
+     "se": 0.00025663887637740983,
+     "df": 31,
+     "episodes": 128,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "calm": {
+     "mean": 0.6566242342814803,
+     "se": 0.0002585145461106741,
+     "df": 31,
+     "episodes": 128,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "worst_zone": {
+     "mean": 0.656721995677799,
+     "se": 0.0002598723282336414,
+     "df": 31,
+     "episodes": 128,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "moderate_wind": {
+     "mean": 0.645779300481081,
+     "se": 0.0002754841457809975,
+     "df": 31,
+     "episodes": 128,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "low_hold_wind": {
+     "mean": 0.6265064696781337,
+     "se": 6.414973597947646e-05,
+     "df": 31,
+     "episodes": 128,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "design_wind_low": {
+     "mean": 0.6224021767266095,
+     "se": 9.838498544817761e-05,
+     "df": 31,
+     "episodes": 128,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    },
+    "high_hold_wind": {
+     "mean": 0.6465135207399726,
+     "se": 0.0002155761306543888,
+     "df": 31,
+     "episodes": 128,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    }
+   }
+  }
+ },
+ "scenarios": {
+  "normal": {
+   "weight": 0.32710280373831774,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 10.913301588972718,
+     "interval": [
+      6.0417141118564,
+      17.619519849645084
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 6.700818017171114,
+     "interval": [
+      3.7096406110715017,
+      10.818467271325492
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 0.6140046586765198,
+     "interval": [
+      0.2997217875983771,
+      1.2578388908504925
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": 0.6052897120206175,
+    "rqmc+anti": 1.7391046241734756
+   },
+   "mc for 1 %": {
+    "episodes": 2.630447878559012,
+    "minutes": 0.0010783686058513321
+   },
+   "pick": "rqmc"
+  },
+  "calm": {
+   "weight": 0.2803738317757009,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 55.17988951941838,
+     "interval": [
+      30.548144801295525,
+      89.08790348752134
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 6.317332154013196,
+     "interval": [
+      3.4973389595273225,
+      10.199329540833684
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 0.11448613270220596,
+     "interval": [
+      0.05588555048213089,
+      0.23453423054852135
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": 0.5486695410534445,
+    "rqmc+anti": 1.733279434223209
+   },
+   "mc for 1 %": {
+    "episodes": 2.5160233112251387,
+    "minutes": 0.001031459536807711
+   },
+   "pick": "rqmc"
+  },
+  "worst_zone": {
+   "weight": 0.04672897196261682,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 2.846293926110874,
+     "interval": [
+      1.5757370984094605,
+      4.595340092104564
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 7.636295105705522,
+     "interval": [
+      4.227530186562349,
+      12.32879455367376
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 2.6828905601255384,
+     "interval": [
+      1.3096329860833809,
+      5.496121305814799
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": 0.6440738622660734,
+    "rqmc+anti": 1.6563705809285805
+   },
+   "mc for 1 %": {
+    "episodes": 3.072941564101826,
+    "minutes": 0.0012597716675376263
+   },
+   "pick": "rqmc+anti"
+  },
+  "moderate_wind": {
+   "weight": 0.18691588785046728,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 14.608378426675511,
+     "interval": [
+      8.087346012774491,
+      23.585219519638038
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 5.808537780095781,
+     "interval": [
+      3.215665249342672,
+      9.377881283627636
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 0.39761687508650156,
+     "interval": [
+      0.19409370742737692,
+      0.8145507726607251
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": 0.7953803801274891,
+    "rqmc+anti": 1.578862362441689
+   },
+   "mc for 1 %": {
+    "episodes": 2.7155612987128666,
+    "minutes": 0.0011132613862704715
+   },
+   "pick": "rqmc"
+  },
+  "low_hold_wind": {
+   "weight": 0.06542056074766356,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 1.1992228788914345,
+     "interval": [
+      0.6639019119549003,
+      1.9361447263701175
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 9.013513445914066,
+     "interval": [
+      4.989972185741871,
+      14.552312861563195
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 7.516128656789961,
+     "interval": [
+      3.668942059313114,
+      15.397405865819403
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": 0.8299477761509225,
+    "rqmc+anti": 1.3285662093752395
+   },
+   "mc for 1 %": {
+    "episodes": 0.24212893233401536,
+    "minutes": 9.926227443074805e-05
+   },
+   "pick": "rqmc+anti"
+  },
+  "design_wind_low": {
+   "weight": 0.018691588785046728,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 1.277379887726271,
+     "interval": [
+      0.7071704223473054,
+      2.0623291772741186
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 4.23515676495794,
+     "interval": [
+      2.3446256097811253,
+      6.8376584371072315
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 3.3155029335059387,
+     "interval": [
+      1.61843799061726,
+      6.792079626043631
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": 0.6502213330466396,
+    "rqmc+anti": 1.019143233669916
+   },
+   "mc for 1 %": {
+    "episodes": 0.2711097423333991,
+    "minutes": 0.00011114313925617009
+   },
+   "pick": "rqmc+anti"
+  },
+  "high_hold_wind": {
+   "weight": 0.07476635514018691,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 11.429281161644077,
+     "interval": [
+      6.327365620725921,
+      18.452568606574943
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 6.019161525702667,
+     "interval": [
+      3.332268684678042,
+      9.717933213492469
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 0.5266439280453246,
+     "interval": [
+      0.2570772995140012,
+      1.0788732706907225
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": 0.5736791516135336,
+    "rqmc+anti": 1.4197933388717507
+   },
+   "mc for 1 %": {
+    "episodes": 1.7175611691713777,
+    "minutes": 0.0007041249737585974
+   },
+   "pick": "rqmc"
+  }
+ }
+}

@@ -184,8 +184,11 @@ def test_kl_ordered_weather_is_unbiased_and_tighter_on_hvac():
     mc = certified.value("hvac", ref, "normal", method="mc", episodes=4096)
     assert abs(a.mean - mc.mean) < 4 * np.hypot(a.se, mc.se)
     # Tighter, but not by the 27 to 58x the study measured with instruments off:
-    # as scored, 19 other noise draws a step carry most of what is left (bob,
-    # 2026-12-03: 1.7x in se at 128 episodes).
+    # as scored, 19 other noise draws a step carry most of what is left. At
+    # this budget (128 episodes, 8 replicates) bob measured 1.7x in se, 2.9x in
+    # variance (2026-12-03); at 1 024 episodes and 32 replicates the variance
+    # gain is 20 [10, 42] on normal days (evidence/certified_compare/hvac.json):
+    # an RQMC gain grows with the episodes.
     assert a.se < p.se
 
 

@@ -102,8 +102,8 @@ Each tag comes from the task's PHYSICS.md (line numbers in brackets).
 | `wind_turbine` | disturbance, economic, safety | The rotor-effective wind is hidden in turbulence (87); an imbalance price (198); trips on over- and under-speed (107). |
 | `battery` | none | Extra since 2026-11-15 (owner's decision): it failed acceptance (J2), so it is in no aggregate. Its reason is in `energy/battery/PHYSICS.md`, Status. |
 | `plane` | economic, disturbance | What the cruise costs is its fuel and time by the cost index (666); the gusts are hidden, which is the point (180), in a turbulence zone, severe turbulence or a mountain wave (Amendment 5). |
-| `plane_energy` | moving target, coupling | A ladder of altitudes with airspeed scored too, which removes the spare degree of freedom (193, 194). |
-| `plane_sine` | moving target | A sinusoid, as a frequency probe (193). |
+| `plane_energy` | none | Extra since 2026-11-08 (owner's decision), re-opened for a build on 2026-12-06 and parked on 2026-12-07: once its reference levels off as AIM asks it is solved as scored, so it is in no aggregate. Its reason is in `plane/EXTRA.md`. |
+| `plane_sine` | none | Extra since 2026-11-08 (owner's decision): no duty follows a periodic altitude, so it is in no aggregate. Its reason is in `plane/EXTRA.md`. |
 | `plane3d_heading` | coupling | Banking costs lift: altitude and heading share the controls. |
 | `plane3d_circle` | none | Extra since 2026-11-24 (owner's decision): no airliner duty, and solved after its wings-level start, so it is in no aggregate. Its reason is in `plane3d/PHYSICS.md`, Status. |
 | `plane3d_racetrack` | moving target, economic, disturbance | A pattern of legs and turns (167); what the hold costs is the fuel it burns (171); steady winds of 30 to 67 kt and a turbulence zone (578 to 584). |

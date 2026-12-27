@@ -1,0 +1,86 @@
+{
+ "task": "plane3d_circle",
+ "episodes": 256,
+ "replicates": 32,
+ "runs": {
+  "mc": {
+   "build_s": 16.487868278985843,
+   "call_s": 3.1130131520330906,
+   "scenarios": {
+    "normal": {
+     "mean": 4.525647095404565,
+     "se": 0.037492534694723564,
+     "df": 255,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    }
+   }
+  },
+  "rqmc": {
+   "build_s": 36.74145600409247,
+   "call_s": 3.181955619947985,
+   "scenarios": {
+    "normal": {
+     "mean": 4.545107113197446,
+     "se": 0.01076392848723667,
+     "df": 31,
+     "episodes": 256,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    }
+   }
+  },
+  "rqmc+anti": {
+   "build_s": 94.86883495096117,
+   "call_s": 3.688922991976142,
+   "scenarios": {
+    "normal": {
+     "mean": 4.560139399021864,
+     "se": 0.0224695693900113,
+     "df": 31,
+     "episodes": 128,
+     "rollouts": 256,
+     "trip_rate": 0.0
+    }
+   }
+  }
+ },
+ "scenarios": {
+  "normal": {
+   "weight": 1.0,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 12.132435650787984,
+     "interval": [
+      6.716639056014151,
+      19.587811170691083
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 2.784197920897291,
+     "interval": [
+      1.541360122026081,
+      4.495086123356012
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 0.22948383993419005,
+     "interval": [
+      0.11202082224957807,
+      0.47011646346971275
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": 0.49888424455790475,
+    "rqmc+anti": 0.7891154188170689
+   },
+   "mc for 1 %": {
+    "episodes": 175.6985587610084,
+    "minutes": 0.03560884923283059
+   },
+   "pick": "rqmc"
+  }
+ }
+}

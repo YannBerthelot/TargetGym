@@ -96,8 +96,9 @@ class CSTRParams(EnvParams):
     #: it, short of its limit [S13, pp. 436, 438].
     valve_rest: float = 0.95
     #: The interlock cuts the feed on high temperature [S3, PDF p. 38]. Ours,
-    #: no PARSEX figure: 75 C, 17 K above the setpoint, short of the 81 C an
-    #: adiabatic rise from the feed reaches, so a runaway trips it.
+    #: no PARSEX figure: 75 C, 17 K above the setpoint, well short of the about
+    #: 95 C an uncooled reactor heads to from the 24 C feed (adiabatic rise
+    #: 71.8 K at full conversion), so a runaway trips it.
     T_trip: float = 348.15  # K
 
     # ---- Episode (rules 17 and 20) ----

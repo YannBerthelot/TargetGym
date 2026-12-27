@@ -1,0 +1,302 @@
+{
+ "task": "boiler_drum",
+ "episodes": 1024,
+ "replicates": 32,
+ "runs": {
+  "mc": {
+   "build_s": 34.40400670119561,
+   "call_s": 2.7605099158827215,
+   "scenarios": {
+    "normal": {
+     "mean": 0.0,
+     "se": 0.0,
+     "df": 1023,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "industrial_swing": {
+     "mean": 1.2911832596031615e-05,
+     "se": 6.64797505138295e-07,
+     "df": 1023,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "low_load": {
+     "mean": 0.0,
+     "se": 0.0,
+     "df": 1023,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "id_fan_runback": {
+     "mean": 0.032853690368028765,
+     "se": 0.0004107363434032016,
+     "df": 1023,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "feed_pump_trip": {
+     "mean": 0.00030885360444443677,
+     "se": 3.999959585728143e-06,
+     "df": 1023,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    }
+   }
+  },
+  "rqmc": {
+   "build_s": 36.89506886410527,
+   "call_s": 2.825941883958876,
+   "scenarios": {
+    "normal": {
+     "mean": 0.0,
+     "se": 0.0,
+     "df": 31,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "industrial_swing": {
+     "mean": 1.2936115072488606e-05,
+     "se": 1.5909244951038255e-07,
+     "df": 31,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "low_load": {
+     "mean": 0.0,
+     "se": 0.0,
+     "df": 31,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "id_fan_runback": {
+     "mean": 0.032657120445037435,
+     "se": 0.00014314890953740246,
+     "df": 31,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "feed_pump_trip": {
+     "mean": 0.00030663230239724726,
+     "se": 1.4348781799839374e-06,
+     "df": 31,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    }
+   }
+  },
+  "rqmc+anti": {
+   "build_s": 66.785275550792,
+   "call_s": 3.079468782991171,
+   "scenarios": {
+    "normal": {
+     "mean": 0.0,
+     "se": 0.0,
+     "df": 31,
+     "episodes": 512,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "industrial_swing": {
+     "mean": 1.3153378663417802e-05,
+     "se": 2.364727521942963e-07,
+     "df": 31,
+     "episodes": 512,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "low_load": {
+     "mean": 0.0,
+     "se": 0.0,
+     "df": 31,
+     "episodes": 512,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "id_fan_runback": {
+     "mean": 0.03265598329198838,
+     "se": 0.000310146686416335,
+     "df": 31,
+     "episodes": 512,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "feed_pump_trip": {
+     "mean": 0.0003071287414542212,
+     "se": 2.2664445223881045e-06,
+     "df": 31,
+     "episodes": 512,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    }
+   }
+  }
+ },
+ "scenarios": {
+  "normal": {
+   "weight": 0.699632692836261,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": null,
+     "interval": null,
+     "note": "fast error is 0"
+    },
+    "rqmc+anti over mc": {
+     "estimate": null,
+     "interval": null,
+     "note": "fast error is 0"
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": null,
+     "interval": null,
+     "note": "fast error is 0"
+    }
+   },
+   "z vs mc": {
+    "rqmc": 0.0,
+    "rqmc+anti": 0.0
+   },
+   "pick": "mc"
+  },
+  "industrial_swing": {
+   "weight": 0.09994752754803728,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 17.461422657518415,
+     "interval": [
+      9.824369029512791,
+      27.422954426523855
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 7.903447085940414,
+     "interval": [
+      4.446738521850835,
+      12.412268662248213
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 0.45262331947147527,
+     "interval": [
+      0.22094469236295017,
+      0.9272359844373934
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": 0.03552309727746202,
+    "rqmc+anti": 0.34232591226739906
+   },
+   "mc for 1 %": {
+    "episodes": 27145.818755359247,
+    "minutes": 0.24393327424780067
+   },
+   "pick": "rqmc"
+  },
+  "low_load": {
+   "weight": 0.19989505509607455,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": null,
+     "interval": null,
+     "note": "fast error is 0"
+    },
+    "rqmc+anti over mc": {
+     "estimate": null,
+     "interval": null,
+     "note": "fast error is 0"
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": null,
+     "interval": null,
+     "note": "fast error is 0"
+    }
+   },
+   "z vs mc": {
+    "rqmc": 0.0,
+    "rqmc+anti": 0.0
+   },
+   "pick": "mc"
+  },
+  "id_fan_runback": {
+   "weight": 0.00017490817320906524,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 8.232849508066545,
+     "interval": [
+      4.632071127197802,
+      12.929591207330873
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 1.7538480887250079,
+     "interval": [
+      0.9867724516662566,
+      2.7543973450206334
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 0.21303050505254437,
+     "interval": [
+      0.10398924973136428,
+      0.4364104578134525
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": -0.45191956644067854,
+    "rqmc+anti": -0.38413606028800235
+   },
+   "mc for 1 %": {
+    "episodes": 1600.5081943272328,
+    "minutes": 0.014382222463840744
+   },
+   "pick": "rqmc"
+  },
+  "feed_pump_trip": {
+   "weight": 0.0003498163464181305,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 7.7710757796883705,
+     "interval": [
+      4.372262083874071,
+      12.204381116661185
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 3.114734410840351,
+     "interval": [
+      1.7524517263684727,
+      4.89165295832428
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 0.40081122603146935,
+     "interval": [
+      0.1956530059797788,
+      0.821094662503949
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": -0.5227164334158464,
+    "rqmc+anti": -0.3751790734919375
+   },
+   "mc for 1 %": {
+    "episodes": 1717.5358673825187,
+    "minutes": 0.015433837216125242
+   },
+   "pick": "rqmc"
+  }
+ }
+}

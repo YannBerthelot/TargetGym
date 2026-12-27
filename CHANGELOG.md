@@ -9,11 +9,124 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking.** `transfer.evaluate`'s `saving` is now an estimate over the
+  plant family, with a Student t interval on the plants' degrees of freedom
+  (`mean`, `se`, `df`, `low`, `high`), where the saving was a `(saving,
+  low, high)` tuple. Each plant's row gains `saving`, paired with the reference on that
+  plant, and the report gains `saving_conditional`, `saving_median`,
+  `saving_worst` and `trips` (the worst plant in that plant's worst
+  scenario). Upgrade
+  note: `saving, low, high = report["saving"]` becomes `s =
+  report["saving"]` with `s.mean`, `s.low` and `s.high` (#439).
+- **Breaking (recorded results).** Transfer v2 plants: an actuator error acts
+  on the clipped command, the reactor's dilution and boration valves each
+  have a dead band, a sensor lag is a first-order response, an integer field
+  rounds to whole steps, the crane's dev plants carry the rigging, and
+  unstable_cstr's pressure entry is left out. Every transfer record made
+  before v2 reads stale, by name, until the v2 re-record, and a record now
+  names the environment version the record ran on (#435, #440). Upgrade
+  note: a hidden-plant number quoted from 0.9 does not carry over; run the
+  number again on this version.
+
+- `certified.gap(task, policy, scenario, plant=plant)` takes the plant by
+  name, as `certified.value` does. The 0.9 form `gap(task, policy, plant,
+  scenario)` still runs, with a DeprecationWarning.
+- `certified.AUTO` is set from measured comparisons
+  (`evidence/certified_compare`); `wind_turbine`'s default is now `"mc"`, so
+  its value carries a standard error. Defaults also move on `plane`,
+  `plane3d_racetrack`, `battery`, `boiler_drum`, `unstable_cstr`,
+  `glass_furnace` and `ph_neutralization`'s bad_day. Upgrade note: a value
+  on `method="auto"` for these tasks runs another estimator than in 0.9; pass
+  the 0.9 method by name to reproduce a 0.9 number.
+- RQMC values draw each replicate from its own block of seeds, so a suite's
+  error comes from aligned per-replicate sums; RQMC numbers differ from 0.9's
+  within their error.
+
+- `certified` refuses calls it cannot answer correctly (ValueError): a
+  `seed` outside `[0, certified.MAX_SEED]` (42 848, past which keys wrap at
+  2^32), `start_value` on a task whose edge charge is credited, params with
+  `continuing=False` in the state values and the `Evaluator`, a ratio
+  over a denominator of 0, `start_value` with `charge=False`, and
+  `sample(draws=)` given a log that holds fixed a reset draw the run uses.
+- `certified.across` takes its `df` by Welch-Satterthwaite over the spread
+  between plants and the shared noise, no longer the number of plants less
+  one. Upgrade note: family intervals widen where the shared noise dominates
+  on few blocks (a recorded family interval changes at its next re-record).
+- `certified.differential` warns before the scored window's start, where a
+  critic trained on the reward counts steps the state value leaves out.
+
+### Added
+
+- `transfer.randomized(task, level=1)` draws dev-split plants inside
+  `jax.jit` and `jax.vmap`, for training on randomised plants while the test
+  plants stay held out; the test split's figures are labelled exploratory
+  until a fixed confirmation (#440).
+- `transfer.evaluate` reports `shared`, the noise the plants share against
+  the spread between them, and `saturated`, where three or more plants share
+  one saving; `scripts/record_transfer.py claims`, `beacon` and `confirm`
+  run the confirmation of the test split by claims judged with Holm's
+  procedure on a seed from a public drand round (#444, #446).
+
+- `episodes={scenario: n}` in `certified.value`, `gap` and `Evaluator`.
+- `certified.combine`, `certified.ratio` and `certified.across`: sums,
+  ratios (a saving is `1 - ratio`) and family means over sampled plants, with
+  aligned standard errors and degrees of freedom.
+- `certified.joint_draws` and `certified.sample(..., draws=)`: one design
+  run pairs with every plant under RQMC, plants that keep the reset reading
+  included.
+- `charge=False` in `certified.value_at`, `values_at` and `StateEvaluator`:
+  the remaining scored cost without the edge charge, which a critic trained
+  on the reward sees.
+- `certified.across_parts(values)`: a family mean's error split into the
+  spread between plants and the noise they share.
+- `certified.episode_key(state)`: a key of the episode's own for a policy
+  that draws action noise, read in the policy's `start`.
+- `Value.weights`: the weights a suite gave its scenarios. Two suites that
+  mix MC and RQMC scenarios (glass_furnace, battery) now pair scenario by
+  scenario in `combine` and `ratio`, so their error is smaller and still
+  valid.
+
+- A frozen task whose tree moved is frozen as the task's next version with
+  `scripts/freeze_v1.py <task> --next-version`, in
+  `src/target_gym/data/v1/<task>-v<n>.json`. The new version retires the old
+  one: `gymnasium.make` on the retired ID raises `target_gym.v1.TaskRetired`.
+  The error names the new ID and the release line (for example target-gym 0.9.x)
+  that still runs the old one. The retired manifest stays as the record of what
+  the retired ID ran. `v1.frozen()` lists the current version of each task, and
+  `v1.superseded()` lists the retired manifests.
+
 ### Fixed
+
+- `transfer.evaluate` and `scripts/record_transfer.py` pair each hidden
+  plant with the design model under RQMC when a plant's memory keeps the
+  reset reading (every level-1 plant of cstr and overhead_crane failed);
+  a policy run on the host runs the design and each plant once; and
+  `transfer.evaluate` reports `saving_note` instead of failing when the
+  reference costs exactly 0 on a plant (#441).
+
+- An antithetic pair mirrors its first reading too, so a reading held across
+  steps keeps one draw in both rollouts.
+- A reset draw counts as observation-only only if moving it leaves the reset
+  state unchanged; under RQMC a hidden plant pairs with the design model on
+  the draws inert on both.
 
 - `overhead_crane` renders its clip, and `env.save_video` works on it. Every
   environment now takes `save_video` from `RegistryExperts`, which no
   fingerprint hashes, so `overhead_crane-v1` is unchanged.
+- `wind_turbine`'s oracle now keeps the overspeed supervisor under the supervisor's level in
+  an extreme gust (#377). The oracle's limit row reads the supervisor's whole
+  rule: the run-on look-ahead next to the speed-and-acceleration margin. The
+  row's look-ahead sizes the design gust by the run's own turbulence intensity,
+  where the planner's zeroed copy had assumed no gust could come. The plant
+  and `wind_turbine-v1` are unchanged. The observation-only MPC line uses the
+  same row, so wind's MPC line and wind's room move at the re-record that follows
+  the record-digest migration, and the room is re-published then.
+- `score_policy` reported `plane3d_racetrack`'s altitude band as RVSM's +-65 ft.
+  The hold flies below RVSM airspace and has scored the ACS holding band of
+  +-100 ft since `plane3d_racetrack-v8`, so the report now gives +-100 ft. The
+  band is a report and moves no score or record.
 
 ## [0.9.0] - 2026-12-22 (beta)
 

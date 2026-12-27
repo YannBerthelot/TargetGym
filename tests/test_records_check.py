@@ -23,7 +23,7 @@ RECORD_CHECKS: dict[str, set[str]] = {
     },
     "tests/certified/test_seed_set.py": {
         "test_the_seed_set_value_is_the_records",
-        "test_wind_turbines_auto_value_is_its_record",
+        "test_wind_turbines_auto_value_is_mc_and_its_seed_set_value_its_record",
     },
     "tests/pc_gym/ph_neutralization/test_ph_capacity.py": {
         "test_draining_the_tanks_at_the_episodes_end_never_pays",
@@ -41,6 +41,7 @@ RECORD_CHECKS: dict[str, set[str]] = {
         "test_cstrs_lines_are_the_baselines_on_its_card",
         "test_score_policy_on_a_scored_task_is_the_charters_comparison",
         "test_the_reference_against_itself_saves_nothing_and_ties_every_seed",
+        "test_the_result_keeps_every_episode_it_read",
         "test_the_scenario_table_adds_up_to_the_headline",
     },
     "tests/test_v1_freeze.py": {

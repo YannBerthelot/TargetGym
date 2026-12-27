@@ -13,15 +13,18 @@ On the design model the path band reads the true position. The figure-8 climbs a
 | Entry | Kind | What it changes | Level 1 | Level 2 | Level 3 | Unit | Splits | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `altimeter_bias` | deviation | Shift of `altimeter_error` | ±8.128 | ±16.26 | ±24.38 | m | dev, test | a group's mean altimetry system error "should not exceed 80 ft" (FAA AC 91-85B, App. A, A.5.2.1: [faa.gov](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_91-85B.pdf)); 14 CFR 91 App. G |
-| `static_port_delay` | generic | Extra delay on the height (obs 2) | 0.6667 | 1.333 | 2 | s | dev, test | weak: a lag can's "one to two second delay in the static pressure measurement" (US 5,349,347, [patents.google.com](https://patents.google.com/patent/US5349347A/en)); NASA TN D-7819, "several seconds at high altitudes" (YF-12A); no airliner figure |
+| `static_port_delay` | generic | First-order response on the height (obs 2) | 0.6667 | 1.333 | 2 | s (time constant) | dev, test | weak: a lag can's "one to two second delay in the static pressure measurement" (US 5,349,347, [patents.google.com](https://patents.google.com/patent/US5349347A/en)); NASA TN D-7819, "several seconds at high altitudes" (YF-12A); no airliner figure; taken as a first-order response of up to 2 s, the lag can's |
 | `gps_noise_x` | generic | Extra noise on the x offset to the curve (obs 12) | 1.088 | 2.177 | 3.265 | m | dev, test | "<= 8 m 95% Horizontal Error" (GPS SPS Performance Standard, 5th ed., 2020, Table 3.8-3: [gps.gov](https://www.gps.gov/sites/default/files/2025-07/2020-SPS-performance-standard.pdf)), 8 / 2.45 m an axis |
 | `gps_noise_y` | generic | Extra noise on the y offset to the curve (obs 13) | 1.088 | 2.177 | 3.265 | m | dev, test | as `gps_noise_x` |
 | `pitch_attitude_bias` | generic | Bias on the pitch (obs 4) | ±0.0002909 | ±0.0005818 | ±0.0008727 | rad | dev, test | weak: "Attitude 0.05 degree 2 sigma" (Honeywell Laseref VI, a flight-inspection unit: [honeywellaerospace.com](https://www.honeywellaerospace.com/us/en/learn/products/sensors/laseref-vi-micro-inertial-reference-system-special-missions)); no figure for the A320's own IRS |
 | `bank_attitude_bias` | generic | Bias on the bank (obs 6) | ±0.0002909 | ±0.0005818 | ±0.0008727 | rad | dev, test | as `pitch_attitude_bias` |
 | `bank_demand_rate` | generic | Rate limit on the bank demand | 2 | 4 | 6 | s, full stroke | dev, test | roll at a "maximum rate of 15 deg/second when the sidestick is at the stop" (A320 FCOM, quoted by NTSB DCA19LA134: [ntsb.gov](https://data.ntsb.gov/Docket/Document/docBLOB?ID=10016489&FileExtension=pdf&FileName=DCA19LA134+-+Ops+HP+Group+Factual+-+FINAL-Rel.pdf)): the demand's 90 deg in 6 s |
 | `pitch_demand_dead_band` | generic | Dead band on the pitch demand | 0.003333 | 0.006667 | 0.01 | of span | test only | ours, not sourced: 0.3 deg of play between the autopilot's command and the elevator; FAA AC 25.629-1C treats freeplay qualitatively (accepted for the racetrack, owner 2026-12-06; for this task, the owner's to accept) |
-| `static_port_delay_dz` | generic | Extra delay on the vertical offset to the curve (obs 14), drawn with `static_port_delay` | 0.6667 | 1.333 | 2 | s | dev, test | as `static_port_delay`: the lag delays every reading taken from the altimeter (pilot, 2026-12-08) |
-| `static_port_delay_distance` | generic | Extra delay on the distance to the curve (obs 19), drawn with `static_port_delay` | 0.6667 | 1.333 | 2 | s | dev, test | as `static_port_delay_dz` |
+| `passenger_mass` | spread | Scale of `initial_mass`, under-declared passengers and bags | 0.003667 | 0.007333 | 0.011 | of the mass | dev, test | EASA, Passenger and baggage masses survey (NEA, 2009): adults 86 kg against the 84 kg standard, European checked bags 16 kg against 13 kg ([www.easa.europa.eu](https://www.easa.europa.eu/sites/default/files/dfu/Weight%20Survey%20R20090095%20Final.pdf)); on 180 passengers about 0.8 t, 1.1 % of 73.5 t, under-declared |
+| `airframe_drag` | spread | `cd0` within 0.02 to 0.02026 | 1/3 of the way | 2/3 of the way | the range | - | dev, test | Boeing (D. Anderson), ICAO workshop 2002: 'Total Airframe Drag Deterioration ~ 0.65%' in service ([web.archive.org](https://web.archive.org/web/20220503184916/https://www.icao.int/Meetings/EnvironmentalWorkshops/Documents/2002-Workshop-OperationalMeasures-for-FuelEmissionsReduction/dave_anderson.pdf)); as zero-lift drag, about half the drag near green dot, 1.3 % |
+| `empty_mass_growth` | spread | Scale of `initial_mass`, operating empty weight grown in service | 0.0019 | 0.0038 | 0.0057 | of the mass | test only | Boeing (D. Anderson), ICAO workshop 2002, as above: operating empty weight grows 0.1 to 0.2 % a year, near 1 % after 5 years; 1 % of an A320's 42 t empty mass is 0.57 % of 73.5 t |
+| `static_port_delay_dz` | generic | First-order response on the vertical offset to the curve (obs 14), drawn with `static_port_delay` | 0.6667 | 1.333 | 2 | s (time constant) | dev, test | as `static_port_delay`: the lag delays every reading taken from the altimeter (pilot, 2026-12-08) |
+| `static_port_delay_distance` | generic | First-order response on the distance to the curve (obs 19), drawn with `static_port_delay` | 0.6667 | 1.333 | 2 | s (time constant) | dev, test | as `static_port_delay_dz` |
 
 The static port's delay is accepted as weakly sourced at 0 to 2 s (owner, 2026-12-08, "Accept, noted as weak"). No public source gives an airliner figure: the certified one would sit in ARINC 706, SAE AS8002 or MIL-P-26292, all paywalled. Modern airliners carry air data modules mounted beside their probes, so they likely lag less than the lag can the figure comes from, and the gaps the delay drives on this page are upper estimates.
 
@@ -30,25 +33,33 @@ The static port's delay is accepted as weakly sourced at 0 to 2 s (owner, 2026-1
 
 `data/transfer/plane3d_figure8.json` (commit `7a00de9b`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `auto` (`certified.AUTO`'s pick for each scenario), 128 episodes a scenario, 8 replicates where the pick is RQMC. On the design model the reference costs 0.6098 ± 0.0044 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+### The catalogue
+
+Dev plants carry instrument, actuator and dynamics errors; test plants carry the same classes, with entries dev never shows. 7 of 13 entries rest on a published figure for this case; weak (a figure for a nearby case): `static_port_delay`, `pitch_attitude_bias`, `bank_attitude_bias`, `static_port_delay_dz` and `static_port_delay_distance`; ours (a judgment, no figure found): `pitch_demand_dead_band`.
+
+### The reference on the plants
+
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +0.90 % | +5 529 % | 0.00 % | none |
-| dev | 2 | +5 532 % | +5 534 % | 0.00 % | none |
-| dev | 3 | +5 538 % | +22 189 % | 0.00 % | none |
-| test | 1 | +1.71 % | +2.23 % | 0.00 % | none |
-| test | 2 | +5 534 % | +5 538 % | 0.00 % | none |
-| test | 3 | +5 540 % | +5 552 % | 0.00 % | none |
+| dev | 1 | +0.90 % | +5 529 % | none | none |
+| dev | 2 | +5 532 % | +5 534 % | none | none |
+| dev | 3 | +5 538 % | +22 189 % | none | none |
+| test | 1 | +1.71 % | +2.23 % | none | none |
+| test | 2 | +5 534 % | +5 538 % | none | none |
+| test | 3 | +5 540 % | +5 552 % | none | none |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `catalogue`, `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why
 
-An altimeter drift (the flight levels are flown on the standard setting, so no QNH change reaches the reading); a slower engine (the design engine takes the certification's 5 s from flight idle to 95 % thrust, 14 CFR 33.73(b)); the mass and drag spreads the racetrack runs beside its catalogue (`plane3d_racetrack.PARAMETERS`); the airspeed system's errors (the figure-8 reads no airspeed and scores none). The GNSS noise reaches the offset to the curve, not the distance (observation 19): a reading the design model works out from the position is perturbed where it is read, as on the racetrack's guidance channels. The static port's lag is the exception: it delays every reading taken from the altimeter, so it reaches the height, the offset's vertical part and the distance together, with one draw (pilot, 2026-12-08).
+An altimeter drift (the flight levels are flown on the standard setting, so no QNH change reaches the reading); a slower engine (the design engine takes the certification's 5 s from flight idle to 95 % thrust, 14 CFR 33.73(b)); the airspeed system's errors (the figure-8 reads no airspeed and scores none). The GNSS noise reaches the offset to the curve, not the distance (observation 19): a reading the design model works out from the position is perturbed where it is read, as on the racetrack's guidance channels. The static port's lag is the exception: it delays every reading taken from the altimeter, so it reaches the height, the offset's vertical part and the distance together, with one draw (pilot, 2026-12-08).
 
 ## The record
 

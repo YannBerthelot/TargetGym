@@ -27,20 +27,28 @@ Observations: 0 drum level (m), 1 drum pressure (bar), 2 steam flow (kg/s). Acti
 
 `data/transfer/boiler_drum.json` (commit `f133cb45`) holds the reference's certified value on the design model and on every plant, eight per split and level: method `auto` (`certified.AUTO`'s pick for each scenario), 256 episodes a scenario, 8 replicates where the pick is RQMC. On the design model the reference costs 7.091e-06 ± 4.6e-08 a step. A gap is a plant's cost less the design model's on the same random numbers, as a share of that design value; the worst plant is the worst of the eight.
 
-| Split | Level | Median gap | Worst plant's gap | Mean trip rate | Plants that trip |
+### The catalogue
+
+Dev plants carry instrument, actuator and dynamics errors; test plants carry the same classes, with entries dev never shows. 7 of 7 entries rest on a published figure for this case.
+
+### The reference on the plants
+
+| Split | Level | Median gap | Worst plant's gap | Worst trip rate | Plants that trip |
 | --- | --- | --- | --- | --- | --- |
-| dev | 1 | +1 027 % | +2 572 % | 0.00 % | none |
-| dev | 2 | +17 637 % | +33 217 % | 1.7e-05 % | 1 of 8, in 0.00014 % of episodes |
-| dev | 3 | +36 587 % | +60 356 % | 5.1e-05 % | 1 of 8, in 0.00041 % of episodes |
-| test | 1 | +426 % | +1 349 % | 0.00 % | none |
-| test | 2 | +8 627 % | +33 261 % | 0.00 % | none |
-| test | 3 | +20 880 % | +60 326 % | 3.4e-05 % | 2 of 8, in 0.00014 % of episodes |
+| dev | 1 | +1 027 % | +2 572 % | none | none |
+| dev | 2 | +17 637 % | +33 217 % | 0.39 % on plant 2 in `feed_pump_trip` | 1 of 8, in 0.00014 % of episodes |
+| dev | 3 | +36 587 % | +60 356 % | 1.2 % on plant 2 in `feed_pump_trip` | 1 of 8, in 0.00041 % of episodes |
+| test | 1 | +426 % | +1 349 % | none | none |
+| test | 2 | +8 627 % | +33 261 % | none | none |
+| test | 3 | +20 880 % | +60 326 % | 0.39 % on plant 0 in `feed_pump_trip` | 2 of 8, in 0.00014 % of episodes |
+
+Test-split figures are exploratory until the confirmation on a fresh test seed ([the track page](../transfer-track.md#the-test-results-are-exploratory-for-now)).
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
 Lines in the record: `expert`, `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `nothing`, `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record matches the catalogue, hidden plants and reference the tree holds (`transfer.report.stale`).
+The record is stale: `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why
