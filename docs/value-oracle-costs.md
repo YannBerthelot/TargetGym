@@ -654,29 +654,34 @@ from target_gym import certified
 policy = tg.make_reference("cstr")
 ev = certified.Evaluator("cstr", policy, None, scenarios=["normal"], episodes=64)
 means, ses, df = [], [], 0
-for seed in range(50):
+for seed in range(60):
     v = ev(None, seed=seed)["design"]
     means.append(v.mean)
     ses.append(v.se)
     df += v.df  # independent calls: the calls' degrees of freedom add up
     mean, se = np.mean(means), np.sqrt(np.sum(np.square(ses))) / len(ses)
-    if len(means) >= 2 and se <= 0.001 * abs(mean):  # 0.1 % of the value
+    if len(means) >= 30 and se <= 0.001 * abs(mean):  # 0.1 % of the value
         break
 half = stats.t.ppf(0.975, df) * se
 print(f"{mean:.5f} +- {half:.5f} (95 %) after {len(means)} calls of 64 episodes")
+# At least 30 calls: an exploratory guard measured on cstr only (see below).
 ```
 
 Stopping on an estimated error favours calls whose error came out small by
 chance. How large that selection effect is has not been measured here and is
-an open question, and asking for at least two calls is a guard, not a measured
-bound. The pooled degrees of freedom, 7 per call, also assume that each call's
-error scatters as 7 degrees of freedom imply. On cstr the RQMC errors scatter
-about 2.1 times more (the `se_spread` above), a scatter worth about 1.6 degrees
-of freedom per call. At the roughly 27 calls this example takes on cstr, the
-multiplier on the nominal 189 degrees of freedom is 1.97 against 2.02 on the
-roughly 44 the scatter implies, an interval about 2 % too narrow. At two calls
-the gap is large: 2.14 against 3.05. That correction is exploratory, read from
-calls of 256 episodes.
+an open question.
+
+The example waits for at least 30 calls before stopping. The pooled degrees of
+freedom, 7 per call, assume that each call's error scatters as 7 degrees of
+freedom imply. On cstr the RQMC errors scatter about 2.1 times more (the
+`se_spread` above), a scatter worth about 1.6 degrees of freedom per call.
+After two calls, the multiplier on the nominal 14 degrees of freedom is 2.14,
+where about 3.05 is right, so an interval stopped after two calls would be
+about 30 % too narrow. The gap shrinks as calls add up: about 7 % at 8 calls,
+3 % at 20 and 2 % at 30. A minimum of 30 calls keeps the interval within 2 %
+of the right width. That guard is exploratory and measured on cstr only, from
+calls of 256 episodes. On another task, check the errors' scatter (`se_spread`
+in the data file) before lowering the minimum.
 
 ### Evaluate on hidden plants
 
