@@ -112,6 +112,13 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Fixed
 
+- A checkpointed host episode of a reference built from closures (cstr, hvac,
+  battery, boiler_drum, ph_neutralization and glass_furnace) no longer crashes at
+  the episode's first save. The reference's controller held the controller's step
+  closure as a static field, so the save pickled the controller whole and failed.
+  The save now keeps an unpicklable value through the value's parts, and the
+  episode resumes bit-identical. A save that still holds something unpicklable raises
+  `checkpoint.CannotSave`, naming the part that fails.
 - `certified`'s refusals name what to pass: an unknown method lists every
   form `value` takes (`'mc'` or `'rqmc'`, with `'+anti'` or `'+kl'`,
   `'seed_set'`, `'auto'`), and an RQMC count that does not split into nets
