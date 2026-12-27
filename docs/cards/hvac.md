@@ -22,21 +22,17 @@ The cost is in EUR, averaged over steps 288 to 960 of each episode, charged once
 
 The reference is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `847ed54820` (hvac-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds) and of 900 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `8579dcba7d` (hvac-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.007041. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds) and of 12 for MPC on the observation (its 4 seeds).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | `shoulder_season` | `cold_snap` | Trips |
 |---|---|---|---|---|---|---|---|
-| Doing nothing (actuators held) | 0.009073 | -34.2 % | [-69.4 %, +2.3 %] | -37.3 % | -38.3 % | -23.7 % | 0 |
-| Expert (the frozen reference) | 0.006759 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 0.005374 | +20.5 % | [+16.5 %, +24.4 %] | +18.8 % | +47.8 % | +9.7 % | 0 |
-| PPO, 30 runs | 2.299 | -33913.7 % | [-50824.2 %, -19299.1 %] | -4856.8 % | -204280.9 % | -17007.1 % | 0 |
-| SAC, 30 runs | 0.08043 | -1089.9 % | [-2244.7 %, -396.9 %] | -18.7 % | -6615.6 % | -889.6 % | 0 |
+| Doing nothing (actuators held) | 0.009306 | -29.1 % | [-67.6 %, +11.1 %] | -26.5 % | -55.2 % | -18.4 % | 0 |
+| Expert (the frozen reference) | 0.007208 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 0.005466 (seeds 200 to 203) | +22.4 % | [+14.3 %, +31.6 %] | +19.7 % | +45.1 % | +14.4 % | 0 |
+| PPO, 30 runs | not recorded | | | | | | |
+| SAC, 30 runs | not recorded | | | | | | |
 
-PPO trained 30 runs of 204,800 steps in 188 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
-
-SAC trained 30 runs of 204,800 steps in 10303.7 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
-
-The record does not name the Python and the JAX its lines ran on.
+Every line was recorded on Python 3.13.18 and JAX 0.6.2.
 
 The room, the best line's saving over the reference, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
