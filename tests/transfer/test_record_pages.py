@@ -48,6 +48,10 @@ KNOWN_STALE: dict[str, list[str]] = {
         _STALE_BEFORE_V2.get(task, [])
         # Records before v2 store no environment version (``env``).
         + ["env", "operators"]
+        # Records before round 4 store no expert or MPC line part (owner,
+        # "Approve both", re-audit round 4, edit (d)); filled as of each
+        # record's commit, both read stale until the v2 re-records.
+        + ["expert", "mpc"]
         + (["catalogue"] if task in _V2_CATALOGUES else [])
         # The frozen reference now names unstable_cstr-v8 (same fingerprint);
         # the record ran against the v7 file.
@@ -236,3 +240,58 @@ def test_unstable_cstrs_off_grade_figures_are_its_records():
             for x in (level3[split][0], level3[split][-1])
         ),
     )
+
+
+# Re-audit round 4, item 2. Contract: a record's parts fix the lines a claim
+# is about: ``expert`` digests the task's expert code (its package's experts
+# modules and ``target_gym.experts``) and stored gains, ``mpc`` the
+# observation-only MPC's code; an edit to the plant's physics (``env.py``) or
+# to another task's expert moves neither.
+def _read_with(path, text):
+    def read(p):
+        if p == path:
+            return text
+        file = report.SRC / p
+        return file.read_text() if file.is_file() else None
+
+    return read
+
+
+def test_the_expert_part_moves_with_the_experts_code_and_gains_only():
+    base = report.expert_digest("four_tank", report._read)
+    own = "target_gym/pc_gym/four_tank/experts.py"
+    edited = report._read(own) + "\nRETUNED = 1\n"
+    assert report.expert_digest("four_tank", _read_with(own, edited)) != base
+    physics = "target_gym/pc_gym/four_tank/env.py"
+    moved = report._read(physics) + "\nX = 1\n"
+    assert report.expert_digest("four_tank", _read_with(physics, moved)) == base
+    other = "target_gym/boiler_drum/experts.py"
+    assert report.expert_digest("four_tank", _read_with(other, "Y = 1\n")) == base
+    gains = json.loads(report._read("target_gym/data/pid_gains.json"))
+    gains["four_tank"] = {"retuned": True}
+    assert (
+        report.expert_digest(
+            "four_tank", _read_with("target_gym/data/pid_gains.json", json.dumps(gains))
+        )
+        != base
+    )
+
+
+def test_the_mpc_part_moves_with_the_mpc_code():
+    base = report.mpc_digest("glass_furnace", report._read, report._read_script)
+    mpc = "target_gym/experts/mpc.py"
+    edited = report._read(mpc) + "\nHORIZON = 9\n"
+    assert report.mpc_digest("glass_furnace", _read_with(mpc, edited),
+                             report._read_script) != base  # fmt: skip
+
+
+def test_a_tasks_parts_include_its_expert_and_mpc():
+    assert {"expert", "mpc"} <= set(report.parts("four_tank"))
+
+
+# Contract: the ``nothing`` line holds the env's initial action, so a page
+# whose env has none (battery) says why the line is absent, and a page whose
+# env has one says nothing of it.
+def test_a_page_says_why_it_has_no_nothing_line():
+    assert "has no `nothing` line" in report.section("battery")
+    assert "has no `nothing` line" not in report.section("boiler_drum")

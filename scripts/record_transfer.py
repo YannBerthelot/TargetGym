@@ -107,7 +107,11 @@ def lines(task: str, nulls: bool) -> dict:
         from record_v1 import nothing
 
         out |= {f"null: {k}": p for k, p in null_policies.compiled(task).items()}
-        out["nothing"] = nothing(task)
+        from target_gym import registry
+
+        # ``nothing`` holds the env's initial action, which not every env has
+        if hasattr(registry.get(task).make_env(), "initial_action"):
+            out["nothing"] = nothing(task)
     return out
 
 
@@ -131,7 +135,10 @@ def run(a) -> None:
     )
     gated = a.split == "dev" and a.level == 1
     plants = transfer.list_plants(a.task, a.split, a.level)
-    out = {"task": a.task, "split": a.split, "level": a.level, **kw, "lines": {}}
+    from target_gym.transfer import report
+
+    out = {"task": a.task, "split": a.split, "level": a.level, **kw,
+           "parts": report.parts(a.task), "lines": {}}  # fmt: skip
     chosen = lines(a.task, nulls=gated)
     if a.lines:
         keep = [k.strip() for k in a.lines.split(",")]
@@ -216,6 +223,26 @@ def summary(line: dict, reference: dict | None, task: str, method: str) -> dict:
     return out | figures
 
 
+def _ran_on(a, paths) -> dict:
+    """The transfer parts the runs of ``paths`` used: those each part stamps,
+    else (parts made before ``run`` stamped them) those of ``a.commit``, the
+    commit the runs' code was archived from, else the tree's; parts run on
+    different trees are refused (re-audit round 4, item 2)."""
+    from target_gym.transfer import report
+
+    stamped = [json.loads(p.read_text()).get("parts") for p in paths]
+    ran = {json.dumps(x, sort_keys=True) for x in stamped if x is not None}
+    if ran and None in stamped:
+        raise SystemExit(f"{a.task}: some parts carry no parts stamp; run them again")
+    if len(ran) > 1:
+        raise SystemExit(f"{a.task}: the parts ran on different transfer parts")
+    if ran:
+        return json.loads(ran.pop())
+    if getattr(a, "commit", None):
+        return parts_at([a.task], a.commit)[a.task]
+    return report.parts(a.task)
+
+
 def merge(a) -> None:
     parts = sorted(pathlib.Path(a.parts).glob(f"{a.task}__*.json"))
     if not parts:
@@ -223,12 +250,10 @@ def merge(a) -> None:
     commit = subprocess.run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT
     ).stdout.strip()
-    from target_gym.transfer import report
-
     out = {"task": a.task, "commit": commit}
     if _v1(a.task) is not None:
         out["v1_parts"] = _v1(a.task)["parts"]
-    out["transfer_parts"] = report.parts(a.task)
+    out["transfer_parts"] = _ran_on(a, parts)
     out["design"], out["splits"], gathered = {}, {}, {}
     settings = {}
     for path in parts:  # a split and level may come in several parts (--lines)
@@ -284,9 +309,9 @@ def _git(*args, **kw):
 
 def parts_at(tasks, commit: str) -> dict:
     """Each of ``tasks``' transfer parts as the tree had them at ``commit``:
-    the catalogue's entries as that tree builds them (one interpreter on its
-    source for all of them), its hidden modules and frozen reference as they
-    were."""
+    the catalogue's entries and environment versions as that tree builds
+    them (one interpreter on its source for all of them), its hidden modules,
+    operators, frozen reference, test seed, expert and MPC as they were."""
     from target_gym.transfer import report
 
     def show(path):
@@ -296,9 +321,11 @@ def parts_at(tasks, commit: str) -> dict:
     code = (
         "import dataclasses, json, sys\n"
         "from target_gym.transfer import catalogue\n"
-        "print(json.dumps({t: [{f.name: getattr(e, f.name) "
+        "from target_gym import registry\n"
+        "print(json.dumps({'fields': {t: [{f.name: getattr(e, f.name) "
         "for f in dataclasses.fields(e)} for e in catalogue(t)] "
-        "for t in sys.argv[1:]}))"
+        "for t in sys.argv[1:]}, 'versions': {t: registry.get(t).version "
+        "for t in sys.argv[1:]}}))"
     )
     with tempfile.TemporaryDirectory() as tmp:
         archive = _git("archive", commit, "src/target_gym", check=True).stdout
@@ -309,14 +336,30 @@ def parts_at(tasks, commit: str) -> dict:
             [sys.executable, "-c", code, *tasks], capture_output=True, text=True,
             cwd=tmp, env=env, check=True,
         )  # fmt: skip
-    fields = json.loads(out.stdout.strip().splitlines()[-1])
+    got = json.loads(out.stdout.strip().splitlines()[-1])
+    fields, versions = got["fields"], got["versions"]
+
+    def script(path):
+        out = _git("show", f"{commit}:{path}", text=True)
+        return out.stdout if out.returncode == 0 else None
+
+    seed = show("target_gym/data/transfer/confirmation/test_seed.json")
     return {
         task: {
             "catalogue": report.catalogue_digest(fields[task]),
             "hidden": report.hidden_digest(report.hidden_sources(task, show)),
+            "operators": report.operators_digest(
+                {path: show(path) for path in report.OPERATORS}
+            ),
             "reference": report.reference_digest(
                 show(f"target_gym/data/reference/{task}.json")
             ),
+            "env": f"{task}-v{versions[task]}",
+            "test_seed": json.loads(seed)["seed"]
+            if seed
+            else report._UNSTORED["test_seed"],
+            "expert": report.expert_digest(task, show),
+            "mpc": report.mpc_digest(task, show, script),
         }
         for task in tasks
     }
@@ -324,19 +367,28 @@ def parts_at(tasks, commit: str) -> dict:
 
 def stamp(a) -> None:
     """Store the transfer parts of records merged before records kept them,
-    as of each record's commit, beside its ``v1_parts``."""
+    as of each record's commit, beside its ``v1_parts``; with ``a.fill``, a
+    list of part names, add only those of them a record lacks (parts added
+    to ``report.parts`` since the record was merged) and keep the rest."""
     from target_gym.transfer import report
 
+    fill = getattr(a, "fill", None) or []
     by_commit = {}
     for task in a.tasks:
         record = json.loads((DATA / "transfer" / f"{task}.json").read_text())
-        if "transfer_parts" in record:
+        if "transfer_parts" in record and not fill:
             raise SystemExit(f"{task}: the record has its transfer parts already")
         by_commit.setdefault(record["commit"], []).append(task)
     for commit, tasks in by_commit.items():
         for task, stamped in parts_at(tasks, commit).items():
             path = DATA / "transfer" / f"{task}.json"
             record = json.loads(path.read_text())
+            if fill and "transfer_parts" in record:
+                added = {k: stamped[k] for k in fill}
+                record["transfer_parts"] = added | record["transfer_parts"]
+                path.write_text(dumps(record))
+                print(task, commit[:8], "stale now:", report.stale(task, record))
+                continue
             after = "v1_parts" if "v1_parts" in record else "commit"
             out = {}
             for k, v in record.items():
@@ -477,10 +529,26 @@ def study(a) -> None:
         cell.setdefault(r["line"], {})[r["seed"]] = r
     # the parts the episodes ran on, which the confirmation checks for
     # staleness, not the tree's when the study is written
-    ran = {json.dumps(r["parts"], sort_keys=True) for r in rows if "parts" in r}
+    mine = [r for r in rows if r["line"] in (a.line, "reference")]
+    stamped = [r for r in mine if "parts" in r]
+    if stamped and len(stamped) < len(mine):
+        raise SystemExit(f"{a.task}: some episodes carry no parts; run them again")
+    ran = {json.dumps(r["parts"], sort_keys=True) for r in stamped}
     if len(ran) > 1:
         raise SystemExit(f"{a.task}: the episodes ran on different transfer parts")
+    carried = bool(ran)
     parts = json.loads(ran.pop()) if ran else report.parts(a.task)
+    if getattr(a, "commit", None):
+        # episodes run before a part existed carry no stamp of it: fill the
+        # missing parts from the commit their code was archived from, which
+        # must agree with the stamps they carry
+        then = parts_at([a.task], a.commit)[a.task]
+        moved = sorted(k for k in parts if then.get(k) != parts[k]) if carried else []
+        if moved:
+            raise SystemExit(
+                f"{a.task}: the episodes' {moved} disagree with {a.commit}"
+            )
+        parts = then | parts if carried else then
     out = {"task": a.task, "line": a.line, "exploratory": True,
            "commit": _git("rev-parse", "HEAD", text=True).stdout.strip(),
            "transfer_parts": parts, "splits": {}}  # fmt: skip
@@ -555,6 +623,42 @@ def _claims_path() -> pathlib.Path:
     return report.DATA / "transfer" / "confirmation" / "claims.json"
 
 
+#: The settings a record runs on, which the claims fix (re-audit round 4,
+#: item 3).
+SETTINGS_FIXED = ("method", "episodes", "replicates", "seed")
+
+
+def _studies() -> dict:
+    """Every study, keyed ``(line, task)``."""
+    from target_gym.transfer import report
+
+    return {
+        (p.parent.name, p.stem): json.loads(p.read_text())
+        for p in sorted((report.DATA / "transfer" / "studies").glob("*/*.json"))
+    }
+
+
+def _settings(records: dict) -> dict:
+    return {
+        t: {k: r.get(k) for k in SETTINGS_FIXED} for t, r in sorted(records.items())
+    }
+
+
+def _study_seeds(studies: dict) -> dict:
+    """Each study's test cells' seed lists, ``{"line/task": {level: {scenario:
+    seeds}}}``: the claims fix them, so no seed subset can be picked later."""
+    out = {}
+    for (line, task), st in sorted(studies.items()):
+        for level, cells in st["splits"].get("test", {}).items():
+            for scenario, cell in cells.items():
+                if "seeds" in cell:
+                    key = f"{line}/{task}"
+                    out.setdefault(key, {}).setdefault(level, {})[scenario] = cell[
+                        "seeds"
+                    ]
+    return out
+
+
 def _current_figures() -> dict:
     """The test split's figures from every record and study, refused if any
     record is stale: claims and their judgement come from current records."""
@@ -564,10 +668,7 @@ def _current_figures() -> dict:
     stale = {t: report.stale(t, r) for t, r in records.items() if report.stale(t, r)}
     if stale:
         raise SystemExit(f"stale records, re-record them first: {stale}")
-    studies = {
-        (p.parent.name, p.stem): json.loads(p.read_text())
-        for p in sorted((report.DATA / "transfer" / "studies").glob("*/*.json"))
-    }
+    studies = _studies()
     old = {
         k: report.stale(k[1], st, manifest=False)
         for k, st in studies.items()
@@ -601,6 +702,12 @@ def claims(a) -> None:
             "relays": list(confirmation.RELAYS),
         },
         "parts": {t: r["transfer_parts"] for t, r in records.items()},
+        # what the new test split must run on: each record's settings and each
+        # study cell's seeds (re-audit round 4, item 3)
+        "settings": _settings(records),
+        "study_seeds": _study_seeds(_studies()),
+        # the calibration check's intervals, from the current test plants
+        "reference_intervals": confirmation.reference_intervals(records),
         "claims": confirmation.claims(figures),
         # every test figure on the current seed, claimed or not: the
         # exploratory record once the beacon's seed replaces TEST_SEED
@@ -616,30 +723,58 @@ def claims(a) -> None:
 
 
 #: The fields ``beacon`` itself writes into the claims file.
-_BEACON_FIELDS = ("round", "seed", "served")
+_BEACON_FIELDS = ("round", "seed", "served", "push")
 
 
-def _claims_round(path: pathlib.Path, fixed: dict) -> int:
-    """The beacon round of the claims at ``path``: the first round published
-    more than a day after the commit that added the file, which must be on a
-    remote, the claims unchanged since but for the beacon's own fields
-    (re-audit round 3, item 2). A commit's time is its author's to set, so
-    the public push, which the hosting service dates, is the check on it."""
-    from target_gym.transfer import confirmation
+#: The repository whose pushes date the claims.
+REPO = "YannBerthelot/TargetGym"
+
+
+class _GitHub:
+    """The adapter to GitHub's REST API, through the ``gh`` CLI: the pushes
+    its activity API lists (``after``, ``ref``, ``timestamp``) and whether one
+    commit contains another (the compare API)."""
+
+    def _api(self, *args) -> str:
+        out = subprocess.run(["gh", "api", *args], capture_output=True, text=True)
+        if out.returncode:
+            raise SystemExit(f"gh api {' '.join(args)}: {out.stderr.strip()}")
+        return out.stdout
+
+    def pushes(self) -> list[dict]:
+        text = self._api("--paginate",
+                         f"repos/{REPO}/activity?activity_type=push&per_page=100",
+                         "--jq", ".[] | {after, ref, timestamp}")  # fmt: skip
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+    def contains(self, base: str, head: str) -> bool:
+        status = self._api(f"repos/{REPO}/compare/{base}...{head}", "--jq", ".status")
+        return status.strip() in ("ahead", "identical")
+
+
+def _github():
+    return _GitHub()
+
+
+def _epoch(timestamp: str) -> int:
+    import datetime
+
+    return int(datetime.datetime.fromisoformat(timestamp).timestamp())
+
+
+def _claims_commit(path: pathlib.Path, fixed: dict) -> str:
+    """The commit that added the claims at ``path``, the claims unchanged
+    since but for the beacon's own fields (re-audit round 3, item 2)."""
 
     def git(*args):
         out = subprocess.run(["git", *args], capture_output=True, text=True,
                              cwd=path.parent)  # fmt: skip
         return out.stdout.strip() if out.returncode == 0 else ""
 
-    log = git("log", "--diff-filter=A", "--format=%H %ct", "--", path.name)
+    log = git("log", "--diff-filter=A", "--format=%H", "--", path.name)
     if not log:
         raise SystemExit(f"{path} is not committed: commit and push the claims first")
-    sha, when = log.splitlines()[-1].split()
-    if not git("branch", "-r", "--contains", sha):
-        raise SystemExit(
-            f"the claims' commit {sha[:10]} is on no remote: push it first"
-        )
+    sha = log.splitlines()[-1]
 
     def bare(claims):
         b = {
@@ -651,9 +786,46 @@ def _claims_round(path: pathlib.Path, fixed: dict) -> int:
     if bare(then) != bare(fixed):
         raise SystemExit(
             f"the claims changed since their commit {sha[:10]}: the round is fixed "
-            "by that commit, so the claims cannot change after it"
+            "by that commit's push, so the claims cannot change after it"
         )
-    return confirmation.beacon_round(int(when))
+    return sha
+
+
+def _claims_push(sha: str, github) -> dict | None:
+    """The first push GitHub lists whose head contains ``sha``."""
+    pushes = sorted(github.pushes(), key=lambda p: _epoch(p["timestamp"]))
+    return next((p for p in pushes if github.contains(sha, p["after"])), None)
+
+
+def _claims_round(path: pathlib.Path, fixed: dict) -> tuple[int, dict]:
+    """The beacon round of the claims at ``path`` and the push that fixes it:
+    the first round published more than a day after the first GitHub push
+    containing the commit that added the claims (owner, "GitHub push time",
+    re-audit round 4, item 4). The push is dated by GitHub, not by the
+    commit's author, who sets the commit's own date."""
+    from target_gym.transfer import confirmation
+
+    sha = _claims_commit(path, fixed)
+    push = _claims_push(sha, _github())
+    if push is None:
+        raise SystemExit(
+            f"the claims' commit {sha[:10]} is in no remote push GitHub lists for "
+            f"{REPO}: not pushed yet, or older than the activity API's window"
+        )
+    return confirmation.beacon_round(_epoch(push["timestamp"])), push
+
+
+def _check_chain(b: dict) -> None:
+    """The claims' chain and relays are the ones the code names, each relay
+    once (re-audit round 4, item 5)."""
+    from target_gym.transfer import confirmation
+
+    if b.get("chain") != confirmation.QUICKNET:
+        raise SystemExit(f"the claims name chain {b.get('chain')}, not quicknet")
+    if sorted(b.get("relays", [])) != sorted(confirmation.RELAYS):
+        raise SystemExit(
+            f"the claims name relays {b.get('relays')}, not {confirmation.RELAYS}"
+        )
 
 
 def beacon(a) -> None:
@@ -665,7 +837,7 @@ def beacon(a) -> None:
     path = _claims_path()
     fixed = json.loads(path.read_text())
     b = fixed["beacon"]
-    b["round"] = _claims_round(path, fixed)
+    b["round"], b["push"] = _claims_round(path, fixed)
     served = []
     for relay in b["relays"]:
         url = f"{relay}/{b['chain']}/public/{b['round']}"
@@ -688,11 +860,13 @@ def confirm(a) -> None:
     from target_gym.transfer import confirmation
     from target_gym.transfer.plants import TEST_SEED
 
-    fixed = json.loads(_claims_path().read_text())
-    want = fixed["beacon"].get("seed")
+    path = _claims_path()
+    fixed = json.loads(path.read_text())
+    b = fixed["beacon"]
+    want = b.get("seed")
     if want is None or TEST_SEED != want:
         raise SystemExit(f"TEST_SEED is {TEST_SEED}, the beacon's seed is {want}")
-    figures, _ = _current_figures()
+    figures, records = _current_figures()
     # the claims stand on the parts they were made on: any change since, but
     # the test seed the beacon replaced, starts the confirmation again
     from target_gym.transfer import report
@@ -702,9 +876,33 @@ def confirm(a) -> None:
         moved = sorted(k for k in now if k != "test_seed" and then.get(k) != now[k])
         if moved:
             raise SystemExit(f"{task}'s {moved} changed since the claims: start again")
+    # the claims as committed, on the seed their round gives, from the chain
+    # and relays the code names (round 4, items 1 and 5)
+    _check_chain(b)
+    sha, push = _claims_commit(path, fixed), b.get("push") or {}
+    github = _github()
+    if not push or not github.contains(sha, push["after"]):
+        raise SystemExit("the stored push does not contain the claims' commit")
+    if b.get("round") != confirmation.beacon_round(_epoch(push["timestamp"])):
+        raise SystemExit(f"round {b.get('round')} is not the one the stored push fixes")
+    listed = _claims_push(sha, github)
+    if listed is not None and listed != push:
+        raise SystemExit(
+            f"the first push GitHub lists is {listed}, not the stored push"
+        )
+    if confirmation.seed(b.get("served", []), b["round"]) != want:
+        raise SystemExit(f"seed {want} is not the one the round gives")
+    # the new test split runs on the settings the claims fixed (item 3)
+    if _settings({t: records[t] for t in fixed["settings"]}) != fixed["settings"]:
+        raise SystemExit("the records ran on other settings than the claims fixed")
+    seeds = _study_seeds(_studies())
+    if any(seeds.get(k) != v for k, v in fixed.get("study_seeds", {}).items()):
+        raise SystemExit("a study ran on other seeds than the claims fixed")
     results = confirmation.judge(fixed["claims"], figures, fixed["alpha"])
-    out = _claims_path().with_name("results.json")
-    out.write_text(dumps({"test_seed": TEST_SEED, "results": results}))
+    check = confirmation.calibration(fixed.get("reference_intervals", {}), records)
+    out = path.with_name("results.json")
+    out.write_text(dumps({"test_seed": TEST_SEED, "results": results,
+                          "calibration": check}))  # fmt: skip
     held = sum(r["holds"] for r in results)
     print(f"{held} of {len(results)} claims hold under Holm at {fixed['alpha']}: {out}")
 
@@ -728,7 +926,12 @@ def main() -> None:
     m = sub.add_parser("merge")
     m.add_argument("task")
     m.add_argument("--parts", required=True)
-    sub.add_parser("stamp").add_argument("tasks", nargs="+")
+    m.add_argument("--commit", help="the commit the runs' code was archived from, "
+                   "for parts made before run stamped them")  # fmt: skip
+    st = sub.add_parser("stamp")
+    st.add_argument("tasks", nargs="+")
+    st.add_argument("--fill", nargs="+", metavar="PART",
+                    help="add only these parts, where a record lacks them")  # fmt: skip
     sub.add_parser("pages").add_argument("--check", action="store_true")
     e = sub.add_parser("episode")
     e.add_argument("task")
@@ -744,6 +947,8 @@ def main() -> None:
     st.add_argument("task")
     st.add_argument("--line", required=True)
     st.add_argument("--episodes", required=True)
+    st.add_argument("--commit", help="the commit the episodes' code was archived "
+                    "from, to fill the parts their stamps lack")  # fmt: skip
     for name in ("claims", "beacon", "confirm"):
         sub.add_parser(name)
     a = p.parse_args()
