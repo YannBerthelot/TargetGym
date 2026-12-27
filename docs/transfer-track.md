@@ -192,22 +192,25 @@ scenario's params in place of the scored ones, as `make_plant` does.
   boration valves (1, 5 and 8 % of each valve's stroke, sourced). In the v2
   record, where each valve has a band of the valve's own, the reference's
   test-plant median gap is +13.5 % at level 3, and +26.7 % on the worst
-  plant. The record before v2 gave both valves one band; that band left
-  a standing dilution at a zero command and a median gap of +212 %.
+  plant. The fall from +212 % before v2 comes from the plant, not from the
+  controller: before v2 one dead band sat on the signed command of both
+  valves, so a zero command could hold a valve open by up to half the band,
+  a standing dilution, while v2's `split_dead_band` closes each valve at a
+  zero command.
 - **The test plants are public, and held out by convention.** Both seeds are
-  in the package, so anyone can rebuild every plant: that is what makes a
-  result reproducible. They are not a secret. Tune and choose on `dev` only,
+  in the package, so anyone can rebuild every plant: the public seeds are what
+  make a result reproducible. The seeds are not a secret. Tune and choose on `dev` only,
   report `test` once, and never let a policy read a plant's parameters.
-- **What differs.** Each task's catalogue (`transfer.catalogue(task)`) lists its
-  errors, each with its magnitude per level and its source:
+- **What differs.** Each task's catalogue (`transfer.catalogue(task)`) lists the task's
+  errors, each error with a magnitude per level and a source:
   - instrument and actuator errors: transmitter bias, drift, extra noise and
     delay; valve dead band, lag and rate limit;
   - parameter spreads: numbers the model fixes but real plants spread over
     a published range;
   - one or two documented deviations: physics the design model leaves out on
-    purpose (its `PHYSICS.md` says which), present in the hidden plant.
-    plane's, the drag rise high in the envelope, is named on its card and
-    left out of its plants (owner, 2026-12-07); its plants read the bands on
+    purpose (the task's `PHYSICS.md` says which), present in the hidden plant.
+    plane's, the drag rise high in the envelope, is named on plane's card and
+    left out of plane's plants (owner, 2026-12-07); plane's plants read the bands on
     the instruments instead.
 
   The tables are on each task's page: [hvac](transfer/hvac.md),
@@ -230,12 +233,15 @@ scenario's params in place of the scored ones, as `make_plant` does.
   [boiler_drum](transfer/boiler_drum.md), [four_tank](transfer/four_tank.md)
   and [battery](transfer/battery.md).
 - **Same job.** A hidden plant keeps the task's observation and action spaces,
-  its scenarios and its score. Only the plant changes.
+  the task's scenarios and score. Only the plant changes.
 - **wind_turbine's record runs on MC.** From transfer v2 the record runs
   on the evaluator like every other task's, not on the task's 60 scoring
   seeds: `certified.AUTO` picks plain Monte Carlo for each of wind_turbine's
-  scenarios, as the owner decided for the task (see
-  [certified evaluation](certified-evaluation.md)).
+  6 scenarios, as the owner decided for the task (see
+  [certified evaluation](certified-evaluation.md)), with 256 episodes a
+  scenario. A gap's standard error is 0.05 to 1.02 % of the design value,
+  under 1 % on 47 of the 48 plants, while a value's is 2.4 to 3.0 %: each gap
+  compares the plant and the design model on the same episodes.
 - **plane's record is on AUTO.** The evaluator picks each scenario's method
   (`certified.AUTO`, `rqmc+anti` on some of plane's scenarios and `rqmc` on
   the others), and the record stores the method each scenario ran on.
