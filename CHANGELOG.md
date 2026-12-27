@@ -59,6 +59,16 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Added
 
+- A v1 record's expert and MPC lines carry the fingerprint of the code each
+  line ran (`"fingerprint"`). `v1.stale_lines` lists the lines whose code
+  moved since the lines were recorded. The records check fails on such a
+  line, and the results page shows the line as not current. An identity
+  proof's re-stamp carries a line's fingerprint like any other stamp. The
+  existing lines were stamped from the commits the lines were recorded at,
+  carried through the three identity proofs on file
+  (`evidence/line_stamps/`). Eight lines read stale: the MPC lines of distillation, hvac,
+  overhead_crane, plane, reactor, unstable_cstr and wind_turbine, and
+  wind_turbine's expert line.
 - `transfer.randomized(task, level=1)` draws dev-split plants inside
   `jax.jit` and `jax.vmap`, for training on randomised plants while the test
   plants stay held out; the test split's figures are labelled exploratory

@@ -6,6 +6,7 @@
    "J_reference": 0.007741026801535891,
    "beats_reference": false,
    "commit": "957fe393224a8b0911f2bcdcd3a50238f1a5cbf0",
+   "fingerprint": "f2eb4f849e3b4820",
    "probability_of_improvement": 0.0,
    "read_state": false,
    "saving": 0.0,
@@ -84,6 +85,7 @@
     },
     "one_host": true
    },
+   "fingerprint": "7d8d72a4d7cc2e9d",
    "probability_of_improvement": 0.20547570157426426,
    "read_state": false,
    "saving": 0.8302898265768771,

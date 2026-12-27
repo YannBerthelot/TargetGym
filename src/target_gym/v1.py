@@ -46,6 +46,7 @@ import pathlib
 __all__ = ["FrozenTaskChanged", "NotReady", "changes", "freeze", "frozen", "gym_id"]
 __all__ += ["make", "path", "superseded", "TaskRetired"]
 __all__ += ["manifest", "ready", "record", "register", "scenario_names", "LINES"]
+__all__ += ["line_fingerprints", "stale_lines", "LINE_CODE"]
 
 NAMESPACE = "TargetGym"
 MANIFESTS = pathlib.Path(__file__).resolve().parent / "data" / "v1"
@@ -59,6 +60,10 @@ UNSCORED = MANIFESTS.parent / "unscored_lines"
 LINES = ("nothing", "expert", "mpc", "ppo", "sac")
 #: The lines item 5's room may come from: the MPC or a learned agent.
 ROOM_LINES = ("mpc", "ppo", "sac")
+#: The lines that run code of their own beyond the task's parts, and the
+#: fingerprint of that code (``provenance``), stamped on the line when it is
+#: recorded (``"fingerprint"``; owner, 2026-12-27, "Stamp the record lines").
+LINE_CODE = {"expert": "expert_fingerprint", "mpc": "mpc_line_fingerprint"}
 #: The frozen reference's keys that decide its actions; the rest describe the
 #: run that froze it.
 _REFERENCE_KEYS = ("task", "kind", "rung", "law", "params", "stamp", "expert")
@@ -223,6 +228,28 @@ def record(task: str, root: pathlib.Path = RECORDS) -> dict | None:
     """``task``'s v1 record, None if it has none."""
     path = pathlib.Path(root) / f"{task}.json"
     return json.loads(path.read_text()) if path.is_file() else None
+
+
+def line_fingerprints(task: str) -> dict[str, str]:
+    """The tree's fingerprint of each :data:`LINE_CODE` line's code for ``task``,
+    by line."""
+    from target_gym import provenance, registry
+
+    spec = registry.get(task)
+    return {line: getattr(provenance, name)(spec) for line, name in LINE_CODE.items()}
+
+
+def stale_lines(rec: dict, fingerprints: dict) -> list[str]:
+    """The lines of ``rec`` whose code moved since they were recorded: each line
+    of ``fingerprints`` (:func:`line_fingerprints`) whose stamp is another, or
+    which carries none. A stale line is recorded again, or re-stamped by an
+    identity proof (``scripts/prove_identity.py``)."""
+    lines = rec.get("lines", {})
+    return sorted(
+        line
+        for line in lines
+        if line in fingerprints and lines[line].get("fingerprint") != fingerprints[line]
+    )
 
 
 def ready(rec: dict | None, parts: dict) -> list[str]:

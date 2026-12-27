@@ -82,6 +82,42 @@ def test_a_task_with_no_record_is_not_ready():
     assert v1.ready(None, PARTS) == ["no v1 record: run scripts/record_v1.py"]
 
 
+# Line stamps (owner, 2026-12-27, "Stamp the record lines"): a recorded expert
+# or MPC line carries the fingerprint of the code it ran (the expert's, the MPC
+# line's); the records check and the results page read the line stale once the
+# tree's fingerprint for it differs, or when the line carries none. The other
+# lines run no code of their own beyond the task's parts, so this never stales
+# them.
+CODE = {"expert": "e1", "mpc": "m1"}
+
+
+def _stamped(**fingerprints):
+    rec = _complete()
+    for line, fingerprint in fingerprints.items():
+        rec["lines"][line]["fingerprint"] = fingerprint
+    return rec
+
+
+def test_lines_stamped_with_the_trees_code_are_current():
+    assert v1.stale_lines(_stamped(expert="e1", mpc="m1"), CODE) == []
+
+
+def test_a_line_whose_code_moved_is_stale():
+    assert v1.stale_lines(_stamped(expert="e1", mpc="m0"), CODE) == ["mpc"]
+
+
+def test_a_code_line_with_no_stamp_is_stale_and_a_codeless_line_never_is():
+    assert v1.stale_lines(_complete(), CODE) == ["expert", "mpc"]
+
+
+def test_the_trees_line_code_is_the_experts_and_the_mpc_lines_fingerprint():
+    spec = REGISTRY["cstr"]
+    assert v1.line_fingerprints("cstr") == {
+        "expert": provenance.expert_fingerprint(spec),
+        "mpc": provenance.mpc_line_fingerprint(spec),
+    }
+
+
 def _freeze_stand_in(folder, monkeypatch):
     """cstr's shipped expert frozen on today's plant into ``folder``, which
     ``reference`` then reads."""
@@ -163,6 +199,9 @@ def test_the_record_scores_doing_nothing_and_the_expert(stand_in_reference, tmp_
 
     stack = {"python": platform.python_version(), "jax": jax.__version__}
     assert nothing["stack"] == expert["stack"] == stack
+    # Each code line carries its code's stamp (owner, 2026-12-27).
+    assert expert["fingerprint"] == v1.line_fingerprints("cstr")["expert"]
+    assert "fingerprint" not in nothing
     again = v1.record("cstr", tmp_path / "rec")
     assert again["lines"].keys() == {"nothing", "expert"}
     assert "mpc not recorded" in v1.ready(again, rec["parts"])
