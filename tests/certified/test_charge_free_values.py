@@ -13,6 +13,10 @@ the remaining scored cost alone: ``V_t(s)`` less ``C_t / N``. So:
 - on fresh runs from the same state, the two differ by
   ``E[max(S - stock(s'), 0)] / N``, checked against one ``step_env`` by hand
   over many keys;
+- on plane, whose edge charge is credited (a gain counts), the same holds
+  on one seed's own path at its last step ``T - 1`` with the charge
+  ``(S - stock(s')) / N``, no floor (re-audit 2 of 2026-12-26: a second
+  charged task beside hvac);
 - on cstr, which has no edge charge, both give the same value.
 
 Oracles: one ``step_env`` by hand and hvac's ``stored_value``.
@@ -43,13 +47,13 @@ class _Coast:
         return -jnp.ones(1), memory + 1
 
 
-def _on_seed(seed, steps):
+def _on_seed(seed, steps, task="hvac", pol=None):
     """The seed's own episode, as ``tg.score`` runs it, up to step ``steps``."""
-    env = REGISTRY["hvac"].make_env()
-    params = tg.make_reference("hvac").params("normal")
+    env = REGISTRY[task].make_env()
+    params = tg.make_reference(task).params("normal")
     T = int(params.max_steps_in_episode)
     reset_keys, step_keys = episode_keys(jax.random.PRNGKey(seed), 1, T)
-    pol = _Coast()
+    pol = _Coast() if pol is None else pol
     obs, state = env.reset_env(reset_keys[0], params)
 
     def body(c, k):
@@ -80,6 +84,28 @@ def test_a_replayed_path_without_the_charge_is_its_cost_alone():
     assert lost > 0  # the store drains, so the check has a charge to remove
     assert free.mean == pytest.approx(-float(reward) / N, rel=1e-5)
     assert charged.mean - free.mean == pytest.approx(lost / N, rel=1e-4)
+
+
+@pytest.mark.medium
+def test_a_credited_charge_leaves_a_replayed_path_its_cost_alone():
+    seed, (a, b, T) = 206, certified.window("plane", "normal")
+    assert b == T  # the charge reads the store after the episode's last step
+    env, params, pol, state, obs, memory, keys = _on_seed(
+        seed, T - 1, "plane", tg.make_reference("plane")
+    )
+    kw = dict(memory=memory, replay_seed=seed)
+    charged = certified.value_at("plane", pol, state, obs, T - 1, "normal", **kw)
+    free = certified.value_at(
+        "plane", pol, state, obs, T - 1, "normal", charge=False, **kw
+    )
+    action, _ = pol.step(memory, obs)
+    _, after, reward, _, _ = env.step_env(keys[T - 1], state, action, params)
+    S = float(env.stored_value(state, params))
+    lost = S - float(env.stored_value(after, params))  # credited: no floor
+    n = b - a
+    assert lost != 0  # one step moves the store, so a charge is there to remove
+    assert free.mean == pytest.approx(-float(reward) / n, rel=1e-5)
+    assert charged.mean - free.mean == pytest.approx(lost / n, rel=1e-4, abs=1e-9)
 
 
 @pytest.mark.medium

@@ -5,6 +5,7 @@ the oracle each have a fingerprint of their own
 (``provenance.expert_fingerprint``, ``provenance.oracle_fingerprint``).
 """
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 from flax import struct
@@ -75,6 +76,11 @@ class NRELBaselineState:
     wind_f: float = 0.0
 
 
+def _traced(params) -> bool:
+    """Whether any of ``params``' leaves is a tracer."""
+    return any(isinstance(v, jax.core.Tracer) for v in jax.tree.leaves(params))
+
+
 def nrel_baseline_step(params, state, obs, xp=jnp):
     """One 0.25 s step of the NREL 5 MW baseline controller.
 
@@ -82,13 +88,17 @@ def nrel_baseline_step(params, state, obs, xp=jnp):
     shaving schedule the anemometer, channel 6.
     """
     p = params
+    # The constants the params set: in numpy's float64 when the params are
+    # values, as the expert has always computed them, and in jnp when they are
+    # traced, so the step compiles with its params as arguments.
+    c = jnp if _traced(p) else np
     w = obs[..., 0] * p.N_gear * (2.0 * np.pi / 60.0)
     pitch = xp.radians(obs[..., 1])
     torque = obs[..., 2] / 100.0 * p.torque_max_plant
     first = state.started < 0.5
 
     # Single-pole low-pass on the generator speed; starts at the reading.
-    alpha = np.exp(-2.0 * np.pi * p.dt * p.filter_hz)
+    alpha = c.exp(-2.0 * np.pi * p.dt * p.filter_hz)
     speed_f = xp.where(first, w, alpha * state.speed_f + (1.0 - alpha) * w)
     pitch_prev = xp.where(first, pitch, state.pitch_prev)
     torque_prev = xp.where(first, torque, state.torque_prev)
@@ -96,7 +106,7 @@ def nrel_baseline_step(params, state, obs, xp=jnp):
     # Peak shaving: a minimum pitch scheduled on the low-passed wind, the pitch
     # loop's lower saturation [S2 Sect. 5.3]. None without a schedule.
     if len(p.shave_wind) > 0:
-        keep = np.exp(-p.wind_filter * p.dt)
+        keep = c.exp(-p.wind_filter * p.dt)
         wind = obs[..., 6]
         wind_f = xp.where(first, wind, keep * state.wind_f + (1.0 - keep) * wind)
         pitch_min = xp.radians(
@@ -127,7 +137,7 @@ def nrel_baseline_step(params, state, obs, xp=jnp):
     # S1 switches to region 3 once the pitch is 1 deg up. Ours: the pitch is
     # counted from the shaved minimum, or shaving would hold rated power below
     # rated wind.
-    in_region3 = (pitch_prev >= pitch_min + np.radians(p.region3_pitch_deg)) | (
+    in_region3 = (pitch_prev >= pitch_min + c.radians(p.region3_pitch_deg)) | (
         speed_f >= p.region3_speed
     )
     tq = xp.where(in_region3, region3, xp.minimum(below, region3))
@@ -139,14 +149,14 @@ def nrel_baseline_step(params, state, obs, xp=jnp):
     # integral saturated at the pitch limits and started bumpless from the
     # measured pitch. The integrator adds the scheduled rate, in pitch units, so
     # the closed-loop poles stay put at every pitch.
-    pitch_max = np.radians(p.pitch_max_deg)
+    pitch_max = c.radians(p.pitch_max_deg)
     error = speed_f - p.rated_speed
     read = xp.clip(xp.degrees(pitch_prev), p.schedule_lo_deg, p.schedule_hi_deg)
     gk = 1.0 / (1.0 + read / p.theta_K_deg)
     integral = xp.where(first, pitch, state.integral) + gk * p.Ki * error * p.dt
     integral = xp.clip(integral, pitch_min, pitch_max)
     command = xp.clip(gk * p.Kp * error + integral, pitch_min, pitch_max)
-    step_pitch = np.radians(p.pitch_rate_deg) * p.dt
+    step_pitch = c.radians(p.pitch_rate_deg) * p.dt
     command = xp.clip(command, pitch - step_pitch, pitch + step_pitch)
 
     action = xp.stack(

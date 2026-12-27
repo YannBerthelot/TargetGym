@@ -8,8 +8,9 @@ controller cancels in the ratio (``certified.ratio``, its error from the two
 values' aligned blocks). Two intervals answer two questions:
 
 - the family saving, the headline: the mean saving over the plants with a
-  Student t interval on ``n - 1`` degrees of freedom, the plants taken as
-  draws from the family at that level. Its error is the spread between the
+  Student t interval on the Welch-Satterthwaite degrees of freedom of the
+  spread and the shared noise, the plants taken as draws from the family at
+  that level. Its error is the spread between the
   plants over their count plus the Monte Carlo noise every plant shares, as
   they all run the same seeds (``certified.across``).
 - the saving conditional on these plants: the same mean with the Monte Carlo
@@ -80,12 +81,20 @@ class Median(NamedTuple):
     coverage: float
 
 
+_ZERO = (
+    "the reference costs exactly 0 on this plant, so a saving over it is "
+    "undefined: compare the two costs instead"
+)
+
+
 def independent_saving(p: float, p_se: float, r: float, r_se: float) -> Saving:
     """The saving from two values run on different points, their errors
-    independent: the delta method on the ratio."""
-    ratio = p / r
-    se = abs(ratio) * float(np.hypot(p_se / p, r_se / r))
-    return Saving(float(1.0 - ratio), se, None, None)
+    independent: the delta method on the ratio, ``se^2 = p_se^2 / r^2 +
+    p^2 r_se^2 / r^4``, which a policy that costs nothing leaves defined."""
+    if r == 0:
+        raise ValueError(_ZERO)
+    se = float(np.sqrt(p_se**2 / r**2 + p**2 * r_se**2 / r**4))
+    return Saving(float(1.0 - p / r), se, None, None)
 
 
 def saving_of(policy, reference) -> Saving:
@@ -94,10 +103,7 @@ def saving_of(policy, reference) -> Saving:
     two values' aligned blocks (run on one seed), else the bound that holds
     whatever their correlation."""
     if reference.mean == 0:
-        raise ValueError(
-            "the reference costs exactly 0 on this plant, so a saving over it is "
-            "undefined: compare the two costs instead"
-        )
+        raise ValueError(_ZERO)
     q = certified.ratio(policy, reference)
     return Saving(float(1.0 - q.mean), _error(q), q.df, q)
 
@@ -115,7 +121,8 @@ def _ratios(plants: list[Saving]) -> list:
 def family(plants: list[Saving], level: float = 0.95) -> Estimate:
     """The family's mean saving over ``plants`` (``certified.across``): the
     spread between the plants over their count plus the noise they share, on
-    ``n - 1`` degrees of freedom."""
+    the Welch-Satterthwaite df of the two parts (``n - 1`` where the spread
+    dominates, falling toward the blocks' df where the shared noise does)."""
     return _saving(certified.across(_ratios(plants)), level)
 
 

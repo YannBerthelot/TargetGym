@@ -11,8 +11,8 @@ audit items oracle-2, s2r-8 and s2r-9):
   reference)``) with its delta-method error from the aligned blocks.
 - ``across(values)`` is the mean of values measured on a random sample of
   plants (or members), as an estimate of the mean over the whole family: its
-  error adds the spread between plants to the noise the plants share, with
-  ``df = len(values) - 1``.
+  error adds the spread between plants to the noise the plants share, its
+  ``df`` the two parts' Welch-Satterthwaite df (owner, re-audit 2).
 
 Oracles: closed-form integrals over the unit cube, with a term drawn from the
 seed so values on one seed share noise as plants on one seed share step noise,
@@ -96,7 +96,10 @@ def test_a_family_mean_counts_the_spread_between_plants():
         shifts = rng.normal(0.0, 0.3, P)
         plants = [_value(k, 1.0, 0.5, c, episodes=64) for c in shifts]
         v = certified.across(plants)
-        assert v.df == P - 1
+        s2, c = certified.across_parts(plants)  # Satterthwaite, 64 blocks: 63 df
+        assert v.df == pytest.approx(
+            (s2 / P + c) ** 2 / ((s2 / P) ** 2 / (P - 1) + c**2 / 63)
+        )
         z.append((v.mean - 4.0 / 3.0) / v.se)
     assert _within(z, "t", df=P - 1)
 
