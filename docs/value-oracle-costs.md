@@ -146,7 +146,14 @@ and wind_turbine's is now MC rather than a fixed seed set; `values_at` without
 edge charge (plane, the plane3d tasks, cement_kiln, ph_neutralization, the
 reactor), a value in the window reads the stock of the state itself, as the
 definition on [Certified values](certified-evaluation.md) does. The figures
-below are the second version's. Times are wall
+below are the second version's. The later fixes to `certified` on
+`int/amendment3` up to a3d620b0 (`episode_key`, `resample_noise`, the
+Welch-Satterthwaite degrees of freedom) leave `value`, `Evaluator`,
+`values_at` and `StateEvaluator` unchanged: a quick re-run of the bench on
+cstr, hvac and ph_neutralization at both commits gave bit-identical estimates.
+The transfer plants did change after 4d5e36e9 (commit d9680cec), and the change moves
+cstr's hidden-plant value by about 3e-5 relative, so the hidden-plant table
+holds the plants of 4d5e36e9. Times are wall
 seconds unless a column says otherwise. A cell reads n/a where the quantity
 does not exist: a relative error needs a value other than 0, and the
 reference costs exactly 0 on the main scenarios of boiler_drum and
