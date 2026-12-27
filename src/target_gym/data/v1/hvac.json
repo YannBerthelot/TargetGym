@@ -4,7 +4,7 @@
   "id": "TargetGym/hvac-v1",
   "parts": {
     "plant": "809692d729e0bd85",
-    "reference": "dd61f1498f8fcfc3",
+    "reference": "0ab053c90445e621",
     "scoring": "297e272e745565e2"
   },
   "restamps": [
@@ -15,6 +15,13 @@
         "reference": "0078f313bc09bf7d"
       },
       "proof": "digest-v2"
+    },
+    {
+      "on": "2026-12-27",
+      "parts": {
+        "reference": "dd61f1498f8fcfc3"
+      },
+      "proof": "gain-default"
     }
   ],
   "scoring": {

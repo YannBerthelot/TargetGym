@@ -4,7 +4,7 @@
   "id": "TargetGym/reactor-v1",
   "parts": {
     "plant": "ccf73587c357cc81",
-    "reference": "bb5469da0affc0f7",
+    "reference": "92d419210999a760",
     "scoring": "bd02d3bbdb83b58e"
   },
   "restamps": [
@@ -15,6 +15,13 @@
         "reference": "b24488fb1d209233"
       },
       "proof": "digest-v2"
+    },
+    {
+      "on": "2026-12-27",
+      "parts": {
+        "reference": "bb5469da0affc0f7"
+      },
+      "proof": "gain-default"
     }
   ],
   "scoring": {

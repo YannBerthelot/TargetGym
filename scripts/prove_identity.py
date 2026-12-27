@@ -596,9 +596,12 @@ def second_round(first: dict) -> dict:
 
 def substitute(root: pathlib.Path, mapping: dict) -> list[pathlib.Path]:
     """Replace each stamp of ``mapping``, as a whole JSON string, in every
-    record under ``root``; returns the files changed."""
+    record under ``root``; returns the files changed. The identity proofs keep
+    the stamps they compared."""
     changed = []
     for path in sorted(pathlib.Path(root).rglob("*.json")):
+        if PROOFS.name in path.relative_to(root).parts:
+            continue
         text = path.read_text()
         new = text
         for old, value in mapping.items():

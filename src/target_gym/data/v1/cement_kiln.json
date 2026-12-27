@@ -4,7 +4,7 @@
   "id": "TargetGym/cement_kiln-v1",
   "parts": {
     "plant": "4a606524d6cde3a0",
-    "reference": "7bb2fb7ff209ee29",
+    "reference": "f764e27c9f5457ad",
     "scoring": "d083bc7e8bb17bba"
   },
   "restamps": [
@@ -15,6 +15,13 @@
         "reference": "2143723d6b612f99"
       },
       "proof": "digest-v2"
+    },
+    {
+      "on": "2026-12-27",
+      "parts": {
+        "reference": "7bb2fb7ff209ee29"
+      },
+      "proof": "gain-default"
     }
   ],
   "scoring": {

@@ -4,7 +4,7 @@
   "id": "TargetGym/cstr-v1",
   "parts": {
     "plant": "d7ddd93a0397d3bc",
-    "reference": "30d76281d891dbee",
+    "reference": "80cd382210b34590",
     "scoring": "9fbc725671103699"
   },
   "restamps": [
@@ -15,6 +15,13 @@
         "reference": "52f33364ff3f2a16"
       },
       "proof": "digest-v2"
+    },
+    {
+      "on": "2026-12-27",
+      "parts": {
+        "reference": "30d76281d891dbee"
+      },
+      "proof": "gain-default"
     }
   ],
   "scoring": {

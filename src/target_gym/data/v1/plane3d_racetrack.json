@@ -4,7 +4,7 @@
   "id": "TargetGym/plane3d_racetrack-v1",
   "parts": {
     "plant": "6d8dce24b2164a4c",
-    "reference": "e433331ef3be4991",
+    "reference": "e95d15611d13762e",
     "scoring": "0c4a762479eed67d"
   },
   "restamps": [
@@ -16,6 +16,13 @@
         "scoring": "65398b8a55d4d0f7"
       },
       "proof": "digest-v2"
+    },
+    {
+      "on": "2026-12-27",
+      "parts": {
+        "reference": "e433331ef3be4991"
+      },
+      "proof": "gain-default"
     }
   ],
   "scoring": {
