@@ -835,6 +835,12 @@ def assemble(out, data):
         "about": "Time and precision of target_gym.certified's value oracles "
         "(docs/value-oracle-costs.md), from scripts/value_oracle_bench.py.",
         "machine": {k: m[k] for k in ("cpu", "threads", "python", "jax", "host")},
+        # The measured code's commit, written beside the parts by the run.
+        "code": (
+            c.read_text().strip()
+            if (c := pathlib.Path(out) / "COMMIT").exists()
+            else None
+        ),
         "sizes": first["size"],
         "summary": summary(tasks),
         "tasks": tasks,
