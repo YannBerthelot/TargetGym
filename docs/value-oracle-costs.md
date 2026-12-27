@@ -206,9 +206,14 @@ RQMC usable on cement_kiln is an open question for `certified`.
   reading, after the data: an RQMC error has 7 degrees of freedom, so 2 % of
   honest z-scores lie beyond 3, but only 0.3 % beyond 4.5, about 0.4 of the
   RQMC values checked. On the first version, the two RQMC flags also fell at
-  64 episodes (four_tank's reference at 3.5, plane_energy's at 3.4). Whether
-  RQMC at 8 points per net understates the error on a task with rare large
-  costs is an open question, to be settled on fresh seeds.
+  64 episodes (four_tank's reference at 3.5, plane_energy's at 3.4). A test
+  fixed before its data then ran 64 fresh seeds (5000 to 5063) per task at 64
+  episodes, with the same seeds at 256 episodes as a control, and counted the
+  calls beyond Student's t at 7 degrees of freedom. At 64 episodes, 4 of 64
+  calls on four_tank and 5 of 64 on plane3d_heading lay beyond, against about
+  3.2 expected (probabilities 0.40 and 0.22), and no call passed the
+  Bonferroni threshold of 6.3. The lead did not reproduce: RQMC's error at 8
+  points per net held on both tasks.
 - **H3 and H4.** `values_at` agrees with the runs on from each state, in the
   middle of the window, and the mean of `values_at` over reset states agrees with `value`, on
   every task and both policies.
