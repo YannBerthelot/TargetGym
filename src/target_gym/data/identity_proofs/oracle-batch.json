@@ -111,6 +111,18 @@
    }
   },
   "cement_kiln": {
+   "accepted": {
+    "cause": "the PSD projection (a22188f4), which changes the estimator covariances in evidence/estimator_psd/hashes.json",
+    "decision": "Owner, 2026-12-27: re-stamp with the measured note. This covers rounding-level changes found by such a proof; it is not a general tolerance.",
+    "difference": "first action difference at step 3; summed reward -626.1644887924194 to -626.1645650863647",
+    "episode": "mpc_line, scenario normal, 30 planner steps (the proof's 3 steps are bit-identical), base 11a21857 against head 966ba127",
+    "record_se": {
+     "J_relative_se": 0.028446,
+     "derived": "half-width of the record's 95 % t interval on the saving over 10 paired seeds, divided by t(0.975, 9); on J, times J_reference / J",
+     "saving_se": 0.024941
+    },
+    "relative": 1.2184e-07
+   },
    "by_rollouts": [],
    "compared": {
     "mpc_line/episode": "0a7853f5767047a3",
@@ -139,9 +151,13 @@
     "mpc_line",
     "oracle"
    ],
-   "proof_verdict": "proven",
-   "proven": false,
-   "reason": "held out of the re-stamp: the PSD projection changes cement_kiln's estimator covariances (evidence/estimator_psd/hashes.json), which the proof's 3-step planner episodes do not reach",
+   "proven": true,
+   "reason": null,
+   "refused": {
+    "proof_verdict": "proven",
+    "proven": false,
+    "reason": "held out of the re-stamp: the PSD projection changes cement_kiln's estimator covariances (evidence/estimator_psd/hashes.json), which the proof's 3-step planner episodes do not reach"
+   },
    "stamps": {
     "charter.anchor": "2d7bd1985113df3f",
     "charter.ceiling": "760559ef08d04558",
@@ -229,6 +245,18 @@
    }
   },
   "distillation": {
+   "accepted": {
+    "cause": "the IPM restore under lax.cond (dfd56c5c); the PSD projection alone leaves the episode bit-identical",
+    "decision": "Owner, 2026-12-27: re-stamp with the measured note. This covers rounding-level changes found by such a proof; it is not a general tolerance.",
+    "difference": "step 2's action moves by about 3e-14 relative ([-0.29748885467636405, 0.227372130368057] to [-0.2974888546763557, 0.2273721303680632]); the 3 rewards are bit-identical, summed -11.518330335617065 on both trees",
+    "episode": "mpc_line, scenario normal, 3 planner steps, base 11a21857 against head 966ba127",
+    "record_se": {
+     "J_relative_se": 0.000376,
+     "derived": "half-width of the record's 95 % t interval on the saving over 10 paired seeds, divided by t(0.975, 9); on J, times J_reference / J",
+     "saving_se": 0.000351
+    },
+    "relative": 3e-14
+   },
    "by_rollouts": [],
    "compared": {
     "mpc_line/episode": "0e9c775b7bd31bed",
@@ -259,8 +287,12 @@
     "mpc_line",
     "oracle"
    ],
-   "proven": false,
-   "reason": "1 programs or episodes differ",
+   "proven": true,
+   "reason": null,
+   "refused": {
+    "proven": false,
+    "reason": "1 programs or episodes differ"
+   },
    "stamps": {
     "charter.anchor": "88c58ff6811ded57",
     "charter.ceiling": "3bc09471fdb8ea4f",
