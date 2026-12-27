@@ -18,6 +18,7 @@ read from ``src/target_gym/data/pid_gains.json``.
 import contextlib
 import json
 import pathlib
+import warnings
 
 import jax
 import jax.numpy as jnp
@@ -55,9 +56,16 @@ def reload_gains() -> dict:
     return load_gains()
 
 
-def gain(env: str, key: str) -> float:
+def gain(env: str, key: str, default: float | None = None) -> float:
     """Gain ``key`` of task ``env`` from the tuned gains. A missing key raises
-    ``KeyError``."""
+    ``KeyError``. ``default`` is deprecated and ignored: a missing gain no longer
+    falls back to ``default``, and passing ``default`` warns."""
+    if default is not None:
+        warnings.warn(
+            "gain()'s default is deprecated and ignored; a missing key raises KeyError",
+            DeprecationWarning,
+            stacklevel=2,
+        )
     stored = load_gains().get(env, {})
     if key not in stored:
         raise KeyError(f"no gain {key!r} for {env!r} in the gains store")
