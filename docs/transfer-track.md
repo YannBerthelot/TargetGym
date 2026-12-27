@@ -196,7 +196,12 @@ scenario's params in place of the scored ones, as `make_plant` does.
   controller: before v2 one dead band sat on the signed command of both
   valves, so a zero command could hold a valve open by up to half the band,
   a standing dilution, while v2's `split_dead_band` closes each valve at a
-  zero command.
+  zero command. An ablation of the reference on the level-3 test plants
+  (exploratory, 2026-12-27) gives the two v2 changes apart: the one band
+  put back alone gives a median gap of +208 %, while v2's other change,
+  actuators acting on the clipped command, left out alone gives +13.7 %,
+  the same as v2 (+13.7 % on that run). The dead band is the whole of the
+  fall.
 - **The test plants are public, and held out by convention.** Both seeds are
   in the package, so anyone can rebuild every plant: the public seeds are what
   make a result reproducible. The seeds are not a secret. Tune and choose on `dev` only,
