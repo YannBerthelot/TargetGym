@@ -683,6 +683,16 @@ of the right width. That guard is exploratory and measured on cstr only, from
 calls of 256 episodes. On another task, check the errors' scatter (`se_spread`
 in the data file) before lowering the minimum.
 
+At 64 episodes, the size the example uses, the cstr errors scatter less. In 240
+calls on seeds 1000 to 1239, the errors scatter 1.15 times what 7 degrees of
+freedom imply (about 5.4 degrees of freedom per call), the means scatter 0.99
+times the reported errors, and the t interval on 7 degrees of freedom covers
+the mean of the 240 calls 95.4 % of the time. An interval stopped after two
+such calls would be about 3 % too narrow, and under 1 % from 8 calls on, so at
+64 episodes the 30-call guard is conservative. This 64-episode figure is
+exploratory: the run was made after the guard was chosen, on one task, and no
+fresh seeds have confirmed the figure yet.
+
 ### Evaluate on hidden plants
 
 A [hidden plant](transfer-track.md) is the task's plant with physics perturbed
