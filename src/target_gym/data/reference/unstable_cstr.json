@@ -76,13 +76,13 @@
   ],
   "trips": 0
  },
- "commit": "",
+ "commit": "d0f9262b4d2a4ebe43aa9ebb14dfc783189e6d9d",
  "dirty": false,
- "env": "unstable_cstr-v8",
+ "env": "unstable_cstr-v9",
  "exits": null,
- "fingerprint": "622be9dad3e63e96",
+ "fingerprint": "e7849d162534a8d8",
  "format": 1,
- "generated": "2026-12-06T18:36:57+00:00",
+ "generated": "2026-12-27T18:10:32+00:00",
  "kind": "ladder",
  "law": {
   "bias": "balance",
@@ -92,9 +92,9 @@
   "loops": [
    {
     "alpha": 1.0,
-    "kc": 0.021510967987838126,
+    "kc": 0.021509494024400156,
     "name": "T on initiator",
-    "ti": 47.53802129874015
+    "ti": 47.54052414850696
    }
   ],
   "mix": [
@@ -112,6 +112,6 @@
   "sensor_noise_scale": 1.0
  },
  "rung": "feedforward",
- "stamp": "2ec71efb032daadf",
+ "stamp": "aec070960be623c8",
  "task": "unstable_cstr"
 }
