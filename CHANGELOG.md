@@ -112,6 +112,13 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Fixed
 
+- `certified.value_at`, `values_at` and `StateEvaluator` with
+  `resample_noise=True` now also draw a hidden plant's own noise operators
+  afresh in each run: the plant's noise key, kept in the state's memory, is
+  folded from each run's fresh `sensor_key`. Before, every run from a state
+  shared that plant's noise path (the racetrack plants' GPS noise,
+  boiler_drum's drum-level noise), against the documented contract. Values
+  with the default `resample_noise=False` are unchanged.
 - `transfer.evaluate` and `scripts/record_transfer.py` pair each hidden
   plant with the design model under RQMC when a plant's memory keeps the
   reset reading (every level-1 plant of cstr and overhead_crane failed);
