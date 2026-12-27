@@ -3,10 +3,27 @@
   "frozen": "2026-12-06",
   "id": "TargetGym/wind_turbine-v1",
   "parts": {
-    "plant": "d7ed0fd6f183aa34",
-    "reference": "c73b147c5a8b97b3",
+    "plant": "21492b1f88aaa8b5",
+    "reference": "84257a968822515f",
     "scoring": "17aec201deaa5a68"
   },
+  "restamps": [
+    {
+      "on": "2026-12-26",
+      "parts": {
+        "plant": "d7ed0fd6f183aa34",
+        "reference": "c73b147c5a8b97b3"
+      },
+      "proof": "digest-v2"
+    },
+    {
+      "on": "2026-12-27",
+      "parts": {
+        "reference": "b1ce4f7cee9ca3f3"
+      },
+      "proof": "gain-default"
+    }
+  ],
   "scoring": {
     "evaluation": {
       "edge_charge": null,

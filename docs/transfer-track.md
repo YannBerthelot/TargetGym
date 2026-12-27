@@ -69,10 +69,15 @@ and level, is not stale (`transfer.report.stale`) and was run on your call's
 method, episodes, replicates and seed (a call naming none of the four takes the
 record's): `report["reference_source"]` is then `"record"`. Otherwise the reference runs
 too, on your call's settings, as in the example above (`reference="run"`
-forces that, `reference=None` leaves it out).
+forces a fresh run, `reference=None` leaves the reference out). The reference always runs on
+the method each scenario of your policy ran on, so the two pair on the same
+points: a policy run on the host takes plain Monte Carlo, so on a task
+recorded under RQMC the reference runs again on Monte Carlo rather than
+being read from the record. A record keeps each split and level's design
+run, the run each plant's gap at that split and level is paired with.
 
 A policy wrapped in `FullState` reads the plant's true state, past every
-instrument error a hidden plant carries, so `evaluate` refuses it unless you
+instrument error a hidden plant carries, so `evaluate` refuses such a policy unless you
 pass `oracle=True`; the report's `reads_state` then says so.
 
 `transfer.evaluate` builds on two calls you can use on their own:
@@ -105,11 +110,16 @@ with the saving's standard error and degrees of freedom. Over the plants the
 report gives the saving four ways:
 
 - `report["saving"]`, the headline: the mean over the plants with a 95 %
-  Student t interval on 7 degrees of freedom, for the family of plants the
-  split draws at that level (`mean`, `se`, `df`, `low`, `high`). The
-  headline's error is the spread between the plants over the number of
-  plants plus the Monte Carlo noise the plants share, since every plant runs
-  the same seeds (`certified.across`);
+  Student t interval for the family of plants the split draws at that level
+  (`mean`, `se`, `df`, `low`, `high`). The headline's error is the spread
+  between the plants over the number of plants plus the Monte Carlo noise
+  the plants share, since every plant runs the same seeds
+  (`certified.across`). The degrees of freedom are Welch-Satterthwaite's for
+  those two parts: 7 where the spread dominates, falling toward the blocks'
+  degrees of freedom where the shared noise does. Where the plants share
+  only part of the Monte Carlo noise, the headline interval can come out a few
+  percent narrower than the conditional one below
+  ([certified evaluation](certified-evaluation.md));
 - `report["saving_conditional"]`: the same mean with the Monte Carlo error
   alone, for these eight plants (`certified.combine`);
 - `report["saving_median"]`: the median plant's saving, with an interval
@@ -134,7 +144,12 @@ is a bound (`report["shared"]["bound"]`).
 The report also gives your value at the median plant and on the worst of the
 eight (`report["median"]`, `report["worst"]`), the same two for the gap, the
 mean trip rate, and the worst trip rate with the plant and scenario where the
-worst rate occurs (`report["trips"]`). Use `dev` plants to develop, and report `test` plants.
+worst rate occurs (`report["trips"]`). Where the reference costs exactly 0
+on a plant, no saving over the reference is defined: that plant's saving and
+the six figures over the plants (`saving`, `saving_conditional`,
+`saving_median`, `saving_worst`, `shared`, `saturated`) are None, and
+`report["saving_note"]` says why (boiler_drum's low_load, where the
+reference often runs at no cost). Use `dev` plants to develop, and report `test` plants.
 
 ## Training on randomised plants
 
@@ -301,9 +316,13 @@ round", 2026-12-26):
    round's randomness before the round is published, the claims' author included,
    so nobody can pick the plants. `python scripts/record_transfer.py beacon`
    reads the round from two public relays and checks that the relays agree
-   and that the randomness is SHA-256 of the round's signature. The new seed
-   is the first 32 bits of the randomness. The new seed replaces `TEST_SEED`,
-   and test is recorded once on the new seed.
+   and that the randomness is SHA-256 of the round's signature. The script
+   does not yet check the round's BLS signature against the chain's public
+   key, a check that needs a BLS12-381 library: a forged round would have
+   to be served by both relays alike. The new seed is the first 32 bits of the
+   randomness. The new seed replaces `TEST_SEED`, and test is recorded once
+   on the new seed; `claims.json` keeps the current seed and every test
+   figure on the current seed.
 6. **Judge the claims together.** `python scripts/record_transfer.py
    confirm` takes each claim's one-sided p-value from the claim's t on the new
    plants and applies Holm's procedure at a family-wise 0.05. A claim holds

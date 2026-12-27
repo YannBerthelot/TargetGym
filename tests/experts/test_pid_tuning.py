@@ -1,8 +1,8 @@
 """The gradient PID tuners are runtime, and are reachable automatically.
 
-``experts.pid`` runs ``tune_all_and_save`` whenever ``src/target_gym/data/pid_gains.json`` is
-missing, so a user who clears the cache -- or installs without it -- gets these
-tuners rather than an error. They had no test at all.
+They stay in the package (owner, 2026-12-25), though ``experts.pid`` no longer
+runs ``tune_all_and_save`` when ``src/target_gym/data/pid_gains.json`` is
+missing: it raises, since the experts' scores are measured on the shipped gains.
 
 Each tuner is run for a couple of gradient steps: enough to build its loss,
 differentiate it and apply an update, which is where the failures live. What is

@@ -15,6 +15,11 @@ runs"):
 - a plant whose draws differ in kind or size is still refused (ValueError;
   test_value_api.py and test_evaluator.py hold that).
 
+Re-audit 2 (2026-12-26), item 3: ``sample(draws=log)`` holds a draw at its
+midpoint where ``log`` marks it inert. A draw this run uses but ``log`` holds
+fixed would bias the value without a sign, so it is refused (ValueError), as
+``Evaluator`` refuses plants whose draws it was built to hold fixed.
+
 Oracle: the design's own draw log for the first point; plain MC's gap, an
 estimator that does not depend on the draws' layout, for the second.
 """
@@ -80,3 +85,14 @@ def test_samples_laid_on_the_joint_draws_pair_a_plant_that_remembers_its_reading
                       episodes=64, replicates=4, seed=3)  # fmt: skip
     assert g.mean == pytest.approx(q.mean, rel=1e-6)
     assert g.se == pytest.approx(q.se, rel=1e-6)
+
+
+def test_sample_refuses_a_log_that_holds_fixed_a_draw_the_run_uses():
+    ref = tg.make_reference("cstr")
+    log = certified.joint_draws("cstr", ref, "normal")
+    live = [i for i, d in enumerate(log) if not d["inert"]]
+    assert live  # the reset has a draw that changes the episode
+    log[live[0]] = dict(log[live[0]], inert=True)
+    with pytest.raises(ValueError, match="draw"):
+        certified.sample("cstr", ref, "normal", method="rqmc", episodes=8,
+                         replicates=4, draws=log)  # fmt: skip
