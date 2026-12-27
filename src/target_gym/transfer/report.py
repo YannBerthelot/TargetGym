@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import functools
 import hashlib
 import json
 import pathlib
@@ -125,7 +126,7 @@ def _file(module: str) -> str:
     return module.replace(".", "/")
 
 
-def _imports(source: str, module: str, package: bool) -> set[str]:
+def _imports(source: str, module: str, package: bool, follow=_FOLLOW) -> set[str]:
     """The modules under ``_FOLLOW`` that ``module``'s ``source`` imports,
     anywhere in it (a catalogue imports its hidden class inside a function)."""
     parent = module if package else module.rpartition(".")[0]
@@ -141,7 +142,7 @@ def _imports(source: str, module: str, package: bool) -> set[str]:
             names = [base] + [f"{base}.{a.name}" for a in node.names]
         else:
             continue
-        out |= {n for n in names if n.startswith(_FOLLOW)}
+        out |= {n for n in names if n.startswith(follow)}
     return out
 
 
@@ -149,7 +150,15 @@ def hidden_sources(task: str, read: Callable[[str], str | None]) -> dict[str, st
     """``{path: source}`` of each ``transfer/hidden`` module ``task``'s
     catalogue imports, directly or through the modules it imports; ``read``
     returns a file's text under ``src`` (None if absent)."""
-    seen, todo, out = set(), [f"target_gym.transfer.catalogues.{task}"], {}
+    return module_sources([f"target_gym.transfer.catalogues.{task}"], _FOLLOW,
+                          ("target_gym.transfer.hidden",), read)  # fmt: skip
+
+
+def module_sources(roots, follow, keep, read) -> dict[str, str]:
+    """``{path: source}`` of the modules under ``keep`` that ``roots`` are or
+    import, directly or through modules under ``follow``; ``read`` returns a
+    file's text under ``src`` (None if absent)."""
+    seen, todo, out = set(), list(roots), {}
     while todo:
         module = todo.pop()
         if module in seen:
@@ -162,10 +171,64 @@ def hidden_sources(task: str, read: Callable[[str], str | None]) -> dict[str, st
                 break
         else:
             continue  # a name imported from a module, not a module
-        if module.startswith("target_gym.transfer.hidden"):
+        if module.startswith(tuple(keep)):
             out[path] = text
-        todo += sorted(_imports(text, module, package) - seen)
+        todo += sorted(_imports(text, module, package, tuple(follow)) - seen)
     return out
+
+
+# --- the lines a claim is about -------------------------------------------------
+
+#: The shared expert and planner code.
+_EXPERTS = "target_gym.experts"
+#: The scripts file that builds the observation-only MPC line.
+_MPC_SCRIPT = "scripts/record_v1.py"
+
+
+@functools.lru_cache
+def _package(task: str) -> str:
+    """The package of ``task``'s environment, ``target_gym.<...>``."""
+    from target_gym import registry
+
+    return type(registry.get(task).make_env()).__module__.rsplit(".", 1)[0]
+
+
+def _read_script(path: str) -> str | None:
+    file = SRC.parent / path
+    return file.read_text() if file.is_file() else None
+
+
+def expert_digest(task: str, read: Callable[[str], str | None]) -> str:
+    """The fingerprint of ``task``'s expert: its package's ``experts`` module
+    and the ``target_gym.experts`` modules it reaches, with the task's stored
+    gains at each noise level; the plant's physics aside (re-audit round 4,
+    item 2)."""
+    from target_gym import provenance
+
+    own = f"{_package(task)}.experts"
+    code = module_sources(
+        [own, f"{_EXPERTS}.pid"], (_EXPERTS, own), (_EXPERTS, own), read
+    )
+    gains = {}
+    for level in provenance.GAIN_LEVELS:
+        path = provenance.gains_path(level).relative_to(SRC).as_posix()
+        text = read(path)
+        gains[str(level)] = None if text is None else json.loads(text).get(task)
+    return _digest({"code": hidden_digest(code), "gains": gains})
+
+
+def mpc_digest(task: str, read, read_script) -> str:
+    """The fingerprint of ``task``'s observation-only MPC line: the planner
+    (``target_gym.experts``), the task's builder (``target_gym.observing`` or
+    its package's ``oracle``) and the script that builds the line."""
+    pkg = _package(task)
+    follow = (_EXPERTS, "target_gym.observing", f"{pkg}.oracle")
+    roots = [f"{_EXPERTS}.mpc", f"target_gym.observing.{task}", f"{pkg}.oracle"]
+    code = module_sources(roots, follow, follow, read)
+    script = read_script(_MPC_SCRIPT)
+    if script is not None:
+        code = {**code, _MPC_SCRIPT: script}
+    return hidden_digest(code)
 
 
 def hidden_digest(sources: dict[str, str]) -> str:
@@ -218,7 +281,15 @@ def parts(task: str) -> dict:
         "operators": operators_digest({path: _read(path) for path in OPERATORS}),
         "reference": reference_digest(_read(f"target_gym/data/reference/{task}.json")),
         "env": f"{task}-v{registry.get(task).version}",
+        "test_seed": plants.TEST_SEED,
+        "expert": expert_digest(task, _read),
+        "mpc": mpc_digest(task, _read, _read_script),
     }
+
+
+#: A part's value in a record stored before the part existed: every record
+#: before ``test_seed`` ran on the one test seed the split had (afb88e3d).
+_UNSTORED = {"test_seed": 1485577074}
 
 
 def _manifest_parts(task: str) -> dict | None:
@@ -226,11 +297,13 @@ def _manifest_parts(task: str) -> dict | None:
     return json.loads(path.read_text())["parts"] if path.is_file() else None
 
 
-def stale(task: str, record: dict | None = None) -> list[str]:
+def stale(task: str, record: dict | None = None, *, manifest: bool = True) -> list[str]:
     """The parts of ``task``'s record (``load``'s, or ``record``) that the
     tree no longer matches: each of ``transfer_parts`` (``"transfer_parts"``
     itself when the record has none), and ``"v1_parts"`` when the task's v1
-    manifest differs from the parts the record was run on, by name."""
+    manifest differs from the parts the record was run on, by name. A study
+    (``manifest=False``) stores no v1 parts and is checked on its transfer
+    parts alone."""
     record = load(task) if record is None else record
     if record is None:
         raise KeyError(f"{task} has no transfer record")
@@ -238,10 +311,10 @@ def stale(task: str, record: dict | None = None) -> list[str]:
     out = (
         ["transfer_parts"]
         if stored is None
-        else [k for k, v in parts(task).items() if stored.get(k) != v]
+        else [k for k, v in parts(task).items() if stored.get(k, _UNSTORED.get(k)) != v]
     )
-    manifest = _manifest_parts(task)
-    if manifest is not None and record.get("v1_parts") != manifest:
+    v1 = _manifest_parts(task) if manifest else None
+    if v1 is not None and record.get("v1_parts") != v1:
         out.append("v1_parts")
     return sorted(out)
 
@@ -473,6 +546,17 @@ def _methods(record: dict) -> str:
     return "; ".join(f"`{m}` on {', '.join(ss)}" for m, ss in groups.items())
 
 
+def _no_nothing(task: str, named: list[str]) -> list[str]:
+    """Why a record has no ``nothing`` line, when its env has no initial
+    action for the line to hold."""
+    from target_gym import registry
+
+    if "nothing" in named or hasattr(registry.get(task).make_env(), "initial_action"):
+        return []
+    return ["", f"The record has no `nothing` line: {task}'s environment defines "
+            "no initial action for the line to hold."]  # fmt: skip
+
+
 def section(task: str, record: dict | None = None) -> str:
     """The generated section of ``task``'s catalogue page: how its record
     was run, the reference's gap per split and level at the median and the
@@ -565,6 +649,7 @@ def section(task: str, record: dict | None = None) -> str:
         for n in lines
     }
     only = [n for n in named if n not in elsewhere]
+    out += _no_nothing(task, named)
     out += [
         "",
         "Lines in the record: "

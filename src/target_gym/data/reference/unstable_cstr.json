@@ -112,6 +112,6 @@
   "sensor_noise_scale": 1.0
  },
  "rung": "feedforward",
- "stamp": "aec070960be623c8",
+ "stamp": "401068a7bca2ab83",
  "task": "unstable_cstr"
 }
