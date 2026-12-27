@@ -138,6 +138,17 @@ def test_the_expert_s_cruise_figures_are_flown_in_its_envelope(name):
     assert min(sinks) <= float(tecs.sink_min) <= max(sinks), rows
 
 
+@pytest.mark.parametrize("name", sorted(ENVELOPES))
+def test_the_expert_engages_at_a_pitch_that_holds_level_cruise(name):
+    """``PTCH_TRIM_DEG`` is level cruise's attitude [P409, TECS]: the pitch the
+    flight test holds at the trim throttle, somewhere in the envelope. An
+    autopilot that engages off it noses away from the level it was given."""
+    plant, lows, highs = ENVELOPES[name]
+    pitches = [_flight_test(plant, *c)["trim_pitch_rad"] for c in lows + highs]
+    tecs = _tecs(name)
+    assert min(pitches) <= float(tecs.pitch_trim) <= max(pitches), pitches
+
+
 def test_plane_sines_sinusoid_asks_no_climb_its_expert_and_airframe_cannot_fly():
     """The sinusoid's peak vertical rate, 2 pi A / T, is within the expert's
     climb limit, which the envelope tests hold under the airframe's

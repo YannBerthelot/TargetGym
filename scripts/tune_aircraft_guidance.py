@@ -182,7 +182,8 @@ def flight_test_levels(name, levels, masses, seconds=240):
     speed, in trim, no turbulence), the throttle held at each of ``THROTTLES``
     and pitch holding the reset's true airspeed, the climb rate averaged over
     the last minute. Returns one row per level and mass: the climb at full
-    throttle, the sink at idle and the trim throttle (where the climb is 0)."""
+    throttle, the sink at idle, and the trim throttle and the pitch it holds
+    (where the climb is 0)."""
     spec = REGISTRY[name]
     env = spec.make_env()
     step = jax.jit(env.step_env)
@@ -197,14 +198,14 @@ def flight_test_levels(name, levels, masses, seconds=240):
                 initial_altitude_range=(alt, alt),
                 initial_mass=mass,
             )
-            climbs = []
+            climbs, pitches = [], []
             for thr in THROTTLES:
                 _, s = env.reset_env(key, p)
                 ac = getattr(s, "follower", s)  # wake_surf flies the follower
                 speed = float(
                     jnp.sqrt(ac.x_dot**2 + getattr(ac, "y_dot", 0.0) ** 2 + ac.z_dot**2)
                 )
-                integ, log = 0.0, []
+                integ, log, held = 0.0, [], []
                 for _ in range(seconds):
                     ac = getattr(s, "follower", s)
                     v = float(
@@ -228,7 +229,9 @@ def flight_test_levels(name, levels, masses, seconds=240):
                             f"throttle {thr}: tripped"
                         )
                     log.append(float(getattr(s, "follower", s).z_dot))
+                    held.append(float(cmd))
                 climbs.append(float(np.mean(log[-60:])))
+                pitches.append(float(np.mean(held[-60:])))
             rows.append(
                 {
                     "task": name,
@@ -238,6 +241,9 @@ def flight_test_levels(name, levels, masses, seconds=240):
                     "climb_full_ms": climbs[-1],
                     "sink_idle_ms": -climbs[0],
                     "trim_throttle": float(np.interp(0.0, climbs, THROTTLES)),
+                    # The pitch held at the trim throttle, rad: the guide's
+                    # PTCH_TRIM_DEG, level cruise's attitude.
+                    "trim_pitch_rad": float(np.interp(0.0, climbs, pitches)),
                 }
             )
             r = rows[-1]

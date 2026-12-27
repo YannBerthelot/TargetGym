@@ -21,6 +21,8 @@ the plant, whose fixed inner loop holds it (``plane.dynamics.attitude_axis``).
 
 from __future__ import annotations
 
+import math
+
 from flax import struct
 
 
@@ -282,6 +284,9 @@ def tecs_step(p, state, h, h_dot, v, h_dem, v_dem, phi, xp):
 # envelopes, three sets: the plant is one airframe, but a 2 000 m band at
 # 290 KCAS, a cruise band at M 0.78 and holds at green dot are flown at speeds
 # and heights far enough apart that one set breaks the guide's rules somewhere.
+# ``pitch_trim`` is the guide's PTCH_TRIM_DEG, the pitch the flight test holds
+# at the trim throttle at that same point, cut to two decimals in degrees: an
+# autopilot that engages off it noses away from its level (owner, 2026-12-27).
 # ``spd_weight`` is set per task.
 #
 # ``AIRLINER``, the 290 KCAS schedule at 3 000 to 8 000 m (``plane_sine``,
@@ -289,7 +294,7 @@ def tecs_step(p, state, h, h_dot, v, h_dem, v_dem, phi, xp):
 # climbs 4.2558 m/s at 8 000 m and 78 t (4.84 at 73.5 t; 11.9 at 3 000 m); idle
 # sinks 9.818 m/s at 3 000 m and 78 t and 12.073 at 5 500 m and 73.5 t, where
 # level flight trims at -0.0919 of the throttle action (span [-1, 1]; -0.34 to
-# 0.35 across the band).
+# 0.35 across the band) with the pitch at 0.03424 rad, 1.96 deg.
 AIRLINER = TECSParams(
     climb_max=4.25,
     sink_min=12.07,
@@ -297,7 +302,7 @@ AIRLINER = TECSParams(
     thr_trim=-0.09,
     thr_min=-1.0,
     thr_max=1.0,
-    pitch_trim=0.0,
+    pitch_trim=math.radians(1.96),
     # AP_TECS's default and the tuning guide's starting point, inside its
     # documented 3 to 10 s [P409, TECS].
     time_const=5.0,
@@ -310,17 +315,26 @@ AIRLINER = TECSParams(
 #: aircraft, plane's airframe on plane's schedule): full throttle climbs 1.1843
 #: m/s at FL350 and 73.5 t and 1.319 at FL330 and 78 t, each mass's top level;
 #: idle sinks 13.5 to 15.2 m/s, 14.699 at FL330 and 73.5 t, where level flight
-#: trims at 0.6842 (0.46 to 0.87 across). The climb limit leaves a level change
+#: trims at 0.6842 (0.46 to 0.87 across) with the pitch at 0.03586 rad, 2.05
+#: deg. The climb limit leaves a level change
 #: of 2 000 ft about nine minutes, which no scored episode asks: they start
 #: established at their level.
 AIRLINER_CRUISE = AIRLINER.replace(
-    climb_max=1.18, sink_min=14.69, sink_max=10.0, thr_trim=0.68
+    climb_max=1.18,
+    sink_min=14.69,
+    sink_max=10.0,
+    thr_trim=0.68,
+    pitch_trim=math.radians(2.05),
 )
 
 #: The holds, FL100 to FL260 at green dot (``plane3d_racetrack``): full
 #: throttle climbs 4.5199 m/s at 8 000 m and 78 t; idle sinks 6.4006 m/s at
 #: 3 000 m and 73.5 t and 7.7258 at 5 500 m, where level flight trims at
-#: -0.2327 (-0.46 to 0.17 across).
+#: -0.2327 (-0.46 to 0.17 across) with the pitch at 0.08276 rad, 4.74 deg.
 AIRLINER_HOLD = AIRLINER.replace(
-    climb_max=4.51, sink_min=7.72, sink_max=6.4, thr_trim=-0.23
+    climb_max=4.51,
+    sink_min=7.72,
+    sink_max=6.4,
+    thr_trim=-0.23,
+    pitch_trim=math.radians(4.74),
 )
