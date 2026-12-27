@@ -328,3 +328,113 @@ def test_a_job_reports_its_progress_to_labd_where_it_has_a_file(
     monkeypatch.delenv("LAB_PROGRESS")
     script._progress(4, 8)  # no file to write: nothing happens
     assert json.loads(path.read_text()) == {"done": 3, "total": 8}
+
+
+# The confirmation's shell (re-audit items reaudit-s2r-2 and -3). Contract:
+# ``confirm`` judges nothing unless TEST_SEED is the beacon's seed, so test
+# figures from any other seed cannot be judged as the confirmation; ``beacon``
+# stores the seed the relays' round gives. Relays are an unmanaged boundary,
+# so the test serves the round in place of the network.
+def test_confirm_refuses_records_not_made_on_the_beacons_seed(
+    script, tmp_path, monkeypatch
+):
+    path = tmp_path / "claims.json"
+    path.write_text(
+        json.dumps({"alpha": 0.05, "claims": [], "beacon": {"seed": 12345}})
+    )
+    monkeypatch.setattr(script, "_claims_path", lambda: path)
+    with pytest.raises(SystemExit, match="beacon's seed is 12345"):
+        script.confirm(None)
+
+
+def test_beacon_stores_the_seed_the_relays_round_gives(script, tmp_path, monkeypatch):
+    import hashlib
+    import io
+    import urllib.request
+
+    sig = bytes(range(48))
+    served = {
+        "round": 7,
+        "signature": sig.hex(),
+        "randomness": hashlib.sha256(sig).hexdigest(),
+    }
+    path = tmp_path / "claims.json"
+    beacon = {"chain": "c", "round": 7, "relays": ["https://a", "https://b"]}
+    path.write_text(json.dumps({"beacon": beacon}))
+    urls = []
+
+    def fake_urlopen(url, timeout):
+        urls.append(url)
+        return io.BytesIO(json.dumps(served).encode())
+
+    monkeypatch.setattr(script, "_claims_path", lambda: path)
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    script.beacon(None)
+    assert urls == ["https://a/c/public/7", "https://b/c/public/7"]
+    assert json.loads(path.read_text())["beacon"]["seed"] == int(
+        served["randomness"][:8], 16
+    )
+
+
+# Item 5 on records and pages. Contract: a merged line carries ``shared``
+# (c / s2, whether it is a bound, the flag) and ``saturated``, and its page
+# row prints the fraction. In the fixture every plant's saving is exact on
+# its blocks, so the plants share no noise: c = 0 against s2 = 0.06.
+def test_records_and_pages_carry_the_shared_noise_and_saturation(merged):
+    from target_gym.transfer.report import section
+
+    expert = merged["splits"]["dev"]["1"]["expert"]
+    assert expert["shared"] == {
+        "fraction": pytest.approx(0.0, abs=1e-12),
+        "bound": False,
+        "flag": False,
+    }
+    assert expert["saturated"] is False
+    [row] = [
+        x
+        for x in section("cstr", merged).splitlines()
+        if x.startswith("| dev | 1 | `expert`")
+    ]
+    assert row.rstrip(" |").endswith("0.00")
+
+
+# Contract (owner, "Yes, replace for confirmation", 2026-12-26): the claims
+# file keeps the test seed the exploratory figures were run on and every one
+# of those figures, claimed or not, so they stay traceable once the beacon's
+# seed replaces TEST_SEED.
+def test_the_claims_file_keeps_the_current_seed_and_every_exploratory_figure(
+    script, tmp_path, monkeypatch
+):
+    from target_gym.transfer.plants import TEST_SEED
+
+    figures = {("cstr", 1, "expert"): {"mean": 0.1, "se": 0.02, "df": 7, "low": 0.05, "high": 0.15},
+               ("cstr", 2, "expert"): {"mean": 0.0, "se": 0.02, "df": 7, "low": -0.05, "high": 0.05}}  # fmt: skip
+    records = {"cstr": {"transfer_parts": {"catalogue": "x"}}}
+    path = tmp_path / "claims.json"
+    monkeypatch.setattr(script, "_claims_path", lambda: path)
+    monkeypatch.setattr(script, "_current_figures", lambda: (figures, records))
+    script.claims(None)
+    out = json.loads(path.read_text())
+    assert out["test_seed"] == TEST_SEED
+    assert [c["key"] for c in out["claims"]] == [["cstr", 1, "expert"]]
+    assert sorted(tuple(f["key"]) for f in out["exploratory"]) == sorted(figures)
+
+
+# Re-audit round 2, item 3 (2026-12-26). Contract: under RQMC each split and
+# level's design run sits on draws joint over that split's plants, so the
+# record keeps each split and level's design (``designs``) beside the dev
+# level-1 one the page reads (``design``).
+def test_the_record_keeps_each_split_and_levels_design(script, tmp_path):
+    parts = tmp_path / "parts"
+    parts.mkdir()
+    dev = _v2_part("cstr")
+    test = dict(_v2_part("cstr"), split="test")
+    for line in test["lines"].values():
+        line["design"] = _plant_row("cstr", (3.0, 3.0, 5.0, 5.0))  # mean 4
+    (parts / "cstr__dev_1.json").write_text(json.dumps(dev))
+    (parts / "cstr__test_1.json").write_text(json.dumps(test))
+    script.merge(argparse.Namespace(task="cstr", parts=str(parts)))
+    out = json.loads((tmp_path / "transfer" / "cstr.json").read_text())
+    assert out["designs"]["dev"]["1"]["reference"]["mean"] == pytest.approx(3.0)
+    assert out["designs"]["test"]["1"]["reference"]["mean"] == pytest.approx(4.0)
+    assert out["design"]["reference"]["mean"] == pytest.approx(3.0)  # dev, level 1

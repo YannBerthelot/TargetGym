@@ -21,8 +21,12 @@ method one rollout of the faster is worth, with its 95 % interval:
 - A refinement over RQMC at equal rollouts: ``(se_rqmc / se_x)^2``, F on
   ``(replicates - 1, replicates - 1)``.
 
-The intervals assume normal replicate means (and episode costs for MC); a
-heavy-tailed cost, such as a rare trip, widens the truth beyond them. A factor
+Where both runs kept their blocks (each episode's cost under MC, each
+replicate's mean under RQMC), the interval comes instead from a bootstrap that
+resamples each run's blocks (``boot_factor``), which takes no normal law. The
+F interval assumes normal replicate means (and episode costs for MC), and a
+heavy-tailed cost, such as a rare trip, widens the truth beyond it; outputs
+written before 2026-12-26 hold no blocks and carry the F interval. A factor
 holds at the budget it was measured at: an RQMC error need not fall as one
 over the square root of the episodes. ``pick`` applies the rule
 docs/certified-evaluation.md states: a method replaces a simpler one only when
@@ -57,6 +61,39 @@ def factor(se_slow, df_slow, se_fast, df_fast, level=0.95):
     q = (1.0 - level) / 2.0
     hi, lo = stats.f.ppf([1.0 - q, q], df_slow, df_fast)
     return {"estimate": est, "interval": [est / hi, est / lo]}
+
+
+def boot_factor(slow, fast, level=0.95, draws=4000, seed=0):
+    """``(se_slow / se_fast)^2`` from two methods' independent blocks (MC's
+    episode costs, RQMC's replicate means), each error ``sd / sqrt(n)``, with
+    the percentile ``level`` interval of a bootstrap that resamples each
+    method's blocks on its own. Unlike :func:`factor` it takes no normal law,
+    so a rare large cost widens it as it should."""
+    import numpy as np
+
+    slow, fast = np.asarray(slow, float), np.asarray(fast, float)
+
+    def var(b):
+        return b.var(axis=-1, ddof=1) / b.shape[-1]
+
+    if not var(fast):
+        return {"estimate": None, "interval": None, "note": "fast error is 0"}
+    rng = np.random.default_rng(seed)
+    rs = slow[rng.integers(0, slow.size, (draws, slow.size))]
+    rf = fast[rng.integers(0, fast.size, (draws, fast.size))]
+    vf = var(rf)
+    ratios = var(rs)[vf > 0] / vf[vf > 0]
+    q = (1.0 - level) / 2.0
+    lo, hi = np.quantile(ratios, [q, 1.0 - q])
+    return {"estimate": float(var(slow) / var(fast)), "interval": [float(lo), float(hi)],
+            "law": "bootstrap"}  # fmt: skip
+
+
+def _factor(slow, fast):
+    """The bootstrap factor where both runs kept their blocks, else F's."""
+    if slow.get("blocks") and fast.get("blocks"):
+        return boot_factor(slow["blocks"], fast["blocks"])
+    return dict(factor(slow["se"], slow["df"], fast["se"], fast["df"]), law="F")
 
 
 def pick(row: dict, methods: list[str]) -> str:
@@ -204,6 +241,7 @@ def main() -> None:
                     "episodes": v.episodes,
                     "rollouts": v.episodes * (2 if method.endswith("+anti") else 1),
                     "trip_rate": v.trip_rate,
+                    "blocks": None if v.blocks is None else list(v.blocks),
                 }  # fmt: skip
                 for s, v in res["scenarios"].items()
             },
@@ -216,13 +254,9 @@ def main() -> None:
         mc, rq = r["mc"], r["rqmc"]
         row = {"weight": w, "factors": {}}
         for m in methods[1:]:
-            row["factors"][f"{m} over mc"] = factor(
-                mc["se"], mc["df"], r[m]["se"], r[m]["df"]
-            )
+            row["factors"][f"{m} over mc"] = _factor(mc, r[m])
         for m in methods[2:]:
-            row["factors"][f"{m} over rqmc"] = factor(
-                rq["se"], rq["df"], r[m]["se"], r[m]["df"]
-            )
+            row["factors"][f"{m} over rqmc"] = _factor(rq, r[m])
         # The estimators share an expectation: each against MC, in its errors.
         row["z vs mc"] = {
             m: (r[m]["mean"] - mc["mean"]) / max((r[m]["se"] ** 2 + mc["se"] ** 2) ** 0.5, 1e-300)

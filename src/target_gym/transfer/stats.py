@@ -8,8 +8,9 @@ controller cancels in the ratio (``certified.ratio``, its error from the two
 values' aligned blocks). Two intervals answer two questions:
 
 - the family saving, the headline: the mean saving over the plants with a
-  Student t interval on ``n - 1`` degrees of freedom, the plants taken as
-  draws from the family at that level. Its error is the spread between the
+  Student t interval on the Welch-Satterthwaite degrees of freedom of the
+  spread and the shared noise, the plants taken as draws from the family at
+  that level. Its error is the spread between the
   plants over their count plus the Monte Carlo noise every plant shares, as
   they all run the same seeds (``certified.across``).
 - the saving conditional on these plants: the same mean with the Monte Carlo
@@ -80,12 +81,20 @@ class Median(NamedTuple):
     coverage: float
 
 
+_ZERO = (
+    "the reference costs exactly 0 on this plant, so a saving over it is "
+    "undefined: compare the two costs instead"
+)
+
+
 def independent_saving(p: float, p_se: float, r: float, r_se: float) -> Saving:
     """The saving from two values run on different points, their errors
-    independent: the delta method on the ratio."""
-    ratio = p / r
-    se = abs(ratio) * float(np.hypot(p_se / p, r_se / r))
-    return Saving(float(1.0 - ratio), se, None, None)
+    independent: the delta method on the ratio, ``se^2 = p_se^2 / r^2 +
+    p^2 r_se^2 / r^4``, which a policy that costs nothing leaves defined."""
+    if r == 0:
+        raise ValueError(_ZERO)
+    se = float(np.sqrt(p_se**2 / r**2 + p**2 * r_se**2 / r**4))
+    return Saving(float(1.0 - p / r), se, None, None)
 
 
 def saving_of(policy, reference) -> Saving:
@@ -93,22 +102,35 @@ def saving_of(policy, reference) -> Saving:
     one plant: ``1 - certified.ratio(policy, reference)``, its error from the
     two values' aligned blocks (run on one seed), else the bound that holds
     whatever their correlation."""
+    if reference.mean == 0:
+        raise ValueError(_ZERO)
     q = certified.ratio(policy, reference)
     return Saving(float(1.0 - q.mean), _error(q), q.df, q)
+
+
+def _ratios(plants: list[Saving]) -> list:
+    """The plants' ratios; refuses a saving made without one."""
+    if any(p.ratio is None for p in plants):
+        raise TypeError(
+            "a saving from independent_saving carries no ratio to combine over "
+            "plants: build each plant's saving with saving_of"
+        )
+    return [p.ratio for p in plants]
 
 
 def family(plants: list[Saving], level: float = 0.95) -> Estimate:
     """The family's mean saving over ``plants`` (``certified.across``): the
     spread between the plants over their count plus the noise they share, on
-    ``n - 1`` degrees of freedom."""
-    return _saving(certified.across([p.ratio for p in plants]), level)
+    the Welch-Satterthwaite df of the two parts (``n - 1`` where the spread
+    dominates, falling toward the blocks' df where the shared noise does)."""
+    return _saving(certified.across(_ratios(plants)), level)
 
 
 def conditional(plants: list[Saving], level: float = 0.95) -> Estimate:
     """The mean saving over these ``plants`` with the Monte Carlo error alone
     (``certified.combine``): from their aligned blocks, else the bound mean
     of the se's, which holds whatever their correlation."""
-    ratios = dict(enumerate(p.ratio for p in plants))
+    ratios = dict(enumerate(_ratios(plants)))
     return _saving(certified.combine(ratios), level)
 
 
@@ -157,10 +179,15 @@ def over_plants(plants: list[Saving], confidence: float = 0.9) -> dict:
     (:func:`conditional`), ``saving_median`` (:func:`median`, at 0.9) and
     ``saving_worst``, the lowest plant's saving, its position, and the family
     quantile it lies at or below with probability ``confidence``
-    (:func:`worst_quantile`)."""
+    (:func:`worst_quantile`). Beside them: ``shared``, the noise the plants
+    share against their spread (:func:`shared`), and ``saturated``, whether
+    the savings pile up on one value (:func:`saturated`), the two cases where
+    the t interval's and the order statistics' assumptions fail."""
     x = [p.saving for p in plants]
     lowest = int(np.argmin(x))
     return {
+        "shared": shared(plants),
+        "saturated": saturated(x),
         "saving": family(plants),
         "saving_conditional": conditional(plants),
         "saving_median": median(x),
@@ -188,3 +215,60 @@ def trip_gate(rates: list[dict], allowed: float) -> dict:
     (:func:`worst_trips`), and whether that rate is within ``allowed``."""
     worst = worst_trips(rates)
     return {**worst, "passes": worst["worst"] is None or worst["worst"] <= allowed}
+
+
+def one_sided_p(e: Estimate) -> float:
+    """The p-value of "the saving is above 0" for ``e``: ``1 - F(mean / se)``,
+    ``F`` Student's t on ``e.df`` (normal when None)."""
+    z = e.mean / e.se
+    return float(_st.norm.sf(z) if e.df is None else _st.t.sf(z, e.df))
+
+
+def holm(ps, alpha: float = 0.05) -> list[bool]:
+    """Holm's step-down procedure over ``ps`` at family-wise ``alpha``: the
+    ``k``-th smallest p (from 1, of ``m``) is rejected while ``p <= alpha /
+    (m - k + 1)``, and none after the first that is not. Returns whether
+    each null is rejected, in the order of ``ps``."""
+    ps = [float(p) for p in ps]
+    m, out = len(ps), [False] * len(ps)
+    for k, i in enumerate(sorted(range(m), key=ps.__getitem__)):
+        if ps[i] > alpha / (m - k):
+            break
+        out[i] = True
+    return out
+
+
+#: How close three plants' savings are to count as one value: a tenth of a
+#: percentage point.
+SATURATION = 1e-3
+
+
+def saturated(savings, tol: float = SATURATION) -> bool:
+    """Whether three or more of ``savings`` lie within ``tol`` of one of them,
+    where the t interval's normality over the plants fails (re-audit item
+    reaudit-s2r-5)."""
+    x = np.asarray(savings, float)
+    return bool(max((np.abs(x - v) <= tol + 1e-12).sum() for v in x) >= 3)
+
+
+#: The share of the family error's noise the plants share, against their
+#: spread, above which the median and worst-plant statements are flagged.
+SHARED_FLAG = 0.25
+
+
+def shared(plants: list[Saving]) -> dict:
+    """The noise the plants share against the spread between them: ``c /
+    s2`` from ``certified.across_parts`` (``fraction``, None when the plants
+    do not spread), ``bound`` True where a plant has no aligned blocks (``c``
+    is then the bound mean se^2, an overstatement), and ``flag`` True above
+    ``SHARED_FLAG``. The median and worst-plant statements take the plants'
+    estimates as independent, which holds only while ``c`` is small against
+    ``s2`` (re-audit item reaudit-s2r-5)."""
+    ratios = _ratios(plants)
+    s2, c = certified.across_parts(ratios)
+    fraction = None if s2 <= 0 else float(c / s2)
+    return {
+        "fraction": fraction,
+        "bound": any(r.blocks is None for r in ratios),
+        "flag": fraction is not None and fraction > SHARED_FLAG,
+    }

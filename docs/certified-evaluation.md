@@ -38,6 +38,40 @@ better, as for `J` everywhere in TargetGym.
 The policy takes the forms `tg.score` takes, `policy(obs) -> action` or the
 experts' `reset` and `step`, and it runs compiled, every episode at once.
 
+**Stochastic policies.** A policy's `reset` takes no key, so a policy that
+draws action noise (as a SAC actor samples a Gaussian) from a key fixed
+at the reset repeats one noise path in every episode, and the error then
+leaves the action noise out. Take the key in the policy's `start` instead,
+from `certified.episode_key(state)`: the key follows the episode's reset state
+(the state's `sensor_key` behind a tag kept for policies on every task but
+the reactor's stream, so the action noise is apart from every reading's noise; a
+hash of the reset state on the reactor's stream), so the episodes draw
+independent noise and the same `seed` reruns the same noise. From one state,
+as in `value_at`, every run shares that state's key: pass
+`resample_noise=True` to give each run a sensor key of the run's own; a
+policy started afresh then runs the policy's `start` on that run's state, so
+the action noise differs between the runs too.
+
+```python
+# doc: skip -- a sketch of the pattern
+import jax
+from target_gym import certified
+
+def reset(theta):
+    return jax.random.PRNGKey(0), 0                  # replaced at the start
+
+def start(theta, memory, state):
+    return certified.episode_key(state), 0           # the episode's own key
+
+def step(theta, memory, obs):
+    key, k = memory
+    mean, log_std = actor(theta, obs)                # your actor
+    noise = jax.random.normal(jax.random.fold_in(key, k), mean.shape)
+    return mean + jax.numpy.exp(log_std) * noise, (key, k + 1)
+
+policy = certified.Policy(step, reset, start)
+```
+
 A policy that runs on the host also works, such as an MPC solved in SciPy or one
 that keeps Python state or reads the simulator's state (`tg.FullState`). A
 policy counts as a host policy when it has a `reset()` of its own, is a
@@ -46,7 +80,8 @@ policy counts as a host policy when it has a `reset()` of its own, is a
 `jit=False`. A host policy runs one episode at a time, as `tg.score` runs it,
 so it is much slower. It takes `method="mc"` or `"seed_set"` only, because the
 other methods script the draws inside a compiled rollout. Under `"auto"` it
-gets `"seed_set"` where the task uses it, and `"mc"` otherwise. `gap` runs it
+gets `"mc"`, since no task's `auto` method is a seed set (wind_turbine's moved
+to `"mc"` on 2026-12-25). `gap` runs it
 on the plant and on the design model with the same seeds, so its gap is
 paired as for any policy.
 
@@ -102,19 +137,11 @@ step is stored. Three ways to keep a probe small:
 then also gives each plant's value and its gap to the design model. A fixed
 controller such as `tg.make_reference(task)` goes in as is, with `theta=None`,
 and a mapping gives each scenario its own policy. The evaluator draws fresh
-episodes, so where `"auto"` would take a task's seed set it runs `"mc"`.
+episodes, so the evaluator runs `"seed_set"` only when asked for by name.
 
-Measured on bob, two CPU cores, the reference over all scenarios at 64
-episodes, on 2026-12-03 with each task's `auto` method of that date
-(wind_turbine's was `"mc"` then, as it is again since 2026-12-25):
-
-| Task | Build (once) | Each call |
-|---|---|---|
-| cstr | 10 s | 0.9 s |
-| hvac | 16 s | 0.7 s |
-| distillation | 11 s | 2.6 s |
-| wind_turbine | 23 s | 15 s |
-| reactor | 49 s | 70 s (256 seven-day runs) |
+[Value oracle costs](value-oracle-costs.md) gives, on every task, the time to
+build an evaluator, the time of each call, and the episodes each method needs
+for a given precision.
 
 ## The value of a state
 
@@ -176,7 +203,13 @@ estimates `V_t(s)` as such:
   `h_t(s) = (b - a) V_t(s) - (b - clip(t, a, b)) rho`, with `rho` the policy's
   `value`, up to a constant: `certified.differential(task, scenario, v, t,
   rho)` computes `h`. Compare `h` with the critic on states of one `t`, after
-  removing each side's mean.
+  removing each side's mean. The constant is the same for every state only
+  where what remains of the window, `b - t` steps, is much longer than the
+  time the plant under the policy takes to forget the state (its mixing
+  time). Nearer the window's end, `h` still depends on `t`, so compare states
+  of one `t` only. Compare from the window's start on (`t >= a`): before the window, a
+  critic trained on the reward also counts the unscored steps up to `a`, and
+  `V_t` leaves those steps out, so `differential` warns there.
 - A discounted critic on per-step costs, with `gamma` near 1, holds
   `rho / (1 - gamma) + h(s)` to first order, so only differences between
   states compare: `V_gamma(s1) - V_gamma(s2)` against `h_t(s1) - h_t(s2)`,
@@ -184,6 +217,16 @@ estimates `V_t(s)` as such:
   inside what remains of the window. A critic trained on rewards (minus the
   cost), normalised, or on the measured reward, differs by sign and scale:
   compare by rank or by an affine fit across states.
+
+**The edge charge.** `V_t` includes the edge charge `C_t`, which the reward
+does not carry, so a critic trained on the reward cannot learn the charge,
+and two states' charges differ by `stock(s1) - stock(s2)`. Six tasks carry a
+charge: hvac, the reactor, plane, plane3d_racetrack, cement_kiln and
+ph_neutralization (each task's `evaluation`, and for the reactor the reactor's scoring
+protocol). On those six, pass `charge=False` to `value_at`, `values_at` or
+`StateEvaluator` before comparing with a critic: the value is then the
+remaining scored cost alone. On the other tasks, cstr included, both
+settings give the same value.
 
 `value_at` takes no `gamma`: what a discounted critic learns also depends on
 the training wrapper's reward scale, normalisation and truncation, none of
@@ -320,7 +363,15 @@ Where an interval straddles 1, the simpler method stays, since the simpler
 method is no worse within what was measured. Each gain is a ratio of two
 variances at equal rollouts, so the gain's interval comes from the F law on
 the two errors' degrees of freedom, and a gain holds at the episode count
-measured. (The rule first looked at refinements only once RQMC had beaten MC.
+measured. The F law takes the costs as normal. A cost with heavy tails, such as
+a rare trip, makes the true interval wider than the F interval, so a gain whose
+F interval only just clears 1 may have a true interval that does not clear 1. Runs from 2026-12-26 on keep
+each run's blocks, and the script then takes the interval from a bootstrap over the
+blocks instead. The table's gains were measured on nets of 32 points (1 024
+rollouts in 32 replicates), while `value` defaults to 8 replicates of 128
+points. An RQMC error often falls faster than one over the square root of the
+points on a smooth cost, so a gain at 128 points is then at least the gain at
+32 points, but a cost with jumps (a trip) need not follow that. (The rule first looked at refinements only once RQMC had beaten MC.
 On the first measurement of 2026-12-25 the first rule would have dropped
 hvac's KL weather and distillation's pairs, gains of 20 and 4 000 times over
 MC, so the rule was amended before any pick was taken from those numbers.)
@@ -467,18 +518,39 @@ ratio of such values needs the aligned blocks, not the errors alone:
   saving over the reference is `1 - ratio(policy, reference)`;
 - `certified.across(values)` is the mean over plants drawn from a family, as an
   estimate of the family's mean: the error counts the spread between the
-  plants (`df` is the number of plants less one), where `combine`'s error holds
-  for these plants only.
+  plants and the noise the plants share, where `combine`'s error holds for
+  these plants only. The `df` joins the two parts by Welch-Satterthwaite: the
+  number of plants less one where the spread dominates, falling toward the
+  shared noise's own df (the aligned blocks') where the shared noise
+  dominates. The family interval can come out narrower than `combine`'s
+  interval on the same plants. For plants that share all their noise, the
+  family interval is never narrower once the blocks give at least as many df
+  as the plants less one; with fewer blocks (as with `episodes=4` over 8
+  plants) the family interval can be up to about 7 % narrower. Plants that
+  share only part of their noise can give a narrower family interval on any
+  number of blocks, as two plants on two blocks do in `tests/transfer`. On one family of 8 plants and 64 blocks over 400
+  seeds, the 95 % interval covered 95.3 % with this `df` and 97.5 % with the
+  number of plants less one (exploratory, `test_combinations`'s family).
 
-Each of the three falls back to a bound valid whatever the correlation when the blocks
-do not line up (different seeds, or MC beside RQMC).
+A suite whose scenarios mix MC and RQMC (glass_furnace, battery) has no
+aligned blocks for the whole suite. Two such suites still pair scenario by scenario: the
+MC scenarios of the two suites line up block by block, and so do the RQMC scenarios,
+and the error adds the two families' paired errors, a bound across the two
+families that holds whatever the families' correlation. A pure shift between two
+policies then has error 0, where the unpaired bound `se_A + se_B` would not.
+Each of the three falls back to a bound valid whatever the correlation when
+the blocks do not line up at all (values on different seeds).
 
 **Building blocks.** `certified.sample(task, policy, scenario, ...)` runs one
 scenario's episodes and keeps each one's cost (`Episodes`);
 `certified.estimate` turns the episodes into a `Value`, `certified.paired(hidden,
 design)` into a paired gap when both ran on the same points, and
 `certified.suite(task, values)` combines one value per scenario. One design
-run then serves every plant: the transfer records are built that way.
+run serves every plant when every run lays its points on the same reset draws:
+under RQMC, pass `draws=certified.joint_draws(task, policy, scenario, plants)`
+to the design's `sample` and to each plant's. Without that log, a plant that
+keeps the reset's reading in memory uses a draw the design holds fixed, and `paired`
+refuses the pair. The transfer records are built that way.
 
 `gap` takes the same arguments as `value`: `gap(task, policy, scenario,
 plant=plant)`. The form before 0.10.0, with the plant third, still runs and
