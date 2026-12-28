@@ -120,6 +120,12 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Fixed
 
+- `certified.value`, `sample` and `gap` on compressor_surge, under `mc` or
+  `rqmc` without `seeds=`, draw each episode's machine over the whole range
+  instead of in the seed's tenth (`params_for_seed`). A count off a multiple
+  of ten weighed the first tenths more than the rest. Named seeds
+  (`seeds=`, `seed_set`) keep the protocol's tenths. `scorecard.rollouts`
+  takes `seed_params=False` to run every seed on the params as given.
 - `certified.value`, `sample` and `Evaluator` refuse a count below one
   episode with a plain message; numpy's concatenation error surfaced before.
   `certified.sample` under `auto` runs the points of the task's pick without

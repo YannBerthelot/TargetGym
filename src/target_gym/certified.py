@@ -670,11 +670,14 @@ def _host_seeds(task, method, episodes, replicates, seed, seeds):
     return list(_draw(0, "mc", episodes, replicates, seed)[1])
 
 
-def _episodes(task, scenario, policy, plant):
+def _episodes(task, scenario, policy, plant, drawn: bool = False):
     """``(run, draws)`` for one scenario: ``run(u, seeds)`` gives each seed's
     cost as ``tg.score`` reads it, the reset scripted by ``u``'s rows (full
     width, inert draws at 0.5) unless ``u`` is None; ``draws()`` lists the
-    reset's draws."""
+    reset's draws. ``drawn`` seeds are the oracle's own draws, not a
+    protocol's: they skip the plant's ``params_for_seed``, which places the
+    compressor's machine in the seed's tenth of its range, so that any count
+    samples the machine over its whole range (re-audit round 6)."""
     from target_gym import scorecard, scoring_runs
     from target_gym.api import make_reference
     from target_gym.registry import get
@@ -701,7 +704,9 @@ def _episodes(task, scenario, policy, plant):
     params = params if plant is None else plant.apply(params)
 
     def run(u, seeds):
-        out = scorecard.rollouts(spec, params, policy, seeds, env=env, uniforms=u)
+        out = scorecard.rollouts(
+            spec, params, policy, seeds, env=env, uniforms=u, seed_params=not drawn
+        )
         return scorecard.episode_costs(spec, out), np.any(out["tripped"], axis=1)
 
     return run, lambda: reset_draws(spec.make_env() if env is None else env, params)
@@ -1157,7 +1162,7 @@ def joint_draws(task: str, policy, scenario: str, plants=()) -> list[dict]:
 def _sample(task, policy, scenario, plant, method, log, *, episodes, replicates, seed):
     """:func:`sample` on a resolved method, RQMC's points laid on ``log``'s
     live draws (the run's own draws when None)."""
-    run, draws = _episodes(task, scenario, policy, plant)
+    run, draws = _episodes(task, scenario, policy, plant, drawn=method != "seed_set")
     if method == "seed_set":  # the record's seeds, exact for those episodes
         c, t = run(None, list(seed_set(task)))
         return Episodes(np.asarray(c, float), np.asarray(t), method, 1, 0, ())
