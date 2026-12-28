@@ -1,6 +1,6 @@
 # Building HVAC: the task card
 
-Frozen as `TargetGym/hvac-v1` on 2026-11-28 at commit `a060e1ff91` (hvac-v6).
+Frozen as `TargetGym/hvac-v2` on 2026-12-28 at commit `ba67e49f14` (hvac-v7).
 
 ## The job
 
@@ -65,5 +65,5 @@ The room, the best line's saving over the reference, is an upper bound on what a
 import gymnasium
 import target_gym
 
-env = gymnasium.make("TargetGym/hvac-v1")
+env = gymnasium.make("TargetGym/hvac-v2")
 ```
