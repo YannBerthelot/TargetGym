@@ -53,25 +53,20 @@ pip install target-gym
     at the top switches between releases and `dev`, which follows `main` and
     installs with `pip install "git+https://github.com/YannBerthelot/TargetGym"`.
 
-Or try it in the browser: [Colab quickstart](https://colab.research.google.com/github/YannBerthelot/TargetGym/blob/main/notebooks/quickstart.ipynb).
+A first study takes seven steps, each a short example on
+[Getting started](getting-started.md) that the docs tests run:
 
-```python
-import jax
-import target_gym as tg
+1. [Pick a task](getting-started.md#1-pick-a-task) and run the task's shipped expert.
+2. [Train an agent](getting-started.md#2-train-an-agent) on the reward the
+   plant can measure.
+3. [Score the agent against the reference](getting-started.md#3-score-the-agent-against-the-reference).
+4. [Get a value with its error](getting-started.md#4-get-a-value-with-its-error).
+5. [Check a critic against `value_at`](getting-started.md#5-check-a-critic-against-value_at).
+6. [Test on hidden plants](getting-started.md#6-test-on-hidden-plants).
+7. [Cite the result](getting-started.md#7-cite-the-result).
 
-env, params = tg.make("plane")          # the scored configuration
-expert = tg.make_expert("plane")        # the shipped expert
-obs, state = env.reset(jax.random.PRNGKey(0), params)
-memory = expert.reset()                 # carried like the env's state
-
-for t in range(200):
-    action, memory = expert.step(memory, obs)
-    obs, state, reward, terminated, truncated, info = env.step(
-        jax.random.PRNGKey(t), state, action, params
-    )
-    if terminated or truncated:
-        break
-```
+Or try the first steps in the browser:
+[Colab quickstart](https://colab.research.google.com/github/YannBerthelot/TargetGym/blob/main/notebooks/quickstart.ipynb).
 
 [Browse the 26 environments →](environments.md){ .md-button .md-button--primary }
 [Getting started →](getting-started.md){ .md-button }

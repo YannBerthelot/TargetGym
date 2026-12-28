@@ -56,6 +56,8 @@ warnings.filterwarnings("ignore")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from generate_env_reference import dev_stamp  # noqa: E402
+
 import target_gym as tg  # noqa: E402
 from target_gym import registry, scenarios, v1  # noqa: E402
 
@@ -75,7 +77,7 @@ ROOM = (
 
 
 def _pct(x) -> str:
-    return "n.m." if x is None or x != x else f"{100.0 * x:+.1f} %"
+    return "n.m." if x is None or x != x else f"{100.0 * x:+,.1f} %"
 
 
 def _scoring_text(scoring: dict, unit: str) -> str:
@@ -172,7 +174,7 @@ def _baselines(
     out = [
         f"Recorded on the scoring seeds{where} "
         f"at commit `{(rec.get('commit') or '?')[:10]}` "
-        f"({rec['stamp']}). The interval is 95 %, over seeds, and over runs too for "
+        f"({dev_stamp(rec['stamp'])}). The interval is 95 %, over seeds, and over runs too for "
         "the learned agents. A scenario's column is the line's saving on that "
         "scenario alone."
         + "".join(
@@ -223,10 +225,81 @@ def _baselines(
             f"({machine['backend']}, JAX {machine['jax']}, {run['library']} "
             f"{run['version']})."
         )
+    if trained:
+        out += ["", _recipe_text(trained)]
     said = _stack_text(rec["lines"])
     if said:
         out += ["", said]
     return out
+
+
+#: How a learned line whose record stamps no recipe was trained: the 0.9.0
+#: recipe of ``target_gym.learned`` (audit rl-api-1 and rl-api-3).
+UNSTAMPED_RECIPE = (
+    "trained on the measured reward but on `tg.make`'s single default "
+    "configuration rather than the score's scenario mix, over whole episodes "
+    "with no edge charge, at gamma 0.99 on agent seeds 0 to 29"
+)
+#: The normalisation an Ajax 0.5.0 run gets when its settings say nothing.
+AJAX_050_NORMALISES = {"normalize_observations": False, "normalize_rewards": False}
+
+
+def _normalised(run: dict) -> str:
+    """What a learned run normalised, from its settings, with Ajax 0.5.0's
+    defaults where the settings are silent."""
+    settings = dict(run.get("settings") or {})
+    if run.get("version") == "0.5.0":
+        settings = AJAX_050_NORMALISES | settings
+    obs, rew = (settings.get(k) for k in AJAX_050_NORMALISES)
+    if obs is None or rew is None:
+        return f"{run['algorithm']}'s normalisation is not recorded"
+    said = {(True, True): "observations and rewards", (True, False): "observations"}
+    said |= {(False, True): "rewards", (False, False): "neither"}
+    return f"{run['algorithm']} normalised {said[(obs, rew)]}"
+
+
+#: Where a stamped gamma came from (``training["gamma_basis"]``).
+GAMMA_BASIS = {
+    "rule": "by section 6's rule of the RL protocol",
+    "preview": "from the task's preview",
+    "fallback": "a fallback, since section 6 gives the task no time constant",
+}
+
+
+def _stamped_text(run: dict) -> str:
+    """A learned run's recipe as the run stamps it: its environment, its gamma
+    and where that gamma came from, and its agent seeds."""
+    name = run["algorithm"]
+    env = run["environment"]
+    how = "; ".join(f"{k}: {v}" for k, v in env.items())
+    gamma = (run.get("settings") or {}).get("gamma")
+    basis = run.get("gamma_basis")
+    said = "not recorded" if gamma is None else f"{gamma:.6g}"
+    if gamma is not None and basis:
+        said += f", {GAMMA_BASIS.get(basis, basis)}"
+    seeds = run.get("agent_seeds")
+    if not seeds:
+        on = "agent seeds not recorded"
+    elif list(seeds) == list(range(seeds[0], seeds[-1] + 1)):
+        on = f"agent seeds {seeds[0]} to {seeds[-1]}"
+    else:
+        on = "agent seeds " + ", ".join(map(str, seeds))
+    return f"{name} trained with {how}. {name}'s gamma is {said}, and {name} ran {on}."
+
+
+def _recipe_text(trained: list[dict]) -> str:
+    """How the learned lines trained, beyond their runs and steps: the 0.9.0
+    recipe for a record that stamps none, and each run's normalisation."""
+    names = _join([run["algorithm"] for run in trained])
+    stamped = [run for run in trained if "environment" in run]
+    if stamped:
+        head = " ".join(_stamped_text(run) for run in stamped)
+    else:
+        head = (
+            f"The {names} lines are a preliminary slice, not a protocol result: "
+            f"they {UNSTAMPED_RECIPE}."
+        )
+    return head + " " + "; ".join(_normalised(run) for run in trained) + "."
 
 
 def _stack_text(lines: dict) -> str:
@@ -382,11 +455,15 @@ def card(task: str, inputs: dict, records=v1.RECORDS, manifests=v1.MANIFESTS) ->
     suite = {s.name: s for s in scenarios.suite(spec)}
     title = registry.display_name(task)
     if entry is None:
-        status = f"A v1 candidate, not frozen yet; its development stamp is {spec.versioned_name}."
+        status = (
+            "A v1 candidate, not frozen yet; its development stamp is "
+            f"{dev_stamp(spec.versioned_name)}."
+        )
     else:
         status = (
             f"Frozen as `{entry['id']}` on {entry['frozen']} at commit "
-            f"`{(entry['commit'] or '?')[:10]}` ({entry['stamp']})."
+            f"`{(entry['commit'] or '?')[:10]}` (development stamp "
+            f"{dev_stamp(entry['stamp'])})."
         )
     lines = [f"# {title}: the task card", "", status, ""]
     if inputs.get("history"):
@@ -410,6 +487,7 @@ def card(task: str, inputs: dict, records=v1.RECORDS, manifests=v1.MANIFESTS) ->
     lines += _prices(inputs, task, frozen=entry is not None)
     lines += ["", "## What it does not model", ""]
     lines += [f"- {item}" for item in inputs["not_modelled"]]
+    lines += _beyond(task)
     if entry is not None:
         lines += [
             "",
@@ -421,6 +499,26 @@ def card(task: str, inputs: dict, records=v1.RECORDS, manifests=v1.MANIFESTS) ->
         ]
         lines += ["", f'env = gymnasium.make("{entry["id"]}")', "```"]
     return "\n".join(lines) + "\n"
+
+
+def _beyond(task: str) -> list[str]:
+    """Where the card's task meets the two tools beside the score: its hidden
+    plants, where it has a transfer catalogue page, and its certified values."""
+    out = ["", "## Hidden plants and certified values", ""]
+    if (ROOT / "docs" / "transfer" / f"{task}.md").is_file():
+        out.append(
+            f"- **Hidden plants.** [The {task} catalogue](../transfer/{task}.md) "
+            "lists how its plants differ from the design model and the "
+            "reference's record on them; "
+            f'`transfer.evaluate("{task}", policy)` runs a policy on them '
+            "([Transfer track](../transfer-track.md))."
+        )
+    out.append(
+        f'- **Certified values.** `certified.value("{task}", policy)` gives a '
+        "policy's expected cost per step, the J above, with its standard error "
+        "([Certified values](../certified-evaluation.md))."
+    )
+    return out
 
 
 def write(task: str) -> pathlib.Path | None:

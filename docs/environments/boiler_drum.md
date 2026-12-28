@@ -19,7 +19,7 @@ env, params = tg.make("boiler_drum")
 | Observation space | `Box((12,))` |
 | Tracked variable(s) | drum level (m), drum pressure (bar) |
 | Episode length | 1800 steps of 2 s (60 min) |
-| Cite as | `boiler_drum-v6` |
+| Cite as | `boiler_drum-dev6`, with the package version |
 | Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/boiler_drum/PHYSICS.md) |
 
