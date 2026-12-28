@@ -599,3 +599,59 @@ def test_a_card_says_the_recipe_a_learned_line_stamps(recorded, tmp_path):
     assert "gamma is 0.99, a fallback" in text
     assert "agent seeds 10 to 39" in text
     assert "SAC normalised observations and rewards" in text
+
+
+def _learned(recorded, **extra):
+    """The fixture's record with a PPO line trained as ``learned.train`` says,
+    its training dict carrying ``extra``, and the line ``trip_split`` if given."""
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    machine = {"cpu": "x86_64", "cores": 8, "jax": "0.11.2", "backend": "cpu"}
+    training = {"algorithm": "PPO", "library": "ajax", "version": "0.9.0"}
+    training |= {"runs": 30, "steps": 204_800, "training_seconds": 375.0}
+    training["machine"] = machine
+    split = extra.pop("trip_split", None)
+    training |= extra
+    rec["lines"]["ppo"] = _line(-2.0, -3.0, -1.0, PER["nothing"])
+    rec["lines"]["ppo"]["training"] = training
+    if split is not None:
+        rec["lines"]["ppo"]["trip_split"] = split
+    path.write_text(json.dumps(rec))
+
+
+# Contract (pilot, 2026-12-28, the card code agreed with post-tag-cleanup): beside
+# a learned headline the card gives the saving on the seed pairs where neither
+# side tripped (the record's ``trip_split.saving_trip_free``, labelled as chosen
+# by the outcome) and which training runs diverged (``diverged_runs``). A record
+# from before either was kept says neither.
+
+
+def test_a_card_gives_a_learned_lines_trip_free_saving_and_its_diverged_runs(
+    recorded, tmp_path
+):
+    _learned(
+        recorded,
+        diverged_runs=[3, 4, 24],
+        trip_split={"saving_trip_free": -1.249, "policy_trip_share": 0.076},
+    )
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert (
+        "On the seed pairs where neither PPO nor the reference tripped, PPO saves "
+        "-124.9 % (descriptive: those pairs are chosen by the outcome)." in text
+    )
+    assert (
+        "3 of PPO's 30 runs diverged (runs 3, 4 and 24): their actions went NaN."
+        in text
+    )
+
+
+def test_a_card_says_when_no_learned_run_diverged(recorded, tmp_path):
+    _learned(recorded, diverged_runs=[])
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "None of PPO's 30 runs diverged." in text
+
+
+def test_a_card_from_an_older_record_says_neither(recorded, tmp_path):
+    _learned(recorded)
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "diverged" not in text and "neither PPO nor the reference" not in text

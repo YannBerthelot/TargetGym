@@ -51,6 +51,37 @@ budget of 204,800 steps with no learning curve (section 8), and no APO
 This page is about training and recording other learned results beside the
 shipped baselines.
 
+## The v2 lines beside the v1 lines (exploratory)
+
+hvac, cstr and unstable_cstr have a second version, TargetGym/hvac-v2,
+TargetGym/cstr-v2 and TargetGym/unstable_cstr-v2, whose PPO and SAC lines were
+recorded on 2026-12-28 with the recipe above. Each saving below is the saving
+over the reference, 1 - J / J_reference, as a percentage:
+
+| task | line | v1 | v2 | v2 on trip-free pairs | v2 diverged runs |
+| --- | --- | --- | --- | --- | --- |
+| hvac | PPO | -33,914 % | -11,833 % | -11,833 % | not recorded |
+| hvac | SAC | -1,090 % | -16,105 % | -16,105 % | not recorded |
+| cstr | PPO | -142 % | -19,210 % | -124.9 % | runs 4 and 24 |
+| cstr | SAC | -100 % | -9,651 % | -106.2 % | run 5 |
+| unstable_cstr | PPO | -26,700 % | -12,262 % | -12,262 % | not recorded |
+| unstable_cstr | SAC | -33,000 % | -35,998 % | -11,893 % | not recorded |
+
+Both the plant and the training recipe changed between v1 and v2: the plants
+were rebuilt, and the v2 lines train on the score's scenario mix, at the
+protocol's gamma, over the scored window, with Ajax 0.9.0. A difference in this
+table therefore cannot be put on the plant or on the recipe; each version has
+one record. What the records do show:
+
+- cstr's v2 savings come from three training runs that diverged and emitted NaN
+  actions on every seed; the plant trips on those actions. On the seed pairs
+  where neither side tripped, cstr's v2 savings are close to v1's. The v2
+  records predate the `diverged_runs` field; tasks-stream traced those runs from
+  the episodes.
+- hvac's v2 SAC line costs most on the `shoulder_season` scenario, where the
+  line's saving is -82,245 %. Neither trips nor divergence explain that cost:
+  the cost is a result about the learner, reported, and not a flaw in the task.
+
 ## Train, then score
 
 The whole loop in one page: make the task, wrap the task for training,
