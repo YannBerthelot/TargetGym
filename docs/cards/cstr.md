@@ -24,17 +24,21 @@ The cost is in shares of a step's nameplate production, averaged over each whole
 
 The reference is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a1190af532` (cstr-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.3397. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds) and of 20 for MPC on the observation (its 4 seeds).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `33215a9cd3` (cstr-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.3397. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds), of 20 for MPC on the observation (its 4 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (shares of a step's nameplate production a step) | Saving | Interval | `normal` | `setpoint_move` | `catalyst_loss` | `feed_buildup` | `cooling_loss` | Trips |
 |---|---|---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 0.5083 | -51.7 % | [-76.4 %, -29.5 %] | -77.4 % | -65.2 % | -6.8 % | +0.1 % | -6.2 % | 0 |
 | Expert (the frozen reference) | 0.3352 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 0.2952 (seeds 200 to 203) | +13.1 % | [+4.9 %, +19.6 %] | +0.6 % | +7.5 % | +47.1 % | +26.9 % | +26.7 % | 0 |
-| PPO, 30 runs | not recorded | | | | | | | | |
-| SAC, 30 runs | not recorded | | | | | | | | |
+| PPO, 30 runs | 64.72 | -19210.2 % | [-49027.2 %, -117.1 %] | -23241.6 % | -24011.7 % | -11200.6 % | -9970.3 % | -12966.7 % | 128 |
+| SAC, 30 runs | 32.68 | -9651.4 % | [-30424.0 %, -94.9 %] | -11687.7 % | -12058.1 % | -5597.3 % | -5009.1 % | -6504.3 % | 89 |
 
-Every line was recorded on Python 3.13.18 and JAX 0.6.2.
+PPO trained 30 runs of 204,800 steps in 178.6 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+
+SAC trained 30 runs of 204,800 steps in 14449.9 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+
+The lines were recorded on Python 3.13.18 and JAX 0.6.2 (PPO, 30 runs: Python 3.14.10 and JAX 0.11.2; SAC, 30 runs: Python 3.14.10 and JAX 0.11.2).
 
 The room, the best line's saving over the reference, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
