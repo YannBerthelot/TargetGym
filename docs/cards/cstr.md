@@ -1,6 +1,6 @@
 # CSTR: the task card
 
-Frozen as `TargetGym/cstr-v1` on 2026-11-29 at commit `4130b2f425` (cstr-v8).
+Frozen as `TargetGym/cstr-v2` on 2026-12-28 at commit `76cc70419f` (cstr-v10).
 
 ## The job
 
@@ -67,5 +67,5 @@ The rest stay unsourced (owner, 2026-11-29: frozen with the band noted).
 import gymnasium
 import target_gym
 
-env = gymnasium.make("TargetGym/cstr-v1")
+env = gymnasium.make("TargetGym/cstr-v2")
 ```

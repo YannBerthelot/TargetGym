@@ -1,6 +1,6 @@
 # Unstable CSTR: the task card
 
-Frozen as `TargetGym/unstable_cstr-v1` on 2026-12-07 at commit `15f2d62441` (unstable_cstr-v8).
+Frozen as `TargetGym/unstable_cstr-v2` on 2026-12-28 at commit `10ffd9cacb` (unstable_cstr-v9).
 
 ## The job
 
@@ -65,5 +65,5 @@ The rest stay unsourced and are listed here, as the owner's reading of 2026-12-2
 import gymnasium
 import target_gym
 
-env = gymnasium.make("TargetGym/unstable_cstr-v1")
+env = gymnasium.make("TargetGym/unstable_cstr-v2")
 ```
