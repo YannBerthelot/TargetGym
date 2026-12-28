@@ -364,22 +364,23 @@ def test_a_frozen_tasks_lines_carry_the_room_its_card_shows(name):
 @pytest.mark.records
 def test_cstrs_lines_are_the_baselines_on_its_card():
     """docs/cards/cstr.md, its baselines table: J to four figures, savings to
-    a tenth of a percent."""
+    a tenth of a percent. TargetGym/cstr-v2's record (owner, 2026-12-28,
+    "Approve both")."""
     lines = scorecard.lines("cstr")
     assert lines["J"] == {
         "nothing": pytest.approx(0.5083, abs=5e-5),
         "expert": pytest.approx(0.3352, abs=5e-5),
-        "mpc": pytest.approx(0.2878, abs=5e-5),
-        "ppo": pytest.approx(0.8127, abs=5e-5),
-        "sac": pytest.approx(0.6693, abs=5e-5),
+        "mpc": pytest.approx(0.2952, abs=5e-5),
+        "ppo": pytest.approx(64.72, abs=5e-3),
+        "sac": pytest.approx(32.68, abs=5e-3),
     }
-    assert lines["room_ci"] == pytest.approx([0.102, 0.177], abs=5e-4)
+    assert lines["room_ci"] == pytest.approx([0.049, 0.196], abs=5e-4)
     assert lines["room_by_scenario"] == {
-        "normal": pytest.approx(0.007, abs=5e-4),
-        "setpoint_move": pytest.approx(0.078, abs=5e-4),
-        "catalyst_loss": pytest.approx(0.489, abs=5e-4),
-        "feed_buildup": pytest.approx(0.284, abs=5e-4),
-        "cooling_loss": pytest.approx(0.272, abs=5e-4),
+        "normal": pytest.approx(0.006, abs=5e-4),
+        "setpoint_move": pytest.approx(0.075, abs=5e-4),
+        "catalyst_loss": pytest.approx(0.471, abs=5e-4),
+        "feed_buildup": pytest.approx(0.269, abs=5e-4),
+        "cooling_loss": pytest.approx(0.267, abs=5e-4),
     }
 
 
