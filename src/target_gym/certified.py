@@ -184,6 +184,11 @@ class Plant(NamedTuple):
 
 
 def _check_count(n: int) -> None:
+    if int(n) < 1:
+        raise ValueError(
+            f"{n} episodes: a value needs at least 1 (one episode gives se nan "
+            "and df 0)"
+        )
     if int(n) > SEED_STRIDE:
         raise ValueError(
             f"one call draws at most {SEED_STRIDE} seeds ({n} asked), the stride "
@@ -243,6 +248,7 @@ def _draw(dim: int, method: str, episodes: int, replicates: int, seed: int):
     """``(u, seeds)``: the points (None when ``dim`` is 0) and one fresh seed per
     episode, for ``method``."""
     _check_seed(seed)
+    _check_count(episodes)
     if method == "mc":
         rng = np.random.default_rng([int(seed), 0])
         u = rng.random((episodes, dim)) if dim else None
@@ -1117,10 +1123,18 @@ def sample(
     lie on the reset's live draws: pass ``draws=joint_draws(task, policy,
     scenario, plants)`` to the design's call and to every plant's, so that
     one design run serves every plant even where a plant uses a draw the
-    design ignores (``draws`` is unused under MC and on a seed set)."""
-    method = _method(task, method, scenario)
-    if "+" in method:
-        raise ValueError(f"sample runs mc, rqmc or seed_set, not {method!r}")
+    design ignores (``draws`` is unused under MC and on a seed set).
+
+    ``sample`` returns raw episodes, so it runs no refinement of the
+    estimator: under ``"auto"`` it runs the points of the task's pick
+    (``"rqmc"`` where the pick is ``"rqmc+anti"``), and a refinement asked
+    by name is refused."""
+    if method != "auto" and "+" in method:
+        raise ValueError(
+            f"sample runs mc, rqmc or seed_set, not {method!r}: pass "
+            f"{_family(method)!r} for its points"
+        )
+    method = _family(_method(task, method, scenario))
     kw = dict(episodes=episodes, replicates=replicates, seed=seed)
     log = None if draws is None else [dict(d) for d in draws]
     pol, plant = _compiled(policy), _plant(plant)

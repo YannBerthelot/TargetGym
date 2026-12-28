@@ -89,6 +89,14 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Added
 
+- The `confirm` extra (`pip install target-gym[confirm]`, py_ecc): the
+  transfer confirmation checks the drand round's BLS signature against
+  quicknet's public key; without the extra, `confirm` says the signature
+  went unchecked. `record_transfer.py confirm` now rebuilds the round from
+  GitHub's activity record of the claims' first push, on any branch, the
+  randomness from the relays, and the claims from the records of the
+  claims' commit, and refuses a `claims.json` that differs; `study` and
+  `merge` refuse unstamped runs without `--commit` (re-audit round 5).
 - `transfer.randomized(task, level=1)` draws dev-split plants inside
   `jax.jit` and `jax.vmap`, for training on randomised plants while the test
   plants stay held out; the test split's figures are labelled exploratory
@@ -142,6 +150,16 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Fixed
 
+- `certified.value`, `sample` and `Evaluator` refuse a count below one
+  episode with a plain message; numpy's concatenation error surfaced before.
+  `certified.sample` under `auto` runs the points of the task's pick without
+  its refinement (`rqmc` for `rqmc+anti` or `rqmc+kl`); before, `sample`
+  refused under its own default on hvac, distillation normal, plane_energy
+  and compressor_surge normal. A refinement asked by name is refused naming
+  the method to pass. The docs now say that `value` and an evaluator do not
+  pair on common random numbers under MC, and what a sum or ratio mixing a
+  seed-set value with an estimate means. `docs/value-oracle-costs.md` names
+  plane3d_racetrack as the one plane3d task that credits the edge charge.
 - `certified.Evaluator(method="seed_set")` is refused with a pointer to
   `value(..., method="seed_set")`, which runs the seed set; the docs said the
   evaluator ran the seed set when asked by name. The evaluator's refusal of an

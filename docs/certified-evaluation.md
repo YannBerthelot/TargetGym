@@ -127,6 +127,10 @@ step is stored. Three ways to keep a probe small:
 - **The same seed every time.** Each call then reuses the same points and
   keys, so two checkpoints are compared on common random numbers. Their
   difference is far more precise than either value, even with few episodes.
+  The pairing holds between calls of evaluators, not with `value`: under MC
+  `value` and an evaluator draw the episodes on different keys, so the
+  same `seed` gives other episodes on the two paths, and a difference across
+  the two paths carries the unpaired error.
 - **One call for many members.** `population=P` runs P sets of weights (a
   population, several seeds, several checkpoints) in one call.
 - **Fewer scenarios or episodes.** `scenarios=["baseload"]` holds 89 % of the
@@ -539,8 +543,18 @@ policies then has error 0, where the unpaired bound `se_A + se_B` would not.
 Each of the three falls back to a bound valid whatever the correlation when
 the blocks do not line up at all (values on different seeds).
 
+A sum or a ratio that mixes a seed-set value with an MC or RQMC value adds the
+seed set's spread across the seed set's seeds as if that spread were an estimate's error,
+so the result's `se` reads the seed set as a sample of the scenario's
+episodes. For an estimate of the expectation, run every part with `mc` or
+`rqmc`; for the published number, run every part on the seed set.
+
 **Building blocks.** `certified.sample(task, policy, scenario, ...)` runs one
-scenario's episodes and keeps each one's cost (`Episodes`);
+scenario's episodes and keeps each one's cost (`Episodes`). The episodes are
+raw, so `sample` runs no refinement of the estimator: under `auto` `sample` runs the
+points of the task's pick (`rqmc` where the pick is `rqmc+anti` or `rqmc+kl`),
+and a refinement asked by name is refused. Every call needs at least one
+episode, and one MC episode gives a value with `se` nan and `df` 0.
 `certified.estimate` turns the episodes into a `Value`, `certified.paired(hidden,
 design)` into a paired gap when both ran on the same points, and
 `certified.suite(task, values)` combines one value per scenario. One design
@@ -559,7 +573,7 @@ The calls differ in the policy forms and methods each call takes:
 | Call | Policy forms | Methods | Returns |
 |---|---|---|---|
 | `value`, `gap` | compiled or host, a per-scenario mapping | all; host: `mc`, `seed_set` | `Value` |
-| `sample` | compiled | `mc`, `rqmc`, `seed_set` | `Episodes` |
+| `sample` | compiled | `mc`, `rqmc`, `seed_set`; under `auto`, the pick's points | `Episodes` |
 | `value_at`, `values_at` | compiled, `certified.Policy`, a mapping | MC over step keys; `replay_seed=` | `Value`, a list of `Value` |
 | `Evaluator` | compiled, `certified.Policy`, a mapping | all but `seed_set` | a dict of `Value` |
 | `StateEvaluator` | compiled, `certified.Policy`, a mapping | MC over step keys | `StateValues` |

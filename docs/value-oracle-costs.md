@@ -143,7 +143,7 @@ on the first version of `certified` on 2026-12-25. The second version changes
 what the plan measures in three places: `auto` picks an estimator per scenario,
 and wind_turbine's is now MC rather than a fixed seed set; `values_at` without
 `memory` starts the policy afresh with `start()`; and on tasks that credit the
-edge charge (plane, the plane3d tasks, cement_kiln, ph_neutralization, the
+edge charge (plane, plane3d_racetrack, cement_kiln, ph_neutralization, the
 reactor), a value in the window reads the stock of the state itself, as the
 definition on [Certified values](certified-evaluation.md) does. The figures
 below are the second version's. The later fixes to `certified` on

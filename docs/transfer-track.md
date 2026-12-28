@@ -196,7 +196,12 @@ scenario's params in place of the scored ones, as `make_plant` does.
   controller: before v2 one dead band sat on the signed command of both
   valves, so a zero command could hold a valve open by up to half the band,
   a standing dilution, while v2's `split_dead_band` closes each valve at a
-  zero command.
+  zero command. An ablation of the reference on the level-3 test plants
+  (exploratory, 2026-12-27) gives the two v2 changes apart: the one band
+  put back alone gives a median gap of +208 %, while v2's other change,
+  actuators acting on the clipped command, left out alone gives +13.7 %,
+  the same as v2 (+13.7 % on that run). The dead band is the whole of the
+  fall.
 - **The test plants are public, and held out by convention.** Both seeds are
   in the package, so anyone can rebuild every plant: the public seeds are what
   make a result reproducible. The seeds are not a secret. Tune and choose on `dev` only,
@@ -329,43 +334,83 @@ round", 2026-12-26):
    runs: each record's method, episodes, replicates and seed, and each
    study cell's seeds, so the test cannot be run again on other seeds.
 5. **Draw the new seed from a public beacon.** The claims file is committed
-   and pushed to GitHub, and that push fixes a drand round on the League of
-   Entropy's quicknet chain: the first round published more than a day
-   after the first push whose head contains the claims' commit, as GitHub's
-   activity API dates the push. The commit's own date is ignored, since the
-   commit's author sets the date. Nobody can know the round's randomness
-   before the round is published, the claims' author included, so nobody
-   can pick the plants. `beacon` refuses uncommitted claims, claims changed
-   after the commit, and claims in no push GitHub lists (not pushed yet, or
-   older than the activity API's window), and stores the push beside the
-   round, so the author cannot make the claims again for another round.
-   `python scripts/record_transfer.py beacon`
-   reads the round from two public relays and checks that the relays agree
-   and that the randomness is SHA-256 of the round's signature. The script
-   does not yet check the round's BLS signature against the chain's public
-   key, a check that needs a BLS12-381 library: a forged round would have
-   to be served by both relays alike. The new seed is the first 32 bits of the
-   randomness. The new seed replaces `TEST_SEED` in `test_seed.json`, and test is recorded once
-   on the new seed; `claims.json` keeps the current seed and every test
-   figure on the current seed.
+   and pushed to GitHub, and the first push of the claims file fixes a drand
+   round on the League of Entropy's quicknet chain: the first round
+   published more than a day after the earliest entry of GitHub's activity
+   record, on any branch, whose commit holds the claims file. GitHub dates
+   the entry; the commit's own date is ignored, since the commit's author
+   sets that date. Nobody can know the round's randomness before the round
+   is published, the claims' author included, so nobody can pick the plants.
+   `python scripts/record_transfer.py beacon` refuses uncommitted claims,
+   claims changed since that first push, and claims in no push GitHub
+   lists. The command reads the round from the two public relays the code
+   names, checks that the relays agree and that the randomness is SHA-256
+   of the round's signature, and, with the `confirm` extra installed
+   (`pip install target-gym[confirm]`, the extra that adds py_ecc), checks the
+   signature against quicknet's public key. Without the extra, the command
+   says that the signature went unchecked. The new seed is the first 32
+   bits of the randomness. The new seed replaces `TEST_SEED` in
+   `test_seed.json`, and test is recorded once on the new seed;
+   `claims.json` keeps the current seed and every test figure on the
+   current seed.
 6. **Judge the claims together.** `python scripts/record_transfer.py
-   confirm` first checks that `claims.json` is the committed claims file,
-   unchanged but for the beacon's fields, that the stored push contains the
-   claims' commit and is the first one GitHub still lists, that the stored
-   round is the one the push fixes, that the seed is the one the served round gives, from
-   the quicknet chain and the two relays the code names, and that the
-   records and studies ran on the fixed settings. Then `confirm` takes each
-   claim's one-sided p-value from the claim's t on the new plants and
-   applies Holm's procedure at a family-wise 0.05. A claim holds
-   only if Holm rejects the claim's null. The results go to
-   `confirmation/results.json` and are reported beside the exploratory
-   figures.
+   confirm` takes nothing in `claims.json` on trust. The command rebuilds
+   the round from GitHub's activity record, the randomness from the relays,
+   and the claims, with the claims' parts, settings, study seeds and
+   calibration intervals, from the records and studies of the claims' first pushed
+   commit, and refuses a `claims.json` that differs from what the command
+   rebuilt. The records and studies on the new seed must have run on the
+   fixed settings. Then `confirm` takes each claim's one-sided p-value from
+   the claim's t on the new plants and applies Holm's procedure at a
+   family-wise 0.05. A claim holds only if Holm rejects the claim's null.
+   The results go to `confirmation/results.json`, with whether the
+   signature was checked, and are reported beside the exploratory figures.
 
 `confirm` also checks the reference's median gap on the new test plants
 against the current test plants' interval for the median (the second to
 seventh plant, stored in the claims), as a calibration check, and writes
-the check beside the results. That check holds about 90 % of the time by
-construction, so the check confirms nothing alone.
+the check beside the results. For plants drawn alike, the interval holds
+the family's median 93 % of the time (238 of 256), but a new draw of eight
+plants has a median inside the interval only about 83 % of the time
+(400,000 simulated pairs), so a miss is no evidence alone and the check
+confirms nothing alone.
+
+### Who could cheat, and what anyone can check
+
+The confirmation guards against one cheater: the claims' author, who wants
+a test seed that suits the claims. The author controls the repository: any
+commit, any commit's date, any branch, the deletion of a branch, and every field of
+`claims.json`. The author controls no drand relay and none of GitHub's own
+records. So `confirm` takes each input `confirm` trusts from a source a third
+party can query with no help from the author:
+
+- **The randomness** comes from the relays at confirm time, not from the
+  copy in `claims.json`. Forging the randomness would mean faking the round
+  on both relays; with the `confirm` extra, the round's BLS signature must
+  also verify against quicknet's public key, a check no relay can fake.
+- **The round** comes from GitHub's activity record: the earliest entry on
+  any branch whose commit holds the claims file. Committing the same or
+  other claims again, on a new branch or the same one, adds a later entry
+  and cannot move the round; a later entry holding other claims is refused.
+  The claims' path is fixed in the package, so a second confirmation needs
+  a visible change to the code.
+- **The claims** are rebuilt from the records of that first commit, so
+  claims chosen by hand before the commit are refused.
+
+The rule rests on GitHub's activity record keeping every entry. GitHub's
+documentation of the endpoint ([List repository
+activities](https://docs.github.com/en/rest/repos/repos#list-repository-activities))
+states no retention period, and says nothing on what a branch's deletion
+does to the branch's entries. On this repository (checked 2026-12-27,
+exploratory) the record goes back to the repository's creation on
+2023-11-08, and 87 of the 89 deleted refs still show the earlier push or
+branch creation; the other 2 are tags, whose creation GitHub does not list
+at all. Pushes to a new branch are listed as `branch_creation` and pull
+request merges as `pr_merge`, so `confirm` reads every activity type. As
+guards, `confirm` refuses a record that lists a branch's deletion with no
+earlier entry for that branch, a commit listed before the claims that
+GitHub no longer knows, and claims in no listed push. A confirmation stays
+verifiable for as long as GitHub's record holds the claims' first push.
 
 ## What it cannot tell you
 
