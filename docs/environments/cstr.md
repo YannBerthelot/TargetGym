@@ -70,26 +70,29 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 960 steps.
 
-## Reference and ceiling
-
-What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
-
-| Line | What it is | Cost per step | Trips |
-|---|---|---|---|
-| Best null policy | the cheapest of the simple policies | not current | |
-| Reference | the controller to beat | not current | |
-| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
-| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
-
-Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
-
-The ceiling reads what the policy does not observe: the composition in the reactor; the feed's temperature; when the scenario's event comes (the setpoint move, the catalyst's loss, the richer feed or the cooling water's failure). Part of the room may be out of reach of a policy that reads only the observations.
-
 ## Baselines
 
-The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
+The reference is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-No oracle ships: its planner model is not written for the two moves and the production score. The task's card records an MPC that reads only the observation instead.
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `33215a9cd3` (cstr-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.3397. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds), of 20 for MPC on the observation (its 4 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
+
+| Baseline | J (shares of a step's nameplate production a step) | Saving | Interval | `normal` | `setpoint_move` | `catalyst_loss` | `feed_buildup` | `cooling_loss` | Trips |
+|---|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 0.5083 | -51.7 % | [-76.4 %, -29.5 %] | -77.4 % | -65.2 % | -6.8 % | +0.1 % | -6.2 % | 0 |
+| Expert (the frozen reference) | 0.3352 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 0.2952 (seeds 200 to 203) | +13.1 % | [+4.9 %, +19.6 %] | +0.6 % | +7.5 % | +47.1 % | +26.9 % | +26.7 % | 0 |
+| PPO, 30 runs | 64.72 | -19210.2 % | [-49027.2 %, -117.1 %] | -23241.6 % | -24011.7 % | -11200.6 % | -9970.3 % | -12966.7 % | 128 |
+| SAC, 30 runs | 32.68 | -9651.4 % | [-30424.0 %, -94.9 %] | -11687.7 % | -12058.1 % | -5597.3 % | -5009.1 % | -6504.3 % | 89 |
+
+PPO trained 30 runs of 204,800 steps in 178.6 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+
+SAC trained 30 runs of 204,800 steps in 14449.9 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+
+The lines were recorded on Python 3.13.18 and JAX 0.6.2 (PPO, 30 runs: Python 3.14.10 and JAX 0.11.2; SAC, 30 runs: Python 3.14.10 and JAX 0.11.2).
+
+The room, the best line's saving over the expert, is +13.1 % [+4.9 %, +19.6 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/cstr.md) also gives the prices and what the task does not model.
 
 ## Arguments
 
