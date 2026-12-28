@@ -19,7 +19,8 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   Masking weekends raised hvac's suite room by +2.91 points [+2.09, +3.67] on
   fresh seeds 210 to 219, a test fixed before those runs. Upgrade note: hvac
   scores, records and the frozen `hvac-v1` numbers do not carry over; the task
-  is re-recorded and frozen as `hvac-v2`.
+  is re-recorded and frozen as `TargetGym/hvac-v2`, whose MPC on the observation
+  saves +22.4 % [+14.3, +31.6] over the reference (hvac-v1: +20.5 %).
 - **Breaking.** `transfer.evaluate`'s `saving` is now an estimate over the
   plant family, with a Student t interval on the plants' degrees of freedom
   (`mean`, `se`, `df`, `low`, `high`), where the saving was a `(saving,

@@ -208,7 +208,7 @@ only.
 | Task | Plant | Gymnasium ID | Card | Room |
 |---|---|---|---|---|
 | [`reactor`](docs/environments/reactor.md) | A pressurised water reactor following a day's load plan | `TargetGym/reactor-v1` | [card](docs/cards/reactor.md) | +68.6 % |
-| [`hvac`](docs/environments/hvac.md) | An office heated through a concrete slab | `TargetGym/hvac-v1` | [card](docs/cards/hvac.md) | +20.5 % |
+| [`hvac`](docs/environments/hvac.md) | An office heated through a concrete slab | `TargetGym/hvac-v2` | [card](docs/cards/hvac.md) | +22.4 % |
 | [`cstr`](docs/environments/cstr.md) | A jacketed exothermic reactor run for what it makes | `TargetGym/cstr-v1` | [card](docs/cards/cstr.md) | +14.1 % |
 | [`wind_turbine`](docs/environments/wind_turbine.md) | A 5 MW turbine above rated wind, sparing its tower and pitch system | `TargetGym/wind_turbine-v1` | [card](docs/cards/wind_turbine.md) | +64.9 % |
 | [`distillation`](docs/environments/distillation.md) | A 40-tray binary column held on spec with the least boilup | `TargetGym/distillation-v1` | [card](docs/cards/distillation.md) | +6.6 % |
@@ -236,7 +236,7 @@ loses.
 import gymnasium
 import target_gym  # registers the frozen tasks
 
-env = gymnasium.make("TargetGym/hvac-v1")  # the scored episode, heaviest scenario
+env = gymnasium.make("TargetGym/hvac-v2")  # the scored episode, heaviest scenario
 ```
 
 ### Registered, not scored
