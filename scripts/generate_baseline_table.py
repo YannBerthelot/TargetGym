@@ -65,25 +65,19 @@ CAPABILITY_IMAGES = {
 INTRO = """\
 # Baseline results
 
-<!-- Written by scripts/generate_baseline_table.py from
-     src/target_gym/data/protocol_results/ and baseline_returns/ at build time.
-     Do not edit by hand. -->
+<!-- Written by scripts/generate_baseline_table.py from the v1 records
+     (src/target_gym/data/v1_records/) and the earlier protocol's records
+     at build time. Do not edit by hand. -->
 
-These are the results of the scored suite: {scored}. The other tasks run the
-same way but are not scored, and are listed [at the end](#not-scored).
+This page gives the results of the scored suite: {scored}. The other tasks
+run the same way but are not scored, and are listed [at the end](#not-scored).
 
-Every scored task ships two reference controllers, scored on its test
-configuration (`spec.make_test_params()`):
-
-- **The expert** (the `"pid"` slot): reads the observation only, as your agent
-  does. It is the score to beat.
-- **The oracle** (the `"mpc"` slot): reads the true state, including what the
-  observation hides. It shows what information and planning are worth.
-
-Costs on this page are per step, lower is better, in each environment's own
-units. To score your own policy, see
-[Evaluating against it](using-the-pids.md#evaluating-against-it).
-How the controllers are built and measured is in
+A scored task is scored against the task's reference, `tg.make_reference(task)`:
+a line's saving is `1 - J_line / J_reference`, the share of the reference's
+cost per step that the line saves ([Comparing results](comparing.md)). Each
+task's card gives the costs, the scenarios and the prices behind the tables
+below. To score your own policy, call `tg.score(task, policy)`. How the
+controllers are built and measured is in
 [How the baselines work](baselines.md).
 """
 
@@ -403,8 +397,10 @@ def _glance() -> list[str]:
             if rows
             else [
                 "",
-                "No scored task has a current record here yet: a row recorded",
-                "on an earlier version of its task shows again once re-recorded.",
+                "The chart draws the earlier protocol's tracking records. No scored",
+                "task has a record of that protocol that matches the frozen task, so",
+                "the chart has no row. The [scored suite](#the-scored-suite) above",
+                "gives the v1 results.",
             ]
         ),
         "",
@@ -588,6 +584,98 @@ def _v1_row(task: str) -> str | None:
     return f"| {task} | {' | '.join(cells)} |"
 
 
+#: The lines the suite table shows, by record key, with their headings.
+SUITE_LINES = {
+    "nothing": "Doing nothing",
+    "mpc": "MPC on the observation",
+    "ppo": "PPO",
+    "sac": "SAC",
+}
+
+
+#: A room's line, as the room column names it.
+ROOM_LINE = {"mpc": "MPC", "ppo": "PPO", "sac": "SAC"}
+
+
+def _and(words: list[str]) -> str:
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def _pct(x: float) -> str:
+    return f"{100 * x:+,.1f} %"
+
+
+def _suite() -> list[str]:
+    """The scored suite's v1 records: each line's saving over the reference
+    with its 95 % interval, the room and the line it comes from, and the
+    episodes each line tripped in, of all it ran, with a link to each card."""
+    from target_gym import charter, scorecard, v1
+
+    savings, trips, runs = [], [], set()
+    short: dict[str, list[str]] = {}
+    for task in charter.FLAGSHIP:
+        rec = v1.record(task)
+        link = f"[`{task}`](cards/{task}.md)"
+        if rec is None or rec["parts"] != v1.manifest(task)["parts"]:
+            savings.append(f"| {link} | not current |" + " |" * len(SUITE_LINES))
+            continue
+        room = scorecard.lines(task)
+        cells, counts = [], []
+        for key in SUITE_LINES:
+            line = rec["lines"].get(key)
+            if line is None:
+                cells.append("not recorded")
+                counts.append("not recorded")
+                continue
+            low, high = line["saving_ci"]
+            cells.append(f"{_pct(line['saving'])} [{_pct(low)}, {_pct(high)}]")
+            seeds = line.get("seeds") or rec["seeds"]
+            n_runs = line.get("training", {}).get("runs", 1)
+            runs |= {n_runs} if "training" in line else set()
+            of = len(line["scenarios"]) * len(seeds) * n_runs
+            got = sum(
+                int(sum(r["policy_trips"]))
+                if isinstance(r["policy_trips"], list)
+                else int(r["policy_trips"])
+                for r in line["scenarios"]
+            )
+            counts.append(f"{got:,} of {of:,}")
+            if key == "mpc" and len(seeds) < len(rec["seeds"]):
+                short.setdefault(_span(seeds), []).append(f"`{task}`")
+        head = f"{_pct(room['room'])} ({ROOM_LINE[room['room_line']]})"
+        savings.append(f"| {link} | {head} | {' | '.join(cells)} |")
+        trips.append(f"| {link} | {' | '.join(counts)} |")
+    if not savings:
+        return []
+    heads = " | ".join(SUITE_LINES.values())
+    rules = "---|" * len(SUITE_LINES)
+    trained = " and ".join(str(n) for n in sorted(runs))
+    note = [
+        f"The MPC ran seeds {span} of each scenario on {_and(tasks)}."
+        for span, tasks in short.items()
+    ]
+    return [
+        "## The scored suite",
+        "",
+        "Each line's saving over the reference on the scoring seeds, 200 to 209",
+        "of each scenario, with a 95 % interval, from the task's v1 record. The",
+        "room is the best line's saving. PPO and SAC each trained",
+        f"{trained} runs, and the intervals of PPO and SAC cover the runs too.",
+        *(["", *note] if note else []),
+        "",
+        f"| Task | Room | {heads} |",
+        f"|---|---|{rules}",
+        *savings,
+        "",
+        "The episodes in which a line tripped at least once, of every episode",
+        "the line ran: each scenario and seed, times the runs of a learned line.",
+        "",
+        f"| Task | {heads} |",
+        f"|---|{rules}",
+        *trips,
+    ]
+
+
 def _charter() -> list[str]:
     """Charter J3's four lines on J, from ``data/charter``; a scored task with
     no charter record matching the tree has its row from its v1 record, which
@@ -664,7 +752,15 @@ def _unscored() -> list[str]:
 def _page() -> str:
     from target_gym import charter
 
-    sections = (_glance(), _room(), _charter(), _episode(), _returns(), _caveats())
+    sections = (
+        _suite(),
+        _glance(),
+        _room(),
+        _charter(),
+        _episode(),
+        _returns(),
+        _caveats(),
+    )
     names = [f"`{n}`" for n in charter.FLAGSHIP]
     intro = INTRO.format(scored=", ".join(names[:-1]) + " and " + names[-1])
     parts = [intro, *("\n".join(p) for p in (*sections, _unscored()) if p)]

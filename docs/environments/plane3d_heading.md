@@ -19,7 +19,7 @@ env, params = tg.make("plane3d_heading")
 | Observation space | `Box((19,))` |
 | Tracked variable(s) | altitude (m) |
 | Episode length | 600 steps of 1 s (10 min) |
-| Cite as | `plane3d_heading-v10` |
+| Cite as | `plane3d_heading-dev10`, with the package version |
 | Status | Under review, not scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane3d/PHYSICS.md) |
 
