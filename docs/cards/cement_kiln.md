@@ -22,21 +22,17 @@ The cost is in EUR, averaged over each episode after its first 120 steps, charge
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a820e21be9` (cement_kiln-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 10 for a line on every seed (1 scenarios of 10 seeds) and of 300 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d1d64529d4` (cement_kiln-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 10 for a line on every seed (1 scenarios of 10 seeds).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | Trips |
 |---|---|---|---|---|---|
-| Doing nothing (actuators held) | 47.39 | -194.5 % | [-248.1 %, -140.2 %] | -194.5 % | 0 |
+| Doing nothing (actuators held) | 47.38 | -194.4 % | [-248.1 %, -140.0 %] | -194.4 % | 0 |
 | Expert (the frozen reference) | 16.09 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | 0 |
-| MPC on the observation | 14.11 | +12.3 % | [+6.3 %, +17.6 %] | +12.3 % | 0 |
-| PPO, 30 runs | 14.47 | +10.1 % | [+4.8 %, +16.0 %] | +10.1 % | 0 |
-| SAC, 30 runs | 155.5 | -866.4 % | [-1568.0 %, -324.3 %] | -866.4 % | 59 |
+| MPC on the observation | 14.11 | +12.3 % | [+6.4 %, +17.6 %] | +12.3 % | 0 |
+| PPO, 30 runs | not recorded | | | | |
+| SAC, 30 runs | not recorded | | | | |
 
-PPO trained 30 runs of 204,800 steps in 146.9 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
-
-SAC trained 30 runs of 204,800 steps in 24547.9 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
-
-Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+Every line was recorded on Python 3.13.18 and JAX 0.6.2.
 
 The room, the best line's saving over the reference, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
