@@ -2,14 +2,17 @@
 reaudit-s2r-2 and -3, owner answers "Claims + Holm" and "drand beacon round",
 2026-12-26). docs/transfer-track.md, "The test results are exploratory, for
 now", gives the plan; ``scripts/record_transfer.py claims``, ``beacon`` and
-``confirm`` run it. Not hashed into any fingerprint.
+``confirm`` run it. No record part hashes this module; the claims store a
+digest of this module and ``stats`` instead, so ``confirm`` judges them with
+the code they were made with.
 
 A claim is "this line's family saving over the reference is above 0" for one
 task, level and line (a study's over the task's suite), entered only where the current test plants' 95 %
 interval already lies above 0. The new test seed comes from a public drand
-round fixed by the pushed commit of the claims and published a day after
-that commit, so nobody can know it, or choose it, while the claims can still
-change. The claims are
+round that the claims fix when written, published more than a day later
+and only after the claims' commit, so nobody sees the new seed while the
+claims can still change by mistake. The guards are against such honest
+slips, not a determined cheater (owner, 2026-12-28). The claims are
 judged together by Holm's procedure at family-wise ``ALPHA``.
 """
 
@@ -27,17 +30,8 @@ QUICKNET = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971"
 GENESIS, PERIOD = 1692803367, 3
 #: How long after the claims the round is published.
 DELAY = 86400
-#: The public relays ``scripts/record_transfer.py beacon`` and ``confirm`` read.
+#: The public relays ``scripts/record_transfer.py beacon`` reads, in order.
 RELAYS = ("https://api.drand.sh", "https://drand.cloudflare.com")
-#: quicknet's group public key (a G2 point) and its signature scheme
-#: (``bls-unchained-g1-rfc9380``), as its relays serve them at ``/info``: a
-#: round's signature is a G1 point on SHA-256 of the round, 8 bytes big-endian.
-PUBLIC_KEY = (
-    "83cf0f2896adee7eb8b5f01fcad3912212c437e0073e911fb90022d3e760183c8c4b450b6a0a6c3a"
-    "c6a5776a2d1064510d1fec758c921cc22b0e17e63aaf4bcb5ed66304de9cf809bd274ca73bab4af5"
-    "a6e9c76a4bc09e76eae8991ef5ece45a"
-)
-DST = b"BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_"
 
 
 def claims(figures: dict) -> list[dict]:
@@ -59,13 +53,13 @@ def beacon_round(t: float) -> int:
 
 
 def seed(relays: list[dict], round_: int) -> int:
-    """The new test seed from ``round_`` as at least two relays served it:
-    the first 32 bits of its randomness, after checking that the relays
-    agree, that each served ``round_`` and that the randomness is SHA-256 of
-    the signature. :func:`verify_signature` checks the signature itself
-    against the chain's public key where the ``confirm`` extra is installed."""
-    if len(relays) < 2:
-        raise ValueError("the seed needs the round from two relays")
+    """The new test seed from ``round_`` as one or more relays served it:
+    the first 32 bits of its randomness, after checking that each relay
+    served ``round_``, that the relays agree and that the randomness is
+    SHA-256 of the signature. A determined forger is out of scope (owner,
+    2026-12-28): the check catches a wrong or corrupted round."""
+    if not relays:
+        raise ValueError("the seed needs the round from a relay")
     if any(int(r["round"]) != round_ for r in relays):
         raise ValueError(f"a relay served another round than {round_}")
     if len({(r["signature"], r["randomness"]) for r in relays}) != 1:
@@ -74,28 +68,6 @@ def seed(relays: list[dict], round_: int) -> int:
     if hashlib.sha256(bytes.fromhex(r["signature"])).hexdigest() != r["randomness"]:
         raise ValueError("the randomness is not SHA-256 of the signature")
     return int(r["randomness"][:8], 16)
-
-
-def verify_signature(round_: int, signature: str) -> bool | None:
-    """Whether ``signature`` (hex) is quicknet's BLS signature of ``round_``,
-    None without the ``confirm`` extra (py_ecc; owner, "Optional extra",
-    re-audit round 5). About 3 s a check, in pure Python."""
-    try:
-        from py_ecc.bls.hash_to_curve import hash_to_G1
-        from py_ecc.bls.point_compression import decompress_G1, decompress_G2
-        from py_ecc.optimized_bls12_381 import G2, pairing
-    except ImportError:
-        return None
-    key = bytes.fromhex(PUBLIC_KEY)
-    try:
-        sig = decompress_G1(int.from_bytes(bytes.fromhex(signature), "big"))
-        pk = decompress_G2(
-            (int.from_bytes(key[:48], "big"), int.from_bytes(key[48:], "big"))
-        )
-    except ValueError:  # not a point on the curve
-        return False
-    msg = hashlib.sha256(int(round_).to_bytes(8, "big")).digest()
-    return pairing(G2, sig) == pairing(pk, hash_to_G1(msg, DST, hashlib.sha256))
 
 
 def test_figures(records: dict, studies: dict | None = None) -> dict:

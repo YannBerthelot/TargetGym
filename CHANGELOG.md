@@ -59,14 +59,16 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Added
 
-- The `confirm` extra (`pip install target-gym[confirm]`, py_ecc): the
-  transfer confirmation checks the drand round's BLS signature against
-  quicknet's public key; without the extra, `confirm` says the signature
-  went unchecked. `record_transfer.py confirm` now rebuilds the round from
-  GitHub's activity record of the claims' first push, on any branch, the
-  randomness from the relays, and the claims from the records of the
-  claims' commit, and refuses a `claims.json` that differs; `study` and
-  `merge` refuse unstamped runs without `--commit` (re-audit round 5).
+- The transfer confirmation guards against honest slips, not a determined
+  cheater (owner, 2026-12-28). `record_transfer.py claims` fixes the drand
+  round itself, the first round more than a day after the claims are written;
+  `beacon` needs the claims committed before the round is out and reads the
+  first relay that answers; `confirm` runs offline (`--refetch` checks the
+  stored round against a relay), refuses claims judged by changed
+  confirmation code (the claims store its digest), and logs every attempt,
+  a refusal included, in `confirmation/attempts.json`. A new attempt goes
+  into `claims-2.json`, and the results list the earlier attempts. `study`
+  and `merge` refuse unstamped runs without `--commit`.
 - `transfer.randomized(task, level=1)` draws dev-split plants inside
   `jax.jit` and `jax.vmap`, for training on randomised plants while the test
   plants stay held out; the test split's figures are labelled exploratory
