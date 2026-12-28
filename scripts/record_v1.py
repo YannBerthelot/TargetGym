@@ -99,7 +99,7 @@ KEPT = ("saving", "saving_ci", "probability_of_improvement", "ties", "worst")
 KEPT += ("run_savings", "beats_reference", "scenarios", "read_state", "days")
 #: Every episode read, the actuators' ratios and the trip split (audit of
 #: 2026-12-25, rl-api-8 and rl-api-15), from the records after 0.9.0 on.
-KEPT += ("episodes", "travel_ratio", "reversal_ratio", "trip_split")
+KEPT += ("episodes", "travel_ratio", "reversal_ratio", "ratio_runs_dropped", "trip_split")
 
 
 #: How many of the record's seeds a line runs on, the first of each scenario's,

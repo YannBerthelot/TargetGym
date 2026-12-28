@@ -35,7 +35,9 @@ wherever the protocol fixes a setting, with no flag to remember:
   `1 - 1 / (10 T)`, with each `T` measured on 2026-12-25. On a task whose
   slow mode gives no `T`, a preview bounds `T` from below (glass_furnace);
   with neither, the run uses Ajax's 0.99. The record states the gamma and the gamma's basis (`rule`,
-  `preview` or `fallback`);
+  `preview` or `fallback`), and `training["diverged_runs"]` names the
+  diverged runs: runs whose trained values went non-finite and so emit NaN
+  actions;
 - PPO and SAC both normalise observations and scale rewards by a running
   estimate of the return's spread (sections 6 and 7);
 - 30 runs train at once on agent seeds 10 to 39 (section 9), with Ajax

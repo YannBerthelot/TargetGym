@@ -52,6 +52,7 @@ import time
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 # Public in ``target_gym.wrapper``; kept importable here, where it first lived.
 from target_gym.wrapper import MeasuredReward
@@ -67,6 +68,7 @@ __all__ = [
     "TrainingCheckpoint",
     "agent_seeds",
     "cpus",
+    "diverged_runs",
     "gamma",
     "settings",
     "train",
@@ -187,6 +189,23 @@ def _slim(state):
     return state.replace(
         collector_state=collector.replace(buffer_state=None, rollout=None)
     )
+
+
+def diverged_runs(state, runs: int) -> list[int]:
+    """The indices of the runs in ``state`` that diverged: a run whose trained
+    floating-point values hold a NaN or an infinity, so the run's policy emits
+    NaN actions. Reads every floating leaf whose leading axis holds the
+    ``runs``; integer leaves and leaves the runs share are not read."""
+    bad = np.zeros(runs, dtype=bool)
+    for leaf in jax.tree.leaves(state):
+        leaf = np.asarray(leaf)
+        if (
+            leaf.ndim
+            and leaf.shape[0] == runs
+            and np.issubdtype(leaf.dtype, np.floating)
+        ):
+            bad |= ~np.isfinite(leaf.reshape(runs, -1)).all(axis=1)
+    return [int(i) for i in np.flatnonzero(bad)]
 
 
 #: How many chunks a checkpointed run trains in: a save every eighth of the
@@ -321,6 +340,7 @@ def train(
         "gamma_basis": gamma(task)[1],
         "environment": ENVIRONMENT,
         "training_seconds": round(seconds, 1),
+        "diverged_runs": diverged_runs(slim, runs),
         "machine": {
             "cpu": platform.processor() or platform.machine(),
             **cpus(),

@@ -254,6 +254,9 @@ end. A result chosen on them carries the bias of its choice.
   `travel` and `reversals` (the anchor line records the reference's). A win
   that wears a valve out twenty times faster is a different claim: the
   review's PPO runs moved pH's valves 10 to 20 times further than the expert.
+  A run that diverged, emitting NaN actions, leaves both ratios in every
+  scenario, and `ratio_runs_dropped` counts the runs left out; the saving and
+  the saving's interval still read every run, the diverged ones included.
 
 **The noise floor.** One controller run through two code paths, the host `pid`
 slot and the jitted `make_expert`, does not cost exactly the same on every seed.

@@ -417,13 +417,31 @@ def _two_level(strata, n_boot: int = _N_BOOT) -> tuple:
     return (float(low), float(high))
 
 
-def _ratio_of(costs, names, w, key) -> float:
-    """``key``'s weighted mean on the policy over the reference's (travel)."""
+def _ratio_of(costs, names, w, key, keep=None) -> float:
+    """``key``'s weighted mean on the policy over the reference's (travel),
+    the policy's read on the runs ``keep`` marks (every run when None)."""
+
+    def mean(n, side):
+        x = np.asarray(costs[n][f"{side}_{key}"], dtype=float)
+        return np.mean(x if keep is None or side == "reference" else x[keep])
+
     pol, ref = (
-        sum(wi * np.mean(costs[n][f"{side}_{key}"]) for wi, n in zip(w, names))
+        sum(wi * mean(n, side) for wi, n in zip(w, names))
         for side in ("policy", "reference")
     )
     return float(pol / ref) if ref > 0 else float("nan")
+
+
+def _finite_runs(costs, names) -> np.ndarray:
+    """Which runs of an agent have finite travel and reversals on every seed of
+    every scenario: a diverged run's NaN actions leave both ratios."""
+    keep = None
+    for n in names:
+        for key in ("travel", "reversals"):
+            x = np.asarray(costs[n][f"policy_{key}"], dtype=float)
+            ok = np.isfinite(x.reshape(len(x), -1)).all(axis=1)
+            keep = ok if keep is None else keep & ok
+    return keep
 
 
 def headline(costs, weights, tie: float = 0.0) -> dict:
@@ -453,7 +471,12 @@ def headline(costs, weights, tie: float = 0.0) -> dict:
     means; with trips, ``beats_reference``: the interval above 0 and no more trips
     in any scenario (per run, on average); with travel and reversals,
     ``travel_ratio`` and ``reversal_ratio``, the policy's weighted mean over the
-    reference's, reported and never part of the verdict.
+    reference's, reported and never part of the verdict. An agent's run whose
+    travel or reversals are not finite on some seed of some scenario (a diverged
+    run, emitting NaN actions) is left out of both ratios in every scenario, and
+    ``ratio_runs_dropped`` counts those runs (0 for a single policy, which keeps
+    every reading); ``saving``, ``saving_ci``, ``run_savings`` and the verdict
+    still read every run.
     """
     names = list(costs)
     if set(weights) != set(names):
@@ -524,11 +547,20 @@ def headline(costs, weights, tie: float = 0.0) -> dict:
             for n in names
         )
         out["beats_reference"] = bool(ci[0] > 0 and fewer)
+    measured = all(
+        f"{s}_{key}" in costs[n]
+        for n in names
+        for s in ("policy", "reference")
+        for key in ("travel", "reversals")
+    )
+    keep = _finite_runs(costs, names) if measured and agent else None
     for key, label in (("travel", "travel_ratio"), ("reversals", "reversal_ratio")):
         if all(
             f"{s}_{key}" in costs[n] for n in names for s in ("policy", "reference")
         ):
-            out[label] = _ratio_of(costs, names, w, key)
+            out[label] = _ratio_of(costs, names, w, key, keep)
+    if measured:
+        out["ratio_runs_dropped"] = 0 if keep is None else int((~keep).sum())
     return out
 
 
