@@ -196,10 +196,13 @@ class Reference(Expert):
     :class:`Expert`: ``memory = ref.reset()``, then
     ``action, memory = ref.step(memory, obs)``.
 
-    It is the rung of the reference ladder the charter kept for the task (a
-    PI by SIMC from bump tests, with feedforward, a cascade or an override
-    where they pay), frozen as package data, or the shipped expert on the
-    reactor. ``rung`` names it. Like the expert it reads the observation only.
+    It is the rung of the reference ladder the charter kept for the task,
+    frozen as package data: on some tasks a PI by SIMC from bump tests, with
+    feedforward, a cascade or an override where they pay; on the others the
+    shipped expert (rung ``expert``) or the published controller the expert
+    also runs (rung ``published``). ``rung`` names the rung, and
+    ``data/reference/<task>.json`` holds it. Like the expert, the reference
+    reads the observation only.
 
     Its line runs on the scored configuration with a few changes, such as the
     setpoint its episodes start on: ``ref.params(scenario)`` gives that

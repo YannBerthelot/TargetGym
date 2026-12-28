@@ -204,8 +204,8 @@ outside review's short PPO runs the interquartile mean of per-seed ratios and
 the ratio of means gave opposite signs on pH's bad day. The reference is the
 kept rung of section 3, run by `tg.score` beside the policy on the scoring
 seeds: the shipped expert on six scored tasks and a ladder rung on the other
-five, where `tg.make_expert(task)` is another controller and a saving over the
-expert is another claim.
+five. On those five, `tg.make_expert(task)` is another controller, so beating
+`tg.make_expert(task)` there is a different claim from the score's.
 
 **An agent is its training runs.** Train 30 runs, agent seeds 10 to 39 (section
 9). Choose each run's checkpoint on the validation seeds, then score every run

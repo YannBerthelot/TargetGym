@@ -19,6 +19,13 @@ So those lines are a first measurement, not the best a learned policy can do, an
 a run of the [measurement protocol](rl-protocol.md)
 ([Known limits](known-limits.md)).
 
+Those lines lose to the reference on every scored task but `cement_kiln`, where
+PPO saves 10.1 % [4.8, 16.0] with no trip; SAC loses there too. A retrain of
+that PPO line at the record's commit, on 2026-12-26, gave the same saving to the
+last digit. The retrained policy changed direction half as often as the
+reference and moved the kiln's actuators 3.8 times as far (exploratory: one
+retrain, read from `travel_ratio` and `reversal_ratio`).
+
 From the next record on, `target_gym.learned.train` follows the protocol
 wherever the protocol fixes a setting, with no flag to remember:
 
