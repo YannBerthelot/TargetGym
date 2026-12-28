@@ -52,9 +52,11 @@ Test-split figures are exploratory until the confirmation on a fresh test seed (
 
 The gates, on the level 1 dev plants, reported and never tuned: the reference trips on 0.00 % of episodes on its worst plant, against 1 in 30 allowed (passes); null policies that beat it at the median plant: none (passes).
 
+The record has no `nothing` line: plane3d_figure8's environment defines no initial action for the line to hold.
+
 Lines in the record: `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`, `reference`. Run on the level 1 dev plants only: `null: constant 0.0`, `null: constant 0.5`, `null: constant 1.0`, `null: table`.
 
-The record is stale: `catalogue`, `env`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
+The record is stale: `catalogue`, `env`, `expert`, `mpc`, `operators` changed since it was run (`transfer.report.stale`), so these figures wait for a re-record.
 <!-- /transfer record -->
 
 ## Left out, and why

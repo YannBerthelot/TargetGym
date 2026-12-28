@@ -184,6 +184,11 @@ class Plant(NamedTuple):
 
 
 def _check_count(n: int) -> None:
+    if int(n) < 1:
+        raise ValueError(
+            f"{n} episodes: a value needs at least 1 (one episode gives se nan "
+            "and df 0)"
+        )
     if int(n) > SEED_STRIDE:
         raise ValueError(
             f"one call draws at most {SEED_STRIDE} seeds ({n} asked), the stride "
@@ -219,16 +224,37 @@ def _points(dim: int, n: int, seed: int, replicate: int) -> np.ndarray:
     return u
 
 
+def _unknown_method(method, seed_set: bool = True) -> ValueError:
+    """The refusal of ``method``, naming every method the call takes: the
+    compiled evaluator's, and ``'seed_set'`` besides where ``seed_set``."""
+    kl = ", ".join(sorted(SLOW_NOISE))
+    names = (
+        f"'mc' or 'rqmc', either with '+anti'; 'rqmc' also with '+kl' on a task "
+        f"with slow noise ({kl}); " + ("'seed_set'; " if seed_set else "") + "or 'auto'"
+    )
+    return ValueError(f"method {method!r}: {names}")
+
+
+def _split_count(replicates: int, episodes: int) -> int:
+    """The smallest count above ``episodes`` that splits into ``replicates``
+    nets of 2^k points, k >= 1."""
+    n = 2
+    while replicates * n <= episodes:
+        n *= 2
+    return replicates * n
+
+
 def _draw(dim: int, method: str, episodes: int, replicates: int, seed: int):
     """``(u, seeds)``: the points (None when ``dim`` is 0) and one fresh seed per
     episode, for ``method``."""
     _check_seed(seed)
+    _check_count(episodes)
     if method == "mc":
         rng = np.random.default_rng([int(seed), 0])
         u = rng.random((episodes, dim)) if dim else None
         return u, _seeds(seed, 0, episodes)
     if method != "rqmc":
-        raise ValueError(f"method {method!r}: 'mc', 'rqmc' or 'auto'")
+        raise _unknown_method(method)
     if int(replicates) < MIN_REPLICATES:
         raise ValueError(
             f"{replicates} replicates: RQMC needs at least {MIN_REPLICATES} for "
@@ -237,7 +263,9 @@ def _draw(dim: int, method: str, episodes: int, replicates: int, seed: int):
     n, rest = divmod(int(episodes), int(replicates))
     if rest or n < 2 or n & (n - 1):
         raise ValueError(
-            f"{episodes} episodes do not split into {replicates} nets of 2^k"
+            f"{episodes} episodes do not split into {replicates} nets of 2^k "
+            f"points (k >= 1): pass {replicates} x 2^k, such as "
+            f"{_split_count(int(replicates), int(episodes))}"
         )
     u = np.concatenate([_points(dim, n, seed, r) for r in range(replicates)])
     return (u if dim else None), _replicate_seeds(seed, n, replicates)
@@ -1017,11 +1045,23 @@ def _on_seeds(c, t) -> Value:
     )  # fmt: skip
 
 
-def _mode(method):
-    """``(points, antithetic, kl)`` of a method name such as ``"rqmc+kl"``."""
+def _known(method) -> None:
+    """Refuses a method name ``value`` does not take, naming those it does."""
     parts = method.split("+")
     if parts[0] not in ("mc", "rqmc") or not set(parts[1:]) <= {"anti", "kl"}:
-        raise ValueError(f"method {method!r}: mc or rqmc, with +anti or +kl")
+        raise _unknown_method(method)
+
+
+def _mode(method):
+    """``(points, antithetic, kl)`` of a method name such as ``"rqmc+kl"``."""
+    if method == "seed_set":
+        raise ValueError(
+            "the Evaluator draws fresh episodes, so it takes no 'seed_set': "
+            "certified.value(..., method='seed_set') runs the seed set"
+        )
+    parts = method.split("+")
+    if parts[0] not in ("mc", "rqmc") or not set(parts[1:]) <= {"anti", "kl"}:
+        raise _unknown_method(method, seed_set=False)
     return parts[0], "anti" in parts, "kl" in parts
 
 
@@ -1083,10 +1123,18 @@ def sample(
     lie on the reset's live draws: pass ``draws=joint_draws(task, policy,
     scenario, plants)`` to the design's call and to every plant's, so that
     one design run serves every plant even where a plant uses a draw the
-    design ignores (``draws`` is unused under MC and on a seed set)."""
-    method = _method(task, method, scenario)
-    if "+" in method:
-        raise ValueError(f"sample runs mc, rqmc or seed_set, not {method!r}")
+    design ignores (``draws`` is unused under MC and on a seed set).
+
+    ``sample`` returns raw episodes, so it runs no refinement of the
+    estimator: under ``"auto"`` it runs the points of the task's pick
+    (``"rqmc"`` where the pick is ``"rqmc+anti"``), and a refinement asked
+    by name is refused."""
+    if method != "auto" and "+" in method:
+        raise ValueError(
+            f"sample runs mc, rqmc or seed_set, not {method!r}: pass "
+            f"{_family(method)!r} for its points"
+        )
+    method = _family(_method(task, method, scenario))
     kw = dict(episodes=episodes, replicates=replicates, seed=seed)
     log = None if draws is None else [dict(d) for d in draws]
     pol, plant = _compiled(policy), _plant(plant)
@@ -1218,6 +1266,7 @@ def value(
         run, _ = _episodes(task, scenario, _compiled(_of(policy, scenario)), plant)
         return _on_seeds(*run(None, list(seed_set(task))))
     if "+" in method:  # antithetic pairs or KL order: the compiled evaluator
+        _known(method)
         out = Evaluator(
             task, _of(policy, scenario), None, scenarios=[scenario],
             plants=[] if plant is None else [plant], method=method,
@@ -1327,6 +1376,7 @@ def gap(
             [_episodes(task, scenario, pol, plant)[1]()],
         )
     if "+" in method:  # antithetic pairs or KL order: the compiled evaluator
+        _known(method)
         out = Evaluator(
             task, _of(policy, scenario), None, scenarios=[scenario], plants=[plant],
             method=method, episodes=episodes, replicates=replicates,
@@ -1507,10 +1557,13 @@ class StateEvaluator:
     starts afresh there (its reset, then its ``start`` on the state). With
     ``resample_noise``, each run draws its own measurement-noise path (a fresh
     ``sensor_key``, and on a hidden plant a fresh key for the plant's own
-    noise operators, folded from it as a plant's reset folds it), so the value averages over the instruments' future noise
-    instead of holding the state's own (the default); a policy started afresh
-    then runs its ``start`` on each run's own state, so one keyed by
-    :func:`episode_key` draws its own noise in each run too. ``charge=False`` leaves
+    noise operators, folded from that run's ``sensor_key``), so the value
+    averages over the instruments' future noise instead of holding the state's
+    own (the default). The first action still reads the given ``obs``, with
+    the state's own noise, and every reading after ``t`` is fresh, so a
+    reading held over several steps can change inside its hold. A policy
+    started afresh then runs its ``start`` on each run's own state, so one
+    keyed by :func:`episode_key` draws its own noise in each run too. ``charge=False`` leaves
     out the edge charge, so the value is the remaining scored cost alone, as a
     critic trained on the reward sees it."""
 
@@ -1740,7 +1793,9 @@ def value_at(
     (ValueError). Params whose episodes end at a trip (``continuing=False``)
     are refused too. It is the value given the whole state, hidden
     parts included, the measurement-noise path (``sensor_key``) among them;
-    ``resample_noise`` averages over that noise instead. ``charge=False``
+    ``resample_noise`` averages over that noise instead (the first action
+    still reads ``obs``, so a reading held across ``t`` can change inside its
+    hold; :class:`StateEvaluator`). ``charge=False``
     leaves out the edge charge ``C_t``: the reward carries none, so a critic
     trained on it learns the remaining scored cost alone (a task without an
     edge charge gives the same value either way).
@@ -1998,7 +2053,10 @@ class Evaluator:
         self.modes = {s: _mode(m) for s, m in self.methods.items()}
         for s, (points, _, kl) in self.modes.items():
             if kl and (points != "rqmc" or task not in SLOW_NOISE):
-                raise ValueError(f"'+kl' needs 'rqmc' and a task in SLOW_NOISE: {task}")
+                raise ValueError(
+                    f"{task} {self.methods[s]!r}: '+kl' runs under 'rqmc' on a "
+                    f"task with slow noise: {', '.join(sorted(SLOW_NOISE))}"
+                )
             _draw(1, points, self.counts[s], replicates, 0)  # checks the split
         labels = set(self.methods.values())
         self.label = labels.pop() if len(labels) == 1 else "auto"

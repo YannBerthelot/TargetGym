@@ -154,3 +154,58 @@ def test_judging_applies_holm_to_the_claims_one_sided_p_values():
 def test_judging_refuses_a_claim_the_confirmation_did_not_record():
     with pytest.raises(ValueError, match="no figure"):
         confirmation.judge([{"key": ["a", 1, "expert"]}], {}, 0.05)
+
+
+# Re-audit round 4, item 6. Contract: level 0 is the design model, the same
+# on every seed, so a level-0 figure is never claimed, whatever its interval.
+def test_no_claim_is_entered_at_level_zero():
+    figures = {("cstr", 0, "expert"): {"low": 0.1, "high": 0.2},
+               ("cstr", 1, "expert"): {"low": 0.1, "high": 0.2}}  # fmt: skip
+    assert [c["key"] for c in confirmation.claims(figures)] == [["cstr", 1, "expert"]]
+
+
+# Re-audit round 4, item 7: the calibration check of the plan. Contract: for
+# each task and level the reference's median gap on the new test plants is
+# reported beside the current plants' interval for it (second to seventh
+# plant), and whether the new median lies inside.
+def test_the_calibration_check_compares_the_reference_median_gap():
+    old = {"cstr": {"1": (0.01, 0.05)}}
+    new = {"cstr": {"splits": {"test": {"1": {"reference": {"gap_median": 0.03}}}}},
+           "hvac": {"splits": {"test": {"1": {"reference": {"gap_median": 0.5}}}}}}  # fmt: skip
+    assert confirmation.calibration(old, new) == [
+        {"task": "cstr", "level": 1, "low": 0.01, "high": 0.05, "median": 0.03,
+         "inside": True},
+    ]  # fmt: skip
+
+
+def test_the_reference_interval_spans_its_second_to_seventh_plant():
+    rec = {"splits": {"test": {"1": {"reference": {"plants": [
+        {"gap": {"mean": g}} for g in (0.8, 0.1, 0.7, 0.2, 0.6, 0.3, 0.5, 0.4)]}}}}}  # fmt: skip
+    assert confirmation.reference_intervals({"cstr": rec}) == {
+        "cstr": {"1": (0.2, 0.7)}
+    }
+
+
+# Re-audit round 5 (owner, "Optional extra"). Contract: verify_signature says
+# whether a signature is quicknet's for a round, checked against the chain's
+# public key with the ``confirm`` extra, and None without the extra. The
+# oracle is a real round as both public relays served it (2026-12-27).
+_ROUND = 35199393
+_SIGNATURE = (
+    "81b0217464208b975ed35e26263244c241590a9955e6f00b47562e6523a9a4c1"
+    "5681d4d56b747442acef388f262ccbb8"
+)
+
+
+def test_the_signature_check_accepts_quicknets_round_and_no_other():
+    pytest.importorskip("py_ecc")
+    assert confirmation.verify_signature(_ROUND, _SIGNATURE) is True
+    assert confirmation.verify_signature(_ROUND + 1, _SIGNATURE) is False
+    assert confirmation.verify_signature(_ROUND, "00" * 48) is False
+
+
+def test_without_the_extra_the_signature_check_says_it_did_not_run(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "py_ecc", None)
+    assert confirmation.verify_signature(_ROUND, _SIGNATURE) is None

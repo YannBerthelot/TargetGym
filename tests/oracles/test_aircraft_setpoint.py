@@ -1,6 +1,6 @@
 """The aircraft family's observation-only set-point MPC (room probe, 2026-12-05).
 
-Contract (``oracles/aircraft_setpoint.py``'s docstring, from the v1 protocol's
+Contract (``observing/aircraft_setpoint.py``'s docstring, from the v1 protocol's
 item 5 and the racetrack session's SetpointMPC, probe/plane3d-racetrack):
 
 - The planner's params are the plant's with every noise zeroed, no restart,
@@ -26,7 +26,7 @@ import numpy as np
 import pytest
 
 import target_gym as tg
-from target_gym.oracles import aircraft_setpoint as sp
+from target_gym.observing import aircraft_setpoint as sp
 from target_gym.registry import get
 
 pytestmark = pytest.mark.medium
