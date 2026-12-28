@@ -126,6 +126,11 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   of ten weighed the first tenths more than the rest. Named seeds
   (`seeds=`, `seed_set`) keep the protocol's tenths. `scorecard.rollouts`
   takes `seed_params=False` to run every seed on the params as given.
+  The published compressor_surge figures move: the reference's suite value
+  by 0.67 se (3.11902 to 3.11969), fast_approach by 1.4 se (12.39525 to
+  12.40866), with a larger se there (0.00974 to 0.01402), the strata's
+  variance gain lost; normal and slow_approach are unchanged. The owner
+  accepted the change and the regenerated `value_oracles.json` (2026-12-28).
 - `certified.value`, `sample` and `Evaluator` refuse a count below one
   episode with a plain message; numpy's concatenation error surfaced before.
   `certified.sample` under `auto` runs the points of the task's pick without
