@@ -223,10 +223,15 @@ def host_episode(spec, params, policy, seed, env=None, checkpoint=None) -> dict:
     reward term's mean a step over the scored window, and the edge charge where
     the task has one, which add up to the cost. ``env`` runs that environment
     instead of the task's own (a hidden plant). ``checkpoint`` keeps the run, so
-    that a killed run resumes (``benchmark.run_policy``)."""
+    that a killed run resumes (``benchmark.run_policy``). The episode runs the
+    parameters the plant's ``params_for_seed`` makes for ``seed``
+    (``benchmark.seed_params``), as the compiled runner does, so a seed names
+    the same episode on both paths."""
     from target_gym import eval as E
     from target_gym.api import as_policy
+    from target_gym.benchmark import seed_params
 
+    params = seed_params(spec.make_env() if env is None else env, params, int(seed))
     own = as_policy(policy)
     if callable(getattr(own, "reset", None)):
         own.reset()

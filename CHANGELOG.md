@@ -122,6 +122,14 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Fixed
 
+- `scorecard.host_episode`, and with it a host policy's `tg.score` line and
+  `certified` value, runs each seed on the parameters `params_for_seed` makes
+  for that seed, as the compiled runner does. On compressor_surge a host
+  episode drew the machine over the whole range instead of in the seed's
+  tenth, so a host policy's seed-set value did not match the compiled path
+  seed by seed. No stored figure is edited here. The stored compressor_surge
+  MPC line (`unscored_lines`, run on the host on seeds 200 to 209) predates
+  the fix.
 - `certified.value`, `sample` and `Evaluator` refuse a count below one
   episode with a plain message; numpy's concatenation error surfaced before.
   `certified.sample` under `auto` runs the points of the task's pick without
