@@ -614,7 +614,7 @@ def test_the_api_page_states_the_citation_rule():
 
 
 #: The modules whose API-page row lists public names that the page renders.
-_RENDERED_MODULES = ("certified", "transfer", "v1", "scaled")
+_RENDERED_MODULES = ("certified", "transfer", "v1", "scaled", "wrapper")
 
 
 def _rendered_names(text: str) -> set[str]:

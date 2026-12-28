@@ -45,7 +45,10 @@ its card, under "What it does not model".
   `tg.make`'s single default configuration rather than the score's scenario
   mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0
   to 29. PPO normalised observations and rewards; SAC normalised neither, as
-  Ajax 0.5.0 does by default. Each card says so beside the lines.
+  Ajax 0.5.0 does by default. Each card says so beside the lines. From the
+  next record on, the learned lines train by the recipe in
+  [Learned baselines](rl-baselines.md): `make_training`'s scenario mix,
+  measured reward and scored window.
   One beats its reference: on `cement_kiln`, PPO saves 10.1 % [4.8 %, 16.0 %]
   with no trip. Every other learned line on the eleven scored tasks costs more
   than the reference, often far more: on `plane`, PPO crashes in 415 of the line's
@@ -87,9 +90,9 @@ reported here and fixed together in the first batch of `<task>-v2` versions.
 
 - **Test-split transfer figures are exploratory** until the confirmation the
   transfer track fixed confirms the figures: claims entered from the current
-  records, test recorded once on a seed from a public drand beacon round
-  published after the claims, and the claims judged together by Holm's
-  procedure at a family-wise 0.05
+  records, test recorded once on a seed from a public drand round published
+  more than a day after the claims' first push to GitHub, and the claims
+  judged together by Holm's procedure at a family-wise 0.05
   ([Transfer track](transfer-track.md#the-test-results-are-exploratory-for-now)).
 - **The savings over plants rest on two assumptions the report checks.** The
   family's t interval takes the plants' savings as roughly normal, and

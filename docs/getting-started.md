@@ -15,7 +15,8 @@ uv add target-gym
     installs with `pip install "git+https://github.com/YannBerthelot/TargetGym"`.
 
 Python 3.11 through 3.14. Videos and the aircraft dashboards need
-`pip install 'target-gym[render]'`. For development, see [CONTRIBUTING](https://github.com/YannBerthelot/TargetGym/blob/main/CONTRIBUTING.md).
+`pip install 'target-gym[render]'`, and the check of the transfer
+confirmation's beacon signature needs `pip install 'target-gym[confirm]'`. For development, see [CONTRIBUTING](https://github.com/YannBerthelot/TargetGym/blob/main/CONTRIBUTING.md).
 
 ## The first seven steps
 
@@ -76,26 +77,28 @@ scenario="cooling_loss")` gives one of the task's scenarios.
 
 ## 2. Train an agent
 
-<!-- rl-stream: example pending (MeasuredReward, PR 413). -->
-
-Train on `info["measured_reward"]`, the reward computed from the plant's
-measurements, the only reward a deployed controller could compute. Any Gymnasium library works
-through `tg.make_gymnasium`; a JAX library runs end to end on the GPU.
+Train on the task the way the task is scored. `make_training` builds that
+environment: each episode draws a scenario by the score's weights, the agent
+learns from `info["measured_reward"]`, the reward a deployed controller could
+compute from the plant's readings, and the return counts the scored window
+only. The environment is a gymnax one, so a JAX agent trains under `jit` and
+`vmap`; `GymnasiumEnv` puts the same environment behind the Gymnasium API for
+libraries such as Stable-Baselines3:
 
 ```python
 # doc: agent -- needs stable-baselines3: pip install stable-baselines3
-import target_gym as tg
 from stable_baselines3 import PPO
+from target_gym.wrapper import GymnasiumEnv, make_training
 
-env = tg.make_gymnasium("cstr")
+env = GymnasiumEnv(*make_training("cstr"))  # scenario mix, measured reward, scored window
 model = PPO("MlpPolicy", env, n_steps=256, verbose=0)
-model.learn(total_timesteps=512)
+model.learn(total_timesteps=2_048)
 ```
 
-The score reads every scenario of the task, so train on the mix:
-[Comparing an agent with the reference](comparing.md#train-on-the-scenarios)
-shows how, and the [RL protocol](rl-protocol.md) says how to measure a learned
-policy.
+A real run trains far longer and picks the run's checkpoint on the validation
+seeds. [Learned baselines](rl-baselines.md) gives the whole loop (train, score
+with `tg.score`, then the certified value), and the
+[RL protocol](rl-protocol.md) says how to measure a learned policy.
 
 ## 3. Score the agent against the reference
 

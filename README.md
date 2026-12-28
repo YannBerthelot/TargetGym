@@ -68,8 +68,10 @@ to the reference on every task but `cement_kiln`, where PPO saves 10.1 %
 [4.8 %, 16.0 %] with no trip. The two lines are a preliminary slice, not a
 protocol result: PPO and SAC trained on `tg.make`'s single default
 configuration rather than the score's scenario mix
-([Known limits](docs/known-limits.md#what-a-scored-number-is)). [RL protocol](docs/rl-protocol.md) says how to
-measure a learned policy.
+([Known limits](docs/known-limits.md#what-a-scored-number-is)). The next
+record trains on `make_training`'s mix, as
+[Learned baselines](docs/rl-baselines.md) says, and the
+[RL protocol](docs/rl-protocol.md) says how to measure a learned policy.
 
 ---
 
@@ -105,9 +107,12 @@ runs the first steps in the browser.
    gives the environment on its scored configuration and `tg.make_expert("cstr")`
    the controller a plant would run, both under the [gymnax](https://github.com/RobertTLange/gymnax)
    API, so they run under `jit`, `vmap` and `lax.scan`.
-2. **[Train an agent](docs/getting-started.md#2-train-an-agent)** on the
-   reward the plant can measure, with any JAX library or, through
-   `tg.make_gymnasium`, any Gymnasium one.
+2. **[Train an agent](docs/getting-started.md#2-train-an-agent)** the way
+   the task is scored: `target_gym.wrapper.make_training("cstr")` draws each
+   episode's scenario by the score's weights, rewards the agent with what the
+   plant can measure and counts the scored window only. A JAX agent trains on
+   the environment under `jit`; `GymnasiumEnv(*make_training("cstr"))` serves
+   Stable-Baselines3 and other Gymnasium agents.
 3. **[Score the agent against the reference](docs/getting-started.md#3-score-the-agent-against-the-reference)**:
    `tg.score("cstr", policy)` gives the saving over the task's frozen
    reference controller, with its 95 % interval and one row per scenario.

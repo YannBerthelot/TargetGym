@@ -22,7 +22,7 @@ Every task by its registry name, from the package root:
 | `make_gymnasium(name, render_mode=None, stream=False, **overrides)` | A Gymnasium environment on the scored configuration; `stream=True` gives the continuing plant |
 | `make_stream(name, length=None)` | The task as a [continuing plant](continuing-tasks.md): it never ends, and the reset key fixes its world |
 | `list_envs(group=None)` | Registry names, of every task or of one group |
-| `score(name, policy, seeds=None, jit=True)` | The comparison on a scored task: the saving over the reference with its interval, one row per scenario, and the record's lines and room |
+| `score(name, policy, seeds=None, jit=True)` | The comparison on a scored task: the saving over the reference with its interval, one row per scenario, the record's lines and room, each episode's costs and trips (`episodes`), and how much of the comparison is trips and how much is holding (`trip_split`) |
 | `cite(name)` | What a result on the task cites, with the package version beside it: its frozen Gymnasium ID, or its development stamp `<task>-dev<N>` ([Citing a result](#citing-a-result)) |
 | `score_policy(name, policy, seeds=10, params=None)` | On a scored task, `score`'s comparison; elsewhere, or with `params`, `policy(obs) -> action` against the expert and the ceiling (`target_gym.scoring`) |
 
@@ -93,6 +93,7 @@ print(len(REGISTRY), "environments in", len(GROUPS), "groups")
 | `target_gym.benchmark` | One policy interface and a paired runner over every task (`Policy`, `TaskInfo`, `run_policy`, `run_policy_on_benchmark`, `shipped_policy`). `run_policy` is the one rollout loop, and `episode_keys` its key convention: a fresh key every step. New; its `TaskInfo.extras` conventions are still settling with its first downstream user. |
 | `target_gym.certified` | New in 0.8.0 ([Certified values](certified-evaluation.md)). `value(task, policy, scenario=None)`, a policy's expected cost per step with its standard error, as a `Value`; `gap(task, policy, scenario, plant=...)`, the sim-to-real gap on a hidden plant; `value_at` and `values_at`, the value of one simulator state or a batch of them; `Evaluator` and `StateEvaluator`, the same quantities compiled once for probes during training, on a `Policy` with weights; `sample`, `joint_draws`, `estimate`, `paired` and `suite`, the steps `value` and `gap` are built from; `combine`, `ratio` and `across`, errors of sums, ratios (a saving) and family means of values, and `across_parts`, a family mean's error split into the spread between plants and the noise they share; `window` and `differential`, to compare a state's value with a critic's; `episode_key`, a key per episode for a policy that draws noise. Its estimators may still change. |
 | `target_gym.v1` | The frozen tasks ([Citing a result](#citing-a-result)). `gym_id(task)`, the ID a result cites; `frozen()`, every frozen task's manifest; `manifest(task)`, the task's parts in the current tree; `record(task)`, the task's recorded lines; `make(task, scenario)`, the frozen task as a Gymnasium environment, the same environment `gymnasium.make("TargetGym/<task>-v1")` gives; `superseded()`, the manifests of retired versions; `TaskRetired`, the error `gymnasium.make` raises on a retired ID, naming the version that replaced it ([Known limits](known-limits.md#stability)). |
+| `target_gym.wrapper` | Training wrappers ([RL protocol](rl-protocol.md)). `make_training(name)`, the environment a learner trains on: the scenario mix, the measured reward and the scored window, in one call; `GymnasiumEnv(env, params)`, any of them behind the Gymnasium API; `MeasuredReward(env)`, the reward `info["measured_reward"]` gives; `ScoredReward(env, name)`, a reward whose return is the scored objective; `make_mix(name)`, a task whose every episode draws a scenario by the score's weights. Every wrapper keeps the step's true reward as `info["raw_reward"]`. |
 | `target_gym.scaled` | Observations mapped to [-1, 1] by each entry's documented range, and rewards divided to order one, for training ([Scaled observations](getting-started.md#scaled-observations-and-rewards)). `ScaledEnv(name)` wraps a task; `raw_policy(name, policy)` turns a policy trained on scaled observations back into one that `score` and `score_policy` take; `scale_obs(name, obs)` and `unscale_obs(name, z)` convert one observation each way. The ranges may still move as the learned lines are recorded again. |
 | `target_gym.charter` | Only the module's seed sets are public: `ANCHOR_SEEDS` (200 to 209), the scoring seeds `score` runs on, and `VALIDATION_SEEDS` (300 to 349), where checkpoints and hyperparameters are chosen, never on the scoring seeds. `FLAGSHIP` is also `tg.FLAGSHIP`. The rest of the module is the machinery the records were taken with. |
 | `target_gym.transfer` | New in 0.8.0 ([Transfer track](transfer-track.md)). `list_plants(task, split, level)` and `make_plant(task, split, index, level)`, the hidden plants, each named by a `PlantId`; `plant(plant_id)`, one plant as `certified.value` and `certified.gap` take it; `evaluate(task, policy, split, level)`, a policy scored over a split's plants; `catalogue(task)`, the perturbations (`Entry`) a task's plants draw from; `apply` and `register`, to layer a plant onto other params and to install a catalogue; `randomized(task, level=1)`, a plant environment with a `sample(key)` that draws a fresh plant from the dev split's entries inside `jax.jit` and `jax.vmap`, for training on randomised plants while the test plants stay held out. `target_gym.transfer.protocol.saving(policy, reference)` returns a tuple `(saving, low, high)`. The track's records are being rebuilt as transfer v2, so these outputs may change. |
@@ -273,6 +274,18 @@ The code's own docstrings for the front door, the registry's `EnvSpec`,
         - register
         - superseded
         - TaskRetired
+
+### Training wrappers
+
+::: target_gym.wrapper
+    options:
+      show_root_heading: false
+      members:
+        - make_training
+        - GymnasiumEnv
+        - MeasuredReward
+        - ScoredReward
+        - make_mix
 
 ### Scaled observations
 
