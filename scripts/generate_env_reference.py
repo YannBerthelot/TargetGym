@@ -19,7 +19,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from target_gym import charter  # noqa: E402
+from target_gym import charter, v1  # noqa: E402
 from target_gym.registry import GROUPS, REGISTRY  # noqa: E402
 
 OUTPUT = ROOT / "docs" / "environments.md"
@@ -70,6 +70,23 @@ STATUS_LABELS = {
 
 def status_label(name: str) -> str:
     return STATUS_LABELS[charter.status(name)]
+
+
+def dev_stamp(stamp: str) -> str:
+    """A development stamp, ``<task>-v<N>`` in the registry and the
+    manifests, written ``<task>-dev<N>`` so that no reader takes it for a
+    frozen ID (docs/api.md, "Citing a result")."""
+    name, _, number = stamp.rpartition("-v")
+    return f"{name}-dev{number}"
+
+
+def cite_as(name: str) -> str:
+    """What a result on ``name`` cites beside the package version, as
+    ``tg.cite`` gives it: a frozen task's Gymnasium ID, which follows its
+    current frozen version, else the task's development stamp."""
+    if name in v1.frozen():
+        return f"`{v1.gym_id(name)}`"
+    return f"`{dev_stamp(REGISTRY[name].versioned_name)}`"
 
 
 def _scored() -> str:
@@ -172,7 +189,7 @@ def build() -> str:
             act = env.action_space(params).shape
             tracked = ", ".join(getattr(env, "tracked_names", ()) or ["--"])
             lines.append(
-                f"| `{spec.name}` | `{spec.versioned_name}` | "
+                f"| `{spec.name}` | {cite_as(spec.name)} | "
                 f"{status_label(spec.name)} | {tuple(obs)} | {tuple(act)} | {tracked} | "
                 f"{'yes' if spec.has_pid else 'no'} | "
                 f"{'yes' if spec.has_mpc else 'no'} | {_physics_link(env)} |"

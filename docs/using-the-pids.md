@@ -156,9 +156,12 @@ print(f"score {m['score']:.2f}, room {m['headroom']:.2f} decades")
 With the expert itself in the slot, the ratio comes out at 1. The score is 0,
 or `nan` where no tracked error is left to score, and a task charged in
 production or money, as cstr is, has no tracked error at all, so only the ratio
-compares. On a scored task (`tg.FLAGSHIP`, cstr and plane among them)
+compares. The result's `s_max` and its oracle ratios on the moves
+(`oracle_transient_ratio`, `oracle_settling_ratio`) come from the earlier
+protocol's records, and read NaN until those records are taken again on the
+current code. On a scored task (`tg.FLAGSHIP`, cstr and plane among them)
 `score_policy` gives `tg.score`'s comparison instead: the
-saving over the reference, with its interval, one row per scenario.
+saving over the reference, with the saving's interval, one row per scenario.
 
 ## Using it in learning
 

@@ -1,6 +1,6 @@
 # Glass Furnace: the task card
 
-Frozen as `TargetGym/glass_furnace-v1` on 2026-12-14 at commit `a0e8d81e87` (glass_furnace-v7).
+Frozen as `TargetGym/glass_furnace-v1` on 2026-12-14 at commit `a0e8d81e87` (development stamp glass_furnace-dev7).
 
 ## The job
 
@@ -24,7 +24,7 @@ The cost is in EUR, averaged over each whole episode. The score is the saving ov
 
 The reference is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d36855b3ea` (glass_furnace-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d36855b3ea` (glass_furnace-dev7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | `gas_rich` | `gas_lean` | `pull_up` | `pull_down` | Trips |
 |---|---|---|---|---|---|---|---|---|---|
@@ -37,6 +37,8 @@ Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d36855b3e
 PPO trained 30 runs of 204,800 steps in 82.6 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
 SAC trained 30 runs of 204,800 steps in 13467.7 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
@@ -64,6 +66,11 @@ The rest stay unsourced (owner, picker 2026-12-07: lost glass at 600 EUR/t, the 
 - The batch as a decision, the air preheat and the stack, the level loop, the tweel and the waist coolers (PHYSICS.md, cold review 9 and 10).
 - A charge at the window's end. The furnace runs on past the cut, and no reading tells a policy where the cut is; the MPC charges its plans a 24 h tail past it (oracle.TAIL_HOURS).
 - The firing reversal: the design model averages it (PHYSICS.md, cold review 9). The hidden plants' crown couple reads its swing, 15 K either way at level 3 after a crown that cycled through 25 to 30 C (Balandis and Nizeviciene 2011, not named as the reversal); the triangle's shape and phase are ours (owner, 2026-12-07).
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The glass_furnace catalogue](../transfer/glass_furnace.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("glass_furnace", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("glass_furnace", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

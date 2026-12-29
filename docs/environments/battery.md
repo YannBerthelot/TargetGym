@@ -19,7 +19,7 @@ env, params = tg.make("battery")
 | Observation space | `Box((17,))` |
 | Tracked variable(s) | delivered power (MW) |
 | Episode length | 14400 steps of 1 s (4 h) |
-| Cite as | `battery-v6` |
+| Cite as | `battery-dev6`, with the package version |
 | Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/energy/battery/PHYSICS.md) |
 
