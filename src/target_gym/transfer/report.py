@@ -183,6 +183,11 @@ def module_sources(roots, follow, keep, read) -> dict[str, str]:
 _EXPERTS = "target_gym.experts"
 #: The scripts file that builds the observation-only MPC line.
 _MPC_SCRIPT = "scripts/record_v1.py"
+#: The functions of ``_MPC_SCRIPT`` the MPC line runs: the rest of the file
+#: records the v1 lines, which no transfer record runs (owner, 2026-12-28,
+#: "Narrow it"). A helper or constant these functions come to read is listed
+#: here too (tests/transfer/test_record_pages.py guards it).
+MPC_FUNCTIONS = ("mpc", "_builder", "scenario_params")
 
 
 @functools.lru_cache
@@ -220,15 +225,31 @@ def expert_digest(task: str, read: Callable[[str], str | None]) -> str:
 def mpc_digest(task: str, read, read_script) -> str:
     """The fingerprint of ``task``'s observation-only MPC line: the planner
     (``target_gym.experts``), the task's builder (``target_gym.observing`` or
-    its package's ``oracle``) and the script that builds the line."""
+    its package's ``oracle``) and the functions of the script that builds the
+    line, :data:`MPC_FUNCTIONS`."""
     pkg = _package(task)
     follow = (_EXPERTS, "target_gym.observing", f"{pkg}.oracle")
     roots = [f"{_EXPERTS}.mpc", f"target_gym.observing.{task}", f"{pkg}.oracle"]
     code = module_sources(roots, follow, follow, read)
     script = read_script(_MPC_SCRIPT)
     if script is not None:
-        code = {**code, _MPC_SCRIPT: script}
+        code = {**code, **script_functions(script, MPC_FUNCTIONS, _MPC_SCRIPT)}
     return hidden_digest(code)
+
+
+def script_functions(text: str, names, path: str) -> dict[str, str]:
+    """``{"<path>::<name>": source}`` of each top-level function ``names``
+    lists in the script ``text`` at ``path``; a name the script lacks is
+    stored as an empty source, so removing a function moves the digest."""
+    import ast
+
+    tree = ast.parse(text)
+    found = {
+        node.name: ast.get_source_segment(text, node) or ""
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    return {f"{path}::{name}": found.get(name, "") for name in names}
 
 
 def hidden_digest(sources: dict[str, str]) -> str:
