@@ -310,9 +310,11 @@ round", 2026-12-26):
    `scripts/record_v1.py` the MPC line runs: `mpc`, `_builder` and
    `scenario_params`), so neither line can be retuned once the test plants are public. Each run
    stamps the parts of the tree the run used, and the record keeps the
-   runs' parts. A later change to any of those parts starts the confirmation again:
-   `confirm` refuses claims whose stored parts differ from the current ones
-   in anything but the test seed. The test seed is data
+   runs' parts. `confirm` refuses claims whose stored parts differ from the
+   current ones in anything but the test seed. After such a change, the
+   test split is recorded again and the claims are made again as a new
+   attempt (step 4); the attempt the change ended stays in the attempts'
+   log. The test seed is data
    (`src/target_gym/data/transfer/confirmation/test_seed.json`), outside the
    operators' fingerprint, and a record part on the seed's own, so a record on
    another seed reads stale. Studies are checked for staleness as records are.
@@ -325,7 +327,9 @@ round", 2026-12-26):
    the entry's sources, and the review's notes are committed with the claims. A review blind
    to the results is the check on how the test plants were defined.
 4. **Fix the claims.** `python scripts/record_transfer.py claims` writes
-   `src/target_gym/data/transfer/confirmation/claims.json`. A claim says
+   `src/target_gym/data/transfer/confirmation/claims.json`, or
+   `claims-2.json`, `claims-3.json` and so on once an earlier attempt is
+   committed. A claim says
    that one line's family saving over the reference is above 0 at one task
    and level (the expert line, and the MPC line on glass_furnace and
    reactor, whose figure is the plants' saving over the task's whole suite;
@@ -334,39 +338,45 @@ round", 2026-12-26):
    levels 1 to 3 (level 0 is the design model, the same on any seed). Every
    other figure stays a report. The claims also fix how the new test split
    runs: each record's method, episodes, replicates and seed, and each
-   study cell's seeds, so the test cannot be run again on other seeds.
-5. **Draw the new seed from a public beacon.** The claims file is committed
-   and pushed to GitHub, and the first push of the claims file fixes a drand
+   study cell's seeds, so the test cannot be run again on other seeds. The
+   claims store a digest of the code that judges the claims
+   (`confirmation.py`
+   and `stats.py`, comments aside), so a fix to the test after the claims
+   reads stale.
+5. **Draw the new seed from a public beacon.** `claims` also fixes a drand
    round on the League of Entropy's quicknet chain: the first round
-   published more than a day after the earliest entry of GitHub's activity
-   record, on any branch, whose commit holds the claims file. GitHub dates
-   the entry; the commit's own date is ignored, since the commit's author
-   sets that date. Nobody can know the round's randomness before the round
-   is published, the claims' author included, so nobody can pick the plants.
-   `python scripts/record_transfer.py beacon` refuses uncommitted claims,
-   claims changed since that first push, and claims in no push GitHub
-   lists. The command reads the round from the two public relays the code
-   names, checks that the relays agree and that the randomness is SHA-256
-   of the round's signature, and, with the `confirm` extra installed
-   (`pip install target-gym[confirm]`, the extra that adds py_ecc), checks the
-   signature against quicknet's public key. Without the extra, the command
-   says that the signature went unchecked. The new seed is the first 32
-   bits of the randomness. The new seed replaces `TEST_SEED` in
-   `test_seed.json`, and test is recorded once on the new seed;
-   `claims.json` keeps the current seed and every test figure on the
-   current seed.
+   published more than a day after the claims are written. Nobody knows a
+   round's randomness before the round is published, so nobody sees the
+   new seed while the claims can still change. The claims file is committed
+   before that round is out. Once the round is out, `python
+   scripts/record_transfer.py beacon` reads the round from the first of the
+   two public relays the code names that answers, and checks that the
+   randomness is SHA-256 of the round's signature. The command refuses
+   uncommitted claims, claims changed since the claims' commit, and claims
+   committed after the claims' round was out, when the new seed could already
+   have been seen. The new seed is the first 32 bits of the randomness. The
+   new seed replaces `TEST_SEED` in `test_seed.json`, and test is recorded
+   once on the new seed; the claims file keeps the current seed and every
+   test figure on the current seed.
 6. **Judge the claims together.** `python scripts/record_transfer.py
-   confirm` takes nothing in `claims.json` on trust. The command rebuilds
-   the round from GitHub's activity record, the randomness from the relays,
-   and the claims, with the claims' parts, settings, study seeds and
-   calibration intervals, from the records and studies of the claims' first pushed
-   commit, and refuses a `claims.json` that differs from what the command
-   rebuilt. The records and studies on the new seed must have run on the
-   fixed settings. Then `confirm` takes each claim's one-sided p-value from
-   the claim's t on the new plants and applies Holm's procedure at a
-   family-wise 0.05. A claim holds only if Holm rejects the claim's null.
-   The results go to `confirmation/results.json`, with whether the
-   signature was checked, and are reported beside the exploratory figures.
+   confirm` runs offline. The command refuses to judge when the tree has
+   moved since the claims (step 1), when other code would judge the claims
+   (step 4), when `TEST_SEED` is not the beacon's seed, when the claims
+   file differs from the commit that fixed the claims, and when the claims
+   are not what that commit's records and studies give. The records and
+   studies on the new seed must have run on the fixed settings and seeds.
+   Then `confirm` takes each claim's one-sided p-value from the claim's t
+   on the new plants and applies Holm's procedure at a family-wise 0.05. A
+   claim holds only if Holm rejects the claim's null. The seed comes from
+   the stored round; `confirm --refetch` also checks the stored round's
+   round, signature and randomness against a relay. The results go to
+   `confirmation/results.json` (`results-2.json` for a second attempt) and
+   are reported beside the exploratory figures.
+
+Every attempt goes into `confirmation/attempts.json`: the claims file, the
+round and the seed, written by `beacon`, and the result of each `confirm`,
+a refusal included. The results of an attempt list the attempts before that
+attempt, so a reader sees how many draws were made before the one reported.
 
 `confirm` also checks the reference's median gap on the new test plants
 against the current test plants' interval for the median (the second to
@@ -377,42 +387,55 @@ plants has a median inside the interval only about 83 % of the time
 (400,000 simulated pairs), so a miss is no evidence alone and the check
 confirms nothing alone.
 
-### Who could cheat, and what anyone can check
+### What the confirmation guards against
 
-The confirmation guards against one cheater: the claims' author, who wants
-a test seed that suits the claims. The author controls the repository: any
-commit, any commit's date, any branch, the deletion of a branch, and every field of
-`claims.json`. The author controls no drand relay and none of GitHub's own
-records. So `confirm` takes each input `confirm` trusts from a source a third
-party can query with no help from the author:
+The confirmation guards against involuntary leakage: honest mistakes that
+let the test data shape the claims without anyone noticing. The confirmation
+does not try to stop a determined cheater, who could, for instance, edit
+the code or the records by hand. Each check below catches one such mistake:
 
-- **The randomness** comes from the relays at confirm time, not from the
-  copy in `claims.json`. Forging the randomness would mean faking the round
-  on both relays; with the `confirm` extra, the round's BLS signature must
-  also verify against quicknet's public key, a check no relay can fake.
-- **The round** comes from GitHub's activity record: the earliest entry on
-  any branch whose commit holds the claims file. Committing the same or
-  other claims again, on a new branch or the same one, adds a later entry
-  and cannot move the round; a later entry holding other claims is refused.
-  The claims' path is fixed in the package, so a second confirmation needs
-  a visible change to the code.
-- **The claims** are rebuilt from the records of that first commit, so
-  claims chosen by hand before the commit are refused.
+- **Seeing the new test plants too early.** The round is fixed when the
+  claims are written and published a day later, and `beacon` refuses claims
+  committed after the round was out. The new plants exist only once the
+  claims are fixed.
+- **Tuning on the test split by accident.** The current test plants are
+  public, and a line tuned on those plants inflates which claims get made,
+  but the claims are judged on new plants that nobody could tune on. The
+  expert and MPC parts are frozen with the plants (step 1), so a retune
+  reads stale.
+- **Running on stale code or records.** Every run stamps the parts of the
+  run's tree, and `confirm` refuses records, studies or claims whose parts have
+  moved since. Runs made before the stamps need the commit the runs' code
+  came from (`--commit`).
+- **Changing the test after the claims.** The claims' code digest makes a
+  fix to the seed draw, the p-values or Holm's procedure read stale, so the
+  claims are judged by the code the claims were made with.
+- **Running the new split again on other seeds, or reusing a seed across
+  studies.** The claims fix each record's settings and each study cell's
+  seeds, and `confirm` refuses records and studies run otherwise.
+- **Editing the claims after seeing data, without noticing.** `beacon` and
+  `confirm` compare the claims file with the commit that fixed the claims,
+  and `confirm` rebuilds the claims from that commit's records.
+- **Losing track of earlier attempts.** A restart after a fix goes into a
+  new claims file, and the attempts' log reports every earlier draw with
+  the attempt's result.
 
-The rule rests on GitHub's activity record keeping every entry. GitHub's
-documentation of the endpoint ([List repository
-activities](https://docs.github.com/en/rest/repos/repos#list-repository-activities))
-states no retention period, and says nothing on what a branch's deletion
-does to the branch's entries. On this repository (checked 2026-12-27,
-exploratory) the record goes back to the repository's creation on
-2023-11-08, and 87 of the 89 deleted refs still show the earlier push or
-branch creation; the other 2 are tags, whose creation GitHub does not list
-at all. Pushes to a new branch are listed as `branch_creation` and pull
-request merges as `pr_merge`, so `confirm` reads every activity type. As
-guards, `confirm` refuses a record that lists a branch's deletion with no
-earlier entry for that branch, a commit listed before the claims that
-GitHub no longer knows, and claims in no listed push. A confirmation stays
-verifiable for as long as GitHub's record holds the claims' first push.
+The checks cost an honest user little: `beacon` needs one relay to answer,
+and `confirm` needs the git history of the claims' commit and no network.
+
+### Checking a confirmation
+
+To check a confirmation without trusting our records, check out the commit
+that sets `TEST_SEED` to the beacon's seed and re-record each claimed
+task's test split with the settings stored in the claims file (`python
+scripts/record_transfer.py run <task> --split test --level <level>`, with
+the stored method, episodes, replicates and seed), then run `confirm`. A
+rerun on the same JAX version and the same number of CPU threads should
+repeat the records exactly. On another thread count, XLA may sum in another
+order, so figures can differ by rounding; judge agreement against each
+record's standard error, far larger than rounding. How far records on
+different thread counts actually differ is an open check that we have not
+measured yet.
 
 ## What it cannot tell you
 
