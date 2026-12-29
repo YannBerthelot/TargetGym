@@ -333,9 +333,13 @@ def _stack_text(lines: dict) -> str:
 TOTAL_RTOL = 0.005
 
 
-def _breakdown(task: str, breakdown: dict, rec: dict | None, unit: str) -> list[str]:
+def _breakdown(
+    task: str, breakdown: dict, rec: dict | None, unit: str, pending=frozenset()
+) -> list[str]:
     """The saving by cost term: the expert's and one line's mean cost a step,
-    each column checked against its line's recorded J."""
+    each column checked against its line's recorded J. A line in ``pending``,
+    which a later job of the record makes, is not refused: the card says the
+    breakdown follows once that line is recorded."""
     terms = breakdown["terms"]
     lines = set(next(iter(terms.values())))
     if (
@@ -349,6 +353,10 @@ def _breakdown(task: str, breakdown: dict, rec: dict | None, unit: str) -> list[
     (other,) = lines - {"expert"}
     recorded = (rec or {}).get("lines", {})
     totals = {x: sum(v[x] for v in terms.values()) for x in lines}
+    waiting = sorted(x for x in lines if x not in recorded and x in pending)
+    if waiting:
+        names = " and ".join(NAMES[x] for x in waiting)
+        return [f"The saving by cost term follows once {names} is recorded."]
     for x in lines:
         if x not in recorded:
             raise SystemExit(f"{task}: the breakdown has {x}, which the record lacks")
@@ -447,8 +455,16 @@ def _prices(inputs: dict, task: str, frozen: bool = False) -> list[str]:
     return out
 
 
-def card(task: str, inputs: dict, records=v1.RECORDS, manifests=v1.MANIFESTS) -> str:
-    """Task ``task``'s card from its ``inputs``."""
+def card(
+    task: str,
+    inputs: dict,
+    records=v1.RECORDS,
+    manifests=v1.MANIFESTS,
+    pending=frozenset(),
+) -> str:
+    """Task ``task``'s card from its ``inputs``; ``pending`` names the lines a
+    later job of the record makes (``scripts/record_v1.py``), which a breakdown
+    may name before they exist."""
     spec = registry.get(task)
     entry = v1.frozen(manifests).get(task)
     scoring = v1.manifest(task)["scoring"]
@@ -482,7 +498,7 @@ def card(task: str, inputs: dict, records=v1.RECORDS, manifests=v1.MANIFESTS) ->
     if inputs.get("mpc"):
         lines += ["", inputs["mpc"]]
     if "breakdown" in inputs:
-        lines += ["", *_breakdown(task, inputs["breakdown"], rec, inputs["unit"])]
+        lines += ["", *_breakdown(task, inputs["breakdown"], rec, inputs["unit"], pending)]
     lines += ["", ROOM, "", "## Prices", ""]
     lines += _prices(inputs, task, frozen=entry is not None)
     lines += ["", "## What it does not model", ""]
@@ -521,13 +537,15 @@ def _beyond(task: str) -> list[str]:
     return out
 
 
-def write(task: str) -> pathlib.Path | None:
+def write(task: str, records=v1.RECORDS, pending=frozenset()) -> pathlib.Path | None:
     """Write ``task``'s card where it has inputs; returns its path."""
     source = CARDS / f"{task}.json"
     if not source.is_file():
         return None
     path = CARDS / f"{task}.md"
-    path.write_text(card(task, json.loads(source.read_text())))
+    path.write_text(
+        card(task, json.loads(source.read_text()), records=records, pending=pending)
+    )
     return path
 
 

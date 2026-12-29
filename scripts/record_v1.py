@@ -578,11 +578,19 @@ def main(argv=None) -> int:
         return 0
     missing = v1.ready(rec, v1.manifest(args.task)["parts"])
     print("ready to freeze" if not missing else "not ready: " + "; ".join(missing))
-    import generate_cards
-
-    card = generate_cards.write(args.task)
+    card = write_card(args.task, rec, root=root)
     print(f"card: {card}" if card else f"no card inputs: docs/cards/{args.task}.json")
     return 0
+
+
+def write_card(task: str, rec: dict, root=v1.RECORDS):
+    """``task``'s card from its record ``rec`` as it stands: a line the record
+    has yet to make, which a later job records, is pending, so a breakdown may
+    name it (the MPC's, assembled last)."""
+    import generate_cards
+
+    pending = set(generate_cards.NAMES) - set(rec["lines"])
+    return generate_cards.write(task, records=root, pending=pending)
 
 
 if __name__ == "__main__":
