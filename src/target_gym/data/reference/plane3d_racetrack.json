@@ -1,16 +1,16 @@
 {
- "commit": "27de901e3c494e578ebc65ccf41504d62c45cdb7",
+ "commit": "b3f8e49297cb8e07d8537e295c913d4509be6609",
  "dirty": false,
- "env": "plane3d_racetrack-v11",
- "expert": "d2de2301a9864e0b",
- "fingerprint": "5da75767691d044c",
+ "env": "plane3d_racetrack-v12",
+ "expert": "f57687f8ab592ac3",
+ "fingerprint": "44e499e0ce43600e",
  "format": 1,
- "generated": "2026-12-15T09:56:54+00:00",
+ "generated": "2026-12-29T17:35:03+00:00",
  "kind": "expert",
  "params": {
   "sensor_noise_scale": 1.0
  },
  "rung": "expert",
- "stamp": "6d8dce24b2164a4c",
+ "stamp": "c2dfccfb29f0de59",
  "task": "plane3d_racetrack"
 }
