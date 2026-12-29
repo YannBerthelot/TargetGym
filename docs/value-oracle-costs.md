@@ -151,9 +151,9 @@ below are the second version's. The later fixes to `certified` on
 Welch-Satterthwaite degrees of freedom) leave `value`, `Evaluator`,
 `values_at` and `StateEvaluator` unchanged: a quick re-run of the bench on
 cstr, hvac and ph_neutralization at both commits gave bit-identical estimates.
-The transfer plants did change after 4d5e36e9 (commit d9680cec), and the change moves
-cstr's hidden-plant value by about 3e-5 relative, so the hidden-plant table
-holds the plants of 4d5e36e9. Times are wall
+The hidden-plant table and the gap column of the cost table come from a
+later run, on 96e698f9 of `int/amendment3`, after the transfer plants' second
+version landed (PR 469). Times are wall
 seconds unless a column says otherwise. A cell reads n/a where the quantity
 does not exist: a relative error needs a value other than 0, and the
 reference costs exactly 0 on the main scenarios of boiler_drum and
@@ -273,29 +273,29 @@ wall milliseconds per state in a later call.
 <!-- table:evaluator-time -->
 | Task | Suite value | Evaluator build | Each call | gap | StateEvaluator build | Per state (ms) |
 |---|---|---|---|---|---|---|
-| battery | 88 | 39 | 15 | 27 | 3.7 | 103 |
-| boiler_drum | 50 | 46 | 1.1 | 21 | 3.3 | 0.99 |
-| cement_kiln | 12 | 8.0 | 0.70 | 26 | 5.0 | 73 |
+| battery | 88 | 39 | 15 | 21 | 3.7 | 103 |
+| boiler_drum | 50 | 46 | 1.1 | 16 | 3.3 | 0.99 |
+| cement_kiln | 12 | 8.0 | 0.70 | 21 | 5.0 | 73 |
 | compressor_surge | 292 | 270 | 33 | 435 | 15 | 263 |
-| cstr | 23 | 15 | 0.93 | 14 | 2.7 | 16 |
-| distillation | 80 | 27 | 14 | 102 | 1.8 | 2.8 |
-| four_tank | 7.7 | 3.2 | 0.55 | 14 | 1.5 | 1.6 |
-| glass_furnace | 531 | 121 | 108 | 233 | 19 | 2 881 |
-| hvac | 63 | 57 | 1.6 | 49 | 4.2 | 19 |
-| overhead_crane | 32 | 17 | 2.1 | 33 | 6.1 | 146 |
-| patrol | 107 | 81 | 2.4 | 195 | 25 | 199 |
-| patrol_range_bearing | 106 | 94 | 2.6 | 215 | 25 | 189 |
-| ph_neutralization | 52 | 27 | 5.9 | 54 | 3.6 | 103 |
-| plane | 1 173 | 632 | 137 | 166 | 12 | 1 570 |
-| plane3d_circle | 66 | 44 | 3.7 | 128 | 15 | 574 |
-| plane3d_figure8 | 91 | 49 | 9.7 | 201 | 19 | 1 256 |
-| plane3d_heading | 306 | 248 | 19 | 137 | 16 | 577 |
-| plane3d_racetrack | 915 | 597 | 82 | 168 | 17 | 1 181 |
-| plane_energy | 211 | 118 | 24 | 469 | 14 | 1 606 |
-| plane_sine | 54 | 44 | 2.7 | 117 | 12 | 414 |
-| reactor | 350 | 49 | 182 | 192 | 9.5 | 99 |
-| unstable_cstr | 21 | 11 | 1.6 | 84 | 2.3 | 16 |
-| wind_turbine | 177 | 98 | 24 | 62 | 15 | 406 |
+| cstr | 23 | 15 | 0.93 | 11 | 2.7 | 16 |
+| distillation | 80 | 27 | 14 | 83 | 1.8 | 2.8 |
+| four_tank | 7.7 | 3.2 | 0.55 | 12 | 1.5 | 1.6 |
+| glass_furnace | 531 | 121 | 108 | 201 | 19 | 2 881 |
+| hvac | 63 | 57 | 1.6 | 38 | 4.2 | 19 |
+| overhead_crane | 32 | 17 | 2.1 | 26 | 6.1 | 146 |
+| patrol | 107 | 81 | 2.4 | 216 | 25 | 199 |
+| patrol_range_bearing | 106 | 94 | 2.6 | 188 | 25 | 189 |
+| ph_neutralization | 52 | 27 | 5.9 | 45 | 3.6 | 103 |
+| plane | 1 173 | 632 | 137 | 163 | 12 | 1 570 |
+| plane3d_circle | 66 | 44 | 3.7 | 126 | 15 | 574 |
+| plane3d_figure8 | 91 | 49 | 9.7 | 186 | 19 | 1 256 |
+| plane3d_heading | 306 | 248 | 19 | 116 | 16 | 577 |
+| plane3d_racetrack | 915 | 597 | 82 | 152 | 17 | 1 181 |
+| plane_energy | 211 | 118 | 24 | 399 | 14 | 1 606 |
+| plane_sine | 54 | 44 | 2.7 | 109 | 12 | 414 |
+| reactor | 350 | 49 | 182 | 177 | 9.5 | 99 |
+| unstable_cstr | 21 | 11 | 1.6 | 74 | 2.3 | 16 |
+| wind_turbine | 177 | 98 | 24 | 54 | 15 | 406 |
 <!-- /table -->
 
 A suite value takes 7.7 s (four_tank) to 20 minutes (plane), and an
@@ -464,31 +464,35 @@ how many more episodes two separate values would need for the same error.
 | boiler_drum | dev 0 level 1 | 0.00000509 +- 0.00000013 | 1.0 | 1.0 |
 | cement_kiln | dev 0 level 1 | 3.72 +- 0.045 | 1.2 | 1.6 |
 | compressor_surge | dev 0 level 1 | 0.00693 +- 0.0000058 | 1.0 | 6 085 |
-| cstr | dev 0 level 1 | 0.00887 +- 0.000011 | 0.99 | 23 |
+| cstr | dev 0 level 1 | 0.00888 +- 0.000011 | 0.99 | 23 |
 | distillation | dev 0 level 1 | 0.0366 +- 0.00000013 | 0.80 | 70 |
 | four_tank | dev 0 level 1 | -1.37 +- 0.025 | 0.94 | 180 |
-| glass_furnace | dev 0 level 1 | 0.0168 +- 0.0011 | 0.86 | 1 221 |
+| glass_furnace | dev 0 level 1 | 0.0168 +- 0.0011 | 0.83 | 1 232 |
 | hvac | dev 0 level 1 | 0.000339 +- 0.00000072 | 1.0 | 101 |
-| overhead_crane | dev 0 level 1 | 0 +- 0 | n/a | n/a |
+| overhead_crane | dev 0 level 1 | 0.000000584 +- 0.0000000080 | 1.1 | 7.5 |
 | patrol | dev 0 level 1 | 0.0604 +- 0.0012 | 0.92 | 247 |
 | patrol_range_bearing | dev 0 level 1 | 0.675 +- 0.022 | 1.2 | 4.6 |
 | ph_neutralization | dev 0 level 1 | -0.000293 +- 0.00000048 | 1.2 | 281 |
-| plane | dev 0 level 1 | -0.00108 +- 0.00000020 | 0.85 | 11 953 |
-| plane3d_circle | dev 0 level 1 | 0.0266 +- 0.00044 | 1.2 | 51 |
-| plane3d_figure8 | dev 0 level 1 | 0.00818 +- 0.00013 | 0.88 | 99 |
-| plane3d_heading | dev 0 level 1 | 0.0000951 +- 0.00000061 | 1.0 | 45 169 |
-| plane3d_racetrack | dev 0 level 1 | 0.000470 +- 0.0000047 | 0.83 | 109 |
-| plane_energy | dev 0 level 1 | 0.0000436 +- 0.0000024 | 0.65 | 1.9 |
-| plane_sine | dev 0 level 1 | 15.0 +- 0.0072 | 0.83 | 2.8 |
+| plane | dev 0 level 1 | -0.00108 +- 0.00000020 | 0.82 | 11 836 |
+| plane3d_circle | dev 0 level 1 | 0.152 +- 0.00073 | 0.97 | 19 |
+| plane3d_figure8 | dev 0 level 1 | 0.197 +- 0.00048 | 1.6 | 8.8 |
+| plane3d_heading | dev 0 level 1 | 0.00258 +- 0.00000039 | 0.86 | 112 537 |
+| plane3d_racetrack | dev 0 level 1 | 0.00180 +- 0.0000047 | 0.83 | 108 |
+| plane_energy | dev 0 level 1 | 0.000169 +- 0.0000042 | 0.77 | 1.3 |
+| plane_sine | dev 0 level 1 | -4.11 +- 0.0060 | 0.96 | 3.6 |
 | reactor | dev 0 level 1 | 0.000712 +- 0.0000025 | 1.3 | 602 |
-| unstable_cstr | dev 0 level 1 | 0.133 +- 0.00033 | 0.84 | 1.0 |
+| unstable_cstr | dev 0 level 1 | 0.116 +- 0.00030 | 0.90 | 1.0 |
 | wind_turbine | dev 0 level 1 | -0.000000902 +- 0.000000013 | 0.99 | 1 334 |
 <!-- /table -->
 
-Pairing pays on nearly every task, up to tens of thousands of times on
-plane3d_heading. On overhead_crane the first `dev` plant at level 1 changes no
-episode of the reference (the task's transfer record shows a gap of 0 for that
-plant as well), so the gap is exactly 0 and the pairing gain is undefined.
+Pairing pays on nearly every task, over a hundred thousand times on
+plane3d_heading. Against the first version of the plants, the gap moved by far
+more than the gap's error on overhead_crane (from exactly 0, where the old plant
+changed no episode of the reference), unstable_cstr, plane_energy, plane_sine
+and the four plane3d tasks; plane_sine's gap even changed sign. The cause is
+taken to be the plants' second version, but the run also picked up later
+changes to `certified`, and which of the two moved each gap has not been
+checked: that attribution is exploratory.
 
 ## Usage examples
 
