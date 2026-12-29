@@ -163,10 +163,11 @@ published for these only.
 | [`unstable_cstr`](docs/environments/unstable_cstr.md) | An LDPE autoclave held at its unstable operating point, its polymer kept on grade | `TargetGym/unstable_cstr-v1` | [card](docs/cards/unstable_cstr.md) | +83.0 % |
 
 The room is how much an MPC that reads only the observation saves over the
-reference, on the scoring seeds 200 to 209. Five rooms were measured on seeds
+reference, on the scoring seeds 200 to 209. Six rooms were measured on seeds
 200 to 203 of each scenario alone, against the reference on the same windows:
 `wind_turbine`'s, since a window takes its MPC 5 to 11 h on one CPU, and
-`overhead_crane`'s, `plane3d_racetrack`'s, `plane`'s and `unstable_cstr`'s,
+`hvac`'s, `overhead_crane`'s, `plane3d_racetrack`'s, `plane`'s and
+`unstable_cstr`'s,
 four seeds being the default for a new record since 2026-12-05. Each card gives
 the interval and every other baseline. The room is an upper bound on what a
 deployed controller would gain, not a ceiling on the score: the MPC plans on
