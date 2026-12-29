@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import pathlib
 import sys
 import warnings
@@ -246,8 +247,8 @@ AJAX_050_NORMALISES = {"normalize_observations": False, "normalize_rewards": Fal
 
 
 def _learned_text(got: dict, run: dict) -> str:
-    """A learned line's trip-free saving and diverged runs, where the record
-    keeps them (records from 2026-12-26 and 2026-12-28 on)."""
+    """A learned line's trip-free saving, actuator ratios and diverged runs,
+    where the record keeps them (records from 2026-12-26 and 2026-12-28 on)."""
     name, out = run["algorithm"], ""
     free = (got.get("trip_split") or {}).get("saving_trip_free")
     if free is not None:
@@ -264,7 +265,38 @@ def _learned_text(got: dict, run: dict) -> str:
             if bad
             else f" None of {name}'s {run['runs']} runs diverged."
         )
-    return out
+    return out + _ratio_text(got, run)
+
+
+def _ratio_text(got: dict, run: dict) -> str:
+    """A learned line's travel and reversal ratios over the reference, and how
+    many runs the two ratios read (``ratio_runs_dropped``)."""
+    name, travel, turns = (
+        run["algorithm"],
+        got.get("travel_ratio"),
+        got.get("reversal_ratio"),
+    )
+    if travel is None or turns is None:
+        return ""
+    if not (math.isfinite(travel) and math.isfinite(turns)):
+        return (
+            f" {name}'s actuator ratios are not finite: a diverged run's NaN actions "
+            "reach both ratios, and the record predates leaving diverged runs out."
+        )
+    out = (
+        f" {name} moved the actuators {travel:.3g} times as far as the reference "
+        f"and changed direction {turns:.3g} times as often"
+    )
+    dropped, runs = got.get("ratio_runs_dropped"), run["runs"]
+    if dropped is None:
+        return out + "."
+    if not dropped:
+        return out + f", over all {runs} runs."
+    left = "the diverged run is" if dropped == 1 else f"the {dropped} diverged runs are"
+    return (
+        out
+        + f", over {runs - dropped} of the {runs} runs: {left} left out of both ratios."
+    )
 
 
 def _normalised(run: dict) -> str:

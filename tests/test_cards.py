@@ -603,7 +603,8 @@ def test_a_card_says_the_recipe_a_learned_line_stamps(recorded, tmp_path):
 
 def _learned(recorded, **extra):
     """The fixture's record with a PPO line trained as ``learned.train`` says,
-    its training dict carrying ``extra``, and the line ``trip_split`` if given."""
+    its training dict carrying ``extra``, the line ``trip_split`` if given and
+    the line's other kept keys from ``line``."""
     path = recorded / f"{TASK}.json"
     rec = json.loads(path.read_text())
     machine = {"cpu": "x86_64", "cores": 8, "jax": "0.11.2", "backend": "cpu"}
@@ -611,8 +612,9 @@ def _learned(recorded, **extra):
     training |= {"runs": 30, "steps": 204_800, "training_seconds": 375.0}
     training["machine"] = machine
     split = extra.pop("trip_split", None)
+    kept = extra.pop("line", {})
     training |= extra
-    rec["lines"]["ppo"] = _line(-2.0, -3.0, -1.0, PER["nothing"])
+    rec["lines"]["ppo"] = _line(-2.0, -3.0, -1.0, PER["nothing"]) | kept
     rec["lines"]["ppo"]["training"] = training
     if split is not None:
         rec["lines"]["ppo"]["trip_split"] = split
@@ -655,3 +657,41 @@ def test_a_card_from_an_older_record_says_neither(recorded, tmp_path):
     _learned(recorded)
     text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
     assert "diverged" not in text and "neither PPO nor the reference" not in text
+    assert "times as far" not in text
+
+
+# Contract (pilot, 2026-12-28): beside a learned line's actuator ratios
+# (``travel_ratio``, ``reversal_ratio``) the card gives how many runs the ratios
+# read, from ``ratio_runs_dropped``: the diverged runs left out of both ratios.
+# A record from before that count, whose ratios a diverged run made NaN, says
+# the ratios are not finite rather than printing nan.
+
+
+def test_a_card_gives_the_actuator_ratios_and_the_runs_left_out(recorded, tmp_path):
+    line = {"travel_ratio": 3.81, "reversal_ratio": 0.49, "ratio_runs_dropped": 2}
+    _learned(recorded, line=line)
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert (
+        "PPO moved the actuators 3.81 times as far as the reference and changed "
+        "direction 0.49 times as often, over 28 of the 30 runs: the 2 diverged runs "
+        "are left out of both ratios." in text
+    )
+
+
+def test_a_card_says_the_ratios_read_every_run_when_none_is_left_out(
+    recorded, tmp_path
+):
+    line = {"travel_ratio": 3.81, "reversal_ratio": 0.49, "ratio_runs_dropped": 0}
+    _learned(recorded, line=line)
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "0.49 times as often, over all 30 runs." in text
+
+
+def test_a_card_says_an_older_records_nan_ratios_are_not_finite(recorded, tmp_path):
+    _learned(recorded, line={"travel_ratio": float("nan"), "reversal_ratio": 0.5})
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert (
+        "PPO's actuator ratios are not finite: a diverged run's NaN actions reach "
+        "both ratios, and the record predates leaving diverged runs out." in text
+    )
+    assert "nan" not in text
