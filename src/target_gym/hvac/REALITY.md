@@ -325,5 +325,12 @@ Each of the following was fetched or read once:
     a single office, 15 in a landscaped office. Read once.
     https://rehva.eu/rehva-journal/chapter/indoor-environmental-input-parameters-for-the-design-and-assessment-of-energy-performance-of-buildings-1
 
+24. CNMC, Circular 3/2020, art. 7.3 (BOE-A-2020-1066, consolidated text of
+    5 February 2025): every hour of Saturdays, Sundays, 6 January and national
+    holidays is periodo 3 (valle) for 2.0TD's energy term; on working days
+    valle runs 00:00 to 08:00, punta 10:00 to 14:00 and 18:00 to 22:00. Read
+    once (2026-12-26). The task models the weekend and leaves out holidays.
+    https://www.boe.es/buscar/act.php?id=BOE-A-2020-1066
+
 Re-confirmation: sources 1 to 17 were each fetched at least
 twice and the cited passages found again (PDFs by text extraction).
