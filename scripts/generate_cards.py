@@ -498,7 +498,10 @@ def card(
     if inputs.get("mpc"):
         lines += ["", inputs["mpc"]]
     if "breakdown" in inputs:
-        lines += ["", *_breakdown(task, inputs["breakdown"], rec, inputs["unit"], pending)]
+        lines += [
+            "",
+            *_breakdown(task, inputs["breakdown"], rec, inputs["unit"], pending),
+        ]
     lines += ["", ROOM, "", "## Prices", ""]
     lines += _prices(inputs, task, frozen=entry is not None)
     lines += ["", "## What it does not model", ""]
