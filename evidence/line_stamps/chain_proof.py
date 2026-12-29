@@ -5,7 +5,13 @@ the stamps are taken one way. prove's data guard is left out: it protects
 restamp's record edits, not the comparison. Usage:
   chain_proof.py REPO SCRIPT_TREE TASK BASE HEAD OUT"""
 
-import json, os, pathlib, subprocess, sys, tempfile, datetime
+import datetime
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
 
 repo, script_tree, task, base, head, out = sys.argv[1:7]
 script_tree = pathlib.Path(script_tree)
