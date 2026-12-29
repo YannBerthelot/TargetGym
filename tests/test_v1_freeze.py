@@ -72,6 +72,16 @@ def test_a_frozen_tasks_v1_record_was_taken_on_its_frozen_parts(task):
     assert v1.ready(rec, FROZEN[task]["parts"]) == []
 
 
+@pytest.mark.records
+@pytest.mark.parametrize("task", sorted(FROZEN))
+def test_a_frozen_tasks_recorded_lines_ran_the_trees_code(task):
+    """Each recorded expert and MPC line carries the fingerprint of the code it
+    ran, and the tree's is the same (owner, 2026-12-27, "Stamp the record
+    lines"): a line whose code moved since is stale until recorded again, or
+    until an identity proof re-stamps it."""
+    assert v1.stale_lines(v1.record(task), v1.line_fingerprints(task)) == []
+
+
 #: How far a frozen line's per-scenario cost may sit from its v1 record when it is
 #: scored again on another machine or stack: per task, ten times the worst drift
 #: measured (audit tests-7, owner 2026-12-25, "measured per-task drift bounds at 10x

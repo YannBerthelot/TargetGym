@@ -589,6 +589,16 @@ error. Every task offers the mode, and no
 task's `auto` takes the mode: every task reaches 1 % of the task's expectation
 in seconds to minutes.
 
+**compressor_surge's machine.** The task's protocol places seed `s`'s machine
+in tenth `s mod 10` of the surge line's shift range, so ten seeds cover the
+range evenly. A drawn count off a multiple of ten would weigh the
+first tenths more than the rest, a bias no `se` shows. Where the oracles draw
+the seeds themselves (`mc` and `rqmc` without `seeds=`), every episode therefore
+draws the machine over the whole range, as the evaluator always has, and the
+value is unbiased at any count. Named seeds (`seeds=`, `seed_set`) keep the
+protocol's tenths, so those values match `tg.score` and the records seed by
+seed.
+
 **cement_kiln** runs plain MC. The task's reset lines the kiln out with a
 4,000-step march that a scripted reset would unroll, and RQMC could gain 1.3x
 at most: the spread between reset states, from `values_at` at 128 reset

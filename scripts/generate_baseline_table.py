@@ -559,21 +559,28 @@ def _span(seeds) -> str:
     return ", ".join(map(str, seeds))
 
 
-def _v1_row(task: str) -> str | None:
+def _v1_row(task: str, rec=None, fingerprints=None) -> str | None:
     """``task``'s charter-lines row from its v1 record (``scripts/record_v1.py``):
     doing nothing as the null, the frozen expert as the reference and the
     observation-only MPC, on the record's seeds; it records no ceiling and no
-    J2. None when there is no record or the tree has moved from its parts."""
+    J2. None when there is no record or the tree has moved from its parts. A
+    line whose code moved since (``v1.stale_lines`` against ``fingerprints``,
+    the tree's by default) reads "not current"."""
     from target_gym import v1
 
-    rec = v1.record(task)
+    rec = v1.record(task) if rec is None else rec
     if not rec or rec["parts"] != v1.manifest(task)["parts"]:
         return None
     lines = rec["lines"]
+    if fingerprints is None:
+        fingerprints = v1.line_fingerprints(task)
+    stale = set(v1.stale_lines(rec, fingerprints))
 
     def cell(name: str) -> str:
         if name not in lines:
             return "not recorded"
+        if name in stale:
+            return "not current"
         trips = sum(row["policy_trips"] for row in lines[name]["scenarios"])
         return _fmt(lines[name]["J"]) + f" ({trips})"
 
