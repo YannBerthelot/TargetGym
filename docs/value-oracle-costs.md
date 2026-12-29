@@ -19,8 +19,8 @@ labelled exploratory.
 
 ### Machine and setup
 
-- bob, AMD EPYC 9454, Linux. Each task runs as one labd job on 2 CPU threads
-  (one core and its SMT sibling), the setting of the earlier figures on
+- A Linux server with an AMD EPYC 9454 48-core processor. Each task runs as
+  one batch job on 2 CPU threads (one core and its SMT sibling), the setting of the earlier figures on
   [Certified values](certified-evaluation.md).
 - CPython 3.13 and JAX 0.6.2 on the CPU, as the docs deploy pins them. No
   persistent compilation cache.
@@ -136,7 +136,7 @@ with the run that shows the result, and the pattern across tasks decides.
 
 ## Results
 
-Measured on 2026-12-26 on bob, an AMD EPYC 9454 48-Core Processor, each task
+Measured on 2026-12-26 on an AMD EPYC 9454 48-core processor, each task
 on 2 threads, with CPython 3.13.18 and JAX 0.6.2 on the CPU, on the `certified`
 of commit 4d5e36e9 (the data file's `code` field). The plan above ran unchanged
 on the first version of `certified` on 2026-12-25. The second version changes

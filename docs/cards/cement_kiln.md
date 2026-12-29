@@ -1,8 +1,8 @@
 # Cement Kiln: the task card
 
-Frozen as `TargetGym/cement_kiln-v1` on 2026-12-07 at commit `0fd650584f` (cement_kiln-v6).
+Frozen as `TargetGym/cement_kiln-v1` on 2026-12-07 at commit `0fd650584f` (development stamp cement_kiln-dev6).
 
-cement_kiln-v6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change.
+cement_kiln-dev6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change.
 
 ## The job
 
@@ -22,7 +22,7 @@ The cost is in EUR, averaged over each episode after its first 120 steps, charge
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d1d64529d4` (cement_kiln-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 10 for a line on every seed (1 scenarios of 10 seeds).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d1d64529d4` (cement_kiln-dev7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 10 for a line on every seed (1 scenarios of 10 seeds).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | Trips |
 |---|---|---|---|---|---|
@@ -61,6 +61,11 @@ The rest stay unsourced (owner, 2026-12-05: off-spec clinker at its whole value,
 - Process CO2 from the feed's carbonate, which no move changes, and the kiln speed, which costs nothing here.
 - The hot meal enters at the design model's 800 C; sourced plants run 850 to 900 C, which the hidden-plant catalogue carries as a documented deviation.
 - The lab's free-lime sampling interval and delay. A plant samples clinker every 1 to 2 h and reports after its preparation and analysis time; here the free-lime reading is current every 30 s and only its noise is held for an hour (PHYSICS.md, Readings).
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The cement_kiln catalogue](../transfer/cement_kiln.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("cement_kiln", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("cement_kiln", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

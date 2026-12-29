@@ -1,6 +1,6 @@
 # Unstable CSTR: the task card
 
-Frozen as `TargetGym/unstable_cstr-v2` on 2026-12-28 at commit `10ffd9cacb` (unstable_cstr-v9).
+Frozen as `TargetGym/unstable_cstr-v2` on 2026-12-28 at commit `10ffd9cacb` (development stamp unstable_cstr-dev9).
 
 ## The job
 
@@ -24,19 +24,21 @@ The cost is in kg of polymer a step (1 s), averaged over each whole episode. The
 
 The reference is the reference ladder's `feedforward` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `33215a9cd3` (unstable_cstr-v9). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.007789. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds), of 20 for MPC on the observation (its 4 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `33215a9cd3` (unstable_cstr-dev9). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.007789. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds), of 20 for MPC on the observation (its 4 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (kg of polymer a step (1 s) a step) | Saving | Interval | `normal` | `feed_temperature` | `initiator_efficiency` | `throughput_step` | `grade_change` | Trips |
 |---|---|---|---|---|---|---|---|---|---|
-| Doing nothing (actuators held) | 77.68 | -1003383.9 % | [-1446164.6 %, -564314.3 %] | n.m. | -769113.1 % | -29549.0 % | -38774.5 % | -248325.3 % | 28 |
+| Doing nothing (actuators held) | 77.68 | -1,003,383.9 % | [-1,446,164.6 %, -564,314.3 %] | n.m. | -769,113.1 % | -29,549.0 % | -38,774.5 % | -248,325.3 % | 28 |
 | Expert (the frozen reference) | 0.007741 | +0.0 % | [+0.0 %, +0.0 %] | n.m. | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 0.001322 (seeds 200 to 203) | +83.0 % | [+76.6 %, +89.1 %] | n.m. | +82.1 % | +84.6 % | +80.9 % | +92.3 % | 0 |
-| PPO, 30 runs | 0.957 | -12262.2 % | [-12511.8 %, -12040.3 %] | n.m. | -3028.2 % | -1830.5 % | -2368.3 % | -1598.6 % | 0 |
-| SAC, 30 runs | 2.794 | -35998.5 % | [-76419.0 %, -11484.8 %] | n.m. | -2971.4 % | -1806.9 % | -2400.4 % | -610774.3 % | 20 |
+| PPO, 30 runs | 0.957 | -12,262.2 % | [-12,511.8 %, -12,040.3 %] | n.m. | -3,028.2 % | -1,830.5 % | -2,368.3 % | -1,598.6 % | 0 |
+| SAC, 30 runs | 2.794 | -35,998.5 % | [-76,419.0 %, -11,484.8 %] | n.m. | -2,971.4 % | -1,806.9 % | -2,400.4 % | -610,774.3 % | 20 |
 
 PPO trained 30 runs of 204,800 steps in 188.7 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
 
 SAC trained 30 runs of 204,800 steps in 13819.8 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+
+PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
 
 The lines were recorded on Python 3.13.18 and JAX 0.6.2 (PPO, 30 runs: Python 3.14.10 and JAX 0.11.2; SAC, 30 runs: Python 3.14.10 and JAX 0.11.2).
 
@@ -58,6 +60,11 @@ The rest stay unsourced and are listed here, as the owner's reading of 2026-12-2
 - A published on-grade tolerance on the zone's temperature. The 1 K band is the project's own. A patent brackets it: a zone held to +-0.75 to 1 C kept the melt index to +-0.1 g/10 min, and +-2.5 to 3 C let it move +-0.3 (US 5,965,674, Table 1, Example 3).
 - Credit for conversion inside the band. Production rises 0.6 % a kelvin, which the grade, not the score, bounds: inside the band nothing is charged or credited.
 - The initiator's cost, the ethylene vented on a trip, and the reactor's other zones: one perfectly mixed zone stands for the autoclave.
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The unstable_cstr catalogue](../transfer/unstable_cstr.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("unstable_cstr", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("unstable_cstr", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

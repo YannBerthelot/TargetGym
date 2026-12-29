@@ -1,8 +1,8 @@
 # Altitude hold: the task card
 
-Frozen as `TargetGym/plane-v1` on 2026-12-15 at commit `86421769e7` (plane-v8).
+Frozen as `TargetGym/plane-v1` on 2026-12-15 at commit `86421769e7` (development stamp plane-dev8).
 
-0.8.0 shipped plane-v7 before these changes, so they are plane-v8. It changed on 2026-12-06: the A320-233 plant and fuel law of PRs 239 and 251, the end energy charged both ways (owner, 2026-12-06, protocol item 1), and the actuators starting at trim. The last two moved no step, reward or observation of the design model. On 2026-12-15 its attitude loop's pitch integral gain was re-tuned to 0.0318 by the inner loop's recipe on that airframe (owner, 'Ship 0.0318 now'), and the task was recorded and frozen again on it.
+0.8.0 shipped plane-dev7 before these changes, so they are plane-dev8. It changed on 2026-12-06: the A320-233 plant and fuel law of PRs 239 and 251, the end energy charged both ways (owner, 2026-12-06, protocol item 1), and the actuators starting at trim. The last two moved no step, reward or observation of the design model. On 2026-12-15 its attitude loop's pitch integral gain was re-tuned to 0.0318 by the inner loop's recipe on that airframe (owner, 'Ship 0.0318 now'), and the task was recorded and frozen again on it.
 
 ## The job
 
@@ -30,19 +30,21 @@ The cost is in seconds of the reference cruise's fuel and time, averaged over ea
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane-v8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 1.011. The Trips column counts the episodes in which a line tripped at least once, of 90 for a line on every seed (9 scenarios of 10 seeds), of 36 for MPC on the observation (its 4 seeds) and of 2700 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane-dev8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 1.011. The Trips column counts the episodes in which a line tripped at least once, of 90 for a line on every seed (9 scenarios of 10 seeds), of 36 for MPC on the observation (its 4 seeds) and of 2700 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (seconds of the reference cruise's fuel and time a step) | Saving | Interval | `normal` | `calm` | `heavy_high` | `light_low` | `worst_zone` | `long_zone` | `wave_downdraft` | `wave_headwind_loss` | `severe_zone` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Doing nothing (actuators held) | 4.401 | -337.3 % | [-442.5 %, -232.3 %] | -311.4 % | -289.7 % | -299.9 % | -368.2 % | -624.0 % | -340.9 % | -1046.1 % | -821.8 % | -4802.6 % | 0 |
+| Doing nothing (actuators held) | 4.401 | -337.3 % | [-442.5 %, -232.3 %] | -311.4 % | -289.7 % | -299.9 % | -368.2 % | -624.0 % | -340.9 % | -1,046.1 % | -821.8 % | -4,802.6 % | 0 |
 | Expert (the frozen reference) | 1.006 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 1.008 (seeds 200 to 203) | +0.3 % | [+0.3 %, +0.4 %] | +0.3 % | +0.3 % | +0.5 % | +0.1 % | +0.3 % | +0.3 % | +0.3 % | +0.2 % | +9.9 % | 0 |
-| PPO, 30 runs | 3.937e+05 | -39125195.3 % | [-73646186.9 %, -11910474.6 %] | -36588827.0 % | -36601520.3 % | -30610320.6 % | -78938624.9 % | -35548834.8 % | -37353370.0 % | -36360488.9 % | -35720084.2 % | -24654716.2 % | 415 |
-| SAC, 30 runs | 5351 | -531644.2 % | [-1285638.1 %, -157513.7 %] | -428331.0 % | -432312.2 % | -1341775.5 % | -774500.1 % | -424476.3 % | -426602.7 % | -922063.6 % | -671536.0 % | -1024846.0 % | 11 |
+| PPO, 30 runs | 3.937e+05 | -39,125,195.3 % | [-73,646,186.9 %, -11,910,474.6 %] | -36,588,827.0 % | -36,601,520.3 % | -30,610,320.6 % | -78,938,624.9 % | -35,548,834.8 % | -37,353,370.0 % | -36,360,488.9 % | -35,720,084.2 % | -24,654,716.2 % | 415 |
+| SAC, 30 runs | 5351 | -531,644.2 % | [-1,285,638.1 %, -157,513.7 %] | -428,331.0 % | -432,312.2 % | -1,341,775.5 % | -774,500.1 % | -424,476.3 % | -426,602.7 % | -922,063.6 % | -671,536.0 % | -1,024,846.0 % | 11 |
 
 PPO trained 30 runs of 204,800 steps in 374.8 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
 SAC trained 30 runs of 204,800 steps in 13206 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
@@ -71,6 +73,11 @@ The rest stay unsourced (owner, 2026-12-07: accepted, noted: the cost index (30 
 - The minimum speed. The plant does not hold VLS, 1.23 to 1.28 times the 1 g stall (Airbus Safety First #24); the speed band keeps every line far above it.
 - The arrival time. A window prices time by the cost index alone; ATC's sequencing and the flight's schedule are outside it.
 - The centre of gravity and the fuel's place. A window flies its scenario's mass, which the burn lightens; the centre of gravity stays at 29 % MAC.
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The plane catalogue](../transfer/plane.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("plane", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("plane", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

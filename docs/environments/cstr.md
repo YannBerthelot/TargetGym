@@ -16,7 +16,7 @@ env, params = tg.make("cstr")
 | Observation space | `Box((7,))` |
 | Tracked variable(s) | T (K) |
 | Episode length | 960 steps of 15 s (4 h) |
-| Cite as | `cstr-v10` |
+| Cite as | `TargetGym/cstr-v2`, with the package version |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/cstr/PHYSICS.md) |
 
@@ -74,19 +74,21 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The reference is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `33215a9cd3` (cstr-v10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.3397. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds), of 20 for MPC on the observation (its 4 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `33215a9cd3` (cstr-dev10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.3397. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds), of 20 for MPC on the observation (its 4 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (shares of a step's nameplate production a step) | Saving | Interval | `normal` | `setpoint_move` | `catalyst_loss` | `feed_buildup` | `cooling_loss` | Trips |
 |---|---|---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 0.5083 | -51.7 % | [-76.4 %, -29.5 %] | -77.4 % | -65.2 % | -6.8 % | +0.1 % | -6.2 % | 0 |
 | Expert (the frozen reference) | 0.3352 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 0.2952 (seeds 200 to 203) | +13.1 % | [+4.9 %, +19.6 %] | +0.6 % | +7.5 % | +47.1 % | +26.9 % | +26.7 % | 0 |
-| PPO, 30 runs | 64.72 | -19210.2 % | [-49027.2 %, -117.1 %] | -23241.6 % | -24011.7 % | -11200.6 % | -9970.3 % | -12966.7 % | 128 |
-| SAC, 30 runs | 32.68 | -9651.4 % | [-30424.0 %, -94.9 %] | -11687.7 % | -12058.1 % | -5597.3 % | -5009.1 % | -6504.3 % | 89 |
+| PPO, 30 runs | 64.72 | -19,210.2 % | [-49,027.2 %, -117.1 %] | -23,241.6 % | -24,011.7 % | -11,200.6 % | -9,970.3 % | -12,966.7 % | 128 |
+| SAC, 30 runs | 32.68 | -9,651.4 % | [-30,424.0 %, -94.9 %] | -11,687.7 % | -12,058.1 % | -5,597.3 % | -5,009.1 % | -6,504.3 % | 89 |
 
 PPO trained 30 runs of 204,800 steps in 178.6 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
 
 SAC trained 30 runs of 204,800 steps in 14449.9 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+
+PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
 
 The lines were recorded on Python 3.13.18 and JAX 0.6.2 (PPO, 30 runs: Python 3.14.10 and JAX 0.11.2; SAC, 30 runs: Python 3.14.10 and JAX 0.11.2).
 

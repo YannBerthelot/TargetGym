@@ -44,7 +44,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from generate_cards import CARDS, NAMES, ROOM, _baselines, _expert, _pct  # noqa: E402
-from generate_env_reference import BLOB, physics_path, status_label  # noqa: E402
+from generate_env_reference import (  # noqa: E402
+    BLOB,
+    cite_as,
+    physics_path,
+    status_label,
+)
 
 from target_gym import charter, records, scorecard, v1  # noqa: E402
 from target_gym.provenance import (  # noqa: E402
@@ -647,7 +652,7 @@ def page(name: str, spec, recorded: dict) -> tuple[str, str]:
         f"| Observation space | `Box({obs_space.shape or (1,)})` |",
         f"| Tracked variable(s) | {', '.join(labels) if labels else 'see below'} |",
         f"| Episode length | {episode} steps of {dt:g} s ({_duration(episode * dt)}) |",
-        f"| Cite as | `{spec.versioned_name}` |",
+        f"| Cite as | {cite_as(name)}, with the package version |",
         f"| Status | {status_label(name)} |",
         f"| Physics | [contract]({BLOB}/{physics_path(env).as_posix()}) |",
         "",

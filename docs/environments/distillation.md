@@ -16,7 +16,7 @@ env, params = tg.make("distillation")
 | Observation space | `Box((8,))` |
 | Tracked variable(s) | yD (mole fraction), xB (mole fraction) |
 | Episode length | 400 steps of 60 s (6.67 h) |
-| Cite as | `distillation-v10` |
+| Cite as | `TargetGym/distillation-v1`, with the package version |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/distillation/PHYSICS.md) |
 
