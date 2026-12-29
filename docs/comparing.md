@@ -61,9 +61,12 @@ print(tg.list_scenarios("cstr"))   # {'normal': 0.7, ...}, the shares of operati
 env, params = tg.make("cstr", scenario="catalyst_loss")
 ```
 
-To train on the weighted mix, step `tg.make_stream(name)`, which rotates the
-scenarios by weight and never ends, or draw a scenario for each episode by
-those shares. [Continuing tasks](continuing-tasks.md) explains the stream.
+To train on the weighted mix, use `target_gym.wrapper.make_training(name)`:
+each episode draws a scenario by those shares, the reward is the measured
+one, and the return counts the scored window only
+([RL protocol](rl-protocol.md), section 2). `tg.make_stream(name)` instead
+rotates the scenarios by weight and never ends
+([Continuing tasks](continuing-tasks.md)).
 
 ## Choose on the validation seeds, score once
 

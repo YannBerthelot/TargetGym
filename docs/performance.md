@@ -16,9 +16,13 @@ Measured on 2026-11-28 on one machine: 2 x Intel Xeon Gold 6134 at 3.20 GHz,
 Ubuntu 22.04, Python 3.13, JAX 0.6.2 on CPU. Each run was one process pinned to
 two cores of one socket, at a 1-minute load average between 1.5 and 5.7 on its 32 CPUs.
 
+The table predates `overhead_crane`, which has no row yet, and the plants of
+`glass_furnace-v1` and `plane-v1`. It is measured again on the plants of the
+next release.
+
 **These are not properties of the plants.** They move with the machine, the
 batch size and the JAX version, which is why they are measured here rather than
-claimed in the eighteen `PHYSICS.md` contracts, where every other number is a
+claimed in the `PHYSICS.md` contracts, where every other number is a
 fact about the process being modelled. Nothing in CI checks them, because a
 check that fails on somebody else's laptop is worse than no check.
 
@@ -74,9 +78,10 @@ faster than `step`.
 
 The [RL protocol](rl-protocol.md)'s largest sample budget is 1e7 environment
 steps. At batch 256 on these two cores, that is about 7 seconds of environment
-time on `first_order` and 23 minutes on `formation`. On the scored tasks it is
-about 40 seconds on `hvac`, 55 on `ph_neutralization`, 80 on the `reactor` and
-9 minutes on `compressor_surge`. Whether the network or the environment costs
+time on `first_order` and 23 minutes on `formation`. On the scored tasks in the
+table it runs from about 9 seconds on `unstable_cstr` and 38 on `hvac` to 79
+on the `reactor`, 6 minutes on `distillation` and 8 minutes on
+`plane3d_racetrack`. Whether the network or the environment costs
 more depends on the network and the hardware; these figures are the
 environment's side of it.
 

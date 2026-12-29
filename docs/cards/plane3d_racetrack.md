@@ -1,6 +1,6 @@
 # 3D holding pattern: the task card
 
-Frozen as `TargetGym/plane3d_racetrack-v1` on 2026-12-15 at commit `86421769e7` (plane3d_racetrack-v11).
+Frozen as `TargetGym/plane3d_racetrack-v1` on 2026-12-15 at commit `86421769e7` (development stamp plane3d_racetrack-dev11).
 
 ## The job
 
@@ -26,19 +26,21 @@ The cost is in kg of fuel a second, averaged over each episode after its first 1
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane3d_racetrack-v11). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.6457. The Trips column counts the episodes in which a line tripped at least once, of 70 for a line on every seed (7 scenarios of 10 seeds), of 28 for MPC on the observation (its 4 seeds) and of 2100 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane3d_racetrack-dev11). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.6457. The Trips column counts the episodes in which a line tripped at least once, of 70 for a line on every seed (7 scenarios of 10 seeds), of 28 for MPC on the observation (its 4 seeds) and of 2100 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (kg of fuel a second a step) | Saving | Interval | `normal` | `calm` | `moderate_wind` | `high_hold_wind` | `low_hold_wind` | `worst_zone` | `design_wind_low` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Doing nothing (actuators held) | 4673 | -719158.5 % | [-774084.0 %, -663758.6 %] | -731633.5 % | -732566.5 % | -707942.2 % | -744892.6 % | -616681.3 % | -730306.7 % | -619626.0 % | 0 |
+| Doing nothing (actuators held) | 4673 | -719,158.5 % | [-774,084.0 %, -663,758.6 %] | -731,633.5 % | -732,566.5 % | -707,942.2 % | -744,892.6 % | -616,681.3 % | -730,306.7 % | -619,626.0 % | 0 |
 | Expert (the frozen reference) | 0.6497 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 0.6267 (seeds 200 to 203) | +3.0 % | [+2.7 %, +3.2 %] | +3.4 % | +3.4 % | +2.6 % | +2.3 % | +0.8 % | +3.5 % | +0.5 % | 0 |
-| PPO, 30 runs | 1.968e+05 | -30287588.6 % | [-47104719.2 %, -17073188.8 %] | -27498879.6 % | -27773365.1 % | -24982967.5 % | -10875526.4 % | -83162805.0 % | -26718029.3 % | -79563123.3 % | 746 |
-| SAC, 30 runs | 1.011e+04 | -1555347.1 % | [-3003177.9 %, -914934.6 %] | -1562637.9 % | -1570109.3 % | -1584349.8 % | -825942.0 % | -2064431.7 % | -1553178.0 % | -2121674.7 % | 8 |
+| PPO, 30 runs | 1.968e+05 | -30,287,588.6 % | [-47,104,719.2 %, -17,073,188.8 %] | -27,498,879.6 % | -27,773,365.1 % | -24,982,967.5 % | -10,875,526.4 % | -83,162,805.0 % | -26,718,029.3 % | -79,563,123.3 % | 746 |
+| SAC, 30 runs | 1.011e+04 | -1,555,347.1 % | [-3,003,177.9 %, -914,934.6 %] | -1,562,637.9 % | -1,570,109.3 % | -1,584,349.8 % | -825,942.0 % | -2,064,431.7 % | -1,553,178.0 % | -2,121,674.7 % | 8 |
 
 PPO trained 30 runs of 204,800 steps in 435.7 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
 
 SAC trained 30 runs of 204,800 steps in 14615.5 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
@@ -68,6 +70,11 @@ The rest stay unsourced (owner, 2026-12-06: accepted, noted: the band and cap pr
 - The turns a crew flies. A crew turns at the AIM's 25 deg or standard rate on the published pattern; the score lets a policy fly the turns up to the 0.75 NM band wide at less bank, which is where part of the room lies (about 22 deg at the 95th percentile against the expert's 30).
 - The aircraft's mass in a window: 73.5 t in every scenario; green dot moves with the mass only in a stream. Entries and exits: every window starts established on the inbound leg.
 - Little room on the low holds: their reference already flies 225 kt, 5 kt under the 230 kt cap, so the MPC saves 0.5 to 0.8 % there.
+
+## Hidden plants and certified values
+
+- **Hidden plants.** [The plane3d_racetrack catalogue](../transfer/plane3d_racetrack.md) lists how its plants differ from the design model and the reference's record on them; `transfer.evaluate("plane3d_racetrack", policy)` runs a policy on them ([Transfer track](../transfer-track.md)).
+- **Certified values.** `certified.value("plane3d_racetrack", policy)` gives a policy's expected cost per step, the J above, with its standard error ([Certified values](../certified-evaluation.md)).
 
 ## Use it
 

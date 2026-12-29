@@ -19,7 +19,7 @@ env, params = tg.make("ph_neutralization")
 | Observation space | `Box((8,))` |
 | Tracked variable(s) | pH |
 | Episode length | 1440 steps of 5 s (2 h) |
-| Cite as | `ph_neutralization-v6` |
+| Cite as | `ph_neutralization-dev6`, with the package version |
 | Status | Under review, not scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/ph_neutralization/PHYSICS.md) |
 

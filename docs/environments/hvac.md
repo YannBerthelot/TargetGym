@@ -16,7 +16,7 @@ env, params = tg.make("hvac")
 | Observation space | `Box((12,))` |
 | Tracked variable(s) | zone air temperature (deg C) |
 | Episode length | 1152 steps of 900 s (12 days) |
-| Cite as | `hvac-v7` |
+| Cite as | `TargetGym/hvac-v2`, with the package version |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/hvac/PHYSICS.md) |
 
@@ -78,19 +78,21 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The reference is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d00fe0bfc7` (hvac-v7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.007041. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds), of 12 for MPC on the observation (its 4 seeds) and of 900 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d00fe0bfc7` (hvac-dev7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.007041. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds), of 12 for MPC on the observation (its 4 seeds) and of 900 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | `shoulder_season` | `cold_snap` | Trips |
 |---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 0.009306 | -29.1 % | [-67.6 %, +11.1 %] | -26.5 % | -55.2 % | -18.4 % | 0 |
 | Expert (the frozen reference) | 0.007208 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 0.005466 (seeds 200 to 203) | +22.4 % | [+14.3 %, +31.6 %] | +19.7 % | +45.1 % | +14.4 % | 0 |
-| PPO, 30 runs | 0.8601 | -11832.6 % | [-16447.5 %, -8476.6 %] | -8334.4 % | -18064.0 % | -17625.4 % | 0 |
-| SAC, 30 runs | 1.168 | -16105.1 % | [-29738.9 %, -5221.7 %] | -5324.3 % | -82245.3 % | -1220.3 % | 0 |
+| PPO, 30 runs | 0.8601 | -11,832.6 % | [-16,447.5 %, -8,476.6 %] | -8,334.4 % | -18,064.0 % | -17,625.4 % | 0 |
+| SAC, 30 runs | 1.168 | -16,105.1 % | [-29,738.9 %, -5,221.7 %] | -5,324.3 % | -82,245.3 % | -1,220.3 % | 0 |
 
 PPO trained 30 runs of 204,800 steps in 312.2 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
 
 SAC trained 30 runs of 204,800 steps in 14524.3 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+
+PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.998958, by section 6's rule of the RL protocol, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.998958, by section 6's rule of the RL protocol, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
 
 The lines were recorded on Python 3.13.18 and JAX 0.6.2 (PPO, 30 runs: Python 3.14.10 and JAX 0.11.2; SAC, 30 runs: Python 3.14.10 and JAX 0.11.2).
 

@@ -16,7 +16,7 @@ env, params = tg.make("wind_turbine")
 | Observation space | `Box((8,))` |
 | Tracked variable(s) | electrical power (MW) |
 | Episode length | 2400 steps of 0.25 s (10 min) |
-| Cite as | `wind_turbine-v6` |
+| Cite as | `TargetGym/wind_turbine-v1`, with the package version |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/energy/wind_turbine/PHYSICS.md) |
 
@@ -75,19 +75,21 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The reference is the reference ladder's `published` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. That rung is the task's published controller, which is also the shipped expert, `tg.make_expert`.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `ce82b336ca` (wind_turbine-v6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 6.773e-05. The Trips column counts the episodes in which a line tripped at least once, of 60 for a line on every seed (6 scenarios of 10 seeds), of 24 for MPC on the observation (its 4 seeds) and of 1800 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `ce82b336ca` (wind_turbine-dev6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 6.773e-05. The Trips column counts the episodes in which a line tripped at least once, of 60 for a line on every seed (6 scenarios of 10 seeds), of 24 for MPC on the observation (its 4 seeds) and of 1800 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (USD a step) | Saving | Interval | `normal` | `near_rated` | `gusty_class_a` | `curtailment` | `near_cut_out` | `extreme_gust` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Doing nothing (actuators held) | 0.002537 | -4037.5 % | [-5723.3 %, -2681.0 %] | -2251.3 % | -7210.6 % | -1939.6 % | -1679.4 % | -1776.3 % | -61.4 % | 0 |
+| Doing nothing (actuators held) | 0.002537 | -4,037.5 % | [-5,723.3 %, -2,681.0 %] | -2,251.3 % | -7,210.6 % | -1,939.6 % | -1,679.4 % | -1,776.3 % | -61.4 % | 0 |
 | Expert (the frozen reference) | 6.13e-05 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 2.379e-05 (seeds 200 to 203) | +64.9 % | [+53.1 %, +71.4 %] | +66.4 % | +60.8 % | +69.7 % | +67.9 % | +72.3 % | +96.5 % | 0 |
-| PPO, 30 runs | 0.003548 | -5687.3 % | [-6892.2 %, -4729.8 %] | -2650.8 % | -8992.5 % | -1785.8 % | -17047.3 % | -2183.5 % | -176.3 % | 0 |
-| SAC, 30 runs | 0.02719 | -44244.3 % | [-116818.7 %, -15902.8 %] | -28799.0 % | -73493.8 % | -15447.8 % | -33113.8 % | -30025.5 % | -1237.6 % | 0 |
+| PPO, 30 runs | 0.003548 | -5,687.3 % | [-6,892.2 %, -4,729.8 %] | -2,650.8 % | -8,992.5 % | -1,785.8 % | -17,047.3 % | -2,183.5 % | -176.3 % | 0 |
+| SAC, 30 runs | 0.02719 | -44,244.3 % | [-116,818.7 %, -15,902.8 %] | -28,799.0 % | -73,493.8 % | -15,447.8 % | -33,113.8 % | -30,025.5 % | -1,237.6 % | 0 |
 
 PPO trained 30 runs of 204,800 steps in 341.4 s on 132 cores (cpu, JAX 0.11.2, ajax 0.5.0).
 
 SAC trained 30 runs of 204,800 steps in 29411.5 s on 132 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+
+The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
