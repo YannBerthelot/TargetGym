@@ -217,8 +217,9 @@ Off-spec distillate sells a grade down, 1.5 / 35.5 of its 2 $/mol (section 3,
 top product a third lower [D10, Table 1], but those are assumed prices of a
 debutanizer, so the splitter's own grades are kept.
 
-The bottoms' spec is a product spec [D4, Table 1], held binding: the recorded expert never leaves it and the MPC only briefly,
-charged 0.00002 kmol of boilup a step, so its charge trades almost nothing
+The bottoms' spec is a product spec [D4, Table 1], held binding: neither the recorded expert nor the MPC leaves it on
+distillation-v10's record (on distillation-v1's the MPC did briefly, charged
+0.00002 kmol of boilup a step), so the spec's charge trades almost nothing
 against another goal and needs no price source. Off-spec bottoms are charged the
 second pass's boilup, in a term of their own, `reprocess`, so that the
 reference's placement rule, which reads a whole term, counts the distillate's

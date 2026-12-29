@@ -71,24 +71,25 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 400 steps.
 
-## Reference and ceiling
-
-What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
-
-| Line | What it is | Cost per step | Trips |
-|---|---|---|---|
-| Best null policy | the cheapest of the simple policies | not current | |
-| Reference | the controller to beat | not current | |
-| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
-| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
-
-Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
-
-The ceiling reads what the policy does not observe: the composition on every stage of the column; the feed's composition; when the feed's rate and composition steps come, and their sizes. Part of the room may be out of reach of a policy that reads only the observations.
-
 ## Baselines
 
-The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
+The reference is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
+
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a1190af532` (distillation-dev10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 3.711. The Trips column counts the episodes in which a line tripped at least once, of 40 for a line on every seed (4 scenarios of 10 seeds) and of 16 for MPC on the observation (its 4 seeds).
+
+| Baseline | J (kmol of boilup a step) | Saving | Interval | `normal` | `feed_rate_step` | `feed_composition_step` | `both_steps` | Trips |
+|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 4.54 | -21.1 % | [-28.0 %, -14.2 %] | -3.2 % | -56.7 % | -61.4 % | -76.4 % | 0 |
+| Expert (the frozen reference) | 3.748 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 3.468 (seeds 200 to 203) | +6.6 % | [+6.5 %, +6.6 %] | +6.6 % | +6.3 % | +6.7 % | +6.5 % | 0 |
+| PPO, 30 runs | not recorded | | | | | | | |
+| SAC, 30 runs | not recorded | | | | | | | |
+
+Every line was recorded on Python 3.13.18 and JAX 0.6.2.
+
+The room, the best line's saving over the expert, is +6.6 % [+6.5 %, +6.6 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/distillation.md) also gives the prices and what the task does not model.
 
 ## Arguments
 
