@@ -1009,7 +1009,9 @@ Amendment 2 (below); `plane_sine` (Extra) keeps them.*
 hold cost the reference controller demonstrated, in the reward's units, which
 is 1 per term where the floor is that hold and less where the floor is clamped
 at the instrument resolution. Here it is (0.4581 / 1)^2 = 0.210 on `plane`,
-(0.5285 / 1.26)^2 = 0.176 on `plane_sine` and (1.1773 / 1.20)^2 = 0.963 on
+(0.5285 / 1.26)^2 = 0.176 on `plane_sine` (measured on the 300 m sinusoid of
+`-v7`, as is its `c_hold`: the MPC that measures both saturates since, issue
+#479, so `-v8` keeps them until the MPC is fixed) and (1.1773 / 1.20)^2 = 0.963 on
 `plane_energy`. `rho_floor` is the same with consumption
 charged in full; `floor_is_documented_minimum` records whether `e_floor` is a
 measured/certified floor or a resolution used as a scale, and where it is a

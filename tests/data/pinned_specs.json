@@ -143,7 +143,7 @@
       "rho_floor_tracking": 0.1759336419753086,
       "rho_floor": 0.1759336419753086,
       "target_pattern": 3,
-      "target_amplitude": 300.0
+      "target_amplitude": 160.0
     },
     "tuned_gains_key": "plane",
     "gains_keys": [],

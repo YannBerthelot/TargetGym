@@ -584,7 +584,9 @@ class PlaneSine(Airplane2D):
         # only below about 6 000 m). ``c_hold`` is the PID's hold-phase airspeed
         # deviation on the sinusoid. ``e_floor`` is within 1.5x of the 1 m barometric
         # resolution. rho is the oracle's lowest per-seed hold, 0.5285 m, in floor units
-        # (`scripts/measure_hold.py`).
+        # (`scripts/measure_hold.py`). Both were measured on the 300 m sinusoid
+        # of -v7 and kept in -v8 until the MPC that measures rho works again
+        # (issue #479; owner, 2026-12-29).
         rho = (0.5285 / 1.26) ** 2
         return PlaneParams(
             max_steps_in_episode=480,

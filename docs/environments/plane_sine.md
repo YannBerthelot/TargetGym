@@ -5,7 +5,7 @@
 
 <p align="center"><img src="../../videos/plane_sine/pid_output.gif" width="480px"/></p>
 
-Track an altitude that moves as a sinusoid, with the same airliner, throttle and pitch demand as `plane`. A moving reference tests how well a controller follows a frequency, not only how well it holds a level.
+Track an altitude that moves as a sinusoid, with the same airliner, throttle and pitch demand as `plane`. A moving reference tests how well a controller follows a frequency, not only how well it holds a level. The sinusoid is 160 m over 240 s, so the commanded vertical rate peaks at 2 pi x 160 / 240 = 4.19 m/s: under the climb full throttle sustains at the band's top, 4.26 m/s at 8 000 m and 78 t, and under the expert's limit (`TECS_CLMB_MAX` 4.25). The probe saturates neither the aircraft nor the aircraft's expert anywhere in the band. Up to plane_sine-v7 the sinusoid was 300 m, a 7.85 m/s peak that this airframe sustains only below about 6 000 m.
 
 ```python
 import target_gym as tg
@@ -165,7 +165,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `speed_precision_floor` | 0.5 | m/s |
 | `speed_envelope` | 60 | m/s |
 | `target_pattern` | 3 | - |
-| `target_amplitude` | 300 | m |
+| `target_amplitude` | 160 | m |
 | `target_period` | 240 | s |
 | `target_steps` | 4 | - |
 | `target_chirp_octaves` | 2 | - |

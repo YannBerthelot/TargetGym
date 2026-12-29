@@ -1,5 +1,5 @@
 {
-  "fingerprint": "a5ed48c3bcb5fff6",
-  "note": "New version in the aircraft v2 batch (2026-12-25, research-grade audit tasks-aircraft-1, -3, -7, -8, -9; owner: fix frozen-task flaws now as new versions). What moved is in the env's PHYSICS.md, 'The aircraft v2 batch'. patrol, patrol_range_bearing and formation move only because their compiled programs carry the airliner lead's new TECS constants (identity proof aircraft-v2-hornet refused); their plant's reset and first five steps are bit-identical on the test params.",
-  "stamped": "2026-12-25T23:29:04+00:00"
+  "fingerprint": "beab466de3bd11dd",
+  "note": "Unreleased (not in 0.9.0), re-stamped in place on fix/aircraft-v2: TECS engages at the flight test's trim pitch (1036b518), plane_sine's 160 m sinusoid (48c88326), plane_sine's rho and c_hold kept from -v7 until issue 479",
+  "stamped": "2026-12-29T17:30:14+00:00"
 }
