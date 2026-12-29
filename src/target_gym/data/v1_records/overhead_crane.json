@@ -65,9 +65,20 @@
     },
     "one_host": true
    },
-   "fingerprint": "8c574acb236977b6",
+   "fingerprint": "fc8a997db482ce7c",
    "probability_of_improvement": 1.0,
    "read_state": false,
+   "restamped": {
+    "from": "8c574acb236977b6",
+    "note": "owner, 2026-12-29: re-stamp on proof. The line moved only by oracles/aircraft_setpoint.py joining the shared solver folder; the line's episodes and programs are identical along the chain (evidence/line_stamps/chain_restamp.py).",
+    "on": "2026-12-29",
+    "proofs": [
+     "chain-overhead_crane",
+     "digest-v2",
+     "gain-default",
+     "oracle-batch"
+    ]
+   },
    "saving": 0.17325750562094955,
    "saving_ci": [
     0.13524338090640464,
