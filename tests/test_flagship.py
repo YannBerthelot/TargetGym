@@ -382,6 +382,9 @@ def only_v1_records(tmp_path, monkeypatch):
             "expert": _v1_line(0.25, (0, 0)),
             "mpc": _v1_line(0.125, (0, 0), seeds=[200, 201, 202, 203]),
         }
+        # The stand-in ran the tree's code: its code lines carry the tree's stamps.
+        for line, stamp in v1.line_fingerprints(task).items():
+            lines[line]["fingerprint"] = stamp
         rec = {"task": task, "parts": parts, "seeds": list(range(200, 210))}
         (folder / f"{task}.json").write_text(json.dumps({**rec, "lines": lines}))
 
