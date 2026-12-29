@@ -725,7 +725,7 @@
   {
     "name": "hvac",
     "group": "industrial",
-    "version": 6,
+    "version": 7,
     "display_name": "Building HVAC",
     "params_cls": [
       "target_gym.hvac.env",

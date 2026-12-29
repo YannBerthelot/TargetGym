@@ -11,6 +11,16 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Changed
 
+- `hvac` is now `hvac-v7`: the office keeps a working week. Saturday and
+  Sunday are unoccupied and priced at the valley rate all day, as Spain's 2.0TD
+  tariff prices weekends (CNMC Circular 3/2020, art. 7.3). The observation's
+  price clock counts a weekend's valley hours on to Monday 08:00, so a
+  controller reads the weekend coming from the current observation fields.
+  Masking weekends raised hvac's suite room by +2.91 points [+2.09, +3.67] on
+  fresh seeds 210 to 219, a test fixed before those runs. Upgrade note: hvac
+  scores, records and the frozen `hvac-v1` numbers do not carry over; the task
+  is re-recorded and frozen as `TargetGym/hvac-v2`, whose MPC on the observation
+  saves +22.4 % [+14.3, +31.6] over the reference (hvac-v1: +20.5 %).
 - **Breaking.** `transfer.evaluate`'s `saving` is now an estimate over the
   plant family, with a Student t interval on the plants' degrees of freedom
   (`mean`, `se`, `df`, `low`, `high`), where the saving was a `(saving,
@@ -69,14 +79,16 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   (`evidence/line_stamps/`). Eight lines read stale: the MPC lines of distillation, hvac,
   overhead_crane, plane, reactor, unstable_cstr and wind_turbine, and
   wind_turbine's expert line.
-- The `confirm` extra (`pip install target-gym[confirm]`, py_ecc): the
-  transfer confirmation checks the drand round's BLS signature against
-  quicknet's public key; without the extra, `confirm` says the signature
-  went unchecked. `record_transfer.py confirm` now rebuilds the round from
-  GitHub's activity record of the claims' first push, on any branch, the
-  randomness from the relays, and the claims from the records of the
-  claims' commit, and refuses a `claims.json` that differs; `study` and
-  `merge` refuse unstamped runs without `--commit` (re-audit round 5).
+- The transfer confirmation guards against honest slips, not a determined
+  cheater (owner, 2026-12-28). `record_transfer.py claims` fixes the drand
+  round itself, the first round more than a day after the claims are written;
+  `beacon` needs the claims committed before the round is out and reads the
+  first relay that answers; `confirm` runs offline (`--refetch` checks the
+  stored round against a relay), refuses claims judged by changed
+  confirmation code (the claims store its digest), and logs every attempt,
+  a refusal included, in `confirmation/attempts.json`. A new attempt goes
+  into `claims-2.json`, and the results list the earlier attempts. `study`
+  and `merge` refuse unstamped runs without `--commit`.
 - `transfer.randomized(task, level=1)` draws dev-split plants inside
   `jax.jit` and `jax.vmap`, for training on randomised plants while the test
   plants stay held out; the test split's figures are labelled exploratory

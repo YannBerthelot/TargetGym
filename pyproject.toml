@@ -92,11 +92,7 @@ render = [
     "pygame>=2.6.1; python_version < '3.14'",
     "pygame-ce>=2.5.8; python_version >= '3.14'",
 ]
-# The BLS signature check of the transfer confirmation's drand round
-# (transfer.confirmation.verify_signature; re-audit round 5, owner "Optional
-# extra"). py_ecc is MIT-licensed, pure Python, Python 3.8 and up.
-confirm = ["py_ecc>=8.0.0"]
-all = ["target-gym[render]", "target-gym[confirm]"]
+all = ["target-gym[render]"]
 
 [project.urls]
 # PyPI renders these as a labelled sidebar and recognises these key names, so

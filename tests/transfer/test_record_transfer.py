@@ -55,47 +55,7 @@ def script(tmp_path, monkeypatch):
     spec.loader.exec_module(mod)
     (tmp_path / "v1_records").mkdir()
     monkeypatch.setattr(mod, "DATA", tmp_path)
-    monkeypatch.setattr(mod, "_github", lambda: LocalGitHub(mod))
     return mod
-
-
-class LocalGitHub:
-    """A fake of the script's GitHub adapter, over the claims' local remote:
-    one push entry per branch on the remote, at ``when``, and each commit's
-    files by local git (None for a commit git does not know). Tests that need
-    other activity give it in ``pushes``."""
-
-    def __init__(self, mod, when=1800000000, pushes=None):
-        self.mod, self.when, self.given = mod, when, pushes
-
-    def _git(self, *args):
-        import subprocess
-
-        out = subprocess.run(["git", *args], capture_output=True, text=True,
-                             cwd=self.mod._claims_path().parent)  # fmt: skip
-        return out
-
-    def activity(self):
-        import datetime
-
-        if self.given is not None:
-            return self.given
-        heads = self._git("ls-remote", "origin").stdout.split("\n")
-        at = datetime.datetime.fromtimestamp(self.when, datetime.UTC)
-        return [{"after": h.split()[0], "ref": h.split()[1],
-                 "timestamp": at.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                 "activity_type": "push"}
-                for h in heads if h.strip()]  # fmt: skip
-
-    def files(self, shas, path):
-        out = {}
-        for sha in shas:
-            if self._git("cat-file", "-e", f"{sha}^{{commit}}").returncode:
-                out[sha] = None
-                continue
-            shown = self._git("show", f"{sha}:{path}")
-            out[sha] = shown.stdout if shown.returncode == 0 else False
-        return out
 
 
 #: A real quicknet round as both relays served it (2026-12-27): a published
@@ -417,10 +377,11 @@ def test_confirm_refuses_records_not_made_on_the_beacons_seed(
         script.confirm(None)
 
 
-@pytest.mark.medium  # a git repository and its remote in tmp_path
+@pytest.mark.medium  # a git repository in tmp_path
 def test_beacon_stores_the_seed_the_relays_round_gives(script, tmp_path, monkeypatch):
-    # The round comes from the claims' pushed commit (owner, "Approve both",
-    # re-audit round 3, item 2), so the claims are committed and pushed here.
+    # The claims fix the round and are committed before the round is out
+    # (owner, "Build as listed", 2026-12-28); the first relay that answers
+    # serves the round.
     import hashlib
     import io
     import urllib.request
@@ -436,11 +397,11 @@ def test_beacon_stores_the_seed_the_relays_round_gives(script, tmp_path, monkeyp
     }
     work, git = _repo(tmp_path, 1800000000)
     path = work / "claims.json"
-    beacon = {"chain": "c", "round": None, "relays": ["https://a", "https://b"]}
+    _named_chain(monkeypatch)
+    beacon = {"chain": "c", "round": want, "relays": ["https://a", "https://b"]}
     path.write_text(json.dumps({"beacon": beacon}))
     git("add", "claims.json")
     git("commit", "-q", "-m", "claims")
-    git("push", "-q", "origin", "main")
     urls = []
 
     def fake_urlopen(url, timeout):
@@ -450,7 +411,7 @@ def test_beacon_stores_the_seed_the_relays_round_gives(script, tmp_path, monkeyp
     monkeypatch.setattr(script, "_claims_path", lambda: path)
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     script.beacon(None)
-    assert urls == [f"https://a/c/public/{want}", f"https://b/c/public/{want}"]
+    assert urls == [f"https://a/c/public/{want}"]
     assert json.loads(path.read_text())["beacon"]["seed"] == int(
         served["randomness"][:8], 16
     )
@@ -579,12 +540,12 @@ def test_confirm_refuses_claims_made_on_other_parts(script, current, monkeypatch
         script.confirm(None)
 
 
-@pytest.mark.medium  # a git repository and its remote in tmp_path
+@pytest.mark.medium  # a git repository in tmp_path
 def test_confirm_judges_claims_whose_parts_differ_only_by_the_test_seed(
     script, current, monkeypatch, tmp_path
 ):
-    # Setup through committed, pushed claims (owner, "Approve both", re-audit
-    # round 4, edit (e)): confirm now checks the commit, push, round and seed.
+    # Setup through committed claims (owner, "Approve both", re-audit round 4,
+    # edit (e)): confirm checks the commit, round and seed.
     from target_gym.transfer import report
 
     claims = _fixed_claims()
@@ -646,14 +607,20 @@ def test_a_study_keeps_a_suite_cell_the_confirmation_reads(script, tmp_path):
     assert list(figures) == [("cstr", 1, "mpc")]
 
 
-# Re-audit round 3, item 2. Contract: the beacon round is fixed by the
-# public commit of the claims, not by the claims' author: ``beacon`` takes
-# the first round published more than a day after the commit that added
-# claims.json, and refuses claims that are not committed, whose commit is on
-# no remote, or that changed since that commit (the beacon's own fields
-# aside), so no one can make claims again for a round of their choosing.
-# git is a managed dependency here: a repository in tmp_path, with a bare one
-# as its remote.
+# Re-audit round 3, item 2, as the owner re-scoped it on 2026-12-28 ("Build
+# as listed"). Contract: ``beacon`` reads the round the claims fixed, once
+# the claims are committed, and refuses claims that are not committed or
+# that changed since their commit (the beacon's own fields aside).
+# git is a managed dependency here: a repository in tmp_path.
+def _named_chain(monkeypatch):
+    """The chain ``c`` and relays ``https://a``, ``https://b`` stand for
+    quicknet's, so a test reads the relays' URLs plainly."""
+    from target_gym.transfer import confirmation
+
+    monkeypatch.setattr(confirmation, "QUICKNET", "c")
+    monkeypatch.setattr(confirmation, "RELAYS", ("https://a", "https://b"))
+
+
 def _repo(tmp_path, when, work=None):
     import subprocess
 
@@ -693,8 +660,8 @@ def _relay_round(urls):
     return fake_urlopen
 
 
-@pytest.mark.medium  # a git repository and its remote in tmp_path
-def test_the_beacon_round_comes_from_the_pushed_commit_of_the_claims(
+@pytest.mark.medium  # a git repository in tmp_path
+def test_the_beacon_reads_the_round_the_claims_fixed_once_committed(
     script, tmp_path, monkeypatch
 ):
     import urllib.request
@@ -703,7 +670,9 @@ def test_the_beacon_round_comes_from_the_pushed_commit_of_the_claims(
 
     work, git = _repo(tmp_path, 1800000000)
     path = work / "claims.json"
-    beacon = {"chain": "c", "round": None, "relays": ["https://a", "https://b"]}
+    _named_chain(monkeypatch)
+    want = confirmation.beacon_round(1800000000)
+    beacon = {"chain": "c", "round": want, "relays": ["https://a", "https://b"]}
     path.write_text(json.dumps({"claims": [], "beacon": beacon}))
     monkeypatch.setattr(script, "_claims_path", lambda: path)
     urls = []
@@ -712,16 +681,12 @@ def test_the_beacon_round_comes_from_the_pushed_commit_of_the_claims(
         script.beacon(None)
     git("add", "claims.json")
     git("commit", "-q", "-m", "claims")
-    with pytest.raises(SystemExit, match="no remote"):
-        script.beacon(None)
-    git("push", "-q", "origin", "main")
     script.beacon(None)
-    want = confirmation.beacon_round(1800000000)
-    assert urls == [f"https://a/c/public/{want}", f"https://b/c/public/{want}"]
+    assert urls == [f"https://a/c/public/{want}"]
     assert json.loads(path.read_text())["beacon"]["round"] == want
 
 
-@pytest.mark.medium  # a git repository and its remote in tmp_path
+@pytest.mark.medium  # a git repository in tmp_path
 def test_the_beacon_refuses_claims_changed_since_their_commit(
     script, tmp_path, monkeypatch
 ):
@@ -863,26 +828,24 @@ def test_merge_refuses_parts_run_on_different_trees(script, tmp_path):
 # claims fixed (method, episodes, replicates, seed; each study cell's seeds).
 def _committed(script, tmp_path, monkeypatch, current, claims, served_ok=True,
                edit=None):  # fmt: skip
-    """Claims made from the records in ``current``, committed beside them and
-    pushed, then filled by the beacon from the relays' fake, which serves a
-    real quicknet round: confirm rebuilds the claims from the commit's records
-    and the round from the relays (re-audit round 5). ``claims`` may give the
-    records' ``parts``."""
+    """Claims made from the records in ``current``, fixing the real quicknet
+    round, committed beside the records before that round is out, then filled
+    by the beacon from the relays' fake: confirm rebuilds the claims from the
+    commit's records. ``claims`` may give the records' ``parts``."""
     import urllib.request
 
     from target_gym.transfer import confirmation, plants, report
 
     when = _when_for(QUICKNET_ROUND["round"])
-    work, git = _repo(tmp_path, when, work=current)
+    work, git = _repo(tmp_path, when + 60, work=current)
     path = current / "transfer" / "confirmation" / "claims.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(script, "_claims_path", lambda: path)
-    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, when=when))
     monkeypatch.setattr(urllib.request, "urlopen", _relay_round([]))
     _record(current, transfer_parts=claims.get("parts", {}).get(
         "cstr", report.parts("cstr")))  # fmt: skip
     records = {"cstr": json.loads((current / "transfer" / "cstr.json").read_text())}
-    beacon = {"chain": confirmation.QUICKNET, "round": None,
+    beacon = {"chain": confirmation.QUICKNET, "round": QUICKNET_ROUND["round"],
               "relays": list(confirmation.RELAYS)}  # fmt: skip
     body = script._claims_body(records, script._studies())
     if edit:
@@ -890,7 +853,6 @@ def _committed(script, tmp_path, monkeypatch, current, claims, served_ok=True,
     path.write_text(script.dumps({"beacon": beacon, **body}))
     git("add", ".")
     git("commit", "-q", "-m", "claims")
-    git("push", "-q", "origin", "main")
     script.beacon(None)
     monkeypatch.setattr(
         plants, "TEST_SEED", json.loads(path.read_text())["beacon"]["seed"]
@@ -916,7 +878,7 @@ def _fixed_claims():
             "claims": [{"key": ["cstr", 1, "expert"], "low": 0.08, "high": 0.12}]}  # fmt: skip
 
 
-@pytest.mark.medium  # a git repository and its remote in tmp_path
+@pytest.mark.medium  # a git repository in tmp_path
 def test_confirm_judges_the_committed_claims(script, tmp_path, monkeypatch, current):
     path = _committed(script, tmp_path, monkeypatch, current, _fixed_claims())
     _record(current)
@@ -925,7 +887,7 @@ def test_confirm_judges_the_committed_claims(script, tmp_path, monkeypatch, curr
     assert r["holds"] is True
 
 
-@pytest.mark.medium  # a git repository and its remote in tmp_path
+@pytest.mark.medium  # a git repository in tmp_path
 def test_confirm_refuses_claims_changed_since_their_commit(
     script, tmp_path, monkeypatch, current
 ):
@@ -938,7 +900,7 @@ def test_confirm_refuses_claims_changed_since_their_commit(
         script.confirm(None)
 
 
-@pytest.mark.medium  # a git repository and its remote in tmp_path
+@pytest.mark.medium  # a git repository in tmp_path
 def test_confirm_refuses_a_seed_the_served_round_does_not_give(
     script, tmp_path, monkeypatch, current
 ):
@@ -954,7 +916,7 @@ def test_confirm_refuses_a_seed_the_served_round_does_not_give(
         script.confirm(None)
 
 
-@pytest.mark.medium  # a git repository and its remote in tmp_path
+@pytest.mark.medium  # a git repository in tmp_path
 def test_confirm_refuses_records_run_on_other_settings(
     script, tmp_path, monkeypatch, current
 ):
@@ -964,7 +926,7 @@ def test_confirm_refuses_records_run_on_other_settings(
         script.confirm(None)
 
 
-@pytest.mark.medium  # a git repository and its remote in tmp_path
+@pytest.mark.medium  # a git repository in tmp_path
 def test_confirm_refuses_a_study_on_other_seeds(script, tmp_path, monkeypatch, current):
     from target_gym.transfer import report
 
@@ -1007,7 +969,7 @@ def test_the_claims_fix_the_records_settings_and_the_studies_seeds(
     assert out["study_seeds"] == {"mpc/cstr": {"1": {"normal": [0, 1]}}}
 
 
-@pytest.mark.medium  # a git repository and its remote in tmp_path
+@pytest.mark.medium  # a git repository in tmp_path
 @pytest.mark.parametrize("beacon, why", [
     ({"chain": "other"}, "chain"),
     ({"relays": ["https://api.drand.sh", "https://api.drand.sh"]}, "relays"),
@@ -1056,77 +1018,6 @@ def test_stamp_fill_adds_the_parts_a_record_lacks_as_of_its_commit(script, tmp_p
     assert out == {"catalogue": "then", "expert": then["expert"], "mpc": then["mpc"]}
 
 
-# Re-audit round 4, item 4 (owner, "GitHub push time (Recommended)"). Contract:
-# the round comes from the first GitHub push whose head contains the claims'
-# commit, as GitHub's activity API dates it, whatever the commit's own date;
-# the push is stored with the round; a claims commit in no listed push is
-# refused, with the reason.
-def _push(after, when, ref="refs/heads/main"):
-    import datetime
-
-    at = datetime.datetime.fromtimestamp(when, datetime.UTC)
-    return {"after": after, "ref": ref, "timestamp": at.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "activity_type": "push"}  # fmt: skip
-
-
-def _pushed_claims(tmp_path, monkeypatch, script):
-    import subprocess
-    import urllib.request
-
-    work, git = _repo(tmp_path, 1700000000)  # the commit's own date, ignored
-    path = work / "claims.json"
-    beacon = {"chain": "c", "round": None, "relays": ["https://a", "https://b"]}
-    path.write_text(json.dumps({"claims": [], "beacon": beacon}))
-    git("add", "claims.json")
-    git("commit", "-q", "-m", "claims")
-    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=work, capture_output=True,
-                         text=True).stdout.strip()  # fmt: skip
-    monkeypatch.setattr(script, "_claims_path", lambda: path)
-    monkeypatch.setattr(urllib.request, "urlopen", _relay_round([]))
-    return path, git, sha
-
-
-@pytest.mark.medium  # a git repository in tmp_path
-def test_the_round_comes_from_the_first_push_that_contains_the_claims(
-    script, tmp_path, monkeypatch
-):
-    from target_gym.transfer import confirmation
-
-    path, git, sha = _pushed_claims(tmp_path, monkeypatch, script)
-    git("commit", "-q", "--allow-empty", "-m", "after")
-    later = __import__("subprocess").run(["git", "rev-parse", "HEAD"], cwd=path.parent,
-                                         capture_output=True, text=True).stdout.strip()  # fmt: skip
-    pushes = [_push(later, 1800900000), _push("0" * 40, 1800000000),
-              _push(sha, 1800500000)]  # fmt: skip
-    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, pushes=pushes))
-    script.beacon(None)
-    b = json.loads(path.read_text())["beacon"]
-    assert b["round"] == confirmation.beacon_round(1800500000)
-    assert b["push"] == _push(sha, 1800500000)
-
-
-@pytest.mark.medium  # a git repository in tmp_path
-def test_the_beacon_refuses_claims_in_no_listed_push(script, tmp_path, monkeypatch):
-    path, git, sha = _pushed_claims(tmp_path, monkeypatch, script)
-    pushes = [_push("0" * 40, 1800000000)]
-    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, pushes=pushes))
-    with pytest.raises(SystemExit, match="not pushed yet, or older than"):
-        script.beacon(None)
-
-
-@pytest.mark.medium  # a git repository and its remote in tmp_path
-def test_confirm_refuses_a_stored_push_that_does_not_give_the_round(
-    script, tmp_path, monkeypatch, current
-):
-    path = _committed(script, tmp_path, monkeypatch, current, _fixed_claims())
-    _record(current)
-    fixed = json.loads(path.read_text())
-    fixed["beacon"]["push"]["timestamp"] = "2027-01-15T00:00:00Z"
-    path.write_text(json.dumps(fixed))
-    with pytest.raises(SystemExit, match="push"):
-        script.confirm(None)
-
-
 # Contract: ``study --commit`` fills the parts its episodes' stamps lack
 # (episodes run before the ``expert`` and ``mpc`` parts existed) from that
 # commit, and refuses a commit whose parts disagree with the stamps.
@@ -1149,17 +1040,14 @@ def test_a_study_fills_the_parts_its_episodes_lack_from_their_commit(script, tmp
                                         commit="HEAD"))  # fmt: skip
 
 
-# Re-audit round 5 (owner, "Adopt it" and "Optional extra"). Threat model:
-# the claims' author controls the repository and claims.json, but no drand
-# relay and none of GitHub's own records. Contract: confirm rebuilds what it
-# trusts from public data, the randomness from the relays, the round from
-# GitHub's activity record of the claims' first push on any branch, the
-# claims from that commit's records; claims.json only caches them.
-@pytest.mark.medium  # a git repository and its remote in tmp_path
+# Re-audit round 5, as re-scoped on 2026-12-28 (owner, "Build as listed").
+# Contract: ``confirm --refetch`` refuses a stored round that a relay does
+# not serve; ``confirm`` rebuilds the claims from their commit's records.
+@pytest.mark.medium  # a git repository in tmp_path
 def test_confirm_refuses_a_round_the_relays_do_not_serve(
     script, tmp_path, monkeypatch, current
 ):
-    # item 1: two copies of a forged {signature X, randomness sha256(X)}
+    # a stored {signature X, randomness sha256(X)} that no relay served
     import hashlib
 
     from target_gym.transfer import plants
@@ -1175,78 +1063,10 @@ def test_confirm_refuses_a_round_the_relays_do_not_serve(
     monkeypatch.setattr(plants, "TEST_SEED", int(rnd[:8], 16))
     _record(current)
     with pytest.raises(SystemExit, match="not what the relays serve"):
-        script.confirm(None)
+        script.confirm(argparse.Namespace(refetch=True))
 
 
 @pytest.mark.medium  # a git repository in tmp_path
-def test_a_later_branch_with_the_same_claims_does_not_move_the_round(
-    script, tmp_path, monkeypatch
-):
-    # item 2: the same claims committed again on a new branch, pushed later
-    import subprocess
-
-    from target_gym.transfer import confirmation
-
-    path, git, first = _pushed_claims(tmp_path, monkeypatch, script)
-    git("checkout", "-q", "-b", "alt")
-    git("commit", "-q", "--allow-empty", "-m", "claims again")
-    again = subprocess.run(["git", "rev-parse", "HEAD"], cwd=path.parent,
-                           capture_output=True, text=True).stdout.strip()  # fmt: skip
-    pushes = [_push(again, 1800900000, "refs/heads/alt"), _push(first, 1800500000)]
-    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, pushes=pushes))
-    script.beacon(None)
-    assert json.loads(path.read_text())["beacon"]["round"] == confirmation.beacon_round(
-        1800500000
-    )
-
-
-@pytest.mark.medium  # a git repository and its remote in tmp_path
-def test_confirm_refuses_when_github_lists_no_claims_push(
-    script, tmp_path, monkeypatch, current
-):
-    # item 3: a stored push GitHub no longer lists cannot be checked, so a
-    # moved push time would otherwise pass
-    _committed(script, tmp_path, monkeypatch, current, _fixed_claims())
-    _record(current)
-    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, pushes=[]))
-    with pytest.raises(SystemExit, match="verifiable only while"):
-        script.confirm(None)
-
-
-@pytest.mark.medium  # a git repository in tmp_path
-def test_the_beacon_refuses_a_branch_deleted_before_any_listed_push(
-    script, tmp_path, monkeypatch
-):
-    path, git, sha = _pushed_claims(tmp_path, monkeypatch, script)
-    gone = dict(_push("0" * 40, 1800400000, "refs/heads/old"),
-                activity_type="branch_deletion")  # fmt: skip
-    pushes = [gone, _push(sha, 1800500000)]
-    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, pushes=pushes))
-    with pytest.raises(SystemExit, match="lost an entry"):
-        script.beacon(None)
-
-
-@pytest.mark.medium  # a git repository in tmp_path
-def test_the_beacon_refuses_a_later_push_holding_other_claims(
-    script, tmp_path, monkeypatch
-):
-    import subprocess
-
-    path, git, sha = _pushed_claims(tmp_path, monkeypatch, script)
-    first = path.read_text()
-    path.write_text(json.dumps({"claims": [{"key": ["cstr", 1, "expert"]}],
-                                "beacon": json.loads(first)["beacon"]}))  # fmt: skip
-    git("commit", "-q", "-am", "other claims")
-    other = subprocess.run(["git", "rev-parse", "HEAD"], cwd=path.parent,
-                           capture_output=True, text=True).stdout.strip()  # fmt: skip
-    path.write_text(first)
-    pushes = [_push(sha, 1800500000), _push(other, 1800600000)]
-    monkeypatch.setattr(script, "_github", lambda: LocalGitHub(script, pushes=pushes))
-    with pytest.raises(SystemExit, match="holds other claims"):
-        script.beacon(None)
-
-
-@pytest.mark.medium  # a git repository and its remote in tmp_path
 def test_confirm_refuses_claims_their_commits_records_do_not_give(
     script, tmp_path, monkeypatch, current
 ):
@@ -1258,23 +1078,6 @@ def test_confirm_refuses_claims_their_commits_records_do_not_give(
     _record(current)
     with pytest.raises(SystemExit, match=r"\['claims'\] are not what the records"):
         script.confirm(None)
-
-
-@pytest.mark.medium  # a git repository and its remote in tmp_path
-def test_confirm_says_whether_it_checked_the_signature(
-    script, tmp_path, monkeypatch, current, capsys
-):
-    import sys
-
-    path = _committed(script, tmp_path, monkeypatch, current, _fixed_claims())
-    _record(current)
-    monkeypatch.setitem(sys.modules, "py_ecc", None)  # the extra not installed
-    script.confirm(None)
-    assert "install target-gym[confirm]" in capsys.readouterr().out
-    assert (
-        json.loads(path.with_name("results.json").read_text())["signature_checked"]
-        is None
-    )
 
 
 # Item 5. Contract: parts with no stamp are refused unless --commit names the
@@ -1295,3 +1098,222 @@ def test_a_study_refuses_unstamped_episodes_without_a_commit(script, tmp_path):
     a = argparse.Namespace(task="cstr", line="mpc", episodes=str(folder), commit=None)
     with pytest.raises(SystemExit, match="--commit"):
         script.study(a)
+
+
+# Owner, 2026-12-28: the confirmation guards against involuntary leakage,
+# not against a determined cheater ("Build as listed", "Drop it" for the
+# signature extra). Contract of the honest flow:
+#   - ``claims`` fixes the round itself: the first round a day after the
+#     claims are written, so nobody, the author included, sees the new seed
+#     before the claims are fixed;
+#   - ``beacon`` needs the claims committed and unchanged since, no GitHub,
+#     reads the round from the first relay that answers, and refuses a round
+#     out before the claims' commit;
+#   - ``confirm`` runs offline on the stored round, refuses claims judged by
+#     changed confirmation code, and logs every attempt, a refusal included;
+#   - claims made once an attempt is committed open a new attempt file.
+def _git_in(folder, when):
+    import subprocess
+
+    env = {**os.environ, "GIT_AUTHOR_DATE": f"{when} +0000",
+           "GIT_COMMITTER_DATE": f"{when} +0000", "GIT_AUTHOR_NAME": "t",
+           "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+           "GIT_COMMITTER_EMAIL": "t@t"}  # fmt: skip
+
+    def git(*args):
+        subprocess.run(["git", *args], cwd=folder, env=env, check=True,
+                       capture_output=True)  # fmt: skip
+
+    return git
+
+
+def _honest(script, monkeypatch, current, written=None, committed=None):
+    """Claims written by ``claims`` at ``written`` (default: the time whose
+    round is the real quicknet round), committed at ``committed``, then filled
+    by ``beacon`` from the relays' fake, with no GitHub at all."""
+    import subprocess
+    import urllib.request
+
+    from target_gym.transfer import plants
+
+    written = written or _when_for(QUICKNET_ROUND["round"])
+    _record(current)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(current)], check=True)
+    monkeypatch.setattr(script, "_clock", lambda: written)
+    monkeypatch.setattr(urllib.request, "urlopen", _relay_round([]))
+    script.claims(None)
+    git = _git_in(current, committed or written + 60)
+    git("add", ".")
+    git("commit", "-q", "-m", "claims")
+    script.beacon(None)
+    path = script._claims_path()
+    monkeypatch.setattr(
+        plants, "TEST_SEED", json.loads(path.read_text())["beacon"]["seed"]
+    )
+    _record(current)  # test recorded again, on the new seed
+    return path
+
+
+def _no_network(*a, **k):
+    raise AssertionError("the honest flow reaches no network here")
+
+
+@pytest.mark.medium  # a git repository in tmp_path
+def test_claims_fix_the_round_a_day_after_they_are_written(
+    script, monkeypatch, current
+):
+    from target_gym.transfer import confirmation
+
+    path = _honest(script, monkeypatch, current)
+    b = json.loads(path.read_text())["beacon"]
+    assert b["round"] == QUICKNET_ROUND["round"]
+    assert b["round"] == confirmation.beacon_round(_when_for(QUICKNET_ROUND["round"]))
+    # the seed: the first 32 bits of the real round's randomness
+    assert b["seed"] == int(QUICKNET_ROUND["randomness"][:8], 16)
+
+
+@pytest.mark.medium  # a git repository in tmp_path
+def test_the_beacon_reads_the_first_relay_that_answers(script, monkeypatch, current):
+    import subprocess
+    import urllib.request
+
+    from target_gym.transfer import confirmation
+
+    served = _relay_round([])
+
+    def first_down(url, timeout):
+        if url.startswith(confirmation.RELAYS[0]):
+            raise OSError("down")
+        return served(url, timeout)
+
+    _record(current)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(current)], check=True)
+    written = _when_for(QUICKNET_ROUND["round"])
+    monkeypatch.setattr(script, "_clock", lambda: written)
+    monkeypatch.setattr(urllib.request, "urlopen", first_down)
+    script.claims(None)
+    git = _git_in(current, written + 60)
+    git("add", ".")
+    git("commit", "-q", "-m", "claims")
+    script.beacon(None)
+    b = json.loads(script._claims_path().read_text())["beacon"]
+    assert b["seed"] == int(QUICKNET_ROUND["randomness"][:8], 16)
+
+
+@pytest.mark.medium  # a git repository in tmp_path
+def test_the_beacon_refuses_a_round_out_before_the_claims_were_committed(
+    script, monkeypatch, current
+):
+    from target_gym.transfer import confirmation
+
+    written = _when_for(QUICKNET_ROUND["round"])
+    late = written + confirmation.DELAY + 3600  # committed after the round
+    with pytest.raises(SystemExit, match="before the claims were committed"):
+        _honest(script, monkeypatch, current, written=written, committed=late)
+
+
+@pytest.mark.medium  # a git repository in tmp_path
+def test_confirm_runs_offline(script, monkeypatch, current):
+    import urllib.request
+
+    path = _honest(script, monkeypatch, current)
+    monkeypatch.setattr(urllib.request, "urlopen", _no_network)
+    script.confirm(argparse.Namespace(refetch=False))
+    [r] = json.loads(path.with_name("results.json").read_text())["results"]
+    assert r["holds"] is True
+
+
+@pytest.mark.medium  # a git repository in tmp_path
+def test_a_refetch_reads_a_round_by_its_round_signature_and_randomness(
+    script, monkeypatch, current
+):
+    import io
+    import urllib.request
+
+    path = _honest(script, monkeypatch, current)
+
+    def more(url, timeout):
+        return io.BytesIO(json.dumps({**QUICKNET_ROUND, "previous": "x"}).encode())
+
+    monkeypatch.setattr(urllib.request, "urlopen", more)
+    script.confirm(argparse.Namespace(refetch=True))
+    [r] = json.loads(path.with_name("results.json").read_text())["results"]
+    assert r["holds"] is True
+
+
+@pytest.mark.medium  # a git repository in tmp_path
+def test_confirm_refuses_claims_judged_by_changed_confirmation_code(
+    script, monkeypatch, current
+):
+    _honest(script, monkeypatch, current)
+    monkeypatch.setattr(script, "confirmation_code", lambda read=None: "0" * 64)
+    with pytest.raises(SystemExit, match="confirmation code"):
+        script.confirm(argparse.Namespace(refetch=False))
+
+
+# Contract: the confirmation code's digest follows the code that judges the
+# claims (confirmation.py and the stats it calls), comments and formatting
+# aside, as the other parts do.
+def test_the_confirmation_code_digest_moves_with_the_test_not_its_comments(script):
+    import pathlib
+
+    import target_gym
+
+    src = pathlib.Path(target_gym.__file__).parent.parent  # paths from src/
+
+    def read(rel):
+        return (src / rel).read_text()
+
+    def edited(change):
+        return lambda rel: change(rel, read(rel))
+
+    same = script.confirmation_code(read)
+    commented = script.confirmation_code(edited(
+        lambda rel, s: s + "\n# a comment\n" if rel.endswith("stats.py") else s))  # fmt: skip
+    holm = script.confirmation_code(edited(
+        lambda rel, s: s.replace("def holm(", "def holm_(", 1)
+        if rel.endswith("stats.py") else s))  # fmt: skip
+    delay = script.confirmation_code(edited(
+        lambda rel, s: s.replace("DELAY = ", "DELAY = 1 + ", 1)
+        if rel.endswith("confirmation.py") else s))  # fmt: skip
+    assert commented == same
+    assert holm != same and delay != same
+
+
+@pytest.mark.medium  # a git repository in tmp_path
+def test_claims_after_a_committed_attempt_open_a_new_attempt(
+    script, monkeypatch, current
+):
+    first = _honest(script, monkeypatch, current)
+    before = first.read_text()
+    script.claims(None)
+    assert first.read_text() == before
+    assert script._claims_path() == first.with_name("claims-2.json")
+
+
+@pytest.mark.medium  # a git repository in tmp_path
+def test_confirm_logs_each_attempt_and_reports_the_earlier_ones(
+    script, monkeypatch, current
+):
+    from target_gym.transfer import plants
+
+    first = _honest(script, monkeypatch, current)
+    seed = plants.TEST_SEED
+    monkeypatch.setattr(plants, "TEST_SEED", 7)  # an honest slip: another seed
+    with pytest.raises(SystemExit):
+        script.confirm(argparse.Namespace(refetch=False))
+    _record(current)  # the slip's records, on seed 7, are current; claims again
+    script.claims(None)
+    git = _git_in(current, _when_for(QUICKNET_ROUND["round"]) + 120)
+    git("add", ".")
+    git("commit", "-q", "-m", "claims, second attempt")
+    script.beacon(None)
+    monkeypatch.setattr(plants, "TEST_SEED", seed)
+    _record(current)
+    script.confirm(argparse.Namespace(refetch=False))
+    log = json.loads(first.with_name("attempts.json").read_text())
+    assert [e["claims"] for e in log] == ["claims.json", "claims-2.json"]
+    assert log[0]["results"][0].startswith("refused: TEST_SEED is 7")
+    assert log[1]["results"][-1].endswith("claims hold")
+    out = json.loads(first.with_name("results-2.json").read_text())
+    assert [e["claims"] for e in out["earlier_attempts"]] == ["claims.json"]

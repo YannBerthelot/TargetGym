@@ -261,9 +261,25 @@ def hour_of_day(time, params: HVACParams):
     )
 
 
+#: Days in the office's week, and how many of them are working days. Step 0 is
+#: a Monday 00:00; Saturday and Sunday are empty and priced valle all day, as the
+#: 2.0TD tariff prices weekends (REALITY.md [24]).
+WEEK_DAYS = 7
+WORKING_DAYS = 5
+
+
+def is_weekend(time):
+    """Whether step ``time`` falls on a Saturday or a Sunday. The steps before
+    step 0 belong to the working week the building has been running
+    (``env_jax.reset_env`` settles the building on a working day)."""
+    day = jnp.floor_divide(time, DAY_STEPS) % WEEK_DAYS
+    return (jnp.asarray(time) >= 0) & (day >= WORKING_DAYS)
+
+
 def is_occupied(time, params: HVACParams):
     h = hour_of_day(time, params)
-    return jnp.logical_and(h >= params.occupied_start_h, h < params.occupied_end_h)
+    hours = jnp.logical_and(h >= params.occupied_start_h, h < params.occupied_end_h)
+    return hours & ~is_weekend(time)
 
 
 def outdoor_temperature(time, weather_dev, params: HVACParams, level=None):
@@ -332,21 +348,27 @@ def heat_pump_cop(T_supply, params: HVACParams):
 
 
 def electricity_price(time, params: HVACParams):
-    """The tariff's price at step ``time``, EUR/kWh [19]."""
+    """The tariff's price at step ``time``, EUR/kWh [19]: valle all day at
+    weekends [24]."""
     h = hour_of_day(time, params)
     punta = ((h >= 10.0) & (h < 14.0)) | ((h >= 18.0) & (h < 22.0))
     return jnp.where(
-        h < 8.0,
+        (h < 8.0) | is_weekend(time),
         params.price_valle,
         jnp.where(punta, params.price_punta, params.price_llano),
     )
 
 
 def hours_to_price_change(time, params: HVACParams):
-    """Hours until the tariff next changes: at 00, 08, 10, 14, 18 and 22."""
+    """Hours until the tariff next changes: at 08, 10, 14, 18, 22 and 24 on a
+    working day; a weekend's valle runs on to Monday 08:00, so the clock reads
+    the weekend coming from Friday's last change."""
     h = hour_of_day(time, params)
     edges = jnp.array([8.0, 10.0, 14.0, 18.0, 22.0, 24.0])
-    return jnp.min(jnp.where(edges > h, edges - h, 99.0))
+    weekday = jnp.min(jnp.where(edges > h, edges - h, 99.0))
+    day = jnp.floor_divide(time, DAY_STEPS) % WEEK_DAYS
+    weekend = (WEEK_DAYS - day) * 24.0 + 8.0 - h
+    return jnp.where(is_weekend(time), weekend, weekday)
 
 
 def outdoor_forecast(time, weather_dev, params: HVACParams, level=None):

@@ -8,8 +8,11 @@ cites: ``solar_peak`` is a seasonal mean, not a clear-sky peak.
   0.55. An office's occupancy, 08:00 to 18:00 [6], adds ``(8 * 10 + 2 * 14) *
   150`` = 16.2 kWh: 34.6 kWh. Holding 20 C over a 5 C day loses ``159.4 * 15 *
   24`` = 57.4 kWh, so 22.8 kWh is the heater's, two fifths of the demand.
-- Left off, the zone settles where gains balance losses, ``5 + 1442 / 159.4`` =
-  14.0 C on a day's mean, 7 K under the band.
+- Left off, the zone settles where a week's gains balance losses. The office
+  is empty at weekends (hvac-v7), 2 W/m2 over 24 h on 150 m2 = 7.2 kWh a
+  weekend day, so the week's internal gain is ``(5 * 16.2 + 2 * 7.2) / 7`` =
+  13.63 kWh/day, and the zone settles at ``5 + (18.4 + 13.63) * 1000 / 24 /
+  159.4`` = 13.37 C, 7.6 K under the band (owner, 2026-12-26).
 
 The envelope is a top storey's, 159.4 W/K with its roof, and the 5R1C mass the
 light class beside the slab (owner, 2026-11-25 and 2026-11-26, the review's
@@ -65,4 +68,4 @@ def test_a_building_left_unheated_settles_at_its_free_running_mean():
         return s, s.T_air
 
     _, air = jax.lax.scan(body, state, None, length=STEPS)
-    assert float(np.mean(air[-STEPS_PER_DAY:])) == pytest.approx(14.0, abs=0.3)
+    assert float(np.mean(air[-STEPS_PER_DAY:])) == pytest.approx(13.37, abs=0.3)

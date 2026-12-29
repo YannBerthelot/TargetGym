@@ -14,7 +14,7 @@
   "env": "wind_turbine-v6",
   "test_seed": 1485577074,
   "expert": "0fdc48b1325842c2",
-  "mpc": "0229db7c06533e25"
+  "mpc": "e480ea198cad98ec"
  },
  "design": {
   "reference": {

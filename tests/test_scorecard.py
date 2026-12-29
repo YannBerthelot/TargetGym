@@ -134,9 +134,10 @@ def test_the_scenario_table_adds_up_to_the_headline(expert_on_hvac):
     assert out["read_state"] is False
     assert out["reference"]["rung"] == tg.make_reference("hvac").rung
     assert set(out["lines"]) >= {"current", "J", "room"}
-    # hvac is frozen, so its lines are its v1 record's: the README's +20.5 %.
+    # hvac is frozen, so its lines are its v1 record's: the README's +22.4 %
+    # (TargetGym/hvac-v2; owner, 2026-12-28, "Approve both").
     assert out["lines"]["current"] is True
-    assert out["lines"]["room"] == pytest.approx(0.205, abs=5e-4)
+    assert out["lines"]["room"] == pytest.approx(0.224, abs=5e-4)
     for r in rows:
         assert r["room"] == out["lines"]["room_by_scenario"][r["scenario"]]
 
