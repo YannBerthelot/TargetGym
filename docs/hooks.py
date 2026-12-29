@@ -22,22 +22,32 @@ Those are the correct links for someone reading the Markdown on GitHub, and
 meaningless once the files are flattened onto the site. Rewriting them here
 means the sources stay right for both readers, rather than being made wrong in
 the repository to suit the site.
+
+**Sphinx roles.** Some docstrings name an object with a Sphinx role
+(``:func:`make```), which mkdocstrings leaves as text before the code. The
+rendered page keeps the name in code alone, a ``~`` prefix dropped as Sphinx
+drops it.
 """
 
 import importlib.util
 import pathlib
 import re
 
-from mkdocs.structure.files import File
-
 _INCLUDE = re.compile(r'^--8<--\s+"([^"]+)"\s*$', re.MULTILINE)
 # ``../plane3d/PHYSICS.md``, ``../src/target_gym/pc_gym/cstr/PHYSICS.md``, ...
 # The environment's directory name is the physics page's slug.
 _PHYSICS_LINK = re.compile(r"\((?:\.\./)+(?:[\w/]+/)?(\w+)/PHYSICS\.md(#[^)]*)?\)")
 _CONTRIBUTING_LINK = re.compile(r"\((?:\.\./)+CONTRIBUTING\.md(#[^)]*)?\)")
+# ``:func:`make``` and ``:class:`~a.b.C``` as mkdocstrings renders them; Sphinx
+# shows the second as ``C``.
+_ROLE = re.compile(
+    r":(?:py:)?(?:data|func|class|meth|attr|mod|exc|obj|const):<code>(?:~(?:\w+\.)*)?"
+)
 
 
 def on_files(files, config):
+    from mkdocs.structure.files import File  # here, so the tests load this file
+
     root = pathlib.Path(config.config_file_path).parent
     path = root / "scripts" / "generate_baseline_table.py"
     spec = importlib.util.spec_from_file_location("_generate_baseline_table", path)
@@ -75,3 +85,7 @@ def on_page_markdown(markdown, page, config, files):
     return _CONTRIBUTING_LINK.sub(
         lambda m: f"({up}contributing.md{m.group(1) or ''})", markdown
     )
+
+
+def on_page_content(html, page, config, files):
+    return _ROLE.sub("<code>", html)
