@@ -202,7 +202,7 @@ The sinusoid is 160 m over 240 s, so the commanded vertical rate peaks at
 2 pi x 160 / 240 = 4.19 m/s: under the climb full throttle sustains at the
 band's top, 4.26 m/s at 8 000 m and 78 t, and under the expert's limit
 (`TECS_CLMB_MAX` 4.25). The probe saturates neither the aircraft nor the aircraft's
-expert anywhere in the band. Up to plane_sine-v7 the sinusoid was 300 m, a
+expert anywhere in the band. Up to plane_sine-dev7 the sinusoid was 300 m, a
 7.85 m/s peak that this airframe sustains only below about 6 000 m.
 
 ### Task: `plane_energy`

@@ -24,6 +24,7 @@ live in the environment classes (``env_jax.py``); everything here is a pure,
 jit/vmap/scan-able function over structs.
 """
 
+import math
 from typing import Tuple
 
 import jax
@@ -123,13 +124,19 @@ LEAD_AUTOPILOT = Plane3DGuidanceParams(
 #: the cruise band (``plane.experts_tecs.AIRLINER_CRUISE``, written out here as
 #: the plant's): full throttle climbs 1.1843 m/s at FL350 and 73.5 t and 1.319
 #: at FL330 and 78 t, idle sinks 14.699 m/s at FL330, where level flight trims
-#: at 0.6842 (audit tasks-aircraft-1, 2026-12-25).
+#: at 0.6842 with the pitch at 0.03586 rad, 2.05 deg (audit tasks-aircraft-1,
+#: 2026-12-25). The Hornet's set engages at a pitch of 0, which would leave the
+#: lead nosing away from its level as the airliner's sets did before.
 AIRLINER_LEAD = LEAD_AUTOPILOT.replace(
     cruise_cas=290.0 * 1852.0 / 3600.0,
     cruise_mach=0.78,
     v_min_eas=104.0,
     tecs=LEAD_AUTOPILOT.tecs.replace(
-        climb_max=1.18, sink_min=14.69, sink_max=10.0, thr_trim=0.68
+        climb_max=1.18,
+        sink_min=14.69,
+        sink_max=10.0,
+        thr_trim=0.68,
+        pitch_trim=math.radians(2.05),
     ),
 )
 
