@@ -69,6 +69,16 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Added
 
+- A v1 record's expert and MPC lines carry the fingerprint of the code each
+  line ran (`"fingerprint"`). `v1.stale_lines` lists the lines whose code
+  moved since the lines were recorded. The records check fails on such a
+  line, and the results page shows the line as not current. An identity
+  proof's re-stamp carries a line's fingerprint like any other stamp. The
+  existing lines were stamped from the commits the lines were recorded at,
+  carried through the three identity proofs on file
+  (`evidence/line_stamps/`). Eight lines read stale: the MPC lines of distillation, hvac,
+  overhead_crane, plane, reactor, unstable_cstr and wind_turbine, and
+  wind_turbine's expert line.
 - The `confirm` extra (`pip install target-gym[confirm]`, py_ecc): the
   transfer confirmation checks the drand round's BLS signature against
   quicknet's public key; without the extra, `confirm` says the signature
@@ -132,6 +142,14 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Fixed
 
+- `scorecard.host_episode`, and with it a host policy's `tg.score` line and
+  `certified` value, runs each seed on the parameters `params_for_seed` makes
+  for that seed, as the compiled runner does. On compressor_surge a host
+  episode drew the machine over the whole range instead of in the seed's
+  tenth, so a host policy's seed-set value did not match the compiled path
+  seed by seed. No stored figure is edited here. The stored compressor_surge
+  MPC line (`unscored_lines`, run on the host on seeds 200 to 203) predates
+  the fix.
 - `certified.value`, `sample` and `gap` on compressor_surge, under `mc` or
   `rqmc` without `seeds=`, draw each episode's machine over the whole range
   instead of in the seed's tenth (`params_for_seed`). A count off a multiple

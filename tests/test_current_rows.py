@@ -131,6 +131,22 @@ def test_a_current_charter_record_shows_every_line(monkeypatch):
     assert "is 2." in section
 
 
+def test_a_v1_line_whose_code_moved_reads_not_current_on_the_results_page(
+    monkeypatch,
+):
+    """A v1 record's line whose code moved since it was recorded gives no cost
+    (owner, 2026-12-27, "Stamp the record lines"); the other lines keep theirs."""
+    gen = _script("generate_baseline_table", monkeypatch)
+    rec = v1.record("cstr")
+    now = {line: rec["lines"][line].get("fingerprint") for line in ("expert", "mpc")}
+    current = gen._v1_row("cstr", rec, now)
+    moved = gen._v1_row("cstr", rec, {**now, "mpc": "moved"})
+    cells = [c.strip() for c in moved.split("|")[2:-1]]
+    assert cells[2] == "not current"
+    assert moved.split("|")[:4] == current.split("|")[:4]
+    assert "not current" not in current
+
+
 # --- task pages -----------------------------------------------------------------
 
 

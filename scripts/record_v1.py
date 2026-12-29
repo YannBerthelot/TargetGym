@@ -480,6 +480,10 @@ def record(
         rec["lines"][line] = got
         # Each line's own commit: one resumed later may run other controller code.
         rec["commit"] = rec["lines"][line]["commit"] = _git("rev-parse", "HEAD") or None
+        # And the stamp of the code it ran (owner, 2026-12-27): it reads stale
+        # once that code moves (v1.stale_lines).
+        if line in v1.LINE_CODE:
+            got["fingerprint"] = v1.line_fingerprints(task)[line]
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             json.dumps(rec, indent=1, sort_keys=True, default=_plain) + "\n"
