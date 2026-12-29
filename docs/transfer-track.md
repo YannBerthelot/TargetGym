@@ -305,8 +305,10 @@ round", 2026-12-26):
 1. **Freeze the v2 plants and lines.** The catalogue, hidden-plant,
    operator, reference and environment parts the v2 records store
    (`transfer_parts`) are frozen, and so are the `expert` and `mpc` parts:
-   the expert's code and stored gains, and the observation-only MPC's code,
-   so neither line can be retuned once the test plants are public. Each run
+   the expert's code and stored gains, and the observation-only MPC's code
+   (the planner, the task's builder, and the three functions of
+   `scripts/record_v1.py` the MPC line runs: `mpc`, `_builder` and
+   `scenario_params`), so neither line can be retuned once the test plants are public. Each run
    stamps the parts of the tree the run used, and the record keeps the
    runs' parts. A later change to any of those parts starts the confirmation again:
    `confirm` refuses claims whose stored parts differ from the current ones
