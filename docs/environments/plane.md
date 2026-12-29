@@ -75,26 +75,25 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 **Truncation.** After 1800 steps.
 
-## Reference and ceiling
-
-What an agent is measured against: the expected cost per step over the task's weighted scenarios, on seeds 100 to 109, lower is better. An agent's result is its saving over the reference, `1 - cost_agent / cost_reference`.
-
-| Line | What it is | Cost per step | Trips |
-|---|---|---|---|
-| Best null policy | the cheapest of the simple policies | not current | |
-| Reference | the controller to beat | not current | |
-| MPC | plans with the true model and the schedules operators know, without the disturbances ahead | not current | |
-| Ceiling | the best known plan with the true model, the true state and the future: an achieved cost, not a bound | not current | |
-
-Recorded on an earlier version of this task, so not shown: the best null policy, reference, MPC and ceiling lines, which show again once re-recorded. The room shows again with the reference and the ceiling.
-
-The ceiling reads what the policy does not observe: the aircraft's mass, which its scenario sets. Part of the room may be out of reach of a policy that reads only the observations.
-
 ## Baselines
 
-The recorded comparison was measured on an earlier version of this task, so it is not shown; it shows again once re-recorded.
+The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-No full-state oracle ships: the shared 2D planner still plans the earlier quadratic cost, not the scored +-65 ft and +-10 kt bands (plane/PHYSICS.md). The room comes from the observation-only MPC the v1 record runs; the card gives every line (docs/cards/plane.md).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `f49ac4c3c7` (plane-dev9). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 1.011. The Trips column counts the episodes in which a line tripped at least once, of 90 for a line on every seed (9 scenarios of 10 seeds) and of 36 for MPC on the observation (its 4 seeds).
+
+| Baseline | J (seconds of the reference cruise's fuel and time a step) | Saving | Interval | `normal` | `calm` | `heavy_high` | `light_low` | `worst_zone` | `long_zone` | `wave_downdraft` | `wave_headwind_loss` | `severe_zone` | Trips |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Doing nothing (actuators held) | 4.401 | -337.2 % | [-442.4 %, -232.3 %] | -311.3 % | -289.7 % | -299.8 % | -368.2 % | -623.8 % | -340.7 % | -1,045.9 % | -821.4 % | -4,064.2 % | 0 |
+| Expert (the frozen reference) | 1.006 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 1.008 (seeds 200 to 203) | +0.3 % | [+0.3 %, +0.4 %] | +0.4 % | +0.3 % | +0.5 % | +0.1 % | +0.4 % | +0.3 % | +0.4 % | +0.2 % | +21.0 % | 0 |
+| PPO, 30 runs | not recorded | | | | | | | | | | | | |
+| SAC, 30 runs | not recorded | | | | | | | | | | | | |
+
+Every line was recorded on Python 3.13.18 and JAX 0.6.2.
+
+The room, the best line's saving over the expert, is +0.3 % [+0.3 %, +0.4 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+
+The [task card](../cards/plane.md) also gives the prices and what the task does not model.
 
 ## Arguments
 
