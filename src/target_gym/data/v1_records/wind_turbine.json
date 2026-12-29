@@ -708,7 +708,7 @@
      "J_reference": 5.377194971893281e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 58.53928404133893,
+     "room": 0.6643025071740492,
      "saving": 0.6643025071740492,
      "scenario": "normal",
      "weight": 0.4944824005472272
@@ -718,7 +718,7 @@
      "J_reference": 7.640017210971573e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 61.650060228631524,
+     "room": 0.696942796420336,
      "saving": 0.696942796420336,
      "scenario": "gusty_class_a",
      "weight": 0.10988497789938381
@@ -728,7 +728,7 @@
      "J_reference": 0.0012232625324366238,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 54.595989287055836,
+     "room": 0.9654785916935235,
      "saving": 0.9654785916935235,
      "scenario": "extreme_gust",
      "weight": 4.670111560723812e-05
@@ -738,7 +738,7 @@
      "J_reference": 9.361974177576474e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 495.2568549979287,
+     "room": 0.6078150610878641,
      "saving": 0.6078150610878641,
      "scenario": "near_rated",
      "weight": 0.28844806698588255
@@ -748,7 +748,7 @@
      "J_reference": 6.20590981358964e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 19.37784644247924,
+     "room": 0.7227397696145896,
      "saving": 0.7227397696145896,
      "scenario": "near_cut_out",
      "weight": 0.035712617817299744
@@ -758,7 +758,7 @@
      "J_reference": 4.854002342292431e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 56.367342501884444,
+     "room": 0.6786954300499451,
      "saving": 0.6786954300499451,
      "scenario": "curtailment",
      "weight": 0.07142523563459949
@@ -796,7 +796,7 @@
      "J_reference": 5.0326051710677304e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 58.53928404133893,
+     "room": 0.6643025071740492,
      "saving": -22.513147275200215,
      "scenario": "normal",
      "weight": 0.4944824005472272
@@ -806,7 +806,7 @@
      "J_reference": 7.106656674495962e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 61.650060228631524,
+     "room": 0.696942796420336,
      "saving": -19.39638213787888,
      "scenario": "gusty_class_a",
      "weight": 0.10988497789938381
@@ -816,7 +816,7 @@
      "J_reference": 0.0009427230545708383,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 54.595989287055836,
+     "room": 0.9654785916935235,
      "saving": -0.6135588735531181,
      "scenario": "extreme_gust",
      "weight": 4.670111560723812e-05
@@ -826,7 +826,7 @@
      "J_reference": 8.033060715119283e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 495.2568549979287,
+     "room": 0.6078150610878641,
      "saving": -72.10630268543925,
      "scenario": "near_rated",
      "weight": 0.28844806698588255
@@ -836,7 +836,7 @@
      "J_reference": 5.9524933192448894e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 19.37784644247924,
+     "room": 0.7227397696145896,
      "saving": -17.76334948626805,
      "scenario": "near_cut_out",
      "weight": 0.035712617817299744
@@ -846,7 +846,7 @@
      "J_reference": 4.5770796098622636e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 56.367342501884444,
+     "room": 0.6786954300499451,
      "saving": -16.794278689927086,
      "scenario": "curtailment",
      "weight": 0.07142523563459949
@@ -910,7 +910,7 @@
      "J_reference": 5.0326051710677304e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 58.53928404133893,
+     "room": 0.6643025071740492,
      "saving": -26.507536288153936,
      "scenario": "normal",
      "weight": 0.4944824005472272
@@ -920,7 +920,7 @@
      "J_reference": 7.106656674495962e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 61.650060228631524,
+     "room": 0.696942796420336,
      "saving": -17.857883522124368,
      "scenario": "gusty_class_a",
      "weight": 0.10988497789938381
@@ -930,7 +930,7 @@
      "J_reference": 0.0009427230545708383,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 54.595989287055836,
+     "room": 0.9654785916935235,
      "saving": -1.7628462584567761,
      "scenario": "extreme_gust",
      "weight": 4.670111560723812e-05
@@ -940,7 +940,7 @@
      "J_reference": 8.033060715119283e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 495.2568549979287,
+     "room": 0.6078150610878641,
      "saving": -89.92462737468968,
      "scenario": "near_rated",
      "weight": 0.28844806698588255
@@ -950,7 +950,7 @@
      "J_reference": 5.9524933192448894e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 19.37784644247924,
+     "room": 0.7227397696145896,
      "saving": -21.834632747454968,
      "scenario": "near_cut_out",
      "weight": 0.035712617817299744
@@ -960,7 +960,7 @@
      "J_reference": 4.5770796098622636e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 56.367342501884444,
+     "room": 0.6786954300499451,
      "saving": -170.47345262031794,
      "scenario": "curtailment",
      "weight": 0.07142523563459949
@@ -1046,7 +1046,7 @@
      "J_reference": 5.0326051710677304e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 58.53928404133893,
+     "room": 0.6643025071740492,
      "saving": -287.9899852453948,
      "scenario": "normal",
      "weight": 0.4944824005472272
@@ -1056,7 +1056,7 @@
      "J_reference": 7.106656674495962e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 61.650060228631524,
+     "room": 0.696942796420336,
      "saving": -154.4782583704879,
      "scenario": "gusty_class_a",
      "weight": 0.10988497789938381
@@ -1066,7 +1066,7 @@
      "J_reference": 0.0009427230545708383,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 54.595989287055836,
+     "room": 0.9654785916935235,
      "saving": -12.376044546794295,
      "scenario": "extreme_gust",
      "weight": 4.670111560723812e-05
@@ -1076,7 +1076,7 @@
      "J_reference": 8.033060715119283e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 495.2568549979287,
+     "room": 0.6078150610878641,
      "saving": -734.9378095134957,
      "scenario": "near_rated",
      "weight": 0.28844806698588255
@@ -1086,7 +1086,7 @@
      "J_reference": 5.9524933192448894e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 19.37784644247924,
+     "room": 0.7227397696145896,
      "saving": -300.25455355613894,
      "scenario": "near_cut_out",
      "weight": 0.035712617817299744
@@ -1096,7 +1096,7 @@
      "J_reference": 4.5770796098622636e-05,
      "policy_trips": 0,
      "reference_trips": 0,
-     "room": 56.367342501884444,
+     "room": 0.6786954300499451,
      "saving": -331.13822566903787,
      "scenario": "curtailment",
      "weight": 0.07142523563459949

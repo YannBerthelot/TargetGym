@@ -484,6 +484,9 @@ def record(
         # once that code moves (v1.stale_lines).
         if line in v1.LINE_CODE:
             got["fingerprint"] = v1.line_fingerprints(task)[line]
+        # Every line's copy of the room reads the record as it now stands, so
+        # one record never mixes two rooms (pilot, 2026-12-29).
+        v1.with_room(rec)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             json.dumps(rec, indent=1, sort_keys=True, default=_plain) + "\n"
