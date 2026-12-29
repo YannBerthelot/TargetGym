@@ -7,7 +7,7 @@
   "jax": "0.6.2",
   "host": "scool-bob"
  },
- "code": "4d5e36e9 (fix/oracle-v2, PR 430, merged into int/amendment3); hidden-plant gaps 96e698f9 (int/amendment3, v2 plants after PR 469)",
+ "code": "4d5e36e9 (fix/oracle-v2, PR 430, merged into int/amendment3); hidden-plant gaps 96e698f9 (int/amendment3, v2 plants of PR 435)",
  "sizes": {
   "episodes": [64, 256, 1024],
   "reps": 16,

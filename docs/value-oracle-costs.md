@@ -152,8 +152,8 @@ Welch-Satterthwaite degrees of freedom) leave `value`, `Evaluator`,
 `values_at` and `StateEvaluator` unchanged: a quick re-run of the bench on
 cstr, hvac and ph_neutralization at both commits gave bit-identical estimates.
 The hidden-plant table and the gap column of the cost table come from a
-later run, on 96e698f9 of `int/amendment3`, after the transfer plants' second
-version landed (PR 469). Times are wall
+later run, on 96e698f9 of `int/amendment3`, which holds the transfer plants'
+second version (commit d9680cec, PR 435). Times are wall
 seconds unless a column says otherwise. A cell reads n/a where the quantity
 does not exist: a relative error needs a value other than 0, and the
 reference costs exactly 0 on the main scenarios of boiler_drum and
@@ -489,10 +489,11 @@ Pairing pays on nearly every task, over a hundred thousand times on
 plane3d_heading. Against the first version of the plants, the gap moved by far
 more than the gap's error on overhead_crane (from exactly 0, where the old plant
 changed no episode of the reference), unstable_cstr, plane_energy, plane_sine
-and the four plane3d tasks; plane_sine's gap even changed sign. The cause is
-taken to be the plants' second version, but the run also picked up later
-changes to `certified`, and which of the two moved each gap has not been
-checked: that attribution is exploratory.
+and the four plane3d tasks; plane_sine's gap even changed sign. The plants'
+second version alone moves the gaps: on plane_sine and plane3d_heading, the
+code of the first table with only the `transfer` package taken from d9680cec
+gives the new gaps to every printed digit, and with that package taken from the
+commit before d9680cec gives the old ones.
 
 ## Usage examples
 
