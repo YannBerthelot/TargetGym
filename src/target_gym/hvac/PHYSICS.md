@@ -1,7 +1,7 @@
 # Building heating with a TABS slab: model, sources, limits and deviations
 
 The plant record is `REALITY.md`, and its cold review `COLD_REVIEW.md`.
-Source numbers [1] to [23] are REALITY.md's. The task represents the family of
+Source numbers [1] to [24] are REALITY.md's. The task represents the family of
 slab-heated offices, not one building (Amendment 3): numbers outside the record
 are labelled "ours" with the family's range.
 
@@ -42,7 +42,7 @@ fuller store earns nothing. Nothing trips.
 | 8 | centre of the comfort band (C) |
 | 9 | forecast mean outdoor temperature over the next 24 h (C) |
 | 10 | electricity price now (EUR/kWh) |
-| 11 | hours until the tariff next changes |
+| 11 | hours until the tariff next changes (a weekend's valle runs on to Monday 08:00) |
 
 ## 2. Model
 
@@ -93,11 +93,11 @@ supply is 27.7 C and the floor surface 22.2 C (test 8).
 | `source_capacity` | 38 | W/m^2 | [13]: Muenster's reversible heat pumps give 530 kW of heat for 14 000 m^2, 37.9 W/m^2. Here 5.7 kW, 1.15 times the design load of 4.9 kW (159.4 W/K over 31 K) |
 | `cop_carnot_fraction` | 0.52 | - | Ours, family range 0.50 to 0.57: brine heat pump datasheets give COP 4.4 to 5.0 at B0/W35 and 2.7 to 3.2 at B0/W55 [18]; the model gives 4.58 and 3.10 |
 | `T_brine` | 0 | C | Ours, family range -5 to 5 C: the EN 14511 rating point B0 [18] |
-| `price_valle`, `price_llano`, `price_punta` | 0.139, 0.184, 0.263 | EUR/kWh | [19]: one Spanish 2.0TD offer, valle 00 to 08 h, punta 10 to 14 and 18 to 22 h; Madrid charges its slabs on the night tariff [14] |
+| `price_valle`, `price_llano`, `price_punta` | 0.139, 0.184, 0.263 | EUR/kWh | [19]: one Spanish 2.0TD offer, valle 00 to 08 h on working days and all weekend [24], punta 10 to 14 and 18 to 22 h; Madrid charges its slabs on the night tariff [14] |
 | `productivity_per_K` | 0.02 | 1/K | The floor's price only, 2 % of an hour's work per kelvin-hour above 29 C, as [20] gives above 25 C: ours, a bound that never binds |
 | `occupants_per_m2` | 0.10 | 1/m^2 | [23]: 10 m^2 a person, a single office's default (prEN 16798-1); a landscaped office's 15 m^2 gives 0.067 |
 | `labour_cost` | 31.8 | EUR/h | [21]: EU hourly labour cost, 2023 |
-| `occupied_start_h`, `occupied_end_h` | 8, 18 | h | [6, p. 3]: an office's day |
+| `occupied_start_h`, `occupied_end_h` | 8, 18 | h | [6, p. 3]: an office's day, Monday to Friday; step 0 is a Monday 00:00, and Saturday and Sunday are empty and priced valle all day [24] (`env.is_weekend`) |
 | `frost_on`, `frost_off` | 4.4, 7.2 | C | [1]: below 40 F the zones go to setback until above 45 F |
 | `band_low`, `band_high` | 21, 26 | C | [9] p. 5: room setpoints 21 C heating, 26 C cooling, all year |
 | `floor_surface_max` | 29 | C | [5] p. 23 (EN 1264), [4] |

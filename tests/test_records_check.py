@@ -46,6 +46,7 @@ RECORD_CHECKS: dict[str, set[str]] = {
     },
     "tests/test_v1_freeze.py": {
         "test_a_frozen_tasks_lines_score_as_its_v1_record_says",
+        "test_a_frozen_tasks_recorded_lines_ran_the_trees_code",
         "test_a_frozen_tasks_v1_record_was_taken_on_its_frozen_parts",
     },
 }

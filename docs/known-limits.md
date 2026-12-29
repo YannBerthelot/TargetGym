@@ -27,7 +27,7 @@ its card, under "What it does not model".
   `distillation` the default value sits a median of 5 standard errors from the
   noise-averaged one. A critic compared with the default values meets one draw
   of the noise ([The value of a state](certified-evaluation.md#the-value-of-a-state)).
-- **Five rooms on four seeds.** The MPC lines of `wind_turbine`,
+- **Six rooms on four seeds.** The MPC lines of `wind_turbine`, `hvac`,
   `overhead_crane`, `plane3d_racetrack`, `plane` and `unstable_cstr` ran on
   seeds 200 to 203 of each scenario alone, against the reference on the same
   windows, so their rooms and intervals rest on four seeds. Each card marks
