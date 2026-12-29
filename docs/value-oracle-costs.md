@@ -152,8 +152,8 @@ Welch-Satterthwaite degrees of freedom) leave `value`, `Evaluator`,
 `values_at` and `StateEvaluator` unchanged: a quick re-run of the bench on
 cstr, hvac and ph_neutralization at both commits gave bit-identical estimates.
 The hidden-plant table and the gap column of the cost table come from a
-later run, on 96e698f9 of `int/amendment3`, which holds the transfer plants'
-second version (commit d9680cec, PR 435). Times are wall
+later run, on 96e698f9 of `int/amendment3`. That commit holds the transfer
+plants' second version (commit d9680cec, PR 435). Times are wall
 seconds unless a column says otherwise. A cell reads n/a where the quantity
 does not exist: a relative error needs a value other than 0, and the
 reference costs exactly 0 on the main scenarios of boiler_drum and
