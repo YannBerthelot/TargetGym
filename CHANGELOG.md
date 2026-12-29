@@ -9,7 +9,94 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking.** `transfer.evaluate`'s `saving` is now an estimate over the
+  plant family, with a Student t interval on the plants' degrees of freedom
+  (`mean`, `se`, `df`, `low`, `high`), where the saving was a `(saving,
+  low, high)` tuple. Each plant's row gains `saving`, paired with the reference on that
+  plant, and the report gains `saving_conditional`, `saving_median`,
+  `saving_worst` and `trips` (the worst plant in that plant's worst
+  scenario). Upgrade
+  note: `saving, low, high = report["saving"]` becomes `s =
+  report["saving"]` with `s.mean`, `s.low` and `s.high` (#439).
+- **Breaking (recorded results).** Transfer v2 plants: an actuator error acts
+  on the clipped command, the reactor's dilution and boration valves each
+  have a dead band, a sensor lag is a first-order response, an integer field
+  rounds to whole steps, the crane's dev plants carry the rigging, and
+  unstable_cstr's pressure entry is left out. Every transfer record made
+  before v2 reads stale, by name, until the v2 re-record, and a record now
+  names the environment version the record ran on (#435, #440). Upgrade
+  note: a hidden-plant number quoted from 0.9 does not carry over; run the
+  number again on this version.
+
+- `certified.gap(task, policy, scenario, plant=plant)` takes the plant by
+  name, as `certified.value` does. The 0.9 form `gap(task, policy, plant,
+  scenario)` still runs, with a DeprecationWarning.
+- `certified.AUTO` is set from measured comparisons
+  (`evidence/certified_compare`); `wind_turbine`'s default is now `"mc"`, so
+  its value carries a standard error. Defaults also move on `plane`,
+  `plane3d_racetrack`, `battery`, `boiler_drum`, `unstable_cstr`,
+  `glass_furnace` and `ph_neutralization`'s bad_day. Upgrade note: a value
+  on `method="auto"` for these tasks runs another estimator than in 0.9; pass
+  the 0.9 method by name to reproduce a 0.9 number.
+- RQMC values draw each replicate from its own block of seeds, so a suite's
+  error comes from aligned per-replicate sums; RQMC numbers differ from 0.9's
+  within their error.
+
+- `certified` refuses calls it cannot answer correctly (ValueError): a
+  `seed` outside `[0, certified.MAX_SEED]` (42 848, past which keys wrap at
+  2^32), `start_value` on a task whose edge charge is credited, params with
+  `continuing=False` in the state values and the `Evaluator`, a ratio
+  over a denominator of 0, `start_value` with `charge=False`, and
+  `sample(draws=)` given a log that holds fixed a reset draw the run uses.
+- `certified.across` takes its `df` by Welch-Satterthwaite over the spread
+  between plants and the shared noise, no longer the number of plants less
+  one. Upgrade note: family intervals widen where the shared noise dominates
+  on few blocks (a recorded family interval changes at its next re-record).
+- `certified.differential` warns before the scored window's start, where a
+  critic trained on the reward counts steps the state value leaves out.
+
 ### Added
+
+- The `confirm` extra (`pip install target-gym[confirm]`, py_ecc): the
+  transfer confirmation checks the drand round's BLS signature against
+  quicknet's public key; without the extra, `confirm` says the signature
+  went unchecked. `record_transfer.py confirm` now rebuilds the round from
+  GitHub's activity record of the claims' first push, on any branch, the
+  randomness from the relays, and the claims from the records of the
+  claims' commit, and refuses a `claims.json` that differs; `study` and
+  `merge` refuse unstamped runs without `--commit` (re-audit round 5).
+- `transfer.randomized(task, level=1)` draws dev-split plants inside
+  `jax.jit` and `jax.vmap`, for training on randomised plants while the test
+  plants stay held out; the test split's figures are labelled exploratory
+  until a fixed confirmation (#440).
+- `transfer.evaluate` reports `shared`, the noise the plants share against
+  the spread between them, and `saturated`, where three or more plants share
+  one saving; `scripts/record_transfer.py claims`, `beacon` and `confirm`
+  run the confirmation of the test split by claims judged with Holm's
+  procedure on a seed from a public drand round (#444, #446).
+- `tg.cite(task)`: what a result on a task cites, with the package version
+  beside it. A frozen task gives its Gymnasium ID, as `v1.gym_id` gives it;
+  any other task gives its development stamp, written `<task>-dev<N>`.
+- `episodes={scenario: n}` in `certified.value`, `gap` and `Evaluator`.
+- `certified.combine`, `certified.ratio` and `certified.across`: sums,
+  ratios (a saving is `1 - ratio`) and family means over sampled plants, with
+  aligned standard errors and degrees of freedom.
+- `certified.joint_draws` and `certified.sample(..., draws=)`: one design
+  run pairs with every plant under RQMC, plants that keep the reset reading
+  included.
+- `charge=False` in `certified.value_at`, `values_at` and `StateEvaluator`:
+  the remaining scored cost without the edge charge, which a critic trained
+  on the reward sees.
+- `certified.across_parts(values)`: a family mean's error split into the
+  spread between plants and the noise they share.
+- `certified.episode_key(state)`: a key of the episode's own for a policy
+  that draws action noise, read in the policy's `start`.
+- `Value.weights`: the weights a suite gave its scenarios. Two suites that
+  mix MC and RQMC scenarios (glass_furnace, battery) now pair scenario by
+  scenario in `combine` and `ratio`, so their error is smaller and still
+  valid.
 
 - A frozen task whose tree moved is frozen as the task's next version with
   `scripts/freeze_v1.py <task> --next-version`, in
@@ -20,11 +107,97 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   the retired ID ran. `v1.frozen()` lists the current version of each task, and
   `v1.superseded()` lists the retired manifests.
 
+### Changed
+
+- Fingerprints hash every name in a module's source and every nested field of
+  the params, so a renamed constant or a moved nested parameter now moves the
+  stamps that the module or the parameter feeds. Every task keeps the version
+  number the task had: proof `digest-v2` (`scripts/prove_identity.py`) shows each
+  task's traced programs and episodes bit-identical before and after the change,
+  and all 26 tasks are re-stamped in place, with the proof named in each stamp
+  note. The owner's amended freeze rule of 2026-12-25 allows this re-stamp. On
+  `wind_turbine`, the expert's programs with traced params fail to trace on both
+  trees, because the expert calls `np.exp` on the expert's params; the owner
+  accepted the wind re-stamp with this caveat in the wind stamp note.
+
 ### Fixed
+
+- `certified.value`, `sample` and `gap` on compressor_surge, under `mc` or
+  `rqmc` without `seeds=`, draw each episode's machine over the whole range
+  instead of in the seed's tenth (`params_for_seed`). A count off a multiple
+  of ten weighed the first tenths more than the rest. Named seeds
+  (`seeds=`, `seed_set`) keep the protocol's tenths. `scorecard.rollouts`
+  takes `seed_params=False` to run every seed on the params as given.
+  The published compressor_surge figures move: the reference's suite value
+  by 0.67 se (3.11902 to 3.11969), fast_approach by 1.4 se (12.39525 to
+  12.40866), with a larger se there (0.00974 to 0.01402), the strata's
+  variance gain lost; normal and slow_approach are unchanged. The owner
+  accepted the change and the regenerated `value_oracles.json` (2026-12-28).
+- `certified.value`, `sample` and `Evaluator` refuse a count below one
+  episode with a plain message; numpy's concatenation error surfaced before.
+  `certified.sample` under `auto` runs the points of the task's pick without
+  its refinement (`rqmc` for `rqmc+anti` or `rqmc+kl`); before, `sample`
+  refused under its own default on hvac, distillation normal, plane_energy
+  and compressor_surge normal. A refinement asked by name is refused naming
+  the method to pass. The docs now say that `value` and an evaluator do not
+  pair on common random numbers under MC, and what a sum or ratio mixing a
+  seed-set value with an estimate means. `docs/value-oracle-costs.md` names
+  plane3d_racetrack as the one plane3d task that credits the edge charge.
+- `certified.Evaluator(method="seed_set")` is refused with a pointer to
+  `value(..., method="seed_set")`, which runs the seed set; the docs said the
+  evaluator ran the seed set when asked by name. The evaluator's refusal of an
+  unknown method no longer lists `'seed_set'`. A `'+kl'` method off its tasks
+  (`mc+kl`, or a task without slow noise) is refused naming the tasks where
+  `'+kl'` runs (hvac). In `docs/certified-evaluation.md`, the compile and run
+  times of cement_kiln, boiler_drum and the reactor and cstr's RQMC error
+  spread now match `target_gym/data/value_oracles.json`. The wind_turbine
+  seed-set claim, which no shipped data supports, is gone.
+- A checkpointed host episode of a reference built from closures (cstr, hvac,
+  battery, boiler_drum, ph_neutralization and glass_furnace) no longer crashes at
+  the episode's first save. The reference's controller held the controller's step
+  closure as a static field, so the save pickled the controller whole and failed.
+  The save now keeps an unpicklable value through the value's parts, and the
+  episode resumes bit-identical. A save that still holds something unpicklable raises
+  `checkpoint.CannotSave`, naming the part that fails.
+- `certified`'s refusals name what to pass: an unknown method lists every
+  form `value` takes (`'mc'` or `'rqmc'`, with `'+anti'` or `'+kl'`,
+  `'seed_set'`, `'auto'`), and an RQMC count that does not split into nets
+  of 2^k names the smallest one above it that does. The `resample_noise`
+  docstrings and docs say that the first action reads the given `obs` with
+  the state's own noise, so a reading held across `t` can change inside its
+  hold. The state-value cost table in `docs/certified-evaluation.md` now
+  gives the cost page's measured figures and links to that page.
+- `certified.value_at`, `values_at` and `StateEvaluator` with
+  `resample_noise=True` now also draw a hidden plant's own noise operators
+  afresh in each run: the plant's noise key, kept in the state's memory, is
+  folded from each run's fresh `sensor_key`. Before, every run from a state
+  shared that plant's noise path (the racetrack plants' GPS noise,
+  boiler_drum's drum-level noise), against the documented contract. Values
+  with the default `resample_noise=False` are unchanged.
+- `transfer.evaluate` and `scripts/record_transfer.py` pair each hidden
+  plant with the design model under RQMC when a plant's memory keeps the
+  reset reading (every level-1 plant of cstr and overhead_crane failed);
+  a policy run on the host runs the design and each plant once; and
+  `transfer.evaluate` reports `saving_note` instead of failing when the
+  reference costs exactly 0 on a plant (#441).
+
+- An antithetic pair mirrors its first reading too, so a reading held across
+  steps keeps one draw in both rollouts.
+- A reset draw counts as observation-only only if moving it leaves the reset
+  state unchanged; under RQMC a hidden plant pairs with the design model on
+  the draws inert on both.
 
 - `overhead_crane` renders its clip, and `env.save_video` works on it. Every
   environment now takes `save_video` from `RegistryExperts`, which no
   fingerprint hashes, so `overhead_crane-v1` is unchanged.
+- `wind_turbine`'s oracle now keeps the overspeed supervisor under the supervisor's level in
+  an extreme gust (#377). The oracle's limit row reads the supervisor's whole
+  rule: the run-on look-ahead next to the speed-and-acceleration margin. The
+  row's look-ahead sizes the design gust by the run's own turbulence intensity,
+  where the planner's zeroed copy had assumed no gust could come. The plant
+  and `wind_turbine-v1` are unchanged. The observation-only MPC line uses the
+  same row, so wind's MPC line and wind's room move at the re-record that follows
+  the record-digest migration, and the room is re-published then.
 - `score_policy` reported `plane3d_racetrack`'s altitude band as RVSM's +-65 ft.
   The hold flies below RVSM airspace and has scored the ACS holding band of
   +-100 ft since `plane3d_racetrack-v8`, so the report now gives +-100 ft. The

@@ -181,13 +181,18 @@ SITE = "https://yannberthelot.github.io/TargetGym/latest/"
 
 
 def test_the_readme_chart_is_one_the_docs_build_publishes(gen):
-    """The chart images are built with the site, not committed, and PyPI
+    """The README embeds the chart only while the chart draws a row: an empty
+    chart is not shown (audit docs-ux-3, the owner's approval of 2026-12-25).
+    The chart images are built with the site, not committed, and PyPI
     shows the README without the repository's files: so the README links
     each image on the published site, each is a file the docs build writes,
     and its link to the interactive version lands on the page's heading."""
     readme = (ROOT / "README.md").read_text()
     published = gen.outputs()
     images = re.findall(r'(?:src|srcset)="([^"]*results-vs-expert[^"]*)"', readme)
+    if not gen.chart_rows(gen._protocol()):
+        assert not images, "the README embeds a chart that draws no row"
+        return
     assert len(images) == 2
     for url in images:
         assert url.startswith(SITE) and url[len(SITE) :] in published, url

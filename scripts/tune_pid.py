@@ -131,18 +131,18 @@ def _tune_aircraft_search(
         )
 
     def score(candidate):
-        pid_mod._gains_cache = {**all_gains, gains_key: candidate}
-        try:
-            return float(
-                np.mean(
-                    [
-                        np.sum(rollout(spec, params, pid_policy(spec), s)[2])
-                        for s in seed_list
-                    ]
+        with pid_mod.gains_from({**all_gains, gains_key: candidate}):
+            try:
+                return float(
+                    np.mean(
+                        [
+                            np.sum(rollout(spec, params, pid_policy(spec), s)[2])
+                            for s in seed_list
+                        ]
+                    )
                 )
-            )
-        except Exception:
-            return -np.inf
+            except Exception:
+                return -np.inf
 
     best, best_score = start, score(start)
     if verbose:
@@ -160,7 +160,6 @@ def _tune_aircraft_search(
                     best, best_score = cand, sc
                     if verbose:
                         print(f"    {'.'.join(path):22s} x{f:<4} -> {sc:.2f}")
-    pid_mod._gains_cache = all_gains
     if verbose:
         print(f"  best return {best_score:.2f}")
     which = (

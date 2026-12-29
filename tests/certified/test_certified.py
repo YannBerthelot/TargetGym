@@ -15,7 +15,7 @@ Contract:
   every scenario runs on the same seeds. With
   ``seeds``, ``"mc"`` runs exactly those seeds, so on a v1 record's seeds it
   is the record.
-- ``certified.gap(task, policy, plant)`` is the value on the plant less the
+- ``certified.gap(task, policy, plant=plant)`` is the value on the plant less the
   value on the design model, paired seed for seed.
 - Policies run compiled; one that runs on the host takes ``"mc"`` or
   ``"seed_set"`` only (tests/certified/test_host_policies.py).
@@ -213,7 +213,7 @@ def test_a_plant_equal_to_the_design_has_no_gap_beyond_float32_rounding(method):
     # N the window's steps (the reasoning is in test_evaluator.py's twin).
     same = certified.Plant(REGISTRY["cstr"].make_env(), lambda params: params)
     ref = tg.make_reference("cstr")
-    g = certified.gap("cstr", ref, same, "normal", method=method, episodes=64)
+    g = certified.gap("cstr", ref, "normal", plant=same, method=method, episodes=64)
     v = certified.value("cstr", ref, "normal", method=method, episodes=64)
     bound = int(ref.params("normal").max_steps_in_episode) * 2.0**-24 * v.mean
     assert abs(g.mean) <= bound and g.se <= bound

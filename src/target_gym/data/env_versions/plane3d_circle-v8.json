@@ -1,5 +1,5 @@
 {
-  "fingerprint": "4f749f94dfb00fbe",
-  "note": "New version in the aircraft v2 batch (2026-12-25, research-grade audit tasks-aircraft-1, -3, -7, -8, -9; owner: fix frozen-task flaws now as new versions). What moved is in the env's PHYSICS.md, 'The aircraft v2 batch'. patrol, patrol_range_bearing and formation move only because their compiled programs carry the airliner lead's new TECS constants (identity proof aircraft-v2-hornet refused); their plant's reset and first five steps are bit-identical on the test params.",
-  "stamped": "2026-12-25T23:29:04+00:00"
+  "fingerprint": "466a6d8fec9fd6c6",
+  "note": "Unreleased (not in 0.9.0), re-stamped in place after merging int/amendment3's digest-v2 (16687168: every name in the source digest hashed), which moved the fingerprint of every version this branch adds; the aircraft v2 batch's own changes are the earlier notes'",
+  "stamped": "2026-12-29T17:32:03+00:00"
 }

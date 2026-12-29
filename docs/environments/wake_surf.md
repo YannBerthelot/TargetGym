@@ -19,7 +19,7 @@ env, params = tg.make("wake_surf")
 | Observation space | `Box((26,))` |
 | Tracked variable(s) | distance across the wake (m) |
 | Episode length | 1800 steps of 1 s (30 min) |
-| Cite as | `wake_surf-v5` |
+| Cite as | `wake_surf-dev5`, with the package version |
 | Status | Under review, not scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/patrol/PHYSICS.md) |
 

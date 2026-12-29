@@ -1,5 +1,5 @@
 {
-  "fingerprint": "ad14e1d5a036b93a",
-  "note": "Unreleased (not in 0.9.0), re-stamped in place on fix/aircraft-v2: TECS engages at the flight test's trim pitch (1036b518), plane_sine's 160 m sinusoid (48c88326), plane_sine's rho and c_hold kept from -v7 until issue 479",
-  "stamped": "2026-12-29T17:30:14+00:00"
+  "fingerprint": "77c2eae98abbbffe",
+  "note": "Unreleased (not in 0.9.0), re-stamped in place after merging int/amendment3's digest-v2 (16687168: every name in the source digest hashed), which moved the fingerprint of every version this branch adds; the aircraft v2 batch's own changes are the earlier notes'",
+  "stamped": "2026-12-29T17:32:03+00:00"
 }

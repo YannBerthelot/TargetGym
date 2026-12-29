@@ -182,10 +182,10 @@ nav:
       - Energy:
           - environments/wind_turbine.md
           - environments/battery.md
-  # The results page of the protocol before v1 (scripts/generate_baseline_table.py)
-  # is still built, for the README's chart and old links, but it is out of the
-  # nav while it holds no scored row: each card gives the v1 results.
+  # The results page (scripts/generate_baseline_table.py, built by docs/hooks.py)
+  # opens on the scored suite's v1 rows; it leaves the nav if it holds none.
   - Results:
+      - Baseline results: baseline-results.md
       - RL protocol: rl-protocol.md
       - RL results: rl-baselines.md
   - Background:

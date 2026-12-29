@@ -6,9 +6,11 @@ lines are built from: the catalogue's entries (``catalogue``, every field but
 the source text), the hidden environment's source (``hidden``, the modules of
 ``transfer/hidden`` the catalogue imports, comments and docstrings aside), the
 generic operators and the plant wrapper every task shares (``operators``,
-``transfer/perturbations.py`` and ``transfer/plants.py``, by the same rule)
-and the frozen reference (``reference``, ``data/reference/<task>.json``
-without its commit and date). A frozen task's record also stores its v1 manifest's
+``transfer/perturbations.py`` and ``transfer/plants.py``, by the same rule),
+the frozen reference (``reference``, ``data/reference/<task>.json``
+without its commit and date) and the task's environment version (``env``,
+``EnvSpec.version``, which a behaviour change bumps: a task with no v1 freeze
+has no manifest to say its environment moved). A frozen task's record also stores its v1 manifest's
 parts (``v1_parts``). :func:`stale` names the parts the tree no longer
 matches: such a record describes other plants or another reference.
 
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import functools
 import hashlib
 import json
 import pathlib
@@ -42,6 +45,57 @@ def load(task: str) -> dict | None:
     """``task``'s transfer record, None if it has none."""
     path = DATA / "transfer" / f"{task}.json"
     return json.loads(path.read_text()) if path.is_file() else None
+
+
+#: The most blocks a record keeps per scenario value: past it, MC's episodes
+#: are kept as the means of equal runs of consecutive episodes.
+RECORD_BLOCKS = 16
+
+
+def _kept(blocks) -> list[float]:
+    """``blocks`` in the most groups that divide them, at most
+    ``RECORD_BLOCKS``, group ``j`` the mean of blocks ``i = j mod n`` (the
+    stride ``certified`` aligns MC and seed-set values by, so a fresh run
+    pairs with the record's groups), each mean to ten significant digits."""
+    b = [float(x) for x in blocks]
+    n = max(d for d in range(1, min(len(b), RECORD_BLOCKS) + 1) if len(b) % d == 0)
+    return [float(f"{sum(b[j::n]) / len(b[j::n]):.10g}") for j in range(n)]
+
+
+def row(v, blocks: bool = False) -> dict:
+    """A ``certified.Value`` as a record stores it, each scenario's beside
+    it with the weights the suite gave them; with ``blocks`` each
+    scenario's blocks too (:func:`_kept`), so a value read back pairs with a
+    fresh run on the same seed, scenario by scenario."""
+    out = {"mean": v.mean, "se": v.se, "trip_rate": v.trip_rate}
+    out["episodes"], out["method"] = v.episodes, v.method
+    if v.sample_se is not None:  # seed_set: se 0 on its seeds, this as an estimate
+        out["sample_se"] = v.sample_se
+    if v.df is not None:
+        out["df"] = int(v.df)
+    if v.scenarios:
+        out["scenarios"] = {s: row(x, blocks) for s, x in v.scenarios.items()}
+        if v.weights:  # so a suite read back pairs scenario by scenario
+            out["weights"] = {s: float(w) for s, w in v.weights.items()}
+    elif blocks and v.blocks is not None:
+        out["blocks"] = _kept(v.blocks)
+    return out
+
+
+def value(r: dict, method: str | None = None):
+    """A record's row (:func:`row`) as a ``certified.Value``; ``method`` where
+    a row written before rows kept their method has none."""
+    from target_gym import certified
+
+    scenarios = r.get("scenarios")
+    return certified.Value(
+        r["mean"], r["se"], r["episodes"], r.get("method", method),
+        scenarios=None if scenarios is None
+        else {s: value(x, method) for s, x in scenarios.items()},
+        trip_rate=r.get("trip_rate"), sample_se=r.get("sample_se"), df=r.get("df"),
+        blocks=None if "blocks" not in r else tuple(r["blocks"]),
+        weights=r.get("weights"),
+    )  # fmt: skip
 
 
 def _digest(obj) -> str:
@@ -72,7 +126,7 @@ def _file(module: str) -> str:
     return module.replace(".", "/")
 
 
-def _imports(source: str, module: str, package: bool) -> set[str]:
+def _imports(source: str, module: str, package: bool, follow=_FOLLOW) -> set[str]:
     """The modules under ``_FOLLOW`` that ``module``'s ``source`` imports,
     anywhere in it (a catalogue imports its hidden class inside a function)."""
     parent = module if package else module.rpartition(".")[0]
@@ -88,7 +142,7 @@ def _imports(source: str, module: str, package: bool) -> set[str]:
             names = [base] + [f"{base}.{a.name}" for a in node.names]
         else:
             continue
-        out |= {n for n in names if n.startswith(_FOLLOW)}
+        out |= {n for n in names if n.startswith(follow)}
     return out
 
 
@@ -96,7 +150,15 @@ def hidden_sources(task: str, read: Callable[[str], str | None]) -> dict[str, st
     """``{path: source}`` of each ``transfer/hidden`` module ``task``'s
     catalogue imports, directly or through the modules it imports; ``read``
     returns a file's text under ``src`` (None if absent)."""
-    seen, todo, out = set(), [f"target_gym.transfer.catalogues.{task}"], {}
+    return module_sources([f"target_gym.transfer.catalogues.{task}"], _FOLLOW,
+                          ("target_gym.transfer.hidden",), read)  # fmt: skip
+
+
+def module_sources(roots, follow, keep, read) -> dict[str, str]:
+    """``{path: source}`` of the modules under ``keep`` that ``roots`` are or
+    import, directly or through modules under ``follow``; ``read`` returns a
+    file's text under ``src`` (None if absent)."""
+    seen, todo, out = set(), list(roots), {}
     while todo:
         module = todo.pop()
         if module in seen:
@@ -109,10 +171,64 @@ def hidden_sources(task: str, read: Callable[[str], str | None]) -> dict[str, st
                 break
         else:
             continue  # a name imported from a module, not a module
-        if module.startswith("target_gym.transfer.hidden"):
+        if module.startswith(tuple(keep)):
             out[path] = text
-        todo += sorted(_imports(text, module, package) - seen)
+        todo += sorted(_imports(text, module, package, tuple(follow)) - seen)
     return out
+
+
+# --- the lines a claim is about -------------------------------------------------
+
+#: The shared expert and planner code.
+_EXPERTS = "target_gym.experts"
+#: The scripts file that builds the observation-only MPC line.
+_MPC_SCRIPT = "scripts/record_v1.py"
+
+
+@functools.lru_cache
+def _package(task: str) -> str:
+    """The package of ``task``'s environment, ``target_gym.<...>``."""
+    from target_gym import registry
+
+    return type(registry.get(task).make_env()).__module__.rsplit(".", 1)[0]
+
+
+def _read_script(path: str) -> str | None:
+    file = SRC.parent / path
+    return file.read_text() if file.is_file() else None
+
+
+def expert_digest(task: str, read: Callable[[str], str | None]) -> str:
+    """The fingerprint of ``task``'s expert: its package's ``experts`` module
+    and the ``target_gym.experts`` modules it reaches, with the task's stored
+    gains at each noise level; the plant's physics aside (re-audit round 4,
+    item 2)."""
+    from target_gym import provenance
+
+    own = f"{_package(task)}.experts"
+    code = module_sources(
+        [own, f"{_EXPERTS}.pid"], (_EXPERTS, own), (_EXPERTS, own), read
+    )
+    gains = {}
+    for level in provenance.GAIN_LEVELS:
+        path = provenance.gains_path(level).relative_to(SRC).as_posix()
+        text = read(path)
+        gains[str(level)] = None if text is None else json.loads(text).get(task)
+    return _digest({"code": hidden_digest(code), "gains": gains})
+
+
+def mpc_digest(task: str, read, read_script) -> str:
+    """The fingerprint of ``task``'s observation-only MPC line: the planner
+    (``target_gym.experts``), the task's builder (``target_gym.observing`` or
+    its package's ``oracle``) and the script that builds the line."""
+    pkg = _package(task)
+    follow = (_EXPERTS, "target_gym.observing", f"{pkg}.oracle")
+    roots = [f"{_EXPERTS}.mpc", f"target_gym.observing.{task}", f"{pkg}.oracle"]
+    code = module_sources(roots, follow, follow, read)
+    script = read_script(_MPC_SCRIPT)
+    if script is not None:
+        code = {**code, _MPC_SCRIPT: script}
+    return hidden_digest(code)
 
 
 def hidden_digest(sources: dict[str, str]) -> str:
@@ -157,12 +273,23 @@ def parts(task: str) -> dict:
         if task in plants._REGISTERED
         else hidden_digest(hidden_sources(task, _read))
     )
+    from target_gym import registry
+
     return {
         "catalogue": catalogue_digest(entry_fields(catalogue(task))),
         "hidden": hidden,
         "operators": operators_digest({path: _read(path) for path in OPERATORS}),
         "reference": reference_digest(_read(f"target_gym/data/reference/{task}.json")),
+        "env": f"{task}-v{registry.get(task).version}",
+        "test_seed": plants.TEST_SEED,
+        "expert": expert_digest(task, _read),
+        "mpc": mpc_digest(task, _read, _read_script),
     }
+
+
+#: A part's value in a record stored before the part existed: every record
+#: before ``test_seed`` ran on the one test seed the split had (afb88e3d).
+_UNSTORED = {"test_seed": 1485577074}
 
 
 def _manifest_parts(task: str) -> dict | None:
@@ -170,11 +297,13 @@ def _manifest_parts(task: str) -> dict | None:
     return json.loads(path.read_text())["parts"] if path.is_file() else None
 
 
-def stale(task: str, record: dict | None = None) -> list[str]:
+def stale(task: str, record: dict | None = None, *, manifest: bool = True) -> list[str]:
     """The parts of ``task``'s record (``load``'s, or ``record``) that the
     tree no longer matches: each of ``transfer_parts`` (``"transfer_parts"``
     itself when the record has none), and ``"v1_parts"`` when the task's v1
-    manifest differs from the parts the record was run on."""
+    manifest differs from the parts the record was run on, by name. A study
+    (``manifest=False``) stores no v1 parts and is checked on its transfer
+    parts alone."""
     record = load(task) if record is None else record
     if record is None:
         raise KeyError(f"{task} has no transfer record")
@@ -182,12 +311,12 @@ def stale(task: str, record: dict | None = None) -> list[str]:
     out = (
         ["transfer_parts"]
         if stored is None
-        else [k for k, v in parts(task).items() if stored.get(k) != v]
+        else [k for k, v in parts(task).items() if stored.get(k, _UNSTORED.get(k)) != v]
     )
-    manifest = _manifest_parts(task)
-    if manifest is not None and record.get("v1_parts") != manifest:
+    v1 = _manifest_parts(task) if manifest else None
+    if v1 is not None and record.get("v1_parts") != v1:
         out.append("v1_parts")
-    return out
+    return sorted(out)
 
 
 # --- the catalogue as a page states it -----------------------------------------
@@ -317,6 +446,92 @@ def _tripping(plants: list[dict]) -> str:
     return f"{len(rates)} of {len(plants)}, in {span} % of episodes"
 
 
+def worst_trips(line: dict) -> dict:
+    """A recorded line's worst trip rate by plant and scenario
+    (``stats.worst_trips``), the plant by its index."""
+    from target_gym.transfer import stats
+
+    rows = [p["value"].get("scenarios") or {None: p["value"]} for p in line["plants"]]
+    rates = [{s: x.get("trip_rate") for s, x in r.items()} for r in rows]
+    worst = stats.worst_trips(rates)
+    if worst["plant"] is not None:
+        worst["plant"] = line["plants"][worst["plant"]]["index"]
+    return worst
+
+
+def _worst_trips(t: dict) -> str:
+    if not t["worst"]:
+        return "none"
+    return f"{_rate(t['worst'])} % on plant {t['plant']} in `{t['scenario']}`"
+
+
+def _interval(e: dict) -> str:
+    return f"[{share(e['low'])}, {share(e['high'])}]"
+
+
+def _savings(record: dict) -> list[str]:
+    """The table of each line's saving over the reference, per split and
+    level, from a record merged with them (transfer v2); none before."""
+    from target_gym.transfer import stats
+
+    rows, last = [], None
+    for split in ("dev", "test"):
+        for level in sorted(record["splits"].get(split, {}), key=int):
+            for name, line in sorted(record["splits"][split][level].items()):
+                if not isinstance(line.get("saving"), dict):
+                    continue
+                last = line
+                f, m = line["saving"], line["saving_median"]
+                w, c = line["saving_worst"], line["saving_conditional"]
+                rows.append(
+                    f"| {split} | {level} | `{name}` | {share(f['mean'])} "
+                    f"{_interval(f)} | {_interval(c)} | {share(m['median'])} "
+                    f"{_interval(m)} | {share(w['saving'])} on plant {w['plant']} "
+                    f"| {_shared(line)} |"
+                )
+    if not rows:
+        return []
+    m, w = last["saving_median"], last["saving_worst"]
+    return [
+        "",
+        "### The lines against the reference",
+        "",
+        "A line's saving on a plant is one less its cost over the reference's "
+        "on that plant, on the same random numbers. The mean over the plants "
+        "has a 95 % Student t interval over the plants, for the family the "
+        "plants are drawn from; the conditional interval carries the Monte "
+        "Carlo error alone, for these plants. The median plant's interval runs "
+        "between order statistics and covers the family's median with "
+        f"probability {100 * m['coverage']:.0f} %. The worst plant's saving lies "
+        f"at or below the family's {100 * w['quantile']:.0f} % quantile with "
+        f"probability {100 * w['confidence']:.0f} %.",
+        "",
+        "The t interval takes the plants' savings as roughly normal over the "
+        "family, and the median and worst-plant statements take the plants' "
+        "estimates as independent. The last column is the noise the plants "
+        "share through their common seeds against the spread between the "
+        f"plants (c / s2): above {stats.SHARED_FLAG} (marked *) the two "
+        "statements are approximate, and a value marked <= is a bound from "
+        "records without aligned blocks. A row marked saturated has three or "
+        "more plants on one saving, where the t interval is not reliable and "
+        "the median plant's interval is the figure to read.",
+        "",
+        "| Split | Level | Line | Mean saving | Conditional on these plants "
+        "| Median plant | Worst plant | Shared noise (c / s2) |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        *rows,
+    ]
+
+
+def _shared(line: dict) -> str:
+    """A line's shared-noise fraction, its flags and saturation, for a page."""
+    sh = line.get("shared") or {}
+    f = sh.get("fraction")
+    text = "n/a" if f is None else f"{'<= ' if sh.get('bound') else ''}{f:.2f}"
+    text += " *" if sh.get("flag") else ""
+    return text + ("; saturated" if line.get("saturated") else "")
+
+
 def _methods(record: dict) -> str:
     methods = record.get("methods")
     if not methods:
@@ -329,6 +544,17 @@ def _methods(record: dict) -> str:
     if len(groups) == 1:
         return f"`{next(iter(groups))}`"
     return "; ".join(f"`{m}` on {', '.join(ss)}" for m, ss in groups.items())
+
+
+def _no_nothing(task: str, named: list[str]) -> list[str]:
+    """Why a record has no ``nothing`` line, when its env has no initial
+    action for the line to hold."""
+    from target_gym import registry
+
+    if "nothing" in named or hasattr(registry.get(task).make_env(), "initial_action"):
+        return []
+    return ["", f"The record has no `nothing` line: {task}'s environment defines "
+            "no initial action for the line to hold."]  # fmt: skip
 
 
 def section(task: str, record: dict | None = None) -> str:
@@ -370,7 +596,7 @@ def section(task: str, record: dict | None = None) -> str:
         "",
         "### The reference on the plants",
         "",
-        "| Split | Level | Median gap | Worst plant's gap | Mean trip rate "
+        "| Split | Level | Median gap | Worst plant's gap | Worst trip rate "
         "| Plants that trip |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
@@ -379,22 +605,41 @@ def section(task: str, record: dict | None = None) -> str:
             ref = record["splits"][split][level]["reference"]
             out.append(
                 f"| {split} | {level} | {share(ref['gap_median'] / base)} "
-                f"| {share(ref['gap_worst'] / base)} | {_rate(ref['trip_rate'])} % "
-                f"| {_tripping(ref['plants'])} |"
+                f"| {share(ref['gap_worst'] / base)} "
+                f"| {_worst_trips(worst_trips(ref))} | {_tripping(ref['plants'])} |"
             )
+    out += [
+        "",
+        "Test-split figures are exploratory until the confirmation on a fresh "
+        "test seed ([the track page](../transfer-track.md#the-test-results-are-"
+        "exploratory-for-now)).",
+    ]
     gates = record.get("gates")
     if gates:
         beaten = ", ".join(f"`{n}`" for n in gates["nulls_beating_reference_at_median"])
+        verdict = "passes" if gates["trips_pass"] else "fails"
+        if "reference_trips" in gates:  # transfer v2: the worst scenario
+            t = gates["reference_trips"]
+            trips = (
+                "trips on no episode"
+                if not t["worst"]
+                else f"trips on {_rate(t['worst'])} % of `{t['scenario']}`'s "
+                f"episodes on plant {t['plant']}"
+            )
+            trips += ", its worst plant in its worst scenario"
+        else:
+            trips = (
+                f"trips on {_rate(gates['reference_trip_rate_worst_plant'])} % of "
+                "episodes on its worst plant"
+            )
         out += [
             "",
             "The gates, on the level 1 dev plants, reported and never tuned: the "
-            "reference trips on "
-            f"{_rate(gates['reference_trip_rate_worst_plant'])} % of episodes on "
-            f"its worst plant, against 1 in 30 allowed "
-            f"({'passes' if gates['trips_pass'] else 'fails'}); null policies that "
-            f"beat it at the median plant: {beaten or 'none'} "
+            f"reference {trips}, against 1 in 30 allowed ({verdict}); null "
+            f"policies that beat it at the median plant: {beaten or 'none'} "
             f"({'passes' if gates['nulls_pass'] else 'fails'}).",
         ]
+    out += _savings(record)
     named = sorted(record["splits"]["dev"]["1"])
     elsewhere = {
         n
@@ -404,6 +649,7 @@ def section(task: str, record: dict | None = None) -> str:
         for n in lines
     }
     only = [n for n in named if n not in elsewhere]
+    out += _no_nothing(task, named)
     out += [
         "",
         "Lines in the record: "

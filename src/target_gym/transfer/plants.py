@@ -28,6 +28,8 @@ from __future__ import annotations
 import dataclasses
 import functools
 import importlib
+import json
+import pathlib
 import zlib
 from types import SimpleNamespace
 from typing import NamedTuple
@@ -55,8 +57,18 @@ from target_gym.transfer.perturbations import (
 DEV_SEED = 20261202
 #: The test split's seed, drawn from the OS random source and fixed. It is
 #: public like everything here: develop on ``dev`` plants, report on ``test``
-#: plants.
-TEST_SEED: int | None = 1485577074
+#: plants. The seed is data (``data/transfer/confirmation/test_seed.json``), outside the
+#: operators' fingerprint, so the confirmation's new seed leaves the frozen
+#: operators unchanged; records store the seed as a part of its own.
+TEST_SEED: int | None = json.loads(
+    (
+        pathlib.Path(__file__).parents[1]
+        / "data"
+        / "transfer"
+        / "confirmation"
+        / "test_seed.json"
+    ).read_text()
+)["seed"]
 #: Plants a split holds at each level.
 N_PLANTS = 8
 LEVELS = (0, 1, 2, 3)
@@ -179,6 +191,8 @@ def _moved(x, entry, level: int, u: float):
         out = x * (1.0 + v) if entry.op == "scale" else x + v
     dtype = np.asarray(x).dtype
     if np.issubdtype(dtype, np.integer):
+        if isinstance(out, jax.core.Tracer):  # a draw inside jit or vmap
+            return jnp.round(out).astype(jnp.int32 if isinstance(x, int) else dtype)
         out = np.round(out)
         return int(out) if isinstance(x, int) else np.asarray(out).astype(dtype)
     return out
@@ -262,17 +276,26 @@ def make_plant(
     if type(params) in _DESIGN:
         raise ValueError("these params are a plant's already")
     u = {e.name: _draw(e, seed, task, index) for e in carried}
+    p = _with_memory(type(inner.default_params))(**_fields(params), transfer={})
+    p = _realised(p, carried, level, u)
+    return PlantEnv(inner, carried, p, (task, split, carried, type(inner))), p
+
+
+def _realised(p, carried, level: int, u: dict):
+    """Plant params ``p`` (at the design values) with ``carried``'s values at
+    ``level`` for the uniforms ``u``, by entry name: numbers from a host
+    draw, arrays from a traced one (``transfer.randomized``)."""
     generic = {
         e.name: jnp.float32(e.value(level, u[e.name]))
         for e in carried
         if e.op not in FIELD_OPS
     }
-    p = _with_memory(type(inner.default_params))(**_fields(params), transfer=generic)
+    p = p.replace(transfer=generic)
     for e in carried:
         if e.op in FIELD_OPS and e.magnitude[level] != 0:
             moved = _moved(getattr(p, e.target), e, level, u[e.name])
             p = p.replace(**{e.target: moved})
-    return PlantEnv(inner, carried, p, (task, split, carried, type(inner))), p
+    return p
 
 
 def apply(plant: PlantId, params):

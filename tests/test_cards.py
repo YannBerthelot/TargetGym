@@ -524,3 +524,78 @@ def test_a_card_says_a_published_rung_is_the_shipped_expert(tmp_path):
     assert "also the shipped expert, `tg.make_expert`" in published
     assert "differs from the shipped expert" not in published
     assert "differs from the shipped expert" in recipe
+
+
+def _with_learned_lines(recorded, settings: dict) -> None:
+    """``recorded``'s record with a PPO and a SAC line whose training records
+    ``settings``, by algorithm, and stamps no recipe, as the 0.9.0 records do."""
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    machine = {"cpu": "x86_64", "cores": 48, "jax": "0.11.2", "backend": "cpu"}
+    for key, algorithm in (("ppo", "PPO"), ("sac", "SAC")):
+        rec["lines"][key] = _line(-2.0, -3.0, -1.0, PER["nothing"])
+        rec["lines"][key]["training"] = {
+            "algorithm": algorithm, "library": "ajax", "version": "0.5.0",
+            "runs": 30, "steps": 204_800, "training_seconds": 99.0,
+            "machine": machine, "settings": settings[algorithm],
+        }  # fmt: skip
+    path.write_text(json.dumps(rec))
+
+
+def test_a_card_says_how_an_unstamped_learned_line_was_trained(recorded, tmp_path):
+    """Contract (audit rl-api-1 and rl-api-3, the owner's approval of the
+    recommended answers, 2026-12-25): until the learned lines are recorded by
+    the next recipe, a card says how they trained. A record that stamps no
+    recipe ran target_gym.learned's 0.9.0 recipe: tg.make's single default
+    configuration, whole episodes with no edge charge, gamma 0.99, agent seeds
+    0 to 29. Each line's normalisation is its recorded settings, and Ajax
+    0.5.0's defaults (neither) where the settings are empty."""
+    plain = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "preliminary slice" not in plain
+    both = {"normalize_observations": True, "normalize_rewards": True}
+    _with_learned_lines(recorded, {"PPO": both, "SAC": {}})
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "preliminary slice, not a protocol result" in text
+    assert "`tg.make`'s single default configuration" in text
+    assert "no edge charge" in text and "gamma 0.99" in text
+    assert "agent seeds 0 to 29" in text
+    assert "PPO normalised observations and rewards" in text
+    assert "SAC normalised neither" in text
+
+
+#: A learned run's recipe as ``learned.train`` stamps it from the next record
+#: (rl-stream, 2026-12-26): the training environment in three strings, gamma in
+#: the settings with where it came from, and the agent seeds.
+RECIPE = {
+    "environment": {
+        "scenarios": "the score's weights, one draw per episode",
+        "reward": "measured",
+        "window": "scored, with its edge charge",
+    },
+    "gamma_basis": "fallback",
+    "agent_seeds": list(range(10, 40)),
+}
+
+
+def test_a_card_says_the_recipe_a_learned_line_stamps(recorded, tmp_path):
+    """Contract (rl-stream, 2026-12-26): a run that stamps its recipe has its
+    environment, its gamma and where that gamma came from, and its agent seeds
+    on the card, and is not called a preliminary slice. A fallback gamma says
+    it is a fallback, so the card does not present it as a measured rule."""
+    both = {"normalize_observations": True, "normalize_rewards": True}
+    _with_learned_lines(
+        recorded, {"PPO": both | {"gamma": 0.99}, "SAC": both | {"gamma": 0.99}}
+    )
+    path = recorded / f"{TASK}.json"
+    rec = json.loads(path.read_text())
+    for key in ("ppo", "sac"):
+        rec["lines"][key]["training"] |= RECIPE
+    path.write_text(json.dumps(rec))
+    text = cards.card(TASK, INPUTS, records=recorded, manifests=tmp_path / "none")
+    assert "preliminary slice" not in text
+    assert "the score's weights, one draw per episode" in text
+    assert "reward: measured" in text
+    assert "window: scored, with its edge charge" in text
+    assert "gamma is 0.99, a fallback" in text
+    assert "agent seeds 10 to 39" in text
+    assert "SAC normalised observations and rewards" in text

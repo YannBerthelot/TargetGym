@@ -40,8 +40,8 @@ def my_policy(obs):  # your controller: observation in, action out
 
 report = transfer.evaluate("cstr", my_policy, scenario="normal", method="mc", episodes=4)
 print(f"median plant: {report['median']:.4f} a step, gap {report['gap_median']:+.4f}")
-saving, low, high = report["saving"]
-print(f"saving over the reference: {saving:+.1%} [{low:+.1%}, {high:+.1%}]")
+s = report["saving"]  # over the family of dev plants, with a 95 % t interval
+print(f"saving over the reference: {s.mean:+.1%} [{s.low:+.1%}, {s.high:+.1%}]")
 ```
 
 `my_policy` can be anything `certified.value` takes: `policy(obs) ->
@@ -69,10 +69,15 @@ and level, is not stale (`transfer.report.stale`) and was run on your call's
 method, episodes, replicates and seed (a call naming none of the four takes the
 record's): `report["reference_source"]` is then `"record"`. Otherwise the reference runs
 too, on your call's settings, as in the example above (`reference="run"`
-forces that, `reference=None` leaves it out).
+forces a fresh run, `reference=None` leaves the reference out). The reference always runs on
+the method each scenario of your policy ran on, so the two pair on the same
+points: a policy run on the host takes plain Monte Carlo, so on a task
+recorded under RQMC the reference runs again on Monte Carlo rather than
+being read from the record. A record keeps each split and level's design
+run, the run each plant's gap at that split and level is paired with.
 
 A policy wrapped in `FullState` reads the plant's true state, past every
-instrument error a hidden plant carries, so `evaluate` refuses it unless you
+instrument error a hidden plant carries, so `evaluate` refuses such a policy unless you
 pass `oracle=True`; the report's `reads_state` then says so.
 
 `transfer.evaluate` builds on two calls you can use on their own:
@@ -85,20 +90,92 @@ from target_gym import certified, transfer
 policy = tg.make_reference("cstr")          # your policy goes here
 plant_id = transfer.list_plants("cstr", split="dev", level=1)[0]
 hidden = transfer.plant(plant_id)
-gap = certified.gap("cstr", policy, hidden, "normal", episodes=16, method="mc")
+gap = certified.gap("cstr", policy, "normal", plant=hidden, episodes=16, method="mc")
 print(f"cost on the plant less on the model: {gap.mean:+.4f} +- {gap.se:.4f}")
 ```
 
 `certified.gap` runs each episode on the plant and on the design model with the
 same random numbers, so the difference is measured far more precisely than
-either value alone. A positive gap is cost the model error added.
+either value alone. A gap mixes what the plant costs any controller with what
+the policy loses on the plant. On wind_turbine's dev plants the tower is stiffer and
+better damped than the model's, so every gap there is negative, whatever the
+policy. Read a gap as the plant's difficulty, and compare controllers by each
+controller's saving on the same plant.
 
 `transfer.evaluate`'s report gives, per plant (`report["plants"]`), your
-policy's value, its gap to the design model and its saving over the reference
-controller on the same plant. Over the plants, it gives the median, the worst
-plant (`report["worst"]`, the worst decile of eight), the same two for the
-gap, the mean trip rate, and the saving on the summed values with its
-interval. Use `dev` plants to develop, and report `test` plants.
+policy's value, your policy's gap to the design model, the reference's value
+and gap, and your saving over the reference on that plant (`row["saving"]`):
+one less your cost over the reference's, paired on the same random numbers,
+with the saving's standard error and degrees of freedom. Over the plants the
+report gives the saving four ways:
+
+- `report["saving"]`, the headline: the mean over the plants with a 95 %
+  Student t interval for the family of plants the split draws at that level
+  (`mean`, `se`, `df`, `low`, `high`). The headline's error is the spread
+  between the plants over the number of plants plus the Monte Carlo noise
+  the plants share, since every plant runs the same seeds
+  (`certified.across`). The degrees of freedom are Welch-Satterthwaite's for
+  those two parts: 7 where the spread dominates, falling toward the blocks'
+  degrees of freedom where the shared noise does. Where the plants share
+  only part of the Monte Carlo noise, the headline interval can come out a few
+  percent narrower than the conditional one below
+  ([certified evaluation](certified-evaluation.md));
+- `report["saving_conditional"]`: the same mean with the Monte Carlo error
+  alone, for these eight plants (`certified.combine`);
+- `report["saving_median"]`: the median plant's saving, with an interval
+  between the second and seventh plants' savings that covers the family's
+  median with probability 0.93;
+- `report["saving_worst"]`: the lowest saving and the plant holding the
+  lowest saving. The lowest of eight lies at or below the family's lower quartile with
+  probability 0.9.
+
+Each interval rests on an assumption the report checks. The t interval takes
+the plants' savings as roughly normal over the family: `report["saturated"]`
+is True where three or more plants share one saving (within 0.001), and
+there the median plant's interval is the figure to read. The median and
+worst-plant statements take the plants' estimates as independent, yet every
+plant runs the same seeds: `report["shared"]["fraction"]` is the noise the
+plants share against the spread between the plants
+(`certified.across_parts`), and
+`report["shared"]["flag"]` marks a fraction above 0.25, where the two
+statements are approximate. A fraction from values without aligned blocks
+is a bound (`report["shared"]["bound"]`).
+
+The report also gives your value at the median plant and on the worst of the
+eight (`report["median"]`, `report["worst"]`), the same two for the gap, the
+mean trip rate, and the worst trip rate with the plant and scenario where the
+worst rate occurs (`report["trips"]`). Where the reference costs exactly 0
+on a plant, no saving over the reference is defined: that plant's saving and
+the six figures over the plants (`saving`, `saving_conditional`,
+`saving_median`, `saving_worst`, `shared`, `saturated`) are None, and
+`report["saving_note"]` says why (boiler_drum's low_load, where the
+reference often runs at no cost). Use `dev` plants to develop, and report `test` plants.
+
+## Training on randomised plants
+
+The eight dev plants are a fixed set to develop and choose on. To train a
+policy across the errors a plant family carries, draw as many plants as you
+like from the dev split's catalogue: `transfer.randomized` gives a plant
+environment and a sampler that runs inside `jax.jit` and `jax.vmap`.
+
+```python
+import jax
+
+from target_gym import transfer
+
+env, sample, _ = transfer.randomized("cstr", level=1)
+keys = jax.random.split(jax.random.PRNGKey(0), 64)
+params = jax.vmap(sample)(keys)  # 64 fresh plants, spread as the dev plants
+obs, state = jax.vmap(env.reset)(keys, params)
+print(obs.shape)  # (64, observation size): one environment per plant
+```
+
+Each sample draws every dev entry at the level you name, by the law the dev
+plants follow, so a sampled plant can land anywhere a dev plant could. An
+error class only the test split carries is never drawn: a policy trained on
+samples has seen none of the test plants' held-out errors, and the test
+plants stay a fair report. `randomized(task, level, params=...)` perturbs a
+scenario's params in place of the scored ones, as `make_plant` does.
 
 ## The plants
 
@@ -108,27 +185,37 @@ interval. Use `dev` plants to develop, and report `test` plants.
   (a few ulps of an episode's cost), since the plants and the design compile
   as two programs. Report a curve over levels
   1 to 3 rather than one level.
-- **Splits.** Each split holds eight plants per level, drawn from its seed:
+- **Splits.** Each split holds eight plants per level, drawn from the split's seed:
   `dev` from 20261202, `test` from 1485577074. `test` also holds at least one
   kind of error `dev` lacks, so tuning to the `dev` plants does not carry over
-  for free. On the reactor that class is the boration valve's dead band (1, 5
-  and 8 % of span, sourced), so its test plants cost much more than its dev
-  plants: the reference's median gap is +212 % at level 3, and +356 % on the
-  worst plant. That is by design, an error class held out from `dev`.
+  for free. On the reactor that class is the dead band of the dilution and
+  boration valves (1, 5 and 8 % of each valve's stroke, sourced). In the v2
+  record, where each valve has a band of the valve's own, the reference's
+  test-plant median gap is +13.5 % at level 3, and +26.7 % on the worst
+  plant. The fall from +212 % before v2 comes from the plant, not from the
+  controller: before v2 one dead band sat on the signed command of both
+  valves, so a zero command could hold a valve open by up to half the band,
+  a standing dilution, while v2's `split_dead_band` closes each valve at a
+  zero command. An ablation of the reference on the level-3 test plants
+  (exploratory, 2026-12-27) gives the two v2 changes apart: the one band
+  put back alone gives a median gap of +208 %, while v2's other change,
+  actuators acting on the clipped command, left out alone gives +13.7 %,
+  the same as v2 (+13.7 % on that run). The dead band is the whole of the
+  fall.
 - **The test plants are public, and held out by convention.** Both seeds are
-  in the package, so anyone can rebuild every plant: that is what makes a
-  result reproducible. They are not a secret. Tune and choose on `dev` only,
+  in the package, so anyone can rebuild every plant: the public seeds are what
+  make a result reproducible. The seeds are not a secret. Tune and choose on `dev` only,
   report `test` once, and never let a policy read a plant's parameters.
-- **What differs.** Each task's catalogue (`transfer.catalogue(task)`) lists its
-  errors, each with its magnitude per level and its source:
+- **What differs.** Each task's catalogue (`transfer.catalogue(task)`) lists the task's
+  errors, each error with a magnitude per level and a source:
   - instrument and actuator errors: transmitter bias, drift, extra noise and
     delay; valve dead band, lag and rate limit;
   - parameter spreads: numbers the model fixes but real plants spread over
     a published range;
   - one or two documented deviations: physics the design model leaves out on
-    purpose (its `PHYSICS.md` says which), present in the hidden plant.
-    plane's, the drag rise high in the envelope, is named on its card and
-    left out of its plants (owner, 2026-12-07); its plants read the bands on
+    purpose (the task's `PHYSICS.md` says which), present in the hidden plant.
+    plane's, the drag rise high in the envelope, is named on plane's card and
+    left out of plane's plants (owner, 2026-12-07); plane's plants read the bands on
     the instruments instead.
 
   The tables are on each task's page: [hvac](transfer/hvac.md),
@@ -151,22 +238,179 @@ interval. Use `dev` plants to develop, and report `test` plants.
   [boiler_drum](transfer/boiler_drum.md), [four_tank](transfer/four_tank.md)
   and [battery](transfer/battery.md).
 - **Same job.** A hidden plant keeps the task's observation and action spaces,
-  its scenarios and its score. Only the plant changes.
-- **wind_turbine's record is on its seed set.** Its design and plant values
-  are on the task's 60 scoring seeds (10 per scenario), exact for those
-  episodes, so `se` is 0 and the record keeps each value's `sample_se`. Each
-  gap is paired with the design on the same seeds, which is why a gap's
-  `sample_se` is 0.18 to 3.96 % of the design value, under 1 % on 43 of the 48
-  plants, while a value's is 5.8 to 8.3 %.
-- **plane's record is on AUTO.** The evaluator picks `rqmc+anti` for six of
-  plane's scenarios and `rqmc` for calm, severe_zone and wave_headwind_loss
-  (`certified.AUTO`). `scripts/record_transfer.py` runs a "+" method's design
-  model and plants in one compiled evaluator, paired on the same points.
+  the task's scenarios and score. Only the plant changes.
+- **wind_turbine's record runs on MC.** From transfer v2 the record runs
+  on the evaluator like every other task's, not on the task's 60 scoring
+  seeds: `certified.AUTO` picks plain Monte Carlo for each of wind_turbine's
+  6 scenarios, as the owner decided for the task (see
+  [certified evaluation](certified-evaluation.md)), with 256 episodes a
+  scenario. A gap's standard error is 0.05 to 1.02 % of the design value,
+  under 1 % on 47 of the 48 plants, while a value's is 2.4 to 3.0 %: each gap
+  compares the plant and the design model on the same episodes.
+- **plane's record is on AUTO.** The evaluator picks each scenario's method
+  (`certified.AUTO`, `rqmc+anti` on some of plane's scenarios and `rqmc` on
+  the others), and the record stores the method each scenario ran on.
+  `scripts/record_transfer.py` runs a "+" method's design model and plants in
+  one compiled evaluator, paired on the same points.
 - **Each page prints its record.** A catalogue page's "Record figures" section
   is generated from its record (`python scripts/record_transfer.py pages`) and
   says whether the record is stale: a record stores a fingerprint of the
-  catalogue, the hidden plants' code and the frozen reference it was run on
+  catalogue, the hidden plants' code, the operators every plant shares and the
+  frozen reference it was run on, and the task's environment version
   (`transfer.report`), and a test fails when the tree no longer matches one.
+
+## Open question: does the room survive on hidden plants?
+
+On the design model, each scored task's observation-only MPC finds room over
+the reference (the task's v1 record). The MPC plans on the design model, so a
+hidden plant's errors reach the MPC unseen, and the study the track takes up
+next asks how much of that room is left on the plants. One labd job runs one
+MPC episode on one plant, scenario and seed:
+
+```bash
+python scripts/record_transfer.py episode glass_furnace --line mpc --split dev --level 1 --plant 0 --scenario normal --seed 200 --out DIR
+python scripts/record_transfer.py study glass_furnace --line mpc --episodes DIR
+```
+
+`study` pairs each plant's MPC episodes with the reference's on the same
+seeds (`--line reference` runs the reference's episodes) and writes
+`data/transfer/studies/mpc/<task>.json`, labelled exploratory: each plant's
+saving and the figures over the plants, as `transfer.evaluate` reports the
+figures.
+The first runs are glass_furnace's and the reactor's, on the level 1 dev
+plants, once the v2 plants of both tasks are frozen.
+
+## The test results are exploratory, for now
+
+The plant definitions were revised after the first records were run, while
+the test split was public and recorded:
+
+- 2026-12-08 (`7b5e57ed`): each 3D aircraft plant starts on the level the plant's
+  altimeter shows, after the climb or descent back to the true level cost the
+  racetrack's reference 61 %;
+- 2026-12-08 (`5500cd33`): plane3d_figure8's static-port lag delays all three
+  height readings together, after a lag on the height alone cost about
+  +27 000 %;
+- 2026-12-25, transfer v2: actuator errors act on the clipped command, the
+  reactor's dilution and boration valves each have a dead band, a sensor lag
+  is a first-order response, an integer field rounds to whole steps, the
+  crane's dev plants carry the rigging, and unstable_cstr's pressure entry is
+  left out.
+
+The first two revisions each lowered the reference's gap. So every test-split
+figure recorded so far is exploratory. The confirmation below was fixed before
+any of the confirmation's data existed (owner answers "Claims + Holm" and "drand beacon
+round", 2026-12-26):
+
+1. **Freeze the v2 plants and lines.** The catalogue, hidden-plant,
+   operator, reference and environment parts the v2 records store
+   (`transfer_parts`) are frozen, and so are the `expert` and `mpc` parts:
+   the expert's code and stored gains, and the observation-only MPC's code,
+   so neither line can be retuned once the test plants are public. Each run
+   stamps the parts of the tree the run used, and the record keeps the
+   runs' parts. A later change to any of those parts starts the confirmation again:
+   `confirm` refuses claims whose stored parts differ from the current ones
+   in anything but the test seed. The test seed is data
+   (`src/target_gym/data/transfer/confirmation/test_seed.json`), outside the
+   operators' fingerprint, and a record part on the seed's own, so a record on
+   another seed reads stale. Studies are checked for staleness as records are.
+2. **Record v2 on the current test seed.** Every task records the expert
+   beside the reference on the test split, at levels 1 to 3, and the
+   observation-only MPC study adds a test split on glass_furnace and
+   reactor. These figures stay exploratory.
+3. **Review the test entries blind.** Before the claims, a fresh session,
+   shown no transfer figure, reviews each test-only catalogue entry against
+   the entry's sources, and the review's notes are committed with the claims. A review blind
+   to the results is the check on how the test plants were defined.
+4. **Fix the claims.** `python scripts/record_transfer.py claims` writes
+   `src/target_gym/data/transfer/confirmation/claims.json`. A claim says
+   that one line's family saving over the reference is above 0 at one task
+   and level (the expert line, and the MPC line on glass_furnace and
+   reactor, whose figure is the plants' saving over the task's whole suite;
+   the study's per-scenario figures stay reports). A claim is entered only
+   where the current test plants' 95 % interval already lies above 0, at
+   levels 1 to 3 (level 0 is the design model, the same on any seed). Every
+   other figure stays a report. The claims also fix how the new test split
+   runs: each record's method, episodes, replicates and seed, and each
+   study cell's seeds, so the test cannot be run again on other seeds.
+5. **Draw the new seed from a public beacon.** The claims file is committed
+   and pushed to GitHub, and the first push of the claims file fixes a drand
+   round on the League of Entropy's quicknet chain: the first round
+   published more than a day after the earliest entry of GitHub's activity
+   record, on any branch, whose commit holds the claims file. GitHub dates
+   the entry; the commit's own date is ignored, since the commit's author
+   sets that date. Nobody can know the round's randomness before the round
+   is published, the claims' author included, so nobody can pick the plants.
+   `python scripts/record_transfer.py beacon` refuses uncommitted claims,
+   claims changed since that first push, and claims in no push GitHub
+   lists. The command reads the round from the two public relays the code
+   names, checks that the relays agree and that the randomness is SHA-256
+   of the round's signature, and, with the `confirm` extra installed
+   (`pip install target-gym[confirm]`, the extra that adds py_ecc), checks the
+   signature against quicknet's public key. Without the extra, the command
+   says that the signature went unchecked. The new seed is the first 32
+   bits of the randomness. The new seed replaces `TEST_SEED` in
+   `test_seed.json`, and test is recorded once on the new seed;
+   `claims.json` keeps the current seed and every test figure on the
+   current seed.
+6. **Judge the claims together.** `python scripts/record_transfer.py
+   confirm` takes nothing in `claims.json` on trust. The command rebuilds
+   the round from GitHub's activity record, the randomness from the relays,
+   and the claims, with the claims' parts, settings, study seeds and
+   calibration intervals, from the records and studies of the claims' first pushed
+   commit, and refuses a `claims.json` that differs from what the command
+   rebuilt. The records and studies on the new seed must have run on the
+   fixed settings. Then `confirm` takes each claim's one-sided p-value from
+   the claim's t on the new plants and applies Holm's procedure at a
+   family-wise 0.05. A claim holds only if Holm rejects the claim's null.
+   The results go to `confirmation/results.json`, with whether the
+   signature was checked, and are reported beside the exploratory figures.
+
+`confirm` also checks the reference's median gap on the new test plants
+against the current test plants' interval for the median (the second to
+seventh plant, stored in the claims), as a calibration check, and writes
+the check beside the results. For plants drawn alike, the interval holds
+the family's median 93 % of the time (238 of 256), but a new draw of eight
+plants has a median inside the interval only about 83 % of the time
+(400,000 simulated pairs), so a miss is no evidence alone and the check
+confirms nothing alone.
+
+### Who could cheat, and what anyone can check
+
+The confirmation guards against one cheater: the claims' author, who wants
+a test seed that suits the claims. The author controls the repository: any
+commit, any commit's date, any branch, the deletion of a branch, and every field of
+`claims.json`. The author controls no drand relay and none of GitHub's own
+records. So `confirm` takes each input `confirm` trusts from a source a third
+party can query with no help from the author:
+
+- **The randomness** comes from the relays at confirm time, not from the
+  copy in `claims.json`. Forging the randomness would mean faking the round
+  on both relays; with the `confirm` extra, the round's BLS signature must
+  also verify against quicknet's public key, a check no relay can fake.
+- **The round** comes from GitHub's activity record: the earliest entry on
+  any branch whose commit holds the claims file. Committing the same or
+  other claims again, on a new branch or the same one, adds a later entry
+  and cannot move the round; a later entry holding other claims is refused.
+  The claims' path is fixed in the package, so a second confirmation needs
+  a visible change to the code.
+- **The claims** are rebuilt from the records of that first commit, so
+  claims chosen by hand before the commit are refused.
+
+The rule rests on GitHub's activity record keeping every entry. GitHub's
+documentation of the endpoint ([List repository
+activities](https://docs.github.com/en/rest/repos/repos#list-repository-activities))
+states no retention period, and says nothing on what a branch's deletion
+does to the branch's entries. On this repository (checked 2026-12-27,
+exploratory) the record goes back to the repository's creation on
+2023-11-08, and 87 of the 89 deleted refs still show the earlier push or
+branch creation; the other 2 are tags, whose creation GitHub does not list
+at all. Pushes to a new branch are listed as `branch_creation` and pull
+request merges as `pr_merge`, so `confirm` reads every activity type. As
+guards, `confirm` refuses a record that lists a branch's deletion with no
+earlier entry for that branch, a commit listed before the claims that
+GitHub no longer knows, and claims in no listed push. A confirmation stays
+verifiable for as long as GitHub's record holds the claims' first push.
 
 ## What it cannot tell you
 
@@ -174,5 +418,7 @@ interval. Use `dev` plants to develop, and report `test` plants.
   also tunes on the plant, from logged data or a few hours of tests. Those
   tracks come in a later version.
 - **These errors, not every error.** A catalogue holds the errors its sources
-  support. A policy that survives them may still fail on an error no catalogue
-  lists.
+  support, and a few it rests on weaker grounds: each page's record section
+  counts the entries resting on a published figure for the case, on a weaker
+  figure, and on our own estimate. A policy that survives the listed errors
+  may still fail on an error no catalogue lists.

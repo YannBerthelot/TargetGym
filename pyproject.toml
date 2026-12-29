@@ -92,7 +92,11 @@ render = [
     "pygame>=2.6.1; python_version < '3.14'",
     "pygame-ce>=2.5.8; python_version >= '3.14'",
 ]
-all = ["target-gym[render]"]
+# The BLS signature check of the transfer confirmation's drand round
+# (transfer.confirmation.verify_signature; re-audit round 5, owner "Optional
+# extra"). py_ecc is MIT-licensed, pure Python, Python 3.8 and up.
+confirm = ["py_ecc>=8.0.0"]
+all = ["target-gym[render]", "target-gym[confirm]"]
 
 [project.urls]
 # PyPI renders these as a labelled sidebar and recognises these key names, so
@@ -134,9 +138,11 @@ agent = [
 # Opt-in (``uv sync --group learning`` on Python 3.14): the learning tests'
 # PPO, from the JAX library this project is compared with. ajax-rl needs JAX
 # 0.10 or later, and uv.lock puts only 3.14 there, so the marker keeps the
-# other interpreters on the floor they test.
+# other interpreters on the floor they test. Pinned exactly: a learned line's
+# recipe names its library version (target_gym.learned), and 0.9.0 keeps a
+# replay in host memory with each observation stored once.
 learning = [
-    "ajax-rl>=0.5; python_version >= '3.14'",
+    "ajax-rl==0.9.0; python_version >= '3.14'",
 ]
 dev = [
     { include-group = "test" },

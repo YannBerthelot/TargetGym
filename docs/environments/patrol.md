@@ -19,7 +19,7 @@ env, params = tg.make("patrol")
 | Observation space | `Box((26,))` |
 | Tracked variable(s) | slot error (m) |
 | Episode length | 200 steps of 1 s (3.33 min) |
-| Cite as | `patrol-v8` |
+| Cite as | `patrol-dev8`, with the package version |
 | Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/patrol/PHYSICS.md) |
 

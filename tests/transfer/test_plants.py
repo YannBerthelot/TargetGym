@@ -224,3 +224,34 @@ def test_a_lag_filters_what_reaches_the_inner_actuator(only):
         state, info = out[1], out[4]
         held += closes * (u - held)
         assert float(info["applied_action"][0]) == pytest.approx(held, rel=1e-5)
+
+
+# Re-audit round 3, item 3 (2026-12-26). Contract: the test seed is data
+# (``data/transfer/confirmation/test_seed.json``), outside the operators' fingerprint, and
+# a part of its own: a record run on another seed reads stale by
+# ``test_seed`` alone. A record stored before the part existed ran on
+# 1485577074, the only seed the test split had (commit afb88e3d).
+def test_the_test_seed_is_a_record_part_of_its_own(monkeypatch):
+    import json
+
+    from target_gym.transfer import report
+
+    stored = json.loads(
+        (
+            report.SRC / "target_gym/data/transfer/confirmation/test_seed.json"
+        ).read_text()
+    )
+    assert plants.TEST_SEED == stored["seed"]
+    monkeypatch.setattr(plants, "TEST_SEED", 1485577074)
+    record = {"transfer_parts": report.parts("cstr")}
+    legacy = {"transfer_parts": {k: v for k, v in record["transfer_parts"].items()
+                                 if k != "test_seed"}}  # fmt: skip
+    assert report.stale("cstr", legacy) == report.stale("cstr", record)
+    monkeypatch.setattr(plants, "TEST_SEED", 7)
+    assert (
+        set(report.stale("cstr", record)) - set(report.stale("cstr", legacy)) == set()
+    )
+    assert "test_seed" in report.stale("cstr", record)
+    assert "operators" not in set(report.stale("cstr", record)) - set(
+        report.stale("cstr", {"transfer_parts": report.parts("cstr")})
+    )

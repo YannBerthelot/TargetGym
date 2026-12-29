@@ -3,10 +3,33 @@
   "frozen": "2026-12-07",
   "id": "TargetGym/cement_kiln-v1",
   "parts": {
-    "plant": "29226e0ea2a7a828",
-    "reference": "2143723d6b612f99",
+    "plant": "4a606524d6cde3a0",
+    "reference": "f764e27c9f5457ad",
     "scoring": "d083bc7e8bb17bba"
   },
+  "restamps": [
+    {
+      "on": "2026-12-26",
+      "parts": {
+        "plant": "29226e0ea2a7a828",
+        "reference": "2143723d6b612f99"
+      },
+      "proof": "digest-v2"
+    },
+    {
+      "on": "2026-12-27",
+      "parts": {
+        "reference": "7bb2fb7ff209ee29"
+      },
+      "proof": "gain-default"
+    },
+    {
+      "note": "Proof oracle-batch measured a rounding-level change on mpc_line, scenario normal, 30 planner steps (the proof's 3 steps are bit-identical), base 11a21857 against head 966ba127: first action difference at step 3; summed reward -626.1644887924194 to -626.1645650863647, a relative 1.2e-07, from the PSD projection (a22188f4), which changes the estimator covariances in evidence/estimator_psd/hashes.json. The record's standard error is 2.49e-02 on the saving (2.84e-02 relative on J), far above the change. Owner, 2026-12-27: re-stamp with the measured note. This covers rounding-level changes found by such a proof; it is not a general tolerance.",
+      "on": "2026-12-27",
+      "parts": {},
+      "proof": "oracle-batch"
+    }
+  ],
   "scoring": {
     "evaluation": {
       "edge_charge": "stored_value",

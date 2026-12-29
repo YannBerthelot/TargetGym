@@ -36,7 +36,14 @@ import warnings
 import jax
 import numpy as np
 
-__all__ = ["EVERY_S", "CannotRestore", "EpisodeCheckpoint", "memory", "restore"]
+__all__ = [
+    "EVERY_S",
+    "CannotRestore",
+    "CannotSave",
+    "EpisodeCheckpoint",
+    "memory",
+    "restore",
+]
 
 #: Seconds of wall time between two saves: 20 minutes, within the 15 to 30 of
 #: the brief (pilot, 2026-12-09).
@@ -53,6 +60,25 @@ _SCALARS = (bool, int, float, complex, str, bytes, type(None))
 
 class CannotRestore(Exception):
     """A policy whose objects do not hold what a save holds."""
+
+
+class CannotSave(RuntimeError):
+    """A save holding a value that does not pickle; the message names it."""
+
+
+def _unpicklable(value, path: str):
+    """The path and the value of the first part of ``value`` that does not
+    pickle, looking into dicts, lists and tuples; None if it all pickles."""
+    parts = ()
+    if isinstance(value, dict):
+        parts = ((f"{path}[{k!r}]", v) for k, v in value.items())
+    elif isinstance(value, (list, tuple)):
+        parts = ((f"{path}[{i}]", v) for i, v in enumerate(value))
+    for sub, v in parts:
+        found = _unpicklable(v, sub)
+        if found is not None:
+            return found
+    return None if _pickles(value) else (path, value)
 
 
 def write_atomically(path: pathlib.Path, data: bytes) -> None:
@@ -121,9 +147,16 @@ class EpisodeCheckpoint:
 
     def save(self, loop: dict) -> None:
         """Save ``loop``, atomically."""
-        data = pickle.dumps(
-            {"stamp": self.stamp, "loop": loop}, protocol=pickle.HIGHEST_PROTOCOL
-        )
+        try:
+            data = pickle.dumps(
+                {"stamp": self.stamp, "loop": loop}, protocol=pickle.HIGHEST_PROTOCOL
+            )
+        except Exception as error:
+            path, value = _unpicklable(loop, "loop") or ("loop", loop)
+            raise CannotSave(
+                f"cannot save {self.path}: {path} = {value!r} does not pickle "
+                f"({type(error).__name__}: {error})"
+            ) from error
         write_atomically(self.path, data)
         self._since, self._step = self.clock(), loop.get("t", self._step)
 
@@ -185,7 +218,9 @@ def memory(root):
     seen, keep = set(), []
 
     def walk(value):
-        if _is_data(value):
+        # A pytree of numbers whose static fields hold code (a controller's
+        # closure) does not pickle: it is walked as the object it is.
+        if _is_data(value) and _pickles(value):
             return ("data", value)
         if id(value) in seen:
             return ("seen",)

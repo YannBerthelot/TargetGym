@@ -1,0 +1,263 @@
+{
+ "task": "distillation",
+ "episodes": 1024,
+ "replicates": 32,
+ "runs": {
+  "mc": {
+   "build_s": 14.049407777842134,
+   "call_s": 18.483278645202518,
+   "scenarios": {
+    "normal": {
+     "mean": 3.8003710322082043,
+     "se": 0.0001404735185473481,
+     "df": 1023,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "feed_rate_step": {
+     "mean": 3.8292459927033633,
+     "se": 0.015800251028031554,
+     "df": 1023,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "feed_composition_step": {
+     "mean": 3.8071847287938,
+     "se": 0.0006123288411325077,
+     "df": 1023,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "both_steps": {
+     "mean": 3.8744468153454363,
+     "se": 0.017577016422310614,
+     "df": 1023,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    }
+   }
+  },
+  "rqmc": {
+   "build_s": 12.460197635926306,
+   "call_s": 18.5321563759353,
+   "scenarios": {
+    "normal": {
+     "mean": 3.8006082205101848,
+     "se": 0.0001443324699589414,
+     "df": 31,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "feed_rate_step": {
+     "mean": 3.8235011026263237,
+     "se": 0.00026107038769675,
+     "df": 31,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "feed_composition_step": {
+     "mean": 3.807078442070633,
+     "se": 0.0003818862873889396,
+     "df": 31,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "both_steps": {
+     "mean": 3.8733786724042147,
+     "se": 0.00108341479108442,
+     "df": 31,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    }
+   }
+  },
+  "rqmc+anti": {
+   "build_s": 45.60003908514045,
+   "call_s": 58.74960588803515,
+   "scenarios": {
+    "normal": {
+     "mean": 3.8003891706466675,
+     "se": 2.2437062344230876e-06,
+     "df": 31,
+     "episodes": 512,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "feed_rate_step": {
+     "mean": 3.8239824613556266,
+     "se": 0.0009569142140665666,
+     "df": 31,
+     "episodes": 512,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "feed_composition_step": {
+     "mean": 3.8061576834879816,
+     "se": 0.00036990253520938947,
+     "df": 31,
+     "episodes": 512,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "both_steps": {
+     "mean": 3.8752457848750055,
+     "se": 0.002806511466936983,
+     "df": 31,
+     "episodes": 512,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    }
+   }
+  }
+ },
+ "scenarios": {
+  "normal": {
+   "weight": 0.7,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 0.9472417550830142,
+     "interval": [
+      0.5329492759338238,
+      1.4876317920955504
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 3919.7370317970776,
+     "interval": [
+      2205.3726007508726,
+      6155.899899751097
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 4138.053470260672,
+     "interval": [
+      2019.959890789059,
+      8477.141848617312
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": 1.1776582678593084,
+    "rqmc+anti": 0.1291070755671546
+   },
+   "mc for 1 %": {
+    "episodes": 0.013990617388808598,
+    "minutes": 1.0522154932282104e-06
+   },
+   "pick": "rqmc+anti"
+  },
+  "feed_rate_step": {
+   "weight": 0.1,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 3662.7961210672465,
+     "interval": [
+      2060.8092180701333,
+      5752.377287450097
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 272.6352222752034,
+     "interval": [
+      153.39351704665185,
+      428.1703399636192
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 0.0744336330125206,
+     "interval": [
+      0.03633422194554985,
+      0.15248340068339264
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": -0.3635452376966777,
+    "rqmc+anti": -0.33252033444554996
+   },
+   "mc for 1 %": {
+    "episodes": 174.3417485362032,
+    "minutes": 0.013112008128607062
+   },
+   "pick": "rqmc"
+  },
+  "feed_composition_step": {
+   "weight": 0.1,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 2.570995417848973,
+     "interval": [
+      1.4465263371457973,
+      4.037717404665009
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 2.7402792067103205,
+     "interval": [
+      1.541770948372931,
+      4.303575560563617
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 1.0658436758331444,
+     "interval": [
+      0.5202836286449688,
+      2.183468167684185
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": -0.14728221509645836,
+    "rqmc+anti": -1.4356556440446098
+   },
+   "mc for 1 %": {
+    "episodes": 0.2648875144000288,
+    "minutes": 1.992183324499848e-05
+   },
+   "pick": "rqmc"
+  },
+  "both_steps": {
+   "weight": 0.1,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 263.2090369663403,
+     "interval": [
+      148.09003606281752,
+      413.36662922303873
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 39.22443304486304,
+     "interval": [
+      22.06895238517275,
+      61.601500684846535
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 0.1490238841984712,
+     "interval": [
+      0.07274489588254227,
+      0.3052876465375351
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": -0.06065418623116074,
+    "rqmc+anti": 0.0448867777410633
+   },
+   "mc for 1 %": {
+    "episodes": 210.75159311480598,
+    "minutes": 0.01585034350773642
+   },
+   "pick": "rqmc"
+  }
+ }
+}

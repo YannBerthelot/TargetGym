@@ -19,7 +19,7 @@ env, params = tg.make("four_tank")
 | Observation space | `Box((6,))` |
 | Tracked variable(s) | h1 (m), h2 (m) |
 | Episode length | 3300 steps of 1 s (55 min) |
-| Cite as | `four_tank-v7` |
+| Cite as | `four_tank-dev7`, with the package version |
 | Status | Extra, never scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/four_tank/PHYSICS.md) |
 

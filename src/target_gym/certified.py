@@ -31,71 +31,81 @@ from __future__ import annotations
 
 import contextlib
 import functools
-from collections.abc import Callable
+import warnings
+from collections.abc import Callable, Mapping
 from typing import Any, NamedTuple
 
 import jax
 import jax.numpy as jnp
 import numpy as np
 
-#: The estimator measured best per task and scenario on tg.score's own cost
-#: (scripts/certified_compare.py, certified_anti_compare.py). wind_turbine's
-#: expected cost is set by rare trip cascades that RQMC's few replicates can
-#: miss, so it is reported on its record's seeds. glass_furnace stays on MC:
-#: RQMC's scripted reset breaks a held reading, and glass holds its batch line
-#: between 30 min samples and its gas chromatograph's heating value between
-#: 4 min results.
+#: The estimator measured best per task and scenario on tg.score's own cost,
+#: by the rule docs/certified-evaluation.md states ("How many episodes"), from
+#: the outputs of scripts/certified_compare.py in evidence/certified_compare
+#: (2026-12-25: each task's reference, 1 024 rollouts per method, 32
+#: replicates, so nets of 32 points against value's default of 128; 256
+#: rollouts on the 3D aircraft). The gains' intervals take the F law, which
+#: assumes normal costs; the docs state the limits of that assumption. A
+#: scenario that costs the same on every episode stays on MC. tests/certified/test_compare_script.py holds
+#: AUTO to those outputs.
 AUTO = {
-    "wind_turbine": "seed_set",
+    # The owner's call ahead of the data (2026-12-25): MC, which reaches 1 %
+    # within a minute per scenario on the re-frozen plant, never tripped in
+    # 1 024 episodes per scenario. Before its re-freeze, rare trip cascades
+    # kept it on its record's seeds.
+    "wind_turbine": "mc",
     "cstr": "rqmc",
     "reactor": "rqmc",
     "hvac": "rqmc+kl",
     "distillation": {"normal": "rqmc+anti", "*": "rqmc"},
-    "glass_furnace": "mc",
+    # Since the scripted reset reads its own state (2026-12-07), RQMC keeps
+    # glass's held readings, but gains only on pull_down.
+    "glass_furnace": {"pull_down": "rqmc", "*": "mc"},
     "overhead_crane": "rqmc",
-    "plane3d_racetrack": "rqmc",
+    "plane3d_racetrack": {
+        "worst_zone": "rqmc+anti",
+        "low_hold_wind": "rqmc+anti",
+        "design_wind_low": "rqmc+anti",
+        "*": "rqmc",
+    },
     "plane3d_heading": "rqmc",
     "plane3d_circle": "rqmc",
     "plane3d_figure8": "rqmc",
     "plane": {
-        "calm": "rqmc",
-        "severe_zone": "rqmc",
-        "wave_headwind_loss": "rqmc",
-        "*": "rqmc+anti",
+        "worst_zone": "rqmc+anti",
+        "long_zone": "rqmc+anti",
+        "heavy_high": "rqmc+anti",
+        "light_low": "rqmc+anti",
+        "*": "rqmc",
     },
     "plane_energy": "rqmc+anti",
     "plane_sine": "rqmc",
     "patrol": "rqmc",
     "patrol_range_bearing": "rqmc",
-    # The reset holds a third of the variance at most (values_at on 128 reset
-    # states, 2026-12-07), so RQMC gains 1.3x at best; MC reaches 1 % in 50.
+    # Not measured: its reset lines the kiln out with a 4 000-step march that a
+    # scripted reset would unroll, and the reset holds a third of the variance
+    # at most (values_at on 128 reset states, 2026-12-07), so RQMC gains 1.3x
+    # at best; MC reaches 1 % in 50 episodes.
     "cement_kiln": "mc",
-    # unstable_cstr (bob, 2026-12-07): RQMC is worth 1.8 to 4.5 MC rollouts on
-    # its events; its normal day cost nothing in 1 024 episodes either way.
-    # Antithetic pairs 0.6 to 2.5x, inside 8 replicates' noise: not used.
-    "unstable_cstr": "rqmc",
-    # ph_neutralization (bob, 2026-12-07): RQMC is worth 1.2 to 2.9 MC rollouts;
-    # antithetic pairs over it 7.1x on normal days, 12.3x on bad days (the
-    # probes' noise cancels in a pair) and 1.8x on buffer loss.
-    "ph_neutralization": "rqmc+anti",
-    # compressor_surge (bob, 2026-12-07): RQMC is worth 9.7 to 90 MC rollouts;
-    # antithetic pairs over it 4.7x on normal days, 1.2x on slow approaches
-    # and 0.18x on fast ones.
+    "unstable_cstr": {"normal": "mc", "*": "rqmc"},
+    "ph_neutralization": {"bad_day": "rqmc", "*": "rqmc+anti"},
     "compressor_surge": {"normal": "rqmc+anti", "*": "rqmc"},
-    # An episode is fixed by its reset (the readings' noise is keyed there), and
-    # RQMC beats MC 1.7x; mirrored pairs lose (0.7x) (2026-12-07).
     "four_tank": "rqmc",
-    # No step noise: an episode is fixed by its reset. RQMC beats MC 12 to 210x
-    # on the costed scenarios; normal and low-load days cost exactly 0.
-    "boiler_drum": "rqmc",
-    # RQMC beats MC 2.7 to 38x; mirrored pairs gain 4.8 and 21x more on the
-    # price days and lose on the others (2026-12-07).
-    "battery": {"price spike": "rqmc+anti", "negative price": "rqmc+anti", "*": "rqmc"},
+    "boiler_drum": {"normal": "mc", "low_load": "mc", "*": "rqmc"},
+    "battery": {
+        "normal": "mc",
+        "wrong estimate": "mc",
+        "price spike": "rqmc+anti",
+        "negative price": "rqmc+anti",
+        "*": "rqmc",
+    },
 }
 __all__ = [
     "AUTO", "Episodes", "Evaluator", "Plant", "Policy", "SLOW_NOISE",
-    "StateEvaluator", "StateValues", "Value", "differential", "estimate", "gap",
-    "integrate", "mirrored", "paired", "reset_draws", "sample", "scripted_draws",
+    "StateEvaluator", "StateValues", "Value", "across", "across_parts", "combine", "differential",
+    "episode_key", "estimate", "gap", "ratio",
+    "integrate", "joint_draws", "mirrored", "paired", "reset_draws", "sample",
+    "scripted_draws",
     "scripted_reset", "seed_set", "suite", "value", "value_at", "values_at",
     "weights", "window",
 ]  # fmt: skip
@@ -133,7 +143,10 @@ class Value(NamedTuple):
     interval on it. ``blocks`` holds the independent draws behind the error:
     each episode's cost under MC (each pair's under ``"+anti"``), each
     replicate's mean under RQMC, each seed's cost on a seed set. Values run on
-    the same ``seed`` line up block for block, which a suite's error uses."""
+    the same ``seed`` line up block for block, which a suite's error uses.
+    ``weights`` holds the weights a suite (or :func:`combine`) gave its
+    ``scenarios``, so that two suites without aligned blocks still pair
+    scenario by scenario."""
 
     mean: float
     se: float
@@ -144,6 +157,7 @@ class Value(NamedTuple):
     sample_se: float | None = None
     df: float | None = None
     blocks: tuple | None = None
+    weights: dict | None = None
 
     def interval(self, level: float = 0.95) -> tuple[float, float]:
         """The two-sided ``level`` interval of the mean: ``mean +- t se``, ``t``
@@ -170,6 +184,11 @@ class Plant(NamedTuple):
 
 
 def _check_count(n: int) -> None:
+    if int(n) < 1:
+        raise ValueError(
+            f"{n} episodes: a value needs at least 1 (one episode gives se nan "
+            "and df 0)"
+        )
     if int(n) > SEED_STRIDE:
         raise ValueError(
             f"one call draws at most {SEED_STRIDE} seeds ({n} asked), the stride "
@@ -177,8 +196,19 @@ def _check_count(n: int) -> None:
         )
 
 
+#: The largest ``seed``: a ``jax.random.PRNGKey`` holds 32 bits a word, and a
+#: seed past ``2**32`` would wrap, differently on each path.
+MAX_SEED = (2**32 - FIRST_SEED) // SEED_STRIDE - 1
+
+
+def _check_seed(seed: int) -> None:
+    if not 0 <= int(seed) <= MAX_SEED:
+        raise ValueError(f"seed={seed}: the seed lies in [0, {MAX_SEED}]")
+
+
 def _seeds(seed: int, start: int, n: int) -> list[int]:
     _check_count(int(start) + int(n))
+    _check_seed(seed)
     base = FIRST_SEED + SEED_STRIDE * int(seed) + int(start)
     return list(range(base, base + n))
 
@@ -194,15 +224,37 @@ def _points(dim: int, n: int, seed: int, replicate: int) -> np.ndarray:
     return u
 
 
+def _unknown_method(method, seed_set: bool = True) -> ValueError:
+    """The refusal of ``method``, naming every method the call takes: the
+    compiled evaluator's, and ``'seed_set'`` besides where ``seed_set``."""
+    kl = ", ".join(sorted(SLOW_NOISE))
+    names = (
+        f"'mc' or 'rqmc', either with '+anti'; 'rqmc' also with '+kl' on a task "
+        f"with slow noise ({kl}); " + ("'seed_set'; " if seed_set else "") + "or 'auto'"
+    )
+    return ValueError(f"method {method!r}: {names}")
+
+
+def _split_count(replicates: int, episodes: int) -> int:
+    """The smallest count above ``episodes`` that splits into ``replicates``
+    nets of 2^k points, k >= 1."""
+    n = 2
+    while replicates * n <= episodes:
+        n *= 2
+    return replicates * n
+
+
 def _draw(dim: int, method: str, episodes: int, replicates: int, seed: int):
     """``(u, seeds)``: the points (None when ``dim`` is 0) and one fresh seed per
     episode, for ``method``."""
+    _check_seed(seed)
+    _check_count(episodes)
     if method == "mc":
         rng = np.random.default_rng([int(seed), 0])
         u = rng.random((episodes, dim)) if dim else None
         return u, _seeds(seed, 0, episodes)
     if method != "rqmc":
-        raise ValueError(f"method {method!r}: 'mc', 'rqmc' or 'auto'")
+        raise _unknown_method(method)
     if int(replicates) < MIN_REPLICATES:
         raise ValueError(
             f"{replicates} replicates: RQMC needs at least {MIN_REPLICATES} for "
@@ -211,10 +263,27 @@ def _draw(dim: int, method: str, episodes: int, replicates: int, seed: int):
     n, rest = divmod(int(episodes), int(replicates))
     if rest or n < 2 or n & (n - 1):
         raise ValueError(
-            f"{episodes} episodes do not split into {replicates} nets of 2^k"
+            f"{episodes} episodes do not split into {replicates} nets of 2^k "
+            f"points (k >= 1): pass {replicates} x 2^k, such as "
+            f"{_split_count(int(replicates), int(episodes))}"
         )
     u = np.concatenate([_points(dim, n, seed, r) for r in range(replicates)])
-    return (u if dim else None), _seeds(seed, 0, n * replicates)
+    return (u if dim else None), _replicate_seeds(seed, n, replicates)
+
+
+def _replicate_seeds(seed: int, n: int, replicates: int) -> list[int]:
+    """RQMC's seeds: replicate ``r`` takes ``n`` from its own block of
+    ``SEED_STRIDE // replicates``, so two calls on the same ``seed`` and
+    ``replicates`` share replicate ``r``'s first seeds whatever their ``n``,
+    and no seed serves two replicates (a suite's scenarios may run different
+    episodes and stay aligned replicate by replicate)."""
+    block = SEED_STRIDE // int(replicates)
+    if int(n) > block:
+        raise ValueError(
+            f"{n} episodes per replicate: at most {block} at {replicates} "
+            "replicates; split the run over seed=0, 1, ..."
+        )
+    return [x for r in range(int(replicates)) for x in _seeds(seed, r * block, n)]
 
 
 def _rate(tripped) -> float | None:
@@ -269,6 +338,9 @@ def integrate(
 # --- scripted draws --------------------------------------------------------------
 
 _DRAWS = ("uniform", "normal", "truncated_normal", "randint", "bernoulli")
+#: Depth of ``get_obs`` calls under :func:`_flagging_observations`: a draw
+#: logged while it is above 0 is logged with ``obs`` true.
+_IN_OBS = [0]
 
 
 def _open(v):
@@ -303,7 +375,10 @@ def scripted_draws(u, log=None, inline=False, raw=None):
         if pos[0] + size > u.shape[-1]:
             raise ValueError(f"the script holds {u.shape[-1]} draws, more are needed")
         if log is not None:
-            log.append({"kind": kind, "size": size, "start": pos[0], **info})
+            log.append(
+                {"kind": kind, "size": size, "start": pos[0], "obs": _IN_OBS[0] > 0,
+                 **info}
+            )  # fmt: skip
         v = u[pos[0] : pos[0] + size].reshape(shape)
         pos[0] += size
         return v
@@ -405,14 +480,80 @@ def _inert(d) -> bool:
     return bool(np.all(hi - lo <= (1 if d["kind"] == "randint" else 0)))
 
 
+@contextlib.contextmanager
+def _flagging_observations(env):
+    """Within the block, draws made inside ``env.get_obs`` (called as
+    ``self.get_obs``), or inside the ``get_obs`` of an environment ``env``
+    wraps as ``inner`` (a transfer plant), are logged with ``obs`` true. An
+    env whose instance takes no attribute flags nothing."""
+    with contextlib.ExitStack() as stack:
+        seen = set()
+        while env is not None and id(env) not in seen:
+            seen.add(id(env))
+            stack.enter_context(_flagging_one(env))
+            env = vars(env).get("inner") if hasattr(env, "__dict__") else None
+        yield
+
+
+@contextlib.contextmanager
+def _flagging_one(env):
+    method = type(env).get_obs
+    had = "get_obs" in vars(env) if hasattr(env, "__dict__") else False
+
+    def get_obs(*args, **kwargs):
+        _IN_OBS[0] += 1
+        try:
+            return method(env, *args, **kwargs)
+        finally:
+            _IN_OBS[0] -= 1
+
+    try:
+        saved = vars(env).get("get_obs") if had else None
+        object.__setattr__(env, "get_obs", get_obs)
+    except (AttributeError, TypeError):
+        yield
+        return
+    try:
+        yield
+    finally:
+        if had:
+            object.__setattr__(env, "get_obs", saved)
+        else:
+            object.__delattr__(env, "get_obs")
+
+
+def _reset_state(env, params, u):
+    """The state ``env.reset_env`` returns with its draws read from ``u``."""
+    with scripted_draws(jnp.asarray(u, jnp.float32), inline=True):
+        return env.reset_env(jax.random.PRNGKey(0), params)[1]
+
+
+def _moves_nothing(env, params, width, entries) -> bool:
+    """Whether moving ``entries`` together from 0.1 to 0.9, the rest held at
+    0.5, leaves the reset's state unchanged, leaf for leaf."""
+    lo, hi = np.full(width, 0.5), np.full(width, 0.5)
+    lo[entries], hi[entries] = 0.1, 0.9
+    a, b = _reset_state(env, params, lo), _reset_state(env, params, hi)
+    return all(
+        bool(np.array_equal(np.asarray(x), np.asarray(y)))
+        for x, y in zip(jax.tree.leaves(a), jax.tree.leaves(b))
+    )
+
+
 def reset_draws(env, params) -> list[dict]:
     """The draws ``env.reset_env`` makes, in order, each marked ``inert`` when
-    it cannot vary."""
+    it cannot change the episode: it cannot vary (a zero-width uniform, a
+    one-integer randint), or it only feeds the observation ``reset_env``
+    returns, which :func:`scripted_reset` replaces by its own (checked: moving
+    all such draws together leaves the reset's state unchanged)."""
     room = 4096
     while True:
         log: list = []
         try:
-            with scripted_draws(jnp.full(room, 0.5), log, inline=True):
+            with (
+                scripted_draws(jnp.full(room, 0.5), log, inline=True),
+                _flagging_observations(env),
+            ):
                 env.reset_env(jax.random.PRNGKey(0), params)
         except ValueError as e:
             if "more are needed" not in str(e) or room >= 1 << 22:
@@ -421,6 +562,13 @@ def reset_draws(env, params) -> list[dict]:
             continue
         for d in log:
             d["inert"] = _inert(d)
+        seen = [d for d in log if d["obs"] and not d["inert"]]
+        if seen:
+            width = sum(d["size"] for d in log)
+            entries = [d["start"] + k for d in seen for k in range(d["size"])]
+            if _moves_nothing(env, params, width, entries):
+                for d in seen:
+                    d["inert"] = True
         return log
 
 
@@ -522,11 +670,14 @@ def _host_seeds(task, method, episodes, replicates, seed, seeds):
     return list(_draw(0, "mc", episodes, replicates, seed)[1])
 
 
-def _episodes(task, scenario, policy, plant):
+def _episodes(task, scenario, policy, plant, drawn: bool = False):
     """``(run, draws)`` for one scenario: ``run(u, seeds)`` gives each seed's
     cost as ``tg.score`` reads it, the reset scripted by ``u``'s rows (full
     width, inert draws at 0.5) unless ``u`` is None; ``draws()`` lists the
-    reset's draws."""
+    reset's draws. ``drawn`` seeds are the oracle's own draws, not a
+    protocol's: they skip the plant's ``params_for_seed``, which places the
+    compressor's machine in the seed's tenth of its range, so that any count
+    samples the machine over its whole range (re-audit round 6)."""
     from target_gym import scorecard, scoring_runs
     from target_gym.api import make_reference
     from target_gym.registry import get
@@ -553,7 +704,9 @@ def _episodes(task, scenario, policy, plant):
     params = params if plant is None else plant.apply(params)
 
     def run(u, seeds):
-        out = scorecard.rollouts(spec, params, policy, seeds, env=env, uniforms=u)
+        out = scorecard.rollouts(
+            spec, params, policy, seeds, env=env, uniforms=u, seed_params=not drawn
+        )
         return scorecard.episode_costs(spec, out), np.any(out["tripped"], axis=1)
 
     return run, lambda: reset_draws(spec.make_env() if env is None else env, params)
@@ -584,48 +737,133 @@ def weights(task: str) -> dict[str, float]:
     return scenarios.weights(get(task))
 
 
+def _family(method: str) -> str:
+    return method.split("+")[0]
+
+
+def _grouped(values: dict) -> dict | None:
+    """Each value's blocks grouped so that block ``r`` of every value is drawn
+    together and apart from every other block, or None when they do not line
+    up. Values run on the same ``seed`` share their seeds (and scrambles),
+    whatever each one's episodes: under RQMC, replicate ``r`` of each is drawn
+    together, so the replicates are independent; under MC (and on a seed set),
+    episode ``i`` of each meets the same seed, so with ``r`` the fewest
+    episodes, block ``j`` gathers each value's episodes ``i = j mod r``, on
+    seeds no other block meets. A value equal on every block (a scenario
+    that costs the same on every episode) adds only a constant, so it lines
+    up with any others, whatever its method."""
+    if any(v.blocks is None for v in values.values()):
+        return None
+    blocks = {k: np.asarray(v.blocks, float) for k, v in values.items()}
+    varying = {k for k, b in blocks.items() if np.ptp(b) > 0}
+    if not varying:
+        varying = set(values)
+    families = {_family(values[k].method) for k in varying}
+    if len(families) > 1:
+        return None
+    sizes = [blocks[k].size for k in varying]
+    r = min(sizes)
+    if r < 2 or any(n % r for n in sizes):
+        return None
+    if families == {"rqmc"} and len(set(sizes)) > 1:
+        return None
+    return {
+        k: b.reshape(-1, r).mean(axis=0) if k in varying else np.full(r, b[0])
+        for k, b in blocks.items()
+    }
+
+
 def _aligned(values: dict, weights: dict):
-    """The suite's sum ``sum_s w_s b_{s,r}`` for each block ``r``, or None when
-    the values' blocks do not line up. Every scenario of one call runs on the
-    same seeds (and the same scrambles), so block ``r`` of each is drawn
-    together and the sums over ``r`` are independent. MC's blocks (one per
-    episode) group into RQMC's replicates, runs of consecutive episodes."""
-    blocks = [v.blocks for v in values.values()]
-    seed_sets = {v.method == "seed_set" for v in values.values()}
-    if any(b is None for b in blocks) or len(seed_sets) > 1:
+    """The sum ``sum_s w_s b_{s,r}`` for each aligned block ``r``
+    (:func:`_grouped`), or None when the values' blocks do not line up."""
+    g = _grouped(values)
+    return None if g is None else sum(weights[k] * g[k] for k in values)
+
+
+def _count(episodes, scenario) -> int:
+    """The episodes of ``scenario``: ``episodes``, or its entry when it is a
+    mapping from scenario to count."""
+    if isinstance(episodes, Mapping):
+        if scenario not in episodes:
+            raise KeyError(f"episodes names no {scenario!r}: {sorted(episodes)}")
+        return int(episodes[scenario])
+    return int(episodes)
+
+
+def _counts_cover(episodes, scenarios) -> None:
+    """Refuses a count mapping that leaves out a scenario to run."""
+    if isinstance(episodes, Mapping):
+        missing = sorted(set(scenarios) - set(episodes))
+        if missing:
+            raise KeyError(f"episodes names no {missing}")
+
+
+def _terms(values: dict, weights: dict) -> dict:
+    """``sum_k w_k values[k]`` as weighted scenario terms: a part without
+    blocks of its own that was itself combined (a suite mixing MC and RQMC)
+    is opened into its weighted parts, so twin scenarios of two suites meet."""
+    out = {}
+    for k, v in values.items():
+        if v.blocks is None and v.scenarios and v.weights:
+            inner = _terms(v.scenarios, v.weights)
+            out.update({(k,) + j: (x, weights[k] * w) for j, (x, w) in inner.items()})
+        else:
+            out[(k,)] = (v, weights[k])
+    return out
+
+
+def _by_family(values: dict, weights: dict):
+    """``(spread, df)`` of ``sum_k w_k values[k]`` from its scenario terms
+    aligned within each method family, the families' errors added (the bound
+    across families, whose correlation is unknown), or None when a family's
+    terms do not align or no term has blocks."""
+    terms = _terms(values, weights)
+    if any(v.blocks is None for v, _ in terms.values()):
         return None
-    r = min(len(b) for b in blocks)
-    if r < 2 or any(len(b) % r for b in blocks):
-        return None
-    return sum(
-        weights[s] * np.asarray(v.blocks, float).reshape(r, -1).mean(axis=1)
-        for s, v in values.items()
-    )
+    families: dict = {}
+    for k, (v, w) in terms.items():
+        families.setdefault(_family(v.method), {})[k] = (v, w)
+    spread, dfs = 0.0, []
+    for group in families.values():
+        total = _aligned({k: v for k, (v, _) in group.items()},
+                         {k: w for k, (_, w) in group.items()})  # fmt: skip
+        if total is None:
+            return None
+        spread += float(total.std(ddof=1) / np.sqrt(total.size))
+        dfs.append(total.size - 1)
+    return spread, min(dfs)
 
 
 def _suite(values: dict, weights: dict, method: str) -> Value:
-    """The suite's value: its error from the aligned blocks' sums, or without
-    them the bound ``sum_s w_s se_s``, which holds whatever the correlation."""
+    """The suite's value: its error from the aligned blocks' sums; where the
+    parts mix method families, from each family's aligned sums with the
+    families' errors added; or the bound ``sum_s |w_s| se_s``, which holds
+    whatever the correlation."""
     mean = sum(weights[s] * v.mean for s, v in values.items())
     episodes = sum(v.episodes for v in values.values())
     rates = [v.trip_rate for v in values.values()]
     rate = (
         None
-        if None in rates
+        if None in rates or min(weights[s] for s in values) < 0
         else sum(weights[s] * v.trip_rate for s, v in values.items())
     )
     seeds_only = all(v.method == "seed_set" for v in values.values())
     total, blocks = _aligned(values, weights), None
+    fam = None if total is not None or seeds_only else _by_family(values, weights)
     if total is not None:
         spread = float(total.std(ddof=1) / np.sqrt(total.size))
         df, blocks = total.size - 1, _Blocks(total.tolist())
+    elif fam is not None:
+        spread, df = fam
     else:
         key = "sample_se" if seeds_only else "se"
         parts = [getattr(v, key) for v in values.values()]
         spread = (
             None
             if None in parts
-            else float(sum(weights[s] * getattr(v, key) for s, v in values.items()))
+            else float(
+                sum(abs(weights[s]) * getattr(v, key) for s, v in values.items())
+            )
         )
         dfs = [v.df for v in values.values()]
         df = None if None in dfs else min(dfs)
@@ -633,7 +871,133 @@ def _suite(values: dict, weights: dict, method: str) -> Value:
         se, sample = 0.0, spread
     else:
         se, sample = spread, None
-    return Value(float(mean), se, episodes, method, values, rate, sample, df, blocks)
+    return Value(
+        float(mean), se, episodes, method, values, rate, sample, df, blocks,
+        dict(weights),
+    )  # fmt: skip
+
+
+def _label(values) -> str:
+    methods = {v.method for v in values}
+    return methods.pop() if len(methods) == 1 else "auto"
+
+
+def combine(values: Mapping, weights: Mapping | None = None) -> Value:
+    """``sum_k w_k values[k]``, equal weights ``1 / n`` (the mean) by default,
+    with the error of that sum. Values run on the same ``seed`` (scenarios of
+    one call, a policy and the reference, several plants) share their seeds and
+    scrambles, so their errors are correlated: the error comes from their
+    aligned blocks, block by block, and without blocks from the bound
+    ``sum_k |w_k| se_k``, which holds whatever the correlation. ``scenarios``
+    of the result holds the parts, keyed as given."""
+    values = dict(values)
+    if weights is None:
+        weights = {k: 1.0 / len(values) for k in values}
+    return _suite(values, dict(weights), _label(values.values()))
+
+
+def ratio(num: Value, den: Value) -> Value:
+    """``num / den`` with its error: the delta method on the two values'
+    aligned blocks, ``z_r = (n_r - q d_r) / mean(d)`` with ``q`` the ratio,
+    ``df`` one less than the blocks. A saving over a reference is ``1 -
+    ratio(policy, reference)``, both run on the same ``seed``. Without aligned
+    blocks the error is the bound ``(se_n + |q| se_d) / |mean(d)|``. The result
+    keeps the linearised blocks ``q + z_r``, so it combines further. A
+    ``den`` whose mean is 0 is refused (ValueError)."""
+    if den.mean == 0:
+        raise ValueError("the ratio's denominator costs 0: no ratio to take")
+    q = num.mean / den.mean
+    seeds_only = num.method == den.method == "seed_set"
+    g = _grouped({"n": num, "d": den})
+    blocks = None
+    if g is not None:
+        z = (g["n"] - q * g["d"]) / den.mean
+        spread, df = float(z.std(ddof=1) / np.sqrt(z.size)), z.size - 1
+        blocks = _Blocks((q + z).tolist())
+    else:
+        key = "sample_se" if seeds_only else "se"
+        fam = None if seeds_only else _by_family(
+            {"n": num, "d": den}, {"n": 1.0 / den.mean, "d": -q / den.mean}
+        )  # fmt: skip
+        se_n, se_d = getattr(num, key), getattr(den, key)
+        if fam is not None:  # the delta method, family by family
+            spread, df = fam
+        else:
+            spread = (
+                None if None in (se_n, se_d) else (se_n + abs(q) * se_d) / abs(den.mean)
+            )
+            df = None if None in (num.df, den.df) else min(num.df, den.df)
+    se, sample = (0.0, spread) if seeds_only else (spread, None)
+    return Value(
+        float(q), se, num.episodes + den.episodes, _label([num, den]),
+        {"num": num, "den": den}, None, sample, df, blocks,
+    )  # fmt: skip
+
+
+def across_parts(values) -> tuple[float, float]:
+    """``(s2, c)``, the two parts of :func:`across`'s error ``se^2 = s2 / P +
+    c`` over ``P`` plants: ``s2`` the variance of the plants' means (``ddof=1``),
+    the spread between the plants, and ``c`` the mean covariance of two plants'
+    errors, the noise the plants share (they run on the same seeds). ``c``
+    comes from their aligned blocks, clipped at 0, and without blocks is
+    bounded by the mean ``se^2``."""
+    s2, c, _ = _across_parts(list(values))
+    return s2, c
+
+
+def _across_parts(values) -> tuple[float, float, float | None]:
+    """:func:`across_parts` and the df ``c`` rests on: the aligned blocks'
+    where the plants carry blocks, else the fewest of the plants' own (None,
+    taken as known, where a plant gives none)."""
+    P = len(values)
+    if P < 2:
+        raise ValueError("a family mean needs at least two plants")
+    m = np.array([v.mean for v in values], float)
+    seeds_only = all(v.method == "seed_set" for v in values)
+    key = "sample_se" if seeds_only else "se"
+    ses = [getattr(v, key) for v in values]
+    if None in ses:
+        raise ValueError("each plant's value needs its error")
+    v_hat = float(np.mean(np.square(ses)))
+    shared = combine(dict(enumerate(values)))
+    if shared.blocks is not None:
+        bar = getattr(shared, key) ** 2
+        c, nu = max((P * bar - v_hat) / (P - 1), 0.0), shared.df
+    else:
+        dfs = [v.df for v in values]
+        c, nu = v_hat, None if None in dfs else min(dfs)
+    return float(m.var(ddof=1)), float(c), nu
+
+
+def across(values) -> Value:
+    """The mean of values measured on a random sample of plants (or members),
+    as an estimate of the mean over the family they were drawn from, with its
+    error: the spread between the plants over their count, plus the noise
+    the plants share (they run on the same seeds), ``se^2 = s^2 / P + c``
+    (:func:`across_parts` gives the two). ``c``, the mean covariance of two
+    plants' errors, comes from their aligned blocks, and without blocks is
+    bounded by the mean ``se^2``. ``df`` joins the two parts by
+    Welch-Satterthwaite, ``(s^2/P + c)^2 / ((s^2/P)^2 / (P - 1) + c^2 / nu)``,
+    ``nu`` the df of the aligned blocks (without blocks, the fewest of the
+    plants' own): ``P - 1`` where the spread dominates, falling toward ``nu``
+    where the shared noise does. The plants are taken to be drawn
+    independently from the family; an interval on these plants alone is
+    :func:`combine`'s."""
+    values = list(values)
+    s2, c, nu = _across_parts(values)
+    P = len(values)
+    a = s2 / P
+    den = a**2 / (P - 1) + (0.0 if nu is None or c == 0 else c**2 / nu)
+    df = float((a + c) ** 2 / den) if den > 0 else float(P - 1)
+    seeds_only = all(v.method == "seed_set" for v in values)
+    spread = float(np.sqrt(s2 / P + c))
+    rates = [v.trip_rate for v in values]
+    rate = None if None in rates else float(np.mean(rates))
+    se, sample = (0.0, spread) if seeds_only else (spread, None)
+    return Value(
+        float(np.mean([v.mean for v in values])), se, sum(v.episodes for v in values),
+        _label(values), None, rate, sample, df,
+    )  # fmt: skip
 
 
 def _of(policy, scenario):
@@ -686,11 +1050,23 @@ def _on_seeds(c, t) -> Value:
     )  # fmt: skip
 
 
-def _mode(method):
-    """``(points, antithetic, kl)`` of a method name such as ``"rqmc+kl"``."""
+def _known(method) -> None:
+    """Refuses a method name ``value`` does not take, naming those it does."""
     parts = method.split("+")
     if parts[0] not in ("mc", "rqmc") or not set(parts[1:]) <= {"anti", "kl"}:
-        raise ValueError(f"method {method!r}: mc or rqmc, with +anti or +kl")
+        raise _unknown_method(method)
+
+
+def _mode(method):
+    """``(points, antithetic, kl)`` of a method name such as ``"rqmc+kl"``."""
+    if method == "seed_set":
+        raise ValueError(
+            "the Evaluator draws fresh episodes, so it takes no 'seed_set': "
+            "certified.value(..., method='seed_set') runs the seed set"
+        )
+    parts = method.split("+")
+    if parts[0] not in ("mc", "rqmc") or not set(parts[1:]) <= {"anti", "kl"}:
+        raise _unknown_method(method, seed_set=False)
     return parts[0], "anti" in parts, "kl" in parts
 
 
@@ -700,16 +1076,23 @@ def _signature(log) -> tuple:
     return tuple((d["kind"], d["size"], bool(d["inert"])) for d in log)
 
 
-def _check_draws(design_log, plant_logs) -> None:
-    """Refuses a plant whose reset makes other draws than the design's: RQMC
-    pairs the two through the same points on the same draws."""
-    want = _signature(design_log)
+def _joint_draws(design_log, plant_logs) -> list[dict]:
+    """The draws the design model and its plants share under RQMC, which
+    pairs them through the same points on the same draws: each draw inert only
+    where it is inert on the design and on every plant (a plant that keeps the
+    reset's reading in its memory makes a draw live that the design ignores).
+    Refuses a plant whose reset makes draws of other kinds or sizes."""
+    want = [(d["kind"], d["size"]) for d in design_log]
     for i, log in enumerate(plant_logs):
-        if _signature(log) != want:
+        if [(d["kind"], d["size"]) for d in log] != want:
             raise ValueError(
                 f"plant {i}'s reset makes other draws than the design model's, "
                 "so RQMC cannot pair them: run it with method='mc'"
             )
+    return [
+        dict(d, inert=bool(d["inert"]) and all(log[k]["inert"] for log in plant_logs))
+        for k, d in enumerate(design_log)
+    ]
 
 
 class Episodes(NamedTuple):
@@ -736,17 +1119,50 @@ def sample(
     episodes: int = 1024,
     replicates: int = 8,
     seed: int = 0,
+    draws: list[dict] | None = None,
 ) -> Episodes:
     """``policy``'s episodes in one ``scenario`` of ``task``, on the design
     model or ``plant``. Two calls with the same ``method``, ``episodes``,
     ``replicates`` and ``seed`` run the same points and seeds, so a plant's
-    episodes pair with the design's (:func:`paired`), and one design run serves
-    every plant."""
-    method = _method(task, method, scenario)
-    if "+" in method:
-        raise ValueError(f"sample runs mc, rqmc or seed_set, not {method!r}")
-    policy = _compiled(policy)
-    run, draws = _episodes(task, scenario, policy, plant)
+    episodes pair with the design's (:func:`paired`). Under RQMC the points
+    lie on the reset's live draws: pass ``draws=joint_draws(task, policy,
+    scenario, plants)`` to the design's call and to every plant's, so that
+    one design run serves every plant even where a plant uses a draw the
+    design ignores (``draws`` is unused under MC and on a seed set).
+
+    ``sample`` returns raw episodes, so it runs no refinement of the
+    estimator: under ``"auto"`` it runs the points of the task's pick
+    (``"rqmc"`` where the pick is ``"rqmc+anti"``), and a refinement asked
+    by name is refused."""
+    if method != "auto" and "+" in method:
+        raise ValueError(
+            f"sample runs mc, rqmc or seed_set, not {method!r}: pass "
+            f"{_family(method)!r} for its points"
+        )
+    method = _family(_method(task, method, scenario))
+    kw = dict(episodes=episodes, replicates=replicates, seed=seed)
+    log = None if draws is None else [dict(d) for d in draws]
+    pol, plant = _compiled(policy), _plant(plant)
+    return _sample(task, pol, scenario, plant, method, log, **kw)
+
+
+def joint_draws(task: str, policy, scenario: str, plants=()) -> list[dict]:
+    """The reset draws ``policy``'s runs on the design model and on every one
+    of ``plants`` share under RQMC, for :func:`sample`'s ``draws``: each draw
+    of the design's reset, held fixed (inert) only where it is inert on the
+    design and on every plant. Refuses (ValueError) a plant whose reset makes
+    draws of other kinds or sizes; run that one with ``method="mc"``."""
+    pol = _compiled(policy)
+    return _joint_draws(
+        _episodes(task, scenario, pol, None)[1](),
+        [_episodes(task, scenario, pol, _plant(p))[1]() for p in plants],
+    )
+
+
+def _sample(task, policy, scenario, plant, method, log, *, episodes, replicates, seed):
+    """:func:`sample` on a resolved method, RQMC's points laid on ``log``'s
+    live draws (the run's own draws when None)."""
+    run, draws = _episodes(task, scenario, policy, plant, drawn=method != "seed_set")
     if method == "seed_set":  # the record's seeds, exact for those episodes
         c, t = run(None, list(seed_set(task)))
         return Episodes(np.asarray(c, float), np.asarray(t), method, 1, 0, ())
@@ -754,7 +1170,16 @@ def sample(
         u, seeds = _draw(0, "mc", episodes, replicates, seed)
         c, t = run(None, seeds)
         return Episodes(np.asarray(c, float), np.asarray(t), "mc", replicates, seed, ())
-    log = draws()
+    own = draws()
+    if log is None:
+        log = own
+    elif len(log) != len(own) or any(
+        d["inert"] and not o["inert"] for d, o in zip(log, own)
+    ):
+        raise ValueError(
+            "draws holds fixed a reset draw this run uses (or lists other "
+            "draws): pass joint_draws over this run's plant too"
+        )
     f, dim = _scripted(run, lambda: log)
     c, t = f(*_draw(dim, method, episodes, replicates, seed))
     sign = _signature(log)
@@ -804,7 +1229,7 @@ def value(
     *,
     plant: Plant | None = None,
     method: str = "auto",
-    episodes: int = 1024,
+    episodes: int | Mapping[str, int] = 1024,
     replicates: int = 8,
     seed: int = 0,
     seeds=None,
@@ -815,7 +1240,9 @@ def value(
     weighted by operating time (``scenarios`` then holds each). A mapping
     gives each scenario its own policy, as ``tg.score`` takes one. ``plant``
     (a :class:`Plant` or a ``transfer`` ``PlantId``) runs it on a hidden plant
-    instead of the design model. ``episodes`` per scenario. ``seeds`` runs
+    instead of the design model. ``episodes`` per scenario, or a mapping from
+    scenario to its own count (a scenario of small weight can run fewer; the
+    suite's error stays aligned). ``seeds`` runs
     ``"mc"`` on exactly those seeds (under ``"auto"`` too; another method
     refuses them). A policy run on the host takes ``"mc"`` or ``"seed_set"``,
     one episode at a time; ``jit=False`` runs a plain ``policy(obs)`` there,
@@ -825,6 +1252,7 @@ def value(
     again: for repeated queries build an :class:`Evaluator`."""
     method, plant = _seeds_method(method, seeds), _plant(plant)
     if scenario is None:
+        _counts_cover(episodes, weights(task))
         values = {
             s: value(task, _of(policy, s), s, plant=plant, method=method,
                      episodes=episodes, replicates=replicates, seed=seed, seeds=seeds,
@@ -832,6 +1260,7 @@ def value(
             for s in weights(task)
         }  # fmt: skip
         return suite(task, values)
+    episodes = _count(episodes, scenario)
     if _host(_of(policy, scenario), jit):
         method = _host_method(task, method, scenario)
         ss = _host_seeds(task, method, episodes, replicates, seed, seeds)
@@ -842,6 +1271,7 @@ def value(
         run, _ = _episodes(task, scenario, _compiled(_of(policy, scenario)), plant)
         return _on_seeds(*run(None, list(seed_set(task))))
     if "+" in method:  # antithetic pairs or KL order: the compiled evaluator
+        _known(method)
         out = Evaluator(
             task, _of(policy, scenario), None, scenarios=[scenario],
             plants=[] if plant is None else [plant], method=method,
@@ -859,14 +1289,46 @@ def value(
     return estimate(e)
 
 
+def _is_plant(x) -> bool:
+    if hasattr(x, "env") and hasattr(x, "apply"):
+        return True
+    from target_gym import transfer
+
+    return isinstance(x, transfer.PlantId)
+
+
+def _plant_by_name(gap_fn):
+    """Calls before 0.10.0 passed the plant third, ``gap(task, policy, plant,
+    scenario)``, the scenario by position or by name: rewrite them as
+    ``gap(task, policy, scenario, plant=plant)``, with a DeprecationWarning,
+    before Python binds the arguments."""
+
+    @functools.wraps(gap_fn)
+    def wrapper(task, policy, *args, **kwargs):
+        if args and "plant" not in kwargs and _is_plant(args[0]):
+            import warnings
+
+            warnings.warn(
+                "gap(task, policy, plant, scenario) is deprecated: pass the plant "
+                "as plant=, gap(task, policy, scenario, plant=plant)",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            kwargs["plant"], args = args[0], args[1:]
+        return gap_fn(task, policy, *args, **kwargs)
+
+    return wrapper
+
+
+@_plant_by_name
 def gap(
     task: str,
     policy,
-    plant: Plant,
     scenario: str | None = None,
     *,
+    plant: Plant | None = None,
     method: str = "auto",
-    episodes: int = 1024,
+    episodes: int | Mapping[str, int] = 1024,
     replicates: int = 8,
     seed: int = 0,
     seeds=None,
@@ -874,19 +1336,27 @@ def gap(
 ) -> Value:
     """The sim-to-real gap: ``policy``'s value on ``plant`` less its value on
     the design model, each seed's episode on both (common random numbers), so
-    the error is that of the difference. Over the suite when ``scenario`` is
-    None. A plant whose reset makes other draws than the design's breaks the
-    pairing and is refused (ValueError) under RQMC. ``seeds`` and ``jit`` as
-    in :func:`value`; a policy run on the host takes ``"mc"`` or
-    ``"seed_set"``, one episode at a time on each."""
+    the error is that of the difference. In ``scenario``, or over the suite
+    when it is None, as :func:`value` takes them: ``plant`` is a keyword, as
+    in :func:`value` (the older ``gap(task, policy, plant, scenario)`` still
+    runs, with a DeprecationWarning). A plant whose reset makes other draws
+    than the design's breaks the pairing and is refused (ValueError) under
+    RQMC. ``episodes``, ``seeds`` and ``jit`` as in :func:`value`; a policy run
+    on the host takes ``"mc"`` or ``"seed_set"``, one episode at a time on
+    each."""
+    if plant is None:
+        raise TypeError("gap needs the plant: gap(task, policy, scenario, plant=...)")
     method, plant = _seeds_method(method, seeds), _plant(plant)
     if scenario is None:
+        _counts_cover(episodes, weights(task))
         values = {
-            s: gap(task, _of(policy, s), plant, s, method=method, episodes=episodes,
-                   replicates=replicates, seed=seed, seeds=seeds, jit=jit)
+            s: gap(task, _of(policy, s), s, plant=plant, method=method,
+                   episodes=episodes, replicates=replicates, seed=seed, seeds=seeds,
+                   jit=jit)
             for s in weights(task)
         }  # fmt: skip
         return suite(task, values)
+    episodes = _count(episodes, scenario)
     if _host(_of(policy, scenario), jit):
         method = _host_method(task, method, scenario)
         ss = _host_seeds(task, method, episodes, replicates, seed, seeds)
@@ -904,21 +1374,23 @@ def gap(
         d, _ = _episodes(task, scenario, pol, None)[0](None, ss)
         diff = np.asarray(h) - np.asarray(d)
         return _on_seeds(diff, t) if seeds is None else _estimate(diff, t, "mc", 1)
+    log = None
     if method.startswith("rqmc"):  # refused before anything runs
-        _check_draws(
+        log = _joint_draws(
             _episodes(task, scenario, pol, None)[1](),
             [_episodes(task, scenario, pol, plant)[1]()],
         )
     if "+" in method:  # antithetic pairs or KL order: the compiled evaluator
+        _known(method)
         out = Evaluator(
             task, _of(policy, scenario), None, scenarios=[scenario], plants=[plant],
             method=method, episodes=episodes, replicates=replicates,
         )(None, seed=seed)  # fmt: skip
         return out["plants"][0]["gap"].scenarios[scenario]
-    kw = dict(method=method, episodes=episodes, replicates=replicates, seed=seed)
+    kw = dict(episodes=episodes, replicates=replicates, seed=seed)
     return paired(
-        sample(task, pol, scenario, plant=plant, **kw),
-        sample(task, pol, scenario, **kw),
+        _sample(task, pol, scenario, plant, method, log, **kw),
+        _sample(task, pol, scenario, None, method, log, **kw),
     )
 
 
@@ -938,16 +1410,44 @@ def _to_go(task, scenario, plant):
     if task in scoring_runs.PROTOCOLS:
         params = spec.make_test_params()
         params = params if plant is None else plant.apply(params)
+        _check_continuing(task, params)
         s, p = scoring_runs.stream(task, scenario, params=params, env=env)
         T, value = scoring_runs.scored_steps(task), scoring_runs._value(task, s)
         return s, p, 0, T, T, value, scoring_runs.PROTOCOLS[task].edge_credit, False
     params = make_reference(task).params(scenario)
     params = params if plant is None else plant.apply(params)
+    _check_continuing(task, params)
     env = spec.make_env() if env is None else env
     T = int(params.max_steps_in_episode)
     w, ev = evaluation.scored_window(spec, T), evaluation.of(spec)
     stock = None if ev.edge_charge is None else getattr(env, ev.edge_charge)
     return env, params, w.start, w.stop, T, stock, ev.edge_credit, True
+
+
+def _check_continuing(task, params) -> None:
+    """Refuses params whose episodes end at a trip: these paths run every step
+    of the episode and freeze nothing after an end."""
+    if not bool(np.asarray(getattr(params, "continuing", True))):
+        raise ValueError(
+            f"{task}: these params end an episode at a trip (continuing=False); "
+            "the state values and the Evaluator run continuing plants only"
+        )
+
+
+def _check_start_value(task, credit, start_value, charge=True) -> None:
+    """Refuses ``start_value`` where the edge charge is credited (the charge
+    then reads the state's own store) or left out (``charge=False``): the
+    value would be ignored."""
+    if not charge and start_value is not None:
+        raise ValueError(
+            "charge=False leaves the edge charge out, so start_value, the "
+            "store it reads, has no place there"
+        )
+    if credit and start_value is not None:
+        raise ValueError(
+            f"{task}'s edge charge is credited, so it reads each state's own "
+            "store: start_value has no place there"
+        )
 
 
 def window(task: str, scenario: str) -> tuple[int, int, int]:
@@ -964,12 +1464,27 @@ def differential(task: str, scenario: str, v_at: float, t: int, rho: float) -> f
     cost ``rho`` (its :func:`value`, in the same units): the remaining window's
     total cost less ``rho`` for each step left in it, ``(b - a) v_at - (b -
     clip(t, a, b)) rho``. An average-reward critic estimates this, up to a
-    constant, on states of one time step."""
+    constant, on states of one time step, while ``b - t`` is much longer than
+    the plant's mixing time. A critic trained on the reward learns no edge
+    charge: take ``v_at`` from ``value_at(..., charge=False)`` on a task that
+    carries one. Before the window's start (``t < a``) such a critic also
+    counts the unscored steps ``t .. a - 1``, which ``value_at`` leaves out:
+    compare there only from ``t >= a`` (a UserWarning says so)."""
     a, b, _ = window(task, scenario)
+    if int(t) < a:
+        warnings.warn(
+            f"t = {int(t)} lies before {task}'s scored window starts at {a}: a "
+            "critic trained on the reward counts the unscored steps up to it, "
+            "which value_at leaves out",
+            UserWarning,
+            stacklevel=2,
+        )
     return float((b - a) * v_at - (b - min(max(int(t), a), b)) * rho)
 
 
-def _replay(task, policy, state, obs, t, scenario, memory, plant, seed, start_value):
+def _replay(
+    task, policy, state, obs, t, scenario, memory, plant, seed, start_value, charge
+):
     """``value_at`` on seed ``seed``'s own step keys (``benchmark.episode_keys``)."""
     from target_gym.benchmark import episode_keys
 
@@ -977,6 +1492,8 @@ def _replay(task, policy, state, obs, t, scenario, memory, plant, seed, start_va
     env, params, a, b, T, stock, credit, keyed = _to_go(task, scenario, plant)
     if not 0 <= t <= T:
         raise ValueError(f"t must lie in [0, {T}]")
+    _check_start_value(task, credit, start_value, charge)
+    stock = stock if charge else None
     table = episode_keys(jax.random.PRNGKey(int(seed)), 1, T)[1][:, 0]
     mem = memory
     if memory is None:  # the policy started afresh at this state
@@ -1044,8 +1561,16 @@ class StateEvaluator:
     ``memory`` is the policy's carry at each state; by default the policy
     starts afresh there (its reset, then its ``start`` on the state). With
     ``resample_noise``, each run draws its own measurement-noise path (a fresh
-    ``sensor_key``), so the value averages over the instruments' future noise
-    instead of holding the state's own (the default)."""
+    ``sensor_key``, and on a hidden plant a fresh key for the plant's own
+    noise operators, folded from that run's ``sensor_key``), so the value
+    averages over the instruments' future noise instead of holding the state's
+    own (the default). The first action still reads the given ``obs``, with
+    the state's own noise, and every reading after ``t`` is fresh, so a
+    reading held over several steps can change inside its hold. A policy
+    started afresh then runs its ``start`` on each run's own state, so one
+    keyed by :func:`episode_key` draws its own noise in each run too. ``charge=False`` leaves
+    out the edge charge, so the value is the remaining scored cost alone, as a
+    critic trained on the reward sees it."""
 
     def __init__(
         self,
@@ -1062,23 +1587,41 @@ class StateEvaluator:
         episodes: int = 64,
         population: int | None = None,
         resample_noise: bool = False,
+        charge: bool = True,
     ):
         pol = self.policy = _as_policy(_of(policy, scenario))
         env, params, a, b, T, stock, credit, keyed = _to_go(
             task, scenario, _plant(plant)
         )
+        stock = stock if charge else None  # the reward's own cost, no edge charge
         self.T, self.t_min, self.episodes = T, int(t_min), episodes
         self.stock, self.params, self.population = stock, params, population
+        self.task, self.credit, self.charge = task, credit, charge
         if not 0 <= self.t_min <= T:
             raise ValueError(f"t_min must lie in [0, {T}]")
         if resample_noise and not hasattr(states, "sensor_key"):
             raise ValueError(f"{task}'s states hold no sensor_key to draw afresh")
         H = max(T - self.t_min, 1)
         end_inside = stock is not None and b < T
+        # A fresh policy starts on each run's own state, so a start that reads
+        # the state (an episode_key) sees the run's own sensor_key.
+        self._start_inside = resample_noise and pol.start is not None
+        # A hidden plant keeps its own noise operators' key in the state's
+        # memory, folded from the reset's key: a fresh path redraws it too.
+        replant = resample_noise and "_key" in (getattr(states, "transfer", None) or {})
+        if replant:
+            from target_gym.transfer.plants import _PLANT
 
-        def one(theta, state, ob, mem, t0, before, key):
+        def one(theta, state, ob, mem, t0, before, key, fresh):
             if resample_noise:
-                state = state.replace(sensor_key=jax.random.fold_in(key, _NOISE))
+                noise = jax.random.fold_in(key, _NOISE)
+                state = state.replace(sensor_key=noise)
+            if replant:
+                plant_key = jax.random.key_data(jax.random.fold_in(noise, _PLANT))
+                state = state.replace(transfer={**state.transfer, "_key": plant_key})
+            if self._start_inside:
+                began = pol.start(theta, mem, state)
+                mem = jax.tree.map(lambda n, o: jnp.where(fresh, n, o), began, mem)
 
             def body(c, j):
                 ob, state, mem, cost, ahead, end, tripped = c
@@ -1116,10 +1659,10 @@ class StateEvaluator:
                 charge = jnp.where(t0 < b, lost, 0.0)
             return (cost + charge) / (b - a), tripped
 
-        run = jax.vmap(one, in_axes=(None, None, None, None, None, None, 0))
-        run = jax.vmap(run, in_axes=(None, 0, 0, 0, 0, 0, 0))
+        run = jax.vmap(one, in_axes=(None, None, None, None, None, None, 0, None))
+        run = jax.vmap(run, in_axes=(None, 0, 0, 0, 0, 0, 0, None))
         if population is not None:
-            run = jax.vmap(run, in_axes=(0, None, None, 0, None, None, None))
+            run = jax.vmap(run, in_axes=(0, None, None, 0, None, None, None, None))
         n = int(jax.tree.leaves(states)[0].shape[0])
         self.n = n
         _check_count(n * episodes)
@@ -1127,8 +1670,9 @@ class StateEvaluator:
         t = jnp.full((n,), self.t_min, jnp.int32)
         start = jnp.zeros(n, jnp.float32)
         keys = jnp.zeros((n, episodes, 2), jnp.uint32)
+        fresh = jnp.bool_(memory is None)
         self.compiled = (
-            jax.jit(run).lower(theta, states, obs, mem, t, start, keys).compile()
+            jax.jit(run).lower(theta, states, obs, mem, t, start, keys, fresh).compile()
         )
 
     def _memory(self, theta, memory, states):
@@ -1139,7 +1683,12 @@ class StateEvaluator:
             if P is None:
                 return memory
             return jax.tree.map(lambda m: jnp.stack([m] * P), memory)
-        start = None if pol.start is None else jax.vmap(pol.start, in_axes=(None, 0, 0))
+        if self._start_inside:  # each run starts on its own state (see one)
+            start = None
+        else:
+            start = (
+                None if pol.start is None else jax.vmap(pol.start, in_axes=(None, 0, 0))
+            )
         if P is None:
             mem = jax.tree.map(lambda m: jnp.stack([m] * n), pol.reset(theta))
             return mem if start is None else start(theta, mem, states)
@@ -1157,11 +1706,13 @@ class StateEvaluator:
         state's policy carry (by default the policy starts afresh there).
         ``start_value`` is the store at the window's start, for an uncredited
         edge charge read past the window's start (by default each state's
-        own). The same ``seed``, the same step keys."""
+        own; refused where the charge is credited). The same ``seed``, the
+        same step keys."""
         n, T = self.n, self.T
         t = np.broadcast_to(np.asarray(t, np.int32), (n,))
         if t.min() < self.t_min or t.max() > T:
             raise ValueError(f"t must lie in [{self.t_min}, {T}] for this evaluator")
+        _check_start_value(self.task, self.credit, start_value, self.charge)
         if self.stock is not None and start_value is None:
             start_value = jax.vmap(self.stock, in_axes=(0, None))(states, self.params)
         start = np.zeros(n, np.float32) if start_value is None else start_value
@@ -1169,7 +1720,8 @@ class StateEvaluator:
         seeds = _seeds(seed, 0, n * self.episodes)
         keys = _keys(seeds).reshape(n, self.episodes, 2)
         mem = self._memory(theta, memory, states)
-        c, tr = self.compiled(theta, states, obs, mem, t, start, keys)
+        fresh = jnp.bool_(memory is None)
+        c, tr = self.compiled(theta, states, obs, mem, t, start, keys, fresh)
         c, tr = np.asarray(c, float), np.asarray(tr)
         se = (
             c.std(axis=-1, ddof=1) / np.sqrt(c.shape[-1])
@@ -1193,6 +1745,7 @@ def values_at(
     seed: int = 0,
     start_value=None,
     resample_noise: bool = False,
+    charge: bool = True,
 ) -> list[Value]:
     """:func:`value_at` for a batch: ``states``, ``obs`` (and ``memory``,
     ``start_value``, ``t`` where given per state) carry a leading axis, run in
@@ -1201,7 +1754,7 @@ def values_at(
     t_min = int(np.min(np.asarray(t)))
     sev = StateEvaluator(
         task, policy, None, scenario, states, obs, t_min=t_min, memory=memory,
-        plant=plant, episodes=episodes, resample_noise=resample_noise,
+        plant=plant, episodes=episodes, resample_noise=resample_noise, charge=charge,
     )  # fmt: skip
     mean, se, rate = sev(None, states, obs, t, memory, seed, start_value)
     return [
@@ -1226,6 +1779,7 @@ def value_at(
     resample_noise: bool = False,
     replay_seed: int | None = None,
     seed_set: int | None = None,
+    charge: bool = True,
 ) -> Value:
     """The value of simulator state ``state``, seen as ``obs``, before step
     ``t`` of ``scenario``: the expected remaining scored cost to the window's
@@ -1240,9 +1794,16 @@ def value_at(
     the value of handing over to a restarted controller, not of the one that
     ran to ``t``. Where the edge charge is not credited and ``t`` is past the
     window's start, ``start_value`` is the store at the window's start (by
-    default ``state``'s own). It is the value given the whole state, hidden
+    default ``state``'s own); where the charge is credited it is refused
+    (ValueError). Params whose episodes end at a trip (``continuing=False``)
+    are refused too. It is the value given the whole state, hidden
     parts included, the measurement-noise path (``sensor_key``) among them;
-    ``resample_noise`` averages over that noise instead.
+    ``resample_noise`` averages over that noise instead (the first action
+    still reads ``obs``, so a reading held across ``t`` can change inside its
+    hold; :class:`StateEvaluator`). ``charge=False``
+    leaves out the edge charge ``C_t``: the reward carries none, so a critic
+    trained on it learns the remaining scored cost alone (a task without an
+    edge charge gives the same value either way).
 
     ``replay_seed=i`` (formerly ``seed_set``) replays exactly the rest of seed
     ``i``'s own episode, as ``tg.score`` runs it, for a state taken from that
@@ -1252,7 +1813,7 @@ def value_at(
     if replay is not None:
         return _replay(
             task, _of(policy, scenario), state, obs, int(t), scenario, memory,
-            _plant(plant), replay, start_value,
+            _plant(plant), replay, start_value, charge,
         )  # fmt: skip
     batch = jax.tree.map(lambda x: jnp.asarray(x)[None], (state, obs))
     mem = (
@@ -1262,7 +1823,7 @@ def value_at(
     return values_at(
         task, policy, batch[0], batch[1], jnp.asarray(t)[None], scenario,
         memory=mem, plant=plant, episodes=episodes, seed=seed, start_value=sv,
-        resample_noise=resample_noise,
+        resample_noise=resample_noise, charge=charge,
     )[0]  # fmt: skip
 
 
@@ -1390,6 +1951,40 @@ class Policy(NamedTuple):
     start: Callable | None = None
 
 
+#: The tag ``episode_key`` folds into a state's ``sensor_key`` before its salt,
+#: ASCII "PLCY" like base's ``_SENSORS`` and ``_ACTUATOR``: the readings key
+#: their noise as ``fold_in(fold_in(sensor_key, stream), update)`` on small
+#: stream indices, so a policy keyed on the salt alone would repeat a reading's
+#: noise (re-audit 2 of 2026-12-26).
+_POLICY = 0x504C4359
+
+
+def episode_key(state, salt: int = 0):
+    """A key of the episode's own for a policy that draws noise, read in its
+    ``start`` at the reset (``Policy.reset`` takes no key, so a key fixed there
+    repeats one noise path in every episode and the error leaves that noise
+    out). It is ``fold_in(fold_in(state.sensor_key, tag), salt)`` where the
+    state holds a sensor key (every task but the reactor's stream), the tag
+    keeping its noise apart from every reading's; otherwise it is a key
+    folded from a hash of the reset state's values. The same state gives the
+    same key, so the same ``seed`` reruns the same noise. From one state, as in
+    :func:`value_at`, the runs share the state's key: pass
+    ``resample_noise=True`` there to give each run its own."""
+    key = getattr(state, "sensor_key", None)
+    if key is not None:
+        return jax.random.fold_in(jax.random.fold_in(key, _POLICY), salt)
+    h = jnp.uint32(0x9E3779B9)
+    for i, x in enumerate(jax.tree.leaves(state)):
+        x = jnp.ravel(jnp.asarray(x))
+        if jnp.issubdtype(x.dtype, jnp.floating):
+            bits = jax.lax.bitcast_convert_type(x.astype(jnp.float32), jnp.uint32)
+        else:
+            bits = x.astype(jnp.uint32)
+        odd = jnp.arange(bits.size, dtype=jnp.uint32) * jnp.uint32(2) + jnp.uint32(1)
+        h = h * jnp.uint32(0x01000193) + jnp.sum(bits * odd) + jnp.uint32(i)
+    return jax.random.fold_in(jax.random.PRNGKey(salt), h)
+
+
 def _as_policy(policy) -> Policy:
     if isinstance(policy, Policy):
         return policy
@@ -1409,8 +2004,9 @@ def _keys(seeds) -> np.ndarray:
 
 
 def _evaluator_method(task, method, scenario):
-    """The Evaluator's method: under ``"auto"`` a task reported on its seed set
-    (wind_turbine) runs ``"mc"``, since the Evaluator draws fresh episodes."""
+    """The Evaluator's method: under ``"auto"`` a seed-set pick runs ``"mc"``,
+    since the Evaluator draws fresh episodes (no task's ``auto`` is a seed set
+    since wind_turbine moved to MC on 2026-12-25)."""
     picked = _method(task, method, scenario)
     return "mc" if picked == "seed_set" and method == "auto" else picked
 
@@ -1425,8 +2021,7 @@ class Evaluator:
     reuses the same points and keys, so two checkpoints' values are paired on
     common random numbers. With ``population=P``, ``theta`` carries a leading
     axis of P members, all run in one call. A mapping gives each scenario its
-    own policy. Under ``"auto"``, a task reported on its seed set
-    (wind_turbine) runs ``"mc"``.
+    own policy. Under ``"auto"``, a seed-set pick runs ``"mc"``.
 
     A call returns ``{"design": Value, "scenarios": {s: Value}, "plants":
     [{"value": Value, "gap": Value}]}`` (a list of these with ``population``),
@@ -1441,7 +2036,7 @@ class Evaluator:
         scenarios=None,
         plants=(),
         method: str = "auto",
-        episodes: int = 256,
+        episodes: int | Mapping[str, int] = 256,
         replicates: int = 8,
         population: int | None = None,
     ):
@@ -1454,24 +2049,28 @@ class Evaluator:
         )
         shares = weights(task)
         self.scenarios = list(scenarios or shares)
+        _counts_cover(episodes, self.scenarios)
+        self.counts = {s: _count(episodes, s) for s in self.scenarios}
         self.policy = {s: _as_policy(_of(policy, s)) for s in self.scenarios}
         total = sum(shares[s] for s in self.scenarios)
         self.shares = {s: shares[s] / total for s in self.scenarios}
         self.methods = {s: _evaluator_method(task, method, s) for s in self.scenarios}
         self.modes = {s: _mode(m) for s, m in self.methods.items()}
-        for points, _, kl in self.modes.values():
+        for s, (points, _, kl) in self.modes.items():
             if kl and (points != "rqmc" or task not in SLOW_NOISE):
-                raise ValueError(f"'+kl' needs 'rqmc' and a task in SLOW_NOISE: {task}")
-            _draw(1, points, episodes, replicates, 0)  # checks the episode split
+                raise ValueError(
+                    f"{task} {self.methods[s]!r}: '+kl' runs under 'rqmc' on a "
+                    f"task with slow noise: {', '.join(sorted(SLOW_NOISE))}"
+                )
+            _draw(1, points, self.counts[s], replicates, 0)  # checks the split
         labels = set(self.methods.values())
         self.label = labels.pop() if len(labels) == 1 else "auto"
-        self._programs = {
-            s: (
-                self._build(s, None, theta),
-                self._build(s, self.plants, theta) if self.plants else None,
-            )
-            for s in self.scenarios
-        }
+        self._logs = {}  # under RQMC with plants: the draws they share
+        self._draw_logs = {}  # each reset's draws, by scenario and params
+        self._programs = {}
+        for s in self.scenarios:
+            hidden = self._build(s, self.plants, theta) if self.plants else None
+            self._programs[s] = (self._build(s, None, theta), hidden)
 
     def _stack(self, scenario, plants):
         """``(env, P, a, b, T, stock, credit, keyed)`` for ``plants`` in one
@@ -1489,22 +2088,39 @@ class Evaluator:
                     "(another split or task): build an Evaluator per split"
                 )
         if self.modes[scenario][0] == "rqmc":
-            d_env, d_params = _to_go(self.task, scenario, None)[:2]
-            _check_draws(
-                reset_draws(d_env, d_params), [reset_draws(q[0], q[1]) for q in parts]
+            log = _joint_draws(
+                self._reset_draws(scenario, *_to_go(self.task, scenario, None)[:2]),
+                [self._reset_draws(scenario, q[0], q[1]) for q in parts],
             )
+            built = self._logs.setdefault(scenario, log)
+            if any(b["inert"] and not d["inert"] for b, d in zip(built, log)):
+                raise ValueError(
+                    "these plants use reset draws the evaluator was built to hold "
+                    "fixed: build an Evaluator with them"
+                )
         P = jax.tree.map(lambda *x: jnp.stack(x), *[q[1] for q in parts])
         return (env, P) + parts[0][2:]
 
+    def _reset_draws(self, scenario, env, params):
+        """``reset_draws(env, params)``, run once per scenario and distinct
+        params (a call that swaps plants in meets the same ones again)."""
+        leaves = tuple(np.asarray(x).tobytes() for x in jax.tree.leaves(params))
+        key = (scenario, id(env), jax.tree.structure(params), leaves)
+        if key not in self._draw_logs:
+            self._draw_logs[key] = (env, reset_draws(env, params))
+        return self._draw_logs[key][1]
+
     def _build(self, scenario, plants, theta):
-        pol, n = self.policy[scenario], self.episodes
+        pol, n = self.policy[scenario], self.counts[scenario]
         points, anti, kl = self.modes[scenario]
         if plants is None:
             env, P, a, b, T, stock, credit, keyed = _to_go(self.task, scenario, None)
         else:
             env, P, a, b, T, stock, credit, keyed = self._stack(scenario, plants)
         one_params = P if plants is None else jax.tree.map(lambda x: x[0], P)
-        log = reset_draws(env, one_params) if points == "rqmc" else []
+        log = []
+        if points == "rqmc":
+            log = self._logs.get(scenario) or reset_draws(env, one_params)
         width = max(1, sum(d["size"] for d in log))
         live = [d["start"] + k for d in log if not d["inert"] for k in range(d["size"])]
         extra, slow = 0, None
@@ -1545,6 +2161,9 @@ class Evaluator:
                 obs, state = scripted_reset(env)(u, k_reset, p)
             else:
                 obs, state = env.reset_env(k_reset, p)
+            if mirror:  # the reset's reading opens the twin's mirrored noise path
+                with mirrored():
+                    obs = env.get_obs(state, p)
             mem = pol.reset(theta)
             if pol.start is not None:
                 mem = pol.start(theta, mem, state)
@@ -1600,16 +2219,16 @@ class Evaluator:
                 )
         out = {}
         for s, (design, hidden) in self._programs.items():
-            keys = _keys(_seeds(seed, 0, self.episodes))
-            u, d = None, len(design[3])
-            if self.modes[s][0] == "rqmc" and d + design[4]:
-                u, _ = _draw(
-                    d + design[4], "rqmc", self.episodes, self.replicates, seed
-                )
+            n, d = self.counts[s], len(design[3])
+            if self.modes[s][0] == "rqmc":  # the same seeds as value's RQMC
+                u, ss = _draw(d + design[4], "rqmc", n, self.replicates, seed)
+            else:
+                u, ss = None, _seeds(seed, 0, n)
+            keys = _keys(ss)
 
             def run(prog, P=None):
                 compiled, P0, width, live, extra = prog
-                full = np.full((self.episodes, width + extra), 0.5, np.float32)
+                full = np.full((n, width + extra), 0.5, np.float32)
                 if u is not None:
                     full[:, live] = u[:, :d]
                     full[:, width:] = u[:, d:]

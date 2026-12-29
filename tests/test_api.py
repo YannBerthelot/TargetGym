@@ -7,6 +7,8 @@ its expert is.
 
 from __future__ import annotations
 
+import re
+
 import chex
 import gymnasium as gym
 import jax
@@ -47,10 +49,22 @@ def test_list_envs_is_the_registry():
 
 @pytest.mark.parametrize("name", registry.env_names())
 def test_make_returns_the_shared_env_and_the_scored_params(name):
+    """The scored params: on a scored task, its heaviest scenario's, from the
+    scenario definition and the score's weights; elsewhere the defaults.
+    (Restated 2026-12-26 for rl-api-2, owner's answer "Restate to heaviest
+    (Recommended)".)"""
+    from target_gym import certified, charter, scenarios
+
     spec = registry.get(name)
     env, params = tg.make(name)
     assert env is spec.make_env()
-    chex.assert_trees_all_equal(params, spec.make_test_params())
+    expected = spec.make_test_params()
+    if name in charter.FLAGSHIP:
+        weights = certified.weights(name)
+        heaviest = max(weights, key=weights.get)
+        scenario = {s.name: s for s in scenarios.suite(spec)}[heaviest]
+        expected = spec.make_test_params(**scenario.overrides)
+    chex.assert_trees_all_equal(params, expected)
 
 
 def test_make_overrides_single_fields():
@@ -258,3 +272,37 @@ def test_make_gymnasium_takes_a_scenario():
     chex.assert_trees_all_equal(
         genv.env_params, tg.make("ph_neutralization", scenario="bad_day")[1]
     )
+
+
+# --- citing a result ---------------------------------------------------------
+# Contract (docs/api.md's "Citing a result"; the shape agreed with the post-tag
+# clean-up, 2026-12-26): ``tg.cite(task)`` is what a result on ``task`` cites.
+# A frozen task cites its Gymnasium ID, ``v1.gym_id(task)``, which follows the
+# task's current frozen version; any other task cites its development stamp,
+# the registry's ``<task>-v<N>`` written ``<task>-dev<N>``. The package version
+# stands beside either, as ", target-gym <version>".
+
+
+def test_a_frozen_task_cites_its_gymnasium_id_and_the_package_version():
+    from target_gym import v1
+
+    assert tg.cite("cstr") == f"{v1.gym_id('cstr')}, target-gym {tg.__version__}"
+    assert re.fullmatch(r"TargetGym/cstr-v\d+", v1.gym_id("cstr"))
+
+
+@pytest.mark.parametrize("name", registry.env_names())
+def test_every_task_cites_its_frozen_id_or_its_development_stamp(name):
+    from target_gym import v1
+
+    cited, version = tg.cite(name).split(", target-gym ")
+    assert version == tg.__version__
+    if name in v1.frozen():
+        assert re.fullmatch(rf"TargetGym/{name}-v\d+", cited)
+    else:
+        number = registry.get(name).versioned_name.rpartition("-v")[2]
+        assert cited == f"{name}-dev{number}"
+
+
+def test_citing_an_unknown_task_raises():
+    with pytest.raises(KeyError):
+        tg.cite("no_such_task")

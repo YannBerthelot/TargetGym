@@ -1,0 +1,204 @@
+{
+ "task": "overhead_crane",
+ "episodes": 1024,
+ "replicates": 32,
+ "runs": {
+  "mc": {
+   "build_s": 12.894817042862996,
+   "call_s": 10.48718801094219,
+   "scenarios": {
+    "long_move": {
+     "mean": 0.00015846067545766118,
+     "se": 6.239940976974326e-07,
+     "df": 1023,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "short_move": {
+     "mean": 0.00010972025805955354,
+     "se": 2.473181444035881e-07,
+     "df": 1023,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "off_centre": {
+     "mean": 0.00014318706169547113,
+     "se": 1.0209803321931458e-06,
+     "df": 1023,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    }
+   }
+  },
+  "rqmc": {
+   "build_s": 13.799927616026253,
+   "call_s": 10.516266674967483,
+   "scenarios": {
+    "long_move": {
+     "mean": 0.00015849175116500192,
+     "se": 3.440139008240363e-08,
+     "df": 31,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "short_move": {
+     "mean": 0.00010976465381418166,
+     "se": 5.039233351216168e-08,
+     "df": 31,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "off_centre": {
+     "mean": 0.00014289480514406705,
+     "se": 7.145981591774824e-08,
+     "df": 31,
+     "episodes": 1024,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    }
+   }
+  },
+  "rqmc+anti": {
+   "build_s": 24.306862955912948,
+   "call_s": 6.99045064789243,
+   "scenarios": {
+    "long_move": {
+     "mean": 0.00015848768178727823,
+     "se": 4.583945430003534e-08,
+     "df": 31,
+     "episodes": 512,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "short_move": {
+     "mean": 0.00010974097685334527,
+     "se": 4.707608452245784e-08,
+     "df": 31,
+     "episodes": 512,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    },
+    "off_centre": {
+     "mean": 0.0001431852138296108,
+     "se": 1.3995259429149047e-07,
+     "df": 31,
+     "episodes": 512,
+     "rollouts": 1024,
+     "trip_rate": 0.0
+    }
+   }
+  }
+ },
+ "scenarios": {
+  "long_move": {
+   "weight": 0.45,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 329.0099104114102,
+     "interval": [
+      185.11176538395566,
+      516.7061101520263
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 185.30284436744827,
+     "interval": [
+      104.25745719523813,
+      291.0158900486724
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 0.5632135644052074,
+     "interval": [
+      0.27492849433267313,
+      1.1537891694346678
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": 0.049725772634931706,
+    "rqmc+anti": 0.04316347309179221
+   },
+   "mc for 1 %": {
+    "episodes": 158.78808623534803,
+    "minutes": 0.009034507998306188
+   },
+   "pick": "rqmc"
+  },
+  "short_move": {
+   "weight": 0.45,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 24.087017017857175,
+     "interval": [
+      13.552145701123207,
+      37.82837074086815
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 27.60014037528957,
+     "interval": [
+      15.528744113896632,
+      43.34568875184611
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 1.1458513254184983,
+     "interval": [
+      0.5593387651433718,
+      2.3473703983788474
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": 0.1758945812995703,
+    "rqmc+anti": 0.0822962510594948
+   },
+   "mc for 1 %": {
+    "episodes": 52.02813693807172,
+    "minutes": 0.0029602259870258477
+   },
+   "pick": "rqmc"
+  },
+  "off_centre": {
+   "weight": 0.1,
+   "factors": {
+    "rqmc over mc": {
+     "estimate": 204.13194138126656,
+     "interval": [
+      114.851324670097,
+      320.5867606146059
+     ]
+    },
+    "rqmc+anti over mc": {
+     "estimate": 53.219751874327514,
+     "interval": [
+      29.943177731132536,
+      83.58098070618514
+     ]
+    },
+    "rqmc+anti over rqmc": {
+     "estimate": 0.26071251522037175,
+     "interval": [
+      0.12726486681640406,
+      0.5340909655025963
+     ]
+    }
+   },
+   "z vs mc": {
+    "rqmc": -0.28555233587161816,
+    "rqmc+anti": -0.0017931256606856588
+   },
+   "mc for 1 %": {
+    "episodes": 520.6275603257427,
+    "minutes": 0.02962195697056321
+   },
+   "pick": "rqmc"
+  }
+ }
+}
