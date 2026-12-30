@@ -144,6 +144,17 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Fixed
 
+- plane_sine's full-state MPC (`target_gym.plane.oracle`, the MPC
+  `measure_hold` runs) smooths each site by the width recorded under the
+  site's own name (issue 479). The widths file keeps the sites sorted, and
+  `plane_step` reads the widths in `SITE_NAMES`' order. Since 481fee80 added
+  `protection` last, every site from `separation` on took another site's
+  width, and the surface rate limit's wide width all but froze the stick
+  in the plan. The edit moves the oracle and MPC-line stamps of plane,
+  plane_energy and plane_sine. plane's v1 MPC line never runs this model
+  and takes an identity-proof re-stamp. The plan still drifts from the
+  env with the right widths, through the protection site's width (issue
+  479, open).
 - `scorecard.host_episode`, and with it a host policy's `tg.score` line and
   `certified` value, runs each seed on the parameters `params_for_seed` makes
   for that seed, as the compiled runner does. On compressor_surge a host
