@@ -16,7 +16,7 @@ env, params = tg.make("plane3d_racetrack")
 | Observation space | `Box((25,))` |
 | Tracked variable(s) | altitude (m) |
 | Episode length | 1200 steps of 1 s (20 min) |
-| Cite as | `TargetGym/plane3d_racetrack-v1`, with the package version |
+| Cite as | `TargetGym/plane3d_racetrack-v2`, with the package version |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane3d/PHYSICS.md) |
 
@@ -84,17 +84,23 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `f49ac4c3c7` (plane3d_racetrack-dev12). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.6458. The Trips column counts the episodes in which a line tripped at least once, of 70 for a line on every seed (7 scenarios of 10 seeds) and of 28 for MPC on the observation (its 4 seeds).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `34a6f6b816` (plane3d_racetrack-dev12). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.6458. The Trips column counts the episodes in which a line tripped at least once, of 70 for a line on every seed (7 scenarios of 10 seeds), of 28 for MPC on the observation (its 4 seeds) and of 2100 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (kg of fuel a second a step) | Saving | Interval | `normal` | `calm` | `moderate_wind` | `high_hold_wind` | `low_hold_wind` | `worst_zone` | `design_wind_low` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 4673 | -719,072.0 % | [-773,989.9 %, -663,679.6 %] | -731,635.4 % | -732,571.7 % | -707,901.6 % | -744,843.8 % | -615,929.6 % | -730,246.8 % | -618,704.8 % | 0 |
 | Expert (the frozen reference) | 0.6498 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 0.6272 (seeds 200 to 203) | +2.9 % | [+2.6 %, +3.2 %] | +3.3 % | +3.2 % | +2.7 % | +2.3 % | +0.8 % | +3.5 % | +0.5 % | 0 |
-| PPO, 30 runs | not recorded | | | | | | | | | | |
-| SAC, 30 runs | not recorded | | | | | | | | | | |
+| PPO, 30 runs | 1.42e+05 | -21,848,493.0 % | [-40,381,453.8 %, -7,330,166.8 %] | -21,618,547.3 % | -21,646,828.0 % | -18,232,061.9 % | -9,625,908.4 % | -43,751,694.6 % | -21,334,280.5 % | -41,348,681.8 % | 397 |
+| SAC, 30 runs | 8453 | -1,300,777.1 % | [-3,600,704.4 %, -261,476.8 %] | -1,222,713.1 % | -1,224,350.8 % | -1,221,757.0 % | -289,823.8 % | -2,296,528.3 % | -1,221,619.3 % | -5,639,639.5 % | 41 |
 
-Every line was recorded on Python 3.13.18 and JAX 0.6.2.
+PPO trained 30 runs of 204,800 steps in 2188.9 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+
+SAC trained 30 runs of 204,800 steps in 19829.4 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+
+PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
+
+The lines were recorded on Python 3.13.18 and JAX 0.6.2 (PPO, 30 runs: Python 3.14.10 and JAX 0.11.2; SAC, 30 runs: Python 3.14.10 and JAX 0.11.2).
 
 The room, the best line's saving over the expert, is +2.9 % [+2.6 %, +3.2 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 

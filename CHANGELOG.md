@@ -15,6 +15,9 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   scores and records on the versions below do not carry over. `plane` and
   `plane3d_racetrack`, the two scored aircraft tasks, are re-recorded and
   frozen as `<task>-v2`, and target-gym 0.9.x keeps running the `-v1` IDs.
+  The MPC on the observation saves +0.3 % [+0.3, +0.4] on `TargetGym/plane-v2`
+  (plane-v1: +0.3 % [+0.3, +0.4]) and +2.9 % [+2.6, +3.2] on
+  `TargetGym/plane3d_racetrack-v2` (plane3d_racetrack-v1: +3.0 % [+2.7, +3.2]).
   - The airliner's TECS sets take the figures ArduPilot's flight test measures
     for each task's envelope at 73.5 t and 78 t, the trim pitch included
     (1.96, 2.05 and 4.74 deg); before, the expert engaged at a pitch of 0, and

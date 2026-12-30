@@ -1,6 +1,6 @@
 # 3D holding pattern: the task card
 
-Frozen as `TargetGym/plane3d_racetrack-v1` on 2026-12-15 at commit `86421769e7` (development stamp plane3d_racetrack-dev11).
+Frozen as `TargetGym/plane3d_racetrack-v2` on 2026-12-30 at commit `2439f1e21b` (development stamp plane3d_racetrack-dev12).
 
 ## The job
 
@@ -82,5 +82,5 @@ The rest stay unsourced (owner, 2026-12-06: accepted, noted: the band and cap pr
 import gymnasium
 import target_gym
 
-env = gymnasium.make("TargetGym/plane3d_racetrack-v1")
+env = gymnasium.make("TargetGym/plane3d_racetrack-v2")
 ```
