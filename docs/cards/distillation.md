@@ -1,8 +1,8 @@
 # Distillation: the task card
 
-Frozen as `TargetGym/distillation-v1` on 2026-12-02 at commit `e0e8f9531f` (development stamp distillation-dev9).
+Frozen as `TargetGym/distillation-v2` on 2026-12-30 at commit `db6b4edf20` (development stamp distillation-dev10).
 
-distillation-v1 was first frozen on 2026-11-30 on the default tie, 0.001. No release shipped that version, so on 2026-12-01 it was frozen again in place on the task's measured noise floor, 0.00227, and every line was recorded again (owner, 2026-12-01).
+TargetGym/distillation-v1 was first frozen on 2026-11-30 on the default tie, 0.001. No release shipped that version, so on 2026-12-01 it was frozen again in place on the task's measured noise floor, 0.00227, and every line was recorded again (owner, 2026-12-01).
 
 ## The job
 
@@ -62,14 +62,14 @@ The room, the best line's saving over the reference, is an upper bound on what a
 |---|---|---|---|---|
 | `recovery_price` | 100 | kmol of boilup a kmol | a kmol sold at the bottoms' price instead of the distillate's, the light key the bottoms carry away and the distillate's give-away past its spec, against the boilup that buys it back | Column A at distillate 2 $/mol, bottoms 1 $/mol and boilup about 0.01 $/mol for hydrocarbons: (2 - 1) / 0.01 (Jacobsen and Skogestad, Ind. Eng. Chem. Res. 51, 2012, Table 1, p. 2965; give-away as White, CEP March 2012, pp. 36-37) |
 | `downgrade_price` | 8.4507 | kmol of boilup a kmol | a kmol of distillate under its spec, sold a grade down, against the purity that keeps it on spec | US contract propylene, polymer grade 35.50 and chemical grade 34.00 cents/lb in August and September 2025 (Argus Propylene, 3 October 2025, p. 2): 1.5 / 35.5 of the distillate's 2 $/mol, at 0.01 $/mol of boilup |
-| `reprocess_price` | 3.206 | kmol of boilup a kmol | a kmol of bottoms over their spec, run through the column again at the nominal V/F: a binding product spec (Skogestad's Column A, Table 1) that neither the recorded expert nor the MPC leaves on distillation-dev10's record (on distillation-v1's the MPC did briefly, charged 0.00002 kmol of boilup a step), so it trades almost nothing against another goal | ours, not sourced |
+| `reprocess_price` | 3.206 | kmol of boilup a kmol | a kmol of bottoms over their spec, run through the column again at the nominal V/F: a binding product spec (Skogestad's Column A, Table 1) that neither the recorded expert nor the MPC leaves on distillation-dev10's record (on TargetGym/distillation-v1's the MPC did briefly, charged 0.00002 kmol of boilup a step), so it trades almost nothing against another goal | ours, not sourced |
 
 2 of 3 prices have a published source.
 The rest stay unsourced (owner, picker 2026-11-29: the bottoms' second pass kept as a binding product spec).
 
 ## What it does not model
 
-- A price for off-spec bottoms. The bottoms' spec is held as a product spec, charged a second pass at the nominal V/F; neither the recorded expert nor the MPC goes off spec on the bottoms on distillation-dev10's record (on distillation-v1's the MPC did briefly, charged 0.00002 kmol of boilup a step), so the charge hardly trades one goal against another (owner, picker 2026-11-29).
+- A price for off-spec bottoms. The bottoms' spec is held as a product spec, charged a second pass at the nominal V/F; neither the recorded expert nor the MPC goes off spec on the bottoms on distillation-dev10's record (on TargetGym/distillation-v1's the MPC did briefly, charged 0.00002 kmol of boilup a step), so the charge hardly trades one goal against another (owner, picker 2026-11-29).
 - A charge at the window's end. With the state known, the plan draws about 1.4 kmol of purity down in the last 50 min, about 0.1 % of the score; the observation has no clock.
 - Flooding, the column's hydraulic limit, which has no sourced kind; the feed's enthalpy, its pressure and the drums' level loops, held at their design.
 - The shared estimator's two faults, worked around in this task's oracle until the reactor's record is frozen: it names no stage by a negative index, and it steps each minute on the minute before's metered feed, which biased the belief about 1e-4 for 100 min after a rate step.
@@ -85,5 +85,5 @@ The rest stay unsourced (owner, picker 2026-11-29: the bottoms' second pass kept
 import gymnasium
 import target_gym
 
-env = gymnasium.make("TargetGym/distillation-v1")
+env = gymnasium.make("TargetGym/distillation-v2")
 ```

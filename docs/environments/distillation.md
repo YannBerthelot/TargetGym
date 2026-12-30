@@ -16,7 +16,7 @@ env, params = tg.make("distillation")
 | Observation space | `Box((8,))` |
 | Tracked variable(s) | yD (mole fraction), xB (mole fraction) |
 | Episode length | 400 steps of 60 s (6.67 h) |
-| Cite as | `TargetGym/distillation-v1`, with the package version |
+| Cite as | `TargetGym/distillation-v2`, with the package version |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/distillation/PHYSICS.md) |
 
@@ -75,17 +75,23 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The reference is the reference ladder's `cascade` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a1190af532` (distillation-dev10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 3.711. The Trips column counts the episodes in which a line tripped at least once, of 40 for a line on every seed (4 scenarios of 10 seeds) and of 16 for MPC on the observation (its 4 seeds).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `7e76274af2` (distillation-dev10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 3.711. The Trips column counts the episodes in which a line tripped at least once, of 40 for a line on every seed (4 scenarios of 10 seeds), of 16 for MPC on the observation (its 4 seeds) and of 1200 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (kmol of boilup a step) | Saving | Interval | `normal` | `feed_rate_step` | `feed_composition_step` | `both_steps` | Trips |
 |---|---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 4.54 | -21.1 % | [-28.0 %, -14.2 %] | -3.2 % | -56.7 % | -61.4 % | -76.4 % | 0 |
 | Expert (the frozen reference) | 3.748 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 3.468 (seeds 200 to 203) | +6.6 % | [+6.5 %, +6.6 %] | +6.6 % | +6.3 % | +6.7 % | +6.5 % | 0 |
-| PPO, 30 runs | not recorded | | | | | | | |
-| SAC, 30 runs | not recorded | | | | | | | |
+| PPO, 30 runs | 7.381 | -96.9 % | [-116.2 %, -76.8 %] | -98.8 % | -91.0 % | -95.6 % | -90.6 % | 0 |
+| SAC, 30 runs | 4.623 | -23.3 % | [-34.8 %, -12.9 %] | -22.8 % | -20.2 % | -30.7 % | -22.9 % | 0 |
 
-Every line was recorded on Python 3.13.18 and JAX 0.6.2.
+PPO trained 30 runs of 204,800 steps in 334.4 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+
+SAC trained 30 runs of 204,800 steps in 16853.4 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+
+PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
+
+The lines were recorded on Python 3.13.18 and JAX 0.6.2 (PPO, 30 runs: Python 3.14.10 and JAX 0.11.2; SAC, 30 runs: Python 3.14.10 and JAX 0.11.2).
 
 The room, the best line's saving over the expert, is +6.6 % [+6.5 %, +6.6 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 

@@ -27,10 +27,13 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
     `TargetGym/unstable_cstr-v2`: a trip's restart meets the running upset and
     the feed's wander now. The MPC's +83.0 % [+76.6, +89.1] is unchanged, as
     neither the MPC nor the reference trips.
-  - `distillation` is now `distillation-v10`: the reflux gives way at the
+  - `distillation` is now `distillation-v10`, frozen as
+    `TargetGym/distillation-v2`: the reflux gives way at the
     drum's limits, so the condenser and column balances close and the bottoms
     never flow backwards. Before, the bottoms ran negative on a third of the
     flow box in the -20 % feed step and its charges turned into credits.
+    The MPC on the observation saves +6.6 % [+6.5, +6.6] over the reference
+    (distillation-v1: +6.6 % [+6.6, +6.7]).
   - `cement_kiln` is now `cement_kiln-v7`: the window end values the solids
     at the design holdup, so a speed drop on the last step earns nothing.
     Before, a 3 to 2 rpm drop there earned about EUR 314, 3.4 % of the
