@@ -151,7 +151,16 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   tenth, so a host policy's seed-set value did not match the compiled path
   seed by seed. No stored figure is edited here. The stored compressor_surge
   MPC line (`unscored_lines`, run on the host on seeds 200 to 203) predates
-  the fix.
+  the fix, and is recorded again below.
+- compressor_surge's observation-only MPC line (`unscored_lines`) is recorded
+  again on the fixed host path (64226138), the line's 12 episodes on bob
+  (the owner's choice, 2026-12-29). J moves from 3.40857 to 3.40878 (+0.0002,
+  about 0.003 of the line's se), and the saving stays -11.2 %, its interval
+  now [-14.9, -6.7] (was [-15.3, -5.9]). Per scenario: normal 1.1168 to
+  1.1183, slow_approach 11.5020 to 11.4976, fast_approach 12.7852 to 12.7804.
+  No episode trips. The run also differs from the old one in host (bob, not
+  flanders) and stack (JAX 0.6.2 on Python 3.13, not JAX 0.11.2 on Python
+  3.12); the reference's J moves by under 1e-7, so the stack's share is small.
 - `certified.value`, `sample` and `gap` on compressor_surge, under `mc` or
   `rqmc` without `seeds=`, draw each episode's machine over the whole range
   instead of in the seed's tenth (`params_for_seed`). A count off a multiple

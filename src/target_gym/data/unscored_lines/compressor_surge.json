@@ -1,57 +1,58 @@
 {
- "commit": "04ffc2bbfcd1c3eeb83ea393bede7d677f39bf6e",
+ "commit": "64226138cd709dd121d51b85e03f93b876064f98",
  "lines": {
   "mpc": {
-   "J": 3.408574585090505,
-   "J_reference": 3.0652441242269433,
+   "J": 3.408776395917219,
+   "J_reference": 3.065244136948804,
    "beats_reference": false,
-   "commit": "04ffc2bbfcd1c3eeb83ea393bede7d677f39bf6e",
+   "commit": "64226138cd709dd121d51b85e03f93b876064f98",
    "episodes": {
     "hosts": {
-     "flanders (Intel(R) Xeon(R) Gold 6134 CPU @ 3.20GHz)": 12
+     "scool-bob (AMD EPYC 9454 48-Core Processor)": 12
     },
     "one_host": true
    },
    "probability_of_improvement": 0.0,
    "read_state": false,
-   "saving": -0.11200754228675014,
+   "reversal_ratio": 1.9285521133689145,
+   "saving": -0.112073376090158,
    "saving_ci": [
-    -0.1530178832748592,
-    -0.05937288853129696
+    -0.1488846194261988,
+    -0.06688861091346521
    ],
    "scenarios": [
     {
-     "J_policy": 1.1167913671874945,
-     "J_reference": 0.7775907696930259,
+     "J_policy": 1.1182691326940162,
+     "J_reference": 0.7775907873629557,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": -0.436219938192395,
+     "saving": -0.43812034667540645,
      "scenario": "normal",
      "weight": 0.7855
     },
     {
-     "J_policy": 11.501962763269743,
-     "J_reference": 11.168558136125405,
+     "J_policy": 11.497607582410176,
+     "J_reference": 11.168558130264284,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": -0.02985207428575043,
+     "saving": -0.02946212468145215,
      "scenario": "slow_approach",
      "weight": 0.1645
     },
     {
-     "J_policy": 12.785241832137109,
-     "J_reference": 12.34437522480885,
+     "J_policy": 12.780390897591909,
+     "J_reference": 12.34437522093455,
      "policy_trips": 0,
      "reference_trips": 0,
      "room": "not measured",
-     "saving": -0.035713966831001365,
+     "saving": -0.0353209999577726,
      "scenario": "fast_approach",
      "weight": 0.05
     }
    ],
-   "scoring_seconds": 15.1,
+   "scoring_seconds": 29.7,
    "seeds": [
     200,
     201,
@@ -59,16 +60,24 @@
     203
    ],
    "stack": {
-    "jax": "0.11.2",
-    "python": "3.12.16"
+    "jax": "0.6.2",
+    "python": "3.13.18"
    },
    "ties": 0.21450000000000002,
+   "travel_ratio": 3.598808225178559,
+   "trip_split": {
+    "policy_cost_from_trips": 0.0,
+    "policy_trip_share": 0.0,
+    "reference_trip_share": 0.0,
+    "saving_trip_free": -0.112073376090158,
+    "trip_free_weight": 1.0
+   },
    "worst": "normal"
   }
  },
  "parts": {
   "plant": "f031fd21c43061ae",
-  "reference": "9857033c1783873b",
+  "reference": "5e2c7e995b2438d2",
   "scoring": "2e7c00c275011202"
  },
  "seeds": [
