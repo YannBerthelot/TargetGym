@@ -27,8 +27,9 @@ its card, under "What it does not model".
   `distillation` the default value sits a median of 5 standard errors from the
   noise-averaged one. A critic compared with the default values meets one draw
   of the noise ([The value of a state](certified-evaluation.md#the-value-of-a-state)).
-- **Five rooms on four seeds.** The MPC lines of `wind_turbine`,
-  `overhead_crane`, `plane3d_racetrack`, `plane` and `unstable_cstr` ran on
+- **Eight rooms on four seeds.** The MPC lines of `wind_turbine`, `hvac`,
+  `overhead_crane`, `plane3d_racetrack`, `plane`, `unstable_cstr`, `cstr` and
+  `distillation` ran on
   seeds 200 to 203 of each scenario alone, against the reference on the same
   windows, so their rooms and intervals rest on four seeds. Each card marks
   that line's cost with its seeds and gives the reference's cost there.
@@ -91,7 +92,7 @@ reported here and fixed together in the first batch of `<task>-v2` versions.
 - **Test-split transfer figures are exploratory** until the confirmation the
   transfer track fixed confirms the figures: claims entered from the current
   records, test recorded once on a seed from a public drand round published
-  more than a day after the claims' first push to GitHub, and the claims
+  more than a day after the claims are written and committed, and the claims
   judged together by Holm's procedure at a family-wise 0.05
   ([Transfer track](transfer-track.md#the-test-results-are-exploratory-for-now)).
 - **The savings over plants rest on two assumptions the report checks.** The

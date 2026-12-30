@@ -140,7 +140,7 @@ class DistillationParams(EnvParams):
     reward_version: int = 3
     boilup_price: float = 1.0  # per kmol of boilup
     # The bottoms' spec is a product spec [D4, Table 1], held binding: the
-    # recorded expert and MPC never leave it on distillation-v10's record (on
+    # recorded expert and MPC never leave it on distillation-dev10's record (on
     # distillation-v1's the MPC did briefly, 0.00002 kmol of boilup a step), so
     # the spec's charge trades almost nothing against another goal and needs no
     # price source. Off-spec bottoms are run

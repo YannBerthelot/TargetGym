@@ -107,7 +107,7 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.11", "3.14"]
-        check: [docs, core, render, confirm]
+        check: [docs, core, render]
     env:
       JAX_PLATFORMS: cpu
       SDL_VIDEODRIVER: dummy

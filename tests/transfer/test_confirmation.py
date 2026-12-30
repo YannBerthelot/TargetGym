@@ -94,6 +94,7 @@ def test_the_seed_is_the_first_32_bits_of_the_rounds_randomness():
 
 
 def test_the_seed_refuses_disagreeing_relays_a_forged_randomness_or_another_round():
+    # One relay is enough (owner, "Build as listed", 2026-12-28); several must agree.
     good, other = _relay(bytes(range(48))), _relay(bytes(range(1, 49)))
     with pytest.raises(ValueError, match="relays disagree"):
         confirmation.seed([good, other], 7)
@@ -102,8 +103,6 @@ def test_the_seed_refuses_disagreeing_relays_a_forged_randomness_or_another_roun
         confirmation.seed([forged, forged], 7)
     with pytest.raises(ValueError, match="round"):
         confirmation.seed([good, good], 8)
-    with pytest.raises(ValueError, match="two relays"):
-        confirmation.seed([good], 7)
 
 
 def _saving(mean, se, df=7):
@@ -184,28 +183,3 @@ def test_the_reference_interval_spans_its_second_to_seventh_plant():
     assert confirmation.reference_intervals({"cstr": rec}) == {
         "cstr": {"1": (0.2, 0.7)}
     }
-
-
-# Re-audit round 5 (owner, "Optional extra"). Contract: verify_signature says
-# whether a signature is quicknet's for a round, checked against the chain's
-# public key with the ``confirm`` extra, and None without the extra. The
-# oracle is a real round as both public relays served it (2026-12-27).
-_ROUND = 35199393
-_SIGNATURE = (
-    "81b0217464208b975ed35e26263244c241590a9955e6f00b47562e6523a9a4c1"
-    "5681d4d56b747442acef388f262ccbb8"
-)
-
-
-def test_the_signature_check_accepts_quicknets_round_and_no_other():
-    pytest.importorskip("py_ecc")
-    assert confirmation.verify_signature(_ROUND, _SIGNATURE) is True
-    assert confirmation.verify_signature(_ROUND + 1, _SIGNATURE) is False
-    assert confirmation.verify_signature(_ROUND, "00" * 48) is False
-
-
-def test_without_the_extra_the_signature_check_says_it_did_not_run(monkeypatch):
-    import sys
-
-    monkeypatch.setitem(sys.modules, "py_ecc", None)
-    assert confirmation.verify_signature(_ROUND, _SIGNATURE) is None

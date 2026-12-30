@@ -82,6 +82,103 @@ def test_a_task_with_no_record_is_not_ready():
     assert v1.ready(None, PARTS) == ["no v1 record: run scripts/record_v1.py"]
 
 
+# Line stamps (owner, 2026-12-27, "Stamp the record lines"): a recorded expert
+# or MPC line carries the fingerprint of the code it ran (the expert's, the MPC
+# line's); the records check and the results page read the line stale once the
+# tree's fingerprint for it differs, or when the line carries none. The other
+# lines run no code of their own beyond the task's parts, so this never stales
+# them.
+CODE = {"expert": "e1", "mpc": "m1"}
+
+
+def _stamped(**fingerprints):
+    rec = _complete()
+    for line, fingerprint in fingerprints.items():
+        rec["lines"][line]["fingerprint"] = fingerprint
+    return rec
+
+
+def test_lines_stamped_with_the_trees_code_are_current():
+    assert v1.stale_lines(_stamped(expert="e1", mpc="m1"), CODE) == []
+
+
+def test_a_line_whose_code_moved_is_stale():
+    assert v1.stale_lines(_stamped(expert="e1", mpc="m0"), CODE) == ["mpc"]
+
+
+def test_a_code_line_with_no_stamp_is_stale_and_a_codeless_line_never_is():
+    assert v1.stale_lines(_complete(), CODE) == ["expert", "mpc"]
+
+
+# A line's per-scenario ``room`` is the task's room on that scenario: the
+# per-scenario saving of the room line, the best of the MPC's and the learned
+# agents' savings (scorecard.lines). Every line of one record reads the same
+# room, refreshed whenever a line is written (pilot, 2026-12-29: two definitions
+# on one record are a bug).
+
+
+def _scored(line, saving, by_scenario):
+    rows = [{"scenario": s, "saving": v, "room": 58.5} for s, v in by_scenario.items()]
+    return {
+        "saving": saving,
+        "saving_ci": [saving - 0.1, saving + 0.1],
+        "scenarios": rows,
+    }
+
+
+def test_the_room_by_scenario_is_the_best_room_lines_saving_on_each_scenario():
+    # MPC saves 0.3 overall (0.5 on a, 0.1 on b); PPO 0.2; the expert, not a
+    # room line, 0.9. The room is MPC's: 0.5 on a, 0.1 on b.
+    rec = {
+        "lines": {
+            "expert": _scored("expert", 0.9, {"a": 0.9, "b": 0.9}),
+            "mpc": _scored("mpc", 0.3, {"a": 0.5, "b": 0.1}),
+            "ppo": _scored("ppo", 0.2, {"a": 0.2, "b": 0.2}),
+        }
+    }
+    assert v1.room_by_scenario(rec) == {"a": 0.5, "b": 0.1}
+
+
+def test_a_record_with_no_room_line_has_no_room_by_scenario():
+    rec = {"lines": {"expert": _scored("expert", 0.9, {"a": 0.9})}}
+    assert v1.room_by_scenario(rec) == {}
+
+
+def test_every_line_of_a_written_record_reads_the_same_room(monkeypatch, tmp_path):
+    # The record already holds MPC (0.5 on a) and an expert line whose copy reads
+    # an older room (58.5). Recording PPO rewrites the record: every line's copy
+    # then reads MPC's 0.5, and PPO's own too.
+    old = {
+        "task": "cstr",
+        "parts": v1.manifest("cstr")["parts"],
+        "stamp": v1.manifest("cstr")["stamp"],
+        "lines": {
+            "expert": _scored("expert", 0.0, {"a": 0.0}),
+            "mpc": _scored("mpc", 0.3, {"a": 0.5}),
+        },
+    }
+    (tmp_path / "cstr.json").write_text(json.dumps(old))
+    new = _scored("ppo", 0.1, {"a": 0.1})
+    new.update(J=1.0)
+    monkeypatch.setattr(record_v1, "record_line", lambda *a, **k: dict(new))
+    rec = record_v1.record("cstr", ["ppo"], seeds=[200], root=tmp_path)
+    rooms = {
+        line: [row["room"] for row in got["scenarios"]]
+        for line, got in rec["lines"].items()
+    }
+    assert rooms == {"expert": [0.5], "mpc": [0.5], "ppo": [0.5]}
+    on_disk = json.loads((tmp_path / "cstr.json").read_text())
+    assert on_disk["lines"]["expert"]["scenarios"][0]["room"] == 0.5
+
+
+def test_the_trees_line_code_is_the_experts_and_the_mpc_lines_fingerprint():
+    spec = REGISTRY["cstr"]
+    assert v1.line_fingerprints("cstr") == {
+        "expert": provenance.expert_fingerprint(spec),
+        "mpc": provenance.mpc_line_fingerprint(spec),
+    }
+
+
 def _freeze_stand_in(folder, monkeypatch):
     """cstr's shipped expert frozen on today's plant into ``folder``, which
     ``reference`` then reads."""
@@ -163,6 +260,9 @@ def test_the_record_scores_doing_nothing_and_the_expert(stand_in_reference, tmp_
 
     stack = {"python": platform.python_version(), "jax": jax.__version__}
     assert nothing["stack"] == expert["stack"] == stack
+    # Each code line carries its code's stamp (owner, 2026-12-27).
+    assert expert["fingerprint"] == v1.line_fingerprints("cstr")["expert"]
+    assert "fingerprint" not in nothing
     again = v1.record("cstr", tmp_path / "rec")
     assert again["lines"].keys() == {"nothing", "expert"}
     assert "mpc not recorded" in v1.ready(again, rec["parts"])

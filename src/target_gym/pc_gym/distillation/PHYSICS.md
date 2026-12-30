@@ -218,7 +218,7 @@ top product a third lower [D10, Table 1], but those are assumed prices of a
 debutanizer, so the splitter's own grades are kept.
 
 The bottoms' spec is a product spec [D4, Table 1], held binding: neither the recorded expert nor the MPC leaves it on
-distillation-v10's record (on distillation-v1's the MPC did briefly, charged
+distillation-dev10's record (on distillation-v1's the MPC did briefly, charged
 0.00002 kmol of boilup a step), so the spec's charge trades almost nothing
 against another goal and needs no price source. Off-spec bottoms are charged the
 second pass's boilup, in a term of their own, `reprocess`, so that the
@@ -304,14 +304,14 @@ per minute [D4, Table 2]. That is a controller's setting on another column,
 not a plant limit, so it is not imposed. Effect: large coordinated moves are
 possible.
 
-**D5. The reflux gives way at the drum's limits (distillation-v10).** The reflux
+**D5. The reflux gives way at the drum's limits (distillation-dev10).** The reflux
 drum's holdup is fixed and the distillate draw stays within 0.1 and 0.9
 kmol/min, and no larger than the feed. Where a command asks more or less, the
 reflux the drum returns gives way (`reflux`): the plant records and reports
 that reflux, and the distillate is the boilup less that reflux, so the drum's and the
 column's balances close everywhere in the flow box and the bottoms never flow
 backwards. Ours: a real drum on level control would run dry or flood there.
-Until distillation-v10 the distillate was clipped while the reflux kept the
+Until distillation-dev10 the distillate was clipped while the reflux kept the
 command, a clip that broke the condenser's balance on 53.6 % of the box (V - L under
 0.1 on 25.5 %, over 0.9 on 28.1 %, a 10^6-draw Monte Carlo), and during the
 -20 % feed step the bottoms ran negative on 33.5 % of it, turning the bottoms'

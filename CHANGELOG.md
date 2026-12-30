@@ -41,6 +41,16 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   - `ph_neutralization` is now `ph_neutralization-v7`: `buffer_loss` drops
     the buffer's wander along with the buffer's flow, and the diversion term charges the
     influent and both valves, the flows the plant meters.
+- `hvac` is now `hvac-v7`: the office keeps a working week. Saturday and
+  Sunday are unoccupied and priced at the valley rate all day, as Spain's 2.0TD
+  tariff prices weekends (CNMC Circular 3/2020, art. 7.3). The observation's
+  price clock counts a weekend's valley hours on to Monday 08:00, so a
+  controller reads the weekend coming from the current observation fields.
+  Masking weekends raised hvac's suite room by +2.91 points [+2.09, +3.67] on
+  fresh seeds 210 to 219, a test fixed before those runs. Upgrade note: hvac
+  scores, records and the frozen `hvac-v1` numbers do not carry over; the task
+  is re-recorded and frozen as `TargetGym/hvac-v2`, whose MPC on the observation
+  saves +22.4 % [+14.3, +31.6] over the reference (hvac-v1: +20.5 %).
 - **Breaking.** `transfer.evaluate`'s `saving` is now an estimate over the
   plant family, with a Student t interval on the plants' degrees of freedom
   (`mean`, `se`, `df`, `low`, `high`), where the saving was a `(saving,
@@ -89,14 +99,26 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Added
 
-- The `confirm` extra (`pip install target-gym[confirm]`, py_ecc): the
-  transfer confirmation checks the drand round's BLS signature against
-  quicknet's public key; without the extra, `confirm` says the signature
-  went unchecked. `record_transfer.py confirm` now rebuilds the round from
-  GitHub's activity record of the claims' first push, on any branch, the
-  randomness from the relays, and the claims from the records of the
-  claims' commit, and refuses a `claims.json` that differs; `study` and
-  `merge` refuse unstamped runs without `--commit` (re-audit round 5).
+- A v1 record's expert and MPC lines carry the fingerprint of the code each
+  line ran (`"fingerprint"`). `v1.stale_lines` lists the lines whose code
+  moved since the lines were recorded. The records check fails on such a
+  line, and the results page shows the line as not current. An identity
+  proof's re-stamp carries a line's fingerprint like any other stamp. The
+  existing lines were stamped from the commits the lines were recorded at,
+  carried through the three identity proofs on file
+  (`evidence/line_stamps/`). Eight lines read stale: the MPC lines of distillation, hvac,
+  overhead_crane, plane, reactor, unstable_cstr and wind_turbine, and
+  wind_turbine's expert line.
+- The transfer confirmation guards against honest slips, not a determined
+  cheater (owner, 2026-12-28). `record_transfer.py claims` fixes the drand
+  round itself, the first round more than a day after the claims are written;
+  `beacon` needs the claims committed before the round is out and reads the
+  first relay that answers; `confirm` runs offline (`--refetch` checks the
+  stored round against a relay), refuses claims judged by changed
+  confirmation code (the claims store its digest), and logs every attempt,
+  a refusal included, in `confirmation/attempts.json`. A new attempt goes
+  into `claims-2.json`, and the results list the earlier attempts. `study`
+  and `merge` refuse unstamped runs without `--commit`.
 - `transfer.randomized(task, level=1)` draws dev-split plants inside
   `jax.jit` and `jax.vmap`, for training on randomised plants while the test
   plants stay held out; the test split's figures are labelled exploratory
@@ -152,6 +174,14 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Fixed
 
+- `scorecard.host_episode`, and with it a host policy's `tg.score` line and
+  `certified` value, runs each seed on the parameters `params_for_seed` makes
+  for that seed, as the compiled runner does. On compressor_surge a host
+  episode drew the machine over the whole range instead of in the seed's
+  tenth, so a host policy's seed-set value did not match the compiled path
+  seed by seed. No stored figure is edited here. The stored compressor_surge
+  MPC line (`unscored_lines`, run on the host on seeds 200 to 203) predates
+  the fix.
 - `certified.value`, `sample` and `gap` on compressor_surge, under `mc` or
   `rqmc` without `seeds=`, draw each episode's machine over the whole range
   instead of in the seed's tenth (`params_for_seed`). A count off a multiple
