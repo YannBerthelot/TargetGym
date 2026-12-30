@@ -21,6 +21,10 @@ Contracts, from docs/rl-protocol.md sections 2 and 9 and the audit of
   scenario=s)`` runs;
 - an unseeded Gymnasium environment draws its first key from its own entropy,
   so two copies do not replay one world;
+- a mix's step and reset cost what its scenarios' own steps and resets cost,
+  however many copies a learner runs: the work a plant does on its parameters
+  alone is done once per scenario, not once per copy, as on ``tg.make``'s
+  parameters (a kiln PPO line ran 30 times slower on the mix, 2026-12-30);
 - ``make_training`` is section 2's training environment in one call: the
   score's scenario mix, the measured reward as the reward, and the scored
   window (nothing before it), with or without the Gymnasium API.
@@ -48,6 +52,8 @@ from target_gym.plane.env_jax import Airplane2D
 from target_gym.wrapper import (
     GymnasiumEnv,
     MeasuredReward,
+    MixParams,
+    ScenarioMix,
     ScoredReward,
     make_mix,
     make_training,
@@ -332,6 +338,83 @@ def test_mix_params_are_a_static_argument_as_gymnax_params_are():
     assert (a == other) is False
     weights = jax.jit(lambda p: jnp.sum(p.weights), static_argnums=0)
     assert float(weights(a)) == pytest.approx(1.0)
+
+
+@struct.dataclass
+class HeavyParams:
+    m: jax.Array  # a 32 x 32 matrix; the plant raises it to the 16th power
+    max_steps_in_episode: int = 6
+
+
+class HeavyPlant(FakePlant):
+    """x moves by the 16th power of ``params.m`` times x: a step whose work on
+    its parameters alone (four 32 x 32 squarings) dwarfs its work on the state."""
+
+    @property
+    def default_params(self):
+        return HeavyParams(m=jnp.eye(32, dtype=jnp.float32))
+
+    def reset_env(self, key, params):
+        x = jnp.linalg.matrix_power(params.m, 16)[0, 0]
+        state = FakeState(x=x, time=jnp.int32(0))
+        return jnp.array([state.x]), state
+
+    def step_env(self, key, state, action, params):
+        x = jnp.linalg.matrix_power(params.m, 16)[0, 0] * state.x + action[0]
+        new = FakeState(x=x, time=state.time + 1)
+        return jnp.array([x]), new, -(x**2), jnp.bool_(False), {}
+
+
+def _flops(fn, *args):
+    """XLA's count of floating-point operations in ``fn`` compiled on ``args``."""
+    cost = jax.jit(fn).lower(*args).compile().cost_analysis()
+    return float((cost[0] if isinstance(cost, list) else cost)["flops"])
+
+
+def _heavy_mix(scenarios):
+    rows = HeavyParams(
+        m=jnp.stack([jnp.eye(32) * (1 + i) for i in range(scenarios)]),
+        max_steps_in_episode=jnp.full(scenarios, 6, jnp.int32),
+    )
+    params = MixParams(
+        rows=rows,
+        weights=jnp.full(scenarios, 1.0 / scenarios),
+        max_steps_in_episode=jnp.int32(6),
+        names=tuple(f"s{i}" for i in range(scenarios)),
+    )
+    return ScenarioMix(HeavyPlant(), params), params
+
+
+@pytest.mark.parametrize("scenarios", [1, 3])
+@pytest.mark.parametrize("method", ["step", "reset"])
+def test_a_mix_does_its_scenarios_parameter_work_once_however_many_copies_run(
+    scenarios, method
+):
+    # One 32 x 32 squaring is about 2 * 32**3 = 65,536 flops, and the plant does
+    # four per step or reset; the work on x is a few flops a copy. So a step
+    # over 64 copies costs about what it costs over one if the parameter work
+    # is done once per scenario, and 64 times as much if it is done per copy.
+    env, params = _heavy_mix(scenarios)
+    one = jax.random.split(jax.random.PRNGKey(0), 1)
+    many = jax.random.split(jax.random.PRNGKey(0), 64)
+
+    # The parameters are an argument, as a learner that does not hold them
+    # static passes them, so XLA cannot fold the parameter work away.
+    def run(keys):
+        reset = jax.vmap(env.reset_env, (0, None))
+        if method == "reset":
+            return reset, (keys, params)
+        _, states = reset(keys, params)
+        actions = jnp.zeros((keys.shape[0], 1))
+        return jax.vmap(env.step_env, (0, 0, 0, None)), (keys, states, actions, params)
+
+    flops = []
+    for keys in (one, many):
+        fn, args = run(keys)
+        flops.append(_flops(fn, *args))
+    # Per copy, the parameter work would make 64 copies cost about 60 times
+    # one copy; done once per scenario, about once. Twice is the bound.
+    assert flops[1] < 2 * flops[0]
 
 
 def test_the_mix_runs_behind_the_gymnasium_api():
