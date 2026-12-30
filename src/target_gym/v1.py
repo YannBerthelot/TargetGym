@@ -46,6 +46,7 @@ import pathlib
 __all__ = ["FrozenTaskChanged", "NotReady", "changes", "freeze", "frozen", "gym_id"]
 __all__ += ["make", "path", "superseded", "TaskRetired"]
 __all__ += ["manifest", "ready", "record", "register", "scenario_names", "LINES"]
+__all__ += ["room_by_scenario", "room_line", "with_room"]
 __all__ += ["line_fingerprints", "stale_lines", "LINE_CODE"]
 
 NAMESPACE = "TargetGym"
@@ -250,6 +251,35 @@ def stale_lines(rec: dict, fingerprints: dict) -> list[str]:
         for line in lines
         if line in fingerprints and lines[line].get("fingerprint") != fingerprints[line]
     )
+
+
+def room_line(rec: dict) -> str | None:
+    """The line of ``rec`` that sets the task's room: the best saving of its
+    ``ROOM_LINES`` (the MPC's and the learned agents'), or None with none."""
+    got = rec.get("lines", {})
+    recorded = [line for line in ROOM_LINES if line in got]
+    return max(recorded, key=lambda line: got[line]["saving"]) if recorded else None
+
+
+def room_by_scenario(rec: dict) -> dict:
+    """``{scenario: room}``: the room line's saving on each scenario, or ``{}``
+    with no room line (:func:`room_line`)."""
+    best = room_line(rec)
+    if best is None:
+        return {}
+    return {r["scenario"]: r["saving"] for r in rec["lines"][best]["scenarios"]}
+
+
+def with_room(rec: dict) -> dict:
+    """``rec`` with every line's per-scenario ``room`` set to
+    :func:`room_by_scenario`, so each line of one record reads the same room."""
+    from target_gym import charter
+
+    room = room_by_scenario(rec)
+    for got in rec.get("lines", {}).values():
+        for row in got.get("scenarios", ()):
+            row["room"] = room.get(row["scenario"], charter.NOT_MEASURED)
+    return rec
 
 
 def ready(rec: dict | None, parts: dict) -> list[str]:

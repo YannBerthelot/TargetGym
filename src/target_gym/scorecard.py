@@ -409,18 +409,15 @@ def _v1_lines(name: str) -> dict:
         "current": rec["parts"] == v1.manifest(name)["parts"],
         "J": {line: got[line]["J"] for line in v1.LINES if line in got},
     }
-    recorded = [line for line in v1.ROOM_LINES if line in got]
-    if not recorded:
+    best = v1.room_line(rec)
+    if best is None:
         return {**out, "room": charter.NOT_MEASURED, "room_by_scenario": {}}
-    best = max(recorded, key=lambda line: got[line]["saving"])
     return {
         **out,
         "room": got[best]["saving"],
         "room_ci": list(got[best]["saving_ci"]),
         "room_line": best,
-        "room_by_scenario": {
-            r["scenario"]: r["saving"] for r in got[best]["scenarios"]
-        },
+        "room_by_scenario": v1.room_by_scenario(rec),
     }
 
 
