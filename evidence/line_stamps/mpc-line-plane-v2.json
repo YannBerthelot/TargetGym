@@ -1,0 +1,21 @@
+{
+ "base": "f49ac4c3c7ac0c74c731aa9b19741d0aa654704c",
+ "compared": {
+  "mpc_line/episode": "d63d624b3da7cb1b"
+ },
+ "date": "2026-12-31",
+ "differs": [],
+ "hasher": "today's provenance.py and prove_identity.py in both trees",
+ "head": "863d6a73e0674759d7fdb01614e2ee83eaa89bc4",
+ "label": "mpc-line-plane",
+ "moved": [
+  "cd03d1312eec6d90",
+  "35d0f26b12ee61ef"
+ ],
+ "moved_by": [
+  "src/target_gym/plane/oracle.py"
+ ],
+ "proven": true,
+ "reason": null,
+ "task": "plane"
+}
