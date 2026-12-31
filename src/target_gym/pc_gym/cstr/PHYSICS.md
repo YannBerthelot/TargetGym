@@ -109,9 +109,11 @@ as measured.
 |---|---|
 | 0 | `T`, reactor temperature (K) |
 | 1 | `T_j`, jacket temperature (K), 2 min late |
-| 2 | cooling water flow, percent of its 40 to 136 g/s range |
+| 2 | cooling water flow, percent of its 40 to 136 g/s range; -41.7 % in a cooling loss, when no water flows |
 | 3 | feed flow, percent of its 40 to 110 g/s range |
 | 4 | reactor temperature setpoint (K) |
+| 5 | the lab's last sample of the reactor's C_a (mol/L), once a shift, held |
+| 6 | the lab's last sample of the feed's strength (mol/L), once a shift, held |
 
 ---
 
@@ -120,7 +122,11 @@ as measured.
 A window starts in established production: the reactor on its 58 C setpoint
 for the day's feed temperature, the water valve at 95 % of its span [S13] and
 the feed that takes, or, where the feed's top binds, the feed at its top and
-the water that takes. `scenarios.py`:
+the water that takes. A trip's restart is the same established production for
+the world the plant then meets (`restart_plant`, cstr env version 9): the
+setpoint now, the feed's temperature now, and a running event's feed strength
+and rate constant. Until then a restart drew a fresh day and solved at the
+nominal feed and catalyst (audit tasks-process-4). `scenarios.py`:
 
 | Scenario | Event | Source |
 |---|---|---|
@@ -260,7 +266,12 @@ name, written out with its gains as leaves (`experts.py`; a test holds the two
 laws equal move for move). A PI holds the reactor's temperature by the cooling
 water, and a slow PI holds the water valve at a set point by the feed, never
 past the throughput asked for. Both take the valves over where the reset left
-them.
+them. A water reading below the valve's range is no valve position: in a
+cooling loss no water flows, whatever the command, and the reading falls to
+-41.7 %. The valve loop then holds the feed it last asked for, and its
+integral, until the reading returns (audit tasks-process-5); before, the loop
+read the lost water as a shut valve and drove the feed to the feed's top for the
+whole loss.
 
 Its recipe is `tune_cstr` in `scripts/tune_process_experts.py`, run on version 8
 at the three noise levels:
@@ -355,7 +366,7 @@ never reached, so it changes nothing.
 
 | environment | steps | step (s) | episode | action | obs | float state |
 | --- | --- | --- | --- | --- | --- | --- |
-| `cstr` | 960 | 15 | 4.0 h | 2 in [-1, 1] | 5 | 35 |
+| `cstr` | 960 | 15 | 4.0 h | 2 in [-1, 1] | 7 | 37 |
 
 `float state` counts the scalar and array float fields the state carries,
 `time` excluded; the gap between it and `obs` is what the controller cannot
@@ -374,6 +385,19 @@ keeps the lag and the dead time.
 | --- | --- | --- | --- | --- | --- |
 | `T` | 0.04 K | 13 s | none | Pt100 RTD in a thin-walled thermowell | [S10, Fig. 2] |
 | `T_j` | 0.04 K | none | 2 min | Pt100 at the jacket outlet | [S6] |
+| `lab_C_a`, `lab_Caf` | 0.015 mol/L | none | none, held 8 h | lab sample of the reactor and of the feed | ours |
+
+The lab (cstr env version 10; owner, 2026-12-26, "Once a shift, held"; audit
+tasks-process-3) samples the reactor's C_a and the feed's strength at the
+reset, at a restart and every 8 h of plant time after the reset
+(`LAB_INTERVAL`), and the plant's state holds each sample until the next, with
+the lab's noise held as long. A 4 h window therefore sees one sample, the
+reset's. The 8 h interval and the 0.015 mol/L noise (1 % of the nominal feed
+strength) are ours and unsourced: no sampling interval or lab repeatability
+for such a reactor was found. The measured reward (`info["measured_reward"]`,
+what a learner trains on) reads production from the lab's sample, while the
+scored reward reads the plant's own C_a and feed strength. Until version 10
+the measured reward read both hidden values every step.
 
 ## Written exception to check 2
 

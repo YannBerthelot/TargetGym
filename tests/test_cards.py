@@ -273,6 +273,36 @@ def test_a_breakdown_the_record_does_not_bear_out_is_refused(
         cards.card(TASK, inputs, records=recorded, manifests=tmp_path / "none")
 
 
+def test_a_breakdown_of_a_line_a_later_job_records_waits_for_it(recorded, tmp_path):
+    # A record is made in steps (scripts/record_v1.py): nothing and expert
+    # first, the MPC's episodes assembled later. A breakdown on the MPC is no
+    # error before then; the card says it follows once the line is recorded.
+    terms = {"Plan not taken": {"expert": 3.0, "sac": 1.0}}
+    inputs = {**INPUTS, "breakdown": {"source": "a probe", "terms": terms}}
+    text = cards.card(
+        TASK, inputs, records=recorded, manifests=tmp_path / "none", pending={"sac"}
+    )
+    assert "follows once SAC, 30 runs is recorded" in text
+    assert "Share of the saving" not in text
+
+
+def test_the_records_card_step_waits_for_a_breakdown_line_still_to_come(
+    recorded, tmp_path, monkeypatch
+):
+    # The lines step wrote no card on distillation, whose breakdown is the MPC's
+    # (2026-12-29): it refused the MPC its later job records.
+    record_v1 = importlib.import_module("record_v1")
+    rec = json.loads((recorded / f"{TASK}.json").read_text())
+    del rec["lines"]["mpc"]
+    (recorded / f"{TASK}.json").write_text(json.dumps(rec))
+    monkeypatch.setattr(cards, "CARDS", tmp_path / "cards")
+    (tmp_path / "cards").mkdir()
+    inputs = {**INPUTS, "breakdown": BREAKDOWN}
+    (tmp_path / "cards" / f"{TASK}.json").write_text(json.dumps(inputs))
+    path = record_v1.write_card(TASK, rec, root=recorded)
+    assert "follows once MPC on the observation is recorded" in path.read_text()
+
+
 def test_a_breakdown_of_a_line_run_on_fewer_seeds_takes_the_expert_on_them(
     recorded, tmp_path
 ):

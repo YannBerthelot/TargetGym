@@ -240,6 +240,10 @@ class CompressorSurgeState(EnvState):
     )
     #: Surges counted over the last step, for the reward.
     surges: float = 0.0
+    #: The time (s, on ``block_clock``) of the last trip's restart: the trip
+    #: counts only surges after it, so the surges that tripped the plant do not
+    #: trip its restart (``check_is_terminal``). Long past for none.
+    trip_reset_time: float = struct.field(default=-1.0e9, kw_only=True)
     #: The reset's own pressure above level 0 (Pa), so that the first move ramps
     #: like the others. 0 on a state built at its target.
     setpoint_lead: float = 0.0
@@ -474,6 +478,7 @@ def renew_schedule(state: CompressorSurgeState, params, key, clock=None):
         demand_ramp=jnp.asarray(p.demand_ramp_s, jnp.float32),
         block_clock=start,
         surge_times=state.surge_times - back,
+        trip_reset_time=state.trip_reset_time - back,
     )
 
 
@@ -793,10 +798,15 @@ def check_is_terminal(
     state: CompressorSurgeState, params: CompressorSurgeParams, xp=jnp
 ):
     """The counted-surge trip [C5; C3, p. 3]: ``surge_trip_count`` surges
-    within ``surge_window``. A NaN fails the comparison, so a non-finite
-    proposal trips. No trip on the line itself: crossing it is the start of a
-    surge, which is counted when the flow reverses."""
-    counted = surge_count(state, params, xp) >= params.surge_trip_count
+    within ``surge_window``, since the last restart: the protection is reset
+    with the machine, so the surges that tripped it do not trip it again
+    (``trip_reset_time``). The counter (``surge_count``) still reads them. A
+    NaN fails the comparison, so a non-finite proposal trips. No trip on the
+    line itself: crossing it is the start of a surge, which is counted when the
+    flow reverses."""
+    now = state.block_clock * params.delta_t
+    since = xp.maximum(now - params.surge_window, state.trip_reset_time)
+    counted = xp.sum(state.surge_times > since) >= params.surge_trip_count
     finite = xp.isfinite(state.m_c) & xp.isfinite(state.dp)
     terminated = xp.logical_or(counted, xp.logical_not(finite))
     truncated = state.time >= params.max_steps_in_episode

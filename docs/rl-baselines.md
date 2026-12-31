@@ -55,9 +55,8 @@ the estimate's standard error.
   measured one (`info["raw_reward"]` keeps the true one), and an episode's
   return is the scored objective. Unscored steps give nothing, and the store
   lost across the window is charged at the window's end. On cstr, the task
-  below, the measured reward still reads the reactant concentration and the
-  feed strength, two quantities the plant does not measure; the protocol
-  lists the exceptions.
+  below, the measured reward reads production from the lab's sample, taken
+  once a shift; the protocol lists what a measured reward reads.
 - `ScaledEnv` brings observations and rewards to unit scale.
 - The training here is 800 steps of random search on a linear policy, a
   smoke test of the path, not a learner. `target_gym.learned.train` runs PPO

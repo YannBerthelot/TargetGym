@@ -1,0 +1,5 @@
+{
+  "fingerprint": "ed31845db1865e39",
+  "note": "Re-stamped in place (unreleased): merging int's record-digest migration (digest-v2) changed how stamps are taken; the reference is re-frozen on the merged tree.",
+  "stamped": "2026-12-27T18:29:05+00:00"
+}

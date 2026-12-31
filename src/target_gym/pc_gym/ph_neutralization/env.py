@@ -456,7 +456,9 @@ def compute_reward_terms(state: PHState, params: PHParams, xp=jnp, tripped=None)
     - ``reagent``: the base both valves used this step [P5, p. 2; P3, p. 9];
     - ``excursion``: the discharge outside the permit, per second [P8];
     - ``diversion``: effluent diverted below the sewer floor, to be pumped back
-      and treated again [P9; P3, pp. 4-5];
+      and treated again [P9; P3, pp. 4-5], on the metered flows: the influent
+      and both valves. The buffer stream is unmetered, so the plant cannot
+      charge it, and a measured reward cannot read it (audit tasks-process-3);
     - ``failure``: the violation, through ``reward.with_trip``.
 
     ``tripped`` overrides the trip check on ``state``, for a measured copy,
@@ -467,7 +469,7 @@ def compute_reward_terms(state: PHState, params: PHParams, xp=jnp, tripped=None)
         tripped, _ = check_is_terminal(state, p, xp)
     diverted = state.pH < p.sewer_floor
     outside = xp.logical_or(state.pH < p.permit_low, state.pH > p.permit_high)
-    outflow_L = (state.q1 + state.q2 + state.q3 + state.q3_trim) * p.delta_t / 1000.0
+    outflow_L = (state.q1 + state.q3 + state.q3_trim) * p.delta_t / 1000.0
     reagent_L = (state.q3 + state.q3_trim) * p.delta_t / 1000.0
     terms = {
         "reagent": R.priced_cost(reagent_L, p.reagent_price, xp),

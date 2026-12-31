@@ -164,8 +164,11 @@ are ours, with no source found (`REALITY.md`).
 
 A grade is a held level. The plant runs on one of two
 grades, 513 and 537 K (`grades`), in every regime, and the grade belongs to the
-outside world: a trip keeps it, and the plant restarts in established
-operation at it. A stream starts on either grade with chance 1/2, the grades'
+outside world: a trip keeps the grade, and the plant restarts in established
+operation at that grade, for the feed the plant then meets: the wander now and a running
+upset's warming, lost efficiency and flow (`restart_plant`, unstable_cstr env
+version 9; until then a restart drew a fresh wander and solved at the nominal
+feed, audit tasks-process-4). A stream starts on either grade with chance 1/2, the grades'
 long-run law. The `grade_change` regime is the transition: it lasts 2 h on
 average (`dwell_h`) and brings one move per visit on average (`events_per_h`
 1/2). The move is a step of the zone setpoint to the other grade, held until

@@ -1861,7 +1861,6 @@
 "tests/test_stream_tasks.py::test_a_wired_task_never_ends_and_both_policies_meet_one_world[wake_surf]": 36.5,
 "tests/test_stream_tasks.py::test_a_wired_task_never_ends_and_both_policies_meet_one_world[wind_turbine]": 6.8,
 "tests/test_suite.py::test_the_expert_run_through_the_suite_sits_on_the_half_ring": 4.0,
-"tests/test_target_changes.py::test_a_compressor_ramp_starts_one_cycle": 5.2,
 "tests/test_target_changes.py::test_a_drifting_or_smooth_target_starts_no_cycle_in_the_scorer[plane_sine]": 3.5,
 "tests/test_target_changes.py::test_a_tripping_run_is_held_over_the_schedule": 14.4,
 "tests/test_target_changes.py::test_the_scorer_starts_a_cycle_at_every_scheduled_setpoint[plane_energy-200-8]": 12.4,

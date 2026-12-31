@@ -11,6 +11,42 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Changed
 
+- **Breaking.** The process and energy v2 batch (audit of 2026-12-25). Upgrade
+  note for each task below: scores, records and the frozen `-v1` numbers do not
+  carry over; each scored task is re-recorded and frozen as `<task>-v2`, and
+  target-gym 0.9.x keeps running the `-v1` IDs.
+  - `cstr` is now `cstr-v10`, frozen as `TargetGym/cstr-v2`. The lab samples
+    conversion and feed strength once a shift (8 h), held with the lab's noise;
+    the observation gains the two readings as channels 5 and 6 (shape 5 to 7),
+    and `info["measured_reward"]` reads production from those channels. A trip's restart
+    solves established operation for the world the plant meets next, and the
+    expert's valve loop holds the feed while the water reading is below range.
+    The MPC on the observation saves +13.1 % [+4.9, +19.6] over the reference
+    (cstr-v1: +14.1 % [+10.2, +17.7]).
+  - `unstable_cstr` is now `unstable_cstr-v9`, frozen as
+    `TargetGym/unstable_cstr-v2`: a trip's restart meets the running upset and
+    the feed's wander now. The MPC's +83.0 % [+76.6, +89.1] is unchanged, as
+    neither the MPC nor the reference trips.
+  - `distillation` is now `distillation-v10`, frozen as
+    `TargetGym/distillation-v2`: the reflux gives way at the
+    drum's limits, so the condenser and column balances close and the bottoms
+    never flow backwards. Before, the bottoms ran negative on a third of the
+    flow box in the -20 % feed step and its charges turned into credits.
+    The MPC on the observation saves +6.6 % [+6.5, +6.6] over the reference
+    (distillation-v1: +6.6 % [+6.6, +6.7]).
+  - `cement_kiln` is now `cement_kiln-v7`, frozen as
+    `TargetGym/cement_kiln-v2`: the window end values the solids
+    at the design holdup, so a speed drop on the last step earns nothing.
+    Before, a 3 to 2 rpm drop there earned about EUR 314, 3.4 % of the
+    expert's window. The MPC on the observation saves +12.3 % [+6.4, +17.6]
+    over the reference; PPO +10.1 % [+5.3, +15.9] and SAC +7.3 % [+1.8,
+    +13.2] beat it with no trip.
+  - `compressor_surge` is now `compressor_surge-v6`: the surges that tripped
+    the plant no longer trip the plant's restart, and the diversion term charges the
+    metered flows.
+  - `ph_neutralization` is now `ph_neutralization-v7`: `buffer_loss` drops
+    the buffer's wander along with the buffer's flow, and the diversion term charges the
+    influent and both valves, the flows the plant meters.
 - **Breaking.** The aircraft v2 batch (audit of 2026-12-25). Upgrade note:
   scores and records on the versions below do not carry over. `plane` and
   `plane3d_racetrack`, the two scored aircraft tasks, are re-recorded and

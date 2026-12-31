@@ -61,10 +61,10 @@ under the same conditions:
   the reward `step` returns, which the score reads (the owner's decision of
   2026-11-05, "learners train on measured reward, and scoring uses the true
   cost"). Training on the true reward would feed the agent readings no plant
-  has. Two exceptions remain. cstr's measured reward still reads the reactant
-  concentration and the feed strength, which the plant does not measure (cstr
-  has no online analyser), until a lab reading reaches cstr's next version;
-  the parked pH task's measured reward reads the task's hidden buffer flow.
+  has. One exception remains: the parked pH task's measured reward reads the
+  task's hidden buffer flow. Since cstr env version 10, cstr's measured reward
+  reads production from the lab's sample, taken once a shift and held, as the
+  plant can know it (cstr's PHYSICS.md, Readings).
   And `ScoredReward`'s edge charge, below, is valued on the true state. No
   auxiliary shaping; how rewards are scaled is section 6's;
 - the scored configuration: every scenario of the task's suite at its weight
