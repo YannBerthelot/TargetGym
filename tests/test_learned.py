@@ -39,7 +39,7 @@ def test_a_learner_trains_on_the_measured_reward():
 
 # T per task from section 6's table, measured by rule R1 on 2026-12-25
 # (src/target_gym/data/slow_modes.json, t_s rounded to a step) and the longest
-# preview: hvac max(69, 96), the reactor max(576, 1250), wind_turbine 22,
+# preview: hvac max(65, 96, re-measured 2026-12-27), the reactor max(576, 1250), wind_turbine 22,
 # overhead_crane 53, cement_kiln 6.
 @pytest.mark.parametrize(
     "task, horizon",

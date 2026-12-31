@@ -40,9 +40,9 @@ Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `34a6f6b81
 | PPO, 30 runs | 1.89e+05 | -18,778,235.1 % | [-45,205,555.6 %, -99,983.0 %] | -17,411,941.0 % | -19,696,213.7 % | -14,665,751.1 % | -30,268,920.7 % | -13,872,822.3 % | -18,157,707.6 % | -16,804,098.0 % | -18,229,652.2 % | -5,325,277.1 % | 179 |
 | SAC, 30 runs | 54.06 | -5,271.2 % | [-8,324.0 %, -2,907.4 %] | -5,191.9 % | -5,106.9 % | -3,064.3 % | -7,671.2 % | -6,557.4 % | -5,012.2 % | -5,880.3 % | -5,575.5 % | -162,152.7 % | 1 |
 
-PPO trained 30 runs of 204,800 steps in 2667.3 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+PPO trained 30 runs of 204,800 steps in 2667.3 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0). On the seed pairs where neither PPO nor the reference tripped, PPO saves -255,702.6 % (descriptive: those pairs are chosen by the outcome). PPO moved the actuators 2.2 times as far as the reference and changed direction 0.35 times as often.
 
-SAC trained 30 runs of 204,800 steps in 17059.7 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+SAC trained 30 runs of 204,800 steps in 17059.7 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0). On the seed pairs where neither SAC nor the reference tripped, SAC saves -5,245.5 % (descriptive: those pairs are chosen by the outcome). SAC moved the actuators 6.66 times as far as the reference and changed direction 1.77 times as often.
 
 PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
 

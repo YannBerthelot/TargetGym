@@ -114,7 +114,7 @@ ENVIRONMENT = {
 #: ``t_s`` but the observation previews ahead, a lower bound on ``T``. A
 #: scored task absent here has neither, and :func:`gamma` falls back.
 HORIZONS = {
-    "hvac": (96, "rule"),  # t_s 69; the next-24 h outdoor mean previews 96
+    "hvac": (96, "rule"),  # t_s 65; the next-24 h outdoor mean previews 96
     "reactor": (1250, "rule"),  # t_s 576; the dispatch's notice to a hold's end
     "wind_turbine": (22, "rule"),  # t_s 22
     "overhead_crane": (53, "rule"),  # t_s 53
