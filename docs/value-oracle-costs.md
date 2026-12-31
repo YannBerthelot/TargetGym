@@ -136,9 +136,9 @@ with the run that shows the result, and the pattern across tasks decides.
 
 ## Results
 
-Measured on 2026-12-26 on an AMD EPYC 9454 48-core processor, each task
+Measured on 2026-12-26, and on 2026-12-31 for the tasks measured again, on an AMD EPYC 9454 48-core processor, each task
 on 2 threads, with CPython 3.13.18 and JAX 0.6.2 on the CPU, on the `certified`
-of commit 4d5e36e9 (the data file's `code` field). The plan above ran unchanged
+of commit 4d5e36e9; the data file's `code` field names the commit behind each row. The plan above ran unchanged
 on the first version of `certified` on 2026-12-25. The second version changes
 what the plan measures in three places: `auto` picks an estimator per scenario,
 and wind_turbine's is now MC rather than a fixed seed set; `values_at` without
@@ -151,9 +151,7 @@ below are the second version's. The later fixes to `certified` on
 Welch-Satterthwaite degrees of freedom) leave `value`, `Evaluator`,
 `values_at` and `StateEvaluator` unchanged: a quick re-run of the bench on
 cstr, hvac and ph_neutralization at both commits gave bit-identical estimates.
-The hidden-plant table and the gap column of the cost table come from a
-later run, on 96e698f9 of `int/amendment3`. That commit holds the transfer
-plants' second version (commit d9680cec, PR 435). Times are wall
+Sixteen tasks were measured again in full on 3fa78ba1 of `int/amendment3`, after the second version of the process, energy and aircraft tasks (PRs 436, 447 and 480) and of the transfer plants (commit d9680cec, PR 435). The other seven tasks (patrol, patrol_range_bearing, plane_energy, plane_sine, plane3d_circle, plane3d_figure8 and plane3d_heading) keep the rows of 4d5e36e9 and the hidden-plant gaps of 96e698f9, the commit that first holds PR 435: at 3fa78ba1 the frozen references of the seven tasks were recorded on an earlier plant, so `certified` refuses each of those references until the reference is frozen again. Times are wall
 seconds unless a column says otherwise. A cell reads n/a where the quantity
 does not exist: a relative error needs a value other than 0, and the
 reference costs exactly 0 on the main scenarios of boiler_drum and
@@ -177,7 +175,7 @@ RQMC usable on cement_kiln is an open question for `certified`.
 <!-- table:coverage -->
 | Estimators | Intervals | Within 1.96 se | Within t se | Expected |
 |---|---|---|---|---|
-| mc | 656 | 94.7 % | 94.7 % | 95 %, 95 % |
+| mc | 656 | 94.5 % | 94.5 % | 95 %, 95 % |
 | rqmc | 288 | 91.0 % | 93.8 % | 91 %, 95 % |
 <!-- /table -->
 
@@ -231,26 +229,26 @@ process.
 |---|---|---|---|---|---|---|---|
 | battery | mc | 6.6 | 13 | 5.8 | 23 | 13 | 1024 |
 | boiler_drum | mc | 9.1 | 10 | 8.7 | 15 | 9.2 | 1024 |
-| cement_kiln | mc | 9.1 | 11 | 7.6 | 16 | 11 | 1024 |
-| compressor_surge | rqmc+anti | 174 | 196 | 165 | 249 | 196 | 1024 |
-| cstr | rqmc | 5.0 | 4.3 | 3.1 | 6.7 | 4.2 | 1024 |
-| distillation | rqmc+anti | 19 | 49 | 15 | 88 | 50 | 1024 |
+| cement_kiln | mc | 6.2 | 8.2 | 5.5 | 13 | 8.1 | 1024 |
+| compressor_surge | rqmc+anti | 127 | 144 | 120 | 188 | 144 | 1024 |
+| cstr | rqmc | 4.7 | 4.4 | 3.1 | 6.7 | 4.2 | 1024 |
+| distillation | rqmc+anti | 17 | 41 | 13 | 73 | 42 | 1024 |
 | four_tank | rqmc | 5.0 | 5.8 | 3.0 | 9.6 | 5.7 | 1024 |
 | glass_furnace | mc | 30 | 118 | 24 | 213 | 120 | 1024 |
-| hvac | rqmc+kl | 23 | 20 | 6.4 | 22 | 20 | 1024 |
+| hvac | rqmc+kl | 21 | 17 | 5.8 | 20 | 17 | 1024 |
 | overhead_crane | rqmc | 7.5 | 10 | 5.2 | 15 | 10 | 1024 |
 | patrol | rqmc | 86 | 97 | 67 | 125 | 95 | 1024 |
 | patrol_range_bearing | rqmc | 96 | 103 | 72 | 131 | 102 | 1024 |
-| ph_neutralization | rqmc+anti | 14 | 21 | 11 | 30 | 21 | 1024 |
-| plane | rqmc | 42 | 83 | 30 | 123 | 83 | 1024 |
+| ph_neutralization | rqmc+anti | 14 | 19 | 11 | 28 | 19 | 1024 |
+| plane | rqmc | 37 | 70 | 25 | 105 | 70 | 1024 |
 | plane3d_circle | rqmc | 49 | 48 | 35 | 61 | 47 | 256 |
 | plane3d_figure8 | rqmc | 57 | 59 | 40 | 76 | 58 | 256 |
 | plane3d_heading | rqmc | 52 | 51 | 38 | 66 | 51 | 256 |
-| plane3d_racetrack | rqmc | 53 | 55 | 38 | 72 | 54 | 256 |
+| plane3d_racetrack | rqmc | 45 | 46 | 32 | 61 | 46 | 256 |
 | plane_energy | rqmc+anti | 128 | 206 | 105 | 301 | 212 | 1024 |
 | plane_sine | rqmc | 46 | 54 | 33 | 74 | 54 | 1024 |
 | reactor | rqmc | 20 | 93 | 11 | 175 | 94 | 1024 |
-| unstable_cstr | mc | 2.8 | 4.1 | 2.3 | 6.2 | 3.7 | 1024 |
+| unstable_cstr | mc | 2.1 | 3.0 | 1.8 | 4.6 | 2.8 | 1024 |
 | wind_turbine | mc | 17 | 29 | 15 | 46 | 28 | 1024 |
 <!-- /table -->
 
@@ -274,28 +272,28 @@ wall milliseconds per state in a later call.
 | Task | Suite value | Evaluator build | Each call | gap | StateEvaluator build | Per state (ms) |
 |---|---|---|---|---|---|---|
 | battery | 88 | 39 | 15 | 21 | 3.7 | 103 |
-| boiler_drum | 50 | 46 | 1.1 | 16 | 3.3 | 0.99 |
-| cement_kiln | 12 | 8.0 | 0.70 | 21 | 5.0 | 73 |
-| compressor_surge | 292 | 270 | 33 | 435 | 15 | 263 |
-| cstr | 23 | 15 | 0.93 | 11 | 2.7 | 16 |
-| distillation | 80 | 27 | 14 | 83 | 1.8 | 2.8 |
+| boiler_drum | 50 | 46 | 1.1 | 15 | 3.3 | 0.99 |
+| cement_kiln | 9.0 | 5.4 | 0.60 | 19 | 3.8 | 57 |
+| compressor_surge | 291 | 200 | 26 | 334 | 12 | 220 |
+| cstr | 22 | 16 | 1.00 | 13 | 3.0 | 13 |
+| distillation | 71 | 22 | 11 | 84 | 1.5 | 2.4 |
 | four_tank | 7.7 | 3.2 | 0.55 | 12 | 1.5 | 1.6 |
-| glass_furnace | 531 | 121 | 108 | 201 | 19 | 2 881 |
-| hvac | 63 | 57 | 1.6 | 38 | 4.2 | 19 |
-| overhead_crane | 32 | 17 | 2.1 | 26 | 6.1 | 146 |
+| glass_furnace | 531 | 121 | 108 | 204 | 19 | 2 881 |
+| hvac | 55 | 48 | 1.4 | 44 | 3.5 | 16 |
+| overhead_crane | 32 | 17 | 2.1 | 25 | 6.1 | 146 |
 | patrol | 107 | 81 | 2.4 | 216 | 25 | 199 |
 | patrol_range_bearing | 106 | 94 | 2.6 | 188 | 25 | 189 |
-| ph_neutralization | 52 | 27 | 5.9 | 45 | 3.6 | 103 |
-| plane | 1 173 | 632 | 137 | 163 | 12 | 1 570 |
+| ph_neutralization | 47 | 26 | 5.2 | 51 | 3.6 | 91 |
+| plane | 1 064 | 600 | 124 | 166 | 11 | 1 383 |
 | plane3d_circle | 66 | 44 | 3.7 | 126 | 15 | 574 |
 | plane3d_figure8 | 91 | 49 | 9.7 | 186 | 19 | 1 256 |
 | plane3d_heading | 306 | 248 | 19 | 116 | 16 | 577 |
-| plane3d_racetrack | 915 | 597 | 82 | 152 | 17 | 1 181 |
+| plane3d_racetrack | 839 | 564 | 75 | 170 | 17 | 1 047 |
 | plane_energy | 211 | 118 | 24 | 399 | 14 | 1 606 |
 | plane_sine | 54 | 44 | 2.7 | 109 | 12 | 414 |
-| reactor | 350 | 49 | 182 | 177 | 9.5 | 99 |
-| unstable_cstr | 21 | 11 | 1.6 | 74 | 2.3 | 16 |
-| wind_turbine | 177 | 98 | 24 | 54 | 15 | 406 |
+| reactor | 350 | 49 | 182 | 162 | 9.5 | 99 |
+| unstable_cstr | 15 | 7.7 | 1.2 | 72 | 0.85 | 0.38 |
+| wind_turbine | 177 | 98 | 24 | 49 | 15 | 406 |
 <!-- /table -->
 
 A suite value takes 7.7 s (four_tank) to 20 minutes (plane), and an
@@ -320,19 +318,19 @@ is an error of 0.
 | cement_kiln | mc | 0.86, 0.91 | not run, not run | not run, not run |  | 0.87 |
 | compressor_surge | rqmc+anti | 1.1, 1.1 | 1.2, 1.1 | 0.79, 0.78 |  | 0.73 |
 | cstr | rqmc | 0.93, 0.81 | 0.88, 0.72 | 0.88, 0.72 |  | 1.1 |
-| distillation | rqmc+anti | 0.77, n/a | 1.2, n/a | 1.0, n/a |  | 1.3 |
+| distillation | rqmc+anti | 0.77, n/a | 1.2, n/a | 0.99, n/a |  | 1.3 |
 | four_tank | rqmc | 1.2, 1.4 | 1.1, 1.0 | 1.1, 1.0 |  | 1.3 |
 | glass_furnace | mc | 0.84, 1.0 | 1.1, 0.89 | 1.1, 1.1 |  | 2.8 |
-| hvac | rqmc+kl | 0.86, 1.0 | 1.1, 1.1 | 0.79, 0.92 | 1.1, 0.85 | 1.7 |
+| hvac | rqmc+kl | 0.85, 1.2 | 1.1, 0.92 | 0.76, 0.98 | 1.1, 0.94 | 1.8 |
 | overhead_crane | rqmc | 0.87, n/a | 1.2, n/a | 0.86, n/a |  | 1.2 |
 | patrol | rqmc | 1.1, 0.84 | 1.1, 0.84 | 0.90, 0.85 |  | 0.45 |
 | patrol_range_bearing | rqmc | 1.1, 0.85 | 0.98, 1.1 | 0.90, 1.1 |  | 1.5 |
 | ph_neutralization | rqmc+anti | 0.79, 0.91 | 1.2, 1.1 | 0.78, 1.2 |  | 2.2 |
-| plane | rqmc | 0.73, 0.98 | 0.80, 0.84 | 0.85, 1.1 |  | 1.5 |
+| plane | rqmc | 0.73, 0.98 | 0.78, 0.84 | 0.85, 1.1 |  | 1.5 |
 | plane3d_circle | rqmc | 0.79, 0.67 | 0.98, 0.82 | 1.0, 0.76 |  | 1.3 |
 | plane3d_figure8 | rqmc | 0.77, 1.1 | 0.63, 1.0 | 0.65, 1.1 |  | 0.89 |
 | plane3d_heading | rqmc | 0.74, 1.1 | 1.3, 0.96 | 1.4, 1.0 |  | 1.5 |
-| plane3d_racetrack | rqmc | 0.79, 0.72 | 0.96, 1.1 | 0.79, 1.1 |  | 1.1 |
+| plane3d_racetrack | rqmc | 0.78, 0.72 | 0.97, 1.1 | 0.91, 1.1 |  | 1.1 |
 | plane_energy | rqmc+anti | 0.85, 1.1 | 0.84, 0.59 | 1.0, 0.69 |  | 2.6 |
 | plane_sine | rqmc | 0.72, 0.76 | 1.2, 0.84 | 0.82, 0.83 |  | 1.5 |
 | reactor | rqmc | 1.0, 1.1 | 0.67, 0.96 | 0.84, 1.1 |  | 1.1 |
@@ -366,22 +364,22 @@ falls faster with episodes.
 |---|---|---|---|---|---|---|
 | battery | 0.0003640 | 13 | 9.5 | 7.9 |  | -0.56 |
 | boiler_drum | 0 | n/a | n/a | n/a |  | n/a |
-| cement_kiln | 15.54 | 0.20 | not run | not run |  | -0.52 |
-| compressor_surge | 0.8500 | 117 | 5.8 | 0.60 |  | -0.96 |
-| cstr | 0.2787 | 0.27 | 0.0013 | 0.0025 |  | -2.1 |
-| distillation | 3.800 | 0.00012 | 0.00012 | 0.000000059 |  | -0.43 |
+| cement_kiln | 15.54 | 0.17 | not run | not run |  | -0.52 |
+| compressor_surge | 0.8500 | 98 | 5.1 | 0.44 |  | -0.96 |
+| cstr | 0.2787 | 0.27 | 0.0013 | 0.0026 |  | -2.1 |
+| distillation | 3.800 | 0.00011 | 0.00010 | 0.000000049 |  | -0.45 |
 | four_tank | 94.91 | 2.8 | 0.84 | 1.7 |  | -0.38 |
 | glass_furnace | 62.64 | 0.96 | 0.82 | 1.0 |  | -0.59 |
-| hvac | 0.008503 | 0.35 | 0.34 | 0.045 | 0.046 | -0.79 |
+| hvac | 0.009004 | 0.24 | 0.24 | 0.036 | 0.036 | -0.75 |
 | overhead_crane | 0.0001582 | 0.61 | 0.00098 | 0.0015 |  | -0.96 |
 | patrol | 2.266 | 88 | 25 | 49 |  | -0.52 |
 | patrol_range_bearing | 1 675 | 0.00029 | 0.00020 | 0.00042 |  | -0.51 |
-| ph_neutralization | 0.06971 | 0.060 | 0.049 | 0.0043 |  | -0.37 |
-| plane | 1.005 | 0.13 | 0.00067 | 0.00054 |  | -0.81 |
+| ph_neutralization | 0.06971 | 0.052 | 0.043 | 0.0038 |  | -0.37 |
+| plane | 1.005 | 0.12 | 0.00060 | 0.00048 |  | -0.82 |
 | plane3d_circle | 4.543 | 4.3 | 0.22 | 0.41 |  | -0.52 |
 | plane3d_figure8 | 0.6120 | 16 | 5.1 | 12 |  | -0.40 |
 | plane3d_heading | 1.025 | 0.025 | 0.0070 | 0.015 |  | -0.51 |
-| plane3d_racetrack | 0.6559 | 0.12 | 0.0054 | 0.0014 |  | -0.65 |
+| plane3d_racetrack | 0.6562 | 0.10 | 0.0048 | 0.0012 |  | -0.62 |
 | plane_energy | 0.002966 | 14 | 14 | 3.6 |  | -0.45 |
 | plane_sine | 58.72 | 3.7 | 0.016 | 0.022 |  | -0.47 |
 | reactor | 0.02914 | 1 318 | 26 | 69 |  | -0.91 |
@@ -415,26 +413,26 @@ policy's reset memory replaces the policy's own memory.
 |---|---|---|---|
 | battery | 0.42 / 1.4 | 0.93, 2.2 / 0.94, 2.4 | 0.0076 / 0 |
 | boiler_drum | exact, 0 rel. / -0.58 | exact, 0 rel. / exact, 0.000000054 rel. | 0 / 0 |
-| cement_kiln | -0.71 / 0.56 | 0.93, 2.9 / 0.97, 2.1 | 0.042 / 0 |
+| cement_kiln | -0.70 / 0.56 | 0.93, 2.9 / 0.97, 2.1 | 0.042 / 0 |
 | compressor_surge | 0.60 / -0.17 | 1.0, 2.1 / 0.85, 1.8 | 0.0000080 / 0 |
-| cstr | -1.0 / -0.48 | exact, 0.00000089 rel. / exact, 0.000000098 rel. | 0.0013 / 0 |
-| distillation | -0.98 / exact, 0.0000043 rel. | exact, 0.000000053 rel. / exact, 0.0000000040 rel. | 0.014 / 0 |
+| cstr | -1.0 / -0.48 | exact, 0.00000017 rel. / exact, 0.000000098 rel. | 0.0013 / 0 |
+| distillation | -0.98 / exact, 0.0000043 rel. | exact, 0.000000050 rel. / exact, 0.0000000040 rel. | 0.014 / 0 |
 | four_tank | 0.60 / 0.38 | exact, 0.000000059 rel. / exact, 0.000000052 rel. | 0.098 / 0 |
 | glass_furnace | 0.69 / 0.27 | 1.1, 2.5 / 0.84, 2.2 | 0.015 / 0 |
-| hvac | -0.67 / -0.76 | 0.95, 2.3 / 0.95, 2.9 | 0.0026 / 0 |
+| hvac | -0.70 / -1.1 | 0.97, 2.4 / 0.96, 2.9 | 0.00096 / 0 |
 | overhead_crane | 0.18 / exact, 0.000011 rel. | exact, 0 rel. / exact, 0.0000000077 rel. | 0 / 0 |
 | patrol | -1.5 / 1.3 | 0.94, 2.0 / 1.2, 2.6 | 0.42 / 0 |
 | patrol_range_bearing | -1.0 / -0.035 | 0.84, 2.0 / 1.1, 2.2 | 0.37 / 0 |
 | ph_neutralization | -1.0 / -0.46 | 1.0, 2.1 / 1.1, 2.8 | 0.0012 / 0 |
-| plane | -1.3 / -0.24 | 0.97, 2.8 / 1.0, 2.8 | 0.000026 / 0 |
+| plane | -1.3 / -0.24 | 0.98, 2.9 / 1.0, 2.8 | 0.0000042 / 0 |
 | plane3d_circle | 1.1 / 1.6 | 0.80, 1.7 / 1.2, 2.9 | 6.8 / 0 |
 | plane3d_figure8 | 2.2 / -0.43 | 1.1, 2.6 / 0.98, 2.7 | 10 / 0 |
 | plane3d_heading | 1.4 / 0.59 | 0.81, 2.1 / 0.84, 1.9 | 0.000014 / 0 |
-| plane3d_racetrack | 1.4 / 0.96 | 0.83, 2.2 / 1.0, 2.6 | 0.000022 / 0 |
+| plane3d_racetrack | 1.3 / 0.96 | 0.84, 2.1 / 1.0, 2.6 | 0.000024 / 0 |
 | plane_energy | 0.21 / -1.5 | 0.86, 1.6 / 1.2, 2.6 | 0.28 / 0 |
 | plane_sine | 1.4 / 1.5 | 1.3, 2.1 / 1.3, 2.4 | 106 / 0 |
 | reactor | 0.91 / -0.85 | exact, 0.00000015 rel. / exact, 0.000000070 rel. | 0.012 / 0 |
-| unstable_cstr | exact, 0 rel. / 0.82 | exact, 0 rel. / 1.2, 2.1 | 0 / 0 |
+| unstable_cstr | exact, 0 rel. / 0.82 | exact, 0 rel. / exact, 0.000000062 rel. | 0 / 0 |
 | wind_turbine | 0.80 / 1.1 | 1.1, 2.0 / 1.1, 2.7 | 0.011 / 0 |
 <!-- /table -->
 
@@ -463,21 +461,21 @@ how many more episodes two separate values would need for the same error.
 | battery | dev 0 level 1 | 0.00000824 +- 0.00000072 | 0.80 | 14 |
 | boiler_drum | dev 0 level 1 | 0.00000509 +- 0.00000013 | 1.0 | 1.0 |
 | cement_kiln | dev 0 level 1 | 3.72 +- 0.045 | 1.2 | 1.6 |
-| compressor_surge | dev 0 level 1 | 0.00693 +- 0.0000058 | 1.0 | 6 085 |
-| cstr | dev 0 level 1 | 0.00888 +- 0.000011 | 0.99 | 23 |
-| distillation | dev 0 level 1 | 0.0366 +- 0.00000013 | 0.80 | 70 |
+| compressor_surge | dev 0 level 1 | 0.00693 +- 0.0000058 | 1.0 | 6 093 |
+| cstr | dev 0 level 1 | 0.00886 +- 0.000012 | 0.88 | 13 |
+| distillation | dev 0 level 1 | 0.0366 +- 0.00000012 | 0.96 | 77 |
 | four_tank | dev 0 level 1 | -1.37 +- 0.025 | 0.94 | 180 |
 | glass_furnace | dev 0 level 1 | 0.0168 +- 0.0011 | 0.83 | 1 232 |
-| hvac | dev 0 level 1 | 0.000339 +- 0.00000072 | 1.0 | 101 |
+| hvac | dev 0 level 1 | 0.000359 +- 0.00000072 | 1.3 | 104 |
 | overhead_crane | dev 0 level 1 | 0.000000584 +- 0.0000000080 | 1.1 | 7.5 |
 | patrol | dev 0 level 1 | 0.0604 +- 0.0012 | 0.92 | 247 |
 | patrol_range_bearing | dev 0 level 1 | 0.675 +- 0.022 | 1.2 | 4.6 |
 | ph_neutralization | dev 0 level 1 | -0.000293 +- 0.00000048 | 1.2 | 281 |
-| plane | dev 0 level 1 | -0.00108 +- 0.00000020 | 0.82 | 11 836 |
+| plane | dev 0 level 1 | -0.00107 +- 0.00000021 | 0.92 | 11 249 |
 | plane3d_circle | dev 0 level 1 | 0.152 +- 0.00073 | 0.97 | 19 |
 | plane3d_figure8 | dev 0 level 1 | 0.197 +- 0.00048 | 1.6 | 8.8 |
 | plane3d_heading | dev 0 level 1 | 0.00258 +- 0.00000039 | 0.86 | 112 537 |
-| plane3d_racetrack | dev 0 level 1 | 0.00180 +- 0.0000047 | 0.83 | 108 |
+| plane3d_racetrack | dev 0 level 1 | 0.00180 +- 0.0000046 | 0.97 | 111 |
 | plane_energy | dev 0 level 1 | 0.000169 +- 0.0000042 | 0.77 | 1.3 |
 | plane_sine | dev 0 level 1 | -4.11 +- 0.0060 | 0.96 | 3.6 |
 | reactor | dev 0 level 1 | 0.000712 +- 0.0000025 | 1.3 | 602 |
@@ -490,10 +488,12 @@ plane3d_heading. Against the first version of the plants, the gap moved by far
 more than the gap's error on overhead_crane (from exactly 0, where the old plant
 changed no episode of the reference), unstable_cstr, plane_energy, plane_sine
 and the four plane3d tasks; plane_sine's gap even changed sign. The plants'
-second version alone moves the gaps: on plane_sine and plane3d_heading, the
+second version alone moves those gaps: on plane_sine and plane3d_heading, the
 code of the first table with only the `transfer` package taken from d9680cec
 gives the new gaps to every printed digit, and with that package taken from the
-commit before d9680cec gives the old ones.
+commit before d9680cec gives the old ones. The tasks' second version moves the
+gaps of distillation (0.03657 to 0.03661), hvac (0.000341 to 0.000361) and plane
+(-0.001079 to -0.001068), each by more than nine times the gap's error.
 
 ## Usage examples
 
