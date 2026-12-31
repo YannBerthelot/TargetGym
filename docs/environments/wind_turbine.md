@@ -75,13 +75,13 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The reference is the reference ladder's `published` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. That rung is the task's published controller, which is also the shipped expert, `tg.make_expert`.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `161b0bd28f` (wind_turbine-dev6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 6.773e-05. The Trips column counts the episodes in which a line tripped at least once, of 60 for a line on every seed (6 scenarios of 10 seeds), of 24 for MPC on the observation (its 4 seeds) and of 1800 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `f539164798` (wind_turbine-dev6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 6.773e-05. The Trips column counts the episodes in which a line tripped at least once, of 60 for a line on every seed (6 scenarios of 10 seeds), of 24 for MPC on the observation (its 4 seeds) and of 1800 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (USD a step) | Saving | Interval | `normal` | `near_rated` | `gusty_class_a` | `curtailment` | `near_cut_out` | `extreme_gust` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 0.002537 | -4,037.5 % | [-5,723.3 %, -2,681.0 %] | -2,251.3 % | -7,210.6 % | -1,939.6 % | -1,679.4 % | -1,776.3 % | -61.4 % | 0 |
 | Expert (the frozen reference) | 6.13e-05 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 2.379e-05 (seeds 200 to 203) | +64.9 % | [+53.1 %, +71.4 %] | +66.4 % | +60.8 % | +69.7 % | +67.9 % | +72.3 % | +96.5 % | 0 |
+| MPC on the observation | 2.384e-05 (seeds 200 to 203) | +64.8 % | [+54.2 %, +70.3 %] | +66.4 % | +61.2 % | +68.1 % | +67.0 % | +71.9 % | +97.0 % | 0 |
 | PPO, 30 runs | 0.003548 | -5,687.3 % | [-6,892.2 %, -4,729.8 %] | -2,650.8 % | -8,992.5 % | -1,785.8 % | -17,047.3 % | -2,183.5 % | -176.3 % | 0 |
 | SAC, 30 runs | 0.02719 | -44,244.3 % | [-116,818.7 %, -15,902.8 %] | -28,799.0 % | -73,493.8 % | -15,447.8 % | -33,113.8 % | -30,025.5 % | -1,237.6 % | 0 |
 
@@ -93,7 +93,7 @@ The PPO and SAC lines are a preliminary slice, not a protocol result: they train
 
 Every line was recorded on Python 3.14.10 and JAX 0.11.2.
 
-The room, the best line's saving over the expert, is +64.9 % [+53.1 %, +71.4 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+The room, the best line's saving over the expert, is +64.8 % [+54.2 %, +70.3 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
 The [task card](../cards/wind_turbine.md) also gives the prices and what the task does not model.
 
