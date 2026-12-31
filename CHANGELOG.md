@@ -47,6 +47,35 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   - `ph_neutralization` is now `ph_neutralization-v7`: `buffer_loss` drops
     the buffer's wander along with the buffer's flow, and the diversion term charges the
     influent and both valves, the flows the plant meters.
+- **Breaking.** The aircraft v2 batch (audit of 2026-12-25). Upgrade note:
+  scores and records on the versions below do not carry over. `plane` and
+  `plane3d_racetrack`, the two scored aircraft tasks, are re-recorded and
+  frozen as `<task>-v2`, and target-gym 0.9.x keeps running the `-v1` IDs.
+  The MPC on the observation saves +0.3 % [+0.3, +0.4] on `TargetGym/plane-v2`
+  (plane-v1: +0.3 % [+0.3, +0.4]) and +2.9 % [+2.6, +3.2] on
+  `TargetGym/plane3d_racetrack-v2` (plane3d_racetrack-v1: +3.0 % [+2.7, +3.2]).
+  - The airliner's TECS sets take the figures ArduPilot's flight test measures
+    for each task's envelope at 73.5 t and 78 t, the trim pitch included
+    (1.96, 2.05 and 4.74 deg); before, the expert engaged at a pitch of 0, and
+    `plane` in still air left the held level by up to 37.6 m against RVSM's 19.8 m.
+    The Hornet's set keeps the earlier values.
+  - `plane-v9`, `plane_energy-v12` and `plane_sine-v8` command the schedule's
+    airspeed at the altitude read, as the 3D aircraft do.
+  - `plane_sine-v8` flies a 160 m sinusoid, where `-v7` flew 300 m: the 300 m
+    sinusoid peaked at 7.85 m/s, a climb the airframe sustains only below
+    about 6 000 m. `plane_sine-v8`'s `rho` and `c_hold` stay as measured on
+    `-v7` until the MPC that measures both works again (issue #479).
+  - `plane_energy-v12` and `plane3d_heading-v11` hold the ACS +-100 ft band,
+    the two tasks' levels being below RVSM airspace, and `scoring.SPEC_BAND` reports
+    the same band.
+  - `plane3d_heading-v11`, `plane3d_circle-v8`, `plane3d_racetrack-v12` and
+    `plane3d_figure8-v9` fly the A320-233's 34.1 m span, the span the aspect
+    ratio uses. `plane3d_racetrack`'s reference holds 4 kt under the holding
+    maximum, where 5 kt was kept before, re-derived by the no-exit rule.
+  - `wake_surf-v5` flies FL310 to FL350, each sortie under the heavier
+    aircraft's recommended maximum altitude.
+  - `patrol-v8`, `patrol_range_bearing-v8` and `formation-v7` move with the
+    scripted airliner lead's new TECS constants.
 - `hvac` is now `hvac-v7`: the office keeps a working week. Saturday and
   Sunday are unoccupied and priced at the valley rate all day, as Spain's 2.0TD
   tariff prices weekends (CNMC Circular 3/2020, art. 7.3). The observation's

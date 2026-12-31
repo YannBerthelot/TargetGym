@@ -13,6 +13,7 @@ from target_gym.experts import pid as _pid_mod
 from target_gym.plane.dynamics import PITCH_DEMAND_MAX
 from target_gym.plane.experts_tecs import (
     AIRLINER,
+    AIRLINER_CRUISE,
     TECSParams,
     TECSState,
     tecs_step,
@@ -84,8 +85,17 @@ def plane_tecs_step(params, state, obs, xp=jnp):
 
 
 def make_plane_pid_controller() -> _pid_mod.Controller:
-    """The 2D aircraft's expert, TECS, as a ``Controller``."""
+    """The 2D aircraft's expert, TECS, as a ``Controller``, on the constants of
+    the class band, 3 000 to 8 000 m at 290 KCAS (``plane_sine``)."""
     return _pid_mod.Controller(PlaneTECSParams(), PlaneTECSState(), plane_tecs_step)
+
+
+def make_plane_cruise_pid_controller() -> _pid_mod.Controller:
+    """plane's expert: TECS on the cruise band's constants, FL290 to FL350 at
+    M 0.78 (``experts_tecs.AIRLINER_CRUISE``)."""
+    return _pid_mod.Controller(
+        PlaneTECSParams(tecs=AIRLINER_CRUISE), PlaneTECSState(), plane_tecs_step
+    )
 
 
 def make_plane_energy_pid_controller() -> _pid_mod.Controller:

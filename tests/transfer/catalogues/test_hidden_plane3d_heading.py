@@ -2,14 +2,17 @@
 
 Contract (owner, 2026-12-06, "Bands on indicated values", applied to the 3D
 family by the pilot's ruling of 2026-12-07): with an altimeter error of ``e``
-metres the observation's height reads ``z + e`` and the level band, +-65 ft,
-charges ``((|z + e - level| - 65 ft) / 65 ft)^2``; with an airspeed error the
+metres the observation's height reads ``z + e`` and the level band, the ACS
++-100 ft since plane3d_heading-v11, charges
+``((|z + e - level| - 100 ft) / 100 ft)^2``; with an airspeed error the
 observation's airspeed and the speed band read the indicated airspeed; the
 heading band reads the heading, which an airspeed error does not turn; the fuel
 burns on the true state. At no error the plant is the design model bit for bit.
 
 Hand-derived: at its level with a 40 m altimeter error the band charges
-((40 - 19.812) / 19.812)^2 = 1.03832 a second.
+((40 - 30.48) / 30.48)^2 = 0.097553 a second (on the +-65 ft band before
+plane3d_heading-v11, ((40 - 19.812) / 19.812)^2 = 1.03832; owner, 2026-12-29,
+"Approve").
 """
 
 import jax
@@ -52,7 +55,7 @@ def test_the_level_band_reads_the_indicated_height():
         40.0, abs=0.31
     )
     assert float(terms["tracking"] - design["tracking"]) == pytest.approx(
-        1.03832, rel=1e-4
+        0.097553, rel=1e-4
     )
     assert float(terms["running"]) == float(design["running"])
     assert float(terms["economy"]) == float(design["economy"])
