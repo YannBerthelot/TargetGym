@@ -555,17 +555,32 @@ class ScenarioMix(environment.Environment):
     def get_obs(self, state, params=None, key=None):
         return self._env.get_obs(state.env_state, state.params)
 
+    @staticmethod
+    def _on_scenario(params, scenario, fn):
+        """``fn(row)`` on the scenario ``scenario`` names, run on each
+        scenario's own row of ``params`` and selected. A row is the mix's,
+        shared by every copy a learner runs, so the work a plant does on its
+        parameters alone is done once per scenario, as on ``tg.make``'s
+        parameters, rather than once per copy on a row gathered per episode."""
+        n = len(params.names)
+        outs = [fn(jax.tree.map(lambda x, j=j: x[j], params.rows)) for j in range(n)]
+        if n == 1:
+            return outs[0]
+        return jax.tree.map(lambda *xs: jax.lax.select_n(scenario, *xs), *outs)
+
     def reset_env(self, key, params):
         draw, key = jax.random.split(key)
         n = len(params.names)
         i = jax.random.choice(draw, n, p=params.weights)
         row = jax.tree.map(lambda x: x[i], params.rows)
-        obs, state = self._env.reset_env(key, row)
+        obs, state = self._on_scenario(params, i, lambda r: self._env.reset_env(key, r))
         return obs, MixState(state, row, i)
 
     def step_env(self, key, state, action, params):
-        obs, inner, reward, terminated, info = self._env.step_env(
-            key, state.env_state, action, state.params
+        obs, inner, reward, terminated, info = self._on_scenario(
+            params,
+            state.scenario,
+            lambda r: self._env.step_env(key, state.env_state, action, r),
         )
         info = {**info, "scenario": state.scenario}
         return obs, state.replace(env_state=inner), reward, terminated, info
