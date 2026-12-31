@@ -10,7 +10,9 @@ the plant's own limits (plane/PHYSICS.md):
 - K2: a smoothed clip sits within w ln 2 of the exact one and equals it at width 0;
   the attitude integral, frozen while the surface saturates, follows the clip's
   slope;
-- a solve from a reset converges and plans inside every backed-off limit.
+- a solve from a reset converges and plans inside every backed-off limit;
+- the oracle hands each smoothing site the width its widths file records under
+  that site's name, whatever order the file keeps (issue 479).
 
 Exact replay, the tie-break, G12's count and the no-expert imports for these tasks
 are in ``test_process_oracles.py``.
@@ -156,6 +158,33 @@ def test_the_attitude_integral_stops_growing_past_the_soft_clip():
         6.3662, 0.2546, 0.1273, error, 0.0, 0.0, 1.0, 0.25, w, 0.0
     )
     assert 0.0 < float(integral) <= 0.05 * growth
+
+
+def test_the_oracle_smooths_each_site_by_its_own_recorded_width():
+    """Issue 479: the widths file keeps its sites in sorted order, and
+    ``plane_step`` reads ``SITE_NAMES``' order. One step of the model the
+    oracle plans, on the oracle's widths, is ``plane_step`` with each site given
+    the width recorded under its own name: the surface rate limit smoothed by
+    ``surface_rate``'s width, not by its neighbour's."""
+    from target_gym.oracles.controller import widths_row
+    from target_gym.plane.oracle import plane_step, state_x
+
+    spec, env, params = _setup()
+    recorded = widths_row("plane_sine")["sites"]
+    with enable_x64():
+        named = jnp.asarray([recorded[n]["width"] for n in om.SITE_NAMES])
+        oracle = spec.make_mpc(env, params)
+        _, state = env.reset_env(jax.random.PRNGKey(0), oracle.params)
+        state, m = float64(state), oracle.model
+        u = jnp.asarray([1.0, 1.0])  # full power, full pitch-up demand
+        d = {"task": m.data(state), "widths": jnp.asarray(oracle.widths), "end": 480}
+        planned = m.step(d, m.state_x(state), u, 0)[0]
+        gust = m.data(state)[2]
+        expected = plane_step(
+            oracle.params, state_x(state), u, 0, gust, env.integration_method, named
+        )[0]
+    # Same function, same inputs in float64: equal to rounding.
+    np.testing.assert_allclose(planned, expected, rtol=1e-12, atol=1e-12)
 
 
 @pytest.mark.medium

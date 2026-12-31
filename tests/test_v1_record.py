@@ -31,7 +31,7 @@ import sys
 import pytest
 
 import target_gym as tg
-from target_gym import provenance, reference, v1
+from target_gym import charter, provenance, reference, v1
 from target_gym.registry import REGISTRY
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -314,8 +314,19 @@ def test_a_line_sized_to_fewer_seeds_runs_the_first_and_says_so(
     assert rec["seeds"] == list(SEEDS)
     assert nothing["seeds"] == [SEEDS[0]] and "seeds" not in expert
     alone = record_v1.record_line("cstr", "nothing", seeds=SEEDS[:1])
-    assert nothing["scenarios"] == alone["scenarios"]
+
+    # The per-scenario room is the record's, not the scoring's (owner,
+    # 2026-12-30, "Edit the assertion"): compared apart, below.
+    def scored(rows):
+        return [{k: v for k, v in row.items() if k != "room"} for row in rows]
+
+    assert scored(nothing["scenarios"]) == scored(alone["scenarios"])
     assert nothing["J"] == alone["J"]
+    # This record holds no MPC or learned line, so it has no room yet.
+    for line in rec["lines"].values():
+        assert [row["room"] for row in line["scenarios"]] == [
+            charter.NOT_MEASURED for _ in line["scenarios"]
+        ]
 
 
 @pytest.mark.medium
