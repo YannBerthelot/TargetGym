@@ -32,9 +32,9 @@ Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d00fe0bfc
 | PPO, 30 runs | 0.8601 | -11,832.6 % | [-16,447.5 %, -8,476.6 %] | -8,334.4 % | -18,064.0 % | -17,625.4 % | 0 |
 | SAC, 30 runs | 1.168 | -16,105.1 % | [-29,738.9 %, -5,221.7 %] | -5,324.3 % | -82,245.3 % | -1,220.3 % | 0 |
 
-PPO trained 30 runs of 204,800 steps in 312.2 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+PPO trained 30 runs of 204,800 steps in 312.2 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0). On the seed pairs where neither PPO nor the reference tripped, PPO saves -11,832.6 % (descriptive: those pairs are chosen by the outcome). PPO moved the actuators 0.309 times as far as the reference and changed direction 0.139 times as often.
 
-SAC trained 30 runs of 204,800 steps in 14524.3 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+SAC trained 30 runs of 204,800 steps in 14524.3 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0). On the seed pairs where neither SAC nor the reference tripped, SAC saves -16,105.1 % (descriptive: those pairs are chosen by the outcome). SAC moved the actuators 5.72 times as far as the reference and changed direction 1.99 times as often.
 
 PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.998958, by section 6's rule of the RL protocol, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.998958, by section 6's rule of the RL protocol, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
 

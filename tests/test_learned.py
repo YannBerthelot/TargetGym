@@ -39,7 +39,7 @@ def test_a_learner_trains_on_the_measured_reward():
 
 # T per task from section 6's table, measured by rule R1 on 2026-12-25
 # (src/target_gym/data/slow_modes.json, t_s rounded to a step) and the longest
-# preview: hvac max(69, 96), the reactor max(576, 1250), wind_turbine 22,
+# preview: hvac max(65, 96, re-measured 2026-12-27), the reactor max(576, 1250), wind_turbine 22,
 # overhead_crane 53, cement_kiln 6.
 @pytest.mark.parametrize(
     "task, horizon",
@@ -137,6 +137,7 @@ def test_trained_runs_are_scored_as_a_list(monkeypatch, tmp_path):
     assert len(result["run_savings"]) == 2 and np.isfinite(result["saving"])
     assert run["runs"] == 2 and run["training_seconds"] > 0
     assert run["machine"] | learned.cpus() == run["machine"]
+    assert run["diverged_runs"] == []
 
 
 # A training run killed and run again (owner, 2026-12-09: "Can we make it
@@ -209,3 +210,25 @@ def test_sac_trains_on_the_training_environment_with_the_recipe():
     assert run["environment"] == learned.ENVIRONMENT
     result = tg.score("cstr", policies, seeds=(200,))
     assert len(result["run_savings"]) == 2
+
+
+# Contract (owner via the pilot, 2026-12-28): a training run has diverged when
+# any of the run's trained floating-point values is not finite; such a run emits
+# NaN actions (cstr-v2's PPO runs 4 and 24). ``diverged_runs(state, runs)``
+# names those runs by index, reading each leaf whose leading axis holds the
+# runs, and ignores integer leaves and leaves the runs share.
+
+
+def test_a_run_with_a_non_finite_weight_is_named_as_diverged():
+    state = {
+        "weights": np.array([[0.1, 0.2], [0.3, 0.4], [np.nan, 0.5]]),
+        "scale": np.array([1.0, np.inf, 1.0]),
+        "steps": np.array([7, 7, 7]),
+        "shared": np.float32(np.nan),
+    }
+    assert learned.diverged_runs(state, 3) == [1, 2]
+
+
+def test_finite_runs_are_not_diverged():
+    state = {"weights": np.ones((4, 3)), "steps": np.array([1, 2, 3, 4])}
+    assert learned.diverged_runs(state, 4) == []

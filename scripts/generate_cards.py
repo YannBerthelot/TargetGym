@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import pathlib
 import sys
 import warnings
@@ -209,8 +210,9 @@ def _baselines(
             f"| {NAMES[line]} | {cost} | {_pct(got['saving'])} | "
             f"[{_pct(lo)}, {_pct(hi)}] |{cells} {trips} |"
         )
-    trained = [rec["lines"][x]["training"] for x in ("ppo", "sac") if x in rec["lines"]]
-    for run in trained:
+    learned = [rec["lines"][x] for x in ("ppo", "sac") if x in rec["lines"]]
+    trained = [got["training"] for got in learned]
+    for got, run in zip(learned, trained):
         machine = run["machine"]
         on = f"{machine['cores']} cores"
         if machine.get("allotted"):
@@ -223,7 +225,7 @@ def _baselines(
             f"{run['algorithm']} trained {run['runs']} runs of {run['steps']:,} steps "
             f"in {run['training_seconds']:g} s on {on} "
             f"({machine['backend']}, JAX {machine['jax']}, {run['library']} "
-            f"{run['version']})."
+            f"{run['version']})." + _learned_text(got, run)
         )
     if trained:
         out += ["", _recipe_text(trained)]
@@ -242,6 +244,59 @@ UNSTAMPED_RECIPE = (
 )
 #: The normalisation an Ajax 0.5.0 run gets when its settings say nothing.
 AJAX_050_NORMALISES = {"normalize_observations": False, "normalize_rewards": False}
+
+
+def _learned_text(got: dict, run: dict) -> str:
+    """A learned line's trip-free saving, actuator ratios and diverged runs,
+    where the record keeps them (records from 2026-12-26 and 2026-12-28 on)."""
+    name, out = run["algorithm"], ""
+    free = (got.get("trip_split") or {}).get("saving_trip_free")
+    if free is not None:
+        out += (
+            f" On the seed pairs where neither {name} nor the reference tripped, "
+            f"{name} saves {_pct(free)} (descriptive: those pairs are chosen by "
+            "the outcome)."
+        )
+    if "diverged_runs" in run:
+        bad = run["diverged_runs"]
+        out += (
+            f" {len(bad)} of {name}'s {run['runs']} runs diverged "
+            f"(runs {_join([str(i) for i in bad])}): their actions went NaN."
+            if bad
+            else f" None of {name}'s {run['runs']} runs diverged."
+        )
+    return out + _ratio_text(got, run)
+
+
+def _ratio_text(got: dict, run: dict) -> str:
+    """A learned line's travel and reversal ratios over the reference, and how
+    many runs the two ratios read (``ratio_runs_dropped``)."""
+    name, travel, turns = (
+        run["algorithm"],
+        got.get("travel_ratio"),
+        got.get("reversal_ratio"),
+    )
+    if travel is None or turns is None:
+        return ""
+    if not (math.isfinite(travel) and math.isfinite(turns)):
+        return (
+            f" {name}'s actuator ratios are not finite: a diverged run's NaN actions "
+            "reach both ratios, and the record predates leaving diverged runs out."
+        )
+    out = (
+        f" {name} moved the actuators {travel:.3g} times as far as the reference "
+        f"and changed direction {turns:.3g} times as often"
+    )
+    dropped, runs = got.get("ratio_runs_dropped"), run["runs"]
+    if dropped is None:
+        return out + "."
+    if not dropped:
+        return out + f", over all {runs} runs."
+    left = "the diverged run is" if dropped == 1 else f"the {dropped} diverged runs are"
+    return (
+        out
+        + f", over {runs - dropped} of the {runs} runs: {left} left out of both ratios."
+    )
 
 
 def _normalised(run: dict) -> str:

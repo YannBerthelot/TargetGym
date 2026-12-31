@@ -94,9 +94,9 @@ Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `34a6f6b81
 | PPO, 30 runs | 1.42e+05 | -21,848,493.0 % | [-40,381,453.8 %, -7,330,166.8 %] | -21,618,547.3 % | -21,646,828.0 % | -18,232,061.9 % | -9,625,908.4 % | -43,751,694.6 % | -21,334,280.5 % | -41,348,681.8 % | 397 |
 | SAC, 30 runs | 8453 | -1,300,777.1 % | [-3,600,704.4 %, -261,476.8 %] | -1,222,713.1 % | -1,224,350.8 % | -1,221,757.0 % | -289,823.8 % | -2,296,528.3 % | -1,221,619.3 % | -5,639,639.5 % | 41 |
 
-PPO trained 30 runs of 204,800 steps in 2188.9 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+PPO trained 30 runs of 204,800 steps in 2188.9 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0). On the seed pairs where neither PPO nor the reference tripped, PPO saves -601,664.6 % (descriptive: those pairs are chosen by the outcome). PPO moved the actuators 1.72 times as far as the reference and changed direction 0.417 times as often.
 
-SAC trained 30 runs of 204,800 steps in 19829.4 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+SAC trained 30 runs of 204,800 steps in 19829.4 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0). On the seed pairs where neither SAC nor the reference tripped, SAC saves -243,133.1 % (descriptive: those pairs are chosen by the outcome). SAC moved the actuators 6.9 times as far as the reference and changed direction 1.98 times as often.
 
 PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
 

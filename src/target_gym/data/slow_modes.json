@@ -148,12 +148,14 @@
  },
  "hvac": {
   "N": 1152,
-  "t_s": 69.42,
+  "t_s": 64.95,
   "state_t_s": 73.39,
   "slowest": ".T_mass",
   "never_forgot": [],
   "tripped_pairs": 0,
-  "start_excess": -1.161302
+  "start_excess": -1.150096,
+  "measured": "2026-12-27",
+  "plants": "hvac-v7 at 8579dcba"
  },
  "overhead_crane": {
   "N": 1200,

@@ -250,6 +250,58 @@ def test_travel_and_reversals_are_reported_beside_the_headline_and_decide_nothin
     assert result["beats_reference"] is True
 
 
+def test_a_diverged_run_leaves_the_actuator_ratios_and_not_the_saving():
+    # Contract (post-tag-cleanup and rl-stream, 2026-12-28): a run whose travel
+    # or reversals are non-finite on any seed of any scenario (a diverged run's
+    # NaN actions) is left out of both actuator ratios in every scenario, and
+    # counted in ``ratio_runs_dropped``; the saving still reads every run.
+    # Three runs on two seeds. Runs 0 and 1 cost 0.9 of the reference, travel 4
+    # and 6, reverse 30 times; run 2 costs 1.2 of it, travels 10 on normal and
+    # NaN on upset, and reverses 3000 times. Reference: travel 2, reversals 3.
+    # Ratios over runs 0 and 1: travel 5 / 2 = 2.5 in both scenarios, reversals
+    # 30 / 3 = 10. Mixing run sets would give normal (4 + 6 + 10) / 3 / 2 = 3.33.
+    # Saving over all three runs: 1 - (0.9 + 0.9 + 1.2) / 3 = 0.
+    reference = np.array([8.0, 12.0])
+
+    def scenario(run2_travel):
+        return side(
+            np.stack([0.9 * reference, 0.9 * reference, 1.2 * reference]),
+            reference,
+            policy_travel=[[4.0, 4.0], [6.0, 6.0], [run2_travel] * 2],
+            reference_travel=[2.0, 2.0],
+            policy_reversals=[[30.0] * 2, [30.0] * 2, [3000.0] * 2],
+            reference_reversals=[3.0, 3.0],
+        )
+
+    weights = {"normal": 0.75, "upset": 0.25}
+    result = headline({"normal": scenario(10.0), "upset": scenario(np.nan)}, weights)
+    assert result["travel_ratio"] == pytest.approx(2.5)
+    assert result["reversal_ratio"] == pytest.approx(10.0)
+    assert result["ratio_runs_dropped"] == 1
+    assert result["saving"] == pytest.approx(0.0, abs=1e-12)
+    finite = headline({"normal": scenario(10.0), "upset": scenario(10.0)}, weights)
+    assert finite["ratio_runs_dropped"] == 0
+    assert result["saving_ci"] == finite["saving_ci"]
+    assert result["run_savings"] == finite["run_savings"]
+
+
+def test_a_single_policy_has_no_runs_to_drop():
+    reference = np.array([8.0, 12.0])
+    costs = {
+        "normal": side(
+            0.9 * reference,
+            reference,
+            policy_travel=[4.0, 4.0],
+            reference_travel=[2.0, 2.0],
+            policy_reversals=[30.0, 30.0],
+            reference_reversals=[3.0, 3.0],
+        )
+    }
+    result = headline(costs, {"normal": 1.0})
+    assert result["travel_ratio"] == pytest.approx(2.0)
+    assert result["ratio_runs_dropped"] == 0
+
+
 @pytest.mark.parametrize("low, high, band", [(6.0, 9.0, 1.5), (5.5, 9.5, 2.0)])
 def test_phs_off_spec_band_is_its_permit(low, high, band):
     # The observation's target is the permit's centre, so a half-width of

@@ -1,0 +1,521 @@
+{
+ "proofs": {
+  "digest-v2": {
+   "battery": {
+    "expert": 7,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 28,
+    "reference": 2
+   },
+   "boiler_drum": {
+    "expert": 7,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 24,
+    "reference": 2
+   },
+   "cement_kiln": {
+    "expert": 3,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 8,
+    "reference": 2
+   },
+   "compressor_surge": {
+    "expert": 7,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 16,
+    "reference": 2
+   },
+   "cstr": {
+    "expert": 7,
+    "plant": 24,
+    "reference": 2
+   },
+   "distillation": {
+    "expert": 7,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 20,
+    "reference": 2
+   },
+   "first_order": {
+    "expert": 7,
+    "oracle": 1,
+    "plant": 8,
+    "reference": 2
+   },
+   "formation": {
+    "expert": 3,
+    "oracle": 1,
+    "plant": 8,
+    "reference": 2
+   },
+   "four_tank": {
+    "expert": 7,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 8,
+    "reference": 2
+   },
+   "glass_furnace": {
+    "expert": 3,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 24,
+    "reference": 2
+   },
+   "hvac": {
+    "expert": 7,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 16,
+    "reference": 2
+   },
+   "overhead_crane": {
+    "expert": 3,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 16,
+    "reference": 2
+   },
+   "patrol": {
+    "expert": 3,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 8,
+    "reference": 2
+   },
+   "patrol_range_bearing": {
+    "expert": 3,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 8,
+    "reference": 2
+   },
+   "ph_neutralization": {
+    "expert": 7,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 16,
+    "reference": 2
+   },
+   "plane": {
+    "expert": 3,
+    "plant": 40,
+    "reference": 2
+   },
+   "plane3d_circle": {
+    "expert": 3,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 8,
+    "reference": 2
+   },
+   "plane3d_figure8": {
+    "expert": 3,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 8,
+    "reference": 2
+   },
+   "plane3d_heading": {
+    "expert": 3,
+    "plant": 24,
+    "reference": 2
+   },
+   "plane3d_racetrack": {
+    "expert": 3,
+    "plant": 32,
+    "reference": 2
+   },
+   "plane_energy": {
+    "expert": 3,
+    "plant": 8,
+    "reference": 2
+   },
+   "plane_sine": {
+    "expert": 3,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 8,
+    "reference": 2
+   },
+   "reactor": {
+    "expert": 7,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 28,
+    "reference": 2,
+    "runs": 18
+   },
+   "unstable_cstr": {
+    "expert": 7,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 24,
+    "reference": 2
+   },
+   "wake_surf": {
+    "expert": 3,
+    "plant": 8,
+    "reference": 2
+   },
+   "wind_turbine": {
+    "expert": 7,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 28,
+    "reference": 2
+   }
+  },
+  "gain-default": {
+   "battery": {
+    "expert": 7
+   },
+   "boiler_drum": {
+    "expert": 7
+   },
+   "cement_kiln": {
+    "expert": 3
+   },
+   "compressor_surge": {
+    "expert": 7
+   },
+   "cstr": {
+    "expert": 7
+   },
+   "distillation": {
+    "expert": 7
+   },
+   "first_order": {
+    "expert": 7
+   },
+   "formation": {
+    "expert": 3,
+    "oracle": 1
+   },
+   "four_tank": {
+    "expert": 7
+   },
+   "glass_furnace": {
+    "expert": 3
+   },
+   "hvac": {
+    "expert": 7
+   },
+   "overhead_crane": {
+    "expert": 3
+   },
+   "patrol": {
+    "expert": 3,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 8
+   },
+   "patrol_range_bearing": {
+    "expert": 3,
+    "mpc_line": 1,
+    "oracle": 1,
+    "plant": 8
+   },
+   "ph_neutralization": {
+    "expert": 7
+   },
+   "plane": {
+    "expert": 3
+   },
+   "plane3d_circle": {
+    "expert": 3,
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "plane3d_figure8": {
+    "expert": 3,
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "plane3d_heading": {
+    "expert": 3
+   },
+   "plane3d_racetrack": {
+    "expert": 3
+   },
+   "plane_energy": {
+    "expert": 3
+   },
+   "plane_sine": {
+    "expert": 3
+   },
+   "reactor": {
+    "expert": 7
+   },
+   "unstable_cstr": {
+    "expert": 7
+   },
+   "wake_surf": {
+    "expert": 3
+   },
+   "wind_turbine": {
+    "expert": 7
+   }
+  },
+  "oracle-batch": {
+   "battery": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "boiler_drum": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "cement_kiln": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "compressor_surge": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "distillation": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "first_order": {
+    "oracle": 1
+   },
+   "formation": {
+    "oracle": 1
+   },
+   "four_tank": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "glass_furnace": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "hvac": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "overhead_crane": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "patrol": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "patrol_range_bearing": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "ph_neutralization": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "plane3d_circle": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "plane3d_figure8": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "plane_sine": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "reactor": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "unstable_cstr": {
+    "mpc_line": 1,
+    "oracle": 1
+   },
+   "wind_turbine": {
+    "mpc_line": 1,
+    "oracle": 1
+   }
+  }
+ },
+ "lines": {
+  "cement_kiln.mpc": {
+   "commit": "d1d64529",
+   "hops": [],
+   "unproven": []
+  },
+  "cement_kiln.expert": {
+   "commit": "d1d64529",
+   "hops": [],
+   "unproven": []
+  },
+  "cstr.expert": {
+   "commit": "a1190af5",
+   "hops": [],
+   "unproven": []
+  },
+  "distillation.expert": {
+   "commit": "a1190af5",
+   "hops": [],
+   "unproven": []
+  },
+  "glass_furnace.mpc": {
+   "commit": "d36855b3",
+   "hops": [
+    {
+     "proof": "digest-v2",
+     "compared": 1,
+     "proven": true
+    },
+    {
+     "proof": "oracle-batch",
+     "compared": 1,
+     "proven": true
+    }
+   ],
+   "unproven": []
+  },
+  "glass_furnace.expert": {
+   "commit": "d36855b3",
+   "hops": [
+    {
+     "proof": "digest-v2",
+     "compared": 3,
+     "proven": true
+    },
+    {
+     "proof": "gain-default",
+     "compared": 3,
+     "proven": true
+    }
+   ],
+   "unproven": []
+  },
+  "hvac.mpc": {
+   "commit": "8579dcba",
+   "hops": [
+    {
+     "proof": "chain-hvac",
+     "compared": 1,
+     "proven": true
+    }
+   ],
+   "unproven": []
+  },
+  "hvac.expert": {
+   "commit": "8579dcba",
+   "hops": [],
+   "unproven": []
+  },
+  "overhead_crane.mpc": {
+   "commit": "de2e1172",
+   "hops": [
+    {
+     "proof": "oracle-batch",
+     "compared": 1,
+     "proven": true
+    },
+    {
+     "proof": "chain-overhead_crane",
+     "compared": 1,
+     "proven": false
+    }
+   ],
+   "unproven": []
+  },
+  "overhead_crane.expert": {
+   "commit": "de2e1172",
+   "hops": [
+    {
+     "proof": "digest-v2",
+     "compared": 3,
+     "proven": true
+    },
+    {
+     "proof": "gain-default",
+     "compared": 3,
+     "proven": true
+    }
+   ],
+   "unproven": []
+  },
+  "plane.mpc": {
+   "commit": "f49ac4c3",
+   "hops": [
+    {
+     "proof": "mpc-line-plane",
+     "compared": 1,
+     "proven": true
+    }
+   ],
+   "unproven": []
+  },
+  "plane.expert": {
+   "commit": "f49ac4c3",
+   "hops": [],
+   "unproven": []
+  },
+  "plane3d_racetrack.mpc": {
+   "commit": "f49ac4c3",
+   "hops": [],
+   "unproven": []
+  },
+  "plane3d_racetrack.expert": {
+   "commit": "f49ac4c3",
+   "hops": [],
+   "unproven": []
+  },
+  "reactor.mpc": {
+   "commit": "c8289a8b",
+   "hops": [
+    {
+     "proof": "oracle-batch",
+     "compared": 1,
+     "proven": true
+    },
+    {
+     "proof": "chain-reactor",
+     "compared": 1,
+     "proven": false
+    }
+   ],
+   "unproven": []
+  },
+  "reactor.expert": {
+   "commit": "c8289a8b",
+   "hops": [
+    {
+     "proof": "digest-v2",
+     "compared": 7,
+     "proven": true
+    },
+    {
+     "proof": "gain-default",
+     "compared": 7,
+     "proven": true
+    }
+   ],
+   "unproven": []
+  },
+  "unstable_cstr.expert": {
+   "commit": "a1190af5",
+   "hops": [],
+   "unproven": []
+  },
+  "wind_turbine.mpc": {
+   "commit": "f5391647",
+   "hops": [],
+   "unproven": []
+  },
+  "wind_turbine.expert": {
+   "commit": "161b0bd2",
+   "hops": [],
+   "unproven": []
+  }
+ }
+}

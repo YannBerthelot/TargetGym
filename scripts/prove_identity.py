@@ -409,8 +409,8 @@ def stamps(task: str, tree: pathlib.Path) -> tuple[dict, dict]:
             )
     if spec.make_mpc is not None:
         kinds["oracle"] = lambda: provenance.oracle_fingerprint(spec)
-        if _builder(spec) is not None:
-            kinds["mpc_line"] = lambda: provenance.mpc_line_fingerprint(spec)
+    if _builder(spec) is not None:  # with or without an oracle (plane, cstr)
+        kinds["mpc_line"] = lambda: provenance.mpc_line_fingerprint(spec)
     kinds["charter"] = lambda: charter.current(task)["fingerprints"]
     if task in v1.frozen():
         kinds["v1"] = lambda: v1.manifest(task)["parts"]
