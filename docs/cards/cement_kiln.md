@@ -1,6 +1,6 @@
 # Cement Kiln: the task card
 
-Frozen as `TargetGym/cement_kiln-v1` on 2026-12-07 at commit `0fd650584f` (development stamp cement_kiln-dev6).
+Frozen as `TargetGym/cement_kiln-v2` on 2026-12-31 at commit `1a7d3ad8cd` (development stamp cement_kiln-dev7).
 
 cement_kiln-dev6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change.
 
@@ -79,5 +79,5 @@ The rest stay unsourced (owner, 2026-12-05: off-spec clinker at its whole value,
 import gymnasium
 import target_gym
 
-env = gymnasium.make("TargetGym/cement_kiln-v1")
+env = gymnasium.make("TargetGym/cement_kiln-v2")
 ```

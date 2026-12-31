@@ -95,7 +95,7 @@ To pick one by what you want to test, see
 | `glass_furnace` | `TargetGym/glass_furnace-v1` | Scored | (16,) | (4,) | fining share read at the cold end | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/glass_furnace/PHYSICS.md) |
 | `reactor` | `TargetGym/reactor-v1` | Scored | (16,) | (3,) | Tavg (K) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/reactor/PHYSICS.md) |
 | `hvac` | `TargetGym/hvac-v2` | Scored | (12,) | (1,) | zone air temperature (deg C) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/hvac/PHYSICS.md) |
-| `cement_kiln` | `TargetGym/cement_kiln-v1` | Scored | (8,) | (2,) | discharge free lime (%) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/cement_kiln/PHYSICS.md) |
+| `cement_kiln` | `TargetGym/cement_kiln-v2` | Scored | (8,) | (2,) | discharge free lime (%) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/cement_kiln/PHYSICS.md) |
 | `boiler_drum` | `boiler_drum-dev6` | Extra, never scored | (12,) | (2,) | drum level (m), drum pressure (bar) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/boiler_drum/PHYSICS.md) |
 | `compressor_surge` | `compressor_surge-dev6` | Under review, not scored | (8,) | (2,) | header pressure (kPa) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/compressor_surge/PHYSICS.md) |
 | `overhead_crane` | `TargetGym/overhead_crane-v1` | Scored | (5,) | (1,) | trolley x (m) | yes | yes | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/overhead_crane/PHYSICS.md) |

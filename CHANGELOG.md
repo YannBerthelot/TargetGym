@@ -34,10 +34,13 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
     flow box in the -20 % feed step and its charges turned into credits.
     The MPC on the observation saves +6.6 % [+6.5, +6.6] over the reference
     (distillation-v1: +6.6 % [+6.6, +6.7]).
-  - `cement_kiln` is now `cement_kiln-v7`: the window end values the solids
+  - `cement_kiln` is now `cement_kiln-v7`, frozen as
+    `TargetGym/cement_kiln-v2`: the window end values the solids
     at the design holdup, so a speed drop on the last step earns nothing.
     Before, a 3 to 2 rpm drop there earned about EUR 314, 3.4 % of the
-    expert's window.
+    expert's window. The MPC on the observation saves +12.3 % [+6.4, +17.6]
+    over the reference; PPO +10.1 % [+5.3, +15.9] and SAC +7.3 % [+1.8,
+    +13.2] beat it with no trip.
   - `compressor_surge` is now `compressor_surge-v6`: the surges that tripped
     the plant no longer trip the plant's restart, and the diversion term charges the
     metered flows.

@@ -50,10 +50,10 @@ its card, under "What it does not model".
   next record on, the learned lines train by the recipe in
   [Learned baselines](rl-baselines.md): `make_training`'s scenario mix,
   measured reward and scored window.
-  One beats its reference: on `cement_kiln`, PPO saves 10.1 % [4.8 %, 16.0 %]
-  with no trip. Every other learned line on the eleven scored tasks costs more
+  Two learned lines beat the reference, both on `cement_kiln`: PPO saves 10.1 % [5.3 %,
+  15.9 %] and SAC 7.3 % [1.8 %, 13.2 %], with no trip. Every other learned line on the eleven scored tasks costs more
   than the reference, often far more: on `plane`, PPO crashes in 415 of the line's
-  2,700 episodes, and on `unstable_cstr` 22 of PPO's 30 runs settle on one
+  2,700 episodes, and on `unstable_cstr` 14 of PPO's 30 runs settle on one
   policy that costs about 124 times the reference. These lines say what one
   cheap budget reached, not what reinforcement learning can reach on the
   tasks.

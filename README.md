@@ -65,7 +65,7 @@ Every environment ships a tuned PID, and all but six
 
 PPO and SAC, 30 runs each, are recorded on all eleven scored tasks. They lose
 to the reference on every task but `cement_kiln`, where PPO saves 10.1 %
-[4.8 %, 16.0 %] with no trip. The two lines are a preliminary slice, not a
+[5.3 %, 15.9 %] and SAC 7.3 % [1.8 %, 13.2 %], with no trip. The two lines are a preliminary slice, not a
 protocol result: PPO and SAC trained on `tg.make`'s single default
 configuration rather than the score's scenario mix
 ([Known limits](docs/known-limits.md#what-a-scored-number-is)). The next
@@ -159,7 +159,7 @@ published for these only.
 | [`overhead_crane`](docs/environments/overhead_crane.md) | A 30-ton bridge crane landing its load steady on the spot | `TargetGym/overhead_crane-v1` | [card](docs/cards/overhead_crane.md) | +17.3 % |
 | [`plane3d_racetrack`](docs/environments/plane3d_racetrack.md) | An A320 holding over a fix on the least fuel | `TargetGym/plane3d_racetrack-v1` | [card](docs/cards/plane3d_racetrack.md) | +3.0 % |
 | [`plane`](docs/environments/plane.md) | An A320 holding its cruise level and speed for the least fuel and time | `TargetGym/plane-v1` | [card](docs/cards/plane.md) | +0.3 % |
-| [`cement_kiln`](docs/environments/cement_kiln.md) | A 3000 t/day rotary kiln held under the day's free-lime limit with the least coal | `TargetGym/cement_kiln-v1` | [card](docs/cards/cement_kiln.md) | +12.3 % |
+| [`cement_kiln`](docs/environments/cement_kiln.md) | A 3000 t/day rotary kiln held under the day's free-lime limit with the least coal | `TargetGym/cement_kiln-v2` | [card](docs/cards/cement_kiln.md) | +12.3 % |
 | [`unstable_cstr`](docs/environments/unstable_cstr.md) | An LDPE autoclave held at its unstable operating point, its polymer kept on grade | `TargetGym/unstable_cstr-v2` | [card](docs/cards/unstable_cstr.md) | +83.0 % |
 
 The room is how much an MPC that reads only the observation saves over the
@@ -173,8 +173,8 @@ the interval and every other baseline. The room is an upper bound on what a
 deployed controller would gain, not a ceiling on the score: the MPC plans on
 the task's own model, and a policy may beat it. PPO and SAC, 30 runs each of
 about 200,000 steps, lose to the reference on every frozen task but
-`cement_kiln`, where PPO saves 10.1 % [4.8 %, 16.0 %] with no trip and SAC
-loses.
+`cement_kiln`, where PPO saves 10.1 % [5.3 %, 15.9 %] and SAC 7.3 % [1.8 %,
+13.2 %], with no trip.
 
 Each scored task's reference is `tg.make_reference(name)`, frozen in the
 package and stepped as the expert is. On `reactor`, `overhead_crane`,

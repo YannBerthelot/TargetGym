@@ -225,7 +225,8 @@ def _learned_lines() -> dict[str, list[str]]:
     assert (crashed, episodes) == (415, 2700), (crashed, episodes)
     runs = v1.record("unstable_cstr")["lines"]["ppo"]["run_savings"]
     (saving, alike), _ = collections.Counter(round(s, 3) for s in runs).most_common(2)
-    assert (alike, len(runs), round(1 - saving)) == (22, 30, 124), (alike, saving)
+    # unstable_cstr-v2 (owner, 2026-12-31, "Approve"); unstable_cstr-v1: 22.
+    assert (alike, len(runs), round(1 - saving)) == (14, 30, 124), (alike, saving)
     about = "200,000 steps"  # "about": 204,800 within 3 %
     exact = "204,800 steps"
     return {
