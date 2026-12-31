@@ -586,8 +586,17 @@
     },
     "one_host": true
    },
+   "fingerprint": "237df9eba18010e1",
    "probability_of_improvement": 0.20547570157426426,
    "read_state": false,
+   "restamped": {
+    "from": null,
+    "note": "pilot, 2026-12-30: re-stamp unstable_cstr's v2 MPC line on an identity proof after #436. The line was recorded at a1190af5; its stamp moved by the shared estimation.py projection (323795f9) and the oracles/ipm.py restoration (f10203ea); the MPC line's episode from a1190af5 to int 8f70dd12 is identical (evidence/line_stamps/chain-unstable_cstr-v2.json).",
+    "on": "2026-12-31",
+    "proofs": [
+     "chain-unstable_cstr"
+    ]
+   },
    "reversal_ratio": 1.3865568901218894,
    "saving": 0.8302898265768771,
    "saving_ci": [
