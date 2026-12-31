@@ -1018,8 +1018,17 @@
     },
     "one_host": true
    },
+   "fingerprint": "35d0f26b12ee61ef",
    "probability_of_improvement": 9.999000099990003e-05,
    "read_state": false,
+   "restamped": {
+    "from": null,
+    "note": "pilot, 2026-12-30: re-stamp plane's MPC line on an identity proof after #487. The line was recorded at f49ac4c3, before plane/oracle.py's site-order fix (92467607); the MPC line's episode from f49ac4c3 to int 863d6a73 is identical (evidence/line_stamps/mpc-line-plane-v2.json). prove_identity.py compares an MPC line only beside an oracle, so this proof runs its episode comparison for the line alone (evidence/line_stamps/mpc_line_proof.py).",
+    "on": "2026-12-31",
+    "proofs": [
+     "mpc-line-plane"
+    ]
+   },
    "reversal_ratio": 0.981137237325974,
    "saving": 0.00345840130356867,
    "saving_ci": [
