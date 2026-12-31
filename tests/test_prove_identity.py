@@ -30,6 +30,7 @@ cheapest, and nothing here touches the real records.
 """
 
 import importlib.util
+import inspect
 import json
 import pathlib
 
@@ -120,6 +121,21 @@ def test_the_plant_programs_cover_both_param_modes_and_catch_a_value():
 )
 def test_each_changed_file_is_covered_by_the_part_that_runs_it(path, part):
     assert PI.cover(path) == part
+
+
+@pytest.mark.parametrize("task", ["plane", "cstr"])
+def test_a_task_without_an_oracle_still_stamps_its_mpc_line(task):
+    """plane and cstr ship no oracle (no make_mpc), but each has an
+    observation-only MPC line (plane's in observing/, cstr's in its package's
+    oracle.py): the line gets its stamp, fed by the file that builds the line,
+    so a proof can see the line move."""
+    spec = REGISTRY[task]
+    build = PI._builder(spec)
+    assert spec.make_mpc is None and build is not None
+    values, feeds = PI.stamps(task, ROOT)
+    assert "mpc_line" in values
+    source = pathlib.Path(inspect.getsourcefile(build)).resolve().relative_to(ROOT)
+    assert str(source) in feeds["mpc_line"]
 
 
 def _dump(stamps, feeds, programs):
