@@ -370,8 +370,17 @@
     },
     "one_host": true
    },
+   "fingerprint": "482ab25c351b9076",
    "probability_of_improvement": 1.0,
    "read_state": false,
+   "restamped": {
+    "from": null,
+    "note": "pilot, 2026-12-29: a v2 line whose stamp differs from the head's is stamped after a proof. Recorded at 8579dcba, before the IPM restoration (f10203ea) and the estimator projection (323795f9) reached its branch; the chain proof to int f5391647 finds the MPC line's and the oracle's episodes identical (evidence/line_stamps/chain-hvac-v2.json).",
+    "on": "2026-12-30",
+    "proofs": [
+     "chain-hvac"
+    ]
+   },
    "reversal_ratio": 0.5008914582095197,
    "saving": 0.2236923587148385,
    "saving_ci": [
