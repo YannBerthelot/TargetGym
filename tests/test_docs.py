@@ -409,6 +409,8 @@ _CLAIM_PAGES = [
     DOCS / "known-limits.md",
     DOCS / "vision.md",
     DOCS / "task-protocol.md",
+    DOCS / "rl-baselines.md",
+    DOCS / "rl-protocol.md",
 ]
 
 _NAMES = set(registry.env_names())

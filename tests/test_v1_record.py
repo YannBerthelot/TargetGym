@@ -238,6 +238,7 @@ def test_a_line_keeps_its_episodes_and_its_actuator_ratios(
         assert len(ep["policy"]) == len(ep["policy_trips"]) == len(SEEDS)
         assert ep["policy_travel"] == ep["reference_travel"]
     assert line["travel_ratio"] == 1.0 and line["reversal_ratio"] == 1.0
+    assert line["ratio_runs_dropped"] == 0
     assert line["trip_split"]["saving_trip_free"] == 0.0
 
 

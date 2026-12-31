@@ -204,8 +204,8 @@ outside review's short PPO runs the interquartile mean of per-seed ratios and
 the ratio of means gave opposite signs on pH's bad day. The reference is the
 kept rung of section 3, run by `tg.score` beside the policy on the scoring
 seeds: the shipped expert on six scored tasks and a ladder rung on the other
-five, where `tg.make_expert(task)` is another controller and a saving over the
-expert is another claim.
+five. On those five, `tg.make_expert(task)` is another controller, so beating
+`tg.make_expert(task)` there is a different claim from the score's.
 
 **An agent is its training runs.** Train 30 runs, agent seeds 10 to 39 (section
 9). Choose each run's checkpoint on the validation seeds, then score every run
@@ -254,6 +254,9 @@ end. A result chosen on them carries the bias of its choice.
   `travel` and `reversals` (the anchor line records the reference's). A win
   that wears a valve out twenty times faster is a different claim: the
   review's PPO runs moved pH's valves 10 to 20 times further than the expert.
+  A run that diverged, emitting NaN actions, leaves both ratios in every
+  scenario, and `ratio_runs_dropped` counts the runs left out; the saving and
+  the saving's interval still read every run, the diverged ones included.
 
 **The noise floor.** One controller run through two code paths, the host `pid`
 slot and the jitted `make_expert`, does not cost exactly the same on every seed.
@@ -402,7 +405,7 @@ A driver takes `T` from this table and computes `gamma` from it:
 | task | step | t_s (steps) | longest preview (steps) | T (steps) | gamma |
 | --- | --- | --- | --- | --- | --- |
 | reactor | 30 s | 576 | 1250 | 1250 | 0.99992 |
-| hvac | 900 s | 69 | 96 | 96 | 0.99896 |
+| hvac | 900 s | 65 | 96 | 96 | 0.99896 |
 | cstr | 15 s | not measured | none | open | open |
 | wind_turbine | 0.25 s | 22 | none | 22 | 0.99545 |
 | distillation | 60 s | not measured | none | open | open |
@@ -417,8 +420,11 @@ Every `t_s` here was measured on 2026-12-25 on the plants of
 `int/amendment3` at `2ea17518`, with
 `scripts/slow_modes.py --bias --offset 0.05 --pre 0.2 --windows 3` under each
 task's shipped expert, one task per job on bob; the results are in
-`src/target_gym/data/slow_modes.json`. hvac's 69 steps reproduce the
-2026-11-27 measurement. A task version that changes the plant measures the
+`src/target_gym/data/slow_modes.json`. hvac's row was measured again on
+2026-12-27 on hvac-v7 at `8579dcba`, with the same flags and seeds: 65 steps,
+down from 69 (the decay of the hvac state itself, 73 steps, did not change), so
+`T` stays at the 96-step preview. The same re-measure left cstr-v10 (never
+forgets) and unstable_cstr-v9 (no net bias) as they were. A task version that changes the plant measures the
 task's row again: the v2 versions of cement_kiln, cstr, distillation, hvac,
 plane, plane3d_racetrack and unstable_cstr will.
 
