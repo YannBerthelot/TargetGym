@@ -1,0 +1,5 @@
+{
+  "fingerprint": "bd42e00efb0826e1",
+  "note": "hvac-v7 re-stamped in place (unreleased): the record-digest migration (#449) changed how stamps are taken; hvac-v7's computation is unchanged by the merge.",
+  "stamped": "2026-12-27T11:53:07+00:00"
+}

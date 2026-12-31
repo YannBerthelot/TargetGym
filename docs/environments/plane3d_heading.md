@@ -19,7 +19,7 @@ env, params = tg.make("plane3d_heading")
 | Observation space | `Box((19,))` |
 | Tracked variable(s) | altitude (m) |
 | Episode length | 600 steps of 1 s (10 min) |
-| Cite as | `plane3d_heading-dev10`, with the package version |
+| Cite as | `plane3d_heading-dev11`, with the package version |
 | Status | Under review, not scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane3d/PHYSICS.md) |
 
@@ -161,7 +161,7 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `elevator_effectiveness` | 0.5 | - |
 | `downwash_ratio` | 1 | - |
 | `stabilizer_setting` | 0.02417 | rad |
-| `wingspan` | 35.8 | m |
+| `wingspan` | 34.1 | m |
 | `aileron_surface` | 6 | m^2 |
 | `moment_arm_aileron` | 14 | m |
 | `C_lp` | -0.4 | - |
@@ -171,12 +171,12 @@ The scored configuration, which `tg.make` returns. A keyword argument changes on
 | `heading_precision_floor` | 0.0087 | rad |
 | `position_precision_floor` | 3 | m |
 | `reward_version` | 2 | - |
-| `e_floor_altitude` | 19.812 | m |
-| `e_tol_altitude` | 19.812 | m |
+| `e_floor_altitude` | 30.48 | m |
+| `e_tol_altitude` | 30.48 | m |
 | `e_floor_heading` | 0.174533 | rad |
 | `e_floor_path` | 3 | m |
 | `tracking_exponent` | 2 | - |
-| `failure_cost` | 377468 | reward |
+| `failure_cost` | 159201 | reward |
 | `restart_steps` | 3600 | steps |
 | `rho_floor_tracking` | 0 | reward |
 | `rho_floor` | 0 | reward |

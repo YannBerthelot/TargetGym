@@ -2,7 +2,7 @@
   {
     "name": "plane",
     "group": "aircraft",
-    "version": 8,
+    "version": 9,
     "display_name": "Altitude hold",
     "params_cls": [
       "target_gym.plane.env",
@@ -16,7 +16,7 @@
     "make_pid": [
       "_pid.<locals>.make",
       "target_gym.plane.experts",
-      "make_plane_pid_controller"
+      "make_plane_cruise_pid_controller"
     ],
     "make_mpc": null,
     "scored_overrides": {
@@ -60,7 +60,7 @@
   {
     "name": "plane_energy",
     "group": "aircraft",
-    "version": 11,
+    "version": 12,
     "display_name": "Altitude and airspeed",
     "params_cls": [
       "target_gym.plane.env",
@@ -79,9 +79,9 @@
     "make_mpc": null,
     "scored_overrides": {
       "max_steps_in_episode": 1800,
-      "e_floor": 19.812,
-      "e_tol": 19.812,
-      "failure_cost": 377468.4556213017,
+      "e_floor": 30.48,
+      "e_tol": 30.48,
+      "failure_cost": 159201.0,
       "rho_floor_tracking": 0.0,
       "rho_floor": 0.0,
       "target_altitude_range": [
@@ -89,6 +89,7 @@
         7300.0
       ],
       "target_pattern": 5,
+      "turbulence_sigma": 0.562,
       "speed_band_cost": true
     },
     "tuned_gains_key": "plane",
@@ -113,7 +114,7 @@
   {
     "name": "plane_sine",
     "group": "aircraft",
-    "version": 7,
+    "version": 8,
     "display_name": "Altitude - sinusoid",
     "params_cls": [
       "target_gym.plane.env",
@@ -142,7 +143,7 @@
       "rho_floor_tracking": 0.1759336419753086,
       "rho_floor": 0.1759336419753086,
       "target_pattern": 3,
-      "target_amplitude": 300.0
+      "target_amplitude": 160.0
     },
     "tuned_gains_key": "plane",
     "gains_keys": [],
@@ -166,7 +167,7 @@
   {
     "name": "plane3d_heading",
     "group": "aircraft",
-    "version": 10,
+    "version": 11,
     "display_name": "3D heading",
     "params_cls": [
       "target_gym.plane3d.env",
@@ -185,12 +186,20 @@
     "make_mpc": null,
     "scored_overrides": {
       "max_steps_in_episode": 600,
-      "e_floor_altitude": 19.812,
-      "e_tol_altitude": 19.812,
+      "target_altitude_range": [
+        3048.0,
+        8000.0
+      ],
+      "e_floor_altitude": 30.48,
+      "e_tol_altitude": 30.48,
       "e_floor_heading": 0.17453292519943295,
-      "failure_cost": 377468.4556213017,
+      "failure_cost": 159201.0,
       "rho_floor_tracking": 0.0,
       "rho_floor": 0.0,
+      "initial_altitude_range": [
+        3048.0,
+        8000.0
+      ],
       "initial_altitude_offset_range": [
         0.0,
         0.0
@@ -225,7 +234,7 @@
   {
     "name": "plane3d_circle",
     "group": "aircraft",
-    "version": 7,
+    "version": 8,
     "display_name": "3D circle",
     "params_cls": [
       "target_gym.plane3d.env",
@@ -286,7 +295,7 @@
   {
     "name": "plane3d_racetrack",
     "group": "aircraft",
-    "version": 11,
+    "version": 12,
     "display_name": "3D holding pattern",
     "params_cls": [
       "target_gym.plane3d.env",
@@ -352,7 +361,7 @@
   {
     "name": "plane3d_figure8",
     "group": "aircraft",
-    "version": 8,
+    "version": 9,
     "display_name": "3D figure-8",
     "params_cls": [
       "target_gym.plane3d.env",
@@ -412,7 +421,7 @@
   {
     "name": "patrol",
     "group": "aircraft",
-    "version": 7,
+    "version": 8,
     "display_name": "Patrol - wingman",
     "params_cls": [
       "target_gym.patrol.env",
@@ -451,7 +460,7 @@
   {
     "name": "patrol_range_bearing",
     "group": "aircraft",
-    "version": 7,
+    "version": 8,
     "display_name": "Patrol - wingman, range and bearing",
     "params_cls": [
       "target_gym.patrol.env",
@@ -490,7 +499,7 @@
   {
     "name": "cstr",
     "group": "process",
-    "version": 8,
+    "version": 10,
     "display_name": "CSTR",
     "params_cls": [
       "target_gym.pc_gym.cstr.env",
@@ -585,7 +594,7 @@
   {
     "name": "ph_neutralization",
     "group": "process",
-    "version": 6,
+    "version": 7,
     "display_name": "pH neutralisation",
     "params_cls": [
       "target_gym.pc_gym.ph_neutralization.env",
@@ -622,7 +631,7 @@
   {
     "name": "distillation",
     "group": "process",
-    "version": 9,
+    "version": 10,
     "display_name": "Distillation",
     "params_cls": [
       "target_gym.pc_gym.distillation.env",
@@ -725,7 +734,7 @@
   {
     "name": "hvac",
     "group": "industrial",
-    "version": 6,
+    "version": 7,
     "display_name": "Building HVAC",
     "params_cls": [
       "target_gym.hvac.env",
@@ -762,7 +771,7 @@
   {
     "name": "cement_kiln",
     "group": "industrial",
-    "version": 6,
+    "version": 7,
     "display_name": "Cement Kiln",
     "params_cls": [
       "target_gym.cement_kiln.env",

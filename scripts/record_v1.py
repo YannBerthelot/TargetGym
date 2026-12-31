@@ -486,6 +486,13 @@ def record(
         rec["lines"][line] = got
         # Each line's own commit: one resumed later may run other controller code.
         rec["commit"] = rec["lines"][line]["commit"] = _git("rev-parse", "HEAD") or None
+        # And the stamp of the code it ran (owner, 2026-12-27): it reads stale
+        # once that code moves (v1.stale_lines).
+        if line in v1.LINE_CODE:
+            got["fingerprint"] = v1.line_fingerprints(task)[line]
+        # Every line's copy of the room reads the record as it now stands, so
+        # one record never mixes two rooms (pilot, 2026-12-29).
+        v1.with_room(rec)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             json.dumps(rec, indent=1, sort_keys=True, default=_plain) + "\n"
@@ -584,11 +591,19 @@ def main(argv=None) -> int:
         return 0
     missing = v1.ready(rec, v1.manifest(args.task)["parts"])
     print("ready to freeze" if not missing else "not ready: " + "; ".join(missing))
-    import generate_cards
-
-    card = generate_cards.write(args.task)
+    card = write_card(args.task, rec, root=root)
     print(f"card: {card}" if card else f"no card inputs: docs/cards/{args.task}.json")
     return 0
+
+
+def write_card(task: str, rec: dict, root=v1.RECORDS):
+    """``task``'s card from its record ``rec`` as it stands: a line the record
+    has yet to make, which a later job records, is pending, so a breakdown may
+    name it (the MPC's, assembled last)."""
+    import generate_cards
+
+    pending = set(generate_cards.NAMES) - set(rec["lines"])
+    return generate_cards.write(task, records=root, pending=pending)
 
 
 if __name__ == "__main__":

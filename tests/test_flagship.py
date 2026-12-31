@@ -395,11 +395,12 @@ def test_the_results_page_opens_on_each_scored_tasks_v1_savings(results):
             want = [100 * line["saving"], *(100 * x for x in line["saving_ci"])]
             got = [float(x.replace(",", "")) for x in _PERCENT.findall(cell)]
             assert got == pytest.approx(want, abs=0.05), (task, key, cell)
-    # Hand-counted: plane's PPO tripped in 415 of 30 runs x 10 seeds x 9
-    # scenarios (known-limits.md); cstr's PPO in 15 of 30 x 10 x 5 (its card);
+    # Hand-counted: plane's PPO tripped in 179 of 30 runs x 10 seeds x 9
+    # scenarios (known-limits.md); cstr's PPO in 128 of 30 x 10 x 5 (its card);
+    # plane-v2's and cstr-v2's counts (owner, 2026-12-31, "Approve both").
     # the reactor's PPO in 1,198 of 30 x 10 x 4.
-    assert trips["plane"][2] == "415 of 2,700"
-    assert trips["cstr"][2] == "15 of 1,500"
+    assert trips["plane"][2] == "179 of 2,700"
+    assert trips["cstr"][2] == "128 of 1,500"
     assert trips["reactor"][2] == "1,198 of 1,200"
 
 
@@ -431,6 +432,9 @@ def only_v1_records(tmp_path, monkeypatch):
             "expert": _v1_line(0.25, (0, 0)),
             "mpc": _v1_line(0.125, (0, 0), seeds=[200, 201, 202, 203]),
         }
+        # The stand-in ran the tree's code: its code lines carry the tree's stamps.
+        for line, stamp in v1.line_fingerprints(task).items():
+            lines[line]["fingerprint"] = stamp
         rec = {"task": task, "parts": parts, "seeds": list(range(200, 210))}
         (folder / f"{task}.json").write_text(json.dumps({**rec, "lines": lines}))
 

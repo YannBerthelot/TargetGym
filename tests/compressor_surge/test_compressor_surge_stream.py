@@ -11,7 +11,9 @@ Contract:
 - a demand move started now (``start_event``) ramps from the opening now to a
   fresh level within the range, at its scenario's ramp through a switch;
 - a counted-surge trip restarts the plant and keeps its record: the counter
-  still reads the surges that tripped it [C5];
+  still reads the surges that tripped it [C5]; the restarted plant trips again
+  only on surges of its own, so the surges that tripped it do not trip it a
+  second time on the next step (audit tasks-process-1);
 - two policies on one seed meet one outside world (S2): every ``OUTSIDE_WORLD``
   field, the scenarios and the events, through trips and switches. The surge
   record (``surge_times``, ``surges``) is the plant's own history, which a policy
@@ -139,6 +141,23 @@ def test_a_trip_restarts_the_plant_and_keeps_the_surge_record():
     # 23.238 kg/s, so the recycle stands at (11.711 - 2.840) / 23.238 = 0.3818.
     np.testing.assert_allclose(float(s.x), 0.3818, atol=1e-3)
     assert float(obs[7]) >= float(p.surge_trip_count)
+
+
+def test_the_surges_that_tripped_the_plant_do_not_trip_its_restart():
+    # As above, to the trip; then one step holding the restarted plant, at most
+    # one new surge, which is under the trip count of three.
+    p = _params("normal").replace(demand_range=(0.2, 0.2), demand_sigma=0.0)
+    _, s = ENV.reset_env(jax.random.PRNGKey(0), p)
+    s = s.replace(x=jnp.asarray(0.0), valve_cmds=jnp.zeros_like(s.valve_cmds))
+    shut = _hold(s, p).at[1].set(-1.0)
+    for k in range(400):
+        obs, s, _, _, info = STEP(jax.random.PRNGKey(k), s, shut, p)
+        if bool(info["tripped"]):
+            break
+    assert bool(info["tripped"])
+    obs, s, _, _, info = STEP(jax.random.PRNGKey(1000), s, _hold(s, p), p)
+    assert not bool(info["tripped"])
+    assert float(obs[7]) >= float(p.surge_trip_count) - 1
 
 
 def test_a_demand_move_started_now_ramps_to_a_fresh_level_in_range():

@@ -1,8 +1,11 @@
 """The charter's reference controllers, shipped as data (charter J1).
 
 Each scored task's reference is the rung of the reference ladder the charter kept
-for it, or, on the reactor, its shipped expert (``charter.EXPERT_REFERENCE``).
-Its numbers are frozen in ``data/reference/<task>.json`` by the ladder's export
+for the task: on some tasks a PI by SIMC from bump tests, with feedforward, a
+cascade or an override where those additions pay; on the others
+(``charter.EXPERT_REFERENCE``) the shipped expert (rung ``expert``) or the
+published controller the expert also runs (rung ``published``). The reference's
+numbers are frozen in ``data/reference/<task>.json`` by the ladder's export
 command, run on the plants as they stand::
 
     uv run python scripts/reference_ladder.py --freeze

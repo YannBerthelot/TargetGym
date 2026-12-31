@@ -594,7 +594,9 @@ _SPECS: tuple[EnvSpec, ...] = (
         # The end energy charged both ways.
         evaluation=_plane_evaluation,
         params_cls=_LazyParams("target_gym.plane.env", "PlaneParams"),
-        make_pid=_pid("make_plane_pid_controller", module="target_gym.plane.experts"),
+        make_pid=_pid(
+            "make_plane_cruise_pid_controller", module="target_gym.plane.experts"
+        ),
         make_mpc=None,
         baselines_note=(
             "No full-state oracle ships: the shared 2D planner still plans the "
@@ -615,7 +617,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         noise_fields=("turbulence_sigma",),
         fingerprint_sources=("scenarios.py",),
         scenarios=_scenarios("suite", module="target_gym.plane.scenarios"),
-        version=8,
+        version=9,
     ),
     # The same aircraft on ATC's level and speed clearances, and on a sinusoid:
     # both Extra (plane/EXTRA.md).
@@ -652,7 +654,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         },
         noise_fields=("turbulence_sigma",),
         scenarios=_scenarios("energy_suite", module="target_gym.plane.scenarios"),
-        version=11,
+        version=12,
     ),
     EnvSpec(
         name="plane_sine",
@@ -675,7 +677,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         },
         noise_fields=("turbulence_sigma",),
         scenarios=_scenarios("sine_suite", module="target_gym.plane.scenarios"),
-        version=7,
+        version=8,
     ),
     EnvSpec(
         name="plane3d_heading",
@@ -709,7 +711,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("heading_suite", module="target_gym.plane3d.scenarios"),
-        version=10,
+        version=11,
     ),
     EnvSpec(
         name="plane3d_circle",
@@ -742,7 +744,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("circle_suite", module="target_gym.plane3d.scenarios"),
-        version=7,
+        version=8,
     ),
     EnvSpec(
         name="plane3d_racetrack",
@@ -774,7 +776,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         ),
         scenarios=_scenarios("racetrack_suite", module="target_gym.plane3d.scenarios"),
         evaluation=_racetrack_evaluation,
-        version=11,
+        version=12,
     ),
     EnvSpec(
         name="plane3d_figure8",
@@ -807,7 +809,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("figure8_suite", module="target_gym.plane3d.scenarios"),
-        version=8,
+        version=9,
     ),
     EnvSpec(
         name="patrol",
@@ -845,7 +847,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("patrol_suite", module="target_gym.patrol.scenarios"),
-        version=7,
+        version=8,
     ),
     EnvSpec(
         name="patrol_range_bearing",
@@ -891,7 +893,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("patrol_suite", module="target_gym.patrol.scenarios"),
-        version=7,
+        version=8,
     ),
     # -- Process control ----------------------------------------------------
     EnvSpec(
@@ -909,7 +911,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "that reads only the observation instead."
         ),
         tuned_gains_key="cstr",
-        version=8,
+        version=10,
         scenarios=_scenarios(
             "cstr_scenarios", module="target_gym.pc_gym.cstr.scenarios"
         ),
@@ -975,7 +977,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         # The buffer flow's OU innovation, zeroed for the oracle, which rolls
         # the simulator and would otherwise plan on one seed's draws.
         noise_fields=("q2_noise_std",),
-        version=6,
+        version=7,
         # On the shared solver: declaring its data puts it in the oracle's fingerprint alone.
         oracle_data=_shared_oracle("ph_neutralization"),
         scenarios=_scenarios(
@@ -1003,7 +1005,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         # of the analyser-fed expert. The column is the slowest environment per
         # step (80 states, 16 substeps for stability).
         tuned_gains_key="distillation",
-        version=9,
+        version=10,
         scenarios=_scenarios(
             "distillation_scenarios", module="target_gym.pc_gym.distillation.scenarios"
         ),
@@ -1068,12 +1070,12 @@ _SPECS: tuple[EnvSpec, ...] = (
         noise_fields=("T_out_noise_std",),
         scenarios=_hvac_scenarios,
         evaluation=_hvac_evaluation,
-        version=6,
+        version=7,
     ),
     EnvSpec(
         name="cement_kiln",
         group="industrial",
-        version=6,
+        version=7,
         env_factory=_cement_kiln,
         params_cls=_LazyParams("target_gym.cement_kiln.env", "CementKilnParams"),
         make_pid=_pid(
@@ -1180,7 +1182,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         make_mpc=_mpc(
             "make_unstable_cstr_mpc", module="target_gym.pc_gym.unstable_cstr.oracle"
         ),
-        version=8,
+        version=9,
         tuned_gains_key="unstable_cstr",
         oracle_data=_shared_oracle("unstable_cstr"),
         scenarios=_scenarios(
@@ -1223,7 +1225,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         noise_fields=("demand_sigma",),
         # No fingerprint_sources: the package imports only itself and the shared
         # plumbing.
-        version=5,
+        version=6,
         scenarios=_scenarios(
             "compressor_surge_scenarios", module="target_gym.compressor_surge.scenarios"
         ),
@@ -1304,7 +1306,7 @@ _SPECS: tuple[EnvSpec, ...] = (
         scenarios=_scenarios(
             "formation_suite", module="target_gym.formation.scenarios"
         ),
-        version=6,
+        version=7,
     ),
     EnvSpec(
         name="wake_surf",
@@ -1335,7 +1337,7 @@ _SPECS: tuple[EnvSpec, ...] = (
             "plane/stream_events.py",
         ),
         scenarios=_scenarios("wake_surf_suite", module="target_gym.patrol.scenarios"),
-        version=4,
+        version=5,
     ),
 )
 

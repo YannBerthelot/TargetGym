@@ -318,20 +318,22 @@ def compute_next_state(
     )
 
 
-def steady_state(T, params: UnstableCSTRParams):
-    """The steady state at ``T`` with the feed as nominal: ``(I, M, I_f)``,
-    closed form. The energy balance fixes the conversion, the monomer balance
-    the rate, the radical balance the initiator, its balance the feed."""
+def steady_state(T, params: UnstableCSTRParams, extra=None):
+    """The steady state at ``T``: ``(I, M, I_f)``, closed form, with the feed's
+    ``extra = (T_f, f, flow scale)`` (nominal by default, as
+    ``compute_velocity``). The energy balance fixes the conversion, the monomer
+    balance the rate, the radical balance the initiator, its balance the feed."""
     p = params
-    tau = residence(p)
+    T_f, f, scale = (p.T_feed, p.f_eff, 1.0) if extra is None else extra
+    tau = residence(p, scale)
     M_f = p.rho / p.mw
-    rp = p.rho * p.cp * (T - p.T_feed) / (tau * (-p.dH))
+    rp = p.rho * p.cp * (T - T_f) / (tau * (-p.dH))
     M = M_f - rp * tau
     kd = rate_constant(p.kd0, p.Ed, T, p)
     kp = rate_constant(p.kp0, p.Ep, T, p, p.Vp)
     kt = rate_constant(p.kt0, p.Et, T, p)
     lam = rp / (kp * M)
-    I = kt * lam**2 / (2.0 * p.f_eff * kd)
+    I = kt * lam**2 / (2.0 * f * kd)
     return I, M, I * (1.0 + kd * tau)
 
 

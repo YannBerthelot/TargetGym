@@ -196,13 +196,16 @@ def test_a_step_is_charged_its_reagent_its_seconds_outside_and_its_diverted_flow
     """The scored reward (PHParams, "Score"; owner, 2026-11-25, in place of the
     retired version-1 tests): the base both valves pass at 1 L per L, 100/60 L
     per second outside the permit pH 6 to 9 [40 CFR 133.102(c)], and 2 L per
-    litre of outflow diverted below pH 5 [P9]. Values worked by hand."""
+    litre of metered outflow diverted below pH 5 [P9]: the influent and both
+    valves, not the unmetered buffer stream, so the cost is one the plant can
+    compute from its own meters (audit tasks-process-3, owner 2026-12-25).
+    Values worked by hand."""
     p = PHParams()
     _, s = PHNeutralization().reset_env(jax.random.PRNGKey(0), p)
     s = s.replace(q3=10.0, q3_trim=1.0, excursion=0.0, basin=0.0)
     reagent = 11.0 * 5.0 / 1000.0  # 11 mL/s for 5 s, in L
     outside = 100.0 / 60.0 * 5.0  # 8.333 L
-    diverted = 2.0 * (float(s.q1) + float(s.q2) + 11.0) * 5.0 / 1000.0
+    diverted = 2.0 * (float(s.q1) + 11.0) * 5.0 / 1000.0
     assert float(compute_reward(s.replace(pH=7.0), p)) == pytest.approx(-reagent)
     assert float(compute_reward(s.replace(pH=9.5), p)) == pytest.approx(
         -reagent - outside
@@ -210,6 +213,18 @@ def test_a_step_is_charged_its_reagent_its_seconds_outside_and_its_diverted_flow
     assert float(compute_reward(s.replace(pH=4.9), p)) == pytest.approx(
         -reagent - outside - diverted
     )
+
+
+def test_the_diversion_charge_does_not_read_the_hidden_buffer_flow():
+    """The buffer stream is unmetered (``PHState.q2``, HIDDEN), so the measured
+    reward a learner trains on cannot carry it: two states that differ only in
+    the buffer flow are charged alike, diverted or not."""
+    p = PHParams()
+    _, s = PHNeutralization().reset_env(jax.random.PRNGKey(0), p)
+    for pH in (7.0, 4.9):
+        a = s.replace(pH=pH, q2=0.0)
+        b = s.replace(pH=pH, q2=2.0)
+        assert float(compute_reward(a, p)) == float(compute_reward(b, p))
 
 
 def test_reset_starts_at_a_consistent_steady_state(params):

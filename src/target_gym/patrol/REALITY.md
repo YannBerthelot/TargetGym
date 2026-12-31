@@ -193,7 +193,7 @@ flight needs, without degrading the cabin's ride and without ever crossing the w
 
 ## The member this task represents
 
-Two A320s on an oceanic track at FL330 to FL370. No source read here flew a
+Two A320s on an oceanic track at FL310 to FL350 (FL330 to FL370 until wake_surf-v5). No source read here flew a
 single-aisle airliner in a wake; the members flown are a widebody pair, a military
 transport pair, a business jet pair and a freighter. The measured conditions are
 M 0.7 or 0.75 at 35,000 ft [N1, N4] and 275 kt at 25,000 ft [N2]; the A350's are not

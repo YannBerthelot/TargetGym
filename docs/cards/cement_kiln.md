@@ -1,6 +1,6 @@
 # Cement Kiln: the task card
 
-Frozen as `TargetGym/cement_kiln-v1` on 2026-12-07 at commit `0fd650584f` (development stamp cement_kiln-dev6).
+Frozen as `TargetGym/cement_kiln-v2` on 2026-12-31 at commit `1a7d3ad8cd` (development stamp cement_kiln-dev7).
 
 cement_kiln-dev6 changed in place before any release: the do-nothing line's initial_action (2026-12-06) and the window's edge charge both ways (owner, 2026-12-07). The plant's dynamics did not change.
 
@@ -22,23 +22,23 @@ The cost is in EUR, averaged over each episode after its first 120 steps, charge
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `a820e21be9` (cement_kiln-dev6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 10 for a line on every seed (1 scenarios of 10 seeds) and of 300 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `1d876d5a07` (cement_kiln-dev7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 10 for a line on every seed (1 scenarios of 10 seeds) and of 300 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | Trips |
 |---|---|---|---|---|---|
-| Doing nothing (actuators held) | 47.39 | -194.5 % | [-248.1 %, -140.2 %] | -194.5 % | 0 |
+| Doing nothing (actuators held) | 47.38 | -194.4 % | [-248.1 %, -140.0 %] | -194.4 % | 0 |
 | Expert (the frozen reference) | 16.09 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | 0 |
-| MPC on the observation | 14.11 | +12.3 % | [+6.3 %, +17.6 %] | +12.3 % | 0 |
-| PPO, 30 runs | 14.47 | +10.1 % | [+4.8 %, +16.0 %] | +10.1 % | 0 |
-| SAC, 30 runs | 155.5 | -866.4 % | [-1,568.0 %, -324.3 %] | -866.4 % | 59 |
+| MPC on the observation | 14.11 | +12.3 % | [+6.4 %, +17.6 %] | +12.3 % | 0 |
+| PPO, 30 runs | 14.46 | +10.1 % | [+5.3 %, +15.9 %] | +10.1 % | 0 |
+| SAC, 30 runs | 14.92 | +7.3 % | [+1.8 %, +13.2 %] | +7.3 % | 0 |
 
-PPO trained 30 runs of 204,800 steps in 146.9 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+PPO trained 30 runs of 204,800 steps in 221.8 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
 
-SAC trained 30 runs of 204,800 steps in 24547.9 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+SAC trained 30 runs of 204,800 steps in 13755.6 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
 
-The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
+PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.983333, by section 6's rule of the RL protocol, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.983333, by section 6's rule of the RL protocol, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
 
-Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+The lines were recorded on Python 3.13.18 and JAX 0.6.2 (PPO, 30 runs: Python 3.14.10 and JAX 0.11.2; SAC, 30 runs: Python 3.14.10 and JAX 0.11.2).
 
 The room, the best line's saving over the reference, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
@@ -79,5 +79,5 @@ The rest stay unsourced (owner, 2026-12-05: off-spec clinker at its whole value,
 import gymnasium
 import target_gym
 
-env = gymnasium.make("TargetGym/cement_kiln-v1")
+env = gymnasium.make("TargetGym/cement_kiln-v2")
 ```

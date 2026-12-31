@@ -672,49 +672,45 @@ def test_v1_is_log_scaled_and_charges_downtime(params):
 
 
 @pytest.mark.large
-@pytest.mark.xfail(
-    strict=True,
-    reason="a tripping policy trips on none of 32 seeds: https://github.com/YannBerthelot/TargetGym/issues/365",
-)
 def test_v1_ranks_tripping_below_safe(env, params):
-    """Version 1 ranks every policy that trips below every one that does not,
-    on 32 seeds. Tripping: the recycle shut under a pressure PI on speed, a
-    fixed recycle of 0.10, and the margin-blind chaser at bias 0.1 (the
-    numbers script's policies, ``_policy``; PHYSICS.md, section 8). Under the
-    constant rollout key each restart replays the episode's own first block,
-    so a policy that trips early trips again and again. Not tripping: a fixed
-    recycle of 0.30, zero action and the pair at ``DEFAULT_GAINS``.
+    """Version 1 ranks every episode that trips below every episode that does
+    not, on 64 seeds: its downtime charge, ``restart_steps`` per trip, outweighs
+    a whole episode's best tracking. Tripping: the recycle shut under a pressure
+    PI on speed. Not tripping: a fixed recycle of 0.30, zero action and the pair
+    at ``DEFAULT_GAINS``. A fixed recycle of 0.10 and the margin-blind chaser at
+    bias 0 join the ranking whatever they do.
 
-    Re-measured on the current plant (2026-11-25, owner: keep the behaviour):
-    since surges are counted (three in the window trip) and episodes start on
-    the control line, the chaser at bias 0.2 no longer trips, so the tripping
-    chaser is the one at 0.1 (7867 trips, 25 of 32 episodes). Scores per step:
-    shut -5133, recycle 0.10 -3656, chaser 0.1 -1843; zero 0.15, the pair 0.54,
-    recycle 0.30 0.62. The pair now sits below the fixed 0.30 (it limit-cycles
-    under the valve's dead time), so only zero action is ordered below it. The
-    case that motivated version 1, a chaser that outscores the fixed 0.30 with
-    0 on its tripped steps, is gone: that chaser scores 0.40 against 0.62."""
+    Restated on the plant with the trip latch (owner, 2026-12-26, issue 365),
+    thresholds written down before the run on these seeds, from exploratory
+    figures on seeds 1000 to 1255 (score per step, episodes tripped of 256):
+    shut -20.85, 162; fixed 0.10 0.78, 0; chaser at bias 0 0.376, 5; fixed 0.30
+    0.50, 0; zero 0.117, 0; the pair 0.683, 0. The chaser at bias 0.1 and the
+    fixed 0.10, which tripped before the latch, no longer do."""
     v1 = params.replace(reward_version=1)
     n = v1.max_steps_in_episode
-    keys = jax.vmap(jax.random.PRNGKey)(jnp.arange(32))
+    keys = jax.vmap(jax.random.PRNGKey)(jnp.arange(64))
 
     def scores(kind, bias=0.0):
         r, tripped = _episodes(env, v1, keys, kind, bias)
-        return r.sum(axis=1) / n, tripped.sum(axis=1)
+        return np.asarray(r.sum(axis=1) / n), np.asarray(tripped.sum(axis=1))
 
-    shut, shut_trips = scores("fixed", 0.0)
-    tenth, tenth_trips = scores("fixed", 0.10)
-    chaser, chaser_trips = scores("chaser", 0.1)
-    safe, safe_trips = scores("fixed", 0.30)
-    zero, zero_trips = scores("zero")
-    pair, pair_trips = scores("pair")
-
-    assert not safe_trips.any() and not zero_trips.any() and not pair_trips.any()
-    for trips in (shut_trips, tenth_trips, chaser_trips):
-        assert trips.sum() >= 32
-    for tripping in (shut, tenth, chaser):
-        assert tripping.mean() < zero.mean() < safe.mean()
-        assert tripping.mean() < pair.mean()
+    runs = {
+        "shut": scores("fixed", 0.0),
+        "tenth": scores("fixed", 0.10),
+        "chaser": scores("chaser", 0.0),
+        "safe": scores("fixed", 0.30),
+        "zero": scores("zero"),
+        "pair": scores("pair"),
+    }
+    shut, shut_trips = runs["shut"]
+    assert (shut_trips > 0).sum() >= 16
+    for name in ("safe", "zero", "pair"):
+        assert not runs[name][1].any(), name
+    tripped = np.concatenate([r[t > 0] for r, t in runs.values()])
+    clean = np.concatenate([r[t == 0] for r, t in runs.values()])
+    assert tripped.max() < clean.min()
+    assert shut.mean() < runs["zero"][0].mean() < runs["safe"][0].mean()
+    assert shut.mean() < runs["pair"][0].mean()
 
 
 # ---------------------------------------------------------------------------
@@ -800,26 +796,24 @@ def test_full_travel_high_never_trips(env, params):
 
 
 @pytest.mark.large
-@pytest.mark.xfail(
-    strict=True,
-    reason="the recycle shut trips in some episodes only: https://github.com/YannBerthelot/TargetGym/issues/366",
-)
 def test_setpoint_chasing_without_the_margin_trips(env, params):
-    """The hardness claim on the env, 64 seeds: a pressure PI on speed with
-    the recycle shut trips in every episode, and the margin-blind chaser,
-    which uses the recycle for pressure and ignores the margin, trips in some.
+    """The hardness claim on the env, 256 seeds: a pressure PI on speed with
+    the recycle shut trips in most episodes, the margin-blind chaser, which uses
+    the recycle for pressure and ignores the margin, trips in some, and the same
+    chaser with a 0.05 recycle bias trips in none.
 
-    Re-measured on the current plant (2026-11-25, owner: keep the behaviour):
-    the chaser at bias 0.25 no longer trips (0 of 64, 0 of 256 on seeds 1000
-    to 1255), since surges are counted and episodes start on the control line.
-    At bias 0.15 it trips in 15 of 64 and 61 of 256 (23.8 %); the recycle
-    shut trips in 64 of 64 and 256 of 256. Ramps took the chaser this test
-    first used, at bias 0.3, from 12.5 % to 0.8 %."""
-    keys = jax.vmap(jax.random.PRNGKey)(jnp.arange(64))
+    Restated on the plant with the trip latch (owner, 2026-12-26, issue 366),
+    thresholds written down before the run on these seeds, from exploratory
+    figures on seeds 1000 to 1255: the shut trips in 162 of 256 episodes, the
+    chaser at bias 0 in 5, and at any bias from 0.05 to 0.25 in none. Before the
+    latch the shut tripped in every episode and the chaser at bias 0.15 in 24 %."""
+    keys = jax.vmap(jax.random.PRNGKey)(jnp.arange(256))
     _, shut = _episodes(env, params, keys, "fixed", 0.0)
-    _, chaser = _episodes(env, params, keys, "chaser", 0.15)
-    assert shut.any(axis=1).all()
+    _, chaser = _episodes(env, params, keys, "chaser", 0.0)
+    _, biased = _episodes(env, params, keys, "chaser", 0.05)
+    assert int(np.asarray(shut.any(axis=1)).sum()) > 128
     assert chaser.any()
+    assert not biased.any()
 
 
 # ---------------------------------------------------------------------------

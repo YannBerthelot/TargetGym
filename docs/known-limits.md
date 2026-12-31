@@ -27,8 +27,9 @@ its card, under "What it does not model".
   `distillation` the default value sits a median of 5 standard errors from the
   noise-averaged one. A critic compared with the default values meets one draw
   of the noise ([The value of a state](certified-evaluation.md#the-value-of-a-state)).
-- **Five rooms on four seeds.** The MPC lines of `wind_turbine`,
-  `overhead_crane`, `plane3d_racetrack`, `plane` and `unstable_cstr` ran on
+- **Eight rooms on four seeds.** The MPC lines of `wind_turbine`, `hvac`,
+  `overhead_crane`, `plane3d_racetrack`, `plane`, `unstable_cstr`, `cstr` and
+  `distillation` ran on
   seeds 200 to 203 of each scenario alone, against the reference on the same
   windows, so their rooms and intervals rest on four seeds. Each card marks
   that line's cost with its seeds and gives the reference's cost there.
@@ -49,10 +50,10 @@ its card, under "What it does not model".
   next record on, the learned lines train by the recipe in
   [Learned baselines](rl-baselines.md): `make_training`'s scenario mix,
   measured reward and scored window.
-  One beats its reference: on `cement_kiln`, PPO saves 10.1 % [4.8 %, 16.0 %]
-  with no trip. Every other learned line on the eleven scored tasks costs more
-  than the reference, often far more: on `plane`, PPO crashes in 415 of the line's
-  2,700 episodes, and on `unstable_cstr` 22 of PPO's 30 runs settle on one
+  Two learned lines beat the reference, both on `cement_kiln`: PPO saves 10.1 % [5.3 %,
+  15.9 %] and SAC 7.3 % [1.8 %, 13.2 %], with no trip. Every other learned line on the eleven scored tasks costs more
+  than the reference, often far more: on `plane`, PPO crashes in 179 of the line's
+  2,700 episodes, and on `unstable_cstr` 14 of PPO's 30 runs settle on one
   policy that costs about 124 times the reference. These lines say what one
   cheap budget reached, not what reinforcement learning can reach on the
   tasks.
@@ -91,7 +92,7 @@ reported here and fixed together in the first batch of `<task>-v2` versions.
 - **Test-split transfer figures are exploratory** until the confirmation the
   transfer track fixed confirms the figures: claims entered from the current
   records, test recorded once on a seed from a public drand round published
-  more than a day after the claims' first push to GitHub, and the claims
+  more than a day after the claims are written and committed, and the claims
   judged together by Holm's procedure at a family-wise 0.05
   ([Transfer track](transfer-track.md#the-test-results-are-exploratory-for-now)).
 - **The savings over plants rest on two assumptions the report checks.** The
@@ -138,14 +139,9 @@ where each stands: under review, Extra (kept, with its reason) or a test
 fixture. `tg.score_policy` still compares a policy with a task's shipped
 expert.
 
-Eight checks fail on these tasks. Each is a known failure with an issue, and
+Five checks fail on these tasks. Each is a known failure with an issue, and
 the test stays as a strict expected failure, so a fix shows:
 
-- `compressor_surge`: the policies its trip tests expect to trip no longer do
-  ([#365](https://github.com/YannBerthelot/TargetGym/issues/365),
-  [#366](https://github.com/YannBerthelot/TargetGym/issues/366)), and the
-  expert's episode on seed 100 shows no target change
-  ([#367](https://github.com/YannBerthelot/TargetGym/issues/367)).
 - `battery`: its target cycles last 2 steps, against twice a settle of 6
   ([#368](https://github.com/YannBerthelot/TargetGym/issues/368)).
 - `four_tank`: its target cycles last 299 and 1000 steps, against twice a

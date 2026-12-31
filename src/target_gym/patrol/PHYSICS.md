@@ -105,9 +105,8 @@ slot while pointing the wrong way still costs.
 **Collision is a trip.** Separation below `min_separation` trips the plant, as
 do either aircraft leaving the 3D tasks' envelope (altitude, 60 deg of bank, the
 load limits, VMO and MMO) and the follower ending up `max_slot_error` from its
-slot. `min_separation` is 40 m between centres, over the A320's 34.1 to 35.8 m
-span: at the 25 m it replaced, two aircraft abeam had overlapping wings and no
-trip. The step is charged the trip cost and both
+slot. `min_separation` is 17.1 m between centres, one Hornet length (56 ft)
+[AFF], over the Hornet's 11.41 m span. The step is charged the trip cost and both
 aircraft restart as `reset_env` would, while the episode clock keeps running
 (with `continuing = False` the episode ends there instead). This is the
 qualitative addition over the single-aircraft tasks: the follower is scored
@@ -247,25 +246,25 @@ Flight parameters are inherited from `PlaneParams3D`; see the
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `slot_back_range` | (150, 300) m | Along-track slot offset, sampled per episode |
-| `slot_right_range` | (−150, 150) m | Cross-track offset |
-| `slot_up_range` | (−60, 60) m | Vertical offset |
-| `slot_tolerance` | 60 m | Version-1 reward only: σ of its slot term |
+| `slot_back_range` | (34, 70) m | Along-track slot offset, sampled per episode |
+| `slot_right_range` | (17, 45) m | Cross-track offset's size; its side is drawn at random |
+| `slot_up_range` | (−10, 0) m | Vertical offset, a step down |
+| `slot_tolerance` | 3.05 m | AFF's 10 ft one sigma: what a test or a report judges station-keeping against; no reward reads it |
 | `heading_tolerance` | 0.5236 rad (30°) | Version-1 reward only: σ of its heading-alignment factor |
-| `min_separation` | 40 m | Collision distance between centres, a trip |
+| `min_separation` | 17.1 m | Collision distance between centres, a trip: one Hornet length, 56 ft [AFF] |
 | `max_slot_error` | 1500 m | Formation lost, a trip |
-| `lead_turn_rate_range` | (−0.03, 0.03) rad/step | Range each route leg's turn rate is drawn from; 0 is straight and level |
+| `lead_turn_rate_range` | (−0.0303, 0.0303) rad/step | Range each route leg's turn rate is drawn from; 0 is straight and level |
 | `lead_leg_seconds` | 60 s | Length of each leg of the lead's route |
 | `wake_strength` | 1 | Scales the lead's wake; 0 turns it off |
 | `wake_core_ratio` | 0.0582 | Burnham core radius over the span |
 | `wake_decay_rate` | 0.2 | The wake's decay per `t0` |
 | `wake_drift` | 0 | 1 carries the wake with the gust the lead left it in (`wake_surf`) |
 | `crossing_trips` | off | A wake crossing trips the plant (`wake_surf`) |
-| `follower_spawn_noise` | 40 m | Isotropic spawn offset, so the episode starts solvable but untrimmed |
+| `follower_spawn_noise` | 10 m | Isotropic spawn offset, one sigma per axis, so the episode starts solvable but off its slot |
 | `delta_t` | 1.0 s | Step size |
 
-The defaults place the follower in a trailing echelon roughly 200 m back and
-120 m to one side. `initial_x_dot` is not read here: both aircraft spawn on the
+The defaults place the follower in the cruise position, 34 to 70 m back and
+17 to 45 m to one side. `initial_x_dot` is not read here: both aircraft spawn on the
 lead's schedule.
 
 ### What each figure rests on
@@ -354,7 +353,7 @@ aileron reads the wake's rolling moment. With `sensor_noise_scale` 0 the station
 exact. How fast the error moves is not in the sources, so it is held.
 
 **The crossing** (`crossing_trips`). The follower's centreline inboard of the near
-vortex, `b0 / 2` = 14.1 m from the wake's centreline, with the vortex within half a
+vortex, `b0 / 2` = 13.4 m from the wake's centreline, with the vortex within half a
 span of its own height (ours: further up or down it flies over or under the wake), is
 a wake crossing and trips the plant: NASA's Gulfstream flights had ten, rated uncomfortable and to be avoided on
 passenger flights, and one ended a test point [REALITY.md, N4 III.D, VI.D; N1 V.A]. It is
@@ -526,9 +525,10 @@ not the flight it came from:
   goal ([TM-2002-210729](https://ntrs.nasa.gov/api/citations/20030005820/downloads/20030005820.pdf)).
   The route turns on most legs at up to 30 deg of bank, so this limit is asked of
   flight its source says it did not cover.
-- **The span is not settled.** The plant's `wingspan` is 35.8 m, on which the same
-  ratio gives 8.9 m. NASA gives the F/A-18's as 37.5 ft, 11.4 m, not 12.3 m, which
-  gives 9.1 m on 34.1 m ([TM-2003-210734](https://ntrs.nasa.gov/api/citations/20030075684/downloads/20030075684.pdf)).
+- **The span.** The A320's `wingspan` was 35.8 m then, on which the same ratio
+  gives 8.9 m; it is the A320-233's 34.1 m since the aircraft v2 batch
+  (2026-12-25), on which NASA's F/A-18 span, 37.5 ft, 11.4 m, not 12.3 m, gives
+  9.1 m ([TM-2003-210734](https://ntrs.nasa.gov/api/citations/20030075684/downloads/20030075684.pdf)).
 - **Its geometry fits.** NASA's trail positions run 2 to 6.6 spans, and these
   slots 4.4 to 8.8.
 
@@ -769,3 +769,31 @@ response at the AFF point, a damping of 0.8 on every axis.
 
 Checked on training seeds 100-103 [slot loops]: along track at 0.45 and across at
 0.5 each diverge on a seed, while 0.3 and 0.4 hold every one.
+
+## The aircraft v2 batch: `wake_surf-v5` (2026-12-25)
+
+The owner's decision of 2026-12-25 on the research-grade audit: a flaw is fixed
+now, in a new version. `wake_surf` is parked, so the fixes land as wake_surf's
+next version:
+
+- **Levels under the ceiling** (audit tasks-aircraft-3). The pair cruises at
+  FL310 to FL350 (FL330 to FL370 before), and a sortie's level stays under the
+  heavier aircraft's recommended maximum altitude [SF21 p. 5], as `plane`'s
+  levels do: FL350 at 73.5 t and FL330 at 78 t, linear between
+  (`ceiling_levels`), under the plant's 300 ft/min ceiling at M 0.78, 35 200 ft
+  at 73.5 t and 33 600 ft at 78 t (plane/PHYSICS.md, Amendment 5). FL370 was
+  above that ceiling at every mass the sorties draw.
+- **One wing** (audit tasks-aircraft-9). The A320-233's 34.1 m span, the span the
+  A320's aspect ratio uses (35.8 m before): `b0 = pi b / 4` = 26.8 m, the crossing
+  distance `b0 / 2` = 13.4 m, the station 1.38 spans = 47.1 m from the wake's
+  centreline. At a fixed number of spans the upwash goes as `Gamma / b0`, so as
+  `1 / b^2`, 10 % up; the station still saves inside the 3.5 to 10 % the trials
+  sustained (`tests/patrol/test_wake_surf.py`).
+- **TECS figures measured in the cruise band** (audit tasks-aircraft-1). The
+  lead's autopilot (part of the plant, `AIRLINER_LEAD`) and the follower's
+  expert fly plane's cruise-band set: climb limit 1.18 m/s, the full-throttle
+  climb at FL350 and 73.5 t, idle sink 14.69 m/s and trim throttle 0.68 at FL330
+  (plane/PHYSICS.md, "The aircraft v2 batch"). The follower's own flight test
+  would put the follower in the lead's wake, so the figures are plane's, the same airframe
+  on the same schedule.
+

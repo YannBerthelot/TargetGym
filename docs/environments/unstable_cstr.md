@@ -16,7 +16,7 @@ env, params = tg.make("unstable_cstr")
 | Observation space | `Box((3,))` |
 | Tracked variable(s) | T (K) |
 | Episode length | 1800 steps of 1 s (30 min) |
-| Cite as | `TargetGym/unstable_cstr-v1`, with the package version |
+| Cite as | `TargetGym/unstable_cstr-v2`, with the package version |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/unstable_cstr/PHYSICS.md) |
 
@@ -69,23 +69,23 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The reference is the reference ladder's `feedforward` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `957fe39322` (unstable_cstr-dev8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.007789. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds), of 20 for MPC on the observation (its 4 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `33215a9cd3` (unstable_cstr-dev9). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.007789. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds), of 20 for MPC on the observation (its 4 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (kg of polymer a step (1 s) a step) | Saving | Interval | `normal` | `feed_temperature` | `initiator_efficiency` | `throughput_step` | `grade_change` | Trips |
 |---|---|---|---|---|---|---|---|---|---|
-| Doing nothing (actuators held) | 77.28 | -998,187.0 % | [-1,438,322.2 %, -561,725.0 %] | n.m. | -769,116.2 % | -29,549.0 % | -38,774.5 % | -116,682.9 % | 28 |
+| Doing nothing (actuators held) | 77.68 | -1,003,383.9 % | [-1,446,164.6 %, -564,314.3 %] | n.m. | -769,113.1 % | -29,549.0 % | -38,774.5 % | -248,325.3 % | 28 |
 | Expert (the frozen reference) | 0.007741 | +0.0 % | [+0.0 %, +0.0 %] | n.m. | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
 | MPC on the observation | 0.001322 (seeds 200 to 203) | +83.0 % | [+76.6 %, +89.1 %] | n.m. | +82.1 % | +84.6 % | +80.9 % | +92.3 % | 0 |
-| PPO, 30 runs | 2.075 | -26,700.2 % | [-47,454.5 %, -12,267.9 %] | n.m. | -3,029.0 % | -1,831.9 % | -2,409.3 % | -366,130.2 % | 30 |
-| SAC, 30 runs | 2.562 | -33,000.0 % | [-59,330.4 %, -12,750.1 %] | n.m. | -2,943.1 % | -1,779.9 % | -2,351.2 % | -539,695.8 % | 58 |
+| PPO, 30 runs | 0.957 | -12,262.2 % | [-12,511.8 %, -12,040.3 %] | n.m. | -3,028.2 % | -1,830.5 % | -2,368.3 % | -1,598.6 % | 0 |
+| SAC, 30 runs | 2.794 | -35,998.5 % | [-76,419.0 %, -11,484.8 %] | n.m. | -2,971.4 % | -1,806.9 % | -2,400.4 % | -610,774.3 % | 20 |
 
-PPO trained 30 runs of 204,800 steps in 128.4 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+PPO trained 30 runs of 204,800 steps in 188.7 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
 
-SAC trained 30 runs of 204,800 steps in 21785.2 s on 192 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+SAC trained 30 runs of 204,800 steps in 13819.8 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
 
-The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
+PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
 
-Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+The lines were recorded on Python 3.13.18 and JAX 0.6.2 (PPO, 30 runs: Python 3.14.10 and JAX 0.11.2; SAC, 30 runs: Python 3.14.10 and JAX 0.11.2).
 
 The room, the best line's saving over the expert, is +83.0 % [+76.6 %, +89.1 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 

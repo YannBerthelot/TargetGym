@@ -32,7 +32,7 @@ On the v1 record (`plane3d_racetrack-v11`, named v10 until the 0.8.0 tag; commit
 only the observation saves 2.95 % [2.66 %, 3.24 %] of the expert's fuel, with no
 trip: 3.3 to 3.6 % in still air and one zone, 2.7 % in a 30 kt wind, 2.3 % on
 the high hold in 50 kt, and 0.5 to 0.8 % on the low holds, whose reference already
-flies 5 kt under the 230 kt cap. It plans two set points of the expert's own
+flies 4 kt under the 230 kt cap. It plans two set points of the expert's own
 loops, the speed and how far outside the pattern it flies, so its saving is a
 lower bound on what control of the demands could reach. PPO and SAC lose to the
 expert on every scenario. `plane3d_heading` stays registered and unscored.
@@ -98,7 +98,7 @@ same envelope as the 2D model. Beyond that the missing yaw axis matters.
 | Coordinated-turn rate ψ̇ = g·tan φ / V | analytic | **within 0.5 %** at 10°, 20°, 30° | ✅ |
 | Load factor n = 1/cos φ | analytic | 1.015 / 1.064 / 1.155 at those banks | ✅ |
 | Roll damping derivative C_lp | −0.4 to −0.5 (transport) | **−0.4** | ✅ |
-| Wingspan | 35.8 m (A320neo, sharklets) | 35.8 | ✅ |
+| Wingspan | 34.1 m (A320-233, the span `aspect_ratio` uses) | 34.1 | ✅ |
 | Steady aileron → steady roll **rate** | required | yes, not a steady angle | ✅ |
 | Turn radius at 30° bank, 230 m/s | kilometres | **9.3 km** | ✅ |
 | Longitudinal behaviour vs the 2D model | identical at φ = 0 | shared code path | ✅ |
@@ -123,7 +123,7 @@ Only the parameters the third dimension introduces. Everything else is in
 
 | Symbol | Value | Unit | Source | |
 |---|---|---|---|---|
-| `wingspan` | 35.8 | m | A320neo with sharklets | ✅ |
+| `wingspan` | 34.1 | m | A320-233's published span, the one `aspect_ratio` is taken from (35.8 m, the A320neo's with sharklets, until the aircraft v2 batch) | ✅ |
 | `C_lp` | −0.4 | – | Transport-aircraft roll damping derivative | ✅ |
 | `aileron_surface` | 6.0 | m² | Consistent with the wing area | ⚠️ |
 | `moment_arm_aileron` | 14.0 | m | ~0.78 semi-span, plausible for an outboard aileron | ⚠️ |
@@ -217,9 +217,10 @@ aircraft flies under the maximum holding airspeed.
 Follow a twisted figure-8 that climbs and descends, with the 3D airliner. The
 bank has to reverse through wings level at every crossover, and the
 observation gives the vector to the nearest point of the path and the path's
-heading there, but not its curvature. The half-width is 34 to 36 km, so the tips,
-of radius a / 3, take 25 deg of bank at 230 m/s and less at the speed flown. They
-used to be 2.7 to 4 km, 46 to 57 deg at 200 m/s. A lap is 183 km, so 1000 steps
+heading there, but not its curvature. The half-width a is 36 to 38 km (Amendment 4,
+below), so the tips, of radius a / 3, 12.0 to 12.7 km, take at most 22.2 deg of bank
+at the schedule's fastest 219 m/s and less at the speed flown. They used to be 2.7
+to 4 km, 46 to 57 deg at 200 m/s. A lap is 5.244 a, 189 to 199 km, so 1000 steps
 reach both tips at the slowest speed the schedule flies.
 
 | obs | meaning |
@@ -291,11 +292,13 @@ suite exists for unmeasurable.
 
 **Cross-track error on the figure-8 is searched, not solved.** There is no
 closed form for the nearest point on the twisted lemniscate, so it is an
-`argmin` over 400 samples of the curve refined by projection onto the two
-adjacent chords. Without that refinement the result is quantised by the sample
-spacing (~100 m), and an aircraft flying the curve exactly is reported up to
-66 m off it; with it the residual is the curve's sagitta over one segment, below
-a millimetre. The circle needs none of this — its distance is analytic.
+`argmin` over 800 samples of the curve (`_N_CURVE_SAMPLES`) refined by projection
+onto the two adjacent chords. Without that refinement the result is quantised by
+the sample spacing, 200 to 300 m on these patterns, and an aircraft flying the
+curve exactly is reported up to half a spacing off it; with it the residual is the
+curve's sagitta over one segment: 0.4 m on average and up to 0.9 m at the tips, so
+the scored path is the 800-sided polygon, not the lemniscate. The circle needs
+none of this — its distance is analytic.
 
 ---
 
@@ -339,9 +342,10 @@ observation alone:
   own faster TECS (time constant 1.5 s, pitch damping 2.0, chosen on the 4.0.9
   loop) oscillated +-25 m about the path on master's loop and was dropped (owner,
   2026-11-12; scored windows 0.37 per step before the port, 0.62 after). Its pitch
-  demand goes to the plant's inner loop. Its aircraft numbers come from a flight test of the model at
-  230 m/s: full throttle climbs 7.9 to 10.2 m/s and idle sinks 23 to 27 m/s
-  between 7500 and 3500 m.
+  demand goes to the plant's inner loop. Its aircraft numbers come from
+  ArduPilot's flight test of the model at each task's own levels and speeds,
+  at 73.5 and 78 t: `AIRLINER` for the 290 KCAS band, `AIRLINER_HOLD` for the
+  holds (the aircraft v2 batch, below; plane/PHYSICS.md has the table).
 - **Bank: a demand to the plant's inner loop.** The 45 deg limit is ArduPilot's
   default and the edge of this model's validity. Stall prevention, as ArduPilot's, keeps the speed above 1.3 times
   the clean stall (104 m/s equivalent airspeed) scaled for the full bank, and
@@ -387,7 +391,7 @@ about the step to the optimum. At a fixed 0.05 for 50 iterations that left
 steady offsets, 4.1 to 4.5 m of altitude and 14.3 to 15.5 m of path on the
 circle in its last hold measurement. Since the oracle audit (2026-10) the step
 decays geometrically from 0.05 to 0.002 over each solve, with 200 iterations
-on every task (the settings table in `experts.py`). Under the earlier floors
+on every task (the settings table in `oracle.py`). Under the earlier floors
 the audit measured, on the three protocol seeds, the cost falling from 5.05 to
 0.380 (heading), 9.84 to 0.123 (circle) and 2.10 to 0.031 (figure-8) at 200
 iterations, and from 7.04 to 1.49 (racetrack) at 50, with zero trips. The
@@ -539,7 +543,7 @@ terminal CDI scale, 1 389 m [ACS IR.III.B.S4, AIM 1-1-17].
 | holding speed | green dot for the mass, under the cap; caps 230 and 265 KIAS (until 2026-11-23: the cap less 10 kt, ours) | caps cited (IFH ch. 10); green dot cited [SF24] and derived on the plant |
 | heading-change size | uniform in +-180 deg | ours: ATC vectors of any size; no source for a distribution |
 | episodes | 600 s heading, 1 200 s racetrack | ours: the longest turn then a held heading; three laps of the slowest hold |
-| `turbulence_sigma`, zone | 0.55 m/s, 3 to 30 min | as the 2D aircraft (derived; BEA447) |
+| `turbulence_sigma`, zone | 0.564 m/s, 3 to 30 min | derived at 5 500 m on the airplane's own lift slope (Amendment 4, below); BEA447 |
 | steady wind | none in the scored configuration | Amendment 3: wind comes in the scenarios (below) |
 
 **What the reference does on it.** Heading: TECS and the course hold turn at their
@@ -592,8 +596,8 @@ travels from the heading flown then, so a new clearance costs nothing when given
 **The hold's altitude band (owner, 2026-11-08).** The racetrack holds at FL100 to
 FL260, below RVSM airspace, so its altitude band is the ACS holding tolerance,
 +-100 ft [ACS IR.III.B.S4: holding at "altitude +-100 feet"], not RVSM's +-65 ft
-(plane3d_racetrack-v8). The heading task flies the same levels on +-65 ft; the
-owner's answer covered the hold only.
+(plane3d_racetrack-v8). The heading task flew the same levels on +-65 ft until
+plane3d_heading-v11, which takes +-100 ft too (the aircraft v2 batch, below).
 
 **Scenarios (rule 20)**, `plane3d/scenarios.py`. Both: normal (one light zone),
 calm, the worst recorded zone (2.5 times the light sigma, 0.5 g [BEA447 Figure
@@ -652,7 +656,7 @@ demand), airspeed (CV `airspeed`, MV throttle) and the lateral loop (heading: CV
 `psi` against `target_heading`; racetrack: CV `cross_track`, with `curvature` as a
 feedforward), bump-tested at the corners of `target_altitude_range` and, on the
 racetrack, of the wind scenarios' speeds; the bank MV is bounded by
-`protected_bank`; the zones for rule 22's back-off are the altitude band (+-65 ft heading, +-100 ft hold), +-10 kt, +-10
+`protected_bank`; the zones for rule 22's back-off are the altitude band (+-100 ft), +-10 kt, +-10
 deg and 1 389 m bands. Until then TECS with course hold or L1 is the reference.
 
 **Known deviation: the `amended` flag (rule 13), resolved in Amendment 4: every aircraft task now flies the amended plant.** The Extra 3D tasks
@@ -805,8 +809,8 @@ as in the patrol (Holzapfel and Steen's median). No oracle ships yet
 
 | parameter | value | source |
 | --- | --- | --- |
-| `e_floor_altitude` | 19.812 m (`plane3d_heading`, Amendment 2: +-65 ft [RVSM]); 30.48 m (`plane3d_racetrack`, Amendment 3: +-100 ft, the ACS holding tolerance); 1 m (`plane3d_circle`); `plane3d_figure8` scores no altitude and keeps the 1.44 m class default | the barometric altimeter's resolution. The oracle holds below it in the test turbulence: its lowest per-seed long-run mean \|error\| is 0.67 / 0.67 / 0.68 m (`scripts/measure_hold.py`, 2 seeds, hold steps after a 210-step burn-in, the second half of the episode on the 200-step heading task). Measurement noise is not modelled, so the resolution sets the scale: a hold the instrument cannot see is not a floor. Until the oracle audit (2026-10) the floors were an earlier oracle's holds, 1.44 / 4.06 / 1.39 m (the `-v2` tasks). Expert: 1.6 / 1.6 / 1.7 m on held-out seeds (the cascade it replaced: 44 / 7.2 / 5.2 m) |
-| `e_tol_altitude` | 19.812 m on `plane3d_heading` (Amendment 2, +-65 ft [RVSM]), 30.48 m on `plane3d_racetrack` (Amendment 3, +-100 ft [ACS IR.III.B.S4]); else 0 | Amendment 2: precision inside the band earns nothing (rule 15). Else no dead zone; a +-30 m band made the altitude hold vacuous (see the 2D aircraft) |
+| `e_floor_altitude` | 30.48 m (`plane3d_racetrack`, Amendment 3: +-100 ft, the ACS holding tolerance; `plane3d_heading` since `-v11`, the ACS altitude tolerance below RVSM airspace, +-65 ft [RVSM] before); 1 m (`plane3d_circle`); `plane3d_figure8` scores no altitude and keeps the 1.44 m class default | the barometric altimeter's resolution. The oracle holds below it in the test turbulence: its lowest per-seed long-run mean \|error\| is 0.67 / 0.67 / 0.68 m (`scripts/measure_hold.py`, 2 seeds, hold steps after a 210-step burn-in, the second half of the episode on the 200-step heading task). Measurement noise is not modelled, so the resolution sets the scale: a hold the instrument cannot see is not a floor. Until the oracle audit (2026-10) the floors were an earlier oracle's holds, 1.44 / 4.06 / 1.39 m (the `-v2` tasks). Expert: 1.6 / 1.6 / 1.7 m on held-out seeds (the cascade it replaced: 44 / 7.2 / 5.2 m) |
+| `e_tol_altitude` | 30.48 m on `plane3d_heading` (`-v11`, +-100 ft [ACS IR.III.B.S4]; +-65 ft [RVSM] before) and on `plane3d_racetrack` (Amendment 3, +-100 ft [ACS IR.III.B.S4]); else 0 | Amendment 2: precision inside the band earns nothing (rule 15). Else no dead zone; a +-30 m band made the altitude hold vacuous (see the 2D aircraft) |
 | `e_floor_heading` | 0.1745 rad on `plane3d_heading` and `plane3d_racetrack` (Amendment 2: +-10 deg [ACS IR.III.B.S4]); else 0.0087 rad | Amendment 2: the instrument-rating ACS's heading tolerance. Else the 0.5 deg AHRS resolution. The oracle holds far below it in the test turbulence (1.4e-5 rad, lowest per seed over the 300-step episode; `scripts/measure_hold.py`), so the instrument, not the simulator, sets the scale; the expert holds about 1e-4 rad on held-out seeds |
 | `e_tol_heading` | 0.1745 rad on `plane3d_heading` and `plane3d_racetrack`; else 0 | Amendment 2: +-10 deg [ACS IR.III.B.S4], about a heading the aircraft turns toward at a holding turn's rate on the heading task, about the pattern's on the racetrack |
 | `e_tol_path` | 1 389 m on `plane3d_racetrack`; else 0 | Amendment 2: 3/4 of the +-1 NM GPS terminal CDI scale [ACS IR.III.B.S4, AIM 1-1-17]; terminal rather than en route (+-5 NM) is ours |
@@ -1135,25 +1139,27 @@ least level-flight fuel flow is now 2 602 kg/h there, at L/D 17.5, and 2 124 and
 already "green dot, or the maximum where that is less"); at 73.5 t that is 1.5 kt
 under its green dot, at 78 t 8.5 kt. Above 14 000 ft the 265 KIAS is never reached.
 
-**The reference holds 5 kt under a maximum it rests on** (`cap_margin`,
+**The reference holds 4 kt under a maximum it rests on** (`cap_margin`,
 `plane3d/experts.py`). A reference resting on a priced limit follows the owner's
 rule of 2026-11-23, "lowest with no exit", here with a clearance: on a 1 kt grid, the
 smallest margin that keeps it at least 0.05 kt under the limit on every nominal seed,
 100 to 109, in the normal day (`scripts/plane3d_review.py backoff`):
 
-| Margin, kt | 0 | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|---|
-| seeds passing 230 KIAS, of 10 | 10 | 9 | 8 | 5 | 0 | 0 |
-| furthest past it, kt | +3.96 | +2.98 | +1.99 | +1.00 | -0.02 | -0.15 |
+| Margin, kt | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| seeds passing 230 KIAS, of 10 | 10 | 9 | 8 | 5 | 0 |
+| furthest past it, kt | +3.68 | +2.56 | +1.58 | +0.57 | -0.15 |
 
-The table is on the attitude loop's re-tuned gain (`Ki_theta` 0.0318), on bob. Why
-0.05 kt (owner, 2026-12-19, "Keep 5 kt"): at 4 kt the closest seed comes within 0.001
-to 0.030 kt of the limit depending on the machine alone, over two GitHub runners, bob,
-flanders' two stacks and an Apple silicon Mac, so there "no exit" is the processor's
-rounding. At 5 kt it stays 0.15 kt under. The smaller margin would not save fuel
-either: recorded at 4 kt, the reference burns 0.14 % more on the two low holds in wind
-and the same elsewhere, and the MPC's saving over it stays at 3.0 %. On the earlier
-gain one seed passed by 0.06 kt at 4 kt, so the plain rule gave 5 kt as well.
+The table is on the holds' TECS engaging at its measured trim pitch (2026-12-27), on
+flanders; the margin was 5 kt before. Why 0.05 kt (owner, 2026-12-19, "Keep 5 kt"):
+on the earlier TECS, at 4 kt the closest seed came within 0.001 to 0.030 kt of the
+limit depending on the machine alone, over two GitHub runners, bob, flanders' two
+stacks and an Apple silicon Mac, so there "no exit" was the processor's rounding.
+Now 4 kt keeps the 0.15 kt that 5 kt kept then, and the owner's re-derivation by
+the rule (2026-12-27) gives 4 kt. On that earlier TECS a 4 kt margin saved no fuel
+either: the reference burned 0.14 % more on the two low holds in wind and the same
+elsewhere, and the MPC's saving over the reference stayed at 3.0 %. On the gain
+before it, one seed passed by 0.06 kt at 4 kt, so the plain rule gave 5 kt as well.
 
 On its assigned speed alone it paid 2.6 to 3.9 a window on the low wind holds. The
 task's assigned speed is unchanged by this: it is the reference's own set point.
@@ -1237,7 +1243,7 @@ fuel is slower. Level flight, wings level (`scripts/plane3d_review.py polar`):
 At 73.5 t the assigned speed, 231.5 kt, is 19 kt over the least-fuel speed; the
 230 KIAS maximum is 17.5 kt over it and the reference's 225 kt on a low hold 12.5 kt
 over. The assigned speed and `GREEN_DOT_CAS` do not move: the drag did not. The
-reference's margin under the maximum is still 5 kt by the no-exit rule (the same
+reference's margin under the maximum was still 5 kt by the no-exit rule (the same
 table, seed for seed).
 
 **The lowest speed the sources give.** "VLS is the lowest selectable speed for the
@@ -1307,3 +1313,31 @@ configuration.
 **Known deviations.** `specific_fuel_consumption` stays in `PlaneParams3D` as the
 constant figure of an aircraft without a law; on the A320 it is no longer read.
 Baselines of every aircraft task are out of date until the next re-record.
+
+## The aircraft v2 batch (2026-12-25)
+
+The owner's decision of 2026-12-25 on the research-grade audit: a flaw in a
+frozen task is fixed now, in a new version. What changed on the 3D aircraft:
+
+- **One wing** (every 3D task's new version; audit tasks-aircraft-9).
+  `wingspan` is the A320-233's published 34.1 m, the span `aspect_ratio`
+  (34.1^2 / 122.6 = 9.48) is taken from, in place of the A320neo's 35.8 m with
+  sharklets: the plant is the A320-233, with the A320-233's V2527E-A5 engines
+  and masses, and the roll damping and the wake were 5 % wider than the wing
+  whose lift slope the plant flies. At 230 m/s and 5 500 m the roll damping falls by
+  (34.1 / 35.8)^2 to -1.225 /s; the Dryden rolling gust grows by
+  (35.8 / 34.1)^(1/3) to 0.01375 rad/s; the wake's vortex pair closes to
+  b0 = 26.8 m (patrol/PHYSICS.md). The renderer's A320 spans 34.1 m too.
+- **Heading select below RVSM airspace** (plane3d_heading-v11; audit
+  tasks-aircraft-7). The altitude band is the ACS +-100 ft [ACS IR.III.B.S4], as
+  the hold's: the levels are below the RVSM airspace where +-65 ft applies. The
+  failure cost follows, ((12 192 - 30.48) / 30.48)^2 = 159 201. The levels start
+  at FL100: the schedule asks 290 KCAS, and 250 KIAS binds under 10 000 ft MSL
+  [14 CFR 91.117(a)], where about 1 % of the draws fell.
+- **TECS constants measured where each task flies** (audit tasks-aircraft-1).
+  The heading, circle and figure-8 experts fly `AIRLINER`, re-measured on the
+  290 KCAS band (climb limit 4.25 m/s, the full-throttle climb at 8 000 m and
+  78 t); the racetrack's flies `AIRLINER_HOLD`, measured at green dot (4.51 m/s
+  at 8 000 m and 78 t, idle sink limit 6.4 m/s at 3 000 m). The figures and the
+  method are in plane/PHYSICS.md, "The aircraft v2 batch".
+

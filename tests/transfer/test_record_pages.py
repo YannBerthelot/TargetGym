@@ -308,3 +308,67 @@ def test_a_tasks_parts_include_its_expert_and_mpc():
 def test_a_page_says_why_it_has_no_nothing_line():
     assert "has no `nothing` line" in report.section("battery")
     assert "has no `nothing` line" not in report.section("boiler_drum")
+
+
+# The owner's pick, 2026-12-28 ("Narrow it"): the ``mpc`` part takes from
+# ``scripts/record_v1.py`` only the functions the MPC line runs (``mpc``,
+# ``_builder``, ``scenario_params``), so an edit to the v1 record machinery
+# stales no transfer record, and an edit to one of those functions does.
+_SCRIPT = "scripts/record_v1.py"
+
+
+def _script_with(edit):
+    def read_script(path):
+        text = report._read_script(path)
+        return edit(text) if path == _SCRIPT else text
+
+    return read_script
+
+
+def _mpc(read_script):
+    return report.mpc_digest("glass_furnace", report._read, read_script)
+
+
+def test_the_mpc_part_ignores_the_v1_record_machinery():
+    base = _mpc(report._read_script)
+    edited = _script_with(lambda t: t + "\n\ndef record_more():\n    return 1\n")
+    assert _mpc(edited) == base
+    moved = _script_with(lambda t: t.replace("KEPT = (", "KEPT = ('extra', ", 1))
+    assert _mpc(moved) == base
+
+
+def test_the_mpc_part_moves_with_the_functions_the_mpc_line_runs():
+    base = _mpc(report._read_script)
+    for name in ("mpc", "_builder", "scenario_params"):
+        head = f"def {name}(task"
+        bump = _script_with(lambda t, h=head: t.replace(h, f"{h}_name", 1))
+        assert _mpc(bump) != base, name
+
+
+def test_the_functions_the_mpc_line_runs_reach_no_unlisted_script_name():
+    """A helper or constant of record_v1.py that the listed functions read
+    must be listed too, or an edit to it would move no stamp."""
+    import ast
+
+    tree = ast.parse(report._read_script(_SCRIPT))
+    defined = {
+        target.id if isinstance(target, ast.Name) else node.name
+        for node in tree.body
+        for target in (
+            node.targets if isinstance(node, ast.Assign)
+            else [node.target] if isinstance(node, ast.AnnAssign)
+            else [node] if isinstance(node, (ast.FunctionDef, ast.ClassDef))
+            else []
+        )
+        if isinstance(target, ast.Name) or target is node
+    }  # fmt: skip
+    listed = set(report.MPC_FUNCTIONS)
+    assert listed <= defined
+    reached = {
+        n.id
+        for node in tree.body
+        if getattr(node, "name", None) in listed
+        for n in ast.walk(node)
+        if isinstance(n, ast.Name)
+    }
+    assert reached & defined <= listed

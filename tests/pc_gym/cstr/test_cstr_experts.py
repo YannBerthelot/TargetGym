@@ -19,6 +19,10 @@ Contract, from its source and the task's record, not from the law's code:
 - Its set points are placed so that no deciding training seed of the normal
   day leaves the band (owner's rule, 2026-11-23); the gains' record names the
   seeds that did not decide.
+- A water reading below its valve's range is no valve position: in a cooling
+  loss no water flows whatever the command, and the reading falls to -41.7 %.
+  The valve loop holds the feed where it was until the reading returns (audit
+  tasks-process-5), rather than driving the feed to its top.
 """
 
 import jax
@@ -109,6 +113,18 @@ def test_a_filtered_reading_moves_part_of_the_way_each_step():
         law.params, memory, np.array([TARGET + 1.0, 310.0, 60.0, 70.0, SP]), np
     )
     assert action[0] == pytest.approx(0.2 + 0.2 * (0.5 + 0.5 * DT / 10.0), abs=1e-9)
+
+
+def test_a_cooling_loss_reading_does_not_move_the_feed():
+    law = expert()
+    obs = np.array([TARGET, 310.0, 95.0, 70.0, SP])
+    first, memory = law.step(law.params, law.init_state, obs, np)
+    # No water flows: 100 (0 - Fw_min) / (Fw_max - Fw_min) = -41.7 %.
+    lost = obs.copy()
+    lost[2] = 100.0 * (0.0 - P.Fw_min) / (P.Fw_max - P.Fw_min)
+    for _ in range(20):
+        action, memory = law.step(law.params, memory, lost, np)
+        assert float(action[1]) == pytest.approx(float(first[1]), abs=1e-12)
 
 
 def test_it_moves_the_valves_as_the_ladders_valve_position_rung_does():

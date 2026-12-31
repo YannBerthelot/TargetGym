@@ -11,6 +11,81 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Changed
 
+- **Breaking.** The process and energy v2 batch (audit of 2026-12-25). Upgrade
+  note for each task below: scores, records and the frozen `-v1` numbers do not
+  carry over; each scored task is re-recorded and frozen as `<task>-v2`, and
+  target-gym 0.9.x keeps running the `-v1` IDs.
+  - `cstr` is now `cstr-v10`, frozen as `TargetGym/cstr-v2`. The lab samples
+    conversion and feed strength once a shift (8 h), held with the lab's noise;
+    the observation gains the two readings as channels 5 and 6 (shape 5 to 7),
+    and `info["measured_reward"]` reads production from those channels. A trip's restart
+    solves established operation for the world the plant meets next, and the
+    expert's valve loop holds the feed while the water reading is below range.
+    The MPC on the observation saves +13.1 % [+4.9, +19.6] over the reference
+    (cstr-v1: +14.1 % [+10.2, +17.7]).
+  - `unstable_cstr` is now `unstable_cstr-v9`, frozen as
+    `TargetGym/unstable_cstr-v2`: a trip's restart meets the running upset and
+    the feed's wander now. The MPC's +83.0 % [+76.6, +89.1] is unchanged, as
+    neither the MPC nor the reference trips.
+  - `distillation` is now `distillation-v10`, frozen as
+    `TargetGym/distillation-v2`: the reflux gives way at the
+    drum's limits, so the condenser and column balances close and the bottoms
+    never flow backwards. Before, the bottoms ran negative on a third of the
+    flow box in the -20 % feed step and its charges turned into credits.
+    The MPC on the observation saves +6.6 % [+6.5, +6.6] over the reference
+    (distillation-v1: +6.6 % [+6.6, +6.7]).
+  - `cement_kiln` is now `cement_kiln-v7`, frozen as
+    `TargetGym/cement_kiln-v2`: the window end values the solids
+    at the design holdup, so a speed drop on the last step earns nothing.
+    Before, a 3 to 2 rpm drop there earned about EUR 314, 3.4 % of the
+    expert's window. The MPC on the observation saves +12.3 % [+6.4, +17.6]
+    over the reference; PPO +10.1 % [+5.3, +15.9] and SAC +7.3 % [+1.8,
+    +13.2] beat it with no trip.
+  - `compressor_surge` is now `compressor_surge-v6`: the surges that tripped
+    the plant no longer trip the plant's restart, and the diversion term charges the
+    metered flows.
+  - `ph_neutralization` is now `ph_neutralization-v7`: `buffer_loss` drops
+    the buffer's wander along with the buffer's flow, and the diversion term charges the
+    influent and both valves, the flows the plant meters.
+- **Breaking.** The aircraft v2 batch (audit of 2026-12-25). Upgrade note:
+  scores and records on the versions below do not carry over. `plane` and
+  `plane3d_racetrack`, the two scored aircraft tasks, are re-recorded and
+  frozen as `<task>-v2`, and target-gym 0.9.x keeps running the `-v1` IDs.
+  The MPC on the observation saves +0.3 % [+0.3, +0.4] on `TargetGym/plane-v2`
+  (plane-v1: +0.3 % [+0.3, +0.4]) and +2.9 % [+2.6, +3.2] on
+  `TargetGym/plane3d_racetrack-v2` (plane3d_racetrack-v1: +3.0 % [+2.7, +3.2]).
+  - The airliner's TECS sets take the figures ArduPilot's flight test measures
+    for each task's envelope at 73.5 t and 78 t, the trim pitch included
+    (1.96, 2.05 and 4.74 deg); before, the expert engaged at a pitch of 0, and
+    `plane` in still air left the held level by up to 37.6 m against RVSM's 19.8 m.
+    The Hornet's set keeps the earlier values.
+  - `plane-v9`, `plane_energy-v12` and `plane_sine-v8` command the schedule's
+    airspeed at the altitude read, as the 3D aircraft do.
+  - `plane_sine-v8` flies a 160 m sinusoid, where `-v7` flew 300 m: the 300 m
+    sinusoid peaked at 7.85 m/s, a climb the airframe sustains only below
+    about 6 000 m. `plane_sine-v8`'s `rho` and `c_hold` stay as measured on
+    `-v7` until the MPC that measures both works again (issue #479).
+  - `plane_energy-v12` and `plane3d_heading-v11` hold the ACS +-100 ft band,
+    the two tasks' levels being below RVSM airspace, and `scoring.SPEC_BAND` reports
+    the same band.
+  - `plane3d_heading-v11`, `plane3d_circle-v8`, `plane3d_racetrack-v12` and
+    `plane3d_figure8-v9` fly the A320-233's 34.1 m span, the span the aspect
+    ratio uses. `plane3d_racetrack`'s reference holds 4 kt under the holding
+    maximum, where 5 kt was kept before, re-derived by the no-exit rule.
+  - `wake_surf-v5` flies FL310 to FL350, each sortie under the heavier
+    aircraft's recommended maximum altitude.
+  - `patrol-v8`, `patrol_range_bearing-v8` and `formation-v7` move with the
+    scripted airliner lead's new TECS constants.
+- `hvac` is now `hvac-v7`: the office keeps a working week. Saturday and
+  Sunday are unoccupied and priced at the valley rate all day, as Spain's 2.0TD
+  tariff prices weekends (CNMC Circular 3/2020, art. 7.3). The observation's
+  price clock counts a weekend's valley hours on to Monday 08:00, so a
+  controller reads the weekend coming from the current observation fields.
+  Masking weekends raised hvac's suite room by +2.91 points [+2.09, +3.67] on
+  fresh seeds 210 to 219, a test fixed before those runs. Upgrade note: hvac
+  scores, records and the frozen `hvac-v1` numbers do not carry over; the task
+  is re-recorded and frozen as `TargetGym/hvac-v2`, whose MPC on the observation
+  saves +22.4 % [+14.3, +31.6] over the reference (hvac-v1: +20.5 %).
 - **Breaking.** `transfer.evaluate`'s `saving` is now an estimate over the
   plant family, with a Student t interval on the plants' degrees of freedom
   (`mean`, `se`, `df`, `low`, `high`), where the saving was a `(saving,
@@ -59,14 +134,26 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Added
 
-- The `confirm` extra (`pip install target-gym[confirm]`, py_ecc): the
-  transfer confirmation checks the drand round's BLS signature against
-  quicknet's public key; without the extra, `confirm` says the signature
-  went unchecked. `record_transfer.py confirm` now rebuilds the round from
-  GitHub's activity record of the claims' first push, on any branch, the
-  randomness from the relays, and the claims from the records of the
-  claims' commit, and refuses a `claims.json` that differs; `study` and
-  `merge` refuse unstamped runs without `--commit` (re-audit round 5).
+- A v1 record's expert and MPC lines carry the fingerprint of the code each
+  line ran (`"fingerprint"`). `v1.stale_lines` lists the lines whose code
+  moved since the lines were recorded. The records check fails on such a
+  line, and the results page shows the line as not current. An identity
+  proof's re-stamp carries a line's fingerprint like any other stamp. The
+  existing lines were stamped from the commits the lines were recorded at,
+  carried through the three identity proofs on file
+  (`evidence/line_stamps/`). Eight lines read stale: the MPC lines of distillation, hvac,
+  overhead_crane, plane, reactor, unstable_cstr and wind_turbine, and
+  wind_turbine's expert line.
+- The transfer confirmation guards against honest slips, not a determined
+  cheater (owner, 2026-12-28). `record_transfer.py claims` fixes the drand
+  round itself, the first round more than a day after the claims are written;
+  `beacon` needs the claims committed before the round is out and reads the
+  first relay that answers; `confirm` runs offline (`--refetch` checks the
+  stored round against a relay), refuses claims judged by changed
+  confirmation code (the claims store its digest), and logs every attempt,
+  a refusal included, in `confirmation/attempts.json`. A new attempt goes
+  into `claims-2.json`, and the results list the earlier attempts. `study`
+  and `merge` refuse unstamped runs without `--commit`.
 - `transfer.randomized(task, level=1)` draws dev-split plants inside
   `jax.jit` and `jax.vmap`, for training on randomised plants while the test
   plants stay held out; the test split's figures are labelled exploratory
@@ -122,6 +209,45 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ### Fixed
 
+- plane_sine's full-state MPC (`target_gym.plane.oracle`, the MPC
+  `measure_hold` runs) smooths each site by the width recorded under the
+  site's own name (issue 479). The widths file keeps the sites sorted, and
+  `plane_step` reads the widths in `SITE_NAMES`' order. Since 481fee80 added
+  `protection` last, every site from `separation` on took another site's
+  width, and the surface rate limit's wide width all but froze the stick
+  in the plan. The edit moves the oracle and MPC-line stamps of plane,
+  plane_energy and plane_sine. plane's v1 MPC line never runs this model
+  and takes an identity-proof re-stamp. The plan still drifts from the
+  env with the right widths, through the protection site's width (issue
+  479, open).
+- `scorecard.host_episode`, and with it a host policy's `tg.score` line and
+  `certified` value, runs each seed on the parameters `params_for_seed` makes
+  for that seed, as the compiled runner does. On compressor_surge a host
+  episode drew the machine over the whole range instead of in the seed's
+  tenth, so a host policy's seed-set value did not match the compiled path
+  seed by seed. No stored figure is edited here. The stored compressor_surge
+  MPC line (`unscored_lines`, run on the host on seeds 200 to 203) predates
+  the fix, and is recorded again below.
+- compressor_surge's observation-only MPC line (`unscored_lines`) is recorded
+  again on the fixed host path (64226138), the line's 12 episodes on bob
+  (the owner's choice, 2026-12-29). J moves from 3.40857 to 3.40878 (+0.0002,
+  about 0.003 of the line's se), and the saving stays -11.2 %, its interval
+  now [-14.9, -6.7] (was [-15.3, -5.9]). Per scenario: normal 1.1168 to
+  1.1183, slow_approach 11.5020 to 11.4976, fast_approach 12.7852 to 12.7804.
+  No episode trips. The run also differs from the old one in host (bob, not
+  flanders) and stack (JAX 0.6.2 on Python 3.13, not JAX 0.11.2 on Python
+  3.12); the reference's J moves by under 1e-7, so the stack's share is small.
+- `certified.value`, `sample` and `gap` on compressor_surge, under `mc` or
+  `rqmc` without `seeds=`, draw each episode's machine over the whole range
+  instead of in the seed's tenth (`params_for_seed`). A count off a multiple
+  of ten weighed the first tenths more than the rest. Named seeds
+  (`seeds=`, `seed_set`) keep the protocol's tenths. `scorecard.rollouts`
+  takes `seed_params=False` to run every seed on the params as given.
+  The published compressor_surge figures move: the reference's suite value
+  by 0.67 se (3.11902 to 3.11969), fast_approach by 1.4 se (12.39525 to
+  12.40866), with a larger se there (0.00974 to 0.01402), the strata's
+  variance gain lost; normal and slow_approach are unchanged. The owner
+  accepted the change and the regenerated `value_oracles.json` (2026-12-28).
 - `certified.value`, `sample` and `Evaluator` refuse a count below one
   episode with a plain message; numpy's concatenation error surfaced before.
   `certified.sample` under `auto` runs the points of the task's pick without

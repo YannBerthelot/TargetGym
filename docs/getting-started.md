@@ -15,8 +15,7 @@ uv add target-gym
     installs with `pip install "git+https://github.com/YannBerthelot/TargetGym"`.
 
 Python 3.11 through 3.14. Videos and the aircraft dashboards need
-`pip install 'target-gym[render]'`, and the check of the transfer
-confirmation's beacon signature needs `pip install 'target-gym[confirm]'`. For development, see [CONTRIBUTING](https://github.com/YannBerthelot/TargetGym/blob/main/CONTRIBUTING.md).
+`pip install 'target-gym[render]'`. For development, see [CONTRIBUTING](https://github.com/YannBerthelot/TargetGym/blob/main/CONTRIBUTING.md).
 
 ## The first seven steps
 

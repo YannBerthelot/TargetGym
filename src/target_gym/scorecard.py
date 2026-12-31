@@ -31,6 +31,7 @@ def rollouts(
     terms: bool = False,
     env=None,
     uniforms=None,
+    seed_params: bool = True,
 ) -> dict:
     """``policy``'s episodes on ``seeds`` of ``spec`` at ``params``, every seed at
     once in one compiled program; ``apart``, one seed at a time through one
@@ -53,11 +54,15 @@ def rollouts(
     ``env`` runs the episodes on that environment instead of the task's own
     (a hidden plant, ``target_gym.transfer``). ``uniforms``, ``(n, d)``, gives
     each episode's reset its row to read its draws from
-    (``certified.scripted_draws``), its steps still on their keys."""
+    (``certified.scripted_draws``), its steps still on their keys.
+
+    ``seed_params=False`` runs every seed on ``params`` as given, without the
+    plant's ``params_for_seed`` (the compressor's machine then drawn over its
+    whole range rather than in the seed's tenth)."""
     env = spec.make_env() if env is None else env
     n = len(seeds)
     T = int(params.max_steps_in_episode) if n_steps is None else int(n_steps)
-    per_seed = hasattr(env, "params_for_seed")
+    per_seed = seed_params and hasattr(env, "params_for_seed")
     p = _per_seed(env, params, seeds, False) if per_seed else params
     pa = 0 if per_seed else None
     reset_keys, step_keys = seed_keys(seeds, T)
@@ -223,10 +228,15 @@ def host_episode(spec, params, policy, seed, env=None, checkpoint=None) -> dict:
     reward term's mean a step over the scored window, and the edge charge where
     the task has one, which add up to the cost. ``env`` runs that environment
     instead of the task's own (a hidden plant). ``checkpoint`` keeps the run, so
-    that a killed run resumes (``benchmark.run_policy``)."""
+    that a killed run resumes (``benchmark.run_policy``). The episode runs the
+    parameters the plant's ``params_for_seed`` makes for ``seed``
+    (``benchmark.seed_params``), as the compiled runner does, so a seed names
+    the same episode on both paths."""
     from target_gym import eval as E
     from target_gym.api import as_policy
+    from target_gym.benchmark import seed_params
 
+    params = seed_params(spec.make_env() if env is None else env, params, int(seed))
     own = as_policy(policy)
     if callable(getattr(own, "reset", None)):
         own.reset()
@@ -399,18 +409,15 @@ def _v1_lines(name: str) -> dict:
         "current": rec["parts"] == v1.manifest(name)["parts"],
         "J": {line: got[line]["J"] for line in v1.LINES if line in got},
     }
-    recorded = [line for line in v1.ROOM_LINES if line in got]
-    if not recorded:
+    best = v1.room_line(rec)
+    if best is None:
         return {**out, "room": charter.NOT_MEASURED, "room_by_scenario": {}}
-    best = max(recorded, key=lambda line: got[line]["saving"])
     return {
         **out,
         "room": got[best]["saving"],
         "room_ci": list(got[best]["saving_ci"]),
         "room_line": best,
-        "room_by_scenario": {
-            r["scenario"]: r["saving"] for r in got[best]["scenarios"]
-        },
+        "room_by_scenario": v1.room_by_scenario(rec),
     }
 
 

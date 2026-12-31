@@ -26,7 +26,7 @@ import jax.numpy as jnp
 from jax.tree_util import Partial as partial
 
 from target_gym.integration import integrate_dynamics
-from target_gym.oracles.controller import Oracle, TaskModel, raw_of
+from target_gym.oracles.controller import Oracle, TaskModel, raw_of, widths_row
 from target_gym.oracles.shooting import Hinge, Limit
 from target_gym.plane import oracle_model as om
 from target_gym.plane.dynamics import (
@@ -177,11 +177,15 @@ def plane_model(env, p) -> TaskModel:
     assert float(p.tracking_exponent) == 2.0
     price = float(trip_cost(p))
     method = env.integration_method
+    # The Oracle hands the widths in the widths file's order, which is sorted;
+    # ``plane_step`` reads them in ``SITE_NAMES``' order (issue 479).
+    recorded = list(widths_row(env.registry_name)["sites"])
+    by_name = jnp.asarray([recorded.index(n) for n in om.SITE_NAMES])
 
     def step(d, x, u, t):
         base, start, gust = d["task"]
         x1, (loads, eas, mach, guards) = plane_step(
-            p, x, u, t, gust, method, d["widths"]
+            p, x, u, t, gust, method, d["widths"][by_name]
         )
         target = commanded_altitude(base, start + t + 1, p)
         cost = ((target - x1[0]) / p.e_floor) ** 2

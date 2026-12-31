@@ -46,6 +46,8 @@ import pathlib
 __all__ = ["FrozenTaskChanged", "NotReady", "changes", "freeze", "frozen", "gym_id"]
 __all__ += ["make", "path", "superseded", "TaskRetired"]
 __all__ += ["manifest", "ready", "record", "register", "scenario_names", "LINES"]
+__all__ += ["room_by_scenario", "room_line", "with_room"]
+__all__ += ["line_fingerprints", "stale_lines", "LINE_CODE"]
 
 NAMESPACE = "TargetGym"
 MANIFESTS = pathlib.Path(__file__).resolve().parent / "data" / "v1"
@@ -59,6 +61,10 @@ UNSCORED = MANIFESTS.parent / "unscored_lines"
 LINES = ("nothing", "expert", "mpc", "ppo", "sac")
 #: The lines item 5's room may come from: the MPC or a learned agent.
 ROOM_LINES = ("mpc", "ppo", "sac")
+#: The lines that run code of their own beyond the task's parts, and the
+#: fingerprint of that code (``provenance``), stamped on the line when it is
+#: recorded (``"fingerprint"``; owner, 2026-12-27, "Stamp the record lines").
+LINE_CODE = {"expert": "expert_fingerprint", "mpc": "mpc_line_fingerprint"}
 #: The frozen reference's keys that decide its actions; the rest describe the
 #: run that froze it.
 _REFERENCE_KEYS = ("task", "kind", "rung", "law", "params", "stamp", "expert")
@@ -223,6 +229,57 @@ def record(task: str, root: pathlib.Path = RECORDS) -> dict | None:
     """``task``'s v1 record, None if it has none."""
     path = pathlib.Path(root) / f"{task}.json"
     return json.loads(path.read_text()) if path.is_file() else None
+
+
+def line_fingerprints(task: str) -> dict[str, str]:
+    """The tree's fingerprint of each :data:`LINE_CODE` line's code for ``task``,
+    by line."""
+    from target_gym import provenance, registry
+
+    spec = registry.get(task)
+    return {line: getattr(provenance, name)(spec) for line, name in LINE_CODE.items()}
+
+
+def stale_lines(rec: dict, fingerprints: dict) -> list[str]:
+    """The lines of ``rec`` whose code moved since they were recorded: each line
+    of ``fingerprints`` (:func:`line_fingerprints`) whose stamp is another, or
+    which carries none. A stale line is recorded again, or re-stamped by an
+    identity proof (``scripts/prove_identity.py``)."""
+    lines = rec.get("lines", {})
+    return sorted(
+        line
+        for line in lines
+        if line in fingerprints and lines[line].get("fingerprint") != fingerprints[line]
+    )
+
+
+def room_line(rec: dict) -> str | None:
+    """The line of ``rec`` that sets the task's room: the best saving of its
+    ``ROOM_LINES`` (the MPC's and the learned agents'), or None with none."""
+    got = rec.get("lines", {})
+    recorded = [line for line in ROOM_LINES if line in got]
+    return max(recorded, key=lambda line: got[line]["saving"]) if recorded else None
+
+
+def room_by_scenario(rec: dict) -> dict:
+    """``{scenario: room}``: the room line's saving on each scenario, or ``{}``
+    with no room line (:func:`room_line`)."""
+    best = room_line(rec)
+    if best is None:
+        return {}
+    return {r["scenario"]: r["saving"] for r in rec["lines"][best]["scenarios"]}
+
+
+def with_room(rec: dict) -> dict:
+    """``rec`` with every line's per-scenario ``room`` set to
+    :func:`room_by_scenario`, so each line of one record reads the same room."""
+    from target_gym import charter
+
+    room = room_by_scenario(rec)
+    for got in rec.get("lines", {}).values():
+        for row in got.get("scenarios", ()):
+            row["room"] = room.get(row["scenario"], charter.NOT_MEASURED)
+    return rec
 
 
 def ready(rec: dict | None, parts: dict) -> list[str]:

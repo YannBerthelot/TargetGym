@@ -222,10 +222,12 @@ def _learned_lines() -> dict[str, list[str]]:
     ppo = plane["lines"]["ppo"]
     crashed = sum(row["policy_trips"] for row in ppo["scenarios"])
     episodes = ppo["training"]["runs"] * len(plane["seeds"]) * len(ppo["scenarios"])
-    assert (crashed, episodes) == (415, 2700), (crashed, episodes)
+    # plane-v2 (owner, 2026-12-30, "Approve"); plane-v1 crashed in 415.
+    assert (crashed, episodes) == (179, 2700), (crashed, episodes)
     runs = v1.record("unstable_cstr")["lines"]["ppo"]["run_savings"]
     (saving, alike), _ = collections.Counter(round(s, 3) for s in runs).most_common(2)
-    assert (alike, len(runs), round(1 - saving)) == (22, 30, 124), (alike, saving)
+    # unstable_cstr-v2 (owner, 2026-12-31, "Approve"); unstable_cstr-v1: 22.
+    assert (alike, len(runs), round(1 - saving)) == (14, 30, 124), (alike, saving)
     about = "200,000 steps"  # "about": 204,800 within 3 %
     exact = "204,800 steps"
     return {

@@ -8,7 +8,10 @@ the code:
 - ``gamma``, ``psi`` and ``lead.psi`` are worked out from the velocities read, so
   they carry no noise of their own, and their scatter is ``0.03 m/s / V``.
 - Path and slot errors are computed from the readings behind them.
-- Setpoints, slot geometry and the turn schedule stay exact.
+- Setpoints, slot geometry and the turn schedule stay exact. The commanded
+  airspeed is the schedule at the altitude read, the 3D aircraft's from the
+  start and the 2D aircraft's since plane-v2 (audit tasks-aircraft-8, owner
+  2026-12-25), so it says no more of the altitude than the altimeter does.
 - ``sensor_noise_scale = 0`` gives the stored state, whatever it holds.
 - ``patrol_range_bearing`` reads the lead as ADS-B In does (the owner,
   2026-12-08, "Design on ADS-B too"): the lead's GNSS fix, 0.27 m as
@@ -110,9 +113,9 @@ SEATS = {
 #: Channels that must never move: setpoints, slot geometry, the turn rate and
 #: the constant-zero targets.
 EXACT = {
-    "plane": (6, 9),
-    "plane_energy": (6, 9),
-    "plane_sine": (6, 9),
+    "plane": (6,),
+    "plane_energy": (6,),
+    "plane_sine": (6,),
     "plane3d_heading": (10, 11),
     "plane3d_circle": (10, 13),
     "plane3d_racetrack": (10, 13, 14),
@@ -254,6 +257,24 @@ def test_setpoints_stay_exact(name):
         np.testing.assert_array_equal(
             draws[:, channel].astype(np.float32), true[:, channel].astype(np.float32)
         )
+
+
+@pytest.mark.parametrize("name", ["plane", "plane_energy", "plane_sine"])
+def test_the_2d_commanded_airspeed_says_no_more_of_the_altitude_than_the_altimeter(
+    name,
+):
+    """Two plant states 0.1 m apart, drawn with the same noise: where they read
+    the same altitude they show the same commanded airspeed. Worked out on the
+    true altitude it would differ by 0.1 m x 0.0034 (m/s)/m on the M 0.78
+    schedule at FL330 (0.0050 at 290 KCAS and 5 000 m), about 20 float32 steps
+    at 230 m/s. The draws read alike about 2 in 3 times: 0.1 m of a 1 ft step."""
+    env, params, state, _ = _task(name)
+    low = _read(env, state, params)
+    high = _read(env, state.replace(z=state.z + 0.1), params)
+    z, target = SEATS[name][0]["z"], env.obs_index["target_speed"]
+    alike = low[:, z] == high[:, z]
+    assert alike.sum() > N_DRAWS // 2
+    np.testing.assert_array_equal(low[alike, target], high[alike, target])
 
 
 # ---------------------------------------------------------------------------

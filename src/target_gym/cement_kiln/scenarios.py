@@ -36,7 +36,11 @@ def cement_kiln_evaluation() -> dict:
     off-spec clinker to the next window. Charged one way only, a window that ends
     fuller than it started would let a short cut burn the surplus for free (up to
     0.5 % of a window). Both ways, a cut keeps only the coal whose heat the kiln
-    would not have stored, EUR 0.3 to 6.4 a window (under 0.1 %).
+    would not have stored, EUR 0.3 to 6.4 a window (under 0.1 %). The solids are
+    valued at the design holdup, so a speed or feed move on the last step earns
+    nothing; before cement_kiln env version 7 the holdup followed the last
+    command, and a 3 to 2 rpm drop on the last step earned about EUR 314, 3.4 %
+    of the expert's window (audit tasks-energy-1).
 
     The burn-in (120 steps, about two transport delays) is there because the
     reset lines the kiln out at its nominal fuel, 1.72 % free lime, whatever the

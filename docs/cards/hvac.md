@@ -1,6 +1,6 @@
 # Building HVAC: the task card
 
-Frozen as `TargetGym/hvac-v1` on 2026-11-28 at commit `a060e1ff91` (development stamp hvac-dev6).
+Frozen as `TargetGym/hvac-v2` on 2026-12-28 at commit `ba67e49f14` (development stamp hvac-dev7).
 
 ## The job
 
@@ -22,23 +22,23 @@ The cost is in EUR, averaged over steps 288 to 960 of each episode, charged once
 
 The reference is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `847ed54820` (hvac-dev6). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds) and of 900 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `d00fe0bfc7` (hvac-dev7). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.007041. The Trips column counts the episodes in which a line tripped at least once, of 30 for a line on every seed (3 scenarios of 10 seeds), of 12 for MPC on the observation (its 4 seeds) and of 900 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (EUR a step) | Saving | Interval | `normal` | `shoulder_season` | `cold_snap` | Trips |
 |---|---|---|---|---|---|---|---|
-| Doing nothing (actuators held) | 0.009073 | -34.2 % | [-69.4 %, +2.3 %] | -37.3 % | -38.3 % | -23.7 % | 0 |
-| Expert (the frozen reference) | 0.006759 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 0.005374 | +20.5 % | [+16.5 %, +24.4 %] | +18.8 % | +47.8 % | +9.7 % | 0 |
-| PPO, 30 runs | 2.299 | -33,913.7 % | [-50,824.2 %, -19,299.1 %] | -4,856.8 % | -204,280.9 % | -17,007.1 % | 0 |
-| SAC, 30 runs | 0.08043 | -1,089.9 % | [-2,244.7 %, -396.9 %] | -18.7 % | -6,615.6 % | -889.6 % | 0 |
+| Doing nothing (actuators held) | 0.009306 | -29.1 % | [-67.6 %, +11.1 %] | -26.5 % | -55.2 % | -18.4 % | 0 |
+| Expert (the frozen reference) | 0.007208 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | 0 |
+| MPC on the observation | 0.005466 (seeds 200 to 203) | +22.4 % | [+14.3 %, +31.6 %] | +19.7 % | +45.1 % | +14.4 % | 0 |
+| PPO, 30 runs | 0.8601 | -11,832.6 % | [-16,447.5 %, -8,476.6 %] | -8,334.4 % | -18,064.0 % | -17,625.4 % | 0 |
+| SAC, 30 runs | 1.168 | -16,105.1 % | [-29,738.9 %, -5,221.7 %] | -5,324.3 % | -82,245.3 % | -1,220.3 % | 0 |
 
-PPO trained 30 runs of 204,800 steps in 188 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+PPO trained 30 runs of 204,800 steps in 312.2 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
 
-SAC trained 30 runs of 204,800 steps in 10303.7 s on 32 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+SAC trained 30 runs of 204,800 steps in 14524.3 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
 
-The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
+PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.998958, by section 6's rule of the RL protocol, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.998958, by section 6's rule of the RL protocol, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
 
-The record does not name the Python and the JAX its lines ran on.
+The lines were recorded on Python 3.13.18 and JAX 0.6.2 (PPO, 30 runs: Python 3.14.10 and JAX 0.11.2; SAC, 30 runs: Python 3.14.10 and JAX 0.11.2).
 
 The room, the best line's saving over the reference, is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
@@ -72,5 +72,5 @@ The room, the best line's saving over the reference, is an upper bound on what a
 import gymnasium
 import target_gym
 
-env = gymnasium.make("TargetGym/hvac-v1")
+env = gymnasium.make("TargetGym/hvac-v2")
 ```

@@ -13,10 +13,10 @@ env, params = tg.make("cstr")
 | | |
 |---|---|
 | Action space | `Box((2,))`, all actions in [-1, 1] |
-| Observation space | `Box((5,))` |
+| Observation space | `Box((7,))` |
 | Tracked variable(s) | T (K) |
 | Episode length | 960 steps of 15 s (4 h) |
-| Cite as | `TargetGym/cstr-v1`, with the package version |
+| Cite as | `TargetGym/cstr-v2`, with the package version |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/pc_gym/cstr/PHYSICS.md) |
 
@@ -32,15 +32,17 @@ actuator range inside the environment.
 
 ## Observation space
 
-5 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[0]` against `obs[4]`.
+7 values in the plant's own units. The space declares no bounds (it spans the float32 range), so scale them before training. The reward scores `obs[0]` against `obs[4]`.
 
 | # | meaning |
 |---|---|
 | 0 | `T`, reactor temperature (K) |
 | 1 | `T_j`, jacket temperature (K), 2 min late |
-| 2 | cooling water flow, percent of its 40 to 136 g/s range |
+| 2 | cooling water flow, percent of its 40 to 136 g/s range; -41.7 % in a cooling loss, when no water flows |
 | 3 | feed flow, percent of its 40 to 110 g/s range |
 | 4 | reactor temperature setpoint (K) |
+| 5 | the lab's last sample of the reactor's C_a (mol/L), once a shift, held |
+| 6 | the lab's last sample of the feed's strength (mol/L), once a shift, held |
 
 ## Rewards
 
@@ -60,7 +62,7 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 ## Starting state
 
-`reset` samples the initial condition and the target; state has 15 fields.
+`reset` samples the initial condition and the target; state has 17 fields.
 
 ## Episode end
 
@@ -72,25 +74,25 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The reference is the reference ladder's `pi` rung, frozen as data: the ladder keeps the cheapest rung on its seeds, so its cost picked it. It differs from the shipped expert, `tg.make_expert`; on this card, "expert" names the reference.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `f754ba6973` (cstr-dev8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `33215a9cd3` (cstr-dev10). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 0.3397. The Trips column counts the episodes in which a line tripped at least once, of 50 for a line on every seed (5 scenarios of 10 seeds), of 20 for MPC on the observation (its 4 seeds) and of 1500 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (shares of a step's nameplate production a step) | Saving | Interval | `normal` | `setpoint_move` | `catalyst_loss` | `feed_buildup` | `cooling_loss` | Trips |
 |---|---|---|---|---|---|---|---|---|---|
 | Doing nothing (actuators held) | 0.5083 | -51.7 % | [-76.4 %, -29.5 %] | -77.4 % | -65.2 % | -6.8 % | +0.1 % | -6.2 % | 0 |
 | Expert (the frozen reference) | 0.3352 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 0.2878 | +14.1 % | [+10.2 %, +17.7 %] | +0.7 % | +7.8 % | +48.9 % | +28.4 % | +27.2 % | 0 |
-| PPO, 30 runs | 0.8127 | -142.5 % | [-158.5 %, -129.0 %] | -188.6 % | -199.9 % | -49.3 % | -38.1 % | -70.3 % | 15 |
-| SAC, 30 runs | 0.6693 | -99.7 % | [-124.8 %, -72.5 %] | -134.1 % | -109.5 % | -30.3 % | -46.2 % | -49.3 % | 31 |
+| MPC on the observation | 0.2952 (seeds 200 to 203) | +13.1 % | [+4.9 %, +19.6 %] | +0.6 % | +7.5 % | +47.1 % | +26.9 % | +26.7 % | 0 |
+| PPO, 30 runs | 64.72 | -19,210.2 % | [-49,027.2 %, -117.1 %] | -23,241.6 % | -24,011.7 % | -11,200.6 % | -9,970.3 % | -12,966.7 % | 128 |
+| SAC, 30 runs | 32.68 | -9,651.4 % | [-30,424.0 %, -94.9 %] | -11,687.7 % | -12,058.1 % | -5,597.3 % | -5,009.1 % | -6,504.3 % | 89 |
 
-PPO trained 30 runs of 204,800 steps in 95.4 s on 48 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+PPO trained 30 runs of 204,800 steps in 178.6 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
 
-SAC trained 30 runs of 204,800 steps in 21934.4 s on 48 cores (cpu, JAX 0.11.2, ajax 0.5.0).
+SAC trained 30 runs of 204,800 steps in 14449.9 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
 
-The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
+PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
 
-The record does not name the Python and the JAX its lines ran on.
+The lines were recorded on Python 3.13.18 and JAX 0.6.2 (PPO, 30 runs: Python 3.14.10 and JAX 0.11.2; SAC, 30 runs: Python 3.14.10 and JAX 0.11.2).
 
-The room, the best line's saving over the expert, is +14.1 % [+10.2 %, +17.7 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
+The room, the best line's saving over the expert, is +13.1 % [+4.9 %, +19.6 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 
 The [task card](../cards/cstr.md) also gives the prices and what the task does not model.
 
