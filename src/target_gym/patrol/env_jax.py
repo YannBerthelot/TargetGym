@@ -292,6 +292,21 @@ class _PlanePatrolBase(
             )
             for seat in (0, 1)
         )
+        # An airliner pair cruises under the heavier aircraft's recommended
+        # maximum altitude (``WakeSurfParams.ceiling_levels``): the level drawn
+        # in the band is moved into the part of it under that ceiling. The
+        # Hornet's band has no such ceiling in it.
+        if getattr(params, "ceiling_levels", None) is not None:
+            low, high = params.target_altitude_range
+            top = jnp.minimum(
+                high,
+                jnp.interp(
+                    jnp.maximum(lead_mass, follower_mass),
+                    jnp.asarray(params.ceiling_masses),
+                    jnp.asarray(params.ceiling_levels),
+                ),
+            )
+            lead_alt = low + (lead_alt - low) * (top - low) / (high - low)
         speed = lead_cruise_speed(lead_alt, params)
         lead = make_cruise_state(
             x=0.0,

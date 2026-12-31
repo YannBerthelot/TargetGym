@@ -157,8 +157,8 @@ published for these only.
 | [`distillation`](docs/environments/distillation.md) | A 40-tray binary column held on spec with the least boilup | `TargetGym/distillation-v1` | [card](docs/cards/distillation.md) | +6.6 % |
 | [`glass_furnace`](docs/environments/glass_furnace.md) | A 500 t/day float furnace keeping its glass fined on the least gas | `TargetGym/glass_furnace-v1` | [card](docs/cards/glass_furnace.md) | +2.4 % |
 | [`overhead_crane`](docs/environments/overhead_crane.md) | A 30-ton bridge crane landing its load steady on the spot | `TargetGym/overhead_crane-v1` | [card](docs/cards/overhead_crane.md) | +17.3 % |
-| [`plane3d_racetrack`](docs/environments/plane3d_racetrack.md) | An A320 holding over a fix on the least fuel | `TargetGym/plane3d_racetrack-v1` | [card](docs/cards/plane3d_racetrack.md) | +3.0 % |
-| [`plane`](docs/environments/plane.md) | An A320 holding its cruise level and speed for the least fuel and time | `TargetGym/plane-v1` | [card](docs/cards/plane.md) | +0.3 % |
+| [`plane3d_racetrack`](docs/environments/plane3d_racetrack.md) | An A320 holding over a fix on the least fuel | `TargetGym/plane3d_racetrack-v2` | [card](docs/cards/plane3d_racetrack.md) | +2.9 % |
+| [`plane`](docs/environments/plane.md) | An A320 holding its cruise level and speed for the least fuel and time | `TargetGym/plane-v2` | [card](docs/cards/plane.md) | +0.3 % |
 | [`cement_kiln`](docs/environments/cement_kiln.md) | A 3000 t/day rotary kiln held under the day's free-lime limit with the least coal | `TargetGym/cement_kiln-v1` | [card](docs/cards/cement_kiln.md) | +12.3 % |
 | [`unstable_cstr`](docs/environments/unstable_cstr.md) | An LDPE autoclave held at its unstable operating point, its polymer kept on grade | `TargetGym/unstable_cstr-v1` | [card](docs/cards/unstable_cstr.md) | +83.0 % |
 

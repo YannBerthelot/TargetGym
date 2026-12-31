@@ -1,0 +1,5 @@
+{
+  "fingerprint": "6a67cee786344ab5",
+  "note": "Unreleased (not in 0.9.0), re-stamped in place on fix/aircraft-v2: the scripted airliner lead engages at the flight test's trim pitch, 2.05 deg, as AIRLINER_CRUISE does; it took the Hornet's 0 before",
+  "stamped": "2026-12-29T18:38:37+00:00"
+}

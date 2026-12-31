@@ -34,7 +34,6 @@ from target_gym.plane.env import (
     compute_reward_terms,
     get_obs,
     stored_value,
-    target_airspeed,
     wind_on,
 )
 
@@ -453,17 +452,13 @@ class Airplane2D(
         return obs
 
     def get_obs(self, state: PlaneState, params: PlaneParams = None):
-        """The readings (``_read``), with the commanded airspeed exact: it is
-        ATC's assignment at the aircraft's height, a setpoint, not a reading,
-        so it is worked out on the true state rather than the altitude read
-        (PHYSICS.md, readings)."""
-        params = self.default_params if params is None else params
-        obs = self._read(state, params)
-        command = target_airspeed(state, params)
-        return obs.at[self.obs_index["target_speed"]].set(command)
+        """The readings (``_read``). The commanded airspeed is ATC's schedule
+        at the altitude read, as the 3D aircraft's: worked out on the true
+        altitude it told the altitude to a few millimetres past the altimeter
+        (plane-v2, audit tasks-aircraft-8; PHYSICS.md, readings)."""
+        return self._read(state, params)
 
-    # ``true_obs`` reads the plant here. With no instrument in the way the
-    # observation's commanded airspeed is that exact one already.
+    # ``true_obs`` reads the plant here.
     get_obs.__wrapped__ = _read.__wrapped__
 
     def render(self, screen, state: PlaneState, params: PlaneParams, frames, clock):
@@ -516,7 +511,10 @@ class PlaneEnergy(Airplane2D):
 
     @property
     def default_params(self) -> PlaneParams:
-        band = 65.0 * 0.3048  # +-65 ft [RVSM A.4.1.4]
+        # +-100 ft, the ACS altitude tolerance [ACS IR.III.B.S4]: the levels
+        # are below the RVSM airspace where +-65 ft applies (audit
+        # tasks-aircraft-7, 2026-12-25).
+        band = 100.0 * 0.3048
         return PlaneParams(
             # Six 300 s clearances (``clearance_period``).
             max_steps_in_episode=1800,
@@ -524,6 +522,10 @@ class PlaneEnergy(Airplane2D):
             # The clearances span +2 000 to -1 000 ft about the start, so it
             # starts where they stay inside 3 000 to 8 000 m (ours).
             target_altitude_range=(3_400.0, 7_300.0),
+            # The light zone's sharp-edged gust load at the middle level,
+            # 5 350 m, on the airplane's own lift slope, 6.21 /rad at M 0.602,
+            # as plane's at FL330 (PHYSICS.md, scenarios).
+            turbulence_sigma=0.562,
             e_floor=band,
             e_tol=band,
             speed_band_cost=True,
@@ -575,17 +577,21 @@ class PlaneSine(Airplane2D):
     def default_params(self) -> PlaneParams:
         # The scored configuration. 480 steps is two periods of the 240 s sinusoid: the
         # first sheds the initial transient, the second is what a bandwidth probe reads.
-        # The amplitude sets the peak vertical rate 2*pi*A/T: 300 m gives 7.9 m/s,
-        # inside the 14.6 m/s best sustained climb, so the closed loop limits the
-        # response, not actuator saturation. ``c_hold`` is the PID's hold-phase airspeed
+        # The amplitude sets the peak vertical rate 2*pi*A/T: 160 m gives 4.19 m/s,
+        # under the 4.26 m/s full throttle climbs at 8 000 m and 78 t, so the
+        # closed loop limits the response, not the throttle (plane_sine-v8;
+        # owner, 2026-12-27: 300 m asked 7.85 m/s, which the airframe sustains
+        # only below about 6 000 m). ``c_hold`` is the PID's hold-phase airspeed
         # deviation on the sinusoid. ``e_floor`` is within 1.5x of the 1 m barometric
         # resolution. rho is the oracle's lowest per-seed hold, 0.5285 m, in floor units
-        # (`scripts/measure_hold.py`).
+        # (`scripts/measure_hold.py`). Both were measured on the 300 m sinusoid
+        # of -v7 and kept in -v8 until the MPC that measures rho works again
+        # (issue #479; owner, 2026-12-29).
         rho = (0.5285 / 1.26) ** 2
         return PlaneParams(
             max_steps_in_episode=480,
             target_pattern=3,
-            target_amplitude=300.0,
+            target_amplitude=160.0,
             target_period=240.0,
             c_hold=8.15,
             e_floor=1.26,

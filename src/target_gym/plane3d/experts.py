@@ -22,6 +22,7 @@ from target_gym.plane.dynamics import (
 )
 from target_gym.plane.experts_tecs import (
     AIRLINER,
+    AIRLINER_HOLD,
     TECSParams,
     TECSState,
     tecs_step,
@@ -397,9 +398,11 @@ _AMENDED = Plane3DGuidanceParams(max_bank_rad=float(np.deg2rad(30.0)), v_min_eas
 # The hold's reference rests on a priced limit where green dot is at or over the
 # maximum holding airspeed (73 t and above on a low hold). The margin is the
 # smallest on a 1 kt grid that keeps the speed at least 0.05 kt under the limit
-# on every nominal seed, 100 to 109, in the normal day: 5 kt (plane3d/PHYSICS.md;
-# ``scripts/plane3d_review.py backoff``).
-_HOLD = _AMENDED.replace(cap_margin=5.0 * 1852.0 / 3600.0)
+# on every nominal seed, 100 to 109, in the normal day: 4 kt since the holds' TECS
+# engages at its trim pitch (2026-12-27; 5 kt before) (plane3d/PHYSICS.md;
+# ``scripts/plane3d_review.py backoff``). Its TECS flies the holds' own
+# constants (``experts_tecs.AIRLINER_HOLD``).
+_HOLD = _AMENDED.replace(cap_margin=4.0 * 1852.0 / 3600.0, tecs=AIRLINER_HOLD)
 # The figure-8 flies the shared TECS tune: a faster, better damped TECS
 # oscillated +-25 m about the path on master's pitch loop. Its lobe tips are
 # flown with a quarter of the bank in hand.

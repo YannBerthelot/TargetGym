@@ -16,7 +16,7 @@ env, params = tg.make("plane")
 | Observation space | `Box((12,))` |
 | Tracked variable(s) | altitude (m) |
 | Episode length | 1800 steps of 1 s (30 min) |
-| Cite as | `TargetGym/plane-v1`, with the package version |
+| Cite as | `TargetGym/plane-v2`, with the package version |
 | Status | Scored |
 | Physics | [contract](https://github.com/YannBerthelot/TargetGym/blob/main/src/target_gym/plane/PHYSICS.md) |
 
@@ -79,23 +79,23 @@ See [Reward shaping](../reward-shaping.md) for how each cost is built.
 
 The reference is the task's shipped expert, `tg.make_expert`, frozen as data.
 
-Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `bb821a4d42` (plane-dev8). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 1.011. The Trips column counts the episodes in which a line tripped at least once, of 90 for a line on every seed (9 scenarios of 10 seeds), of 36 for MPC on the observation (its 4 seeds) and of 2700 for PPO and SAC (30 runs on every seed).
+Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `34a6f6b816` (plane-dev9). The interval is 95 %, over seeds, and over runs too for the learned agents. A scenario's column is the line's saving on that scenario alone. MPC on the observation ran on seeds 200 to 203 of each scenario alone, against the expert on the same windows. There the expert's J is 1.011. The Trips column counts the episodes in which a line tripped at least once, of 90 for a line on every seed (9 scenarios of 10 seeds), of 36 for MPC on the observation (its 4 seeds) and of 2700 for PPO and SAC (30 runs on every seed).
 
 | Baseline | J (seconds of the reference cruise's fuel and time a step) | Saving | Interval | `normal` | `calm` | `heavy_high` | `light_low` | `worst_zone` | `long_zone` | `wave_downdraft` | `wave_headwind_loss` | `severe_zone` | Trips |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Doing nothing (actuators held) | 4.401 | -337.3 % | [-442.5 %, -232.3 %] | -311.4 % | -289.7 % | -299.9 % | -368.2 % | -624.0 % | -340.9 % | -1,046.1 % | -821.8 % | -4,802.6 % | 0 |
+| Doing nothing (actuators held) | 4.401 | -337.2 % | [-442.4 %, -232.3 %] | -311.3 % | -289.7 % | -299.8 % | -368.2 % | -623.8 % | -340.7 % | -1,045.9 % | -821.4 % | -4,064.2 % | 0 |
 | Expert (the frozen reference) | 1.006 | +0.0 % | [+0.0 %, +0.0 %] | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | +0.0 % | 0 |
-| MPC on the observation | 1.008 (seeds 200 to 203) | +0.3 % | [+0.3 %, +0.4 %] | +0.3 % | +0.3 % | +0.5 % | +0.1 % | +0.3 % | +0.3 % | +0.3 % | +0.2 % | +9.9 % | 0 |
-| PPO, 30 runs | 3.937e+05 | -39,125,195.3 % | [-73,646,186.9 %, -11,910,474.6 %] | -36,588,827.0 % | -36,601,520.3 % | -30,610,320.6 % | -78,938,624.9 % | -35,548,834.8 % | -37,353,370.0 % | -36,360,488.9 % | -35,720,084.2 % | -24,654,716.2 % | 415 |
-| SAC, 30 runs | 5351 | -531,644.2 % | [-1,285,638.1 %, -157,513.7 %] | -428,331.0 % | -432,312.2 % | -1,341,775.5 % | -774,500.1 % | -424,476.3 % | -426,602.7 % | -922,063.6 % | -671,536.0 % | -1,024,846.0 % | 11 |
+| MPC on the observation | 1.008 (seeds 200 to 203) | +0.3 % | [+0.3 %, +0.4 %] | +0.4 % | +0.3 % | +0.5 % | +0.1 % | +0.4 % | +0.3 % | +0.4 % | +0.2 % | +21.0 % | 0 |
+| PPO, 30 runs | 1.89e+05 | -18,778,235.1 % | [-45,205,555.6 %, -99,983.0 %] | -17,411,941.0 % | -19,696,213.7 % | -14,665,751.1 % | -30,268,920.7 % | -13,872,822.3 % | -18,157,707.6 % | -16,804,098.0 % | -18,229,652.2 % | -5,325,277.1 % | 179 |
+| SAC, 30 runs | 54.06 | -5,271.2 % | [-8,324.0 %, -2,907.4 %] | -5,191.9 % | -5,106.9 % | -3,064.3 % | -7,671.2 % | -6,557.4 % | -5,012.2 % | -5,880.3 % | -5,575.5 % | -162,152.7 % | 1 |
 
-PPO trained 30 runs of 204,800 steps in 374.8 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+PPO trained 30 runs of 204,800 steps in 2667.3 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
 
-SAC trained 30 runs of 204,800 steps in 13206 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.5.0).
+SAC trained 30 runs of 204,800 steps in 17059.7 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
 
-The PPO and SAC lines are a preliminary slice, not a protocol result: they trained on the measured reward but on `tg.make`'s single default configuration rather than the score's scenario mix, over whole episodes with no edge charge, at gamma 0.99 on agent seeds 0 to 29. PPO normalised observations and rewards; SAC normalised neither.
+PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
 
-Every line was recorded on Python 3.14.10 and JAX 0.11.2.
+The lines were recorded on Python 3.13.18 and JAX 0.6.2 (PPO, 30 runs: Python 3.14.10 and JAX 0.11.2; SAC, 30 runs: Python 3.14.10 and JAX 0.11.2).
 
 The room, the best line's saving over the expert, is +0.3 % [+0.3 %, +0.4 %], from the MPC on the observation line. It is an upper bound on what a deployed controller would gain: the MPC plans on the task's own model, estimating only the state, and no plant's controller has its model exact.
 

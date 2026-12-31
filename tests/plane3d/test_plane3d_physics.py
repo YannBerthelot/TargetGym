@@ -11,6 +11,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from target_gym.patrol.env import WakeSurfParams
 from target_gym.plane3d.env import PlaneParams3D
 from target_gym.registry import REGISTRY
 
@@ -33,8 +34,17 @@ def test_roll_damping_is_in_the_transport_aircraft_range(params):
 
 
 def test_wingspan_matches_the_reference_airframe(params):
-    """A320neo with sharklets."""
-    assert params.wingspan == pytest.approx(35.8, rel=0.02)
+    """The A320-233's published span, 34.1 m: the airframe of the plant's
+    engines and mass (audit tasks-aircraft-9, owner 2026-12-25)."""
+    assert params.wingspan == pytest.approx(34.1, rel=0.02)
+
+
+@pytest.mark.parametrize("make", [PlaneParams3D, WakeSurfParams])
+def test_the_span_and_the_aspect_ratio_describe_one_wing(make):
+    """The span the roll damping and the wake use is the span the lift slope's
+    aspect ratio comes from: A = b^2 / S = 34.1^2 / 122.6 = 9.485."""
+    p = make()
+    assert p.aspect_ratio == pytest.approx(p.wingspan**2 / p.wings_surface, rel=1e-3)
 
 
 def test_aileron_moment_arm_is_inside_the_semi_span(params):
@@ -184,9 +194,9 @@ def test_a_rolling_gust_rolls_a_wings_level_aircraft(params):
 
     # At 5500 m, rho = 0.6972: q = 18 441 Pa. I_x = m k_x^2 = 73 500 x 5.039^2
     # = 1.866e6 kg m^2 (JSBSim's A320 radius of gyration). L_p = C_lp b^2 q S /
-    # (2 V I_x) = -0.4 * 35.8^2 * 18 441 * 122.6 / (2 * 230 * 1.866e6) = -1.350 /s,
-    # so a gust of 0.02 rad/s on a still aircraft rolls it at +0.0270 rad/s^2.
-    np.testing.assert_allclose(accel[4], 0.0270, rtol=0.01)
+    # (2 V I_x) = -0.4 * 34.1^2 * 18 441 * 122.6 / (2 * 230 * 1.866e6) = -1.225 /s,
+    # so a gust of 0.02 rad/s on a still aircraft rolls it at +0.0245 rad/s^2.
+    np.testing.assert_allclose(accel[4], 0.0245, rtol=0.01)
 
 
 def test_the_rolling_gust_keeps_drydens_low_frequency_level(params):
@@ -195,14 +205,14 @@ def test_the_rolling_gust_keeps_drydens_low_frequency_level(params):
     keys = jax.random.split(jax.random.PRNGKey(0), 20_000)
     draws = jax.vmap(lambda k: rolling_gust(k, 230.0, params))(keys)
 
-    # sigma_w 2 m/s (the OU gust's own std), V 230, L 533.4, b 35.8:
-    # Phi_0 = 4 / (230 * 533.4) * 0.8 * (pi * 533.4 / (4 * 35.8))^(1/3)
-    #       = 3.261e-5 * 0.8 * 11.70^(1/3) = 3.261e-5 * 0.8 * 2.270
-    #       = 5.92e-5 (rad/s)^2 per rad/s,
-    # and s = sqrt(pi Phi_0 / 1 s) = 0.01364 rad/s. Sampling error of a std
+    # sigma_w 2 m/s (the OU gust's own std), V 230, L 533.4, b 34.1:
+    # Phi_0 = 4 / (230 * 533.4) * 0.8 * (pi * 533.4 / (4 * 34.1))^(1/3)
+    #       = 3.261e-5 * 0.8 * 12.29^(1/3) = 3.261e-5 * 0.8 * 2.307
+    #       = 6.02e-5 (rad/s)^2 per rad/s,
+    # and s = sqrt(pi Phi_0 / 1 s) = 0.01375 rad/s. Sampling error of a std
     # over 20 000 draws is 1 / sqrt(2 * 20 000) = 0.35%, so 1.5% is 4 sigma.
-    assert float(jnp.std(draws)) == pytest.approx(0.01364, rel=0.015)
-    assert abs(float(jnp.mean(draws))) < 4 * 0.01364 / np.sqrt(20_000)
+    assert float(jnp.std(draws)) == pytest.approx(0.01375, rel=0.015)
+    assert abs(float(jnp.mean(draws))) < 4 * 0.01375 / np.sqrt(20_000)
 
 
 def test_still_air_has_no_rolling_gust(params):
@@ -216,9 +226,9 @@ def test_a_rolling_gust_draw_is_the_dryden_size_times_the_normal_draw(params):
     from target_gym.plane3d.dynamics import rolling_gust
 
     key = jax.random.PRNGKey(3)
-    # The same Phi_0 as above: s = sqrt(pi Phi_0 / 1 s) = 0.013640 rad/s at
+    # The same Phi_0 as above: s = sqrt(pi Phi_0 / 1 s) = 0.013751 rad/s at
     # 230 m/s, times the step's standard normal draw.
-    expected = 0.013640 * float(jax.random.normal(key))
+    expected = 0.013751 * float(jax.random.normal(key))
     assert float(rolling_gust(key, 230.0, params)) == pytest.approx(expected, rel=1e-3)
 
 

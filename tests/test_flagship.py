@@ -395,10 +395,11 @@ def test_the_results_page_opens_on_each_scored_tasks_v1_savings(results):
             want = [100 * line["saving"], *(100 * x for x in line["saving_ci"])]
             got = [float(x.replace(",", "")) for x in _PERCENT.findall(cell)]
             assert got == pytest.approx(want, abs=0.05), (task, key, cell)
-    # Hand-counted: plane's PPO tripped in 415 of 30 runs x 10 seeds x 9
+    # Hand-counted: plane's PPO tripped in 179 of 30 runs x 10 seeds x 9
     # scenarios (known-limits.md); cstr's PPO in 15 of 30 x 10 x 5 (its card);
+    # plane-v2's count (owner, 2026-12-31, "Approve both").
     # the reactor's PPO in 1,198 of 30 x 10 x 4.
-    assert trips["plane"][2] == "415 of 2,700"
+    assert trips["plane"][2] == "179 of 2,700"
     assert trips["cstr"][2] == "15 of 1,500"
     assert trips["reactor"][2] == "1,198 of 1,200"
 

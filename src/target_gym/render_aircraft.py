@@ -388,7 +388,8 @@ def build_a320():
         apex=(hl * 0.86, 0.0, cz * 0.35),
     )
 
-    ws, wcr, wct = 17.9, 6.0, 2.5
+    # Half the A320-233's 34.1 m span (``PlaneParams3D.wingspan``).
+    ws, wcr, wct = 34.1 / 2.0, 6.0, 2.5
     hs, hcr, hct = 6.3, 3.5, 1.5
     wz, hz = -fh * 0.3, fh * 0.6
     for sgn, side in ((1, "port"), (-1, "stbd")):
@@ -1133,6 +1134,15 @@ def side_scene(
     return surf
 
 
+def fuel_fraction(state, params) -> float:
+    """The fuel gauge's fill: the fuel aboard over the fuel the episode loaded
+    (``initial_fuel_quantity``), at most 1. With no fuel load in ``params`` the
+    gauge reads full."""
+    fuel = float(getattr(state, "fuel", 0.0))
+    loaded = float(getattr(params, "initial_fuel_quantity", 0.0)) or max(fuel, 1.0)
+    return min(1.0, fuel / loaded)
+
+
 def trace_scene(panel_w, panel_h, state, params, history):
     """Altitude against its command over the whole episode.
 
@@ -1211,7 +1221,6 @@ def trace_scene(panel_w, panel_h, state, params, history):
 
     err = abs(float(state.target_altitude) - float(state.z))
     fuel = float(getattr(state, "fuel", 0.0))
-    fuel0 = float(getattr(params, "initial_fuel", 0.0)) or max(fuel, 1.0)
     costs = [-float(r) for r in history.get("reward", ())]
     total = sum(costs)
     # The band the reward charges past (``e_tol``), or 500 ft where it has none.
@@ -1228,7 +1237,7 @@ def trace_scene(panel_w, panel_h, state, params, history):
                 ALERT if err > tol else GOOD,
                 None,
             ),
-            ("FUEL", f"{fuel:,.0f} kg", min(1.0, fuel / fuel0), BLUE, None),
+            ("FUEL", f"{fuel:,.0f} kg", fuel_fraction(state, params), BLUE, None),
             (
                 "COST SO FAR",
                 f"{total:,.4g}",
