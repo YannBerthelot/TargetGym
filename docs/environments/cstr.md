@@ -84,9 +84,9 @@ Recorded on the scoring seeds, 200 to 209 of each scenario, at commit `33215a9cd
 | PPO, 30 runs | 64.72 | -19,210.2 % | [-49,027.2 %, -117.1 %] | -23,241.6 % | -24,011.7 % | -11,200.6 % | -9,970.3 % | -12,966.7 % | 128 |
 | SAC, 30 runs | 32.68 | -9,651.4 % | [-30,424.0 %, -94.9 %] | -11,687.7 % | -12,058.1 % | -5,597.3 % | -5,009.1 % | -6,504.3 % | 89 |
 
-PPO trained 30 runs of 204,800 steps in 178.6 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+PPO trained 30 runs of 204,800 steps in 178.6 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0). On the seed pairs where neither PPO nor the reference tripped, PPO saves -124.9 % (descriptive: those pairs are chosen by the outcome). PPO's actuator ratios are not finite: a diverged run's NaN actions reach both ratios, and the record predates leaving diverged runs out.
 
-SAC trained 30 runs of 204,800 steps in 14449.9 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0).
+SAC trained 30 runs of 204,800 steps in 14449.9 s on 8 CPUs allotted by labd, of the 8 it could run on (cpu, JAX 0.11.2, ajax 0.9.0). On the seed pairs where neither SAC nor the reference tripped, SAC saves -106.2 % (descriptive: those pairs are chosen by the outcome). SAC's actuator ratios are not finite: a diverged run's NaN actions reach both ratios, and the record predates leaving diverged runs out.
 
 PPO trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. PPO's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and PPO ran agent seeds 10 to 39. SAC trained with reward: measured; scenarios: the score's weights, one draw per episode; window: scored, with its edge charge. SAC's gamma is 0.99, a fallback, since section 6 gives the task no time constant, and SAC ran agent seeds 10 to 39. PPO normalised observations and rewards; SAC normalised observations and rewards.
 
