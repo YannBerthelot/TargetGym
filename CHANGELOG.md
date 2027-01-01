@@ -79,9 +79,9 @@ correctly. The upgrade notes below list what breaks.
   longer runs the two tasks; `tg.make("plane_energy")` and
   `tg.make("plane_sine")` still make each task by name (#420).
 - **Unseeded `GymnasiumEnv` copies start in different worlds.** A first reset
-  with no seed draws the episode key from `np_random`, where 0.9 gave every unseeded
-  copy the same world. Pass `seed=` to the first reset to name one world
-  (#413).
+  with no seed draws the episode key from `np_random`, where 0.9 gave every
+  unseeded copy the same world. Pass `seed=` to the first reset to name one
+  world (#413).
 - **Seven aircraft-family references are re-frozen on the current plants.** The
   frozen references of `patrol`, `patrol_range_bearing`, `plane_energy`,
   `plane_sine`, `plane3d_circle`, `plane3d_figure8` and `plane3d_heading` are
