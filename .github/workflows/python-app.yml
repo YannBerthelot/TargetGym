@@ -363,9 +363,12 @@ jobs:
     # (the floor's, which 3.11 and 3.12 share) and 3.14 (the newest).
     name: medium (py${{ matrix.python-version }}${{ matrix.shard != 0 && format(', {0}/3', matrix.shard) || '' }})
     needs: records
-    # Not on a pull request into the integration branch, which runs the small
-    # tests its change selects; on the push after the merge instead.
-    if: ${{ !cancelled() && github.base_ref != 'feat/sensor-noise' && github.base_ref != 'int/amendment3' && (needs.records.result == 'success' || github.head_ref == 'feat/sensor-noise' || github.ref == 'refs/heads/int/amendment3') }}
+    # A pull request into the integration branch runs the whole medium tier
+    # too, in three shards on each interpreter, whatever the records check says: nothing
+    # but fixes merges into a red shared branch (owner, 2027-01-01), and the
+    # push after a merge found the tier red for days. 'slow tests pass' holds
+    # it with the large tier.
+    if: ${{ !cancelled() && github.base_ref != 'feat/sensor-noise' && (needs.records.result == 'success' || github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') }}
     runs-on: ubuntu-latest
     # The twelve tests that run alone since 2026-12-19 bring a shard to about an
     # hour, where it stopped at 60 minutes.
@@ -374,13 +377,13 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.13", "3.14"]
-        shard: ${{ fromJSON((github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '[1, 2, 3]' || '[0]') }}
+        shard: ${{ fromJSON((github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '[1, 2, 3]' || '[0]') }}
     env:
       UV_PYTHON: ${{ matrix.python-version }}
       TG_SHARD: ${{ matrix.shard != 0 && format('{0}/3', matrix.shard) || '' }}
       JAX_PLATFORMS: cpu
       # As in the test job.
-      FREE_COMPILED_PROGRAMS: ${{ (github.head_ref == 'feat/sensor-noise' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '1' || '' }}
+      FREE_COMPILED_PROGRAMS: ${{ (github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3' || github.ref == 'refs/heads/main' || github.base_ref == 'main') && '1' || '' }}
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -556,8 +559,11 @@ jobs:
     # Closed-loop contracts that still roll the plants out: PID beats the best
     # constant action, states stay bounded and physical under extreme actions,
     # the regimes join. They exercise the baselines more than the environments,
-    # so they run after a merge rather than on every pull request, and on one
-    # interpreter: controller behaviour does not vary across Python versions.
+    # so they run after a merge and on a pull request into the integration
+    # branch (owner, 2027-01-01: nothing but fixes merges into a red shared
+    # branch), and on one interpreter: controller behaviour does not vary
+    # across Python versions. On that pull request they run whatever the
+    # records check says, as the test job does.
     #
     # The MPC contracts read recorded costs instead (data/baseline_returns.json
     # and data/protocol_results.json, each guarded by a fingerprint), and run in
@@ -569,7 +575,7 @@ jobs:
     # looks for.
     name: large tests (${{ matrix.shard }}/3)
     needs: records
-    if: ${{ !cancelled() && ((github.event_name == 'push' && needs.records.result == 'success') || github.head_ref == 'feat/sensor-noise') }}
+    if: ${{ !cancelled() && ((github.event_name == 'push' && needs.records.result == 'success') || github.head_ref == 'feat/sensor-noise' || github.base_ref == 'int/amendment3') }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.head_ref == 'feat/sensor-noise' && 120 || 60 }}
     strategy:
@@ -635,6 +641,22 @@ jobs:
     timeout-minutes: 5
     steps:
     - run: test "${{ needs.large-test.result }}" = "success"
+
+  slow-tests-pass:
+    # The check a pull request into the integration branch is held to for the
+    # slow tiers: every shard of the medium and the large job passed. 'tests
+    # pass' lets a skipped medium job through on a pull request; this one
+    # does not. Its name does not change with the matrix, so the branch can
+    # require it.
+    name: slow tests pass
+    needs: [medium, large-test]
+    if: ${{ always() && (github.base_ref == 'int/amendment3' || github.ref == 'refs/heads/int/amendment3') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - run: |
+        test "${{ needs.medium.result }}" = "success"
+        test "${{ needs.large-test.result }}" = "success"
 
   own-stack:
     # The frozen lines held to their v1 record on the stack that recorded them,
