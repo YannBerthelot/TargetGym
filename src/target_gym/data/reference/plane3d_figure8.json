@@ -1,16 +1,16 @@
 {
- "commit": "e91cd343289c76d3d8317671cf0a7c155fb1b4db",
+ "commit": "0c4a1dac4f20c2ff8e03bdd0f79ddcb479adcd91",
  "dirty": false,
- "env": "plane3d_figure8-v8",
- "expert": "ef41213ac00c2e2b",
- "fingerprint": "86dd2f2199f73de0",
+ "env": "plane3d_figure8-v9",
+ "expert": "9409835f9231cf01",
+ "fingerprint": "87f84ddee025d486",
  "format": 1,
- "generated": "2026-12-15T09:56:56+00:00",
+ "generated": "2027-01-01T22:18:52+00:00",
  "kind": "expert",
  "params": {
   "sensor_noise_scale": 1.0
  },
  "rung": "expert",
- "stamp": "5716f3fd2e5a9f48",
+ "stamp": "b7e81189de3ab805",
  "task": "plane3d_figure8"
 }
