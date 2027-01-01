@@ -49,6 +49,15 @@ _V2_RECORDED = (
     "battery", "boiler_drum", "four_tank", "glass_furnace", "overhead_crane",
     "reactor", "wind_turbine",
 )  # fmt: skip
+#: Tasks whose frozen reference moved after their record ran (owner,
+#: "Approve the edit", 2026-12-31): the five v2 process references re-frozen
+#: in a1190af5, cement_kiln-v7's in d1d64529, plane's and plane3d_racetrack's
+#: in f49ac4c3, and hvac-v7's ladder reference in 8579dcba. The records stay
+#: as run and wait for their v2 re-records.
+_REFERENCE_REFROZEN = (
+    "cement_kiln", "compressor_surge", "cstr", "distillation", "hvac",
+    "ph_neutralization", "plane", "plane3d_racetrack", "unstable_cstr",
+)  # fmt: skip
 KNOWN_STALE: dict[str, list[str]] = {
     task: sorted(
         _STALE_BEFORE_V2.get(task, [])
@@ -59,9 +68,9 @@ KNOWN_STALE: dict[str, list[str]] = {
         # record's commit, both read stale until the v2 re-records.
         + ["expert", "mpc"]
         + (["catalogue"] if task in _V2_CATALOGUES else [])
-        # The frozen reference now names unstable_cstr-v8 (same fingerprint);
-        # the record ran against the v7 file.
-        + (["reference"] if task == "unstable_cstr" else [])
+        # unstable_cstr's frozen reference now names v8 (same fingerprint);
+        # its record ran against the v7 file. The others: _REFERENCE_REFROZEN.
+        + (["reference"] if task in _REFERENCE_REFROZEN else [])
     )
     for task in report.tasks()
     if task not in _V2_RECORDED
