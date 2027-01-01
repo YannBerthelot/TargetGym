@@ -72,6 +72,21 @@ correctly. The upgrade notes below list what breaks.
   the default call trains now (#432).
 - **`EnvSpec.expert_degraded` and `EnvSpec.mpc_degraded` are removed.** Both
   were None on every task; drop code that reads the two fields (#409).
+- **`plane_energy` and `plane_sine` are Extra tasks.** The registry now marks
+  both tasks as Extra, where 0.9.0 listed the two tasks as under review, so
+  `charter.status`, `benchmark_specs`, `charter_tasks` and `suite.CAPABILITIES`
+  no longer count the two tasks. Code that loops over the benchmark's tasks no
+  longer runs the two tasks; `tg.make("plane_energy")` and
+  `tg.make("plane_sine")` still make each task by name (#420).
+- **Unseeded `GymnasiumEnv` copies start in different worlds.** A first reset
+  with no seed draws the episode key from `np_random`, where 0.9 gave every unseeded
+  copy the same world. Pass `seed=` to the first reset to name one world
+  (#413).
+- **Seven aircraft-family references are re-frozen on the current plants.** The
+  frozen references of `patrol`, `patrol_range_bearing`, `plane_energy`,
+  `plane_sine`, `plane3d_circle`, `plane3d_figure8` and `plane3d_heading` are
+  re-frozen, so a reference score on these tasks from 0.9 does not carry over:
+  run the number again.
 - **Fingerprints hash code differently.** Every task keeps the task's version
   number, but a fingerprint computed on 0.9 does not match the same task's
   fingerprint on 0.10.
