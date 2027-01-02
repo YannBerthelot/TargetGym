@@ -136,9 +136,9 @@ with the run that shows the result, and the pattern across tasks decides.
 
 ## Results
 
-Measured on 2026-12-26 on an AMD EPYC 9454 48-core processor, each task
+Measured on 2026-12-26, and on 2026-12-31 and 2027-01-02 for the tasks measured again, on an AMD EPYC 9454 48-core processor, each task
 on 2 threads, with CPython 3.13.18 and JAX 0.6.2 on the CPU, on the `certified`
-of commit 4d5e36e9 (the data file's `code` field). The plan above ran unchanged
+of commit 4d5e36e9; the data file's `code` field names the commit behind each row. The plan above ran unchanged
 on the first version of `certified` on 2026-12-25. The second version changes
 what the plan measures in three places: `auto` picks an estimator per scenario,
 and wind_turbine's is now MC rather than a fixed seed set; `values_at` without
@@ -151,9 +151,7 @@ below are the second version's. The later fixes to `certified` on
 Welch-Satterthwaite degrees of freedom) leave `value`, `Evaluator`,
 `values_at` and `StateEvaluator` unchanged: a quick re-run of the bench on
 cstr, hvac and ph_neutralization at both commits gave bit-identical estimates.
-The transfer plants did change after 4d5e36e9 (commit d9680cec), and the change moves
-cstr's hidden-plant value by about 3e-5 relative, so the hidden-plant table
-holds the plants of 4d5e36e9. Times are wall
+Sixteen tasks were measured again in full on 3fa78ba1 of `int/amendment3`, after the second version of the process, energy and aircraft tasks (PRs 436, 447 and 480) and of the transfer plants (commit d9680cec, PR 435). The other seven tasks (patrol, patrol_range_bearing, plane_energy, plane_sine, plane3d_circle, plane3d_figure8 and plane3d_heading) were measured in full on 0ccd5acd: int's 0c4a1dac, with the seven tasks' frozen references recorded again on the tasks' new plants and experts (PR 497). Times are wall
 seconds unless a column says otherwise. A cell reads n/a where the quantity
 does not exist: a relative error needs a value other than 0, and the
 reference costs exactly 0 on the main scenarios of boiler_drum and
@@ -168,24 +166,24 @@ RQMC usable on cement_kiln is an open question for `certified`.
 <!-- table:claims -->
 | Claim | Results tested | Outside | Which |
 |---|---|---|---|
-| H1 | 124 | 5 | four_tank null mc 1.42; plane3d_figure8 reference rqmc 0.63; plane_energy null rqmc 0.59; wind_turbine reference rqmc+anti 0.61; wind_turbine null rqmc 1.57 |
-| H2 | 344 | 2 | four_tank null value rqmc 64 z=4.5; plane3d_heading null value rqmc 64 z=4.7 |
-| H3 | 46 | 0 | none |
+| H1 | 124 | 4 | four_tank null mc 1.42; plane_energy null rqmc 0.58; wind_turbine reference rqmc+anti 0.61; wind_turbine null rqmc 1.57 |
+| H2 | 344 | 1 | four_tank null value rqmc 64 z=4.5 |
+| H3 | 46 | 1 | plane_sine null sd=1.5400409970764937 max=2.791273012344837 |
 | H4 | 46 | 0 | none |
 <!-- /table -->
 
 <!-- table:coverage -->
 | Estimators | Intervals | Within 1.96 se | Within t se | Expected |
 |---|---|---|---|---|
-| mc | 656 | 94.7 % | 94.7 % | 95 %, 95 % |
-| rqmc | 288 | 91.0 % | 93.8 % | 91 %, 95 % |
+| mc | 656 | 94.2 % | 94.2 % | 95 %, 95 % |
+| rqmc | 304 | 89.5 % | 94.1 % | 91 %, 95 % |
 <!-- /table -->
 
-- **H1, honest errors.** 5 of the 124 ratios lie outside the band, against
-  about 6 expected from chance alone at a 95 % band: a count of 5 or more has
-  a probability of 0.75. Two ratios lie above the band (four_tank's null
+- **H1, honest errors.** 4 of the 124 ratios lie outside the band, against
+  about 6 expected from chance alone at a 95 % band: a count of 4 or more has
+  a probability of 0.87. Two ratios lie above the band (four_tank's null
   policy under MC, wind_turbine's under RQMC), where the reported error is too
-  small, and three below. On the first version, 8 of 124 lay outside, six of
+  small, and two below. On the first version, 8 of 124 lay outside, six of
   the eight above, all under `rqmc` or `rqmc+anti`. That exploratory lead was then
   tested on fresh seeds (5000 to 5063, 64 calls per row) by a test fixed
   before the test's data: hvac's and ph_neutralization's references under
@@ -199,10 +197,11 @@ RQMC usable on cement_kiln is an open question for `certified`.
   value, use `v.interval(0.95)`: the interval takes Student's t on the
   error's degrees of freedom `v.df`, about 2.36 standard errors for RQMC, as the
   usage examples below show.
-- **H2, no bias.** 2 of the 344 checks against the truth lie beyond 3, both
-  RQMC values of the null policy at 64 episodes, 8 points per net: four_tank
-  at z = 4.5 (5.5 % above the truth) and plane3d_heading at 4.7 (52 % above).
-  The same calls at 256 and 1 024 episodes lie within 1.3. Exploratory
+- **H2, no bias.** 1 of the 344 checks against the truth lies beyond 3: the
+  RQMC value of four_tank's null policy at 64 episodes, 8 points per net, at
+  z = 4.5 (5.5 % above the truth). The same calls at 256 and 1 024 episodes
+  lie within 1.3. On the tasks' earlier versions, plane3d_heading's null policy
+  was flagged the same way, at 4.7. Exploratory
   reading, after the data: an RQMC error has 7 degrees of freedom, so 2 % of
   honest z-scores lie beyond 3, but only 0.3 % beyond 4.5, about 0.3 of the
   120 single RQMC values checked. On the first version, the two RQMC flags also fell at
@@ -231,26 +230,26 @@ process.
 |---|---|---|---|---|---|---|---|
 | battery | mc | 6.6 | 13 | 5.8 | 23 | 13 | 1024 |
 | boiler_drum | mc | 9.1 | 10 | 8.7 | 15 | 9.2 | 1024 |
-| cement_kiln | mc | 9.1 | 11 | 7.6 | 16 | 11 | 1024 |
-| compressor_surge | rqmc+anti | 174 | 196 | 165 | 249 | 196 | 1024 |
-| cstr | rqmc | 5.0 | 4.3 | 3.1 | 6.7 | 4.2 | 1024 |
-| distillation | rqmc+anti | 19 | 49 | 15 | 88 | 50 | 1024 |
+| cement_kiln | mc | 6.2 | 8.2 | 5.5 | 13 | 8.1 | 1024 |
+| compressor_surge | rqmc+anti | 127 | 144 | 120 | 188 | 144 | 1024 |
+| cstr | rqmc | 4.7 | 4.4 | 3.1 | 6.7 | 4.2 | 1024 |
+| distillation | rqmc+anti | 17 | 41 | 13 | 73 | 42 | 1024 |
 | four_tank | rqmc | 5.0 | 5.8 | 3.0 | 9.6 | 5.7 | 1024 |
 | glass_furnace | mc | 30 | 118 | 24 | 213 | 120 | 1024 |
-| hvac | rqmc+kl | 23 | 20 | 6.4 | 22 | 20 | 1024 |
+| hvac | rqmc+kl | 21 | 17 | 5.8 | 20 | 17 | 1024 |
 | overhead_crane | rqmc | 7.5 | 10 | 5.2 | 15 | 10 | 1024 |
-| patrol | rqmc | 86 | 97 | 67 | 125 | 95 | 1024 |
-| patrol_range_bearing | rqmc | 96 | 103 | 72 | 131 | 102 | 1024 |
-| ph_neutralization | rqmc+anti | 14 | 21 | 11 | 30 | 21 | 1024 |
-| plane | rqmc | 42 | 83 | 30 | 123 | 83 | 1024 |
-| plane3d_circle | rqmc | 49 | 48 | 35 | 61 | 47 | 256 |
-| plane3d_figure8 | rqmc | 57 | 59 | 40 | 76 | 58 | 256 |
-| plane3d_heading | rqmc | 52 | 51 | 38 | 66 | 51 | 256 |
-| plane3d_racetrack | rqmc | 53 | 55 | 38 | 72 | 54 | 256 |
-| plane_energy | rqmc+anti | 128 | 206 | 105 | 301 | 212 | 1024 |
-| plane_sine | rqmc | 46 | 54 | 33 | 74 | 54 | 1024 |
+| patrol | rqmc | 77 | 82 | 56 | 106 | 81 | 1024 |
+| patrol_range_bearing | rqmc | 75 | 79 | 53 | 102 | 77 | 1024 |
+| ph_neutralization | rqmc+anti | 14 | 19 | 11 | 28 | 19 | 1024 |
+| plane | rqmc | 37 | 70 | 25 | 105 | 70 | 1024 |
+| plane3d_circle | rqmc | 38 | 37 | 27 | 48 | 36 | 256 |
+| plane3d_figure8 | rqmc | 40 | 43 | 28 | 56 | 42 | 256 |
+| plane3d_heading | rqmc | 37 | 38 | 27 | 49 | 36 | 256 |
+| plane3d_racetrack | rqmc | 45 | 46 | 32 | 61 | 46 | 256 |
+| plane_energy | rqmc+anti | 87 | 158 | 73 | 237 | 161 | 1024 |
+| plane_sine | rqmc | 33 | 40 | 23 | 56 | 41 | 1024 |
 | reactor | rqmc | 20 | 93 | 11 | 175 | 94 | 1024 |
-| unstable_cstr | mc | 2.8 | 4.1 | 2.3 | 6.2 | 3.7 | 1024 |
+| unstable_cstr | mc | 2.1 | 3.0 | 1.8 | 4.6 | 2.8 | 1024 |
 | wind_turbine | mc | 17 | 29 | 15 | 46 | 28 | 1024 |
 <!-- /table -->
 
@@ -273,29 +272,29 @@ wall milliseconds per state in a later call.
 <!-- table:evaluator-time -->
 | Task | Suite value | Evaluator build | Each call | gap | StateEvaluator build | Per state (ms) |
 |---|---|---|---|---|---|---|
-| battery | 88 | 39 | 15 | 27 | 3.7 | 103 |
-| boiler_drum | 50 | 46 | 1.1 | 21 | 3.3 | 0.99 |
-| cement_kiln | 12 | 8.0 | 0.70 | 26 | 5.0 | 73 |
-| compressor_surge | 292 | 270 | 33 | 435 | 15 | 263 |
-| cstr | 23 | 15 | 0.93 | 14 | 2.7 | 16 |
-| distillation | 80 | 27 | 14 | 102 | 1.8 | 2.8 |
-| four_tank | 7.7 | 3.2 | 0.55 | 14 | 1.5 | 1.6 |
-| glass_furnace | 531 | 121 | 108 | 233 | 19 | 2 881 |
-| hvac | 63 | 57 | 1.6 | 49 | 4.2 | 19 |
-| overhead_crane | 32 | 17 | 2.1 | 33 | 6.1 | 146 |
-| patrol | 107 | 81 | 2.4 | 195 | 25 | 199 |
-| patrol_range_bearing | 106 | 94 | 2.6 | 215 | 25 | 189 |
-| ph_neutralization | 52 | 27 | 5.9 | 54 | 3.6 | 103 |
-| plane | 1 173 | 632 | 137 | 166 | 12 | 1 570 |
-| plane3d_circle | 66 | 44 | 3.7 | 128 | 15 | 574 |
-| plane3d_figure8 | 91 | 49 | 9.7 | 201 | 19 | 1 256 |
-| plane3d_heading | 306 | 248 | 19 | 137 | 16 | 577 |
-| plane3d_racetrack | 915 | 597 | 82 | 168 | 17 | 1 181 |
-| plane_energy | 211 | 118 | 24 | 469 | 14 | 1 606 |
-| plane_sine | 54 | 44 | 2.7 | 117 | 12 | 414 |
-| reactor | 350 | 49 | 182 | 192 | 9.5 | 99 |
-| unstable_cstr | 21 | 11 | 1.6 | 84 | 2.3 | 16 |
-| wind_turbine | 177 | 98 | 24 | 62 | 15 | 406 |
+| battery | 88 | 39 | 15 | 21 | 3.7 | 103 |
+| boiler_drum | 50 | 46 | 1.1 | 15 | 3.3 | 0.99 |
+| cement_kiln | 9.0 | 5.4 | 0.60 | 19 | 3.8 | 57 |
+| compressor_surge | 291 | 200 | 26 | 334 | 12 | 220 |
+| cstr | 22 | 16 | 1.00 | 13 | 3.0 | 13 |
+| distillation | 71 | 22 | 11 | 84 | 1.5 | 2.4 |
+| four_tank | 7.7 | 3.2 | 0.55 | 12 | 1.5 | 1.6 |
+| glass_furnace | 531 | 121 | 108 | 204 | 19 | 2 881 |
+| hvac | 55 | 48 | 1.4 | 44 | 3.5 | 16 |
+| overhead_crane | 32 | 17 | 2.1 | 25 | 6.1 | 146 |
+| patrol | 82 | 74 | 2.1 | 202 | 20 | 171 |
+| patrol_range_bearing | 80 | 70 | 2.1 | 196 | 19 | 160 |
+| ph_neutralization | 47 | 26 | 5.2 | 51 | 3.6 | 91 |
+| plane | 1 064 | 600 | 124 | 166 | 11 | 1 383 |
+| plane3d_circle | 50 | 35 | 3.1 | 114 | 12 | 487 |
+| plane3d_figure8 | 72 | 34 | 7.9 | 165 | 13 | 1 064 |
+| plane3d_heading | 239 | 176 | 16 | 117 | 13 | 513 |
+| plane3d_racetrack | 839 | 564 | 75 | 170 | 17 | 1 047 |
+| plane_energy | 157 | 79 | 19 | 368 | 9.0 | 1 330 |
+| plane_sine | 42 | 31 | 2.2 | 100 | 9.7 | 363 |
+| reactor | 350 | 49 | 182 | 162 | 9.5 | 99 |
+| unstable_cstr | 15 | 7.7 | 1.2 | 72 | 0.85 | 0.38 |
+| wind_turbine | 177 | 98 | 24 | 49 | 15 | 406 |
 <!-- /table -->
 
 A suite value takes 7.7 s (four_tank) to 20 minutes (plane), and an
@@ -320,21 +319,21 @@ is an error of 0.
 | cement_kiln | mc | 0.86, 0.91 | not run, not run | not run, not run |  | 0.87 |
 | compressor_surge | rqmc+anti | 1.1, 1.1 | 1.2, 1.1 | 0.79, 0.78 |  | 0.73 |
 | cstr | rqmc | 0.93, 0.81 | 0.88, 0.72 | 0.88, 0.72 |  | 1.1 |
-| distillation | rqmc+anti | 0.77, n/a | 1.2, n/a | 1.0, n/a |  | 1.3 |
+| distillation | rqmc+anti | 0.77, n/a | 1.2, n/a | 0.99, n/a |  | 1.3 |
 | four_tank | rqmc | 1.2, 1.4 | 1.1, 1.0 | 1.1, 1.0 |  | 1.3 |
 | glass_furnace | mc | 0.84, 1.0 | 1.1, 0.89 | 1.1, 1.1 |  | 2.8 |
-| hvac | rqmc+kl | 0.86, 1.0 | 1.1, 1.1 | 0.79, 0.92 | 1.1, 0.85 | 1.7 |
+| hvac | rqmc+kl | 0.85, 1.2 | 1.1, 0.92 | 0.76, 0.98 | 1.1, 0.94 | 1.8 |
 | overhead_crane | rqmc | 0.87, n/a | 1.2, n/a | 0.86, n/a |  | 1.2 |
-| patrol | rqmc | 1.1, 0.84 | 1.1, 0.84 | 0.90, 0.85 |  | 0.45 |
-| patrol_range_bearing | rqmc | 1.1, 0.85 | 0.98, 1.1 | 0.90, 1.1 |  | 1.5 |
+| patrol | rqmc | 1.1, 0.84 | 1.1, 0.84 | 0.89, 0.85 |  | 0.45 |
+| patrol_range_bearing | rqmc | 1.1, 0.85 | 1.0, 1.1 | 1.0, 1.1 |  | 1.5 |
 | ph_neutralization | rqmc+anti | 0.79, 0.91 | 1.2, 1.1 | 0.78, 1.2 |  | 2.2 |
-| plane | rqmc | 0.73, 0.98 | 0.80, 0.84 | 0.85, 1.1 |  | 1.5 |
-| plane3d_circle | rqmc | 0.79, 0.67 | 0.98, 0.82 | 1.0, 0.76 |  | 1.3 |
-| plane3d_figure8 | rqmc | 0.77, 1.1 | 0.63, 1.0 | 0.65, 1.1 |  | 0.89 |
-| plane3d_heading | rqmc | 0.74, 1.1 | 1.3, 0.96 | 1.4, 1.0 |  | 1.5 |
-| plane3d_racetrack | rqmc | 0.79, 0.72 | 0.96, 1.1 | 0.79, 1.1 |  | 1.1 |
-| plane_energy | rqmc+anti | 0.85, 1.1 | 0.84, 0.59 | 1.0, 0.69 |  | 2.6 |
-| plane_sine | rqmc | 0.72, 0.76 | 1.2, 0.84 | 0.82, 0.83 |  | 1.5 |
+| plane | rqmc | 0.73, 0.98 | 0.78, 0.84 | 0.85, 1.1 |  | 1.5 |
+| plane3d_circle | rqmc | 0.76, 0.67 | 0.87, 0.82 | 0.90, 0.76 |  | 1.3 |
+| plane3d_figure8 | rqmc | 0.90, 1.1 | 0.75, 1.0 | 0.76, 1.1 |  | 0.86 |
+| plane3d_heading | rqmc | 0.74, 1.1 | 1.3, 1.1 | 1.4, 1.1 |  | 1.2 |
+| plane3d_racetrack | rqmc | 0.78, 0.72 | 0.97, 1.1 | 0.91, 1.1 |  | 1.1 |
+| plane_energy | rqmc+anti | 0.91, 1.1 | 0.78, 0.58 | 0.97, 0.67 |  | 1.4 |
+| plane_sine | rqmc | 1.1, 0.76 | 1.2, 0.83 | 0.76, 0.82 |  | 1.4 |
 | reactor | rqmc | 1.0, 1.1 | 0.67, 0.96 | 0.84, 1.1 |  | 1.1 |
 | unstable_cstr | mc | n/a, 0.98 | n/a, 1.0 | n/a, 1.0 |  | 0.76 |
 | wind_turbine | mc | 0.97, 1.2 | 0.69, 1.6 | 0.61, 0.73 |  | 0.86 |
@@ -343,11 +342,11 @@ is an error of 0.
 Exploratory, not planned: the ratio judges the errors on average, but a single
 call's error scatters too. On most tasks the 16 reported errors of an
 estimator scatter as much as a sample standard deviation with the estimator's
-degrees of freedom (median ratio 1.03 over 124 estimators, field `se_spread`
+degrees of freedom (median ratio 1.04 over 124 estimators, field `se_spread`
 in the data file). Where costs are heavy-tailed, the errors scatter 2 to 12
 times more: MC on cement_kiln's null policy (11.7), patrol's reference (9.2)
 and glass_furnace's reference (4.5), RQMC on cstr's reference (2.1) and
-plane_sine's null policy (1.9). On cstr, the 16 RQMC errors at 256 episodes
+plane_sine's null policy (1.8). On cstr, the 16 RQMC errors at 256 episodes
 run from 3e-5 to 3e-4 around an honest average. On such a task one call's error can be
 several times too small or too large, so pool a few calls before trusting a
 small error, as the early-stopping example below does.
@@ -366,40 +365,41 @@ falls faster with episodes.
 |---|---|---|---|---|---|---|
 | battery | 0.0003640 | 13 | 9.5 | 7.9 |  | -0.56 |
 | boiler_drum | 0 | n/a | n/a | n/a |  | n/a |
-| cement_kiln | 15.54 | 0.20 | not run | not run |  | -0.52 |
-| compressor_surge | 0.8500 | 117 | 5.8 | 0.60 |  | -0.96 |
-| cstr | 0.2787 | 0.27 | 0.0013 | 0.0025 |  | -2.1 |
-| distillation | 3.800 | 0.00012 | 0.00012 | 0.000000059 |  | -0.43 |
+| cement_kiln | 15.54 | 0.17 | not run | not run |  | -0.52 |
+| compressor_surge | 0.8500 | 98 | 5.1 | 0.44 |  | -0.96 |
+| cstr | 0.2787 | 0.27 | 0.0013 | 0.0026 |  | -2.1 |
+| distillation | 3.800 | 0.00011 | 0.00010 | 0.000000049 |  | -0.45 |
 | four_tank | 94.91 | 2.8 | 0.84 | 1.7 |  | -0.38 |
 | glass_furnace | 62.64 | 0.96 | 0.82 | 1.0 |  | -0.59 |
-| hvac | 0.008503 | 0.35 | 0.34 | 0.045 | 0.046 | -0.79 |
+| hvac | 0.009004 | 0.24 | 0.24 | 0.036 | 0.036 | -0.75 |
 | overhead_crane | 0.0001582 | 0.61 | 0.00098 | 0.0015 |  | -0.96 |
-| patrol | 2.266 | 88 | 25 | 49 |  | -0.52 |
-| patrol_range_bearing | 1 675 | 0.00029 | 0.00020 | 0.00042 |  | -0.51 |
-| ph_neutralization | 0.06971 | 0.060 | 0.049 | 0.0043 |  | -0.37 |
-| plane | 1.005 | 0.13 | 0.00067 | 0.00054 |  | -0.81 |
-| plane3d_circle | 4.543 | 4.3 | 0.22 | 0.41 |  | -0.52 |
-| plane3d_figure8 | 0.6120 | 16 | 5.1 | 12 |  | -0.40 |
-| plane3d_heading | 1.025 | 0.025 | 0.0070 | 0.015 |  | -0.51 |
-| plane3d_racetrack | 0.6559 | 0.12 | 0.0054 | 0.0014 |  | -0.65 |
-| plane_energy | 0.002966 | 14 | 14 | 3.6 |  | -0.45 |
-| plane_sine | 58.72 | 3.7 | 0.016 | 0.022 |  | -0.47 |
+| patrol | 2.266 | 77 | 22 | 44 |  | -0.52 |
+| patrol_range_bearing | 1 675 | 0.00023 | 0.0046 | 0.0031 |  | -0.51 |
+| ph_neutralization | 0.06971 | 0.052 | 0.043 | 0.0038 |  | -0.37 |
+| plane | 1.005 | 0.12 | 0.00060 | 0.00048 |  | -0.82 |
+| plane3d_circle | 0.8111 | 31 | 3.6 | 8.6 |  | -0.51 |
+| plane3d_figure8 | 0.2494 | 25 | 13 | 30 |  | -0.60 |
+| plane3d_heading | 1.025 | 0.021 | 0.0061 | 0.013 |  | -0.55 |
+| plane3d_racetrack | 0.6562 | 0.10 | 0.0048 | 0.0012 |  | -0.62 |
+| plane_energy | 0.002417 | 13 | 13 | 3.6 |  | -0.73 |
+| plane_sine | 2.271 | 2.3 | 1.3 | 0.38 |  | -0.30 |
 | reactor | 0.02914 | 1 318 | 26 | 69 |  | -0.91 |
 | unstable_cstr | 0 | n/a | n/a | n/a |  | n/a |
 | wind_turbine | 0.00005377 | 39 | 34 | 40 |  | -0.32 |
 <!-- /table -->
 
 Exploratory: RQMC buys the most on smooth tasks, where a value moves
-smoothly with the noise. On cstr, overhead_crane and plane_sine, RQMC reaches a
+smoothly with the noise. On cstr and overhead_crane, RQMC reaches a
 1 % error for under 1 % of MC's CPU seconds (on reactor, about 2 %), and on
 distillation the antithetic pairs cut RQMC's cost about 2 000 times more.
 Where rare events or switching drive the value (battery, four_tank,
-wind_turbine, plane_energy), RQMC gains a factor of 4 or less. `auto` picks
-the cheapest estimator measured on 15 of the 21 tasks whose value is not 0 (on
-cement_kiln, MC alone was measured). On glass_furnace, hvac, plane and
+wind_turbine, plane_energy, plane_sine), RQMC gains a factor of 4 or less. `auto` picks
+the cheapest estimator measured on 14 of the 21 tasks whose value is not 0 (on
+cement_kiln, MC alone was measured). On glass_furnace, plane and
 wind_turbine another estimator saves 20 % or less. On battery, `rqmc+anti`
 saves 40 % over `auto`'s MC, and on plane3d_racetrack, `rqmc+anti` costs
-about a quarter of `auto`'s `rqmc`.
+about a quarter of `auto`'s `rqmc`, on plane_sine about 30 %, and on
+patrol_range_bearing plain MC costs about a twentieth.
 
 ### The value of a state
 
@@ -415,26 +415,26 @@ policy's reset memory replaces the policy's own memory.
 |---|---|---|---|
 | battery | 0.42 / 1.4 | 0.93, 2.2 / 0.94, 2.4 | 0.0076 / 0 |
 | boiler_drum | exact, 0 rel. / -0.58 | exact, 0 rel. / exact, 0.000000054 rel. | 0 / 0 |
-| cement_kiln | -0.71 / 0.56 | 0.93, 2.9 / 0.97, 2.1 | 0.042 / 0 |
+| cement_kiln | -0.70 / 0.56 | 0.93, 2.9 / 0.97, 2.1 | 0.042 / 0 |
 | compressor_surge | 0.60 / -0.17 | 1.0, 2.1 / 0.85, 1.8 | 0.0000080 / 0 |
-| cstr | -1.0 / -0.48 | exact, 0.00000089 rel. / exact, 0.000000098 rel. | 0.0013 / 0 |
-| distillation | -0.98 / exact, 0.0000043 rel. | exact, 0.000000053 rel. / exact, 0.0000000040 rel. | 0.014 / 0 |
+| cstr | -1.0 / -0.48 | exact, 0.00000017 rel. / exact, 0.000000098 rel. | 0.0013 / 0 |
+| distillation | -0.98 / exact, 0.0000043 rel. | exact, 0.000000050 rel. / exact, 0.0000000040 rel. | 0.014 / 0 |
 | four_tank | 0.60 / 0.38 | exact, 0.000000059 rel. / exact, 0.000000052 rel. | 0.098 / 0 |
 | glass_furnace | 0.69 / 0.27 | 1.1, 2.5 / 0.84, 2.2 | 0.015 / 0 |
-| hvac | -0.67 / -0.76 | 0.95, 2.3 / 0.95, 2.9 | 0.0026 / 0 |
+| hvac | -0.70 / -1.1 | 0.97, 2.4 / 0.96, 2.9 | 0.00096 / 0 |
 | overhead_crane | 0.18 / exact, 0.000011 rel. | exact, 0 rel. / exact, 0.0000000077 rel. | 0 / 0 |
 | patrol | -1.5 / 1.3 | 0.94, 2.0 / 1.2, 2.6 | 0.42 / 0 |
 | patrol_range_bearing | -1.0 / -0.035 | 0.84, 2.0 / 1.1, 2.2 | 0.37 / 0 |
 | ph_neutralization | -1.0 / -0.46 | 1.0, 2.1 / 1.1, 2.8 | 0.0012 / 0 |
-| plane | -1.3 / -0.24 | 0.97, 2.8 / 1.0, 2.8 | 0.000026 / 0 |
-| plane3d_circle | 1.1 / 1.6 | 0.80, 1.7 / 1.2, 2.9 | 6.8 / 0 |
-| plane3d_figure8 | 2.2 / -0.43 | 1.1, 2.6 / 0.98, 2.7 | 10 / 0 |
-| plane3d_heading | 1.4 / 0.59 | 0.81, 2.1 / 0.84, 1.9 | 0.000014 / 0 |
-| plane3d_racetrack | 1.4 / 0.96 | 0.83, 2.2 / 1.0, 2.6 | 0.000022 / 0 |
-| plane_energy | 0.21 / -1.5 | 0.86, 1.6 / 1.2, 2.6 | 0.28 / 0 |
-| plane_sine | 1.4 / 1.5 | 1.3, 2.1 / 1.3, 2.4 | 106 / 0 |
+| plane | -1.3 / -0.24 | 0.98, 2.9 / 1.0, 2.8 | 0.0000042 / 0 |
+| plane3d_circle | 1.1 / 1.6 | 0.79, 1.8 / 1.2, 2.9 | 0.13 / 0 |
+| plane3d_figure8 | 1.9 / -0.43 | 1.2, 3.5 / 0.98, 2.8 | 8.3 / 0 |
+| plane3d_heading | 1.4 / 0.61 | 0.82, 2.1 / 0.82, 2.0 | 0.000011 / 0 |
+| plane3d_racetrack | 1.3 / 0.96 | 0.84, 2.1 / 1.0, 2.6 | 0.000024 / 0 |
+| plane_energy | 0.36 / -1.5 | 0.86, 1.7 / 1.1, 2.5 | 0.0015 / 0 |
+| plane_sine | -0.73 / 1.5 | 0.76, 1.3 / 1.5, 2.8 | 0.16 / 0 |
 | reactor | 0.91 / -0.85 | exact, 0.00000015 rel. / exact, 0.000000070 rel. | 0.012 / 0 |
-| unstable_cstr | exact, 0 rel. / 0.82 | exact, 0 rel. / 1.2, 2.1 | 0 / 0 |
+| unstable_cstr | exact, 0 rel. / 0.82 | exact, 0 rel. / exact, 0.000000062 rel. | 0 / 0 |
 | wind_turbine | 0.80 / 1.1 | 1.1, 2.0 / 1.1, 2.7 | 0.011 / 0 |
 <!-- /table -->
 
@@ -442,9 +442,9 @@ A value at a state belongs to a policy and the policy's memory, not to the
 plant alone. Leaving `memory` out of `values_at` starts the policy afresh with
 `start()` and asks for the value of a policy restarted at the state.
 For a policy whose memory steers the plant, that value differs: the median
-state's value moves by 7 times on plane3d_circle, 10 times on plane3d_figure8
-and 106 times on plane_sine, where the reference's integrators hold the
-aircraft on the track. For an integral that only trims a steady offset, the
+state's value moves by 8 times on plane3d_figure8, where the reference's
+integrators hold the aircraft on the track, and by 13 % on plane3d_circle and
+16 % on plane_sine. For an integral that only trims a steady offset, the
 move is under 1 % (cstr, hvac, ph_neutralization). The memoryless null policy
 shows no change, as a policy without memory must. Pass the memory your policy carries at each state,
 as the critic example below does.
@@ -463,32 +463,44 @@ how many more episodes two separate values would need for the same error.
 | battery | dev 0 level 1 | 0.00000824 +- 0.00000072 | 0.80 | 14 |
 | boiler_drum | dev 0 level 1 | 0.00000509 +- 0.00000013 | 1.0 | 1.0 |
 | cement_kiln | dev 0 level 1 | 3.72 +- 0.045 | 1.2 | 1.6 |
-| compressor_surge | dev 0 level 1 | 0.00693 +- 0.0000058 | 1.0 | 6 085 |
-| cstr | dev 0 level 1 | 0.00887 +- 0.000011 | 0.99 | 23 |
-| distillation | dev 0 level 1 | 0.0366 +- 0.00000013 | 0.80 | 70 |
+| compressor_surge | dev 0 level 1 | 0.00693 +- 0.0000058 | 1.0 | 6 093 |
+| cstr | dev 0 level 1 | 0.00886 +- 0.000012 | 0.88 | 13 |
+| distillation | dev 0 level 1 | 0.0366 +- 0.00000012 | 0.96 | 77 |
 | four_tank | dev 0 level 1 | -1.37 +- 0.025 | 0.94 | 180 |
-| glass_furnace | dev 0 level 1 | 0.0168 +- 0.0011 | 0.86 | 1 221 |
-| hvac | dev 0 level 1 | 0.000339 +- 0.00000072 | 1.0 | 101 |
-| overhead_crane | dev 0 level 1 | 0 +- 0 | n/a | n/a |
-| patrol | dev 0 level 1 | 0.0604 +- 0.0012 | 0.92 | 247 |
-| patrol_range_bearing | dev 0 level 1 | 0.675 +- 0.022 | 1.2 | 4.6 |
+| glass_furnace | dev 0 level 1 | 0.0168 +- 0.0011 | 0.83 | 1 232 |
+| hvac | dev 0 level 1 | 0.000359 +- 0.00000072 | 1.3 | 104 |
+| overhead_crane | dev 0 level 1 | 0.000000584 +- 0.0000000080 | 1.1 | 7.5 |
+| patrol | dev 0 level 1 | 0.0601 +- 0.0012 | 0.98 | 235 |
+| patrol_range_bearing | dev 0 level 1 | 0.690 +- 0.018 | 1.1 | 6.4 |
 | ph_neutralization | dev 0 level 1 | -0.000293 +- 0.00000048 | 1.2 | 281 |
-| plane | dev 0 level 1 | -0.00108 +- 0.00000020 | 0.85 | 11 953 |
-| plane3d_circle | dev 0 level 1 | 0.0266 +- 0.00044 | 1.2 | 51 |
-| plane3d_figure8 | dev 0 level 1 | 0.00818 +- 0.00013 | 0.88 | 99 |
-| plane3d_heading | dev 0 level 1 | 0.0000951 +- 0.00000061 | 1.0 | 45 169 |
-| plane3d_racetrack | dev 0 level 1 | 0.000470 +- 0.0000047 | 0.83 | 109 |
-| plane_energy | dev 0 level 1 | 0.0000436 +- 0.0000024 | 0.65 | 1.9 |
-| plane_sine | dev 0 level 1 | 15.0 +- 0.0072 | 0.83 | 2.8 |
+| plane | dev 0 level 1 | -0.00107 +- 0.00000021 | 0.92 | 11 249 |
+| plane3d_circle | dev 0 level 1 | 0.0233 +- 0.00017 | 1.2 | 255 |
+| plane3d_figure8 | dev 0 level 1 | 0.194 +- 0.00055 | 1.2 | 4.7 |
+| plane3d_heading | dev 0 level 1 | 0.00259 +- 0.00000063 | 0.96 | 44 149 |
+| plane3d_racetrack | dev 0 level 1 | 0.00180 +- 0.0000046 | 0.97 | 111 |
+| plane_energy | dev 0 level 1 | 0.0000904 +- 0.0000028 | 1.0 | 1.6 |
+| plane_sine | dev 0 level 1 | 1.14 +- 0.0034 | 1.0 | 1.1 |
 | reactor | dev 0 level 1 | 0.000712 +- 0.0000025 | 1.3 | 602 |
-| unstable_cstr | dev 0 level 1 | 0.133 +- 0.00033 | 0.84 | 1.0 |
+| unstable_cstr | dev 0 level 1 | 0.116 +- 0.00030 | 0.90 | 1.0 |
 | wind_turbine | dev 0 level 1 | -0.000000902 +- 0.000000013 | 0.99 | 1 334 |
 <!-- /table -->
 
-Pairing pays on nearly every task, up to tens of thousands of times on
-plane3d_heading. On overhead_crane the first `dev` plant at level 1 changes no
-episode of the reference (the task's transfer record shows a gap of 0 for that
-plant as well), so the gap is exactly 0 and the pairing gain is undefined.
+Pairing pays on nearly every task, over forty thousand times on
+plane3d_heading. Against the first version of the plants, the gap moved by far
+more than the gap's error on overhead_crane (from exactly 0, where the old plant
+changed no episode of the reference), unstable_cstr, plane_energy, plane_sine
+and the four plane3d tasks; plane_sine's gap even changed sign, on the
+tasks' earlier versions. The plants'
+second version alone moves those gaps: on plane_sine and plane3d_heading, in the tasks' earlier versions, the
+code of the first table with only the `transfer` package taken from d9680cec
+gives the new gaps to every printed digit, and with that package taken from the
+commit before d9680cec gives the old ones. The tasks' second version moves the
+gaps of distillation (0.03657 to 0.03661), hvac (0.000341 to 0.000361) and plane
+(-0.001079 to -0.001068), each by more than nine times the gap's error. The
+new versions of the seven patrol and aircraft tasks move the gaps of
+plane_sine (-4.10 to 1.15), plane_energy (0.00017 to 0.00010), plane3d_circle
+(0.153 to 0.024) and plane3d_figure8 (0.199 to 0.194); the gaps of the two
+patrol tasks move by less than one standard error.
 
 ## Usage examples
 
