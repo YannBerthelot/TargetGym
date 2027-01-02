@@ -54,9 +54,14 @@ _V2_RECORDED = (
 #: in a1190af5, cement_kiln-v7's in d1d64529, plane's and plane3d_racetrack's
 #: in f49ac4c3, and hvac-v7's ladder reference in 8579dcba. The records stay
 #: as run and wait for their v2 re-records.
+#: PR 497 re-froze the seven aircraft-family expert references on their new
+#: plants and experts (owner, "Approve the edit", 2027-01-02); records re-made
+#: at the gate to main.
 _REFERENCE_REFROZEN = (
     "cement_kiln", "compressor_surge", "cstr", "distillation", "hvac",
     "ph_neutralization", "plane", "plane3d_racetrack", "unstable_cstr",
+    "patrol", "patrol_range_bearing", "plane_energy", "plane_sine",
+    "plane3d_circle", "plane3d_figure8", "plane3d_heading",
 )  # fmt: skip
 KNOWN_STALE: dict[str, list[str]] = {
     task: sorted(
