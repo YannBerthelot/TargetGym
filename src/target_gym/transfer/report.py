@@ -318,35 +318,53 @@ def _manifest_parts(task: str) -> dict | None:
     return json.loads(path.read_text())["parts"] if path.is_file() else None
 
 
-def stale(task: str, record: dict | None = None, *, manifest: bool = True) -> list[str]:
-    """The parts of ``task``'s record (``load``'s, or ``record``) that the
-    tree no longer matches: each of ``transfer_parts`` (``"transfer_parts"``
-    itself when the record has none), and ``"v1_parts"`` when the task's v1
-    manifest differs from the parts the record was run on, by name. A study
-    (``manifest=False``) stores no v1 parts and is checked on its transfer
-    parts alone. A part whose move ``stamps`` accepts (listed, on the
-    integration branch) is not stale."""
+def states(task: str, record: dict | None = None, *, manifest: bool = True) -> dict:
+    """``{part: state}`` (``stamps``) for each part of ``task``'s record
+    (``load``'s, or ``record``): each of ``transfer_parts`` (the one part
+    ``"transfer_parts"``, stale, when the record has none), and ``"v1_parts"``,
+    the task's v1 manifest against the parts the record was run on, part by
+    part (stale when a part is missing on either side). A study
+    (``manifest=False``) stores no v1 parts and is checked on its transfer parts
+    alone. A listed move is pinned to the commit the record ran at."""
     from target_gym import stamps
 
     record = load(task) if record is None else record
     if record is None:
         raise KeyError(f"{task} has no transfer record")
+    ran_at = record.get("commit")
     stored = record.get("transfer_parts")
-    out = (
-        ["transfer_parts"]
-        if stored is None
-        else [
-            k
-            for k, v in parts(task).items()
-            if not stamps.accepted(
-                task, f"transfer.{k}", stored.get(k, _UNSTORED.get(k)), v
+    if stored is None:
+        out = {"transfer_parts": stamps.STALE}
+    else:
+        out = {
+            k: stamps.state(
+                task, f"transfer.{k}", stored.get(k, _UNSTORED.get(k)), v, ran_at=ran_at
             )
-        ]
-    )
+            for k, v in parts(task).items()
+        }
     v1 = _manifest_parts(task) if manifest else None
-    if v1 is not None and record.get("v1_parts") != v1:
-        out.append("v1_parts")
-    return sorted(out)
+    if v1 is not None:
+        got = record.get("v1_parts") or {}
+        each = [
+            stamps.state(task, f"v1.{k}", got.get(k), v1.get(k), ran_at=ran_at)
+            if k in got and k in v1
+            else stamps.STALE
+            for k in set(got) | set(v1)
+        ]
+        order = (stamps.STALE, stamps.ON_PURPOSE, stamps.PROVEN, stamps.CURRENT)
+        out["v1_parts"] = min(each, key=order.index) if each else stamps.STALE
+    return out
+
+
+def stale(task: str, record: dict | None = None, *, manifest: bool = True) -> list[str]:
+    """The parts of ``task``'s record (:func:`states`) whose numbers no longer
+    describe the tree: every part but a current one, or one whose move
+    ``stamps`` proves (on the integration branch). A part changed on purpose is
+    stale here too, and :func:`states` tells it apart."""
+    from target_gym import stamps
+
+    got = states(task, record, manifest=manifest)
+    return sorted(k for k, v in got.items() if v not in (stamps.CURRENT, stamps.PROVEN))
 
 
 # --- the catalogue as a page states it -----------------------------------------
@@ -607,6 +625,7 @@ def section(task: str, record: dict | None = None) -> str:
         "auto": f"{record['replicates']} replicates where the pick is RQMC",
     }.get(record["method"], f"{record['replicates']} replicates under RQMC")
     stale_parts = stale(task, record)
+    listed = [p for p, v in states(task, record).items() if v == "changed on purpose"]
     out = [
         f"{BEGIN} from data/transfer/{task}.json; edit the record, not this "
         "section -->",
@@ -698,6 +717,14 @@ def section(task: str, record: dict | None = None) -> str:
             + ", ".join(f"`{p}`" for p in stale_parts)
             + " changed since it was run (`transfer.report.stale`), so these "
             "figures wait for a re-record."
+            + (
+                " "
+                + ", ".join(f"`{p}`" for p in listed)
+                + " changed on purpose, and the record is run again at the gate "
+                "to main."
+                if listed
+                else ""
+            )
         )
         if stale_parts
         else "The record matches the catalogue, hidden plants and reference the "

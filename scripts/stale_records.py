@@ -43,13 +43,21 @@ KINDS = ("baseline_returns", "protocol_results", "null_policies", "credibility")
 def stale(baselines: dict, protocol: dict, current: dict) -> list[tuple[str, str]]:
     """``(environment, part)`` pairs whose fingerprint is missing or has moved
     in either file. ``current`` is ``{environment: {part: fingerprint}}``; an
-    environment without an oracle has no baseline row."""
+    environment without an oracle has no baseline row. A move a proof covers
+    on the integration branch needs no recording (``stamps.proven``); one
+    changed on purpose does."""
+    from target_gym import stamps
+
+    def moved(name, part, fp, row):
+        got = row.get(f"{part}_fingerprint")
+        return not stamps.proven(name, part, got, fp, ran_at=row.get("commit"))
+
     return sorted(
         (name, part)
         for name, parts in current.items()
         for part, fp in parts.items()
         if any(
-            rows.get(name, {}).get(f"{part}_fingerprint") != fp
+            moved(name, part, fp, rows.get(name, {}))
             for rows in ((baselines, protocol) if "oracle" in parts else (protocol,))
         )
     )

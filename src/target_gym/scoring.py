@@ -740,11 +740,7 @@ def recorded(name: str | None = None) -> dict:
         if not row or task not in REGISTRY:
             return {}
         now = fingerprints(REGISTRY[task])
-        seen = {
-            part: stamps.seen_as(task, part, row.get(f"{part}_fingerprint"), fp)
-            for part, fp in now.items()
-        }
-        return records.current_parts(row, seen)
+        return records.current_parts(row, stamps.seen_row(task, row, now))
 
     if name is None:
         rows = records.load("protocol_results").items()

@@ -272,17 +272,33 @@ def _scored(env: str, score: dict) -> dict:
 def is_current(record: dict) -> bool:
     """Whether a record still describes the environment as it stands now, if its
     agent ran the expert, that expert, on the charter's protocol, the
-    reference it is read against, and for a score, the task's v1 parts."""
+    reference it is read against, and for a score, the task's v1 parts. A
+    stamp whose move a proof covers on the integration branch is current
+    (``stamps.proven``); one changed on purpose is not."""
+    from target_gym import stamps
     from target_gym.registry import REGISTRY
 
-    spec = REGISTRY.get(record["env"])
-    if spec is None or record["env_fingerprint"] != environment_fingerprint(spec):
+    env = record["env"]
+    spec = REGISTRY.get(env)
+    if spec is None:
+        return False
+    ran_at = record.get("commit")
+
+    def same(stamp, got, now):
+        return stamps.proven(env, stamp, got, now, ran_at=ran_at)
+
+    if not same("env", record["env_fingerprint"], environment_fingerprint(spec)):
         return False
     expert = record.get("expert_fingerprint")
-    if expert is not None and expert != expert_fingerprint(spec):
+    if expert is not None and not same("expert", expert, expert_fingerprint(spec)):
         return False
     scored = record.get("v1")
-    if scored is not None and scored != _v1_stamp(record["env"]):
-        return False
+    if scored is not None:
+        now = _v1_stamp(env)
+        got = scored.get("parts", {})
+        if scored.get("stamp") != now["stamp"] or set(got) != set(now["parts"]):
+            return False
+        if not all(same(f"v1.{k}", got[k], v) for k, v in now["parts"].items()):
+            return False
     stamp = record.get("charter")
     return stamp is None or stamp == _charter_stamp(record["env"])

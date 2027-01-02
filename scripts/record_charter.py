@@ -411,7 +411,7 @@ def refresh_artefacts(name: str) -> list[str]:
 
     spec = REGISTRY[name]
     stale = charter.stale_artefacts(
-        records.load_row("null_policies", name), expert_fingerprint(spec)
+        records.load_row("null_policies", name), expert_fingerprint(spec), name
     )
     if "null_policies" in stale:
         import record_credibility

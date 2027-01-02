@@ -423,11 +423,21 @@ def best_known(ceiling, mpc, weights: dict):
     return line(per, weights, converged=ceiling.get("converged")) | {"picked": picked}
 
 
-def stale_artefacts(null_table: dict | None, expert_fp: str) -> list[str]:
+def stale_artefacts(
+    null_table: dict | None, expert_fp: str, task: str | None = None
+) -> list[str]:
     """The stored artefacts a gate reads that fail their own staleness check and
     must be rebuilt by their recipe first: the null table
-    (``data/null_policies``), fitted to an expert whose fingerprint has moved."""
-    current = (null_table or {}).get("expert_fingerprint") == expert_fp
+    (``data/null_policies``), fitted to an expert whose fingerprint has moved.
+    With ``task``, a move a proof covers on the integration branch is no move
+    (``stamps.proven``)."""
+    from target_gym import stamps
+
+    got = (null_table or {}).get("expert_fingerprint")
+    if task is None:
+        current = got == expert_fp
+    else:
+        current = stamps.proven(task, "expert", got, expert_fp)
     return [] if current else ["null_policies"]
 
 

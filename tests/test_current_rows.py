@@ -180,7 +180,9 @@ def test_a_scored_page_gives_no_cost_for_a_stale_charter_line(name):
     integration branch (owner, 2027-01-02, "Accept proven, int only")."""
     text = (ROOT / "docs" / "environments" / f"{name}.md").read_text()
     if "\n## Reference and ceiling\n" not in text:
-        assert not v1.unaccepted(name, v1.record(name)["parts"]), name
+        recorded, now = v1.record(name)["parts"], v1.manifest(name)["parts"]
+        assert set(recorded) == set(now), name
+        assert not v1.unaccepted(name, recorded, now), name
         assert f"(../cards/{name}.md)" in text, name
         return
     part = {"Best null policy": "nulls", "Reference": "reference"}
@@ -263,7 +265,9 @@ def test_the_charter_table_gives_no_cost_for_a_stale_part(results_page):
         if name not in REGISTRY:
             continue
         if values[-1].startswith("v1"):
-            assert not v1.unaccepted(name, v1.record(name)["parts"]), name
+            recorded, now = v1.record(name)["parts"], v1.manifest(name)["parts"]
+            assert set(recorded) == set(now), name
+            assert not v1.unaccepted(name, recorded, now, numbers=True), name
             continue
         stale = charter.stale_parts(charter.load(name), charter.current(name))
         assert set(stale) != set(charter.PARTS), name

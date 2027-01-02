@@ -244,24 +244,38 @@ def line_fingerprints(task: str) -> dict[str, str]:
 _LINE_STAMP = {"expert": "expert", "mpc": "mpc_line"}
 
 
+def line_states(rec: dict, fingerprints: dict, task: str | None = None) -> dict:
+    """``{line: state}`` (``stamps``) for each line of ``rec`` that
+    ``fingerprints`` (:func:`line_fingerprints`) names: ``current`` when its
+    stamp is the tree's, else ``stale``, or with ``task`` the state ``stamps``
+    gives its move (pinned to the commit the line ran at)."""
+    from target_gym import stamps
+
+    out = {}
+    for line, got in rec.get("lines", {}).items():
+        if line not in fingerprints:
+            continue
+        was, now = got.get("fingerprint"), fingerprints[line]
+        if task is None:
+            out[line] = stamps.CURRENT if was == now else stamps.STALE
+        else:
+            name = _LINE_STAMP.get(line, line)
+            out[line] = stamps.state(task, name, was, now, ran_at=got.get("commit"))
+    return out
+
+
 def stale_lines(rec: dict, fingerprints: dict, task: str | None = None) -> list[str]:
     """The lines of ``rec`` whose code moved since they were recorded: each line
     of ``fingerprints`` (:func:`line_fingerprints`) whose stamp is another, or
     which carries none. A stale line is recorded again, or re-stamped by an
     identity proof (``scripts/prove_identity.py``). With ``task``, a move that
     ``stamps`` accepts (proven, or listed, on the integration branch) is not
-    stale."""
+    stale; a reader of the line's numbers asks :func:`line_states`, where a
+    listed move reads as changed on purpose."""
     from target_gym import stamps
 
-    lines = rec.get("lines", {})
-
-    def stale(line: str) -> bool:
-        got, now = lines[line].get("fingerprint"), fingerprints[line]
-        if task is None:
-            return got != now
-        return not stamps.accepted(task, _LINE_STAMP.get(line, line), got, now)
-
-    return sorted(line for line in lines if line in fingerprints and stale(line))
+    states = line_states(rec, fingerprints, task)
+    return sorted(line for line, got in states.items() if got == stamps.STALE)
 
 
 def room_line(rec: dict) -> str | None:
@@ -339,18 +353,23 @@ def changes(task: str, root: pathlib.Path = MANIFESTS) -> list[str]:
     return [part for part in stored if now.get(part) != stored[part]]
 
 
-def unaccepted(task: str, stored: dict, now: dict | None = None) -> list[str]:
+def unaccepted(
+    task: str, stored: dict, now: dict | None = None, *, numbers: bool = False
+) -> list[str]:
     """The parts in ``stored`` (a manifest's or a record's ``parts``) that the
     tree's manifest of ``task`` (or ``now``) moved, less the moves that
     ``stamps`` accepts: proven, or listed, on the integration branch. On main
-    and in a release this is every moved part, as :func:`changes` gives."""
+    and in a release this is every moved part, as :func:`changes` gives. For a
+    reader of numbers (``numbers``) only a proven move is taken: a listed one
+    changed what the numbers were recorded on."""
     from target_gym import stamps
 
+    take = stamps.proven if numbers else stamps.accepted
     now = manifest(task)["parts"] if now is None else now
     return [
         part
         for part in stored
-        if not stamps.accepted(task, f"v1.{part}", stored[part], now.get(part))
+        if not take(task, f"v1.{part}", stored[part], now.get(part))
     ]
 
 
