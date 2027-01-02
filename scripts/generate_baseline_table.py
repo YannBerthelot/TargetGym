@@ -563,23 +563,30 @@ def _v1_row(task: str, rec=None, fingerprints=None) -> str | None:
     """``task``'s charter-lines row from its v1 record (``scripts/record_v1.py``):
     doing nothing as the null, the frozen expert as the reference and the
     observation-only MPC, on the record's seeds; it records no ceiling and no
-    J2. None when there is no record or the tree has moved from its parts. A
-    line whose code moved since (``v1.stale_lines`` against ``fingerprints``,
-    the tree's by default) reads "not current"."""
-    from target_gym import v1
+    J2. None when there is no record or the tree has moved from its parts
+    (a move a proof covers on the integration branch is no move, ``stamps``).
+    A line whose code moved since (``v1.line_states`` against ``fingerprints``,
+    the tree's by default) reads "not current", or "changed on purpose" when
+    the move is listed for its re-record at the gate."""
+    from target_gym import stamps, v1
 
     rec = v1.record(task) if rec is None else rec
-    if not rec or rec["parts"] != v1.manifest(task)["parts"]:
+    now = v1.manifest(task)["parts"]
+    if not rec or set(rec["parts"]) != set(now):
+        return None
+    if v1.unaccepted(task, rec["parts"], now, numbers=True):
         return None
     lines = rec["lines"]
     if fingerprints is None:
         fingerprints = v1.line_fingerprints(task)
-    stale = set(v1.stale_lines(rec, fingerprints))
+    states = v1.line_states(rec, fingerprints, task)
 
     def cell(name: str) -> str:
         if name not in lines:
             return "not recorded"
-        if name in stale:
+        if states.get(name) == stamps.ON_PURPOSE:
+            return "changed on purpose"
+        if states.get(name) == stamps.STALE:
             return "not current"
         trips = sum(row["policy_trips"] for row in lines[name]["scenarios"])
         return _fmt(lines[name]["J"]) + f" ({trips})"

@@ -488,8 +488,12 @@ def _not_held(record: dict) -> list[str]:
 
 def _baseline_section(spec, row: dict | None, scored: bool, fps: dict) -> str:
     """The recorded comparison, from ``row`` as far as it is current (``fps``,
-    owner's decision of 2026-11-25): a stale part is not shown."""
-    recorded, row = row, records.current_parts(row or {}, fps)
+    owner's decision of 2026-11-25): a stale part is not shown. A part whose
+    move a proof covers on the integration branch is current (``stamps``)."""
+    from target_gym import stamps
+
+    seen = stamps.seen_row(spec.name, row or {}, fps)
+    recorded, row = row, records.current_parts(row or {}, seen)
     if not scored:
         ships = "A PID and an MPC ship" if spec.has_mpc else "A PID ships"
         ships = f"{ships} and run" if spec.has_pid else "No baseline ships"

@@ -34,7 +34,10 @@ FROZEN = v1.frozen()
 
 @pytest.mark.parametrize("task", sorted(FROZEN))
 def test_a_frozen_task_still_matches_its_manifest(task):
-    moved = v1.changes(task)
+    """Exact on main and in a release; on the integration branch a part whose
+    move a stored proof covers, or that is listed as changed on purpose,
+    passes (owner, 2027-01-02, "Accept proven, int only")."""
+    moved = v1.unaccepted(task, v1.frozen()[task]["parts"])
     assert not moved, (
         f"{v1.gym_id(task)} is frozen, and its {', '.join(moved)} changed. A "
         f"frozen task never changes: put the change in {task}-v2 beside it "
@@ -78,8 +81,11 @@ def test_a_frozen_tasks_recorded_lines_ran_the_trees_code(task):
     """Each recorded expert and MPC line carries the fingerprint of the code it
     ran, and the tree's is the same (owner, 2026-12-27, "Stamp the record
     lines"): a line whose code moved since is stale until recorded again, or
-    until an identity proof re-stamps it."""
-    assert v1.stale_lines(v1.record(task), v1.line_fingerprints(task)) == []
+    until an identity proof re-stamps it. On the integration branch a move that a
+    stored proof covers, or that is listed as changed on purpose, is accepted
+    (``target_gym.stamps``; owner, 2027-01-02: stamps are due on main only)."""
+    rec, code = v1.record(task), v1.line_fingerprints(task)
+    assert v1.stale_lines(rec, code, task=task) == []
 
 
 #: How far a frozen line's per-scenario cost may sit from its v1 record when it is

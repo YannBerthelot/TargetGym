@@ -194,6 +194,11 @@ class EnvSpec:
     fingerprint_sources: tuple[str, ...] = ()
 
     @property
+    def plant(self) -> tuple[str, ...]:
+        """The folders the task's physics is in (:data:`PLANTS`)."""
+        return PLANTS.get(self.name, ())
+
+    @property
     def versioned_name(self) -> str:
         """The name a published result should cite, e.g. ``plane-v2``.
 
@@ -1342,6 +1347,41 @@ _SPECS: tuple[EnvSpec, ...] = (
 )
 
 REGISTRY: dict[str, EnvSpec] = {spec.name: spec for spec in _SPECS}
+
+#: Where each task's physics is: its folders, relative to ``src/target_gym``.
+#: Declared apart from where the environment's class lives, so that a class
+#: moved to a shared package cannot leave a plant's own physics unhashed: a
+#: test edits each file these name (``stamps.plant_files``, with the task's
+#: ``fingerprint_sources``) and checks that the plant stamp moves.
+PLANTS: dict[str, tuple[str, ...]] = {
+    "plane": ("plane",),
+    "plane_energy": ("plane",),
+    "plane_sine": ("plane",),
+    "plane3d_heading": ("plane3d",),
+    "plane3d_circle": ("plane3d",),
+    "plane3d_racetrack": ("plane3d",),
+    "plane3d_figure8": ("plane3d",),
+    "patrol": ("patrol",),
+    "patrol_range_bearing": ("patrol",),
+    # Wake surfing flies the patrol plant behind a lead aircraft.
+    "wake_surf": ("patrol",),
+    "formation": ("formation",),
+    "cstr": ("pc_gym/cstr",),
+    "first_order": ("pc_gym/first_order",),
+    "four_tank": ("pc_gym/four_tank",),
+    "ph_neutralization": ("pc_gym/ph_neutralization",),
+    "distillation": ("pc_gym/distillation",),
+    "unstable_cstr": ("pc_gym/unstable_cstr",),
+    "glass_furnace": ("glass_furnace",),
+    "reactor": ("reactor",),
+    "hvac": ("hvac",),
+    "cement_kiln": ("cement_kiln",),
+    "boiler_drum": ("boiler_drum",),
+    "compressor_surge": ("compressor_surge",),
+    "overhead_crane": ("overhead_crane",),
+    "wind_turbine": ("energy/wind_turbine",),
+    "battery": ("energy/battery",),
+}
 
 
 def all_specs() -> Iterator[EnvSpec]:

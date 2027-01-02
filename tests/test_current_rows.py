@@ -175,10 +175,14 @@ def test_a_task_page_shows_its_baseline_row_only_while_it_is_current(
 def test_a_scored_page_gives_no_cost_for_a_stale_charter_line(name):
     """On the committed pages: each J3 line whose record part is stale reads
     "not current". A page that shows its v1 record instead, with no charter
-    section, shows only a record of the tree's parts (owner, 2026-12-09)."""
+    section, shows only a record of the tree's parts (owner, 2026-12-09):
+    exactly on main and in a release, and up to proven or listed moves on the
+    integration branch (owner, 2027-01-02, "Accept proven, int only")."""
     text = (ROOT / "docs" / "environments" / f"{name}.md").read_text()
     if "\n## Reference and ceiling\n" not in text:
-        assert v1.record(name)["parts"] == v1.manifest(name)["parts"], name
+        recorded, now = v1.record(name)["parts"], v1.manifest(name)["parts"]
+        assert set(recorded) == set(now), name
+        assert not v1.unaccepted(name, recorded, now), name
         assert f"(../cards/{name}.md)" in text, name
         return
     part = {"Best null policy": "nulls", "Reference": "reference"}
@@ -261,7 +265,9 @@ def test_the_charter_table_gives_no_cost_for_a_stale_part(results_page):
         if name not in REGISTRY:
             continue
         if values[-1].startswith("v1"):
-            assert v1.record(name)["parts"] == v1.manifest(name)["parts"], name
+            recorded, now = v1.record(name)["parts"], v1.manifest(name)["parts"]
+            assert set(recorded) == set(now), name
+            assert not v1.unaccepted(name, recorded, now, numbers=True), name
             continue
         stale = charter.stale_parts(charter.load(name), charter.current(name))
         assert set(stale) != set(charter.PARTS), name

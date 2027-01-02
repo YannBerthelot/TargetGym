@@ -240,17 +240,42 @@ def line_fingerprints(task: str) -> dict[str, str]:
     return {line: getattr(provenance, name)(spec) for line, name in LINE_CODE.items()}
 
 
-def stale_lines(rec: dict, fingerprints: dict) -> list[str]:
+#: The proofs' name for each line's stamp (``scripts/prove_identity.py``).
+_LINE_STAMP = {"expert": "expert", "mpc": "mpc_line"}
+
+
+def line_states(rec: dict, fingerprints: dict, task: str | None = None) -> dict:
+    """``{line: state}`` (``stamps``) for each line of ``rec`` that
+    ``fingerprints`` (:func:`line_fingerprints`) names: ``current`` when its
+    stamp is the tree's, else ``stale``, or with ``task`` the state ``stamps``
+    gives its move (pinned to the commit the line ran at)."""
+    from target_gym import stamps
+
+    out = {}
+    for line, got in rec.get("lines", {}).items():
+        if line not in fingerprints:
+            continue
+        was, now = got.get("fingerprint"), fingerprints[line]
+        if task is None:
+            out[line] = stamps.CURRENT if was == now else stamps.STALE
+        else:
+            name = _LINE_STAMP.get(line, line)
+            out[line] = stamps.state(task, name, was, now, ran_at=got.get("commit"))
+    return out
+
+
+def stale_lines(rec: dict, fingerprints: dict, task: str | None = None) -> list[str]:
     """The lines of ``rec`` whose code moved since they were recorded: each line
     of ``fingerprints`` (:func:`line_fingerprints`) whose stamp is another, or
     which carries none. A stale line is recorded again, or re-stamped by an
-    identity proof (``scripts/prove_identity.py``)."""
-    lines = rec.get("lines", {})
-    return sorted(
-        line
-        for line in lines
-        if line in fingerprints and lines[line].get("fingerprint") != fingerprints[line]
-    )
+    identity proof (``scripts/prove_identity.py``). With ``task``, a move that
+    ``stamps`` accepts (proven, or listed, on the integration branch) is not
+    stale; a reader of the line's numbers asks :func:`line_states`, where a
+    listed move reads as changed on purpose."""
+    from target_gym import stamps
+
+    states = line_states(rec, fingerprints, task)
+    return sorted(line for line, got in states.items() if got == stamps.STALE)
 
 
 def room_line(rec: dict) -> str | None:
@@ -328,6 +353,26 @@ def changes(task: str, root: pathlib.Path = MANIFESTS) -> list[str]:
     return [part for part in stored if now.get(part) != stored[part]]
 
 
+def unaccepted(
+    task: str, stored: dict, now: dict | None = None, *, numbers: bool = False
+) -> list[str]:
+    """The parts in ``stored`` (a manifest's or a record's ``parts``) that the
+    tree's manifest of ``task`` (or ``now``) moved, less the moves that
+    ``stamps`` accepts: proven, or listed, on the integration branch. On main
+    and in a release this is every moved part, as :func:`changes` gives. For a
+    reader of numbers (``numbers``) only a proven move is taken: a listed one
+    changed what the numbers were recorded on."""
+    from target_gym import stamps
+
+    take = stamps.proven if numbers else stamps.accepted
+    now = manifest(task)["parts"] if now is None else now
+    return [
+        part
+        for part in stored
+        if not take(task, f"v1.{part}", stored[part], now.get(part))
+    ]
+
+
 class NotReady(RuntimeError):
     """A scored task whose record does not show items 4 and 5 (:func:`ready`)."""
 
@@ -383,9 +428,11 @@ def freeze(
 
 
 def _check(task: str, root) -> None:
+    """Refuse frozen ``task`` when a part moved, unless the move is accepted
+    (``stamps``: proven, or listed, on the integration branch)."""
     if task not in frozen(root):
         raise KeyError(f"{task} is not frozen; these are: {sorted(frozen(root))}")
-    moved = changes(task, root)
+    moved = unaccepted(task, frozen(root)[task]["parts"])
     if moved:
         current = max(_versions(root)[task])
         raise FrozenTaskChanged(

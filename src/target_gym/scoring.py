@@ -730,14 +730,17 @@ def recorded(name: str | None = None) -> dict:
     or every row by task when ``name`` is None. A row keeps only the parts
     recorded on the tree's code (``records.current_parts``): ``{}``, and no
     entry among every row, for a task with no row or whose expert has moved
-    since. A stale row stays in ``data/``; its numbers read as unknown."""
+    since. A stale row stays in ``data/``; its numbers read as unknown. A part
+    whose move ``stamps`` accepts (on the integration branch) is kept."""
+    from target_gym import stamps
     from target_gym.provenance import fingerprints
     from target_gym.registry import REGISTRY
 
     def current(task: str, row: dict) -> dict:
         if not row or task not in REGISTRY:
             return {}
-        return records.current_parts(row, fingerprints(REGISTRY[task]))
+        now = fingerprints(REGISTRY[task])
+        return records.current_parts(row, stamps.seen_row(task, row, now))
 
     if name is None:
         rows = records.load("protocol_results").items()
