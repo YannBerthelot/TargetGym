@@ -335,7 +335,7 @@ def test_the_coverage_floor_counts_the_medium_tests_too():
     assert "medium" in jobs["tests-pass"]["needs"]
 
 
-def _evaluate(text, github, condition=False):
+def _evaluate(text, github, condition=False, records="success"):
     """A workflow value with its ``${{ }}`` expressions evaluated as GitHub
     does, for the operators this workflow uses: ``&&`` and ``||`` return an
     operand, as Python's ``and`` and ``or`` do. An ``if:`` (``condition``) is
@@ -350,7 +350,7 @@ def _evaluate(text, github, condition=False):
         names = {
             "github": types.SimpleNamespace(**github),
             "needs": types.SimpleNamespace(
-                records=types.SimpleNamespace(result="success")
+                records=types.SimpleNamespace(result=records)
             ),
             "matrix": types.SimpleNamespace(shard=1),  # one shard's steps
             "fromJSON": json.loads,
@@ -366,6 +366,37 @@ def _evaluate(text, github, condition=False):
     if condition and "${{" not in text:
         return expression(text)
     return re.sub(r"\$\{\{(.*?)\}\}", lambda m: str(expression(m.group(1))), text)
+
+
+INTO_INT = {
+    "ref": "refs/pull/1/merge",
+    "base_ref": "int/amendment3",
+    "head_ref": "x",
+    "event_name": "pull_request",
+}
+
+
+@pytest.mark.parametrize("records", ["success", "failure"])
+def test_a_pull_request_into_the_integration_branch_runs_the_slow_tiers(records):
+    """Owner, 2027-01-01: nothing but fixes merges into a red shared branch, so a
+    pull request into int runs the medium and large tiers before it merges,
+    not only the push after it. Each tier runs in three shards, as on the push,
+    whatever the records check says (a stale record has its own check), and
+    one job, 'slow tests pass', holds both tiers for the branch to require."""
+    jobs = _workflow_jobs()
+    medium, large, gate = (
+        jobs[name] for name in ("medium", "large-test", "slow-tests-pass")
+    )
+
+    for job in (medium, large):
+        assert _evaluate(job["if"], INTO_INT, condition=True, records=records)
+    assert _evaluate(medium["strategy"]["matrix"]["shard"], INTO_INT) == [1, 2, 3]
+    assert large["strategy"]["matrix"]["shard"] == [1, 2, 3]
+    assert gate["name"] == "slow tests pass"
+    assert set(gate["needs"]) == {"medium", "large-test"}
+    assert _evaluate(gate["if"], INTO_INT, condition=True)
+    checks = " ".join(s.get("run", "") for s in gate["steps"])
+    assert "needs.medium.result" in checks and "needs.large-test.result" in checks
 
 
 @pytest.mark.parametrize(
