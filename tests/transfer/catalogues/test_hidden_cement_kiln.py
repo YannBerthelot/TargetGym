@@ -96,3 +96,30 @@ def test_no_hidden_kiln_starts_past_a_trip():
                 if _tripped(state, p):
                     tripped.append(pid)
     assert tripped == []
+
+
+def test_a_restart_after_a_trip_lines_out_on_the_plants_own_feed():
+    # Contract (base.failure_kernel): a continuing task's restart after a trip
+    # is a fresh draw of the plant's own reset, so it lines the kiln out on the
+    # plant's hot meal, ``T_feed`` raised once by ``hot_meal_rise``. The lined-
+    # out profile does not depend on the key, so the restart's profile is the
+    # reset's. Full coal and full speed overheat the burning zone.
+    env, p = transfer.make_plant("cement_kiln", "dev", 0, 1)
+    assert p.continuing and float(p.hot_meal_rise) > 0  # the case: a hot meal
+    key = jax.random.PRNGKey(0)
+    _, reset = env.reset(key, p)
+    step = jax.jit(env.step)
+    state, tripped = reset, False
+    for _ in range(400):
+        key, k = jax.random.split(key)
+        out = step(k, state, jnp.array([1.0, 1.0]), p)
+        state, tripped = out[1], bool(out[-1]["tripped"])
+        if tripped:
+            break
+    assert tripped
+    # One kelvin of feed moves the profile by about one kelvin; float rounding
+    # between the compiled step and the reset is far below that.
+    np.testing.assert_allclose(
+        np.asarray(state.T_solid), np.asarray(reset.T_solid), atol=1e-2
+    )
+    assert float(state.fuel) == float(reset.fuel)
