@@ -82,7 +82,16 @@ class HotMealKiln(CementKiln):
 
     def reset_env(self, key, params=None):
         params = self.default_params if params is None else params
-        fed = _fed(params)
+        return self._line_out(key, _fed(params))
+
+    def restart_plant(self, key, state, params):
+        """A trip's restart (``base.failure_kernel``): ``step_env`` hands the
+        kernel params already fed, so the restart lines out on them as they
+        are, not on a feed raised a second time."""
+        return self._line_out(key, params)[1]
+
+    def _line_out(self, key, fed):
+        """The reset on params whose ``T_feed`` is already raised."""
         # Decided now where params are known. The march runs as one compiled
         # executable, which runs at once even inside a trace: evaluated op by op,
         # JAX 0.6.2 has no eager rule for a primitive inside its scan. It is

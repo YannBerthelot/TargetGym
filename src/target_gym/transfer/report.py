@@ -324,7 +324,10 @@ def stale(task: str, record: dict | None = None, *, manifest: bool = True) -> li
     itself when the record has none), and ``"v1_parts"`` when the task's v1
     manifest differs from the parts the record was run on, by name. A study
     (``manifest=False``) stores no v1 parts and is checked on its transfer
-    parts alone."""
+    parts alone. A part whose move ``stamps`` accepts (listed, on the
+    integration branch) is not stale."""
+    from target_gym import stamps
+
     record = load(task) if record is None else record
     if record is None:
         raise KeyError(f"{task} has no transfer record")
@@ -332,7 +335,13 @@ def stale(task: str, record: dict | None = None, *, manifest: bool = True) -> li
     out = (
         ["transfer_parts"]
         if stored is None
-        else [k for k, v in parts(task).items() if stored.get(k, _UNSTORED.get(k)) != v]
+        else [
+            k
+            for k, v in parts(task).items()
+            if not stamps.accepted(
+                task, f"transfer.{k}", stored.get(k, _UNSTORED.get(k)), v
+            )
+        ]
     )
     v1 = _manifest_parts(task) if manifest else None
     if v1 is not None and record.get("v1_parts") != v1:

@@ -1,0 +1,24 @@
+{
+ "branch": "int/amendment3",
+ "note": "This tree is the integration branch. Readers of a stamp accept one that a stored identity proof covers, or one moved by a change listed below (target_gym.stamps). Main and releases never carry this file: delete it at the gate, after the proven tasks are stamped again and the listed ones get a new version and are recorded once (owner, 2027-01-02).",
+ "changed_on_purpose": [
+  {
+   "task": "distillation",
+   "stamp": "mpc_line",
+   "recorded": null,
+   "now": "99fabd42f80c4481",
+   "ran_at": "a1190af5",
+   "why": "The v2 MPC line was recorded at a1190af5 and carries no stamp. Its code moved by the state estimator (estimation.py, 323795f9) and the IPM restoration (oracles/ipm.py, f10203ea), and its identity proof failed: the episode differs between a1190af5 and int 8f70dd12 (bob job tg-rr10-mlproof-distillation-v2).",
+   "recording": "Recorded again at the gate to main (owner deferred it, 2027-01-02): the MPC line of distillation's v1 record, with scripts/record_v1.py."
+  },
+  {
+   "task": "cement_kiln",
+   "stamp": "transfer.hidden",
+   "recorded": "bc538476d859378b",
+   "now": "9b5e85a518b1cbfb",
+   "ran_at": "1efaaeec",
+   "why": "Bug fix in the hidden kilns (transfer/hidden/cement_kiln.py): a restart after a trip raised the hot meal's temperature twice (step_env hands the failure kernel params already fed, and the restart fed them again), so the plant restarted on a feed hotter than its own. HotMealKiln.restart_plant now lines out on the fed params as they are. Only episodes that trip on a hidden kiln change; episodes without a trip are bit-identical, traced and constant params. 'recorded' is the hidden part just before this fix; the stored transfer record (run at 1efaaeec) was already stale on it.",
+   "recording": "kiln hidden-plant record at the gate"
+  }
+ ]
+}
