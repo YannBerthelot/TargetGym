@@ -1,0 +1,21 @@
+{
+ "base": "a1190af5322407c5e7e8545598c32fbb8b5c7e99",
+ "compared": {
+  "mpc_line/episode": "eb0e5b1d4834c9ba"
+ },
+ "date": "2026-12-31",
+ "differs": [],
+ "hasher": "today's provenance.py and prove_identity.py in both trees",
+ "head": "8f70dd1208010fbef3dd9fe50e10775bd38eb048",
+ "label": "mpc-line-cstr",
+ "moved": [
+  "1fe255c922e299f4",
+  "948c80fd5a3dc62c"
+ ],
+ "moved_by": [
+  "src/target_gym/estimation.py"
+ ],
+ "proven": true,
+ "reason": null,
+ "task": "cstr"
+}

@@ -49,15 +49,20 @@ _V2_RECORDED = (
     "battery", "boiler_drum", "four_tank", "glass_furnace", "overhead_crane",
     "reactor", "wind_turbine",
 )  # fmt: skip
-_REFROZEN_EXPERTS = {
-    "patrol",
-    "patrol_range_bearing",
-    "plane_energy",
-    "plane_sine",
-    "plane3d_circle",
-    "plane3d_figure8",
-    "plane3d_heading",
-}
+#: Tasks whose frozen reference moved after their record ran (owner,
+#: "Approve the edit", 2026-12-31): the five v2 process references re-frozen
+#: in a1190af5, cement_kiln-v7's in d1d64529, plane's and plane3d_racetrack's
+#: in f49ac4c3, and hvac-v7's ladder reference in 8579dcba. The records stay
+#: as run and wait for their v2 re-records.
+#: PR 497 re-froze the seven aircraft-family expert references on their new
+#: plants and experts (owner, "Approve the edit", 2027-01-02); records re-made
+#: at the gate to main.
+_REFERENCE_REFROZEN = (
+    "cement_kiln", "compressor_surge", "cstr", "distillation", "hvac",
+    "ph_neutralization", "plane", "plane3d_racetrack", "unstable_cstr",
+    "patrol", "patrol_range_bearing", "plane_energy", "plane_sine",
+    "plane3d_circle", "plane3d_figure8", "plane3d_heading",
+)  # fmt: skip
 KNOWN_STALE: dict[str, list[str]] = {
     task: sorted(
         _STALE_BEFORE_V2.get(task, [])
@@ -68,12 +73,9 @@ KNOWN_STALE: dict[str, list[str]] = {
         # record's commit, both read stale until the v2 re-records.
         + ["expert", "mpc"]
         + (["catalogue"] if task in _V2_CATALOGUES else [])
-        # The frozen reference now names unstable_cstr-v8 (same fingerprint);
-        # the record ran against the v7 file.
-        + (["reference"] if task == "unstable_cstr" else [])
-        # PR 497 re-froze these expert references on their new plants and
-        # experts (owner, "Approve the edit"); records re-made at the gate to main.
-        + (["reference"] if task in _REFROZEN_EXPERTS else [])
+        # unstable_cstr's frozen reference now names v8 (same fingerprint);
+        # its record ran against the v7 file. The others: _REFERENCE_REFROZEN.
+        + (["reference"] if task in _REFERENCE_REFROZEN else [])
     )
     for task in report.tasks()
     if task not in _V2_RECORDED

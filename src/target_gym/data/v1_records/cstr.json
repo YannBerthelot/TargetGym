@@ -498,6 +498,7 @@
      ]
     }
    },
+   "fingerprint": "330c0ef71de365e7",
    "probability_of_improvement": 0.0,
    "read_state": false,
    "reversal_ratio": 1.0,
@@ -585,8 +586,17 @@
     },
     "one_host": true
    },
+   "fingerprint": "948c80fd5a3dc62c",
    "probability_of_improvement": 0.65,
    "read_state": false,
+   "restamped": {
+    "from": null,
+    "note": "pilot, 2026-12-30: re-stamp cstr's v2 MPC line on an identity proof after #436. The line was recorded at a1190af5; its stamp moved by the shared estimation.py projection (323795f9); the MPC line's episode from a1190af5 to int 8f70dd12 is identical (evidence/line_stamps/mpc-line-cstr-v2.json).",
+    "on": "2026-12-31",
+    "proofs": [
+     "mpc-line-cstr"
+    ]
+   },
    "reversal_ratio": 2.540893343231873,
    "saving": 0.13093170499421325,
    "saving_ci": [

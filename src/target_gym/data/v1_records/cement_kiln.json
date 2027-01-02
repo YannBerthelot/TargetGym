@@ -106,6 +106,7 @@
      ]
     }
    },
+   "fingerprint": "0f8342e277a2ab74",
    "probability_of_improvement": 0.0,
    "read_state": false,
    "reversal_ratio": 1.0,
@@ -153,6 +154,7 @@
     },
     "one_host": true
    },
+   "fingerprint": "7882d31c5a4f9735",
    "probability_of_improvement": 1.0,
    "read_state": false,
    "reversal_ratio": 0.5347786811201445,
