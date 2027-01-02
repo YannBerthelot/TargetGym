@@ -9,8 +9,89 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
 
 ## [Unreleased]
 
-### Changed
+Seven of the eleven scored tasks are re-recorded and frozen as `-v2`: `cstr`,
+`unstable_cstr`, `distillation`, `cement_kiln`, `hvac`, `plane` and
+`plane3d_racetrack`. Hidden plants move to transfer v2, and certified values
+change defaults and refuse calls that the `certified` module cannot answer
+correctly. The upgrade notes below list what breaks.
 
+### Upgrading from 0.9.0
+
+0.10.0 breaks code and results written for 0.9.0 in the ways below.
+
+- **Seven scored tasks are frozen as `-v2`.** `cstr`, `unstable_cstr`,
+  `distillation`, `cement_kiln`, `hvac`, `plane` and `plane3d_racetrack` are
+  frozen as `TargetGym/<task>-v2`, and `gymnasium.make` on the seven `-v1` IDs
+  raises `target_gym.v1.TaskRetired`. Scores and records on `-v1` do not carry
+  over: run a number again on `-v2`, or install target-gym 0.9.x to keep
+  running the `-v1` IDs.
+- **`cstr`'s observation grows from (5,) to (7,).** Channels 5 and 6 are the
+  lab's conversion and feed-strength readings. Rebuild and retrain a policy
+  trained on `cstr-v1`.
+- **More tasks change version.** `compressor_surge` (v6), `ph_neutralization`
+  (v7) and the aircraft tasks listed in the aircraft v2 item below change
+  version. A number recorded on a task's 0.9.0 version does not describe the
+  task's new version: run the number again.
+- **`transfer.evaluate`'s `saving` is an estimate, not a tuple.** Replace
+  `saving, low, high = report["saving"]` with `s = report["saving"]` and read
+  `s.mean`, `s.low` and `s.high`.
+- **Hidden-plant numbers from 0.9 do not carry over.** The transfer v2 plants
+  change, and every transfer record made before v2 reads stale. Run a
+  hidden-plant number again on this version.
+- **`certified`'s `method="auto"` picks another estimator on some tasks.**
+  `wind_turbine` now uses `"mc"`, and the defaults also move on `plane`,
+  `plane3d_racetrack`, `battery`, `boiler_drum`, `unstable_cstr`,
+  `glass_furnace` and `ph_neutralization`'s bad_day. Pass the 0.9 method by
+  name to reproduce a 0.9 value.
+- **RQMC values and family intervals change.** RQMC numbers differ from 0.9's
+  within the numbers' error. `certified.across` takes the family's `df` by
+  Welch-Satterthwaite, so a family interval widens where the shared noise
+  dominates on few blocks.
+- **`certified` refuses calls that the module cannot answer correctly** with a
+  ValueError, for example a `seed` outside `[0, certified.MAX_SEED]`, a count
+  below one episode, and `Evaluator(method="seed_set")`. Change such a call as
+  the error's message says; for the seed set, call `value(...,
+  method="seed_set")`.
+- **`certified.gap` takes the plant by name.** Write `gap(task, policy,
+  scenario, plant=plant)`. The 0.9 positional form still runs, with a
+  DeprecationWarning.
+- **compressor_surge's published values move.** Drawn episodes (`mc` or `rqmc`
+  without `seeds=`) draw the machine over the whole range, host episodes run
+  each seed's own parameters, and the observation-only MPC line is recorded
+  again. Quote compressor_surge values from this version.
+- **State values with `resample_noise=True` change on hidden plants that carry
+  a noise of the plant's own**, such as the racetrack plants and boiler_drum.
+  Values with the default `resample_noise=False` are unchanged.
+- **`tg.make(task)` gives the heaviest scenario on a scored task**, the
+  configuration `gymnasium.make` gives on the scored ID, and
+  `tg.list_scenarios(task)` gives the score's weights (four folded scenarios on
+  the reactor, not six). Pass `scenario=` for another scenario (#433).
+- **`learned.train` follows the RL recipe by default**: the function trains on
+  `make_training(task)`, takes gamma from rl-protocol section 6 and runs agent
+  seeds 10 to 39. A learned line trained by 0.9's `learned.train` is not what
+  the default call trains now (#432).
+- **`EnvSpec.expert_degraded` and `EnvSpec.mpc_degraded` are removed.** Both
+  were None on every task; drop code that reads the two fields (#409).
+- **`plane_energy` and `plane_sine` are Extra tasks.** The registry now marks
+  both tasks as Extra, where 0.9.0 listed the two tasks as under review, so
+  `charter.status`, `benchmark_specs`, `charter_tasks` and `suite.CAPABILITIES`
+  no longer count the two tasks. Code that loops over the benchmark's tasks no
+  longer runs the two tasks; `tg.make("plane_energy")` and
+  `tg.make("plane_sine")` still make each task by name (#420).
+- **Unseeded `GymnasiumEnv` copies start in different worlds.** A first reset
+  with no seed draws the episode key from `np_random`, where 0.9 gave every
+  unseeded copy the same world. Pass `seed=` to the first reset to name one
+  world (#413).
+- **Seven aircraft-family references are re-frozen on the current plants.** The
+  frozen references of `patrol`, `patrol_range_bearing`, `plane_energy`,
+  `plane_sine`, `plane3d_circle`, `plane3d_figure8` and `plane3d_heading` are
+  re-frozen, so a reference score on these tasks from 0.9 does not carry over:
+  run the number again.
+- **Fingerprints hash code differently.** Every task keeps the task's version
+  number, but a fingerprint computed on 0.9 does not match the same task's
+  fingerprint on 0.10.
+
+### Changed
 - **Breaking.** The process and energy v2 batch (audit of 2026-12-25). Upgrade
   note for each task below: scores, records and the frozen `-v1` numbers do not
   carry over; each scored task is re-recorded and frozen as `<task>-v2`, and
@@ -116,8 +197,8 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   on `method="auto"` for these tasks runs another estimator than in 0.9; pass
   the 0.9 method by name to reproduce a 0.9 number.
 - RQMC values draw each replicate from its own block of seeds, so a suite's
-  error comes from aligned per-replicate sums; RQMC numbers differ from 0.9's
-  within their error.
+  error comes from aligned per-replicate sums; RQMC numbers differ from 0.9's within
+  the numbers' error.
 
 - `certified` refuses calls it cannot answer correctly (ValueError): a
   `seed` outside `[0, certified.MAX_SEED]` (42 848, past which keys wrap at
@@ -131,6 +212,27 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   on few blocks (a recorded family interval changes at its next re-record).
 - `certified.differential` warns before the scored window's start, where a
   critic trained on the reward counts steps the state value leaves out.
+
+- Fingerprints hash every name in a module's source and every nested field of
+  the params, so a renamed constant or a moved nested parameter now moves the
+  stamps that the module or the parameter feeds. Every task keeps the version
+  number the task had: proof `digest-v2` (`scripts/prove_identity.py`) shows each
+  task's traced programs and episodes bit-identical before and after the change,
+  and all 26 tasks are re-stamped in place, with the proof named in each stamp
+  note. The owner's amended freeze rule of 2026-12-25 allows this re-stamp. On
+  `wind_turbine`, the expert's programs with traced params fail to trace on both
+  trees, because the expert calls `np.exp` on the expert's params; the owner
+  accepted the wind re-stamp with this caveat in the wind stamp note.
+
+- `tg.make(task)` gives the heaviest scenario on a scored task, the scenario
+  with the largest share of operating time; other tasks keep their default.
+  `tg.list_scenarios(task)` gives the score's weights. `tg.score` returns
+  `episodes` and `trip_split`, and `scorecard.trip_split` is public (#433).
+- `learned.train`, and with it `scripts/record_v1.py <task> --lines ppo,sac`,
+  follows the RL recipe: the environment is
+  `target_gym.wrapper.make_training(task)`, gamma is `1 - 1/(10 T)` with T from rl-protocol section 6 (0.99 where the
+  table has no T), and agent seeds run from 10 to 39. Ajax is pinned at 0.9.0
+  in the `learning` group (#432).
 
 ### Added
 
@@ -194,18 +296,10 @@ Tags before this file were named `vX.Y.Z`, except `0.5.0`; future tags use the
   the retired ID ran. `v1.frozen()` lists the current version of each task, and
   `v1.superseded()` lists the retired manifests.
 
-### Changed
+### Removed
 
-- Fingerprints hash every name in a module's source and every nested field of
-  the params, so a renamed constant or a moved nested parameter now moves the
-  stamps that the module or the parameter feeds. Every task keeps the version
-  number the task had: proof `digest-v2` (`scripts/prove_identity.py`) shows each
-  task's traced programs and episodes bit-identical before and after the change,
-  and all 26 tasks are re-stamped in place, with the proof named in each stamp
-  note. The owner's amended freeze rule of 2026-12-25 allows this re-stamp. On
-  `wind_turbine`, the expert's programs with traced params fail to trace on both
-  trees, because the expert calls `np.exp` on the expert's params; the owner
-  accepted the wind re-stamp with this caveat in the wind stamp note.
+- `EnvSpec.expert_degraded` and `EnvSpec.mpc_degraded`, which were None on
+  every registered task (#409).
 
 ### Fixed
 
