@@ -41,10 +41,19 @@ def problems(
     commit: str,
     branch: str,
     branch_head: str,
+    *,
+    integration: bool = False,
 ) -> list[str]:
     """What blocks releasing ``version`` from ``commit`` on ``branch``; empty
-    when nothing."""
+    when nothing. ``integration``: the tree carries the integration branch's
+    stamp file (``target_gym.stamps.INTEGRATION``), which a release never does,
+    so that every moved stamp is stale there."""
     found = []
+    if integration:
+        found.append(
+            "the tree carries the integration branch's stamp file: stamp the "
+            "proven tasks again, record the listed ones and delete it first"
+        )
     if not VERSION.fullmatch(version):
         found.append(f"{version!r} is not a version of the form X.Y.Z")
     minor = version.rsplit(".", 1)[0]
@@ -99,6 +108,8 @@ def main() -> int:
         _git("rev-parse", "HEAD"),
         branch,
         head[0] if head else "",
+        # Not imported from target_gym: the release job runs before install.
+        integration=(ROOT / "src" / "target_gym" / "integration_branch.json").exists(),
     )
     for problem in found:
         print(f"::error::{problem}")

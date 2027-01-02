@@ -78,8 +78,11 @@ def test_a_frozen_tasks_recorded_lines_ran_the_trees_code(task):
     """Each recorded expert and MPC line carries the fingerprint of the code it
     ran, and the tree's is the same (owner, 2026-12-27, "Stamp the record
     lines"): a line whose code moved since is stale until recorded again, or
-    until an identity proof re-stamps it."""
-    assert v1.stale_lines(v1.record(task), v1.line_fingerprints(task)) == []
+    until an identity proof re-stamps it. On the integration branch a move that a
+    stored proof covers, or that is listed as changed on purpose, is accepted
+    (``target_gym.stamps``; owner, 2027-01-02: stamps are due on main only)."""
+    rec, code = v1.record(task), v1.line_fingerprints(task)
+    assert v1.stale_lines(rec, code, task=task) == []
 
 
 #: How far a frozen line's per-scenario cost may sit from its v1 record when it is

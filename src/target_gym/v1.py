@@ -240,17 +240,28 @@ def line_fingerprints(task: str) -> dict[str, str]:
     return {line: getattr(provenance, name)(spec) for line, name in LINE_CODE.items()}
 
 
-def stale_lines(rec: dict, fingerprints: dict) -> list[str]:
+#: The proofs' name for each line's stamp (``scripts/prove_identity.py``).
+_LINE_STAMP = {"expert": "expert", "mpc": "mpc_line"}
+
+
+def stale_lines(rec: dict, fingerprints: dict, task: str | None = None) -> list[str]:
     """The lines of ``rec`` whose code moved since they were recorded: each line
     of ``fingerprints`` (:func:`line_fingerprints`) whose stamp is another, or
     which carries none. A stale line is recorded again, or re-stamped by an
-    identity proof (``scripts/prove_identity.py``)."""
+    identity proof (``scripts/prove_identity.py``). With ``task``, a move that
+    ``stamps`` accepts (proven, or listed, on the integration branch) is not
+    stale."""
+    from target_gym import stamps
+
     lines = rec.get("lines", {})
-    return sorted(
-        line
-        for line in lines
-        if line in fingerprints and lines[line].get("fingerprint") != fingerprints[line]
-    )
+
+    def stale(line: str) -> bool:
+        got, now = lines[line].get("fingerprint"), fingerprints[line]
+        if task is None:
+            return got != now
+        return not stamps.accepted(task, _LINE_STAMP.get(line, line), got, now)
+
+    return sorted(line for line in lines if line in fingerprints and stale(line))
 
 
 def room_line(rec: dict) -> str | None:
@@ -383,9 +394,18 @@ def freeze(
 
 
 def _check(task: str, root) -> None:
+    """Refuse frozen ``task`` when a part moved, unless the move is accepted
+    (``stamps``: proven, or listed, on the integration branch)."""
+    from target_gym import stamps
+
     if task not in frozen(root):
         raise KeyError(f"{task} is not frozen; these are: {sorted(frozen(root))}")
-    moved = changes(task, root)
+    stored, now = frozen(root)[task]["parts"], manifest(task)["parts"]
+    moved = [
+        part
+        for part in changes(task, root)
+        if not stamps.accepted(task, f"v1.{part}", stored[part], now.get(part))
+    ]
     if moved:
         current = max(_versions(root)[task])
         raise FrozenTaskChanged(
