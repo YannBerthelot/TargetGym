@@ -339,6 +339,21 @@ def changes(task: str, root: pathlib.Path = MANIFESTS) -> list[str]:
     return [part for part in stored if now.get(part) != stored[part]]
 
 
+def unaccepted(task: str, stored: dict, now: dict | None = None) -> list[str]:
+    """The parts in ``stored`` (a manifest's or a record's ``parts``) that the
+    tree's manifest of ``task`` (or ``now``) moved, less the moves that
+    ``stamps`` accepts: proven, or listed, on the integration branch. On main
+    and in a release this is every moved part, as :func:`changes` gives."""
+    from target_gym import stamps
+
+    now = manifest(task)["parts"] if now is None else now
+    return [
+        part
+        for part in stored
+        if not stamps.accepted(task, f"v1.{part}", stored[part], now.get(part))
+    ]
+
+
 class NotReady(RuntimeError):
     """A scored task whose record does not show items 4 and 5 (:func:`ready`)."""
 
@@ -396,16 +411,9 @@ def freeze(
 def _check(task: str, root) -> None:
     """Refuse frozen ``task`` when a part moved, unless the move is accepted
     (``stamps``: proven, or listed, on the integration branch)."""
-    from target_gym import stamps
-
     if task not in frozen(root):
         raise KeyError(f"{task} is not frozen; these are: {sorted(frozen(root))}")
-    stored, now = frozen(root)[task]["parts"], manifest(task)["parts"]
-    moved = [
-        part
-        for part in changes(task, root)
-        if not stamps.accepted(task, f"v1.{part}", stored[part], now.get(part))
-    ]
+    moved = unaccepted(task, frozen(root)[task]["parts"])
     if moved:
         current = max(_versions(root)[task])
         raise FrozenTaskChanged(

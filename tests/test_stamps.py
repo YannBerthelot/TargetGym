@@ -244,3 +244,46 @@ def test_an_edit_to_any_declared_plant_file_moves_the_plant_stamp(task, monkeypa
         monkeypatch.setattr(pathlib.Path, "read_text", edited)
         assert provenance.environment_fingerprint(spec) != before, path
         monkeypatch.setattr(pathlib.Path, "read_text", read)
+
+
+def _test(file: str, name: str):
+    spec = importlib.util.spec_from_file_location(file, ROOT / "tests" / f"{file}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return getattr(module, name)
+
+
+@pytest.mark.parametrize(
+    "file, name",
+    [
+        ("test_v1_freeze", "test_a_frozen_task_still_matches_its_manifest"),
+        (
+            "test_current_rows",
+            "test_a_scored_page_gives_no_cost_for_a_stale_charter_line",
+        ),
+    ],
+)
+def test_the_frozen_part_tests_take_a_proven_move_on_the_branch_only(
+    file, name, branch, monkeypatch
+):
+    """Owner, 2027-01-02 ("Accept proven, int only"): the frozen-manifest test
+    and the check of a page's record parts take a proven plant move on the
+    integration branch; an unproven move fails, and on main every move does."""
+    from target_gym import v1
+
+    check, task = _test(file, name), "glass_furnace"
+    stored = dict(v1.frozen()[task]["parts"])
+    moved = dict(stored, plant=NEW)
+    manifest = v1.manifest
+    monkeypatch.setattr(
+        v1, "manifest", lambda t, *a, **k: dict(manifest(t, *a, **k), parts=moved)
+    )
+    with pytest.raises(AssertionError):  # unproven
+        check(task)
+    _proof(
+        branch / "proofs" / "p.json", {"v1.plant": [stored["plant"], NEW]}, task=task
+    )
+    check(task)  # proven, on the branch
+    monkeypatch.setattr(stamps, "INTEGRATION", branch / "no-such-file.json")
+    with pytest.raises(AssertionError):  # proven, on main
+        check(task)

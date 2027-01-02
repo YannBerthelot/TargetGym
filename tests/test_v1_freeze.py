@@ -34,7 +34,10 @@ FROZEN = v1.frozen()
 
 @pytest.mark.parametrize("task", sorted(FROZEN))
 def test_a_frozen_task_still_matches_its_manifest(task):
-    moved = v1.changes(task)
+    """Exact on main and in a release; on the integration branch a part whose
+    move a stored proof covers, or that is listed as changed on purpose,
+    passes (owner, 2027-01-02, "Accept proven, int only")."""
+    moved = v1.unaccepted(task, v1.frozen()[task]["parts"])
     assert not moved, (
         f"{v1.gym_id(task)} is frozen, and its {', '.join(moved)} changed. A "
         f"frozen task never changes: put the change in {task}-v2 beside it "
